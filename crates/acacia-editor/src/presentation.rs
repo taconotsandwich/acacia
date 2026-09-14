@@ -10,6 +10,7 @@ pub mod inspector;
 pub mod options;
 pub mod preview;
 pub mod selection;
+pub mod timeline;
 #[cfg(feature = "editor-package-acacia-ui")]
 pub mod ui_document;
 

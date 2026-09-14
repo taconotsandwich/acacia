@@ -158,6 +158,7 @@ impl EditorState {
             // Reading the selected timeline's source needs the project dir, which
             // only the session has; it overrides this in `EditorSession::snapshot`.
             timeline_panel: None,
+            timeline_selection: crate::presentation::timeline::TimelineSelection::default(),
             // Same for the selected animation clip source.
             animation_panel: None,
             animation_selection: crate::presentation::animation::AnimationSelection::default(),

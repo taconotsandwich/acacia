@@ -1,14 +1,13 @@
-use acacia_editor::session::EditorCommandResult;
-use slint::ComponentHandle;
-
 use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
 use super::super::ActionContext;
+use super::present_selection;
+use acacia_ui_controls::TimeSpanDrag;
+use slint::ComponentHandle;
 
 pub(super) fn wire_timeline_edit_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
     let timeline = surface.global::<crate::TimelineContract>();
-
     timeline.on_timeline_add_track({
         let context = context.clone();
         let weak = window.as_weak();
@@ -16,151 +15,86 @@ pub(super) fn wire_timeline_edit_actions(surface: ActionSurface<'_>, context: &A
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            run_command(&context, &window, move |session| {
-                let Some(view) = session.snapshot().timeline_panel else {
-                    return EditorCommandResult::no_op(
-                        "Select a timeline to add a track.",
-                        "timeline",
-                        Vec::new(),
-                    );
-                };
-                if !view.editable {
-                    return EditorCommandResult::no_op(
-                        "Selected animation clip is read-only in Timeline.",
-                        "timeline",
-                        Vec::new(),
-                    );
-                }
-                let name = format!("Track {}", view.tracks.len() + 1);
-                session.timeline_add_track(&view.asset_id, &name, "TransformPosition")
+            run_command(&context, &window, |session| {
+                session.timeline_add_default_track()
             });
         }
     });
-
     timeline.on_timeline_add_clip({
         let context = context.clone();
         let weak = window.as_weak();
-        move |track_id| {
+        move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let track_id = track_id.to_string();
-            run_command(&context, &window, move |session| {
-                let Some(view) = session.snapshot().timeline_panel else {
-                    return EditorCommandResult::no_op(
-                        "Select a timeline to add a clip.",
-                        "timeline",
-                        Vec::new(),
-                    );
-                };
-                if !view.editable {
-                    return EditorCommandResult::no_op(
-                        "Selected animation clip is read-only in Timeline.",
-                        "timeline",
-                        Vec::new(),
-                    );
-                }
-                let start = view
-                    .clips
-                    .iter()
-                    .filter(|clip| clip.track_id == track_id)
-                    .map(|clip| clip.start + clip.duration)
-                    .fold(0.0_f32, f32::max);
-                session.timeline_add_clip(&view.asset_id, &track_id, f64::from(start), 1.0)
-            });
+            run_command(&context, &window, |session| session.timeline_append_clip());
         }
     });
-
     timeline.on_timeline_remove_clip({
         let context = context.clone();
         let weak = window.as_weak();
-        move |track_id, clip_id| {
+        move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let track_id = track_id.to_string();
-            let clip_id = clip_id.to_string();
-            run_command(&context, &window, move |session| {
-                let Some(view) = session.snapshot().timeline_panel else {
-                    return EditorCommandResult::no_op(
-                        "Select a timeline to remove a clip.",
-                        "timeline",
-                        Vec::new(),
-                    );
-                };
-                if !view.editable {
-                    return EditorCommandResult::no_op(
-                        "Selected animation clip is read-only in Timeline.",
-                        "timeline",
-                        Vec::new(),
-                    );
-                }
-                session.timeline_remove_clip(&view.asset_id, &track_id, &clip_id)
+            run_command(&context, &window, |session| {
+                session.timeline_remove_selected_clip()
             });
         }
     });
-
-    timeline.on_timeline_move_clip({
+    timeline.on_timeline_drag_began({
         let context = context.clone();
         let weak = window.as_weak();
-        move |track_id, clip_id, start| {
+        move |track, clip, mode, anchor, scale| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let track_id = track_id.to_string();
-            let clip_id = clip_id.to_string();
-            run_command(&context, &window, move |session| {
-                let Some(view) = session.snapshot().timeline_panel else {
-                    return EditorCommandResult::no_op(
-                        "Select a timeline to move a clip.",
-                        "timeline",
-                        Vec::new(),
-                    );
-                };
-                if !view.editable {
-                    return EditorCommandResult::no_op(
-                        "Selected animation clip is read-only in Timeline.",
-                        "timeline",
-                        Vec::new(),
-                    );
-                }
-                session.timeline_move_clip(&view.asset_id, &track_id, &clip_id, f64::from(start))
-            });
+            let mode = match mode {
+                0 => TimeSpanDrag::Move,
+                1 => TimeSpanDrag::TrimStart,
+                2 => TimeSpanDrag::TrimEnd,
+                _ => return,
+            };
+            let selection = context.session().borrow_mut().begin_timeline_drag(
+                track.as_str(),
+                clip.as_str(),
+                mode,
+                anchor,
+                scale,
+            );
+            present_selection(&window, &context, &selection);
         }
     });
-
-    timeline.on_timeline_trim_clip({
+    timeline.on_timeline_drag_moved({
         let context = context.clone();
         let weak = window.as_weak();
-        move |track_id, clip_id, start, duration| {
+        move |pointer| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let track_id = track_id.to_string();
-            let clip_id = clip_id.to_string();
-            run_command(&context, &window, move |session| {
-                let Some(view) = session.snapshot().timeline_panel else {
-                    return EditorCommandResult::no_op(
-                        "Select a timeline to trim a clip.",
-                        "timeline",
-                        Vec::new(),
-                    );
-                };
-                if !view.editable {
-                    return EditorCommandResult::no_op(
-                        "Selected animation clip is read-only in Timeline.",
-                        "timeline",
-                        Vec::new(),
-                    );
-                }
-                session.timeline_trim_clip(
-                    &view.asset_id,
-                    &track_id,
-                    &clip_id,
-                    f64::from(start),
-                    f64::from(duration),
-                )
-            });
+            let selection = context.session().borrow_mut().update_timeline_drag(pointer);
+            present_selection(&window, &context, &selection);
+        }
+    });
+    timeline.on_timeline_drag_cancelled({
+        let context = context.clone();
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let selection = context.session().borrow_mut().cancel_timeline_drag();
+            present_selection(&window, &context, &selection);
+        }
+    });
+    timeline.on_timeline_drag_finished({
+        let context = context.clone();
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&context, &window, |session| session.commit_timeline_drag());
         }
     });
 }

@@ -1,7 +1,7 @@
 use slint::ComponentHandle;
 
 use super::super::action_surface::ActionSurface;
-use super::super::viewport_reflect::{end_timeline_scrub, preview_timeline_at};
+use super::super::viewport_reflect::end_timeline_scrub;
 use super::super::ActionContext;
 
 pub(super) fn wire_timeline_scrub_actions(surface: ActionSurface<'_>, context: &ActionContext) {
@@ -12,10 +12,14 @@ pub(super) fn wire_timeline_scrub_actions(surface: ActionSurface<'_>, context: &
         let context = context.clone();
         let weak = window.as_weak();
         move |time| {
-            if weak.upgrade().is_none() {
+            let Some(window) = weak.upgrade() else {
                 return;
-            }
-            preview_timeline_at(context.session(), context.render(), time);
+            };
+            let selection = context.session().borrow_mut().scrub_timeline(time);
+            context
+                .render()
+                .preview_timeline_at(&context.session().borrow(), selection.playhead);
+            super::present_selection(&window, &context, &selection);
         }
     });
 

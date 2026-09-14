@@ -4,6 +4,7 @@ import { Icons } from "../icons.slint";
 import { AlignedIcon } from "../primitives.slint";
 import { FlatButton, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
 import { TimelineContract } from "timeline_contract.slint";
+import { TimelineClip } from "timeline_clip.slint";
 
 // Timeline panel (M3): an editable time-axis canvas. A toolbar authors tracks
 // and clips; a ruler marks "nice" second ticks and carries a draggable playhead;
@@ -33,12 +34,6 @@ export component TimelinePanel inherits Rectangle {
     property <length> gutter-width: 186px;
     property <length> lane-height: Theme.lane-height;
     property <length> ruler-height: 22px;
-    // Trim hot-zone at each clip end, and the smallest duration a trim may leave.
-    property <length> edge-grip: 7px;
-    property <float> min-clip-duration: 0.05;
-    // Threshold (px) the pointer must cross before a press becomes a drag, so a
-    // click still selects without nudging the clip.
-    property <length> drag-threshold: 3px;
     property <length> lane-area-width: max(root.width - root.gutter-width - 10px, 1px);
     property <float> duration-floor: max(TimelineContract.timeline-duration-s, 1.0);
     property <length> px-per-second: root.lane-area-width / root.duration-floor;
@@ -98,27 +93,20 @@ export component TimelinePanel inherits Rectangle {
                 text: "Clip";
                 icon: Icons.plus;
                 tooltip: "Append a clip to the selected track";
-                enabled: TimelineContract.timeline-editable
-                    && TimelineContract.timeline-track-rows.length > 0;
+                enabled: TimelineContract.timeline-can-add-clip;
                 control-height: Theme.field-height;
                 clicked => {
-                    TimelineContract.timeline-add-clip(
-                        TimelineContract.timeline-selected-track-id != ""
-                            ? TimelineContract.timeline-selected-track-id
-                            : TimelineContract.timeline-track-rows[0].track-id);
+                    TimelineContract.timeline-add-clip();
                 }
             }
             if TimelineContract.timeline-has-selection: FlatButton {
                 icon: Icons.trash;
                 tooltip: "Remove selected clip";
                 destructive: true;
-                enabled: TimelineContract.timeline-editable
-                    && TimelineContract.timeline-selected-clip-id != "";
+                enabled: TimelineContract.timeline-can-remove-clip;
                 control-height: Theme.field-height;
                 clicked => {
-                    TimelineContract.timeline-remove-clip(
-                        TimelineContract.timeline-selected-track-id,
-                        TimelineContract.timeline-selected-clip-id);
+                    TimelineContract.timeline-remove-clip();
                 }
             }
         }
@@ -171,20 +159,18 @@ export component TimelinePanel inherits Rectangle {
                 : MouseCursor.default;
             moved => {
                 if (self.pressed && TimelineContract.timeline-playback-enabled) {
-                    TimelineContract.timeline-playhead-s = ControlLogic.linear-value(
+                    TimelineContract.timeline-scrub(ControlLogic.linear-value(
                         self.mouse-x, 0px, root.px-per-second,
-                        0, TimelineContract.timeline-duration-s);
-                    TimelineContract.timeline-scrub(TimelineContract.timeline-playhead-s);
+                        0, TimelineContract.timeline-duration-s));
                 }
             }
             pointer-event(event) => {
                 if (event.button == PointerEventButton.left
                     && event.kind == PointerEventKind.down
                     && TimelineContract.timeline-playback-enabled) {
-                    TimelineContract.timeline-playhead-s = ControlLogic.linear-value(
+                    TimelineContract.timeline-scrub(ControlLogic.linear-value(
                         self.mouse-x, 0px, root.px-per-second,
-                        0, TimelineContract.timeline-duration-s);
-                    TimelineContract.timeline-scrub(TimelineContract.timeline-playhead-s);
+                        0, TimelineContract.timeline-duration-s));
                 }
                 // End the scrub on release OR on grab loss (alt-tab / window
                 // deactivation mid-drag delivers `cancel`, not `up`). Without the
@@ -318,211 +304,11 @@ export component TimelinePanel inherits Rectangle {
             }
         }
 
-        // Clip overlay: one rectangle per clip, drawn on its lane.
-        for clip in TimelineContract.timeline-clip-rows: Rectangle {
-            property <bool> dragging:
-                TimelineContract.timeline-drag-active
-                && TimelineContract.timeline-drag-clip-id == clip.clip-id
-                && TimelineContract.timeline-drag-track-id == clip.track-id;
-            property <float> eff-start:
-                dragging ? TimelineContract.timeline-drag-start-s : clip.start-s;
-            property <float> eff-duration:
-                dragging ? TimelineContract.timeline-drag-duration-s : clip.duration-s;
-            property <bool> selected:
-                TimelineContract.timeline-selected-clip-id == clip.clip-id
-                && TimelineContract.timeline-selected-track-id == clip.track-id;
-
-            x: root.gutter-width + eff-start * root.px-per-second;
-            y: clip.lane-index * root.lane-height + 4px;
-            width: max(eff-duration * root.px-per-second, 3px);
-            height: root.lane-height - 9px;
-            background: selected ? Theme.selection-bg : #1d1d1d;
-            border-width: 1px;
-            border-color: selected ? Theme.accent : Theme.loud-border;
-            border-radius: Theme.control-radius;
-
-            Text {
-                x: 5px;
-                width: parent.width - 10px;
-                text: clip.clip-id;
-                color: Theme.text;
-                font-size: Theme.font-caption;
-                font-family: Theme.ui-font;
-                vertical-alignment: center;
-                height: parent.height;
-                overflow: elide;
-            }
-
-            // Body drag = move. Declared before the edge grips so they sit on
-            // top of it at the clip ends.
-            body-touch := TouchArea {
-                mouse-cursor: TimelineContract.timeline-drag-active
-                    ? MouseCursor.grabbing : MouseCursor.grab;
-                moved => {
-                    if (self.pressed) {
-                        if (!TimelineContract.timeline-drag-active
-                            && (self.mouse-x - self.pressed-x > root.drag-threshold
-                                || self.pressed-x - self.mouse-x > root.drag-threshold)) {
-                            TimelineContract.timeline-drag-active = true;
-                            TimelineContract.timeline-drag-mode = 0;
-                            TimelineContract.timeline-drag-track-id = clip.track-id;
-                            TimelineContract.timeline-drag-clip-id = clip.clip-id;
-                            TimelineContract.timeline-drag-origin-start-s = clip.start-s;
-                            TimelineContract.timeline-drag-origin-duration-s = clip.duration-s;
-                            TimelineContract.timeline-drag-start-s = clip.start-s;
-                            TimelineContract.timeline-drag-duration-s = clip.duration-s;
-                            TimelineContract.timeline-drag-anchor-x =
-                                self.absolute-position.x + self.pressed-x;
-                            TimelineContract.timeline-selected-track-id = clip.track-id;
-                            TimelineContract.timeline-selected-clip-id = clip.clip-id;
-                        }
-                        if (TimelineContract.timeline-drag-active
-                            && TimelineContract.timeline-drag-clip-id == clip.clip-id
-                            && TimelineContract.timeline-drag-mode == 0) {
-                            TimelineContract.timeline-drag-start-s = max(
-                                TimelineContract.timeline-drag-origin-start-s
-                                    + (self.absolute-position.x
-                                        + self.mouse-x
-                                        - TimelineContract.timeline-drag-anchor-x)
-                                        / root.px-per-second,
-                                0);
-                        }
-                    }
-                }
-                pointer-event(event) => {
-                    if (event.kind == PointerEventKind.cancel) {
-                        TimelineContract.timeline-drag-active = false;
-                    } else if (event.button == PointerEventButton.left
-                        && event.kind == PointerEventKind.up) {
-                        if (TimelineContract.timeline-drag-active
-                            && TimelineContract.timeline-drag-clip-id == clip.clip-id
-                            && TimelineContract.timeline-drag-mode == 0) {
-                            TimelineContract.timeline-move-clip(
-                                clip.track-id, clip.clip-id,
-                                TimelineContract.timeline-drag-start-s);
-                            TimelineContract.timeline-drag-active = false;
-                        } else if (!TimelineContract.timeline-drag-active) {
-                            TimelineContract.timeline-selected-track-id = clip.track-id;
-                            TimelineContract.timeline-selected-clip-id = clip.clip-id;
-                        }
-                    }
-                }
-            }
-
-            // Left edge = trim start (keeps the right edge fixed).
-            Rectangle {
-                x: 0;
-                width: root.edge-grip;
-                height: parent.height;
-                TouchArea {
-                    mouse-cursor: MouseCursor.ew-resize;
-                    moved => {
-                        if (self.pressed) {
-                            if (!TimelineContract.timeline-drag-active) {
-                                TimelineContract.timeline-drag-active = true;
-                                TimelineContract.timeline-drag-mode = 1;
-                                TimelineContract.timeline-drag-track-id = clip.track-id;
-                                TimelineContract.timeline-drag-clip-id = clip.clip-id;
-                                TimelineContract.timeline-drag-origin-start-s = clip.start-s;
-                                TimelineContract.timeline-drag-origin-duration-s = clip.duration-s;
-                                TimelineContract.timeline-drag-start-s = clip.start-s;
-                                TimelineContract.timeline-drag-duration-s = clip.duration-s;
-                                TimelineContract.timeline-drag-anchor-x =
-                                    self.absolute-position.x + self.pressed-x;
-                                TimelineContract.timeline-selected-track-id = clip.track-id;
-                                TimelineContract.timeline-selected-clip-id = clip.clip-id;
-                            }
-                            if (TimelineContract.timeline-drag-active
-                                && TimelineContract.timeline-drag-clip-id == clip.clip-id
-                                && TimelineContract.timeline-drag-mode == 1) {
-                                TimelineContract.timeline-drag-start-s = clamp(
-                                    TimelineContract.timeline-drag-origin-start-s
-                                        + (self.absolute-position.x
-                                            + self.mouse-x
-                                            - TimelineContract.timeline-drag-anchor-x)
-                                            / root.px-per-second,
-                                    0,
-                                    TimelineContract.timeline-drag-origin-start-s
-                                        + TimelineContract.timeline-drag-origin-duration-s
-                                        - root.min-clip-duration);
-                                TimelineContract.timeline-drag-duration-s =
-                                    TimelineContract.timeline-drag-origin-start-s
-                                    + TimelineContract.timeline-drag-origin-duration-s
-                                    - TimelineContract.timeline-drag-start-s;
-                            }
-                        }
-                    }
-                    pointer-event(event) => {
-                        if (event.kind == PointerEventKind.cancel) {
-                            TimelineContract.timeline-drag-active = false;
-                        } else if (event.button == PointerEventButton.left
-                            && event.kind == PointerEventKind.up
-                            && TimelineContract.timeline-drag-active
-                            && TimelineContract.timeline-drag-clip-id == clip.clip-id
-                            && TimelineContract.timeline-drag-mode == 1) {
-                            TimelineContract.timeline-trim-clip(
-                                clip.track-id, clip.clip-id,
-                                TimelineContract.timeline-drag-start-s,
-                                TimelineContract.timeline-drag-duration-s);
-                            TimelineContract.timeline-drag-active = false;
-                        }
-                    }
-                }
-            }
-
-            // Right edge = trim end (keeps the start fixed).
-            Rectangle {
-                x: parent.width - root.edge-grip;
-                width: root.edge-grip;
-                height: parent.height;
-                TouchArea {
-                    mouse-cursor: MouseCursor.ew-resize;
-                    moved => {
-                        if (self.pressed) {
-                            if (!TimelineContract.timeline-drag-active) {
-                                TimelineContract.timeline-drag-active = true;
-                                TimelineContract.timeline-drag-mode = 2;
-                                TimelineContract.timeline-drag-track-id = clip.track-id;
-                                TimelineContract.timeline-drag-clip-id = clip.clip-id;
-                                TimelineContract.timeline-drag-origin-start-s = clip.start-s;
-                                TimelineContract.timeline-drag-origin-duration-s = clip.duration-s;
-                                TimelineContract.timeline-drag-start-s = clip.start-s;
-                                TimelineContract.timeline-drag-duration-s = clip.duration-s;
-                                TimelineContract.timeline-drag-anchor-x =
-                                    self.absolute-position.x + self.pressed-x;
-                                TimelineContract.timeline-selected-track-id = clip.track-id;
-                                TimelineContract.timeline-selected-clip-id = clip.clip-id;
-                            }
-                            if (TimelineContract.timeline-drag-active
-                                && TimelineContract.timeline-drag-clip-id == clip.clip-id
-                                && TimelineContract.timeline-drag-mode == 2) {
-                                TimelineContract.timeline-drag-duration-s = max(
-                                    TimelineContract.timeline-drag-origin-duration-s
-                                        + (self.absolute-position.x
-                                            + self.mouse-x
-                                            - TimelineContract.timeline-drag-anchor-x)
-                                            / root.px-per-second,
-                                    root.min-clip-duration);
-                            }
-                        }
-                    }
-                    pointer-event(event) => {
-                        if (event.kind == PointerEventKind.cancel) {
-                            TimelineContract.timeline-drag-active = false;
-                        } else if (event.button == PointerEventButton.left
-                            && event.kind == PointerEventKind.up
-                            && TimelineContract.timeline-drag-active
-                            && TimelineContract.timeline-drag-clip-id == clip.clip-id
-                            && TimelineContract.timeline-drag-mode == 2) {
-                            TimelineContract.timeline-trim-clip(
-                                clip.track-id, clip.clip-id,
-                                TimelineContract.timeline-drag-start-s,
-                                TimelineContract.timeline-drag-duration-s);
-                            TimelineContract.timeline-drag-active = false;
-                        }
-                    }
-                }
-            }
+        for clip in TimelineContract.timeline-clip-rows: TimelineClip {
+            item: clip;
+            gutter-width: root.gutter-width;
+            lane-height: root.lane-height;
+            px-per-second: root.px-per-second;
         }
 
         // Playhead line spanning all lanes (visual; sits above the lanes).

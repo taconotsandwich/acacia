@@ -13,6 +13,7 @@ use crate::{
 /// changes (the Inspector and Assets hints) so the panel tracks the selection.
 pub(super) fn set_timeline(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let timeline = surfaces.timeline();
+    sync_timeline_selection(timeline, &snapshot.timeline_selection);
     let Some(view) = snapshot.timeline_panel.as_ref() else {
         timeline.set_timeline_has_selection(false);
         timeline.set_timeline_asset_name(SharedString::new());
@@ -152,4 +153,21 @@ pub fn sync_animation_selection(animation: &AnimationContract<'_>, selection: &A
     animation.set_animation_selected_key_source(key.map_or("", |key| key.source.as_str()).into());
     animation.set_animation_selected_key_time_s(key.map_or(0.0, |key| key.time));
     animation.set_animation_selected_key_duration_s(key.map_or(0.0, |key| key.duration));
+}
+
+pub fn sync_timeline_selection(
+    timeline: &crate::TimelineContract<'_>,
+    selection: &acacia_editor::presentation::timeline::TimelineSelection,
+) {
+    timeline.set_timeline_selected_track_id(selection.track.as_str().into());
+    timeline.set_timeline_selected_clip_id(selection.clip.as_str().into());
+    timeline.set_timeline_playhead_s(selection.playhead);
+    timeline.set_timeline_can_add_clip(selection.can_add_clip);
+    timeline.set_timeline_can_remove_clip(selection.can_remove_clip);
+    let drag = selection.drag.as_ref();
+    timeline.set_timeline_drag_active(drag.is_some());
+    timeline.set_timeline_drag_track_id(drag.map_or("", |drag| drag.track.as_str()).into());
+    timeline.set_timeline_drag_clip_id(drag.map_or("", |drag| drag.clip.as_str()).into());
+    timeline.set_timeline_drag_start_s(drag.map_or(0.0, |drag| drag.range.start as f32));
+    timeline.set_timeline_drag_duration_s(drag.map_or(0.0, |drag| drag.range.duration as f32));
 }

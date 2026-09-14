@@ -1,68 +1,35 @@
 import { TimelineTrackRow, TimelineClipRow } from "../theme.slint";
 
-// The Timeline panel's own contract with the Rust shell: the snapshot-driven
-// rows and status it presents, the playhead/selection/drag view-state it owns,
-// and the authoring and scrub actions it fires.
-//
-// Timeline creation and its package-capability gate stay on EditorActions and
-// EditorBridge because the main and floating menus plus the Assets panel use
-// them too.
-//
-// Like every Slint global this is per-component-instance, so MAIN and each
-// floating panel window carry their own copy: the sink layer publishes into the
-// copy of the window it is syncing (dock::sinks::PanelSurfaces), MAIN's
-// view-state is mirrored onto every floating copy
-// (app::surface_projection::copy_panel_view_state), and the actions are
-// installed once per window through the shared ActionSurface.
+// Session-owned timeline data and interaction, projected into each window.
 export global TimelineContract {
-    // --- Panel data (snapshot-driven) ---
-    // Populated by dock::sinks::set_timeline from a selected Timeline asset.
-    // Animation clips are routed to the Animation panel, never shown as fake
-    // empty Timeline sequences.
     in property <bool> timeline-has-selection;
     in property <string> timeline-asset-name;
     in property <string> timeline-context-label;
     in property <string> timeline-status-label;
     in property <bool> timeline-editable;
     in property <bool> timeline-playback-enabled;
+    in property <bool> timeline-can-add-clip;
+    in property <bool> timeline-can-remove-clip;
     in property <float> timeline-duration-s;
     in property <[TimelineTrackRow]> timeline-track-rows;
     in property <[TimelineClipRow]> timeline-clip-rows;
-    // "Nice" ruler tick positions in seconds, computed in dock::sinks::set_timeline
-    // from the duration. The panel positions a tick + label at each.
     in property <[float]> timeline-ruler-ticks;
+    in property <float> timeline-playhead-s;
+    in property <string> timeline-selected-track-id;
+    in property <string> timeline-selected-clip-id;
+    in property <bool> timeline-drag-active;
+    in property <string> timeline-drag-track-id;
+    in property <string> timeline-drag-clip-id;
+    in property <float> timeline-drag-start-s;
+    in property <float> timeline-drag-duration-s;
 
-    // --- View-state (owned by the UI) ---
-    // Edit-time playhead position in seconds. The panel writes it on scrub and
-    // the shell's timeline preview path may update it for remote scrub control.
-    in-out property <float> timeline-playhead-s;
-    // Clip selection within the panel (drives Add Clip's target track and the
-    // Remove Clip action). Empty when nothing is selected.
-    in-out property <string> timeline-selected-track-id;
-    in-out property <string> timeline-selected-clip-id;
-    // Live drag preview for the clip-lane canvas. While `timeline-drag-active`,
-    // the dragged clip renders at the preview start/duration instead of its
-    // committed values; the edit is committed on release. Mode: 0 = move,
-    // 1 = trim-left edge, 2 = trim-right edge.
-    in-out property <bool> timeline-drag-active;
-    in-out property <int> timeline-drag-mode;
-    in-out property <string> timeline-drag-track-id;
-    in-out property <string> timeline-drag-clip-id;
-    in-out property <float> timeline-drag-start-s;
-    in-out property <float> timeline-drag-duration-s;
-    // Frame-independent drag origin captured at grab: the pointer's window-space x
-    // and the clip's committed start/duration. The live position is derived from
-    // these values so moving the clip does not feed back into its local coordinates.
-    in-out property <length> timeline-drag-anchor-x;
-    in-out property <float> timeline-drag-origin-start-s;
-    in-out property <float> timeline-drag-origin-duration-s;
-
-    // --- Actions ---
     callback timeline-add-track();
-    callback timeline-add-clip(string);            // track-id
-    callback timeline-remove-clip(string, string); // track-id, clip-id
-    callback timeline-move-clip(string, string, float);        // track, clip, start
-    callback timeline-trim-clip(string, string, float, float); // track, clip, start, duration
+    callback timeline-add-clip();
+    callback timeline-remove-clip();
+    callback timeline-drag-began(string, string, int, length, length);
+    callback timeline-drag-moved(length);
+    callback timeline-drag-finished();
+    callback timeline-drag-cancelled();
     callback timeline-scrub(float);
     callback timeline-scrub-end();
 }

@@ -185,3 +185,7 @@ fn player_settings_categories() -> Vec<crate::settings_fields::SettingsCategory>
 }
 
 mod asset_browser;
+
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[path = "timeline_gestures.rs"]
+mod timeline_gestures;

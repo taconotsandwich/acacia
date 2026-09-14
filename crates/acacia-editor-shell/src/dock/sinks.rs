@@ -83,8 +83,8 @@ use status::{
     set_asset_selection, set_data_asset_types, set_history, set_project, set_selection,
     set_viewport_status,
 };
-pub use timeline::sync_animation_selection;
 use timeline::{set_animation, set_timeline};
+pub use timeline::{sync_animation_selection, sync_timeline_selection};
 
 /// Every Slint global one window's sinks publish into, resolved together.
 ///

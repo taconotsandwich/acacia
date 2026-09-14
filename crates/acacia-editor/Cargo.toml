@@ -181,6 +181,7 @@ acacia-project = { path = "../acacia-project" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-style = { path = "../acacia-ui-style" }

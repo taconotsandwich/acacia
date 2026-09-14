@@ -1,11 +1,7 @@
 use acacia_editor_protocol::{routes::TimelineScrubAction, EditorHostResponse};
-#[cfg(feature = "editor-package-acacia-timeline")]
-use slint::ComponentHandle;
 
 use super::{action_context::ActionContext, push_console_error};
 use crate::MainWindow;
-#[cfg(feature = "editor-package-acacia-timeline")]
-use crate::TimelineContract;
 
 pub(super) fn live_timeline_scrub(
     window: &MainWindow,
@@ -17,9 +13,8 @@ pub(super) fn live_timeline_scrub(
         .scrub_timeline(&actions.session().borrow(), action);
     #[cfg(feature = "editor-package-acacia-timeline")]
     if let Some(time) = update.playhead {
-        window
-            .global::<TimelineContract>()
-            .set_timeline_playhead_s(time);
+        let selection = actions.session().borrow_mut().scrub_timeline(time);
+        super::timeline_actions::present_selection(window, actions, &selection);
     }
     for error in update.restore_errors {
         push_console_error(

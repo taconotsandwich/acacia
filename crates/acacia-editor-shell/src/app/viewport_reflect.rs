@@ -18,15 +18,6 @@ pub(super) fn reflect_world_to_viewport(
 }
 
 #[cfg(feature = "editor-package-acacia-timeline")]
-pub(super) fn preview_timeline_at(
-    session: &Rc<RefCell<EditorSession>>,
-    render: &RenderCoordinator,
-    time: f32,
-) {
-    render.preview_timeline_at(&session.borrow(), time);
-}
-
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) fn end_timeline_scrub(
     window: &MainWindow,
     session: &Rc<RefCell<EditorSession>>,

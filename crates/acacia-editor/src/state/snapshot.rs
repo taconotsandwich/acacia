@@ -97,6 +97,7 @@ pub struct EditorPanelSnapshot {
     /// the active asset selection is a timeline `.acaciadata`. Populated by the
     /// session snapshot (the state cannot read project source files).
     pub timeline_panel: Option<TimelinePanelView>,
+    pub timeline_selection: crate::presentation::timeline::TimelineSelection,
     /// The selected animation clip asset, parsed for the Animation panel. `None`
     /// unless the active asset selection is an `AnimationClip2D` or
     /// `AnimationClip3D` `.acaciadata`.

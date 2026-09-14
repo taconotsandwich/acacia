@@ -693,6 +693,7 @@ dependencies = [
  "acacia-shader",
  "acacia-ui-api",
  "acacia-ui-compiler",
+ "acacia-ui-controls",
  "acacia-ui-style",
  "acacia-video",
  "acacia-video-ffmpeg",

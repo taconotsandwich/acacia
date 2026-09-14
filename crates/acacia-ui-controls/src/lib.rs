@@ -25,3 +25,6 @@ mod ruler;
 mod tree;
 pub use ruler::ruler_ticks;
 pub use tree::{tree_drop_target, TreeDropTarget, TreeDropZone};
+
+mod time_span;
+pub use time_span::{drag_time_span, TimeSpan, TimeSpanDrag};

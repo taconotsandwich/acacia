@@ -1,0 +1,91 @@
+import { Theme, TimelineClipRow } from "../theme.slint";
+import { TimelineContract } from "timeline_contract.slint";
+
+component ClipDragArea inherits TouchArea {
+    in property <string> track-id;
+    in property <string> clip-id;
+    in property <int> mode;
+    in property <length> px-per-second;
+    mouse-cursor: root.mode == 0
+        ? (TimelineContract.timeline-drag-active ? MouseCursor.grabbing : MouseCursor.grab)
+        : MouseCursor.ew-resize;
+    moved => {
+        if (self.pressed) {
+            TimelineContract.timeline-drag-moved(self.absolute-position.x + self.mouse-x);
+        }
+    }
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.cancel) {
+            TimelineContract.timeline-drag-cancelled();
+        } else if (event.button == PointerEventButton.left) {
+            if (event.kind == PointerEventKind.down) {
+                TimelineContract.timeline-drag-began(root.track-id, root.clip-id, root.mode,
+                    self.absolute-position.x + self.mouse-x, root.px-per-second);
+            } else if (event.kind == PointerEventKind.up) {
+                TimelineContract.timeline-drag-finished();
+            }
+        }
+    }
+}
+
+export component TimelineClip inherits Rectangle {
+    in property <TimelineClipRow> item;
+    in property <length> gutter-width;
+    in property <length> lane-height;
+    in property <length> px-per-second;
+    property <length> edge-grip: 7px;
+    property <bool> dragging: TimelineContract.timeline-drag-active
+        && TimelineContract.timeline-drag-clip-id == root.item.clip-id
+        && TimelineContract.timeline-drag-track-id == root.item.track-id;
+    property <float> eff-start: root.dragging ? TimelineContract.timeline-drag-start-s : root.item.start-s;
+    property <float> eff-duration: root.dragging ? TimelineContract.timeline-drag-duration-s : root.item.duration-s;
+    property <bool> selected: TimelineContract.timeline-selected-clip-id == root.item.clip-id
+        && TimelineContract.timeline-selected-track-id == root.item.track-id;
+
+    x: root.gutter-width + root.eff-start * root.px-per-second;
+    y: root.item.lane-index * root.lane-height + 4px;
+    width: max(root.eff-duration * root.px-per-second, 3px);
+    height: root.lane-height - 9px;
+    background: root.selected ? Theme.selection-bg : #1d1d1d;
+    border-width: 1px;
+    border-color: root.selected ? Theme.accent : Theme.loud-border;
+    border-radius: Theme.control-radius;
+
+    Text {
+        x: 5px;
+        width: parent.width - 10px;
+        height: parent.height;
+        text: root.item.clip-id;
+        color: Theme.text;
+        font-size: Theme.font-caption;
+        font-family: Theme.ui-font;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    ClipDragArea {
+        width: parent.width;
+        height: parent.height;
+        track-id: root.item.track-id;
+        clip-id: root.item.clip-id;
+        mode: 0;
+        px-per-second: root.px-per-second;
+    }
+    ClipDragArea {
+        x: 0;
+        width: root.edge-grip;
+        height: parent.height;
+        track-id: root.item.track-id;
+        clip-id: root.item.clip-id;
+        mode: 1;
+        px-per-second: root.px-per-second;
+    }
+    ClipDragArea {
+        x: parent.width - root.edge-grip;
+        width: root.edge-grip;
+        height: parent.height;
+        track-id: root.item.track-id;
+        clip-id: root.item.clip-id;
+        mode: 2;
+        px-per-second: root.px-per-second;
+    }
+}
