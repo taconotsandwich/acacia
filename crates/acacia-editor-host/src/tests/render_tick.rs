@@ -22,7 +22,6 @@ fn metrics() -> EditorSurfaceMetrics {
         asset_preview: None,
         game_view: None,
         scale: 1.0,
-        game_view_profile_index: 0,
     }
 }
 
@@ -91,5 +90,28 @@ fn visible_live_profiler_drives_frames_after_request_budget_is_empty() {
     assert!(update.surfaces.renderer_advanced);
     let profiler = update.profiler.unwrap();
     assert!(profiler.enabled && profiler.follow_live);
+    render.shutdown();
+}
+
+#[test]
+fn game_view_profile_is_shared_session_state_and_drives_render_size() {
+    let render = render();
+    let mut session = session(Backend::default());
+    assert_eq!(session.snapshot().presentation.game_view.profile_index, 1);
+    assert!(!render.set_game_view_profile(&mut session, -1));
+    assert!(render.set_game_view_profile(&mut session, 3));
+    assert_eq!(session.snapshot().presentation.game_view.profile_index, 3);
+    let mut dock = DockState::new();
+    dock.select_panel(GAME_VIEW);
+    render.tick_visible(
+        &mut session,
+        &dock,
+        &ViewportInput::default(),
+        metrics(),
+        Instant::now(),
+    );
+    assert_eq!(render.game_view_size(), (960, 448));
+    assert!(!render.set_game_view_profile(&mut session, i32::MAX));
+    assert_eq!(session.snapshot().presentation.game_view.profile_index, 3);
     render.shutdown();
 }

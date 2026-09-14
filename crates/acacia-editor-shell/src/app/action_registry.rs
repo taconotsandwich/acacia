@@ -49,7 +49,7 @@ pub(super) fn wire_actions(surface: ActionSurface<'_>, actions: &ActionContext) 
 
     wire_build_actions(surface, actions);
 
-    wire_game_view_actions(surface);
+    wire_game_view_actions(surface, actions);
     #[cfg(feature = "editor-package-acacia-graph")]
     wire_graph_actions(surface, actions);
 

@@ -27,6 +27,7 @@ pub struct EditorPresentation {
     pub assets: AssetBrowserView,
     pub structure_selection: AssetElementSelection,
     pub profiler: ProfilerView,
+    pub game_view: GameViewSettings,
     #[cfg(feature = "editor-package-acacia-ui")]
     pub ui_preview_mode: preview::UiDocumentPreviewMode,
 }
@@ -147,3 +148,14 @@ impl EditorPresentation {
 }
 
 pub mod play;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GameViewSettings {
+    pub profile_index: i32,
+}
+
+impl Default for GameViewSettings {
+    fn default() -> Self {
+        Self { profile_index: 1 }
+    }
+}

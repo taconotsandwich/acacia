@@ -80,9 +80,6 @@ fn copy_viewport_view_state(source: &ViewportContract<'_>, target: &ViewportCont
 }
 
 fn copy_game_view_state(source: &GameViewContract<'_>, target: &GameViewContract<'_>) {
-    target.set_game_view_profiles(source.get_game_view_profiles());
-    target.set_game_view_profile_index(source.get_game_view_profile_index());
-    target.set_game_view_profile_aspect(source.get_game_view_profile_aspect());
     target.set_game_view_stats(source.get_game_view_stats());
     target.set_game_view_frame(source.get_game_view_frame());
     target.set_game_view_camera_status(source.get_game_view_camera_status());

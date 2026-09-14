@@ -397,6 +397,21 @@ impl RenderCoordinator {
         capture.map(|bytes| (bytes, captured_size.0, captured_size.1))
     }
 
+    pub fn set_game_view_profile(
+        &self,
+        session: &mut acacia_editor::session::EditorSession,
+        index: i32,
+    ) -> bool {
+        if crate::game_view_metrics::game_view_profile(index).is_none() {
+            return false;
+        }
+        session.presentation_mut().game_view.profile_index = index;
+        session.publish_snapshot();
+        self.request_game_view(VIEWPORT_SETTLE_FRAME_REQUESTS);
+        self.request_viewport(VIEWPORT_SETTLE_FRAME_REQUESTS);
+        true
+    }
+
     pub fn game_view_size(&self) -> (u32, u32) {
         let state = self.state();
         (state.game_view.width(), state.game_view.height())

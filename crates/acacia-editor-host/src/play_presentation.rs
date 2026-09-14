@@ -59,6 +59,10 @@ impl PlayPresentation {
         self.build_gate.borrow_mut().cancel();
     }
 
+    pub fn game_view_profile_index(&self) -> i32 {
+        self.session.borrow().presentation().game_view.profile_index
+    }
+
     pub fn dock(&self) -> &Rc<RefCell<DockState>> {
         &self.dock
     }

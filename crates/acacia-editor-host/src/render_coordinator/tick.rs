@@ -28,7 +28,6 @@ pub struct EditorSurfaceMetrics {
     pub asset_preview: Option<ViewportSurfaceMetrics>,
     pub game_view: Option<ViewportSurfaceMetrics>,
     pub scale: f32,
-    pub game_view_profile_index: i32,
 }
 
 pub struct ProfilerPanelUpdate {
@@ -68,7 +67,7 @@ impl RenderCoordinator {
         let shared_game_view_surface = game_view_render_metrics_with_fallback(
             metrics.game_view,
             metrics.world,
-            metrics.game_view_profile_index,
+            session.presentation().game_view.profile_index,
             metrics.scale,
         );
         let mut step_error = None;
@@ -120,7 +119,7 @@ impl RenderCoordinator {
                 visible: game_view_visible,
                 render_surface: game_view_render_metrics(
                     metrics.game_view,
-                    metrics.game_view_profile_index,
+                    session.presentation().game_view.profile_index,
                     metrics.scale,
                 ),
                 stepping,

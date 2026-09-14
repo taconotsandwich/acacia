@@ -4,7 +4,7 @@ use crate::{EditorBridge, TemplatePresetRow};
 
 /// Seed the New Project dialog's template options from bundled sample
 /// metadata. The preset list is static engine data, not per-project state, so
-/// -- like `seed_game_view_profiles` -- it is seeded once at startup rather
+/// -- it is seeded once at startup rather
 /// than each time the dialog opens.
 pub(super) fn seed_new_project_template_presets(bridge: &EditorBridge) {
     bridge.set_new_project_template_presets(template_preset_rows());

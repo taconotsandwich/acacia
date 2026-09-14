@@ -8,7 +8,7 @@ use super::super::game_view_metrics::{
 };
 use super::super::play_session::sync_play_session_state;
 use super::super::viewport_surfaces::{game_view_size_from_surfaces, viewport_size_from_surfaces};
-use crate::{GameViewContract, MainWindow};
+use crate::MainWindow;
 
 /// Measure native surfaces, run the shared host action, and project its result
 /// even when the action failed and the session has already cleaned up Play.
@@ -24,9 +24,7 @@ pub(in crate::app) fn present<T>(
     let surface = game_view_render_metrics_with_fallback(
         ViewportSurfaceMetrics::from_logical(play_width, play_height, scale),
         ViewportSurfaceMetrics::from_logical(world_width, world_height, scale),
-        window
-            .global::<GameViewContract>()
-            .get_game_view_profile_index(),
+        presentation.game_view_profile_index(),
         scale,
     );
     let result = action(presentation, surface);

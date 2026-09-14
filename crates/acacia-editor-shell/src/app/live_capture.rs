@@ -1,7 +1,7 @@
 use acacia_editor_protocol::EditorHostResponse;
 use slint::ComponentHandle;
 
-use crate::{GameViewContract, MainWindow};
+use crate::MainWindow;
 
 use super::action_context::ActionContext;
 use super::game_view_metrics::{game_view_render_metrics_with_fallback, ViewportSurfaceMetrics};
@@ -61,11 +61,15 @@ fn live_render_viewport_frame(
         device_width: fallback_width,
         device_height: fallback_height,
     });
-    let game_view = window.global::<GameViewContract>();
     let preview_target = game_view_render_metrics_with_fallback(
         game_surface,
         fallback_surface,
-        game_view.get_game_view_profile_index(),
+        actions
+            .session()
+            .borrow()
+            .presentation()
+            .game_view
+            .profile_index,
         scale,
     );
     actions

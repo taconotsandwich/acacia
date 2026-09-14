@@ -1,68 +1,62 @@
-use crate::{GameViewContract, MainWindow};
+use crate::GameViewContract;
 use slint::ComponentHandle;
 
-use super::action_surface::ActionSurface;
-use super::game_view_metrics::{
-    game_view_profile, game_view_profile_labels, game_view_render_metrics,
-    panel_point_to_buffer_px, ViewportSurfaceMetrics,
-};
-use super::model_helpers::string_model;
+use super::action_surface::{ActionSurface, SurfaceHandle};
+use super::game_view_metrics::panel_point_to_buffer_px;
+use super::ActionContext;
 
-pub(super) fn seed_game_view_profiles(game_view: &GameViewContract) {
-    let index = if game_view_profile(game_view.get_game_view_profile_index()).is_some() {
-        game_view.get_game_view_profile_index()
-    } else {
-        0
-    };
-    let profile = game_view_profile(index).expect("startup Game View profile must exist");
-    game_view.set_game_view_profiles(string_model(game_view_profile_labels()));
-    game_view.set_game_view_profile_index(index);
-    game_view.set_game_view_profile_aspect(profile.target.aspect());
-}
-
-pub(super) fn set_game_view_profile(game_view: &GameViewContract, index: i32) {
-    let Some(profile) = game_view_profile(index) else {
-        return;
-    };
-    game_view.set_game_view_profile_index(index);
-    game_view.set_game_view_profile_aspect(profile.target.aspect());
-}
-
-pub(super) fn wire_game_view_actions(surface: ActionSurface<'_>) {
-    let window = surface.main_window();
-    let game_view = surface.global::<GameViewContract>();
-    game_view.on_set_game_view_profile({
-        let weak = window.as_weak();
-        move |index| {
+pub(super) fn wire_game_view_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let weak = surface.main_window().as_weak();
+    let context = context.clone();
+    surface
+        .global::<GameViewContract>()
+        .on_set_game_view_profile(move |index| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let game_view = window.global::<GameViewContract>();
-            set_game_view_profile(&game_view, index);
-        }
-    });
+            if context
+                .render()
+                .set_game_view_profile(&mut context.session().borrow_mut(), index)
+            {
+                let snapshot = context.session().borrow().snapshot();
+                crate::dock::sinks::sync_game_view_profile(&window, &snapshot);
+                context.ui().floating_windows().for_each(|floating| {
+                    crate::dock::sinks::sync_game_view_profile(floating, &snapshot)
+                });
+            }
+        });
 }
 
-/// Map a pointer position on the Game View panel to the play render buffer's
-/// pixel space -- the coordinate system `set_viewport_size` reports to gameplay
-/// as the screen size. Falls back to the raw position when the panel has no
-/// usable size yet.
-pub(super) fn game_view_point_to_buffer_px(window: &MainWindow, x: f32, y: f32) -> (f32, f32) {
-    let game_view = window.global::<GameViewContract>();
-    let scale = window.window().scale_factor();
-    let panel_w = game_view.get_game_view_px_width();
-    let panel_h = game_view.get_game_view_px_height();
-    let surface = ViewportSurfaceMetrics::from_logical(panel_w, panel_h, scale);
-    match game_view_render_metrics(surface, game_view.get_game_view_profile_index(), scale) {
-        Some(buffer) => panel_point_to_buffer_px(
-            panel_w,
-            panel_h,
-            scale,
-            buffer.surface.device_width,
-            buffer.surface.device_height,
-            x,
-            y,
-        ),
-        None => (x, y),
+/// Pointer coordinates belong to the window that emitted them. Map them to
+/// the actual presented buffer, including its letterboxing.
+pub(super) fn game_view_point_to_buffer_px(
+    surface: &SurfaceHandle,
+    buffer: (u32, u32),
+    x: f32,
+    y: f32,
+) -> (f32, f32) {
+    let geometry = match surface {
+        SurfaceHandle::Main(weak) => weak.upgrade().map(|window| {
+            let view = window.global::<GameViewContract>();
+            (
+                view.get_game_view_px_width(),
+                view.get_game_view_px_height(),
+                window.window().scale_factor(),
+            )
+        }),
+        SurfaceHandle::Floating(weak) => weak.upgrade().map(|window| {
+            let view = window.global::<GameViewContract>();
+            (
+                view.get_game_view_px_width(),
+                view.get_game_view_px_height(),
+                window.window().scale_factor(),
+            )
+        }),
+    };
+    match geometry {
+        Some((width, height, scale)) if width >= 1.0 && height >= 1.0 => {
+            panel_point_to_buffer_px(width, height, scale, buffer.0, buffer.1, x, y)
+        }
+        _ => (x, y),
     }
 }

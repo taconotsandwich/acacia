@@ -1,8 +1,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use slint::ComponentHandle;
-
 use crate::GameViewContract;
 
 use super::action_surface::ActionSurface;
@@ -15,21 +13,18 @@ pub(super) fn wire_game_view_input(
     context: &ActionContext,
     input: &Rc<RefCell<ViewportInput>>,
 ) {
-    let window = surface.main_window();
     let game_view = surface.global::<GameViewContract>();
 
     game_view.on_game_view_pointer({
         let input = Rc::clone(input);
         let context = context.clone();
-        let weak = window.as_weak();
+        let handle = surface.handle();
         move |button, kind, x, y| {
             if !context.session().borrow().play_session_state().is_active() {
                 return;
             }
-            let (bx, by) = match weak.upgrade() {
-                Some(window) => game_view_point_to_buffer_px(&window, x, y),
-                None => (x, y),
-            };
+            let (bx, by) =
+                game_view_point_to_buffer_px(&handle, context.render().game_view_size(), x, y);
             let buttons = input
                 .borrow_mut()
                 .game_pointer(button.as_str(), kind.as_str());
@@ -43,15 +38,13 @@ pub(super) fn wire_game_view_input(
     game_view.on_game_view_moved({
         let input = Rc::clone(input);
         let context = context.clone();
-        let weak = window.as_weak();
+        let handle = surface.handle();
         move |x, y| {
             if !context.session().borrow().play_session_state().is_active() {
                 return;
             }
-            let (bx, by) = match weak.upgrade() {
-                Some(window) => game_view_point_to_buffer_px(&window, x, y),
-                None => (x, y),
-            };
+            let (bx, by) =
+                game_view_point_to_buffer_px(&handle, context.render().game_view_size(), x, y);
             let buttons = input.borrow().play_buttons().to_vec();
             let _ = context
                 .session()

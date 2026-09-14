@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use slint::ComponentHandle;
 
 use crate::viewport_contract::ViewportPresentation;
-use crate::{GameViewContract, MainWindow};
+use crate::MainWindow;
 
 use super::action_context::ActionContext;
 use super::background_work::BackgroundWorkTick;
@@ -71,9 +71,6 @@ pub(super) fn start_viewport_timer(
                         asset_preview: asset_surface,
                         game_view: play_surface,
                         scale,
-                        game_view_profile_index: window
-                            .global::<GameViewContract>()
-                            .get_game_view_profile_index(),
                     },
                     Instant::now(),
                 );

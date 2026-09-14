@@ -238,6 +238,7 @@ pub fn sync_all(
     thumbs: &ThumbnailCache<slint::Image>,
 ) {
     let surfaces = window.panel_surfaces();
+    game_view::set_game_view_profile(&surfaces, snapshot);
     set_world_hierarchy(&surfaces, snapshot);
     set_asset_structure(&surfaces, snapshot);
     set_inspector(&surfaces, snapshot);
@@ -278,6 +279,7 @@ pub fn sync_hints(
     thumbs: &ThumbnailCache<slint::Image>,
 ) {
     let surfaces = window.panel_surfaces();
+    game_view::set_game_view_profile(&surfaces, snapshot);
     for hint in hints {
         for setter in hint_setters(hint) {
             setter.run(&surfaces, snapshot, thumbs);
@@ -532,3 +534,6 @@ fn vec_model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
 #[cfg(test)]
 #[path = "../tests/dock/sinks/mod.rs"]
 mod tests;
+
+mod game_view;
+pub use game_view::sync_game_view_profile;

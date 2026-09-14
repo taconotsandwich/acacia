@@ -16,14 +16,13 @@ use tracing_subscriber::EnvFilter;
 
 use crate::dock::sinks::verify_panel_sink_bindings;
 use crate::managed_editor::ManagedEditorDeclarations;
-use crate::{BuildContract, EditorBridge, GameViewContract, MainWindow, ViewportContract};
+use crate::{BuildContract, EditorBridge, MainWindow, ViewportContract};
 use acacia_editor::dock::controller::DockState;
 
 use super::action_context::{ActionContext, ActionState};
 use super::action_registry::wire_actions;
 use super::action_surface::ActionSurface;
 use super::app_state::{INITIAL_DOCK_H, INITIAL_DOCK_W};
-use super::game_view::seed_game_view_profiles;
 use super::gpu_context::EditorGpuContext;
 use super::live_control::LiveDispatcher;
 use super::live_endpoint::LiveEndpoint;
@@ -233,7 +232,6 @@ impl EditorApplication {
         {
             let bridge = window.global::<EditorBridge>();
             let viewport = window.global::<ViewportContract>();
-            let game_view = window.global::<GameViewContract>();
             let build = window.global::<BuildContract>();
             sync_package_capabilities_for_project(
                 &bridge,
@@ -241,8 +239,6 @@ impl EditorApplication {
                 &build,
                 actions.project_root().as_ref(),
             );
-            game_view.set_game_view_profile_index(1);
-            seed_game_view_profiles(&game_view);
             seed_new_project_template_presets(&bridge);
         }
         wire_actions(ActionSurface::main(&window), &actions);
