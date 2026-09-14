@@ -13,15 +13,15 @@ use crate::{InspectorContract, InspectorRow};
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::asset_inspector::css_asset_inspector_rows;
 use super::asset_inspector::node_asset_inspector_rows;
-use super::assets::{asset_kind_icon, asset_object_label};
-use super::options::{
-    component_options, component_picker_message, component_picker_needs_build, entity_label,
-    reference_options,
-};
 use super::target::{set_inspector_target, UiElementInspectorTarget};
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::ui_document::ui_document_inspector_rows;
 use super::{vec_model, PanelSurfaces};
+use acacia_editor::presentation::assets::{asset_kind_icon, asset_object_label};
+use acacia_editor::presentation::options::{
+    component_options, component_picker_message, component_picker_needs_build, entity_label,
+    reference_options,
+};
 
 #[path = "inspector/rgba.rs"]
 mod rgba;
@@ -155,19 +155,26 @@ pub(super) fn set_inspector(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnap
     inspector.set_node_asset_name(SharedString::from(
         snapshot.selected_node_asset_path.as_deref().unwrap_or(""),
     ));
-    inspector.set_component_options(vec_model(component_options(
-        snapshot,
-        &view.component_filter,
-    )));
+    inspector.set_component_options(vec_model(
+        component_options(snapshot, &view.component_filter)
+            .into_iter()
+            .map(Into::into)
+            .collect(),
+    ));
     inspector.set_component_picker_message(SharedString::from(component_picker_message(snapshot)));
     inspector.set_component_picker_needs_build(component_picker_needs_build(snapshot));
-    inspector.set_reference_options(vec_model(reference_options(
-        snapshot,
-        &view.reference.kind,
-        &view.reference.asset_kind,
-        &view.reference.tree.filter,
-        &view.reference.tree.collapsed,
-    )));
+    inspector.set_reference_options(vec_model(
+        reference_options(
+            snapshot,
+            &view.reference.kind,
+            &view.reference.asset_kind,
+            &view.reference.tree.filter,
+            &view.reference.tree.collapsed,
+        )
+        .into_iter()
+        .map(Into::into)
+        .collect(),
+    ));
 }
 
 /// Push the inspector rows while preserving the contract's backing model handle.

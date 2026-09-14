@@ -29,3 +29,71 @@ fn session_publishes_view_changes_without_creating_history() {
     assert_eq!(snapshot.can_undo, before.can_undo);
     assert_eq!(snapshot.dirty_state, before.dirty_state);
 }
+
+use super::activity::*;
+use super::assets::*;
+use super::options::*;
+use crate::asset_tree::FolderNode;
+use crate::session::{EditorJobStatus, ScriptChangePolicy, ScriptReloadState};
+use crate::state::{AssetEntry, ConsoleEntry, Node, ScriptBehaviorEntry};
+use acacia_api_desc::ComponentCategory;
+
+pub(in crate::presentation) fn node(
+    id: &str,
+    name: &str,
+    parent: Option<&str>,
+    order: i32,
+) -> Node {
+    Node::new(id, name)
+        .with_parent_id(parent.map(str::to_string))
+        .with_order(order)
+}
+
+pub(in crate::presentation) fn node_with_scripts(
+    id: &str,
+    name: &str,
+    parent: Option<&str>,
+    order: i32,
+    scripts: &[&str],
+) -> Node {
+    let mut node = node(id, name, parent, order);
+    for script in scripts {
+        node.scripts.insert(
+            (*script).to_string(),
+            acacia_binary::Value::Table(acacia_binary::Table::new()),
+        );
+    }
+    node
+}
+
+pub(in crate::presentation) fn ref_option_pairs(
+    rows: &[ReferenceOptionRow],
+) -> Vec<(String, String)> {
+    rows.iter()
+        .map(|row| (row.label.to_string(), row.value.to_string()))
+        .collect()
+}
+
+pub(in crate::presentation) fn ref_option_tree(
+    rows: &[ReferenceOptionRow],
+) -> Vec<(String, String, i32, bool)> {
+    rows.iter()
+        .map(|row| {
+            (
+                row.label.to_string(),
+                row.value.to_string(),
+                row.depth,
+                row.is_folder,
+            )
+        })
+        .collect()
+}
+
+pub(in crate::presentation) fn no_collapsed() -> HashSet<String> {
+    HashSet::new()
+}
+
+mod activity;
+mod assets;
+mod component_options;
+mod reference_options;

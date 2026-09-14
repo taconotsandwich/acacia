@@ -6,8 +6,8 @@ use slint::SharedString;
 
 use crate::HierarchyRow;
 
-use super::super::hierarchy::{flatten_hierarchy, hierarchy_issue_summaries};
 use super::super::{vec_model, PanelSurfaces};
+use acacia_editor::presentation::hierarchy::{flatten_hierarchy, hierarchy_issue_summaries};
 
 pub fn set_node_asset_structure(
     surfaces: &PanelSurfaces,
@@ -53,7 +53,8 @@ pub fn set_node_asset_structure(
                 &snapshot.presentation.asset_structure.filter,
                 &issue_summaries,
             );
-            structure.set_asset_structure_rows(vec_model(rows));
+            structure
+                .set_asset_structure_rows(vec_model(rows.into_iter().map(Into::into).collect()));
             structure.set_asset_structure_status(SharedString::from(if nodes.is_empty() {
                 "Node asset contains no local nodes."
             } else {

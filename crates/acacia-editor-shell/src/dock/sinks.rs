@@ -21,12 +21,12 @@ mod asset_structure;
 
 #[path = "sinks/assets.rs"]
 mod assets;
+#[path = "sinks/conversions.rs"]
+mod conversions;
 #[path = "sinks/hierarchy.rs"]
 mod hierarchy;
 #[path = "sinks/inspector.rs"]
 mod inspector;
-#[path = "sinks/options.rs"]
-mod options;
 #[path = "sinks/preview.rs"]
 mod preview;
 #[path = "sinks/profiler.rs"]
@@ -43,30 +43,21 @@ mod ui_document;
 
 #[cfg(test)]
 use std::collections::HashMap;
+#[cfg(test)]
 use std::collections::HashSet;
 #[cfg(test)]
 use std::rc::Rc;
 
-#[cfg(test)]
-use acacia_api_desc::ComponentCategory;
-#[cfg(test)]
-use acacia_editor::asset_tree::FolderNode;
 use acacia_editor::panels::{self, PanelRegistrationError};
 use acacia_editor::session::EditorRefreshHint;
-#[cfg(test)]
-use acacia_editor::session::{EditorJobStatus, ScriptChangePolicy, ScriptReloadState};
-#[cfg(test)]
-use acacia_editor::state::ConsoleEntry;
 use acacia_editor::state::EditorPanelSnapshot;
-#[cfg(test)]
-use acacia_editor::state::ScriptBehaviorEntry;
 #[cfg(test)]
 use acacia_editor::state::{AssetEntry, InspectorSection, Node};
 #[cfg(test)]
 use acacia_profiler::{FrameDetail, FrameSummary};
 #[cfg(test)]
 use slint::Color;
-use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 #[cfg(test)]
 use crate::dock::projection::replace_model_rows;
@@ -84,10 +75,6 @@ use crate::{
 use acacia_editor::authoring_source::read_ui_document_outline;
 #[cfg(test)]
 use acacia_editor::authoring_source::{read_css_asset_source, read_node_asset_nodes};
-#[cfg(test)]
-use activity::{
-    debugger_rows, log_row, task_rows, task_status_label, visible_log_entries, LogOptions,
-};
 use activity::{set_debugger, set_log, set_tasks};
 #[cfg(test)]
 use asset_inspector::{css_asset_inspector_rows, node_asset_inspector_rows};
@@ -97,30 +84,15 @@ use asset_structure::{
     flatten_css_structure, flatten_ui_structure, selected_asset, selected_node_asset_row,
 };
 #[cfg(test)]
-pub(crate) use assets::asset_kind_icon;
-#[cfg(test)]
-use assets::{
-    asset_data_type_label, asset_icon, asset_row, child_folder_nodes, filtered_assets_in_folder,
-    folder_row,
-};
-use assets::{
-    asset_folder_tree_rows, asset_state_label, reference_asset_matches, search_asset_leaf_row,
-    set_asset_browser_folder, set_asset_child_folders, set_assets, set_folders,
-};
-use hierarchy::{child_indices_sorted, root_indices_sorted, set_world_hierarchy};
-#[cfg(test)]
-use hierarchy::{flatten_hierarchy, hierarchy_issue_summaries, node_kind_icon_token};
+use assets::asset_row;
+use assets::{set_asset_browser_folder, set_asset_child_folders, set_assets, set_folders};
+use hierarchy::set_world_hierarchy;
 #[cfg(any(test, feature = "editor-package-acacia-ui"))]
 use inspector::parse_swatch_color;
 use inspector::InspectorOptions;
 use inspector::{blank_inspector_row, inspector_row, section_header_row, set_inspector};
 #[cfg(test)]
 use inspector::{inspector_section_rows, inspector_section_rows_for_mode};
-#[cfg(test)]
-use options::{
-    component_options, component_picker_message, component_picker_needs_build,
-    filter_assets_by_kind, reference_options,
-};
 #[cfg(test)]
 use preview::asset_has_preview;
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
@@ -586,10 +558,6 @@ pub fn sync_console(window: &impl BridgeSurface, snapshot: &EditorPanelSnapshot)
 }
 
 /// Collect a Slint `[string]` model into a set of owned ids.
-fn id_set(model: &ModelRc<SharedString>) -> HashSet<String> {
-    model.iter().map(|value| value.to_string()).collect()
-}
-
 fn vec_model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(rows))
 }

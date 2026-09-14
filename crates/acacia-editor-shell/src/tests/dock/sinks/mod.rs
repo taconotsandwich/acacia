@@ -1,5 +1,4 @@
 use super::*;
-use crate::ReferenceOptionRow;
 use acacia_editor::state::{
     AnimationKeyView, AnimationLaneView, AnimationPanelView, InspectorField, SectionKind,
 };
@@ -11,23 +10,6 @@ fn node(id: &str, name: &str, parent: Option<&str>, order: i32) -> Node {
     Node::new(id, name)
         .with_parent_id(parent.map(str::to_string))
         .with_order(order)
-}
-
-fn node_with_scripts(
-    id: &str,
-    name: &str,
-    parent: Option<&str>,
-    order: i32,
-    scripts: &[&str],
-) -> Node {
-    let mut node = node(id, name, parent, order);
-    for script in scripts {
-        node.scripts.insert(
-            (*script).to_string(),
-            acacia_binary::Value::Table(acacia_binary::Table::new()),
-        );
-    }
-    node
 }
 
 /// Build an `InspectorOptions` over the given asset/node slices, mirroring
@@ -58,37 +40,8 @@ fn material_field(name: &str, key: &str, value: &str, editor_kind: &str) -> Insp
     field
 }
 
-/// Flatten a reference-option list into `(label, value)` pairs for assertions.
-fn ref_option_pairs(rows: &[ReferenceOptionRow]) -> Vec<(String, String)> {
-    rows.iter()
-        .map(|row| (row.label.to_string(), row.value.to_string()))
-        .collect()
-}
-
-/// Flatten a reference-option list into `(label, value, depth, is_folder)`
-/// tuples for asserting the tree shape.
-fn ref_option_tree(rows: &[ReferenceOptionRow]) -> Vec<(String, String, i32, bool)> {
-    rows.iter()
-        .map(|row| {
-            (
-                row.label.to_string(),
-                row.value.to_string(),
-                row.depth,
-                row.is_folder,
-            )
-        })
-        .collect()
-}
-
-/// The "fully expanded" collapsed-folder set the picker opens with: empty, so
-/// every folder shows its contents.
-fn no_collapsed() -> HashSet<String> {
-    HashSet::new()
-}
-
 mod animation;
 mod asset_rows;
-mod component_options;
 mod hierarchy;
 mod hint_dispatch;
 mod inspector_rows;

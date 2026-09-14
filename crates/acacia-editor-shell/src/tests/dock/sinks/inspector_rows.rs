@@ -549,40 +549,6 @@ fn importer_setting_keeps_its_catalog_widget_when_value_matches_an_asset_id() {
 }
 
 #[test]
-fn folder_row_labels_root_as_assets_and_marks_selection() {
-    let root = FolderNode {
-        path: String::new(),
-        name: String::new(),
-        depth: 0,
-        asset_count: 3,
-        has_children: true,
-    };
-    // The root's display name is substituted for the empty segment, and it is
-    // selected when the browser is scoped to "".
-    let row = folder_row(&root, "");
-    assert_eq!(row.path.as_str(), "");
-    assert_eq!(row.name.as_str(), "Assets");
-    assert_eq!(row.asset_count, 3);
-    assert!(row.selected);
-
-    let child = FolderNode {
-        path: "textures/ui".to_string(),
-        name: "ui".to_string(),
-        depth: 2,
-        asset_count: 2,
-        has_children: false,
-    };
-    // A nested folder keeps its own name and is selected only when it is the
-    // scoped folder.
-    let row = folder_row(&child, "textures/ui");
-    assert_eq!(row.path.as_str(), "textures/ui");
-    assert_eq!(row.name.as_str(), "ui");
-    assert_eq!(row.depth, 2);
-    assert!(row.selected);
-    assert!(!folder_row(&child, "textures").selected);
-}
-
-#[test]
 fn selected_asset_fields_derives_strip_strings_including_joined_labels() {
     let mut state = acacia_editor::state::EditorState::default();
     state.set_assets(vec![

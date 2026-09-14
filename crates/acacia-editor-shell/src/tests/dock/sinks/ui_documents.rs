@@ -1,4 +1,6 @@
 use super::*;
+use acacia_api_desc::ComponentCategory;
+use acacia_editor::presentation::hierarchy::flatten_hierarchy;
 
 #[test]
 fn ui_canvas_node_appends_ui_document_rows() {

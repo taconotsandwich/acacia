@@ -1,7 +1,8 @@
 use acacia_editor::state::EditorPanelSnapshot;
 use slint::SharedString;
 
-use super::{asset_state_label, vec_model, PanelSurfaces};
+use super::{vec_model, PanelSurfaces};
+use acacia_editor::presentation::assets::asset_state_label;
 
 pub(super) fn set_project(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let bridge = surfaces.bridge();

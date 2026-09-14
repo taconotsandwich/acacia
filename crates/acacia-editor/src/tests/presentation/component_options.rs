@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn component_options_use_native_components_and_compiled_scripts_not_script_assets() {
-    let mut state = acacia_editor::state::EditorState::default();
+    let mut state = crate::state::EditorState::default();
     state.set_nodes(vec![node("node-1", "Player", None, 0)]);
     state.select_node("node-1");
     state.set_assets(vec![AssetEntry::new(
@@ -17,7 +17,7 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
             simple_name: "RealBehavior".to_string(),
             type_id: 1,
             callback_mask: 0,
-            dimension: acacia_editor::state::ScriptDimension::General,
+            dimension: crate::state::ScriptDimension::General,
             fields: Vec::new(),
         }],
         None,
@@ -66,7 +66,7 @@ fn component_options_use_locked_inspector_target_not_active_selection() {
         "Health".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
-    let mut state = acacia_editor::state::EditorState::default();
+    let mut state = crate::state::EditorState::default();
     state.set_nodes(vec![node("locked", "Locked", None, 0), active]);
     state.select_node("locked");
     state.set_inspector_locked(true);
@@ -100,7 +100,7 @@ fn component_options_use_locked_inspector_target_not_active_selection() {
 
 #[test]
 fn component_picker_message_surfaces_manifest_errors_when_no_components_exist() {
-    let mut state = acacia_editor::state::EditorState::default();
+    let mut state = crate::state::EditorState::default();
     state.set_nodes(vec![node("node-1", "Player", None, 0)]);
     state.select_node("node-1");
     state.set_script_behavior_manifest(
@@ -127,7 +127,7 @@ fn component_picker_message_surfaces_manifest_errors_when_no_components_exist() 
 /// fallback forever.
 #[test]
 fn component_picker_message_surfaces_manifest_error_even_with_native_components() {
-    let mut state = acacia_editor::state::EditorState::default();
+    let mut state = crate::state::EditorState::default();
     state.set_nodes(vec![node("node-1", "Player", None, 0)]);
     state.select_node("node-1");
     state.set_script_behavior_manifest(
@@ -167,7 +167,7 @@ fn component_picker_message_surfaces_manifest_error_even_with_native_components(
 
 #[test]
 fn component_picker_needs_build_is_false_once_scripts_are_compiled() {
-    let mut state = acacia_editor::state::EditorState::default();
+    let mut state = crate::state::EditorState::default();
     state.set_nodes(vec![node("node-1", "Player", None, 0)]);
     state.select_node("node-1");
     state.set_script_behavior_manifest(
@@ -176,7 +176,7 @@ fn component_picker_needs_build_is_false_once_scripts_are_compiled() {
             simple_name: "RealBehavior".to_string(),
             type_id: 1,
             callback_mask: 0,
-            dimension: acacia_editor::state::ScriptDimension::General,
+            dimension: crate::state::ScriptDimension::General,
             fields: Vec::new(),
         }],
         None,
@@ -195,13 +195,13 @@ fn component_picker_needs_build_is_false_once_scripts_are_compiled() {
 /// `AcaciaScript3D`, which have no transform to bind on a general node.
 #[test]
 fn component_options_for_general_node_offer_only_any_and_general() {
+    use crate::state::{NodeDimension, ScriptDimension};
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey,
     };
     use acacia_api_manifest::DescriptorManifest;
-    use acacia_editor::state::{NodeDimension, ScriptDimension};
 
-    let mut state = acacia_editor::state::EditorState::default();
+    let mut state = crate::state::EditorState::default();
     state.set_nodes(vec![Node::new_with_dimension(
         "logic",
         "Logic",

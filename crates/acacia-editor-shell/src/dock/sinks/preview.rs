@@ -6,7 +6,8 @@ use acacia_editor::authoring_source::is_image_path;
 use super::PanelSurfaces;
 
 use super::asset_structure::selected_asset;
-use super::hierarchy::{hierarchy_row_name, preorder_indices};
+use super::hierarchy::hierarchy_row_name;
+use acacia_editor::presentation::hierarchy::preorder_indices;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_editor::authoring_source::is_ui_document_asset;
 #[cfg(feature = "editor-package-acacia-ui")]

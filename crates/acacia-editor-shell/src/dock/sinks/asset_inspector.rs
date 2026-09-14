@@ -12,12 +12,12 @@ use crate::InspectorRow;
 
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::asset_structure::css_structure_id_exists;
-use super::hierarchy::preorder_indices;
-use super::options::component_display_name;
 use super::{blank_inspector_row, inspector_row, section_header_row, InspectorOptions};
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_editor::authoring_source::{is_css_stylesheet_asset, read_css_asset_source};
 use acacia_editor::authoring_source::{is_node_asset, read_node_asset_nodes};
+use acacia_editor::presentation::hierarchy::preorder_indices;
+use acacia_editor::presentation::options::component_display_name;
 
 pub(super) fn node_asset_inspector_rows(
     snapshot: &EditorPanelSnapshot,

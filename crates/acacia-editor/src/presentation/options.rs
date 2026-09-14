@@ -1,24 +1,36 @@
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ComponentOptionRow {
+    pub name: String,
+    pub path: String,
+    pub kind: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReferenceOptionRow {
+    pub label: String,
+    pub value: String,
+    pub path: String,
+    pub kind: String,
+    pub depth: i32,
+    pub is_folder: bool,
+    pub expanded: bool,
+    pub has_children: bool,
+}
+
 use std::collections::HashSet;
 
-use acacia_api_desc::{ComponentCategory, ComponentDescriptor};
-use acacia_editor::asset_tree;
-use acacia_editor::state::{
+use crate::asset_tree;
+use crate::state::{
     component_attaches_to, script_attaches_to, AssetEntry, EditorPanelSnapshot, Node,
     ScriptBehaviorEntry,
 };
-use slint::SharedString;
+use acacia_api_desc::{ComponentCategory, ComponentDescriptor};
 
-use crate::{ComponentOptionRow, ReferenceOptionRow};
+use super::assets::{asset_folder_tree_rows, reference_asset_matches, search_asset_leaf_row};
+use super::hierarchy::{child_indices_sorted, root_indices_sorted};
 
-use super::{
-    asset_folder_tree_rows, child_indices_sorted, reference_asset_matches, root_indices_sorted,
-    search_asset_leaf_row,
-};
-
-pub(super) fn component_options(
-    snapshot: &EditorPanelSnapshot,
-    filter: &str,
-) -> Vec<ComponentOptionRow> {
+pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<ComponentOptionRow> {
     if snapshot.inspector_target_type != "node" {
         return Vec::new();
     }
@@ -49,14 +61,14 @@ pub(super) fn component_options(
                 && component_descriptor_matches(descriptor, &filter)
         })
         .map(|descriptor| ComponentOptionRow {
-            name: SharedString::from(component_display_name(descriptor)),
+            name: String::from(component_display_name(descriptor)),
             // Just the category: the name is already shown bold above this
             // caption, so re-printing it here (plus the raw internal
             // DescriptorKey, e.g. "acacia.render3d.PointLight3D") was pure
             // redundant noise (dogfood finding E13).
-            path: SharedString::from(component_category_label(&descriptor.category)),
-            kind: SharedString::from("Component"),
-            value: SharedString::from(descriptor.name.as_str()),
+            path: String::from(component_category_label(&descriptor.category)),
+            kind: String::from("Component"),
+            value: String::from(descriptor.name.as_str()),
         })
         .collect::<Vec<_>>();
 
@@ -76,10 +88,10 @@ pub(super) fn component_options(
                     && script_matches(behavior, &filter)
             })
             .map(|behavior| ComponentOptionRow {
-                name: SharedString::from(behavior.simple_name.as_str()),
-                path: SharedString::from(behavior.full_name.as_str()),
-                kind: SharedString::from("Script"),
-                value: SharedString::from(behavior.full_name.as_str()),
+                name: String::from(behavior.simple_name.as_str()),
+                path: String::from(behavior.full_name.as_str()),
+                kind: String::from("Script"),
+                value: String::from(behavior.full_name.as_str()),
             }),
     );
     rows.sort_by(|a, b| {
@@ -113,7 +125,7 @@ pub(super) fn component_options(
 /// For "node", the candidate set is the world node tree, rendered as a
 /// depth-annotated tree (no folder/expansion machinery — nodes have no folders);
 /// a non-empty `filter` flattens to matching node leaves.
-pub(super) fn reference_options(
+pub fn reference_options(
     snapshot: &EditorPanelSnapshot,
     kind: &str,
     asset_kind: &str,
@@ -145,10 +157,10 @@ pub(super) fn reference_options(
 /// The leading "None" clear leaf shared by every picker kind.
 fn reference_none_row() -> ReferenceOptionRow {
     ReferenceOptionRow {
-        label: SharedString::from("None"),
-        value: SharedString::new(),
-        path: SharedString::new(),
-        kind: SharedString::new(),
+        label: String::from("None"),
+        value: String::new(),
+        path: String::new(),
+        kind: String::new(),
         depth: 0,
         is_folder: false,
         expanded: false,
@@ -167,7 +179,7 @@ fn reference_none_row() -> ReferenceOptionRow {
 /// entry carrying a harvested `data_type_name` also matches that exact type.
 /// `AssetRef<MaterialAsset>` (expected key "material") is the base material
 /// reference: it accepts authored material asset variants only.
-pub(super) fn filter_assets_by_kind<'a>(
+pub fn filter_assets_by_kind<'a>(
     assets: &'a [AssetEntry],
     asset_kind: &str,
 ) -> Vec<&'a AssetEntry> {
@@ -308,10 +320,10 @@ fn node_matches_component_type(node: &Node, filter: &NodeComponentFilter<'_>) ->
 /// A single selectable node leaf row in the node picker.
 fn node_leaf_row(node: &Node, depth: i32) -> ReferenceOptionRow {
     ReferenceOptionRow {
-        label: SharedString::from(entity_label(node)),
-        value: SharedString::from(node.id.as_str()),
-        path: SharedString::new(),
-        kind: SharedString::new(),
+        label: String::from(entity_label(node)),
+        value: String::from(node.id.as_str()),
+        path: String::new(),
+        kind: String::new(),
         depth,
         is_folder: false,
         expanded: false,
@@ -325,7 +337,7 @@ fn reference_label_matches(label: &str, filter: &str) -> bool {
     filter.is_empty() || label.to_lowercase().contains(filter)
 }
 
-pub(super) fn component_display_name(descriptor: &ComponentDescriptor) -> &str {
+pub fn component_display_name(descriptor: &ComponentDescriptor) -> &str {
     if descriptor.display_name.trim().is_empty() {
         descriptor.name.as_str()
     } else {
@@ -365,7 +377,7 @@ fn script_matches(behavior: &ScriptBehaviorEntry, filter: &str) -> bool {
         || behavior.full_name.to_lowercase().contains(filter)
 }
 
-pub(super) fn component_picker_message(snapshot: &EditorPanelSnapshot) -> String {
+pub fn component_picker_message(snapshot: &EditorPanelSnapshot) -> String {
     // Native component descriptors (Transform, Camera3D, ...) load unconditionally
     // at project open and are never empty, so gating on them here would hide the
     // real script-discovery error behind the generic fallback forever. Gate on
@@ -383,13 +395,13 @@ pub(super) fn component_picker_message(snapshot: &EditorPanelSnapshot) -> String
 /// to action. True exactly when [`component_picker_message`] is surfacing the
 /// real script-discovery error rather than the generic "no components"
 /// fallback, since Build Scripts only resolves that one state.
-pub(super) fn component_picker_needs_build(snapshot: &EditorPanelSnapshot) -> bool {
+pub fn component_picker_needs_build(snapshot: &EditorPanelSnapshot) -> bool {
     snapshot.script_behaviors.is_empty() && snapshot.script_behavior_discovery_error.is_some()
 }
 
 /// Picker label for a world node: its name, falling back to the id when the
 /// name is empty (entities have no filesystem path to show).
-pub(super) fn entity_label(node: &Node) -> String {
+pub fn entity_label(node: &Node) -> String {
     if node.name.trim().is_empty() {
         node.id.clone()
     } else {

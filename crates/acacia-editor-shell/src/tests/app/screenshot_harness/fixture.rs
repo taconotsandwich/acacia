@@ -37,7 +37,7 @@ pub(super) fn seed_material_asset_target(ui: &MainWindow) {
     bridge.set_inspector_selection_count(1);
     bridge.set_inspector_can_rename(true);
     inspector.set_inspector_target_kind(s("material"));
-    inspector.set_inspector_target_icon(s(crate::dock::sinks::asset_kind_icon("material")));
+    inspector.set_inspector_target_icon(s(acacia_editor::presentation::assets::asset_kind_icon("material")));
     inspector.set_inspector_target_source(s("Asset"));
     inspector.set_inspector_has_enabled_toggle(false);
 }

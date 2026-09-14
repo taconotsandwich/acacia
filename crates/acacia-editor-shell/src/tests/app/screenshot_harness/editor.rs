@@ -271,7 +271,7 @@ fn render_editor_screenshot() {
         kind: s(kind),
         state: s("ready"),
         path: s(name),
-        icon: s(crate::dock::sinks::asset_kind_icon(kind)),
+        icon: s(acacia_editor::presentation::assets::asset_kind_icon(kind)),
         has_thumbnail: false,
         selected: sel,
         ..Default::default()

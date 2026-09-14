@@ -1,3 +1,8 @@
+pub mod activity;
+pub mod assets;
+pub mod hierarchy;
+pub mod options;
+
 use std::collections::HashSet;
 
 /// Editor view state is independent of widgets and is not part of undo history.

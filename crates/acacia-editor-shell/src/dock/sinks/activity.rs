@@ -1,51 +1,28 @@
-use std::collections::HashSet;
-
-use acacia_editor::session::{
-    EditorJobSnapshot, EditorJobStatus, ScriptChangePolicy, ScriptReloadState,
-};
-use acacia_editor::state::{
-    console_entries_with_diagnostics, ConsoleEntry, ConsoleLevel, EditorPanelSnapshot,
-};
-use slint::SharedString;
-
 use super::{vec_model, PanelSurfaces};
-use crate::{DebuggerRow, LogContract, LogRow, TaskRow};
-
-#[derive(Clone, Copy)]
-pub(super) struct LogOptions {
-    pub(super) show_info: bool,
-    pub(super) show_warn: bool,
-    pub(super) show_error: bool,
-    pub(super) collapse_duplicates: bool,
-}
-
-impl LogOptions {
-    fn from_contract(log: &LogContract) -> Self {
-        Self {
-            show_info: log.get_log_show_info(),
-            show_warn: log.get_log_show_warn(),
-            show_error: log.get_log_show_error(),
-            collapse_duplicates: log.get_log_collapse_duplicates(),
-        }
-    }
-}
+use acacia_editor::presentation::activity::{
+    debugger_rows, log_row, task_rows, visible_log_entries, LogOptions,
+};
+use acacia_editor::presentation::activity::{log_level_label, log_summary, selected_log_index};
+use acacia_editor::state::EditorPanelSnapshot;
+use slint::SharedString;
 
 pub(super) fn set_log(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let log = surfaces.log();
-    let options = LogOptions::from_contract(log);
+    let options = LogOptions {
+        show_info: log.get_log_show_info(),
+        show_warn: log.get_log_show_warn(),
+        show_error: log.get_log_show_error(),
+        collapse_duplicates: log.get_log_collapse_duplicates(),
+    };
     let visible = visible_log_entries(snapshot, options);
     let requested = log.get_selected_log_index();
-    let selected_index = if visible.iter().any(|(index, _)| *index as i32 == requested) {
-        requested
-    } else {
-        visible.last().map(|(index, _)| *index as i32).unwrap_or(-1)
-    };
+    let selected_index = selected_log_index(&visible, requested);
     log.set_selected_log_index(selected_index);
 
     let rows = visible
         .iter()
-        .map(|(index, entry)| log_row(*index, entry, *index as i32 == selected_index))
-        .collect::<Vec<_>>();
+        .map(|(index, entry)| log_row(*index, entry, *index as i32 == selected_index).into())
+        .collect::<Vec<crate::LogRow>>();
     log.set_log_rows(vec_model(rows));
 
     if selected_index >= 0 {
@@ -66,232 +43,58 @@ pub(super) fn set_log(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) 
     log.set_selected_log_source(SharedString::new());
 }
 
-pub(super) fn visible_log_entries(
-    snapshot: &EditorPanelSnapshot,
-    options: LogOptions,
-) -> Vec<(usize, ConsoleEntry)> {
-    let mut rows = Vec::new();
-    let mut seen = HashSet::<(&'static str, String, String)>::new();
-    for (index, entry) in console_entries_with_diagnostics(snapshot)
-        .into_iter()
-        .enumerate()
-    {
-        if !log_level_visible(&entry.level, options) {
-            continue;
-        }
-        let signature = (
-            log_level_label(&entry.level),
-            entry.source.clone(),
-            entry.message.clone(),
-        );
-        if options.collapse_duplicates && !seen.insert(signature) {
-            continue;
-        }
-        rows.push((index, entry));
-    }
-    rows
-}
-
-fn log_level_visible(level: &ConsoleLevel, options: LogOptions) -> bool {
-    match level {
-        ConsoleLevel::Info => options.show_info,
-        ConsoleLevel::Warn => options.show_warn,
-        ConsoleLevel::Error => options.show_error,
-    }
-}
-
 pub(super) fn set_debugger(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let debugger = surfaces.debugger();
-    debugger.set_debugger_rows(vec_model(debugger_rows(snapshot)));
+    debugger.set_debugger_rows(vec_model(
+        debugger_rows(snapshot)
+            .into_iter()
+            .map(Into::into)
+            .collect(),
+    ));
 }
 
 pub(super) fn set_tasks(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let tasks = surfaces.tasks();
-    tasks.set_task_rows(vec_model(task_rows(snapshot)));
+    tasks.set_task_rows(vec_model(
+        task_rows(snapshot).into_iter().map(Into::into).collect(),
+    ));
 }
 
-/// Map the snapshot's job queue into the Tasks panel rows. Pure so it can be
-/// unit tested without a window; `set_tasks` just pushes the result onto the
-/// Tasks contract.
-pub(super) fn task_rows(snapshot: &EditorPanelSnapshot) -> Vec<TaskRow> {
-    snapshot.jobs.iter().map(task_row).collect()
-}
-
-fn task_row(job: &EditorJobSnapshot) -> TaskRow {
-    let status = task_status_label(&job.status);
-    TaskRow {
-        id: job.id.as_u64() as i32,
-        label: SharedString::from(job.label.as_str()),
-        status: SharedString::from(status),
-        progress: i32::from(job.progress_percent),
-        message: SharedString::from(task_message(job).as_str()),
-        is_running: job.status == EditorJobStatus::Running,
-        is_failed: job.status == EditorJobStatus::Failed,
-    }
-}
-
-fn task_message(job: &EditorJobSnapshot) -> String {
-    match job.status {
-        EditorJobStatus::Failed => {
-            let summary = job.message.trim();
-            if summary.is_empty() {
-                "Failed - see Log".to_string()
-            } else {
-                format!("{summary} See Log.")
-            }
-        }
-        EditorJobStatus::Cancelled => "Cancelled".to_string(),
-        _ => job.message.clone(),
-    }
-}
-
-pub(super) fn log_row(index: usize, entry: &ConsoleEntry, selected: bool) -> LogRow {
-    LogRow {
-        index: index as i32,
-        level: SharedString::from(log_level_label(&entry.level)),
-        summary: SharedString::from(log_summary(&entry.message).as_str()),
-        detail: SharedString::from(entry.message.as_str()),
-        source: SharedString::from(entry.source.as_str()),
-        selected,
-    }
-}
-
-fn log_summary(message: &str) -> String {
-    message
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or("")
-        .to_string()
-}
-
-pub(super) fn debugger_rows(snapshot: &EditorPanelSnapshot) -> Vec<DebuggerRow> {
-    let mut rows = vec![
-        debugger_row(
-            "Scripts",
-            "Reload state",
-            script_reload_state_label(snapshot.script_reload_state),
-            script_reload_state_detail(snapshot.script_reload_state),
-            if snapshot.script_reload_state == ScriptReloadState::ReloadFailed {
-                "Error"
-            } else if snapshot.script_reload_state == ScriptReloadState::ReloadPending {
-                "Warn"
-            } else {
-                "Info"
-            },
-        ),
-        debugger_row(
-            "Scripts",
-            "Change policy",
-            script_change_policy_label(snapshot.script_change_policy),
-            script_change_policy_detail(snapshot.script_change_policy),
-            "Info",
-        ),
-    ];
-
-    for entry in snapshot
-        .console_entries
-        .iter()
-        .rev()
-        .filter(|entry| entry.level == ConsoleLevel::Error && debugger_source(&entry.source))
-        .take(6)
-    {
-        rows.push(debugger_row(
-            "Errors",
-            entry.source.as_str(),
-            log_summary(&entry.message).as_str(),
-            entry.message.as_str(),
-            "Error",
-        ));
-    }
-
-    rows
-}
-
-fn debugger_row(
-    section: &str,
-    label: &str,
-    value: &str,
-    detail: &str,
-    severity: &str,
-) -> DebuggerRow {
-    DebuggerRow {
-        section: SharedString::from(section),
-        label: SharedString::from(label),
-        value: SharedString::from(value),
-        detail: SharedString::from(detail),
-        severity: SharedString::from(severity),
-    }
-}
-
-fn debugger_source(source: &str) -> bool {
-    matches!(
-        source,
-        "play" | "runtime" | "scripting" | "script-reload" | "viewport"
-    )
-}
-
-/// Short display strings for log levels. The Slint side matches on these exact
-/// words ("Error"/"Warn") to pick row colors.
-fn log_level_label(level: &ConsoleLevel) -> &'static str {
-    match level {
-        ConsoleLevel::Info => "Info",
-        ConsoleLevel::Warn => "Warn",
-        ConsoleLevel::Error => "Error",
-    }
-}
-
-fn script_reload_state_label(state: ScriptReloadState) -> &'static str {
-    match state {
-        ScriptReloadState::Idle => "Idle",
-        ScriptReloadState::Building => "Building",
-        ScriptReloadState::ReloadPending => "Reload pending",
-        ScriptReloadState::Reloading => "Reloading",
-        ScriptReloadState::ReloadFailed => "Reload failed",
-    }
-}
-
-fn script_reload_state_detail(state: ScriptReloadState) -> &'static str {
-    match state {
-        ScriptReloadState::Idle => "No script build or reload is active.",
-        ScriptReloadState::Building => "Build Scripts is compiling managed assemblies.",
-        ScriptReloadState::ReloadPending => "Reload is waiting for the active lock or policy.",
-        ScriptReloadState::Reloading => "The play session is applying script changes.",
-        ScriptReloadState::ReloadFailed => {
-            "The last build or reload failed. Select the Log entry for full diagnostics."
+impl From<acacia_editor::presentation::activity::LogRow> for crate::LogRow {
+    fn from(row: acacia_editor::presentation::activity::LogRow) -> Self {
+        Self {
+            index: row.index,
+            level: row.level.into(),
+            summary: row.summary.into(),
+            detail: row.detail.into(),
+            source: row.source.into(),
+            selected: row.selected,
         }
     }
 }
 
-fn script_change_policy_label(policy: ScriptChangePolicy) -> &'static str {
-    match policy {
-        ScriptChangePolicy::ReloadAndContinue => "Reload and continue",
-        ScriptChangePolicy::ReloadAfterPlay => "Reload after play",
-        ScriptChangePolicy::StopPlayAndReload => "Stop play and reload",
-    }
-}
-
-fn script_change_policy_detail(policy: ScriptChangePolicy) -> &'static str {
-    match policy {
-        ScriptChangePolicy::ReloadAndContinue => {
-            "Apply supported script changes while play mode is active."
-        }
-        ScriptChangePolicy::ReloadAfterPlay => "Queue script reload until the play session exits.",
-        ScriptChangePolicy::StopPlayAndReload => {
-            "Stop the active play session before applying script changes."
+impl From<acacia_editor::presentation::activity::TaskRow> for crate::TaskRow {
+    fn from(row: acacia_editor::presentation::activity::TaskRow) -> Self {
+        Self {
+            id: row.id,
+            label: row.label.into(),
+            status: row.status.into(),
+            progress: row.progress,
+            message: row.message.into(),
+            is_running: row.is_running,
+            is_failed: row.is_failed,
         }
     }
 }
 
-/// Lowercase status words for Tasks-panel rows. The Slint side compares against
-/// these exact strings ("running"/"failed"/...) to pick the row's status-dot
-/// color; `TaskRow` also carries precomputed `is-running`/`is-failed` booleans.
-pub(super) fn task_status_label(status: &EditorJobStatus) -> &'static str {
-    match status {
-        EditorJobStatus::Queued => "queued",
-        EditorJobStatus::Running => "running",
-        EditorJobStatus::Succeeded => "done",
-        EditorJobStatus::Failed => "failed",
-        EditorJobStatus::Cancelled => "cancelled",
+impl From<acacia_editor::presentation::activity::DebuggerRow> for crate::DebuggerRow {
+    fn from(row: acacia_editor::presentation::activity::DebuggerRow) -> Self {
+        Self {
+            section: row.section.into(),
+            label: row.label.into(),
+            value: row.value.into(),
+            detail: row.detail.into(),
+            severity: row.severity.into(),
+        }
     }
 }
