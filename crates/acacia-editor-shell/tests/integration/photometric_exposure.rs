@@ -67,11 +67,15 @@ fn write_manifest_output(
 ) {
     let target = ImportTarget::default();
     let mut write = ProjectImportStore::begin_write(project_root).unwrap();
-    let registry = format!(
-        "{}\n[[assets]]\nid = \"{asset_id}\"\npath = \"{source_path}\"\nkey = \"project://{source_path}\"\ntype_name = \"{type_name}\"\n[assets.importer]\nimporter_id = \"test.model\"\n[assets.importer.settings]\n",
-        write.registry_mut().to_toml().unwrap()
-    );
-    *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&registry).unwrap();
+    let mut registry: toml::Value =
+        toml::from_str(&write.registry_mut().to_toml().unwrap()).unwrap();
+    let entry = toml::from_str(&format!(
+        "id = \"{asset_id}\"\npath = \"{source_path}\"\nkey = \"project://{source_path}\"\ntype_name = \"{type_name}\"\n[importer]\nimporter_id = \"test.model\"\n[importer.settings]\n"
+    ))
+    .unwrap();
+    registry["assets"].as_array_mut().unwrap().push(entry);
+    *write.registry_mut() =
+        acacia_asset::AssetRegistry::from_toml(&toml::to_string(&registry).unwrap()).unwrap();
     let savepoint = write.begin_savepoint().unwrap();
     let staged = savepoint.output_dir().join(format!("{asset_id}.bin"));
     std::fs::write(&staged, bytes).unwrap();

@@ -280,10 +280,7 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            // A duplicate is always a fixed [40,40] nudge and never disturbs the
-            // stored clipboard (the session builds a LOCAL fragment). Re-publish the
-            // clipboard state afterwards so the prop can never drift from session
-            // truth across an edit.
+            // Duplicate uses a fixed [40,40] nudge and preserves the clipboard.
             run_command(&actions, &window, |session| {
                 session.duplicate_graph_selection([40.0, 40.0]).0
             });

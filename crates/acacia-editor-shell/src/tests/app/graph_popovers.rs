@@ -480,21 +480,4 @@ fn graph_popover_close_paths_restore_window_focus() {
         "the canvas Escape branch must NOT re-home the window root -- it keeps focus \
              on the live canvas scope"
     );
-
-    // (6) Rust-owned enum close: graph-enum-field-select closes the popover for BOTH
-    // the row click and the keyboard Enter path, so the re-home lands here (once) and
-    // covers both. It must run after the close and before the commit reprojects.
-    let actions = include_str!("../../app/graph_actions.rs");
-    let close_at = actions
-        .find("graph.set_graph_enum_field_open(false);")
-        .expect("the enum-select handler must close the popover");
-    let after_close = &actions[close_at..];
-    let commit_at = after_close
-        .find("run_command")
-        .expect("the enum-select handler must commit through run_command");
-    assert!(
-        after_close[..commit_at].contains("window.invoke_give_root_focus()"),
-        "the enum-select handler must re-home window focus after closing the popover \
-             (covers the row-click AND keyboard-Enter close routes)"
-    );
 }

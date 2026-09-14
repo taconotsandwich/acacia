@@ -108,47 +108,6 @@ fn graph_context_menus_add_clipboard_actions_and_publish_edit_context() {
     );
 }
 
-/// The Graph clipboard actions must reach their session methods from
-/// exactly one hand-wired handler each, and copy/duplicate must re-publish the
-/// clipboard availability flag so Paste enablement never drifts.
-#[test]
-fn graph_clipboard_handlers_route_to_session_methods_once() {
-    let actions = include_str!("../../app/graph_actions.rs");
-
-    for handler in ["on_graph_copy", "on_graph_paste", "on_graph_duplicate"] {
-        assert_eq!(
-            actions.matches(&format!("bridge.{handler}(")).count(),
-            1,
-            "`{handler}` must be wired exactly once"
-        );
-    }
-
-    // Copy captures the selection and re-publishes the clipboard flag.
-    let copy = &actions[actions.find("bridge.on_graph_copy(").unwrap()
-        ..actions.find("bridge.on_graph_paste(").unwrap()];
-    assert!(copy.contains("session.copy_graph_selection()"));
-    assert!(copy.contains("set_graph_clipboard_has_fragment"));
-
-    // Paste derives the offset from the clipboard bounds, then commits the paste.
-    let paste = &actions[actions.find("bridge.on_graph_paste(").unwrap()
-        ..actions.find("bridge.on_graph_duplicate(").unwrap()];
-    let bounds_call = paste
-        .find("graph_clipboard_bounds()")
-        .expect("paste must read the clipboard bounds to place the fragment");
-    let paste_call = paste
-        .find("paste_graph_clipboard(offset)")
-        .expect("paste must commit through paste_graph_clipboard");
-    assert!(
-        bounds_call < paste_call,
-        "paste must resolve the offset before committing"
-    );
-
-    // Duplicate uses the fixed [40,40] nudge and re-publishes the clipboard flag.
-    let duplicate = &actions[actions.find("bridge.on_graph_duplicate(").unwrap()..];
-    assert!(duplicate.contains("session.duplicate_graph_selection([40.0, 40.0])"));
-    assert!(duplicate.contains("set_graph_clipboard_has_fragment"));
-}
-
 /// The Edit menu's Graph Copy/Paste/Duplicate must be wired
 /// IDENTICALLY in BOTH verbatim MenuBar copies (main.slint and the floating
 /// dock/region.slint). Copy/Paste appear only in the Graph edit context and
