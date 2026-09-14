@@ -16,7 +16,7 @@ pub(super) fn wire_dock_layout_actions(surface: ActionSurface<'_>, context: &Act
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            with_dock(context.dock(), &window, |state| state.set_area(w, h));
+            with_dock(&context, &window, |state| state.set_area(w, h));
         }
     });
 
@@ -34,7 +34,7 @@ pub(super) fn wire_dock_layout_actions(surface: ActionSurface<'_>, context: &Act
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            with_dock_save(context.dock(), &window, |state| {
+            with_dock_save(&context, &window, |state| {
                 state.select_tab(leaf.max(0) as usize, tab.max(0) as usize)
             });
             sync_viewport_context_from_dock(
@@ -54,7 +54,7 @@ pub(super) fn wire_dock_layout_actions(surface: ActionSurface<'_>, context: &Act
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            with_dock(context.dock(), &window, |state| {
+            with_dock(&context, &window, |state| {
                 state.drag_splitter(index.max(0) as usize, cursor)
             });
         }
@@ -67,7 +67,12 @@ pub(super) fn wire_dock_layout_actions(surface: ActionSurface<'_>, context: &Act
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            with_dock_save(context.dock(), &window, |state| state.reset());
+            let floating = context.dock().borrow().floating_panels();
+            with_dock_save(&context, &window, |state| state.reset());
+            super::super::surface_sync::clear_panel_drag(&window, context.ui().floating_windows());
+            for panel in floating {
+                context.ui().floating_windows().remove_panel(&panel);
+            }
         }
     });
 

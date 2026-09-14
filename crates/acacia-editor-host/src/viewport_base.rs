@@ -109,6 +109,10 @@ impl ViewportRenderer {
 
     pub fn set_gizmo_visible(&mut self, _visible: bool) {}
 
+    pub fn navigation_overlay_visible(&self) -> bool {
+        false
+    }
+
     pub fn set_navigation_overlay_visible(&mut self, _visible: bool) {}
 
     pub fn set_view_mode(&mut self, mode: ViewportViewMode) {

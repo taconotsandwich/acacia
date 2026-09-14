@@ -28,7 +28,7 @@ pub(super) fn wire_build_window_actions(surface: ActionSurface<'_>, context: &Ac
                 &context,
                 &[acacia_editor::session::EditorRefreshHint::Project],
             );
-            with_dock_save(context.dock(), &window, |state| {
+            with_dock_save(&context, &window, |state| {
                 state.open_or_select_panel(panels::BUILD);
             });
         }

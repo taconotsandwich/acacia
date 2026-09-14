@@ -6,9 +6,7 @@ use crate::{EditorBridge, FloatingPanelWindow, MainWindow};
 use super::action_registry::wire_actions;
 use super::action_surface::ActionSurface;
 use super::floating_windows::FloatingWindows;
-use super::surface_projection::{
-    bind_menu_models, copy_panel_view_state, sync_all_surfaces_to_floating,
-};
+use super::surface_projection::initialize_floating_surface;
 use super::wheel_scroll::install_wheel_scroll_hook;
 use super::ActionContext;
 
@@ -91,14 +89,7 @@ impl FloatingWindows {
         // MAIN. Every callback then behaves identically whether its panel is
         // docked or floated, with no forwarding table to keep in step.
         wire_actions(ActionSurface::floating(&floating, window), actions);
-        {
-            let source = window.global::<EditorBridge>();
-            let target = floating.global::<EditorBridge>();
-            copy_panel_view_state(window, &floating);
-            bind_menu_models(&source, &target);
-        }
-        let snapshot = actions.session().borrow().snapshot();
-        sync_all_surfaces_to_floating(window, &floating, &snapshot, actions.ui().thumbnails());
+        initialize_floating_surface(&floating, actions);
 
         floating.window().on_close_requested({
             let weak = window.as_weak();

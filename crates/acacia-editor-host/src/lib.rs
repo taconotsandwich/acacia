@@ -100,3 +100,6 @@ pub mod notifications;
 
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod new_project;
+
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod dock_windows;

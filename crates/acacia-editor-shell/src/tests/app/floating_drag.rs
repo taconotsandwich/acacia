@@ -120,29 +120,6 @@ fn floating_panel_drag_coordinates_are_translated_before_forwarding() {
             "`{callback}` must translate its point into MAIN's space before the hit-test"
         );
     }
-
-    // The drag-armed flag/panel-id must also land on the firing window's OWN
-    // bridge (a separate global instance from MAIN's), since that window's tab
-    // re-checks them on every subsequent move.
-    let started_start = drag_src
-        .find("actions.on_panel_drag_started(")
-        .expect("drag.rs must install on_panel_drag_started");
-    let started_end = drag_src[started_start + 1..]
-        .find("\n    actions.on_")
-        .map(|n| started_start + 1 + n)
-        .unwrap_or(drag_src.len());
-    assert!(
-        drag_src[started_start..started_end].contains("handle.arm_panel_drag(&panel);"),
-        "on_panel_drag_started must arm the drag on the window that fired it"
-    );
-    let arm_start = surface_src
-        .find("fn arm_panel_drag_on(")
-        .expect("action_surface.rs must own the per-window drag arming");
-    assert!(
-        surface_src[arm_start..].contains("bridge.set_panel_drag_active(true)")
-            && surface_src[arm_start..].contains("bridge.set_panel_drag_panel_id(panel.clone())"),
-        "arming must set panel-drag-active/panel-drag-panel-id on that window's own bridge"
-    );
 }
 
 /// INVARIANT (finding E19, upgraded by N3): every panel-tab drag legitimately

@@ -25,7 +25,7 @@ pub(super) fn refresh_recent_project_rows(
 }
 
 /// Build the Slint `RecentProjectRow` model from the launcher's recent entries.
-fn recent_project_rows(session: &EditorSession) -> ModelRc<RecentProjectRow> {
+pub(super) fn recent_project_rows(session: &EditorSession) -> ModelRc<RecentProjectRow> {
     let rows = session
         .recent_projects()
         .into_iter()

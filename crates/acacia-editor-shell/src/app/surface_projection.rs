@@ -1,164 +1,78 @@
-use acacia_editor::state::EditorPanelSnapshot;
-use slint::ComponentHandle;
+use super::ActionContext;
+use crate::{EditorBridge, FloatingPanelWindow, ViewportContract};
+use slint::{ComponentHandle, ModelRc, VecModel};
 
-use crate::dock::sinks::BridgeSurface;
-use crate::{
-    dock, AssetPreviewContract, AssetStructureContract, EditorBridge, FloatingPanelWindow,
-    GameViewContract, GraphContract, MainWindow, ViewportContract, WorldHierarchyContract,
-};
-use acacia_editor_host::thumbnails::ThumbnailCache;
-
-/// Mirror only view state that MAIN owns on behalf of all windows.
-///
-/// This fan-out is limited to panel-drag arbitration, cross-window capability
-/// flags, and shared document projections. Per-window UI state such as filters,
-/// list selections, in-progress drags, and local toggles must not be mirrored:
-/// each window owns its copy, and sinks deliver session-authoritative values to
-/// every window separately.
-pub(super) fn copy_panel_view_state(source: &MainWindow, target: &FloatingPanelWindow) {
-    let source_surfaces = source.panel_surfaces();
-    let target_surfaces = target.panel_surfaces();
-    copy_bridge_view_state(source_surfaces.bridge(), target_surfaces.bridge());
-    copy_world_hierarchy_view_state(
-        source_surfaces.world_hierarchy(),
-        target_surfaces.world_hierarchy(),
+/// Initialize a new native window from shared editor data. Window-local focus,
+/// popovers, and pointer capture start fresh in its own frontend components.
+pub(super) fn initialize_floating_surface(floating: &FloatingPanelWindow, actions: &ActionContext) {
+    let session = actions.session().borrow();
+    let snapshot = session.snapshot();
+    crate::dock::sinks::sync_all(floating, &snapshot, actions.ui().thumbnails());
+    let bridge = floating.global::<EditorBridge>();
+    let viewport = floating.global::<ViewportContract>();
+    super::project_capabilities::sync_package_capabilities_for_project(
+        &bridge,
+        &viewport,
+        actions.project_root().as_path(),
     );
-    copy_asset_structure_view_state(
-        source_surfaces.asset_structure(),
-        target_surfaces.asset_structure(),
+    super::play_session::apply_play_chrome_state(
+        &bridge,
+        acacia_editor::presentation::play::play_chrome_state(session.play_session_state()),
     );
-    copy_asset_preview_view_state(
-        source_surfaces.asset_preview(),
-        target_surfaces.asset_preview(),
-    );
-    copy_viewport_view_state(source_surfaces.viewport(), target_surfaces.viewport());
-    copy_game_view_state(source_surfaces.game_view(), target_surfaces.game_view());
-    copy_graph_view_state(
-        &source.global::<GraphContract>(),
-        &target.global::<GraphContract>(),
-    );
+    bridge.set_is_building(actions.background().is_building());
+    viewport.set_active_tool(acacia_editor_host::viewport_input::active_tool_index(
+        &snapshot.active_tool,
+    ));
+    let (mode, overlay) = actions.render().viewport_view_state();
+    viewport.set_viewport_view_mode(mode.index());
+    viewport.set_navigation_overlay_visible(overlay);
+    bridge.set_recent_project_rows(super::recent_projects::recent_project_rows(&session));
+    let declarations = actions.managed_editor().borrow();
+    bridge.set_managed_menu_items(super::managed_declarations::managed_menu_entries(
+        &declarations,
+    ));
+    if let Some(manifest) = session.component_manifest() {
+        bridge.set_node_create_menu_entries(super::managed_declarations::node_create_menu_entries(
+            &declarations,
+            manifest,
+        ));
+    }
+    drop(declarations);
+    drop(session);
+    let dock = actions.dock().borrow();
+    project_window_menu(&bridge, &dock);
+    if let Some(drag) = dock.panel_drag() {
+        super::dock_actions::drag::project_drag(&bridge, drag, &dock.title_for(&drag.panel));
+    }
+    drop(dock);
+    #[cfg(feature = "editor-package-acacia-graph")]
+    {
+        let mut session = actions.session().borrow_mut();
+        let state = actions.ui().graph_surface();
+        let panel = state.project_session(&mut session);
+        super::graph_surface::sync_graph_target(
+            &bridge,
+            &floating.global::<crate::GraphContract>(),
+            &panel,
+            state,
+            session.has_graph_clipboard(),
+        );
+    }
+    let frames = acacia_editor_host::render_coordinator::VIEWPORT_SETTLE_FRAME_REQUESTS;
+    actions.render().request_viewport(frames);
+    actions.render().invalidate_asset_preview();
+    actions.render().request_asset_preview(frames);
+    actions.render().request_game_view(frames);
 }
 
-fn copy_world_hierarchy_view_state(
-    source: &WorldHierarchyContract<'_>,
-    target: &WorldHierarchyContract<'_>,
+pub(super) fn project_window_menu(
+    bridge: &EditorBridge,
+    dock: &acacia_editor::dock::controller::DockState,
 ) {
-    // Multi-selection is session-authoritative and arrives through the sinks.
-    target.set_world_hierarchy_drag_active(source.get_world_hierarchy_drag_active());
-    target.set_world_hierarchy_drag_source_id(source.get_world_hierarchy_drag_source_id());
-    target.set_world_hierarchy_drag_source_index(source.get_world_hierarchy_drag_source_index());
-    target.set_world_hierarchy_drag_target_index(source.get_world_hierarchy_drag_target_index());
-    target.set_world_hierarchy_drag_zone(source.get_world_hierarchy_drag_zone());
-}
-
-fn copy_asset_structure_view_state(
-    source: &AssetStructureContract<'_>,
-    target: &AssetStructureContract<'_>,
-) {
-    target.set_asset_structure_authorable(source.get_asset_structure_authorable());
-}
-
-fn copy_asset_preview_view_state(
-    source: &AssetPreviewContract<'_>,
-    target: &AssetPreviewContract<'_>,
-) {
-    target.set_asset_preview_label(source.get_asset_preview_label());
-    target.set_asset_preview_detail(source.get_asset_preview_detail());
-    target.set_asset_preview_message(source.get_asset_preview_message());
-    target.set_asset_preview_has_preview(source.get_asset_preview_has_preview());
-    target.set_asset_preview_ui_document(source.get_asset_preview_ui_document());
-    target.set_asset_preview_frame(source.get_asset_preview_frame());
-    target.set_asset_preview_overlay_frame(source.get_asset_preview_overlay_frame());
-}
-
-fn copy_viewport_view_state(source: &ViewportContract<'_>, target: &ViewportContract<'_>) {
-    target.set_active_tool(source.get_active_tool());
-    target.set_can_use_render_view_mode(source.get_can_use_render_view_mode());
-    target.set_viewport_view_mode(source.get_viewport_view_mode());
-    target.set_can_use_navigation_overlay(source.get_can_use_navigation_overlay());
-    target.set_navigation_overlay_visible(source.get_navigation_overlay_visible());
-}
-
-fn copy_game_view_state(source: &GameViewContract<'_>, target: &GameViewContract<'_>) {
-    target.set_game_view_stats(source.get_game_view_stats());
-    target.set_game_view_frame(source.get_game_view_frame());
-    target.set_game_view_camera_status(source.get_game_view_camera_status());
-}
-
-fn copy_graph_view_state(source: &GraphContract<'_>, target: &GraphContract<'_>) {
-    target.set_graph_has_document(source.get_graph_has_document());
-    target.set_graph_asset_name(source.get_graph_asset_name());
-    target.set_graph_domain_label(source.get_graph_domain_label());
-    target.set_graph_status_label(source.get_graph_status_label());
-    target.set_graph_diagnostic_label(source.get_graph_diagnostic_label());
-    target.set_graph_surface_width(source.get_graph_surface_width());
-    target.set_graph_surface_height(source.get_graph_surface_height());
-    target.set_graph_origin_x(source.get_graph_origin_x());
-    target.set_graph_origin_y(source.get_graph_origin_y());
-    target.set_graph_node_rows(source.get_graph_node_rows());
-    target.set_graph_port_rows(source.get_graph_port_rows());
-    target.set_graph_wire_rows(source.get_graph_wire_rows());
-    target.set_graph_group_rows(source.get_graph_group_rows());
-    target.set_graph_note_rows(source.get_graph_note_rows());
-    target.set_graph_property_rows(source.get_graph_property_rows());
-    target.set_graph_create_rows(source.get_graph_create_rows());
-    target.set_graph_content_x(source.get_graph_content_x());
-    target.set_graph_content_y(source.get_graph_content_y());
-    target.set_graph_content_width(source.get_graph_content_width());
-    target.set_graph_content_height(source.get_graph_content_height());
-    target.set_graph_pending_port_id(source.get_graph_pending_port_id());
-    target.set_graph_snap_enabled(source.get_graph_snap_enabled());
-    target.set_graph_minimap_visible(source.get_graph_minimap_visible());
-}
-
-fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
-    target.set_viewport_context_kind(source.get_viewport_context_kind());
-    target.set_viewport_context_label(source.get_viewport_context_label());
-    target.set_viewport_context_detail(source.get_viewport_context_detail());
-    target.set_viewport_context_message(source.get_viewport_context_message());
-    target.set_viewport_context_has_preview(source.get_viewport_context_has_preview());
-    target.set_graph_pan_x(source.get_graph_pan_x());
-    target.set_graph_pan_y(source.get_graph_pan_y());
-    target.set_graph_zoom(source.get_graph_zoom());
-    target.set_graph_clipboard_has_fragment(source.get_graph_clipboard_has_fragment());
-    target.set_can_create_shader_graph(source.get_can_create_shader_graph());
-    // The main window owns panel dragging; floating bridges mirror its state.
-    target.set_panel_drag_active(source.get_panel_drag_active());
-    target.set_panel_drag_panel_id(source.get_panel_drag_panel_id());
-    target.set_panel_drag_title(source.get_panel_drag_title());
-    target.set_can_create_world_2d(source.get_can_create_world_2d());
-    target.set_can_create_world_3d(source.get_can_create_world_3d());
-    target.set_is_playing(source.get_is_playing());
-    target.set_is_paused(source.get_is_paused());
-    target.set_play_state_label(source.get_play_state_label());
-    target.set_can_enter_play(source.get_can_enter_play());
-    target.set_can_stop_play(source.get_can_stop_play());
-    target.set_can_pause_play(source.get_can_pause_play());
-    target.set_can_step_frame(source.get_can_step_frame());
-    target.set_is_building(source.get_is_building());
-    target.set_text_input_focused(source.get_text_input_focused());
-}
-
-pub(super) fn bind_menu_models(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
-    target.set_window_menu(source.get_window_menu());
-    target.set_recent_project_rows(source.get_recent_project_rows());
-    target.set_node_create_menu_entries(source.get_node_create_menu_entries());
-    target.set_managed_menu_items(source.get_managed_menu_items());
-}
-
-pub(super) fn sync_all_surfaces_to_floating(
-    window: &MainWindow,
-    floating: &FloatingPanelWindow,
-    snapshot: &EditorPanelSnapshot,
-    thumbnails: &ThumbnailCache<slint::Image>,
-) {
-    let source_viewport = window.global::<ViewportContract>();
-    let target_viewport = floating.global::<ViewportContract>();
-    let source_game_view = window.global::<GameViewContract>();
-    let target_game_view = floating.global::<GameViewContract>();
-    copy_panel_view_state(window, floating);
-    dock::sinks::sync_all(floating, snapshot, thumbnails);
-    target_viewport.set_viewport_frame(source_viewport.get_viewport_frame());
-    target_viewport.set_viewport_overlay_frame(source_viewport.get_viewport_overlay_frame());
-    target_game_view.set_game_view_frame(source_game_view.get_game_view_frame());
+    let rows = dock
+        .window_menu_entries()
+        .into_iter()
+        .map(crate::dock::bind::window_menu_entry)
+        .collect::<Vec<_>>();
+    bridge.set_window_menu(ModelRc::new(VecModel::from(rows)));
 }

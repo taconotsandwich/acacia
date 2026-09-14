@@ -1,6 +1,6 @@
-use slint::{ComponentHandle, LogicalPosition, PhysicalPosition, SharedString};
+use slint::{ComponentHandle, LogicalPosition, PhysicalPosition};
 
-use crate::{EditorBridge, FloatingPanelWindow, MainWindow};
+use crate::{FloatingPanelWindow, MainWindow};
 
 /// Which window class an action installer is currently wiring.
 #[derive(Clone, Copy)]
@@ -58,6 +58,17 @@ impl<'a> ActionSurface<'a> {
 
     /// A `'static` handle to this window, for callbacks that act on the window
     /// that fired them rather than on MAIN.
+    pub(super) fn window_id(&self) -> acacia_editor::dock::controller::DockWindow {
+        match self.target {
+            SurfaceTarget::Main => acacia_editor::dock::controller::DockWindow::Main,
+            SurfaceTarget::Floating(floating) => {
+                acacia_editor::dock::controller::DockWindow::Floating(
+                    floating.get_panel_id().to_string(),
+                )
+            }
+        }
+    }
+
     pub(super) fn handle(&self) -> SurfaceHandle {
         match self.target {
             SurfaceTarget::Main => SurfaceHandle::Main(self.main.as_weak()),
@@ -118,25 +129,6 @@ impl SurfaceHandle {
         }
     }
 
-    /// Mark a panel-tab drag as armed on this window's own bridge instance. The
-    /// same tab's `moved` handler re-checks these two properties on every move
-    /// to decide whether the grab is already armed, and it reads them from the
-    /// bridge of the window it lives in.
-    pub(super) fn arm_panel_drag(&self, panel: &SharedString) {
-        match self {
-            Self::Main(weak) => {
-                if let Some(window) = weak.upgrade() {
-                    arm_panel_drag_on(&window.global::<EditorBridge>(), panel);
-                }
-            }
-            Self::Floating(weak) => {
-                if let Some(floating) = weak.upgrade() {
-                    arm_panel_drag_on(&floating.global::<EditorBridge>(), panel);
-                }
-            }
-        }
-    }
-
     /// Convert a point reported in this window's own logical pixels into MAIN's
     /// window-relative space. MAIN's drop-zone hit-test (`DockState::leaf_at`
     /// via `window_to_area`) expects coordinates relative to MAIN's own client
@@ -152,11 +144,6 @@ impl SurfaceHandle {
             },
         }
     }
-}
-
-fn arm_panel_drag_on(bridge: &EditorBridge<'_>, panel: &SharedString) {
-    bridge.set_panel_drag_active(true);
-    bridge.set_panel_drag_panel_id(panel.clone());
 }
 
 fn floating_point_to_main_window(

@@ -11,6 +11,9 @@ use super::solve::{Layout, Size};
 
 #[path = "controller/descriptors.rs"]
 mod descriptors;
+#[path = "controller/drag.rs"]
+mod drag;
+pub use drag::{DockWindow, PanelDrag, PanelDrop};
 #[path = "controller/hit_testing.rs"]
 mod hit_testing;
 #[path = "controller/projection.rs"]
@@ -30,6 +33,7 @@ const TAB_STRIP_PX: f32 = 34.0;
 
 /// Live dock layout and persistence state, independent of native windows.
 pub struct DockState {
+    drag: Option<PanelDrag>,
     tree: DockTree,
     floating: Vec<String>,
     /// The leaf path + tab index a panel occupied just before it was floated,
@@ -82,6 +86,7 @@ impl DockState {
 
     fn with_optional_paths(user_paths: Option<AcaciaPaths>) -> Self {
         DockState {
+            drag: None,
             tree: registry::default_tree(),
             floating: Vec::new(),
             floating_origin: HashMap::new(),

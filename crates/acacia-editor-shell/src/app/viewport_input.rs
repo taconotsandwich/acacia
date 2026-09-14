@@ -86,6 +86,11 @@ pub(super) fn wire_viewport_input(surface: ActionSurface<'_>, context: &ActionCo
             let visible = visible && viewport.get_can_use_navigation_overlay();
             context.render().set_navigation_overlay_visible(visible);
             viewport.set_navigation_overlay_visible(visible);
+            context.ui().floating_windows().for_each(|floating| {
+                floating
+                    .global::<ViewportContract>()
+                    .set_navigation_overlay_visible(visible)
+            });
             context
                 .render()
                 .request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);

@@ -6,7 +6,6 @@ use crate::{dock, EditorBridge, GameViewContract, MainWindow, Tooltips};
 use acacia_editor_host::thumbnails::ThumbnailCache;
 
 use super::floating_windows::FloatingWindows;
-use super::surface_projection::copy_panel_view_state;
 use super::viewport_surfaces::sync_active_tool_surfaces;
 use super::window_lifecycle::set_main_window_document_edited;
 use acacia_editor_host::viewport_input::active_tool_index;
@@ -19,7 +18,6 @@ pub(super) fn sync_all_surfaces(
 ) {
     park_text_focus_before_target_change(window, snapshot, floating_windows);
     dock::sinks::sync_all(window, snapshot, thumbnails);
-    sync_floating_view_state(window, floating_windows);
     floating_windows.for_each(|floating| {
         dock::sinks::sync_all(floating, snapshot, thumbnails);
     });
@@ -88,7 +86,6 @@ pub(super) fn sync_hints_surfaces(
         park_text_focus_before_target_change(window, snapshot, floating_windows);
     }
     dock::sinks::sync_hints(window, snapshot, hints, thumbnails);
-    sync_floating_view_state(window, floating_windows);
     floating_windows.for_each(|floating| {
         dock::sinks::sync_hints(floating, snapshot, hints, thumbnails);
     });
@@ -106,7 +103,6 @@ pub(super) fn sync_hierarchies_surfaces(
     snapshot: &EditorPanelSnapshot,
 ) {
     dock::sinks::sync_hierarchies(window, snapshot);
-    sync_floating_view_state(window, floating_windows);
     floating_windows.for_each(|floating| {
         dock::sinks::sync_hierarchies(floating, snapshot);
     });
@@ -118,7 +114,6 @@ pub(super) fn sync_inspector_surfaces(
     snapshot: &EditorPanelSnapshot,
 ) {
     dock::sinks::sync_inspector(window, snapshot);
-    sync_floating_view_state(window, floating_windows);
     floating_windows.for_each(|floating| {
         dock::sinks::sync_inspector(floating, snapshot);
     });
@@ -130,7 +125,6 @@ pub(super) fn sync_console_surfaces(
     snapshot: &EditorPanelSnapshot,
 ) {
     dock::sinks::sync_console(window, snapshot);
-    sync_floating_view_state(window, floating_windows);
     floating_windows.for_each(|floating| {
         dock::sinks::sync_console(floating, snapshot);
     });
@@ -144,15 +138,8 @@ pub(super) fn sync_profiler_surfaces(
     floating_windows: &FloatingWindows,
 ) {
     dock::sinks::sync_profiler(window, snapshot, follow_live, enabled);
-    sync_floating_view_state(window, floating_windows);
     floating_windows.for_each(|floating| {
         dock::sinks::sync_profiler(floating, snapshot, follow_live, enabled);
-    });
-}
-
-fn sync_floating_view_state(window: &MainWindow, floating_windows: &FloatingWindows) {
-    floating_windows.for_each(|floating| {
-        copy_panel_view_state(window, floating);
     });
 }
 

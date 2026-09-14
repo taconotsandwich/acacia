@@ -46,7 +46,7 @@ fn leaf_slot(leaf: DockLeaf) -> LeafSlot {
     }
 }
 
-fn window_menu_entry(entry: WindowMenuEntry) -> crate::WindowMenuEntry {
+pub(crate) fn window_menu_entry(entry: WindowMenuEntry) -> crate::WindowMenuEntry {
     crate::WindowMenuEntry {
         id: entry.id.into(),
         title: entry.title.into(),

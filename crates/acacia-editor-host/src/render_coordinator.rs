@@ -131,6 +131,14 @@ impl RenderCoordinator {
         self.state_mut().viewport.frame_origin();
     }
 
+    pub fn viewport_view_state(&self) -> (ViewportViewMode, bool) {
+        let state = self.state();
+        (
+            state.viewport.view_mode(),
+            state.viewport.navigation_overlay_visible(),
+        )
+    }
+
     pub fn set_viewport_view_mode(&self, mode: ViewportViewMode) {
         self.state_mut().viewport.set_view_mode(mode);
     }

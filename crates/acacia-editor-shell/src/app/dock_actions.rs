@@ -1,13 +1,11 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use super::action_surface::ActionSurface;
-use super::console::push_console_error;
+use super::console::sync_console;
 use super::ActionContext;
 use crate::MainWindow;
 use acacia_editor::dock::controller::DockState;
+use slint::ComponentHandle;
 
-mod drag;
+pub(super) mod drag;
 mod layout;
 mod panels;
 
@@ -17,18 +15,24 @@ pub(super) fn wire_dock(surface: ActionSurface<'_>, actions: &ActionContext) {
     drag::wire_panel_drag_actions(surface, actions);
 }
 
-fn with_dock(dock: &Rc<RefCell<DockState>>, window: &MainWindow, f: impl FnOnce(&mut DockState)) {
-    let mut state = dock.borrow_mut();
+fn with_dock(actions: &ActionContext, window: &MainWindow, f: impl FnOnce(&mut DockState)) {
+    let mut state = actions.dock().borrow_mut();
     f(&mut state);
     crate::dock::bind::push_models(&mut state, window);
+    actions.ui().floating_windows().for_each(|floating| {
+        super::surface_projection::project_window_menu(
+            &floating.global::<crate::EditorBridge>(),
+            &state,
+        )
+    });
 }
 
 pub(super) fn with_dock_save(
-    dock: &Rc<RefCell<DockState>>,
+    actions: &ActionContext,
     window: &MainWindow,
     f: impl FnOnce(&mut DockState),
 ) {
-    with_dock_save_result(dock, window, |state| {
+    with_dock_save_result(actions, window, |state| {
         f(state);
     });
 }
@@ -39,26 +43,30 @@ pub(super) fn rollback_failed_float(
     panel: &str,
     error: String,
 ) {
-    with_dock_save(actions.dock(), window, |state| {
-        state.dock_floating_panel(panel);
-    });
-    push_console_error(
-        window,
-        actions.session(),
-        actions.ui().floating_windows(),
-        error,
-        "dock",
+    acacia_editor_host::dock_windows::complete_floating_window(
+        &mut actions.dock().borrow_mut(),
+        &mut actions.session().borrow_mut(),
+        panel,
+        Err(error),
     );
+    with_dock(actions, window, |_| {});
+    sync_console(window, actions.session(), actions.ui().floating_windows());
 }
 
 fn with_dock_save_result<T>(
-    dock: &Rc<RefCell<DockState>>,
+    actions: &ActionContext,
     window: &MainWindow,
     f: impl FnOnce(&mut DockState) -> T,
 ) -> T {
-    let mut state = dock.borrow_mut();
+    let mut state = actions.dock().borrow_mut();
     let result = f(&mut state);
     crate::dock::bind::push_models(&mut state, window);
+    actions.ui().floating_windows().for_each(|floating| {
+        super::surface_projection::project_window_menu(
+            &floating.global::<crate::EditorBridge>(),
+            &state,
+        )
+    });
     report_layout_save(state.save());
     result
 }

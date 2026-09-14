@@ -20,7 +20,7 @@ pub(super) fn wire_dock_panel_actions(surface: ActionSurface<'_>, context: &Acti
             let panel = panel.to_string();
             let was_floating = context.dock().borrow().is_floating(&panel);
             let was_mounted = context.dock().borrow().is_panel_mounted(&panel);
-            with_dock_save(context.dock(), &window, |state| state.toggle_panel(&panel));
+            with_dock_save(&context, &window, |state| state.toggle_panel(&panel));
             let is_floating = context.dock().borrow().is_floating(&panel);
             let is_mounted = context.dock().borrow().is_panel_mounted(&panel);
             if was_floating && !is_floating {
@@ -64,7 +64,7 @@ pub(super) fn wire_dock_panel_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            with_dock_save(context.dock(), &window, |state| {
+            with_dock_save(&context, &window, |state| {
                 state.drop_panel(leaf.max(0) as usize, &panel, nx, ny)
             });
         }
@@ -78,7 +78,7 @@ pub(super) fn wire_dock_panel_actions(surface: ActionSurface<'_>, context: &Acti
                 return;
             };
             let panel = panel.to_string();
-            let docked = with_dock_save_result(context.dock(), &window, |state| {
+            let docked = with_dock_save_result(&context, &window, |state| {
                 state.dock_floating_panel(panel.as_str())
             });
             if docked {

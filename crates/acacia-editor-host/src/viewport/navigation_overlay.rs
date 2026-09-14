@@ -7,8 +7,7 @@ impl ViewportRenderer {
         self.sync_navigation_overlay_state(self.current_surface);
     }
 
-    #[cfg(test)]
-    pub(super) fn navigation_overlay_visible(&self) -> bool {
+    pub fn navigation_overlay_visible(&self) -> bool {
         self.navigation_overlay_visible
     }
 

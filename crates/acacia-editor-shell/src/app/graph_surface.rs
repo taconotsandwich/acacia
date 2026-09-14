@@ -19,7 +19,6 @@ use crate::{
 };
 
 use super::floating_windows::FloatingWindows;
-use super::surface_projection::copy_panel_view_state;
 
 use acacia_editor_host::graph_surface::{GraphPanel, GraphSurfaceState};
 
@@ -36,10 +35,34 @@ pub(super) fn sync_graph_surface(
             session.has_graph_clipboard(),
         )
     };
-    let graph = window.global::<GraphContract>();
+    sync_graph_target(
+        &window.global::<EditorBridge>(),
+        &window.global::<GraphContract>(),
+        &panel,
+        state,
+        clipboard_has_fragment,
+    );
+    floating_windows.for_each(|floating| {
+        sync_graph_target(
+            &floating.global::<EditorBridge>(),
+            &floating.global::<GraphContract>(),
+            &panel,
+            state,
+            clipboard_has_fragment,
+        )
+    });
+}
+
+pub(super) fn sync_graph_target(
+    bridge: &EditorBridge,
+    graph: &GraphContract,
+    panel: &Result<Option<GraphPanel>, String>,
+    state: &GraphSurfaceState,
+    clipboard_has_fragment: bool,
+) {
     match panel {
-        Ok(Some(panel)) => push_graph_projection(&window.global::<EditorBridge>(), &graph, &panel),
-        Ok(None) => clear_graph_surface(&graph),
+        Ok(Some(panel)) => push_graph_projection(bridge, graph, panel),
+        Ok(None) => clear_graph_surface(graph),
         Err(error) => {
             graph.set_graph_has_document(true);
             graph.set_graph_diagnostic_label(
@@ -47,17 +70,12 @@ pub(super) fn sync_graph_surface(
             );
         }
     }
-    refresh_graph_create_rows(state, &graph);
-    sync_graph_view(window, floating_windows, state);
-
-    let source = window.global::<EditorBridge>();
-    // Keep Paste enablement in step with session-owned clipboard state on every
-    // sync (a copy in another window, an undo, or a project switch). Set before
-    // the floating mirror so floated windows inherit the same value.
-    source.set_graph_clipboard_has_fragment(clipboard_has_fragment);
-    floating_windows.for_each(|floating| {
-        copy_panel_view_state(window, floating);
-    });
+    refresh_graph_create_rows(state, graph);
+    let view = state.view();
+    graph.set_graph_snap_enabled(view.snap_enabled);
+    graph.set_graph_minimap_visible(view.minimap_visible);
+    graph.set_graph_pending_port_id(view.pending_port.into());
+    bridge.set_graph_clipboard_has_fragment(clipboard_has_fragment);
 }
 
 fn push_graph_projection(bridge: &EditorBridge, graph: &GraphContract, panel: &GraphPanel) {

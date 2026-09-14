@@ -7,7 +7,7 @@ use super::floating_windows::FloatingWindows;
 
 use acacia_editor::presentation::play::{play_chrome_state, PlayChromeState};
 
-fn apply_play_chrome_state(bridge: &EditorBridge<'_>, chrome: PlayChromeState) {
+pub(super) fn apply_play_chrome_state(bridge: &EditorBridge<'_>, chrome: PlayChromeState) {
     bridge.set_is_playing(chrome.playing);
     bridge.set_is_paused(chrome.paused);
     bridge.set_play_state_label(SharedString::from(chrome.label));
