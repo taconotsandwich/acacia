@@ -101,3 +101,5 @@ mod reference_options;
 mod inspector;
 
 mod panels;
+
+mod selection;

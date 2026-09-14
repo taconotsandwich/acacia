@@ -39,6 +39,7 @@ impl EditorSession {
         self.workspace
             .state
             .new_world_with_root(path, root_dimension);
+        self.presentation.reparent_marked_node.clear();
         EditorCommandResult::succeeded(
             format!(
                 "Created a new {} world.",
@@ -69,6 +70,7 @@ impl EditorSession {
         ) {
             Ok((path, node_file)) => {
                 self.workspace.state.load_world_document(path, node_file);
+                self.presentation.reparent_marked_node.clear();
                 if let Err(error) = self.workspace.state.validate_and_sweep_reference_graphs() {
                     let message = format!("Open world failed: {error}");
                     self.workspace.state.report_error(&message, "project");
@@ -136,6 +138,7 @@ impl EditorSession {
             );
         }
         self.workspace.state.close_world_document();
+        self.presentation.reparent_marked_node.clear();
         EditorCommandResult::succeeded(
             "Closed world document.",
             "project",

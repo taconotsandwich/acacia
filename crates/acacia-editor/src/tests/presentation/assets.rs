@@ -393,3 +393,24 @@ fn selected_asset_fields_are_empty_for_no_labels_and_no_selection() {
     assert_eq!(fields.state, "");
     assert_eq!(fields.labels, "");
 }
+
+#[test]
+fn browser_density_has_one_authoritative_zoom_and_mode() {
+    let mut view = crate::presentation::AssetBrowserView::default();
+    view.filter = "texture".into();
+    view.set_list(true);
+    assert_eq!(view.zoom(), 0.7);
+    assert!(view.is_list());
+    view.set_zoom(1.5);
+    assert!(!view.is_list());
+    assert_eq!(view.zoom(), 1.5);
+    view.set_zoom(-1.0);
+    assert!(view.is_list());
+    view.set_zoom(f32::NAN);
+    assert_eq!(view.zoom(), 0.7);
+    view.set_zoom(3.0);
+    assert_eq!(view.zoom(), 2.0);
+    view.set_list(false);
+    assert_eq!(view.zoom(), 1.0);
+    assert_eq!(view.filter, "texture");
+}

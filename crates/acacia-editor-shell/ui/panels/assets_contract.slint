@@ -1,25 +1,7 @@
 import { AssetRow, FolderRow } from "../theme.slint";
 
-// The Assets browser's own contract with the Rust shell: the folder tree and
-// asset rows its sinks publish, the grid/list view-state it owns, and the
-// actions only its panes fire. Nothing another surface reads or writes lives
-// here -- the shared asset surfaces stay on EditorBridge/EditorActions: the
-// selected-asset strings and `has-asset-selection` the shared asset-selection
-// sink publishes for the Inspector too, `pending-asset-rename-path`,
-// `data-asset-types` and the `can-create-*` gates the menu bars read, the
-// create/import/refresh actions the menu bars also fire, `open-asset` and
-// `reimport-asset` the Inspector rows fire, `asset-drag-id` (the drop side of
-// the drag, decoded by the hierarchy, the Inspector reference rows and the
-// viewport). The Viewport's own drop action lives on ViewportContract.
-//
-// Like every Slint global this is per-component-instance, so MAIN and each
-// floating panel window carry their own copy: the sink layer publishes into the
-// copy of the window it is syncing (dock::sinks::PanelSurfaces), MAIN's
-// view-state is mirrored onto every floating copy
-// (app::surface_projection::copy_panel_view_state), and the actions are
-// installed once per window through the shared ActionSurface. Because the whole
-// pass resolves one window's surfaces at a time, the thumbnail-populated rows
-// land on the same window's copy the filter was read back from.
+// Asset rows and view state are projected from the editor session into each window.
+// Callbacks carry user actions back to the shared session.
 export global AssetsContract {
     // --- Panel data (snapshot-driven) ---
     // Assets in the currently selected browser folder (already folder-scoped and
@@ -32,24 +14,20 @@ export global AssetsContract {
     // The folder the browser is scoped to ("" = root); drives the breadcrumb.
     in property <string> asset-browser-folder;
 
-    // --- View-state (owned by the UI, read back by the sink layer) ---
-    // Lives on a global (not a panel instance) so it survives every command
-    // refresh and a re-tabbed/moved Assets panel keeps its view and search text.
-    // False = Unity-style thumbnail grid; true = dense list.
-    in-out property <bool> assets-list-view;
-    in-out property <float> asset-thumb-zoom: 1.0;
-    // The sink's set_assets reads this back when rebuilding the rows: empty keeps
-    // the folder-scoped grid; non-empty searches the folder subtree recursively.
-    in-out property <string> asset-filter;
+    in property <bool> assets-list-view;
+    in property <float> asset-thumb-zoom: 1.0;
+    in property <string> asset-filter;
 
     // --- Actions ---
     callback select-asset(string);
     // Scope the browser to a folder (left-pane click). "" selects the root.
     callback select-folder(string);
-    // The asset search text changed; the handler stores it on `asset-filter`
+    // The asset search text changed; the handler updates the session
     // and rebuilds the grid (empty = folder-scoped, non-empty = recursive
     // case-insensitive name search of the folder subtree).
     callback asset-filter-changed(string);
+    callback set-asset-zoom(float);
+    callback set-asset-list-view(bool);
     callback move-asset();
     callback delete-asset();
     // Reveal the selected asset in the OS file manager (Finder on macOS) with

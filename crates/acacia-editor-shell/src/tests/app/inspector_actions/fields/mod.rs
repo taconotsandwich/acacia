@@ -141,3 +141,22 @@ fn serialized_reference_picker_routes_the_exact_type_id_and_owner_kind() {
         script_result.message,
     );
 }
+
+#[test]
+fn inspector_row_stamp_matches_the_slint_row_stamp_concatenation() {
+    // Must byte-for-byte match `FieldEditorRow.row-stamp` in inspector.slint
+    // (target-id + "\n" + target-type + "\n" + component + "\n" + field-key +
+    // "\n" + raw-value), with an empty raw-value: every commit path that
+    // reports a field error (transform/component/script/asset scalar edits)
+    // only ever reaches a "text"/"vec2"/"vec3"/"euler" row, none of which
+    // populate `raw_value` (see dock/sinks/inspector.rs's InspectorRow
+    // construction -- only "asset"/"node"/"flags" rows set it).
+    assert_eq!(
+        inspector_row_stamp("node-1", "node", "", "rotation"),
+        "node-1\nnode\n\nrotation\n"
+    );
+    assert_eq!(
+        inspector_row_stamp("node-1", "node", "AudioListener", "gain"),
+        "node-1\nnode\nAudioListener\ngain\n"
+    );
+}

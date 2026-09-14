@@ -17,13 +17,15 @@ pub(super) fn set_assets(
     thumbs: &ThumbnailCache,
 ) {
     let panel = surfaces.assets();
-    let filter = panel.get_asset_filter();
-    let mut assets = filtered_assets_in_folder(
+    let view = &snapshot.presentation.assets;
+    panel.set_asset_filter(view.filter.as_str().into());
+    panel.set_assets_list_view(view.is_list());
+    panel.set_asset_thumb_zoom(view.zoom());
+    let assets = filtered_assets_in_folder(
         &snapshot.assets,
         &snapshot.asset_browser_folder,
-        filter.as_str(),
+        &view.filter,
     );
-    assets.sort_by(|a, b| a.name.cmp(&b.name));
     let rows = assets
         .into_iter()
         .map(|asset| {
@@ -49,7 +51,7 @@ pub(super) fn set_folders(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapsh
 
 pub(super) fn set_asset_child_folders(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let panel = surfaces.assets();
-    if !panel.get_asset_filter().trim().is_empty() {
+    if !snapshot.presentation.assets.filter.trim().is_empty() {
         panel.set_asset_child_folder_rows(vec_model(Vec::<FolderRow>::new()));
         return;
     }

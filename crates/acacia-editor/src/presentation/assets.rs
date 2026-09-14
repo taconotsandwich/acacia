@@ -287,16 +287,16 @@ pub fn filtered_assets_in_folder<'a>(
     filter: &str,
 ) -> Vec<&'a AssetEntry> {
     let needle = filter.trim().to_lowercase();
-    if needle.is_empty() {
-        return asset_tree::assets_in_folder(assets, folder, true);
-    }
-    asset_tree::assets_in_folder(assets, folder, true)
+    let mut rows = asset_tree::assets_in_folder(assets, folder, true)
         .into_iter()
         .filter(|asset| {
-            asset.name.to_lowercase().contains(&needle)
+            needle.is_empty()
+                || asset.name.to_lowercase().contains(&needle)
                 || asset.path.to_lowercase().contains(&needle)
         })
-        .collect()
+        .collect::<Vec<_>>();
+    rows.sort_by(|a, b| a.name.cmp(&b.name));
+    rows
 }
 
 /// The direct child folders of `folder`, the browser's navigation tiles. Only

@@ -5,7 +5,6 @@ use crate::{MainWindow, WorldHierarchyContract};
 
 use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
-use super::super::selection_helpers::{active_after_selection, compute_selection};
 use super::super::surface_sync::sync_hierarchies_surfaces;
 use super::super::viewport_surfaces::set_viewport_context_kind_surfaces;
 use super::super::ActionContext;
@@ -45,16 +44,9 @@ pub(super) fn wire_world_hierarchy_actions(surface: ActionSurface<'_>, context: 
             };
             set_viewport_context_kind_surfaces(&window, context.ui().floating_windows(), "world");
             let id = id.to_string();
-            let selected = context.session().borrow().snapshot().selected_node_ids;
-            if selected.iter().any(|node_id| node_id == &id) {
-                let mut ordered = vec![id.clone()];
-                ordered.extend(selected.into_iter().filter(|node_id| node_id != &id));
-                run_command(&context, &window, move |session| {
-                    session.select_nodes(&ordered)
-                });
-            } else {
-                run_command(&context, &window, move |session| session.select_node(&id));
-            }
+            run_command(&context, &window, move |session| {
+                session.select_node_for_context(&id)
+            });
         }
     });
 
@@ -65,38 +57,10 @@ pub(super) fn wire_world_hierarchy_actions(surface: ActionSurface<'_>, context: 
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let panel = window.global::<WorldHierarchyContract>();
             set_viewport_context_kind_surfaces(&window, context.ui().floating_windows(), "world");
             let id = id.to_string();
-            // The multi-selection set is session-authoritative; read the base set
-            // from the same snapshot that carries the active node.
-            let base = context.session().borrow().snapshot().selected_node_ids;
-            let visible = panel
-                .get_world_hierarchy_rows()
-                .iter()
-                .map(|row| row.id.to_string())
-                .collect::<Vec<_>>();
-            let anchor = context
-                .session()
-                .borrow()
-                .presentation()
-                .hierarchy
-                .anchor
-                .clone();
-            let next = compute_selection(&id, additive, range, &anchor, &base, &visible);
-            if !range {
-                context
-                    .session()
-                    .borrow_mut()
-                    .presentation_mut()
-                    .hierarchy
-                    .anchor = id.clone();
-            }
-            let next_active = active_after_selection(&next, &id);
-            let mut ordered = vec![next_active.clone()];
-            ordered.extend(next.into_iter().filter(|node_id| node_id != &next_active));
             run_command(&context, &window, move |session| {
-                session.select_nodes(&ordered)
+                session.select_hierarchy_row(&id, additive, range)
             });
         }
     });

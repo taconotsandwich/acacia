@@ -2,10 +2,13 @@ pub mod activity;
 pub mod asset_inspector;
 pub mod asset_structure;
 pub mod assets;
+mod views;
+pub use views::AssetBrowserView;
 pub mod hierarchy;
 pub mod inspector;
 pub mod options;
 pub mod preview;
+pub mod selection;
 #[cfg(feature = "editor-package-acacia-ui")]
 pub mod ui_document;
 
@@ -16,8 +19,10 @@ use std::collections::HashSet;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct EditorPresentation {
     pub hierarchy: TreeView,
+    pub reparent_marked_node: String,
     pub inspector: InspectorView,
     pub asset_structure: TreeView,
+    pub assets: AssetBrowserView,
     pub structure_selection: AssetElementSelection,
     pub profiler: ProfilerView,
     #[cfg(feature = "editor-package-acacia-ui")]

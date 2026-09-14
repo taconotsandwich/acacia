@@ -55,16 +55,6 @@ pub(super) fn layer_mask_bit_set(raw_mask: &str, bit: i32) -> bool {
     mask & (1u32 << bit) != 0
 }
 
-/// Compose the "Marked: \<name\>" cue shown after the reparent source is set,
-/// falling back to a generic label when the node has no display name.
-pub(super) fn reparent_mark_status(selected_name: &str) -> String {
-    if selected_name.is_empty() {
-        "Marked: (unnamed node)".to_string()
-    } else {
-        format!("Marked: {selected_name}")
-    }
-}
-
 /// Compose a `FieldEditorRow`'s `row-stamp` identity from Rust, matching
 /// `inspector.slint`'s `row-stamp` property exactly (target id + target-type +
 /// component + field-key + raw-value) so a field widget's own `commit-stamp`

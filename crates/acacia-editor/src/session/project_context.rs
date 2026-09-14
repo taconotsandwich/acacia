@@ -271,6 +271,7 @@ impl EditorSession {
     ) -> LoadedProjectInfo {
         self.workspace
             .replace_project(replacement.candidate_state, replacement.import_service);
+        self.presentation.reparent_marked_node.clear();
         self.presentation.structure_selection = Default::default();
         self.presentation.inspector.ui_document = Default::default();
         self.jobs.reset_project();

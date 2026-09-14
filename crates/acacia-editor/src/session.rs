@@ -48,6 +48,7 @@ mod query_facts;
 mod scripts;
 #[path = "session/selection.rs"]
 mod selection;
+mod selection_gestures;
 #[path = "session/settings.rs"]
 mod settings;
 #[cfg(feature = "editor-package-acacia-timeline")]

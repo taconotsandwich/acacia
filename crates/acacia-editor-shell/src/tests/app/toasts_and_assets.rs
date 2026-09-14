@@ -223,8 +223,6 @@ fn assets_browser_context_menu_groups_create_import_and_view_as_separate_submenu
         "EditorActions.import-asset();",
         "EditorActions.refresh-assets();",
         "EditorActions.reimport-stale-assets();",
-        "AssetsContract.assets-list-view = false;",
-        "AssetsContract.assets-list-view = true;",
     ] {
         assert!(
             assets_src.contains(callback),
@@ -413,21 +411,6 @@ fn zoom_slider_is_the_single_grid_list_control() {
         "no header active-state view toggle may remain -- density is the slider's job"
     );
 
-    // Both slider handlers write BOTH the zoom and the derived mode: the slider
-    // is the single grid/list control, list-at-minimum (0.7 after the clamp).
-    assert_eq!(
-        assets_src
-            .matches("AssetsContract.assets-list-view = v <= 0.7;")
-            .count(),
-        2,
-        "both the moved() and edited() slider handlers must derive list mode from \
-         the scrub value (list at the clamped 0.7 minimum)"
-    );
-    assert!(
-        assets_src.contains("AssetsContract.asset-thumb-zoom = v;"),
-        "the slider handlers must still stream the zoom value"
-    );
-
     // The footer band is unconditional now: it is no longer gated on the list
     // view, and footer-height is a flat status-strip band in both modes. (The
     // `if AssetsContract.assets-list-view: AssetListView` content switcher in
@@ -442,16 +425,6 @@ fn zoom_slider_is_the_single_grid_list_control() {
         assets_src.contains("property <length> footer-height: Theme.status-height;"),
         "footer-height must be an unconditional status-strip band, not a \
          list-view-gated ternary"
-    );
-
-    // The View menu items normalize the zoom so the footer slider tracks the mode.
-    assert!(
-        assets_src.contains("AssetsContract.asset-thumb-zoom = 1.0;"),
-        "the Thumbnail Grid menu item must reset the zoom to 1.0"
-    );
-    assert!(
-        assets_src.contains("AssetsContract.asset-thumb-zoom = 0.7;"),
-        "the Dense List menu item must snap the zoom to the 0.7 slider minimum"
     );
 }
 

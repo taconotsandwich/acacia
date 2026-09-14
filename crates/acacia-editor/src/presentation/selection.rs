@@ -3,7 +3,7 @@
 ///   in the current visible order;
 /// - ctrl (`additive`): toggle the clicked id in the existing set;
 /// - plain: a single-element set.
-pub(super) fn compute_selection(
+pub fn compute_selection(
     clicked: &str,
     additive: bool,
     range: bool,
@@ -45,7 +45,7 @@ pub(super) fn compute_selection(
 /// picked node, or leaves it unchanged when nothing was picked (today's empty-
 /// click behavior). The caller decides `additive` from `shift || control` (Slint
 /// maps Cmd to `control` on macOS).
-pub(super) fn viewport_selection_toggle(
+pub fn viewport_selection_toggle(
     picked: Option<&str>,
     current: &[String],
     additive: bool,
@@ -71,12 +71,22 @@ pub(super) fn viewport_selection_toggle(
 /// multi-selection set) holds: the clicked id when it survived, else a remaining
 /// member, else the clicked id as the single active selection when Ctrl-remove
 /// emptied the set.
-pub(super) fn active_after_selection(next: &[String], clicked: &str) -> String {
+pub fn active_after_selection(next: &[String], clicked: &str) -> String {
     if next.iter().any(|id| id == clicked) {
         clicked.to_string()
     } else if let Some(last) = next.last() {
         last.clone()
     } else {
         clicked.to_string()
+    }
+}
+
+/// Compose the "Marked: \<name\>" cue shown after the reparent source is set,
+/// falling back to a generic label when the node has no display name.
+pub fn reparent_mark_status(selected_name: &str) -> String {
+    if selected_name.is_empty() {
+        "Marked: (unnamed node)".to_string()
+    } else {
+        format!("Marked: {selected_name}")
     }
 }

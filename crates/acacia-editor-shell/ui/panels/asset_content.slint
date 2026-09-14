@@ -140,8 +140,7 @@ export component AssetContent inherits Rectangle {
                         // Normalize the zoom alongside the mode so the footer slider
                         // and the browser density stay consistent (grid = 1.0).
                         activated => {
-                            AssetsContract.assets-list-view = false;
-                            AssetsContract.asset-thumb-zoom = 1.0;
+                            AssetsContract.set-asset-list-view(false);
                         }
                     }
                     MenuItem {
@@ -150,8 +149,7 @@ export component AssetContent inherits Rectangle {
                         // Snap the zoom to the slider minimum so the footer slider
                         // sits at its left end, matching the dense list (0.7).
                         activated => {
-                            AssetsContract.assets-list-view = true;
-                            AssetsContract.asset-thumb-zoom = 0.7;
+                            AssetsContract.set-asset-list-view(true);
                         }
                     }
                 }

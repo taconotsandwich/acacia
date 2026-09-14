@@ -135,7 +135,12 @@ pub(super) fn wire_asset_browser_actions(surface: ActionSurface<'_>, context: &A
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            window.global::<AssetsContract>().set_asset_filter(value);
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .assets
+                .filter = value.to_string();
             let snapshot = context.session().borrow().snapshot();
             sync_hints_surfaces(
                 &window,
@@ -146,4 +151,49 @@ pub(super) fn wire_asset_browser_actions(surface: ActionSurface<'_>, context: &A
             );
         }
     });
+    assets.on_set_asset_zoom({
+        let context = context.clone();
+        let weak = window.as_weak();
+        move |value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .assets
+                .set_zoom(value);
+            sync_browser_view(&window, &context);
+        }
+    });
+    assets.on_set_asset_list_view({
+        let context = context.clone();
+        let weak = window.as_weak();
+        move |list| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .assets
+                .set_list(list);
+            sync_browser_view(&window, &context);
+        }
+    });
+}
+
+fn sync_browser_view(window: &crate::MainWindow, context: &ActionContext) {
+    let view = context.session().borrow().presentation().assets.clone();
+    let set = |assets: AssetsContract<'_>| {
+        assets.set_assets_list_view(view.is_list());
+        assets.set_asset_thumb_zoom(view.zoom());
+    };
+    set(window.global::<AssetsContract>());
+    context
+        .ui()
+        .floating_windows()
+        .for_each(|floating| set(floating.global::<AssetsContract>()));
 }

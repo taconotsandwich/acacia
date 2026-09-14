@@ -16,7 +16,6 @@ use super::command_helpers::run_command;
 use super::floating_windows::FloatingWindows;
 use super::game_view_input::wire_game_view_input;
 use super::game_view_metrics::panel_point_to_buffer_px;
-use super::selection_helpers::{active_after_selection, viewport_selection_toggle};
 use super::viewport_surfaces::{sync_active_tool_surfaces, sync_viewport_view_mode};
 use super::{ActionContext, RenderCoordinator, VIEWPORT_SINGLE_FRAME_REQUEST};
 
@@ -243,33 +242,9 @@ pub(super) fn wire_viewport_input(surface: ActionSurface<'_>, context: &ActionCo
                         // "add to / remove from the existing multi-selection"
                         // since 3D space has no row order to range-select over.
                         let additive = shift || control;
-                        if additive {
-                            // The multi-selection set is session-authoritative;
-                            // toggle the picked node against the snapshot set.
-                            let base = context.session().borrow().snapshot().selected_node_ids;
-                            let next = viewport_selection_toggle(picked.as_deref(), &base, true);
-                            // An additive click on empty space keeps the current
-                            // selection; only update when membership changed.
-                            if next != base {
-                                let next_active =
-                                    active_after_selection(&next, picked.as_deref().unwrap_or(""));
-                                let mut ordered = vec![next_active.clone()];
-                                ordered.extend(
-                                    next.into_iter().filter(|node_id| node_id != &next_active),
-                                );
-                                run_command(&context, &window, move |session| {
-                                    session.select_nodes(&ordered)
-                                });
-                            }
-                        } else if let Some(node_id) = picked {
-                            // Plain click replaces the selection with the picked
-                            // node; the state layer collapses the multi-set.
-                            run_command(&context, &window, move |session| {
-                                session.select_node(&node_id)
-                            });
-                        } else {
-                            run_command(&context, &window, |session| session.select_nodes(&[]));
-                        }
+                        run_command(&context, &window, move |session| {
+                            session.select_viewport_pick(picked.as_deref(), additive)
+                        });
                     }
                 }
                 let mut input = input.borrow_mut();

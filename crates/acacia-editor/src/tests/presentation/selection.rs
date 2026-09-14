@@ -1,4 +1,7 @@
-use super::*;
+use crate::presentation::selection::*;
+use crate::session::EditorSession;
+use crate::state::{NewNodeParent, NodeDimension};
+use std::path::Path;
 
 fn ids(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| value.to_string()).collect()
@@ -160,11 +163,7 @@ fn hierarchy_multi_select_orders_session_selected_ids_active_first() {
 
     // Ctrl-click c: the handler grows the set, then reorders active-first before
     // calling select_nodes. `visible` is unused for a ctrl (non-range) click.
-    let next = compute_selection(&c, true, false, "", &base, &[]);
-    let next_active = active_after_selection(&next, &c);
-    let mut ordered = vec![next_active.clone()];
-    ordered.extend(next.into_iter().filter(|id| id != &next_active));
-    session.select_nodes(&ordered);
+    session.select_hierarchy_row(&c, true, false);
 
     let snapshot = session.snapshot();
     // The clicked row is active and drives the inspector...
@@ -226,11 +225,7 @@ fn context_click_on_selected_member_preserves_set_and_moves_active() {
     // The precise sequence on_select_node_for_context runs when the clicked id
     // (b) is a member of the current selection: rebuild the set clicked-first and
     // re-select.
-    let selected = session.snapshot().selected_node_ids;
-    assert!(selected.iter().any(|id| id == &b));
-    let mut ordered = vec![b.clone()];
-    ordered.extend(selected.into_iter().filter(|id| id != &b));
-    session.select_nodes(&ordered);
+    session.select_node_for_context(&b);
 
     let snapshot = session.snapshot();
     // The active node moved onto the clicked row (single-target menu actions and
@@ -263,9 +258,7 @@ fn context_click_outside_selection_replaces_with_clicked_row() {
 
     // The clicked id (c) is not a member, so the handler falls to the plain
     // replace branch (`session.select_node`).
-    let selected = session.snapshot().selected_node_ids;
-    assert!(!selected.iter().any(|id| id == &c));
-    session.select_node(&c);
+    session.select_node_for_context(&c);
 
     let snapshot = session.snapshot();
     assert_eq!(snapshot.selected_node_id, c);
@@ -284,20 +277,53 @@ fn reparent_mark_status_falls_back_for_unnamed_node() {
 }
 
 #[test]
-fn inspector_row_stamp_matches_the_slint_row_stamp_concatenation() {
-    // Must byte-for-byte match `FieldEditorRow.row-stamp` in inspector.slint
-    // (target-id + "\n" + target-type + "\n" + component + "\n" + field-key +
-    // "\n" + raw-value), with an empty raw-value: every commit path that
-    // reports a field error (transform/component/script/asset scalar edits)
-    // only ever reaches a "text"/"vec2"/"vec3"/"euler" row, none of which
-    // populate `raw_value` (see dock/sinks/inspector.rs's InspectorRow
-    // construction -- only "asset"/"node"/"flags" rows set it).
+fn marked_reparent_uses_session_identity_and_clears_after_attempt_and_world_change() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, a, b, _) =
+        session_with_three_top_level_nodes(&temp.path().join("reparent-gesture"));
+    session.select_node(&a);
+    assert!(session.mark_reparent_source().is_success());
+    session.select_node(&b);
+    assert!(session.move_marked_node_into_selected().is_success());
+    assert!(session.presentation().reparent_marked_node.is_empty());
     assert_eq!(
-        inspector_row_stamp("node-1", "node", "", "rotation"),
-        "node-1\nnode\n\nrotation\n"
+        session
+            .snapshot()
+            .nodes
+            .iter()
+            .find(|n| n.id == a)
+            .unwrap()
+            .parent_id
+            .as_deref(),
+        Some(b.as_str())
     );
+    session.select_node(&b);
+    session.mark_reparent_source();
+    session.select_node(&a);
+    assert!(!session.move_marked_node_into_selected().is_success());
+    assert!(session.presentation().reparent_marked_node.is_empty());
+    session.mark_reparent_source();
+    session.new_world(None);
+    assert!(session.presentation().reparent_marked_node.is_empty());
+}
+
+#[test]
+fn hierarchy_range_uses_filtered_rows_and_viewport_empty_click_policy() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, a, b, c) =
+        session_with_three_top_level_nodes(&temp.path().join("selection-gestures"));
+    session.rename_node(&a, "Match A");
+    session.rename_node(&b, "Hidden B");
+    session.rename_node(&c, "Match C");
+    session.presentation_mut().hierarchy.filter = "Match".into();
+    session.select_hierarchy_row(&a, false, false);
+    session.select_hierarchy_row(&c, false, true);
     assert_eq!(
-        inspector_row_stamp("node-1", "node", "AudioListener", "gain"),
-        "node-1\nnode\nAudioListener\ngain\n"
+        session.snapshot().selected_node_ids,
+        vec![c.clone(), a.clone()]
     );
+    session.select_viewport_pick(None, true);
+    assert_eq!(session.snapshot().selected_node_ids, vec![c, a]);
+    session.select_viewport_pick(None, false);
+    assert!(session.snapshot().selected_node_ids.is_empty());
 }

@@ -1,6 +1,4 @@
-use std::collections::HashSet;
-
-use acacia_editor::presentation::hierarchy::{flatten_hierarchy, hierarchy_issue_summaries};
+use acacia_editor::presentation::hierarchy::{reparent_mark, world_hierarchy_rows};
 use acacia_editor::state::EditorPanelSnapshot;
 
 use super::{vec_model, PanelSurfaces};
@@ -14,16 +12,12 @@ pub(super) fn set_world_hierarchy(surfaces: &PanelSurfaces, snapshot: &EditorPan
         view.collapsed.iter().map(|id| id.as_str().into()).collect(),
     ));
     panel.set_world_hierarchy_anchor_id(view.anchor.as_str().into());
-    let selected_ids: HashSet<String> = snapshot.selected_node_ids.iter().cloned().collect();
-    let issue_summaries = hierarchy_issue_summaries(&snapshot.diagnostics);
-    let rows = flatten_hierarchy(
-        &snapshot.nodes,
-        &snapshot.selected_node_id,
-        &view.collapsed,
-        &selected_ids,
-        &view.filter,
-        &issue_summaries,
-    );
+    let (marked_id, status) = reparent_mark(snapshot);
+    surfaces
+        .bridge()
+        .set_reparent_marked_node_id(marked_id.into());
+    surfaces.bridge().set_reparent_mark_status(status.into());
+    let rows = world_hierarchy_rows(snapshot);
     panel.set_world_hierarchy_rows(vec_model(rows.into_iter().map(Into::into).collect()));
 }
 

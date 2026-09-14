@@ -268,3 +268,29 @@ pub fn child_indices_sorted(nodes: &[Node], parent_id: &str) -> Vec<usize> {
 #[cfg(test)]
 #[path = "../tests/presentation/hierarchy.rs"]
 mod tests;
+
+pub fn world_hierarchy_rows(snapshot: &crate::state::EditorPanelSnapshot) -> Vec<HierarchyRow> {
+    let view = &snapshot.presentation.hierarchy;
+    flatten_hierarchy(
+        &snapshot.nodes,
+        &snapshot.selected_node_id,
+        &view.collapsed,
+        &snapshot.selected_node_ids.iter().cloned().collect(),
+        &view.filter,
+        &hierarchy_issue_summaries(&snapshot.diagnostics),
+    )
+}
+
+pub fn reparent_mark(snapshot: &crate::state::EditorPanelSnapshot) -> (&str, String) {
+    snapshot
+        .nodes
+        .iter()
+        .find(|node| node.id == snapshot.presentation.reparent_marked_node)
+        .map(|node| {
+            (
+                node.id.as_str(),
+                super::selection::reparent_mark_status(&node.name),
+            )
+        })
+        .unwrap_or_default()
+}

@@ -74,7 +74,6 @@ mod recent_projects;
 mod refresh;
 mod render_timer;
 mod script_build;
-mod selection_helpers;
 mod shell_actions;
 mod smoke_checks;
 mod smoke_mode;

@@ -1,11 +1,7 @@
 use super::inspector_helpers::{
-    array_path_from_field_key, component_array_op_from, inspector_row_stamp, layer_mask_bit_set,
-    reparent_mark_status,
+    array_path_from_field_key, component_array_op_from, layer_mask_bit_set,
 };
 use super::play_session::{play_chrome_state, play_session_state_label, PlayChromeState};
-use super::selection_helpers::{
-    active_after_selection, compute_selection, viewport_selection_toggle,
-};
 use super::{
     append_toast, build_target_for_project, default_new_project_template_id,
     editor_package_capabilities_for_project, enabled_build_targets_for_project, game_view_profile,
@@ -31,7 +27,7 @@ use acacia_editor::play::PlaySessionState;
 use acacia_editor::presentation::preview::UiDocumentPreviewMode;
 use acacia_editor::project_paths::{node_asset_stem, unique_asset_stem, unique_folder_name};
 use acacia_editor::session::{EditorCommandErrorKind, EditorRefreshHint};
-use acacia_editor::state::{ComponentArrayOp, NewNodeParent, NodeDimension};
+use acacia_editor::state::ComponentArrayOp;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_editor_host::viewport_preview::ui_document_preview_world;
 use slint::Model;
@@ -214,7 +210,6 @@ mod play_sessions;
 mod production_modules;
 mod project_paths;
 mod scrubber_source;
-mod selection;
 mod session_authority;
 mod settings_dispatch;
 mod source_contract;

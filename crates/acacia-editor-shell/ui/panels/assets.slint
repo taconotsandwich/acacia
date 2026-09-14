@@ -137,7 +137,7 @@ export component AssetsPanel inherits Rectangle {
                     x: 5px;
                     width: Math.max(0px, parent.width - 10px);
                     height: 100%;
-                    text <=> AssetsContract.asset-filter;
+                    text: AssetsContract.asset-filter;
                     color: Theme.text;
                     font-size: Theme.font-label;
                     font-family: Theme.ui-font;
@@ -248,13 +248,11 @@ export component AssetsPanel inherits Rectangle {
             // not rebuild the slider's row (unlike the graph property rows), so
             // streaming keeps the pointer capture intact.
             moved(v) => {
-                AssetsContract.asset-thumb-zoom = v;
-                AssetsContract.assets-list-view = v <= 0.7;
+                AssetsContract.set-asset-zoom(v);
             }
             // Final commit (idempotent with the last streamed value).
             edited(v) => {
-                AssetsContract.asset-thumb-zoom = v;
-                AssetsContract.assets-list-view = v <= 0.7;
+                AssetsContract.set-asset-zoom(v);
             }
         }
     }

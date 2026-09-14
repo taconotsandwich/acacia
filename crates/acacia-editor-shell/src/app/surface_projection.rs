@@ -4,9 +4,8 @@ use slint::ComponentHandle;
 use crate::dock::sinks::BridgeSurface;
 use crate::thumbnails::ThumbnailCache;
 use crate::{
-    dock, AssetPreviewContract, AssetStructureContract, AssetsContract, EditorBridge,
-    FloatingPanelWindow, GameViewContract, GraphContract, MainWindow, ViewportContract,
-    WorldHierarchyContract,
+    dock, AssetPreviewContract, AssetStructureContract, EditorBridge, FloatingPanelWindow,
+    GameViewContract, GraphContract, MainWindow, ViewportContract, WorldHierarchyContract,
 };
 
 /// Mirror only view state that MAIN owns on behalf of all windows.
@@ -28,7 +27,6 @@ pub(super) fn copy_panel_view_state(source: &MainWindow, target: &FloatingPanelW
         source_surfaces.asset_structure(),
         target_surfaces.asset_structure(),
     );
-    copy_assets_view_state(source_surfaces.assets(), target_surfaces.assets());
     copy_asset_preview_view_state(
         source_surfaces.asset_preview(),
         target_surfaces.asset_preview(),
@@ -58,13 +56,6 @@ fn copy_asset_structure_view_state(
     target: &AssetStructureContract<'_>,
 ) {
     target.set_asset_structure_authorable(source.get_asset_structure_authorable());
-}
-
-fn copy_assets_view_state(source: &AssetsContract<'_>, target: &AssetsContract<'_>) {
-    target.set_assets_list_view(source.get_assets_list_view());
-    target.set_asset_thumb_zoom(source.get_asset_thumb_zoom());
-    // `asset-filter` is deliberately NOT mirrored: each window's browser keeps
-    // its own search text, and its sink reads that window's copy back.
 }
 
 fn copy_asset_preview_view_state(
@@ -138,8 +129,6 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_panel_drag_active(source.get_panel_drag_active());
     target.set_panel_drag_panel_id(source.get_panel_drag_panel_id());
     target.set_panel_drag_title(source.get_panel_drag_title());
-    target.set_reparent_mark_status(source.get_reparent_mark_status());
-    target.set_reparent_marked_node_id(source.get_reparent_marked_node_id());
     target.set_can_create_world_2d(source.get_can_create_world_2d());
     target.set_can_create_world_3d(source.get_can_create_world_3d());
     target.set_is_playing(source.get_is_playing());
