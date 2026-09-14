@@ -1,12 +1,7 @@
-use acacia_editor::project_paths::unique_asset_stem;
 use slint::ComponentHandle;
-
-use crate::EditorBridge;
 
 use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
-use super::super::console::push_console_error;
-use super::super::surface_sync::sync_hierarchies_surfaces;
 use super::super::ActionContext;
 use acacia_editor::session::InspectorNodeAction;
 
@@ -36,61 +31,16 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let key = key.to_string();
-            let managed_editor = context.managed_editor().borrow();
-            let Some(declaration) = managed_editor
-                .node_creations
-                .iter()
-                .find(|declaration| declaration.id == key)
-            else {
-                push_console_error(
-                    &window,
-                    context.session(),
-                    context.ui().floating_windows(),
-                    format!("Create node failed: managed declaration '{key}' is not loaded."),
-                    "world nodes",
-                );
-                return;
-            };
-            let Some(dimension) = acacia_editor::state::NodeDimension::from_serialized_key(&declaration.dimension) else {
-                push_console_error(
-                    &window,
-                    context.session(),
-                    context.ui().floating_windows(),
-                    format!(
-                        "Create node failed: managed declaration '{}' has unsupported dimension '{}'.",
-                        declaration.id, declaration.dimension
-                    ),
-                    "world nodes",
-                );
-                return;
-            };
-            let base_name = declaration.display_name.clone();
-            let component_names = declaration
-                .components
-                .iter()
-                .map(|component| component.stable_id.clone())
-                .collect::<Vec<_>>();
-            run_command(&context, &window, move |session| {
-                let components = component_names
-                    .iter()
-                    .map(String::as_str)
-                    .collect::<Vec<_>>();
-                let (result, _) =
-                    session.create_node_with_preset(&base_name, &components, dimension);
-                result
+            run_command(&context, &window, |session| {
+                acacia_editor_host::managed_editor::create_node_from_declaration(
+                    session,
+                    &context.managed_editor().borrow(),
+                    key.as_str(),
+                )
             });
         }
     });
 
-    // Node > Create > Primitive (dogfood finding E9's mesh-primitive track):
-    // composes the same primitive-mesh ASSET creation the Assets panel's "New
-    // Cube" etc. already do with a scene node that references it, so the
-    // result is immediately visible instead of a blank MeshFilter3D. Gated the
-    // same way as the asset-only entries: the build feature wraps whether the
-    // callback exists at all, `can-create-primitive-mesh` (checked again here,
-    // not just in the menu's `if`) reflects whether the OPEN PROJECT enabled
-    // the acacia-rendering3d package.
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     bridge.on_create_primitive_mesh_node({
         let context = context.clone();
@@ -99,28 +49,8 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            if !window
-                .global::<EditorBridge>()
-                .get_can_create_primitive_mesh()
-            {
-                tracing::warn!(
-                    "Primitive mesh node creation is unavailable: acacia-rendering3d is not enabled"
-                );
-                return;
-            }
-            let shape = shape.to_string();
-            let base = match shape.as_str() {
-                "cube" => "Cube",
-                "sphere" => "Sphere",
-                "plane" => "Plane",
-                "capsule" => "Capsule",
-                _ => "Mesh",
-            };
-            let assets = context.session().borrow().snapshot().assets;
-            let name = unique_asset_stem(&assets, "meshes", base);
-            run_command(&context, &window, move |session| {
-                let (result, _) = session.create_primitive_mesh_node(&shape, &name);
-                result
+            run_command(&context, &window, |session| {
+                session.create_default_primitive_mesh_node(shape.as_str())
             });
         }
     });
@@ -132,22 +62,9 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let ids = context.session().borrow().snapshot().selected_node_ids;
-            if ids.is_empty() {
-                return;
-            }
-            let result = run_command(&context, &window, move |session| {
-                let refs = ids.iter().map(String::as_str).collect::<Vec<_>>();
-                let (result, _created) = session.duplicate_nodes(&refs);
-                result
+            run_command(&context, &window, |session| {
+                session.duplicate_node_selection()
             });
-            if result.is_success() {
-                // The state layer owns selecting the copies: `duplicate_nodes`
-                // leaves every fresh copy root selected with the last one active.
-                // Just rebuild the surfaces from the new snapshot.
-                let snapshot = context.session().borrow().snapshot();
-                sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
-            }
         }
     });
 
@@ -197,21 +114,7 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let ids = context.session().borrow().snapshot().selected_node_ids;
-            if ids.is_empty() {
-                return;
-            }
-            let result = run_command(&context, &window, move |session| {
-                let refs = ids.iter().map(String::as_str).collect::<Vec<_>>();
-                session.delete_nodes(&refs)
-            });
-            if result.is_success() {
-                // The state layer's fallback selection (parent, else a surviving
-                // sibling) already collapsed the session-authoritative set
-                // correctly (finding E29); just rebuild the surfaces.
-                let snapshot = context.session().borrow().snapshot();
-                sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
-            }
+            run_command(&context, &window, |session| session.delete_node_selection());
         }
     });
 

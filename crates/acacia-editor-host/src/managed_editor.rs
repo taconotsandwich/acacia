@@ -6,11 +6,13 @@ use std::path::{Path, PathBuf};
 mod bootstrap;
 #[path = "managed_editor/declarations.rs"]
 mod declarations;
+mod node_creation;
 #[path = "managed_editor/paths.rs"]
 mod paths;
 #[path = "managed_editor/producer.rs"]
 mod producer;
 mod project;
+pub use node_creation::create_node_from_declaration;
 #[path = "managed_editor/rust_producer.rs"]
 mod rust_producer;
 

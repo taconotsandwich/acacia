@@ -61,8 +61,10 @@ mod timeline;
 mod ui_documents;
 #[path = "session/workspace.rs"]
 mod workspace;
+mod world_actions;
 #[path = "session/worlds.rs"]
 mod worlds;
+pub use world_actions::WorldAssetTarget;
 
 use extensions::ExtensionDomain;
 #[cfg(feature = "editor-package-acacia-graph")]

@@ -159,3 +159,37 @@ fn session_create_mesh_node_for_existing_asset_at_seeds_the_drop_position() {
         .unwrap();
     assert_eq!(node.position, [4.0, 5.0, 6.0]);
 }
+
+#[test]
+fn viewport_asset_drop_creates_selects_and_undoes_one_positioned_node() {
+    let (_temp, mut session, _) = preset_session_with_temp_dir();
+    session
+        .workspace
+        .state
+        .set_assets(vec![crate::state::AssetEntry::new(
+            "mesh",
+            "Hero",
+            "acacia.mesh.mesh",
+            "assets/hero.mesh",
+        )]);
+    let before = session.snapshot();
+    let result = session.drop_asset_into_world(
+        "mesh",
+        crate::session::WorldAssetTarget::Viewport {
+            position: [4.0, 5.0, 6.0],
+        },
+    );
+    assert!(result.is_success(), "{result:?}");
+    let snapshot = session.snapshot();
+    let node = snapshot
+        .nodes
+        .iter()
+        .find(|node| node.id == snapshot.selected_node_id)
+        .unwrap();
+    assert_eq!(node.position, [4.0, 5.0, 6.0]);
+    assert_eq!(snapshot.assets, before.assets);
+    session.undo();
+    assert_eq!(session.snapshot().nodes, before.nodes);
+    session.redo();
+    assert_eq!(session.snapshot().nodes, snapshot.nodes);
+}
