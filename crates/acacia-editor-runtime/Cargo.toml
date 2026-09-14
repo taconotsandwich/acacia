@@ -372,6 +372,13 @@ acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
 # standalone. The standalone runtime's own default feature set is unchanged.
 # The native Rust-script host (`scripting-rs`) arrives only with `native-play`.
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = [
+    "audio-vorbis",
+    "audio-wav",
+    "audio-flac",
+    "audio-mp3",
+    "audio-opus",
+    "audio-qoa",
+    "audio-convolution",
     "hot-reload",
     "input-maps",
     "platform-accessibility",

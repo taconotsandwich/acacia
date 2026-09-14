@@ -1,5 +1,43 @@
 use super::*;
 
+#[cfg(feature = "editor-package-acacia-audio")]
+#[test]
+fn play_audio_package_decodes_samples_without_runtime_defaults() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-audio"], "");
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&two_root_world(), project.path()).unwrap();
+
+    // One mono PCM16 frame at 48 kHz. Exercise the loaders installed by Play,
+    // without registering a decoder in the test or enabling runtime defaults.
+    let wav = b"RIFF\x26\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00\x77\x01\x00\x02\x00\x10\x00data\x02\x00\x00\x00\x00\x20";
+    {
+        let session = backend.session.as_mut().unwrap();
+        let server = session
+            .app
+            .world
+            .resource_mut::<acacia_loader::AssetServer>();
+        let id = AssetId::new();
+        let mut catalog = acacia_loader::development::DevelopmentCatalog::new();
+        catalog.register(
+            id,
+            "acacia.audio.audioclip",
+            "sample.wav",
+            Some("project://assets/sample.wav"),
+        );
+        server.add_catalog(catalog);
+        let clip = server.load_from_bytes::<acacia_audio::AudioClip>(id, wav);
+        assert_eq!(
+            clip.state(),
+            acacia_loader::HandleState::Loaded,
+            "{:?}",
+            clip.error()
+        );
+        assert!(clip.get().is_some());
+    }
+    backend.exit().unwrap();
+}
+
 #[test]
 fn play_apps_register_ui_canvas_descriptor() {
     let app = RuntimePlayBackend::build_app();
