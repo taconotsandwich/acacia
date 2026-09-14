@@ -184,64 +184,6 @@ fn graph_open_enum_handler_queries_options_and_opens_popover() {
 /// commits the selection only on an un-dragged release -- the same capture
 /// invariant the node drag and marquee hold. Native rendering is the panel's only
 /// pipeline, so the HTML raster pointer/key path and its frame-ready gate are gone.
-#[test]
-fn graph_native_nav_selects_group_note_edge_only_on_release() {
-    let panel = include_str!("../../../ui/panels/graph.slint");
-
-    // The down branch records the classified target locally: it must not commit a
-    // selection on press. Bounded to nav's pointer-up branch.
-    let native_down = panel
-        .find("// Group/note/edge press: record the classified target")
-        .expect("the nav down handler must document its group/note/edge branch");
-    let native_down_end = panel[native_down..]
-        .find("} else if (event.kind == PointerEventKind.up")
-        .map(|offset| native_down + offset)
-        .expect("the down branch must precede the pointer-up branch");
-    let down = &panel[native_down..native_down_end];
-    assert!(
-        down.contains("root.native-down-kind = GraphContract.graph-hover-kind;"),
-        "the down branch must record the classified target locally"
-    );
-    assert!(
-        !down.contains("GraphContract.graph-select-element("),
-        "the down branch must not commit a selection on press"
-    );
-
-    // The release branch: it is the sole site of the group/note/edge selection.
-    let native_up = panel
-        .find("// Group/note/edge release:")
-        .expect("the nav up handler must document its release branch");
-    let native_up_end = panel[native_up..]
-        .find("} else if (event.kind == PointerEventKind.move)")
-        .map(|offset| native_up + offset)
-        .expect("the release branch must precede the idle-move branch");
-    let up = &panel[native_up..native_up_end];
-    assert!(
-        up.contains("GraphContract.graph-select-element(")
-            && up.contains("root.native-down-kind")
-            && up.contains("event.modifiers.shift"),
-        "the release must fire the additive-aware selection from the recorded target"
-    );
-    assert!(
-        up.contains("event.kind == PointerEventKind.up") && up.contains("!root.native-down-moved"),
-        "the selection must fire only on an un-dragged up (the capture invariant)"
-    );
-
-    // The HTML raster pointer/key path and its frame-ready gate are gone: native
-    // rendering is the panel's only pipeline.
-    assert!(
-        !panel.contains("GraphContract.graph-html-pointer("),
-        "the raster pointer dispatch must be gone"
-    );
-    assert!(
-        !panel.contains("GraphContract.graph-html-key("),
-        "the raster key dispatch must be gone"
-    );
-    assert!(
-        !panel.contains("graph-frame-ready"),
-        "the frame-ready gate must be gone"
-    );
-}
 
 /// INVARIANT: the create popover's search is a transient re-projection, and node
 /// creation still routes solely through the existing create-node commit path.

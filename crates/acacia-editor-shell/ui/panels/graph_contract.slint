@@ -1,5 +1,16 @@
 import { GraphNodeRow, GraphPortRow, GraphPropertyRow, GraphWireRow, GraphGroupRow, GraphNoteRow, GraphCreateRow, GraphEnumRow, GraphGuideRow } from "../theme.slint";
 
+export struct GraphPointerPreview {
+    pan-active: bool, pan-x: float, pan-y: float,
+    node-id: string, node-x: float, node-y: float,
+    guides: [GraphGuideRow],
+    marquee-active: bool, marquee-x: float, marquee-y: float, marquee-width: float, marquee-height: float,
+    wire-active: bool, wire-source: string, wire-x: float, wire-y: float,
+    wire-cursor-x: float, wire-cursor-y: float, wire-output: bool, wire-tint: color,
+}
+export struct GraphPointerEnd { context-menu: bool, rejected-port: string }
+
+
 // The Graph panel's own contract with the Rust shell: its dedicated source
 // projection, panel-owned view and transient state, and authoring callbacks.
 // Graph state continues to publish through app::graph_surface rather than the
@@ -79,13 +90,14 @@ export global GraphContract {
     in-out property <float> graph-content-height;
     in property <bool> graph-minimap-visible: true;
 
-    // --- Grid snap + alignment guides (drag preview) ---
-    // The persistent toggle is mirrored. The authored preview position and guide
-    // rows are rebuilt during a drag and remain transient per-window state.
     in property <bool> graph-snap-enabled: true;
-    in-out property <float> graph-snap-authored-x;
-    in-out property <float> graph-snap-authored-y;
-    in-out property <[GraphGuideRow]> graph-guide-rows;
+    in-out property <GraphPointerPreview> graph-gesture;
+    callback graph-pointer-begin(int, string, float, float, bool) -> GraphPointerPreview;
+    callback graph-minimap-begin(float, float, float, float) -> GraphPointerPreview;
+    callback graph-pointer-moved(float, float) -> GraphPointerPreview;
+    callback graph-pointer-end(float, float, bool) -> GraphPointerEnd;
+    callback graph-zoom-at(float, float, float);
+    pure callback graph-ports-compatible(string, string) -> bool;
 
     // --- Graph authoring callbacks ---
     // Element type is one of node/port/edge/group/note/variable and `id` is the
@@ -95,14 +107,6 @@ export global GraphContract {
     callback graph-clear-pending-port();
     callback graph-select-port(string);
     callback graph-select-element(string, string, bool);
-    // Set-based selection over a marquee band in surface coordinates. `additive`
-    // unions the intersected elements into the current selection.
-    callback graph-marquee-select(
-        float /* surface x */,
-        float /* surface y */,
-        float /* surface w */,
-        float /* surface h */,
-        bool /* additive */);
     // Replace selection with every top-level canvas element -- nodes, groups,
     // and notes -- the same set a marquee over the whole canvas would pick.
     callback graph-select-all();
@@ -110,9 +114,6 @@ export global GraphContract {
     callback graph-create-node(string, float, float);
     callback graph-create-filter-changed(string);
     callback graph-enum-field-select(string /* value */);
-    callback graph-move-node(string, float, float);
-    callback graph-drag-preview(string /* node id */, float /* surface x */, float /* surface y */);
-    callback graph-connect-ports(string, string);
     callback graph-disconnect-edge(string);
     callback graph-node-disconnect-all(string /* node id */);
     callback graph-port-disconnect(string /* port id */);

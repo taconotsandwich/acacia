@@ -1,6 +1,6 @@
 //! Stable-id Graph panel actions.
 //!
-//! The Slint surface owns only gesture preview state. Every committed edit is a
+//! The host owns graph gestures. Every committed edit is a
 //! single editor-session transaction, which updates `.acaciadata`, journals the
 //! exact bytes, and recompiles through the domain importer.
 
@@ -11,10 +11,11 @@ use crate::{EditorBridge, GraphContract};
 
 use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
-use super::graph_surface::{graph_guide_rows, open_graph_enum_popover, refresh_graph_create_rows};
+use super::graph_surface::{open_graph_enum_popover, refresh_graph_create_rows};
 use super::ActionContext;
 
 pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionContext) {
+    super::graph_gestures::wire_graph_gestures(surface, actions);
     let window = surface.main_window();
     let bridge = surface.global::<EditorBridge>();
     let graph = surface.global::<GraphContract>();
@@ -90,33 +91,6 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
         }
     });
 
-    graph.on_graph_marquee_select({
-        let weak = window.as_weak();
-        let actions = actions.clone();
-        move |x, y, w, h, additive| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            // Classify the band against the graph surface state's last projection
-            // first (a pure query with no session borrow), then commit the selection
-            // in one transaction. This fires on RELEASE only, so committing here
-            // never disturbs the capture invariant.
-            let elements =
-                actions
-                    .ui()
-                    .graph_surface()
-                    .elements_in_rect(crate::graph_projection::GraphRect {
-                        x,
-                        y,
-                        width: w,
-                        height: h,
-                    });
-            run_command(&actions, &window, |session| {
-                session.select_graph_elements(elements, additive)
-            });
-        }
-    });
-
     graph.on_graph_select_all({
         let weak = window.as_weak();
         let actions = actions.clone();
@@ -172,59 +146,6 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
             let graph = window.global::<GraphContract>();
             graph.set_graph_create_filter(value);
             refresh_graph_create_rows(actions.ui().graph_surface(), &graph);
-        }
-    });
-
-    graph.on_graph_move_node({
-        let weak = window.as_weak();
-        let actions = actions.clone();
-        move |id, x, y| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            run_command(&actions, &window, |session| {
-                let (result, _) = session.move_graph_node(id.as_str(), x, y);
-                if result.is_success() {
-                    let _ = session.select_graph_element_by_id("node", id.as_str(), false);
-                }
-                result
-            });
-        }
-    });
-
-    graph.on_graph_drag_preview({
-        let weak = window.as_weak();
-        let actions = actions.clone();
-        move |id, x, y| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            // Transient drag preview: resolve grid + alignment snapping against the
-            // last projection's geometry and publish the snapped authored position
-            // plus the alignment guides. No session borrow, no committed edit, no
-            // reprojection -- like graph-hit-test this stays non-committing so the
-            // drag TouchArea keeps its pointer capture. The move itself is committed
-            // by graph-move-node on release.
-            let snap = actions.ui().graph_surface().drag_snap(id.as_str(), [x, y]);
-            let graph = window.global::<GraphContract>();
-            // The snap is computed in surface space; convert to authored (pre-origin)
-            // coords, the space graph-move-node and the drag overlay both expect.
-            graph.set_graph_snap_authored_x(snap.position[0] - graph.get_graph_origin_x());
-            graph.set_graph_snap_authored_y(snap.position[1] - graph.get_graph_origin_y());
-            graph.set_graph_guide_rows(graph_guide_rows(&snap.guides));
-        }
-    });
-
-    graph.on_graph_connect_ports({
-        let weak = window.as_weak();
-        let actions = actions.clone();
-        move |from, to| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            run_command(&actions, &window, |session| {
-                session.connect_graph_ports(from.as_str(), to.as_str()).0
-            });
         }
     });
 

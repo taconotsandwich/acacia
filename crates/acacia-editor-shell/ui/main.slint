@@ -15,7 +15,7 @@ import { ViewportContract } from "panels/viewport_contract.slint";
 import { GameViewContract } from "panels/game_view_contract.slint";
 import { TimelineContract } from "panels/timeline_contract.slint";
 import { AnimationContract } from "panels/animation_contract.slint";
-import { GraphContract } from "panels/graph_contract.slint";
+import { GraphContract, GraphPointerPreview, GraphPointerEnd } from "panels/graph_contract.slint";
 import { BuildContract } from "panels/build_contract.slint";
 import { ControlLogic } from "logic.slint";
 export { TreeDropTarget } from "logic.slint";
@@ -28,7 +28,7 @@ import { EditorWorkspace } from "editor_workspace.slint";
 
 // Re-export the row + dock structs so `slint::include_modules!()` generates the
 // Rust types the sink + bind layers construct by name.
-export { HierarchyRow, AssetRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow, NodeCreateMenuEntry, ManagedMenuEntry, ToastEntry, TemplatePresetRow, EditorBridge, EditorActions, WorldHierarchyContract, AssetStructureContract, InspectorContract, AssetsContract, AssetPreviewContract, LogContract, DebuggerContract, ProfilerContract, TasksContract, ViewportContract, GameViewContract, TimelineContract, AnimationContract, GraphContract, BuildContract, ControlLogic, Tooltips, FloatingPanelWindow }
+export { HierarchyRow, AssetRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow, NodeCreateMenuEntry, ManagedMenuEntry, ToastEntry, TemplatePresetRow, EditorBridge, EditorActions, WorldHierarchyContract, AssetStructureContract, InspectorContract, AssetsContract, AssetPreviewContract, LogContract, DebuggerContract, ProfilerContract, TasksContract, ViewportContract, GameViewContract, TimelineContract, AnimationContract, GraphContract, GraphPointerPreview, GraphPointerEnd, BuildContract, ControlLogic, Tooltips, FloatingPanelWindow }
 
 export component MainWindow inherits Window {
     // `project-name` already carries a trailing " *" while the project is

@@ -45,6 +45,8 @@ mod gpu_context;
 #[cfg(feature = "editor-package-acacia-graph")]
 mod graph_actions;
 #[cfg(feature = "editor-package-acacia-graph")]
+mod graph_gestures;
+#[cfg(feature = "editor-package-acacia-graph")]
 mod graph_surface;
 mod inspector_actions;
 mod inspector_component_actions;

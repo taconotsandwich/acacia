@@ -40,3 +40,5 @@ fn graph_status_reports_last_good_retention_on_compile_failure() {
 }
 
 mod origin;
+
+pub(crate) mod fixture;

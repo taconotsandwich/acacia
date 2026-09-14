@@ -64,8 +64,8 @@ export component GraphPanel inherits Rectangle {
     property <length> status-height: Theme.row-height;
     property <length> canvas-height: Math.max(0px, root.height - root.toolbar-height - root.status-height);
     property <float> zoom: Math.clamp(EditorBridge.graph-zoom, 0.2, 4.0);
-    property <length> pan-x: EditorBridge.graph-pan-x * 1px;
-    property <length> pan-y: EditorBridge.graph-pan-y * 1px;
+    property <length> pan-x: (root.pan-active ? GraphContract.graph-gesture.pan-x : EditorBridge.graph-pan-x) * 1px;
+    property <length> pan-y: (root.pan-active ? GraphContract.graph-gesture.pan-y : EditorBridge.graph-pan-y) * 1px;
 
     // Zoom-adaptive dot grid. `grid-level` is the smallest octave whose base
     // 24px authored spacing stays >= 16px on screen (level caps at 2 across the
@@ -79,106 +79,25 @@ export component GraphPanel inherits Rectangle {
     property <length> grid-fine-spacing: 24px * Math.pow(2, root.grid-level) * root.zoom;
     property <float> grid-fine-opacity: Math.clamp((root.grid-fine-spacing / 1px - 16) / 8, 0, 1);
 
-    property <bool> pan-active: false;
-    property <bool> pan-moved: false;
-    property <length> pan-pointer-x: 0px;
-    property <length> pan-pointer-y: 0px;
-    property <length> pan-origin-x: 0px;
-    property <length> pan-origin-y: 0px;
-
-    // Native property-row controls paint above the canvas nav TouchArea and own
-    // every property edit. Native rendering is the panel's only pipeline, so this
-    // is always true. Threaded into every control's `interactive` in.
     property <bool> graph-body-interactive: true;
-
-    property <string> drag-node-id;
-    property <length> drag-anchor-x: 0px;
-    property <length> drag-anchor-y: 0px;
-    property <length> drag-dx: 0px;
-    property <length> drag-dy: 0px;
-    property <bool> drag-moved: false;
-    property <bool> drag-select-additive: false;
-
-    // On-node row follow is structural: a node's ports and property rows are children
-    // of its body Rectangle (positioned node-relatively), so they slide with the
-    // snapped preview the body follows mid-drag for free -- no per-row delta needed.
-    // Mid-drag NEVER reprojects (a reprojection would rebuild the for-loop items and
-    // destroy the drag TouchArea's pointer capture), and wires stay put by design:
-    // their path commands are baked Rust-side and rebuild on the release reprojection.
-
-    // Group/note/edge press, recorded locally by the nav TouchArea. Nodes and
-    // ports own their own TouchAreas above nav, so nav only ever presses a
-    // group/note/edge here (or empty canvas, which arms the marquee instead). The
-    // press stays purely local -- like the node drag and marquee, the selection is
-    // committed on an un-dragged release only, so the capture invariant holds.
-    property <string> native-down-kind;
-    property <string> native-down-id;
-    property <length> native-down-x: 0px;
-    property <length> native-down-y: 0px;
-    property <bool> native-down-moved: false;
-
-    // Drag-to-connect gesture. A press on a port arms a POTENTIAL wire drag
-    // (wire-drag-armed) without committing anything; once the pointer crosses the
-    // movement threshold the drag goes live (wire-drag-active) and a rubber-band
-    // bezier follows the cursor until release. A sub-threshold release falls back
-    // to the legacy click-click arming. The from-* fields snapshot the source
-    // port at press; cursor coords are in authored (surface) space, matching the
-    // wire overlay's viewbox so the preview shares the wire loop's tangent math.
-    property <bool> wire-drag-armed: false;
-    property <bool> wire-drag-active: false;
-    property <string> wire-from-port;
-    property <string> wire-from-node;
-    property <string> wire-from-dir;
-    property <string> wire-from-type;
-    property <float> wire-from-x: 0;
-    property <float> wire-from-y: 0;
-    property <color> wire-from-tint: Theme.accent;
-    property <float> wire-cursor-x: 0;
-    property <float> wire-cursor-y: 0;
-    property <length> wire-press-x: 0px;
-    property <length> wire-press-y: 0px;
-    // Cursor-follow bezier tangent, identical to graph_wire_segment:
-    // clamp(|dx| * 0.5, 48, 180). The control point beside the source port
-    // extends along the port's facing direction (+x from an output, -x into an
-    // input); the cursor-side control mirrors it, so an input-rooted drag reads
-    // the same way a real wire does.
+    property <bool> pan-active: GraphContract.graph-gesture.pan-active;
+    property <string> drag-node-id: GraphContract.graph-gesture.node-id;
+    property <bool> wire-drag-active: GraphContract.graph-gesture.wire-active;
+    property <string> wire-from-port: GraphContract.graph-gesture.wire-source;
+    property <float> wire-from-x: GraphContract.graph-gesture.wire-x;
+    property <float> wire-from-y: GraphContract.graph-gesture.wire-y;
+    property <string> wire-from-dir: GraphContract.graph-gesture.wire-output ? "output" : "input";
+    property <color> wire-from-tint: GraphContract.graph-gesture.wire-tint;
+    property <float> wire-cursor-x: GraphContract.graph-gesture.wire-cursor-x;
+    property <float> wire-cursor-y: GraphContract.graph-gesture.wire-cursor-y;
     property <float> wire-preview-tan: Math.clamp(Math.abs(root.wire-cursor-x - root.wire-from-x) * 0.5, 48, 180);
     property <float> wire-preview-sign: root.wire-from-dir == "output" ? 1 : -1;
-    // Drag-to-connect drop resolution, published by the port loop below as the
-    // wire cursor streams. wire-hover-port-id is the port the cursor is inside
-    // (empty over empty canvas); wire-hover-compatible mirrors the same
-    // type/topology gate the preview tints with (different node, opposite
-    // direction, matching data type). The port rect the loop tests is the exact
-    // one graph-hit-test uses, so the release path can gate the connect
-    // Slint-side without a bridge round trip and always agree with the service.
-    property <string> wire-hover-port-id;
-    property <bool> wire-hover-compatible: false;
-    // Transient rejection flash. On an incompatible drop the release path stamps
-    // the refused port's id here; wire-reject-timer clears it a few hundred ms
-    // later, so each port cell can ring itself in the error token for one beat.
-    // Only the type/topology mismatch the Slint side can already see lands here;
-    // capacity and other service-side refusals stay silent (out of scope).
     property <string> wire-reject-port-id;
-
-    // Marquee (rubber-band) selection. Pure Slint-local state; nothing crosses
-    // the bridge until release. Armed on a left press over EMPTY canvas (a press
-    // on a node/port/wire leaves the existing gestures in charge), promoted to
-    // active past a small screen-space threshold, then committed once on release.
-    // Press/cursor are tracked in canvas (screen) coords so the overlay draws
-    // without a zoom round-trip; the release converts the band to surface space to
-    // match the hit-test's coordinate convention. Never fires during a pan or a
-    // wire drag (both own the pointer through other gestures).
-    property <bool> marquee-armed: false;
-    property <bool> marquee-active: false;
-    property <length> marquee-press-x: 0px;
-    property <length> marquee-press-y: 0px;
-    property <length> marquee-cursor-x: 0px;
-    property <length> marquee-cursor-y: 0px;
-    property <bool> marquee-additive: false;
-    property <length> marquee-min-x: Math.min(root.marquee-press-x, root.marquee-cursor-x);
-    property <length> marquee-min-y: Math.min(root.marquee-press-y, root.marquee-cursor-y);
-    property <length> marquee-max-x: Math.max(root.marquee-press-x, root.marquee-cursor-x);
-    property <length> marquee-max-y: Math.max(root.marquee-press-y, root.marquee-cursor-y);
+    property <bool> marquee-active: GraphContract.graph-gesture.marquee-active;
+    property <length> marquee-min-x: GraphContract.graph-gesture.marquee-x * 1px;
+    property <length> marquee-min-y: GraphContract.graph-gesture.marquee-y * 1px;
+    property <length> marquee-max-x: root.marquee-min-x + GraphContract.graph-gesture.marquee-width * 1px;
+    property <length> marquee-max-y: root.marquee-min-y + GraphContract.graph-gesture.marquee-height * 1px;
 
     property <bool> create-open: false;
     property <length> create-screen-x: root.width / 2;
@@ -204,25 +123,8 @@ export component GraphPanel inherits Rectangle {
     property <length> menu-anchor-x;
     property <length> menu-anchor-y;
 
-    function commit-viewport() {
-        GraphContract.graph-set-viewport(
-            EditorBridge.graph-pan-x,
-            EditorBridge.graph-pan-y,
-            EditorBridge.graph-zoom);
-    }
-
     function set-zoom-at(value: float, sx: length, sy: length) {
-        if (!GraphContract.graph-has-document) {
-            return;
-        }
-        if (Math.clamp(value, 0.2, 4.0) == root.zoom) {
-            return;
-        }
-        // Keep the graph coordinate under the cursor stationary.
-        EditorBridge.graph-pan-x = (sx - (sx - root.pan-x) * Math.clamp(value, 0.2, 4.0) / root.zoom) / 1px;
-        EditorBridge.graph-pan-y = (sy - (sy - root.pan-y) * Math.clamp(value, 0.2, 4.0) / root.zoom) / 1px;
-        EditorBridge.graph-zoom = Math.clamp(value, 0.2, 4.0);
-        root.commit-viewport();
+        GraphContract.graph-zoom-at(value, sx / 1px, sy / 1px);
     }
 
     function open-create-at(sx: length, sy: length) {
@@ -751,169 +653,28 @@ export component GraphPanel inherits Rectangle {
                 pointer-event(event) => {
                     if (event.kind == PointerEventKind.down) {
                         focus-scope.focus();
-                        if (event.button == PointerEventButton.middle
-                            || event.button == PointerEventButton.right) {
-                            root.pan-active = true;
-                            root.pan-moved = false;
-                            root.pan-pointer-x = self.mouse-x;
-                            root.pan-pointer-y = self.mouse-y;
-                            root.pan-origin-x = root.pan-x;
-                            root.pan-origin-y = root.pan-y;
-                        } else if (event.button == PointerEventButton.left) {
-                            // Down-target disambiguation: classify the press point
-                            // with the synchronous hit-test (a pure transient query
-                            // -- no commit, no reprojection, so the capture invariant
-                            // holds). A press on EMPTY canvas arms a marquee; a press
-                            // on a group/note/edge is recorded locally and committed
-                            // as a selection only on an un-dragged release. Nodes and
-                            // ports own their own TouchAreas above nav, so nav never
-                            // sees those presses.
-                            GraphContract.graph-hit-test(
-                                (self.mouse-x - root.pan-x) / root.zoom / 1px,
-                                (self.mouse-y - root.pan-y) / root.zoom / 1px);
-                            if (GraphContract.graph-hover-kind == ""
-                                && !root.wire-drag-active) {
-                                root.marquee-armed = true;
-                                root.marquee-active = false;
-                                root.marquee-press-x = self.mouse-x;
-                                root.marquee-press-y = self.mouse-y;
-                                root.marquee-cursor-x = self.mouse-x;
-                                root.marquee-cursor-y = self.mouse-y;
-                                root.marquee-additive = event.modifiers.shift;
-                            } else {
-                                // Group/note/edge press: record the classified target
-                                // locally and commit the native selection on an
-                                // un-dragged release. This stays purely local -- no
-                                // dispatch, no commit -- so the capture invariant holds
-                                // exactly as the node drag and marquee do.
-                                root.native-down-kind = GraphContract.graph-hover-kind;
-                                root.native-down-id = GraphContract.graph-hover-id;
-                                root.native-down-x = self.mouse-x;
-                                root.native-down-y = self.mouse-y;
-                                root.native-down-moved = false;
-                            }
+                        if (event.button == PointerEventButton.left || event.button == PointerEventButton.middle || event.button == PointerEventButton.right) {
+                            GraphContract.graph-gesture = GraphContract.graph-pointer-begin(
+                                event.button == PointerEventButton.left ? 0 : event.button == PointerEventButton.middle ? 1 : 2,
+                                "", self.mouse-x / 1px, self.mouse-y / 1px, event.modifiers.shift);
                         }
-                    } else if (event.kind == PointerEventKind.up
-                        || event.kind == PointerEventKind.cancel) {
-                        if (root.pan-active) {
-                            root.pan-active = false;
-                            // Unreal-style disambiguation: a right press released
-                            // WITHOUT crossing the pan threshold (pan-moved stays
-                            // false) is a context-menu request, not a pan. A
-                            // right-DRAG (pan-moved true) and every middle-button
-                            // release fall through to committing the panned
-                            // viewport as before.
-                            if (event.kind == PointerEventKind.up
-                                && event.button == PointerEventButton.right
-                                && !root.pan-moved) {
-                                root.open-context-menu(
-                                    self.mouse-x,
-                                    self.mouse-y,
-                                    self.absolute-position.x + self.mouse-x,
-                                    self.absolute-position.y + self.mouse-y);
-                            } else {
-                                root.commit-viewport();
-                            }
-                        } else if (root.marquee-armed || root.marquee-active) {
-                            // Marquee release: this is the ONLY marquee commit --
-                            // the down/move branches stayed transient, honouring the
-                            // capture invariant. A crossed-threshold up converts the
-                            // screen-space band to surface coords and commits the set
-                            // selection; a sub-threshold up on empty canvas preserves
-                            // today's click-on-empty clear-selection; a cancel drops
-                            // the band without committing anything.
-                            if (root.marquee-active
-                                && event.kind == PointerEventKind.up) {
-                                root.marquee-cursor-x = self.mouse-x;
-                                root.marquee-cursor-y = self.mouse-y;
-                                GraphContract.graph-marquee-select(
-                                    (root.marquee-min-x - root.pan-x) / root.zoom / 1px,
-                                    (root.marquee-min-y - root.pan-y) / root.zoom / 1px,
-                                    (root.marquee-max-x - root.marquee-min-x) / root.zoom / 1px,
-                                    (root.marquee-max-y - root.marquee-min-y) / root.zoom / 1px,
-                                    root.marquee-additive);
-                            } else if (event.kind == PointerEventKind.up) {
-                                GraphContract.graph-select-element("", "", false);
-                            }
-                            root.marquee-armed = false;
-                            root.marquee-active = false;
-                        } else if (root.native-down-kind != "") {
-                            // Group/note/edge release: this is the ONLY commit site
-                            // -- the down and moved branches stayed local. Fire the
-                            // native selection on an un-dragged LEFT up only, carrying
-                            // the release-time shift so an additive click unions. A
-                            // dragged release or a cancel drops the pending target
-                            // without selecting. Then clear it.
-                            if (event.kind == PointerEventKind.up
-                                && event.button == PointerEventButton.left
-                                && !root.native-down-moved) {
-                                GraphContract.graph-select-element(
-                                    root.native-down-kind,
-                                    root.native-down-id,
-                                    event.modifiers.shift);
-                            }
-                            root.native-down-kind = "";
-                            root.native-down-id = "";
-                            root.native-down-moved = false;
+                    } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                        if (GraphContract.graph-pointer-end(self.mouse-x / 1px, self.mouse-y / 1px, event.kind == PointerEventKind.cancel).context-menu) {
+                            root.open-context-menu(self.mouse-x, self.mouse-y,
+                                self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
                         }
-                    } else if (event.kind == PointerEventKind.move) {
-                        // Idle hover only: `moved` fires solely while grabbed, so
-                        // an unpressed hover must ride the move pointer-event. Skip
-                        // while panning, during a held left drag, or while a wire
-                        // drag owns the pointer, so the transient hit-test never
-                        // fights an active gesture (the source port TouchArea holds
-                        // the grab, so nav never sees a wire drag's moves -- this is
-                        // belt-and-suspenders). Surface (authored) coordinates match
-                        // the wire hit-test's space.
-                        if (!root.pan-active && !self.pressed && !root.wire-drag-active) {
-                            GraphContract.graph-hit-test(
-                                (self.mouse-x - root.pan-x) / root.zoom / 1px,
-                                (self.mouse-y - root.pan-y) / root.zoom / 1px);
-                        }
+                    } else if (event.kind == PointerEventKind.move && !self.pressed) {
+                        GraphContract.graph-hit-test((self.mouse-x - root.pan-x) / root.zoom / 1px, (self.mouse-y - root.pan-y) / root.zoom / 1px);
                     }
                 }
                 moved => {
-                    if (root.pan-active) {
-                        root.pan-moved = true;
-                        EditorBridge.graph-pan-x = (root.pan-origin-x + self.mouse-x - root.pan-pointer-x) / 1px;
-                        EditorBridge.graph-pan-y = (root.pan-origin-y + self.mouse-y - root.pan-pointer-y) / 1px;
-                    } else if (root.marquee-armed) {
-                        // Marquee drag: track the band in screen space and promote
-                        // it to active past the 4px threshold. Pure local state --
-                        // it never commits or reprojects (the capture invariant).
-                        root.marquee-cursor-x = self.mouse-x;
-                        root.marquee-cursor-y = self.mouse-y;
-                        if (!root.marquee-active
-                            && (self.mouse-x - root.marquee-press-x > 4px
-                                || self.mouse-x - root.marquee-press-x < -4px
-                                || self.mouse-y - root.marquee-press-y > 4px
-                                || self.mouse-y - root.marquee-press-y < -4px)) {
-                            root.marquee-active = true;
-                        }
-                    } else if (root.native-down-kind != "") {
-                        // Group/note/edge press dragged past the click threshold: mark
-                        // it moved so the release skips the un-dragged selection
-                        // (group/note dragging is not a native gesture yet). Pure local
-                        // state -- honouring the capture invariant like the marquee and
-                        // node drags.
-                        if (self.mouse-x - root.native-down-x > 2px
-                            || self.mouse-x - root.native-down-x < -2px
-                            || self.mouse-y - root.native-down-y > 2px
-                            || self.mouse-y - root.native-down-y < -2px) {
-                            root.native-down-moved = true;
-                        }
-                    }
+                    if (self.pressed) { GraphContract.graph-gesture = GraphContract.graph-pointer-moved(self.mouse-x / 1px, self.mouse-y / 1px); }
                 }
                 scroll-event(event) => {
-                    root.set-zoom-at(
-                        event.delta-y < 0px ? root.zoom * 1.12 : root.zoom / 1.12,
-                        self.mouse-x,
-                        self.mouse-y);
+                    root.set-zoom-at(event.delta-y < 0px ? root.zoom * 1.12 : root.zoom / 1.12, self.mouse-x, self.mouse-y);
                     accept
                 }
-                double-clicked => {
-                    root.open-create-at(self.mouse-x, self.mouse-y);
-                }
+                double-clicked => { root.open-create-at(self.mouse-x, self.mouse-y); }
             }
 
             // Node subtrees, painted in ascending node-id order (the model order).
@@ -931,10 +692,10 @@ export component GraphPanel inherits Rectangle {
                 // reseeded to the raw drag each move, so with snapping off (or the
                 // preview callback unwired) this reduces to the old raw follow.
                 x: root.pan-x + (root.drag-node-id == node.id
-                    ? GraphContract.graph-snap-authored-x + GraphContract.graph-origin-x
+                    ? GraphContract.graph-gesture.node-x
                     : node.x) * root.zoom * 1px;
                 y: root.pan-y + (root.drag-node-id == node.id
-                    ? GraphContract.graph-snap-authored-y + GraphContract.graph-origin-y
+                    ? GraphContract.graph-gesture.node-y
                     : node.y) * root.zoom * 1px;
                 width: node.width * root.zoom * 1px;
                 height: node.height * root.zoom * 1px;
@@ -1002,98 +763,26 @@ export component GraphPanel inherits Rectangle {
                 }
 
                 drag := TouchArea {
-                    x: 0;
-                    y: 0;
-                    width: 100%;
-                    // The drag handle covers the FULL node so a body click selects
-                    // and a body drag moves, with the property controls painted above
-                    // it (declared later) capturing their own clicks.
-                    height: parent.height;
+                    width: 100%; height: 100%;
                     mouse-cursor: root.drag-node-id == node.id ? MouseCursor.grabbing : MouseCursor.grab;
                     pointer-event(event) => {
-                        if (event.button == PointerEventButton.left
-                            && event.kind == PointerEventKind.down) {
+                        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
                             focus-scope.focus();
-                            // Keep pointer-down entirely local. Selecting here
-                            // refreshes the Graph rows and destroys this
-                            // TouchArea's pointer capture before `moved` can
-                            // stream a preview. Selection is committed on an
-                            // un-dragged release; graph-move-node selects the
-                            // moved node inside the same service refresh.
-                            root.drag-node-id = node.id;
-                            // Seed the snapped-authored preview to the node's
-                            // resting authored position and clear any stale guides;
-                            // the moved handler refreshes both as the drag streams.
-                            GraphContract.graph-snap-authored-x = node.x - GraphContract.graph-origin-x;
-                            GraphContract.graph-snap-authored-y = node.y - GraphContract.graph-origin-y;
-                            GraphContract.graph-guide-rows = [];
-                            root.drag-anchor-x = self.absolute-position.x + self.mouse-x;
-                            root.drag-anchor-y = self.absolute-position.y + self.mouse-y;
-                            root.drag-dx = 0px;
-                            root.drag-dy = 0px;
-                            root.drag-moved = false;
-                            root.drag-select-additive = event.modifiers.control
-                                || event.modifiers.shift;
-                        } else if (root.drag-node-id == node.id
-                            && (event.kind == PointerEventKind.up
-                                || event.kind == PointerEventKind.cancel)) {
-                            // Every release path retires the transient guides.
-                            GraphContract.graph-guide-rows = [];
-                            if (event.kind == PointerEventKind.up && root.drag-moved) {
-                                root.drag-node-id = "";
-                                root.drag-dx = 0px;
-                                root.drag-dy = 0px;
-                                root.drag-moved = false;
-                                // Commit the final SNAPPED authored position the
-                                // preview settled on (raw drag when snapping is off).
-                                GraphContract.graph-move-node(
-                                    node.id,
-                                    GraphContract.graph-snap-authored-x,
-                                    GraphContract.graph-snap-authored-y);
-                            } else if (event.kind == PointerEventKind.up) {
-                                root.drag-node-id = "";
-                                root.drag-dx = 0px;
-                                root.drag-dy = 0px;
-                                root.drag-moved = false;
-                                GraphContract.graph-select-element(
-                                    "node", node.id, root.drag-select-additive);
-                            } else {
-                                root.drag-node-id = "";
-                                root.drag-dx = 0px;
-                                root.drag-dy = 0px;
-                                root.drag-moved = false;
-                            }
+                            GraphContract.graph-gesture = GraphContract.graph-pointer-begin(3, node.id,
+                                (self.absolute-position.x + self.mouse-x - nav.absolute-position.x) / 1px,
+                                (self.absolute-position.y + self.mouse-y - nav.absolute-position.y) / 1px,
+                                event.modifiers.control || event.modifiers.shift);
+                        } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                            GraphContract.graph-pointer-end(
+                                (self.absolute-position.x + self.mouse-x - nav.absolute-position.x) / 1px,
+                                (self.absolute-position.y + self.mouse-y - nav.absolute-position.y) / 1px,
+                                event.kind == PointerEventKind.cancel);
                         }
                     }
                     moved => {
-                        if (root.drag-node-id == node.id && self.pressed) {
-                            // Node-drag move: track the raw delta, then resolve the
-                            // snapped position transiently. This only writes preview
-                            // props (never commits or reprojects), so the TouchArea
-                            // keeps its pointer capture through the gesture.
-                            root.drag-dx = self.absolute-position.x + self.mouse-x - root.drag-anchor-x;
-                            root.drag-dy = self.absolute-position.y + self.mouse-y - root.drag-anchor-y;
-                            root.drag-moved = root.drag-dx > 2px || root.drag-dx < -2px
-                                || root.drag-dy > 2px || root.drag-dy < -2px;
-                            // Raw authored fallback: used verbatim when snapping is
-                            // off, or when the preview callback is unwired (e.g. in a
-                            // floating window). The callback below overwrites it.
-                            GraphContract.graph-snap-authored-x =
-                                node.x - GraphContract.graph-origin-x + root.drag-dx / root.zoom / 1px;
-                            GraphContract.graph-snap-authored-y =
-                                node.y - GraphContract.graph-origin-y + root.drag-dy / root.zoom / 1px;
-                            if (GraphContract.graph-snap-enabled) {
-                                // Resolves grid + alignment snapping and publishes
-                                // the guides. Desired position is passed in surface
-                                // space (authored + origin).
-                                GraphContract.graph-drag-preview(
-                                    node.id,
-                                    node.x + root.drag-dx / root.zoom / 1px,
-                                    node.y + root.drag-dy / root.zoom / 1px);
-                            } else {
-                                GraphContract.graph-guide-rows = [];
-                            }
-                        }
+                        if (self.pressed) { GraphContract.graph-gesture = GraphContract.graph-pointer-moved(
+                            (self.absolute-position.x + self.mouse-x - nav.absolute-position.x) / 1px,
+                            (self.absolute-position.y + self.mouse-y - nav.absolute-position.y) / 1px); }
                     }
                 }
 
@@ -1113,31 +802,7 @@ export component GraphPanel inherits Rectangle {
                     // Slint-side so no round-trip is needed; incompatible ports dim so
                     // the valid targets pop.
                     property <bool> wire-source: root.wire-drag-active && port.id == root.wire-from-port;
-                    property <bool> wire-compatible: root.wire-drag-active
-                        && port.node-id != root.wire-from-node
-                        && port.direction != root.wire-from-dir
-                        && port.type-key == root.wire-from-type;
-                    // While a wire drag is live, publish the port the cursor is inside
-                    // (and its compatibility) up to root so the release path can gate
-                    // the connect without touching the bridge. The rect tested here is
-                    // byte-for-byte the one graph-hit-test classifies against --
-                    // project() derives this row's geometry and element_rects from the
-                    // same GraphRect, and ports never overlap and outrank every other
-                    // kind -- so this Slint-side target always matches the service's.
-                    property <bool> wire-cursor-over: root.wire-drag-active
-                        && root.wire-cursor-x >= port.x
-                        && root.wire-cursor-x <= port.x + port.width
-                        && root.wire-cursor-y >= port.y
-                        && root.wire-cursor-y <= port.y + port.height;
-                    changed wire-cursor-over => {
-                        if (self.wire-cursor-over) {
-                            root.wire-hover-port-id = port.id;
-                            root.wire-hover-compatible = self.wire-compatible;
-                        } else if (root.wire-hover-port-id == port.id) {
-                            root.wire-hover-port-id = "";
-                            root.wire-hover-compatible = false;
-                        }
-                    }
+                    property <bool> wire-compatible: root.wire-drag-active && GraphContract.graph-ports-compatible(root.wire-from-port, port.id);
                     // True for the beat this port spends flashing after refusing an
                     // incompatible drop (release path stamps root.wire-reject-port-id,
                     // wire-reject-timer clears it).
@@ -1201,85 +866,22 @@ export component GraphPanel inherits Rectangle {
                     port-touch := TouchArea {
                         mouse-cursor: MouseCursor.pointer;
                         pointer-event(event) => {
-                            if (event.button == PointerEventButton.left
-                                && event.kind == PointerEventKind.down) {
+                            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
                                 focus-scope.focus();
-                                // Keep the wire-drag pointer-down local. Committing
-                                // (graph-connect-ports) or selecting here would refresh
-                                // the port rows and destroy this TouchArea's pointer
-                                // capture before `moved` can stream the preview -- the
-                                // same capture invariant the node drag guards. Only
-                                // transient local state is armed; nothing crosses the
-                                // bridge until release.
-                                root.wire-drag-armed = true;
-                                root.wire-drag-active = false;
-                                root.wire-from-port = port.id;
-                                root.wire-from-node = port.node-id;
-                                root.wire-from-dir = port.direction;
-                                root.wire-from-type = port.type-key;
-                                root.wire-from-tint = port.tint;
-                                root.wire-from-x = port.anchor-x;
-                                root.wire-from-y = port.anchor-y;
-                                root.wire-cursor-x = port.anchor-x;
-                                root.wire-cursor-y = port.anchor-y;
-                                root.wire-press-x = self.mouse-x;
-                                root.wire-press-y = self.mouse-y;
-                            } else if (root.wire-drag-armed
-                                && (event.kind == PointerEventKind.up
-                                    || event.kind == PointerEventKind.cancel)) {
-                                if (event.kind == PointerEventKind.up && root.wire-drag-active) {
-                                    // Drag-to-connect resolves against the port the wire
-                                    // cursor is over -- root.wire-hover-port-id, published
-                                    // by the port loop from the exact rect graph-hit-test
-                                    // classifies against, with wire-hover-compatible
-                                    // mirroring the same type/topology gate the preview
-                                    // tints with. The service still owns the final
-                                    // capacity check, but a type/topology mismatch is
-                                    // decided here and never crosses the bridge: instead
-                                    // of silently doing nothing it flashes the port. All
-                                    // committing happens on THIS release.
-                                    if (root.wire-hover-compatible) {
-                                        // Compatible target: commit the connection.
-                                        GraphContract.graph-connect-ports(
-                                            root.wire-from-port, root.wire-hover-port-id);
-                                    } else if (root.wire-hover-port-id != ""
-                                        && root.wire-hover-port-id != root.wire-from-port) {
-                                        // Dropped on an incompatible port (not the source
-                                        // itself, which stays a silent cancel): arm the
-                                        // transient reject flash and commit nothing.
-                                        root.wire-reject-port-id = root.wire-hover-port-id;
-                                    }
-                                    root.wire-drag-active = false;
-                                    root.wire-drag-armed = false;
-                                    root.wire-from-port = "";
-                                } else if (event.kind == PointerEventKind.up) {
-                                    // Sub-threshold release: keep the accessible
-                                    // click-then-click arming exactly as before.
-                                    root.wire-drag-armed = false;
-                                    GraphContract.graph-select-port(port.id);
-                                } else {
-                                    // Cancel: drop the transient drag without committing.
-                                    root.wire-drag-active = false;
-                                    root.wire-drag-armed = false;
-                                    root.wire-from-port = "";
-                                }
+                                GraphContract.graph-gesture = GraphContract.graph-pointer-begin(4, port.id,
+                                    (self.absolute-position.x + self.mouse-x - nav.absolute-position.x) / 1px,
+                                    (self.absolute-position.y + self.mouse-y - nav.absolute-position.y) / 1px, false);
+                            } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                                root.wire-reject-port-id = GraphContract.graph-pointer-end(
+                                    (self.absolute-position.x + self.mouse-x - nav.absolute-position.x) / 1px,
+                                    (self.absolute-position.y + self.mouse-y - nav.absolute-position.y) / 1px,
+                                    event.kind == PointerEventKind.cancel).rejected-port;
                             }
                         }
-                        // Wire-drag move: stream the cursor in authored coordinates and
-                        // promote the armed gesture to a live drag once the pointer
-                        // leaves the port. Never commits or reprojects.
                         moved => {
-                            if (root.wire-drag-armed && self.pressed) {
-                                root.wire-cursor-x = port.x + (self.mouse-x / root.zoom) / 1px;
-                                root.wire-cursor-y = port.y + (self.mouse-y / root.zoom) / 1px;
-                                if (!root.wire-drag-active
-                                    && (self.mouse-x - root.wire-press-x > 4px
-                                        || self.mouse-x - root.wire-press-x < -4px
-                                        || self.mouse-y - root.wire-press-y > 4px
-                                        || self.mouse-y - root.wire-press-y < -4px)) {
-                                    root.wire-drag-active = true;
-                                }
-                            }
+                            if (self.pressed) { GraphContract.graph-gesture = GraphContract.graph-pointer-moved(
+                                (self.absolute-position.x + self.mouse-x - nav.absolute-position.x) / 1px,
+                                (self.absolute-position.y + self.mouse-y - nav.absolute-position.y) / 1px); }
                         }
                     }
 
@@ -1542,7 +1144,7 @@ export component GraphPanel inherits Rectangle {
             // the canvas so the child lines share the node coordinate space; it is
             // non-interactive (no TouchArea), so it never steals the drag's capture.
             if root.drag-node-id != "" && GraphContract.graph-snap-enabled: Rectangle {
-                for guide in GraphContract.graph-guide-rows: Rectangle {
+                for guide in GraphContract.graph-gesture.guides: Rectangle {
                     x: guide.orientation == "vertical"
                         ? root.pan-x + guide.position * root.zoom * 1px
                         : root.pan-x + guide.span-from * root.zoom * 1px;
@@ -1654,43 +1256,21 @@ export component GraphPanel inherits Rectangle {
                     border-color: #505050;
                 }
 
-                // Navigation. A press or drag re-centers the viewport on the
-                // pointed-at surface point by writing the LOCAL pan props only; the
-                // single persist happens on release through the shared
-                // commit-viewport path -- the exact capture invariant the
-                // background pan gesture obeys.
                 TouchArea {
-                    width: 100%;
-                    height: 100%;
-                    mouse-cursor: MouseCursor.pointer;
+                    width: 100%; height: 100%; mouse-cursor: MouseCursor.pointer;
+                    property <float> surface-x: minimap.region-x + (self.mouse-x - minimap.off-x) / minimap.fit-scale;
+                    property <float> surface-y: minimap.region-y + (self.mouse-y - minimap.off-y) / minimap.fit-scale;
                     pointer-event(event) => {
-                        if (event.button == PointerEventButton.left
-                            && event.kind == PointerEventKind.down) {
+                        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
                             focus-scope.focus();
-                            // Minimap press: re-center the viewport locally (no commit).
-                            EditorBridge.graph-pan-x = EditorBridge.graph-px-width / 2 / 1px
-                                - (minimap.region-x + (self.mouse-x - minimap.off-x) / minimap.fit-scale)
-                                    * root.zoom;
-                            EditorBridge.graph-pan-y = EditorBridge.graph-px-height / 2 / 1px
-                                - (minimap.region-y + (self.mouse-y - minimap.off-y) / minimap.fit-scale)
-                                    * root.zoom;
-                        } else if (event.button == PointerEventButton.left
-                            && (event.kind == PointerEventKind.up
-                                || event.kind == PointerEventKind.cancel)) {
-                            // Minimap release: persist the panned viewport (the sole commit).
-                            root.commit-viewport();
+                            GraphContract.graph-gesture = GraphContract.graph-minimap-begin(self.surface-x, self.surface-y,
+                                EditorBridge.graph-px-width / 1px, EditorBridge.graph-px-height / 1px);
+                        } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                            GraphContract.graph-pointer-end(self.surface-x, self.surface-y, event.kind == PointerEventKind.cancel);
                         }
                     }
                     moved => {
-                        if (self.pressed) {
-                            // Minimap drag: re-center locally on every move (no commit).
-                            EditorBridge.graph-pan-x = EditorBridge.graph-px-width / 2 / 1px
-                                - (minimap.region-x + (self.mouse-x - minimap.off-x) / minimap.fit-scale)
-                                    * root.zoom;
-                            EditorBridge.graph-pan-y = EditorBridge.graph-px-height / 2 / 1px
-                                - (minimap.region-y + (self.mouse-y - minimap.off-y) / minimap.fit-scale)
-                                    * root.zoom;
-                        }
+                        if (self.pressed) { GraphContract.graph-gesture = GraphContract.graph-pointer-moved(self.surface-x, self.surface-y); }
                     }
                 }
             }

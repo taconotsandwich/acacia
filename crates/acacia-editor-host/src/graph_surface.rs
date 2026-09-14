@@ -14,6 +14,7 @@ use crate::graph_projection::{
 struct GraphHitProjection {
     element_rects: BTreeMap<GraphElementId, GraphRect>,
     wires: Vec<GraphWireProjection>,
+    ports: Vec<crate::graph_projection::GraphPortProjection>,
 }
 
 pub struct GraphSurfaceState {
@@ -43,6 +44,7 @@ impl GraphSurfaceState {
         *self.hit_projection.borrow_mut() = Some(GraphHitProjection {
             element_rects: projection.element_rects.clone(),
             wires: projection.wires.clone(),
+            ports: projection.ports.clone(),
         });
     }
 
@@ -174,6 +176,7 @@ impl GraphSurfaceState {
     }
 }
 
+pub mod gesture;
 mod project;
 pub use project::{project_graph_snapshot, reconcile_graph_origin_shift, GraphPanel};
 
