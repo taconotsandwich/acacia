@@ -157,6 +157,7 @@ editor-package-acacia-video = [
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
     "dep:acacia-video",
+    "dep:acacia-video-ffmpeg",
     "acacia-editor-manifest?/editor-package-acacia-video",
 ]
 editor-package-acacia-window = [
@@ -214,6 +215,7 @@ acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
+acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-world-hydrate = { path = "../acacia-world-hydrate" }

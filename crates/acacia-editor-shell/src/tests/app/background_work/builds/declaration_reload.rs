@@ -189,7 +189,7 @@ struct Shell {
     declarations: Rc<RefCell<ManagedEditorDeclarations>>,
     floating_windows: FloatingWindows,
     play: PlayPresentation,
-    thumbnails: ThumbnailCache,
+    thumbnails: ThumbnailCache<slint::Image>,
     toasts: ToastQueue,
 }
 
@@ -223,7 +223,7 @@ impl Shell {
         floating_windows.retain_window(floating.clone_strong());
         let dock = Rc::new(RefCell::new(DockState::new()));
         let play = PlayPresentation::new(&session, &render, &dock);
-        let thumbnails = ThumbnailCache::new();
+        let thumbnails = crate::thumbnails::create_thumbnail_cache();
         let toasts = ToastQueue::new();
         Self {
             work: BuildWork::new(),

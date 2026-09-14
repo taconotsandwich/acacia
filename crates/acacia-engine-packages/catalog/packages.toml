@@ -447,7 +447,7 @@ scripting_ffi_feature_entries = ["dep:acacia-video"]
 editor_feature_entries = ["dep:acacia-video", "dep:acacia-video-ffmpeg", "acacia-import/acacia-video"]
 editor_manifest_feature_entries = []
 editor_runtime_feature_entries = ["dep:acacia-video", "acacia-runtime/acacia-video", "acacia-editor?/editor-package-acacia-video", "acacia-editor-manifest?/editor-package-acacia-video", "acacia-editor-host?/editor-package-acacia-video"]
-editor_shell_feature_entries = ["dep:acacia-video", "dep:acacia-video-ffmpeg", "acacia-editor?/editor-package-acacia-video", "acacia-editor-host/editor-package-acacia-video", "acacia-editor-manifest/editor-package-acacia-video", "acacia-editor-runtime/editor-package-acacia-video"]
+editor_shell_feature_entries = ["dep:acacia-video", "acacia-editor?/editor-package-acacia-video", "acacia-editor-host/editor-package-acacia-video", "acacia-editor-manifest/editor-package-acacia-video", "acacia-editor-runtime/editor-package-acacia-video"]
 facade_features = ["acacia-video"]
 facade_feature_entries = ["dep:acacia-video", "acacia-rendering"]
 

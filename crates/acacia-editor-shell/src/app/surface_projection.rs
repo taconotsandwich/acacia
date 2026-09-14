@@ -2,11 +2,11 @@ use acacia_editor::state::EditorPanelSnapshot;
 use slint::ComponentHandle;
 
 use crate::dock::sinks::BridgeSurface;
-use crate::thumbnails::ThumbnailCache;
 use crate::{
     dock, AssetPreviewContract, AssetStructureContract, EditorBridge, FloatingPanelWindow,
     GameViewContract, GraphContract, MainWindow, ViewportContract, WorldHierarchyContract,
 };
+use acacia_editor_host::thumbnails::ThumbnailCache;
 
 /// Mirror only view state that MAIN owns on behalf of all windows.
 ///
@@ -153,7 +153,7 @@ pub(super) fn sync_all_surfaces_to_floating(
     window: &MainWindow,
     floating: &FloatingPanelWindow,
     snapshot: &EditorPanelSnapshot,
-    thumbnails: &ThumbnailCache,
+    thumbnails: &ThumbnailCache<slint::Image>,
 ) {
     let source_viewport = window.global::<ViewportContract>();
     let target_viewport = floating.global::<ViewportContract>();

@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn asset_row_carries_kind_icon_and_thumbnail_flag() {
-    let thumbs = ThumbnailCache::default();
+    let thumbs = crate::thumbnails::create_thumbnail_cache();
     // A non-image asset: no real preview, so the row shows its kind glyph.
     let data = AssetEntry::new(
         "d1",

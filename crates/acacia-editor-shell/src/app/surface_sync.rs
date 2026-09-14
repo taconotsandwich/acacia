@@ -2,8 +2,8 @@ use acacia_editor::session::EditorRefreshHint;
 use acacia_editor::state::EditorPanelSnapshot;
 use slint::{ComponentHandle, SharedString};
 
-use crate::thumbnails::ThumbnailCache;
 use crate::{dock, EditorBridge, GameViewContract, MainWindow, Tooltips};
+use acacia_editor_host::thumbnails::ThumbnailCache;
 
 use super::floating_windows::FloatingWindows;
 use super::surface_projection::copy_panel_view_state;
@@ -15,7 +15,7 @@ pub(super) fn sync_all_surfaces(
     window: &MainWindow,
     snapshot: &EditorPanelSnapshot,
     floating_windows: &FloatingWindows,
-    thumbnails: &ThumbnailCache,
+    thumbnails: &ThumbnailCache<slint::Image>,
 ) {
     park_text_focus_before_target_change(window, snapshot, floating_windows);
     dock::sinks::sync_all(window, snapshot, thumbnails);
@@ -77,7 +77,7 @@ pub(super) fn sync_hints_surfaces(
     snapshot: &EditorPanelSnapshot,
     hints: &[EditorRefreshHint],
     floating_windows: &FloatingWindows,
-    thumbnails: &ThumbnailCache,
+    thumbnails: &ThumbnailCache<slint::Image>,
 ) {
     if hints.iter().any(|hint| {
         matches!(

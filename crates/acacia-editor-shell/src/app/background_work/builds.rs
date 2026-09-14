@@ -17,8 +17,8 @@ use super::super::project_capabilities::build_target_for_project;
 use super::super::surface_sync::{set_is_building_surfaces, sync_hints_surfaces};
 use super::super::toast::{ToastKind, ToastQueue};
 use crate::managed_editor::ManagedEditorDeclarations;
-use crate::thumbnails::ThumbnailCache;
 use crate::{BuildContract, MainWindow};
+use acacia_editor_host::thumbnails::ThumbnailCache;
 
 pub(super) struct BuildWork {
     service: BuildService,
@@ -32,7 +32,7 @@ pub(super) struct BuildTick<'a> {
     pub(super) play_presentation: &'a PlayPresentation,
     pub(super) managed_editor: &'a Rc<RefCell<ManagedEditorDeclarations>>,
     pub(super) floating_windows: &'a FloatingWindows,
-    pub(super) thumbnails: &'a ThumbnailCache,
+    pub(super) thumbnails: &'a ThumbnailCache<slint::Image>,
     pub(super) toasts: &'a ToastQueue,
 }
 
@@ -50,7 +50,7 @@ impl BuildWork {
         window: &MainWindow,
         session: &Rc<RefCell<EditorSession>>,
         floating_windows: &FloatingWindows,
-        thumbnails: &ThumbnailCache,
+        thumbnails: &ThumbnailCache<slint::Image>,
         defer_play: bool,
     ) -> ScriptBuildStart {
         let start = self.service.start_scripts(&mut session.borrow_mut());
@@ -73,7 +73,7 @@ impl BuildWork {
         window: &MainWindow,
         session: &Rc<RefCell<EditorSession>>,
         floating_windows: &FloatingWindows,
-        thumbnails: &ThumbnailCache,
+        thumbnails: &ThumbnailCache<slint::Image>,
         defer_play: bool,
         follow_up_script_build: bool,
     ) -> ScriptBuildStart {
@@ -98,7 +98,7 @@ impl BuildWork {
         window: &MainWindow,
         session: &Rc<RefCell<EditorSession>>,
         floating_windows: &FloatingWindows,
-        thumbnails: &ThumbnailCache,
+        thumbnails: &ThumbnailCache<slint::Image>,
         project_root: &Path,
         run: bool,
     ) {
@@ -138,7 +138,7 @@ impl BuildWork {
         window: &MainWindow,
         session: &Rc<RefCell<EditorSession>>,
         floating_windows: &FloatingWindows,
-        thumbnails: &ThumbnailCache,
+        thumbnails: &ThumbnailCache<slint::Image>,
         job_id: EditorJobId,
     ) -> bool {
         if !self.service.cancel_job(&mut session.borrow_mut(), job_id) {
@@ -295,7 +295,7 @@ fn sync_hints(
     window: &MainWindow,
     session: &Rc<RefCell<EditorSession>>,
     floating_windows: &FloatingWindows,
-    thumbnails: &ThumbnailCache,
+    thumbnails: &ThumbnailCache<slint::Image>,
     hints: &[EditorRefreshHint],
 ) {
     if !hints.is_empty() {

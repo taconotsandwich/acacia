@@ -332,7 +332,7 @@ fn hierarchy_blank_space_clears_selection_for_root_creation() {
         .clone();
     assert!(session.select_node(&root_id).is_success());
     let session = Rc::new(RefCell::new(session));
-    let thumbnails = Rc::new(crate::thumbnails::ThumbnailCache::new());
+    let thumbnails = Rc::new(crate::thumbnails::create_thumbnail_cache());
 
     let weak = ui.as_weak();
     let callback_session = Rc::clone(&session);

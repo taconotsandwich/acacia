@@ -8,9 +8,9 @@ use slint::{ComponentHandle, Model};
 
 use super::floating_windows::FloatingWindows;
 use super::surface_sync::sync_hints_surfaces;
-use crate::thumbnails::ThumbnailCache;
 use crate::{EditorBridge, InspectorContract, MainWindow};
 use acacia_editor::dock::controller::DockState;
+use acacia_editor_host::thumbnails::ThumbnailCache;
 
 fn smoke_error(message: impl Into<String>) -> std::io::Error {
     std::io::Error::other(format!("acacia-editor-shell smoke: {}", message.into()))
@@ -20,7 +20,7 @@ fn run_smoke_command(
     session: &Rc<RefCell<EditorSession>>,
     window: &MainWindow,
     floating_windows: &FloatingWindows,
-    thumbnails: &ThumbnailCache,
+    thumbnails: &ThumbnailCache<slint::Image>,
     command: impl FnOnce(&mut EditorSession) -> EditorCommandResult,
 ) -> EditorCommandResult {
     let result = command(&mut session.borrow_mut());
@@ -91,7 +91,7 @@ pub(super) fn smoke_assert_inspector_paths(
     session: &Rc<RefCell<EditorSession>>,
     window: &MainWindow,
     floating_windows: &FloatingWindows,
-    thumbnails: &ThumbnailCache,
+    thumbnails: &ThumbnailCache<slint::Image>,
 ) -> Result<(), std::io::Error> {
     let (node_id, node_name, project_name, requires_script_node) = {
         let snapshot = session.borrow().snapshot();

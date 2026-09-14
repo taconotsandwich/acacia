@@ -1,4 +1,4 @@
-use crate::thumbnails::ThumbnailCache;
+use acacia_editor_host::thumbnails::ThumbnailCache;
 
 use super::floating_windows::FloatingWindows;
 use super::toast::ToastQueue;
@@ -6,7 +6,7 @@ use super::toast::ToastQueue;
 use acacia_editor_host::graph_surface::GraphSurfaceState;
 
 pub(super) struct UiResources {
-    thumbnails: ThumbnailCache,
+    thumbnails: ThumbnailCache<slint::Image>,
     floating_windows: FloatingWindows,
     #[cfg(feature = "editor-package-acacia-graph")]
     graph_surface: GraphSurfaceState,
@@ -16,7 +16,7 @@ pub(super) struct UiResources {
 impl UiResources {
     pub(super) fn new() -> Self {
         Self {
-            thumbnails: ThumbnailCache::new(),
+            thumbnails: crate::thumbnails::create_thumbnail_cache(),
             floating_windows: FloatingWindows::new(),
             #[cfg(feature = "editor-package-acacia-graph")]
             graph_surface: GraphSurfaceState::new(),
@@ -24,7 +24,7 @@ impl UiResources {
         }
     }
 
-    pub(super) fn thumbnails(&self) -> &ThumbnailCache {
+    pub(super) fn thumbnails(&self) -> &ThumbnailCache<slint::Image> {
         &self.thumbnails
     }
 

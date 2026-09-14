@@ -8,10 +8,10 @@ use acacia_editor::{session::EditorSession, state::EditorPanelSnapshot};
 use slint::ComponentHandle;
 
 use crate::managed_editor::ManagedEditorDeclarations;
-use crate::thumbnails::ThumbnailCache;
 use crate::viewport_contract::ViewportRenderer;
 use crate::{EditorBridge, MainWindow};
 use acacia_editor::dock::controller::DockState;
+use acacia_editor_host::thumbnails::ThumbnailCache;
 
 use super::app_state::{INITIAL_DOCK_H, INITIAL_DOCK_W, VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
 use super::floating_windows::FloatingWindows;
@@ -27,7 +27,7 @@ pub(super) fn run_smoke_mode(
     managed_editor: &Rc<RefCell<ManagedEditorDeclarations>>,
     snapshot: &EditorPanelSnapshot,
     floating_windows: &FloatingWindows,
-    thumbnails: &ThumbnailCache,
+    thumbnails: &ThumbnailCache<slint::Image>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // Smoke mode: prove the snapshot-to-panel wiring and the engine render
     // path end-to-end without opening a window.

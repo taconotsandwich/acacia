@@ -50,7 +50,6 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 #[cfg(test)]
 use crate::dock::projection::replace_model_rows;
-use crate::thumbnails::ThumbnailCache;
 #[cfg(test)]
 use crate::InspectorRow;
 use crate::{
@@ -59,6 +58,7 @@ use crate::{
     LogContract, MainWindow, ProfilerContract, TasksContract, TimelineContract, ViewportContract,
     WorldHierarchyContract,
 };
+use acacia_editor_host::thumbnails::ThumbnailCache;
 
 #[cfg(test)]
 use acacia_editor::presentation::preview::asset_has_preview;
@@ -236,7 +236,7 @@ impl BridgeSurface for FloatingPanelWindow {
 pub fn sync_all(
     window: &impl BridgeSurface,
     snapshot: &EditorPanelSnapshot,
-    thumbs: &ThumbnailCache,
+    thumbs: &ThumbnailCache<slint::Image>,
 ) {
     let surfaces = window.panel_surfaces();
     set_world_hierarchy(&surfaces, snapshot);
@@ -276,7 +276,7 @@ pub fn sync_hints(
     window: &impl BridgeSurface,
     snapshot: &EditorPanelSnapshot,
     hints: &[EditorRefreshHint],
-    thumbs: &ThumbnailCache,
+    thumbs: &ThumbnailCache<slint::Image>,
 ) {
     let surfaces = window.panel_surfaces();
     for hint in hints {
@@ -313,7 +313,7 @@ struct SinkSetter {
 #[derive(Clone, Copy)]
 enum SinkApply {
     Snapshot(fn(&PanelSurfaces, &EditorPanelSnapshot)),
-    Thumbnails(fn(&PanelSurfaces, &EditorPanelSnapshot, &ThumbnailCache)),
+    Thumbnails(fn(&PanelSurfaces, &EditorPanelSnapshot, &ThumbnailCache<slint::Image>)),
 }
 
 impl SinkSetter {
@@ -321,7 +321,7 @@ impl SinkSetter {
         self,
         surfaces: &PanelSurfaces,
         snapshot: &EditorPanelSnapshot,
-        thumbs: &ThumbnailCache,
+        thumbs: &ThumbnailCache<slint::Image>,
     ) {
         match self.apply {
             SinkApply::Snapshot(setter) => setter(surfaces, snapshot),

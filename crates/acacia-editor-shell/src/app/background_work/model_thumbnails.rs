@@ -1,8 +1,9 @@
 use super::super::floating_windows::FloatingWindows;
 use super::super::surface_sync::sync_hints_surfaces;
-use crate::{thumbnails::ThumbnailCache, MainWindow};
+use crate::MainWindow;
 use acacia_editor::session::{EditorRefreshHint, EditorSession};
 use acacia_editor_host::model_thumbnails::ModelThumbnails;
+use acacia_editor_host::thumbnails::ThumbnailCache;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -12,7 +13,7 @@ pub(super) fn drive_thumbnail_surface(
     session: &Rc<RefCell<EditorSession>>,
     service: &mut ModelThumbnails,
     floating_windows: &FloatingWindows,
-    thumbnails: &ThumbnailCache,
+    thumbnails: &ThumbnailCache<slint::Image>,
 ) {
     let update = service.poll(&session.borrow());
     if let Some(live) = update.live_keys {

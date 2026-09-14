@@ -28,7 +28,7 @@ fn decodes_image_asset_into_a_clamped_thumbnail() {
     }
     img.save(dir.join("red.png")).unwrap();
 
-    let cache = ThumbnailCache::default();
+    let cache = ThumbnailCache::new(std::convert::identity);
     let asset = AssetEntry::new(
         "id1",
         "red.png",
@@ -38,18 +38,19 @@ fn decodes_image_asset_into_a_clamped_thumbnail() {
     .with_import_action_sha256("fp1");
     let thumb = cache.thumbnail_for(&asset, project.to_str().unwrap());
     // Aspect-preserving fit within 64x64: width clamps to 64, height to 32.
-    assert!(thumb.size().width > 0 && thumb.size().width <= THUMB_SIZE);
-    assert!(thumb.size().height > 0 && thumb.size().height <= THUMB_SIZE);
-    // Second call is served from cache (same action-digest key).
+    assert!(thumb.width() > 0 && thumb.width() <= THUMB_SIZE);
+    assert!(thumb.height() > 0 && thumb.height() <= THUMB_SIZE);
+    std::fs::remove_file(dir.join("red.png")).unwrap();
+    // The source is gone, so only the cached decode can return the same pixels.
     let again = cache.thumbnail_for(&asset, project.to_str().unwrap());
-    assert_eq!(again.size().width, thumb.size().width);
+    assert_eq!(again, thumb);
 
     std::fs::remove_dir_all(&project).ok();
 }
 
 #[test]
 fn missing_image_source_falls_back_to_placeholder() {
-    let cache = ThumbnailCache::default();
+    let cache = ThumbnailCache::new(std::convert::identity);
     let asset = AssetEntry::new(
         "id2",
         "gone.png",
@@ -57,13 +58,13 @@ fn missing_image_source_falls_back_to_placeholder() {
         "textures/gone.png",
     );
     let thumb = cache.thumbnail_for(&asset, "/nonexistent/project");
-    assert_eq!(thumb.size().width, THUMB_SIZE);
-    assert_eq!(thumb.size().height, THUMB_SIZE);
+    assert_eq!(thumb.width(), THUMB_SIZE);
+    assert_eq!(thumb.height(), THUMB_SIZE);
 }
 
 #[test]
 fn placeholder_is_square_for_any_kind() {
-    let cache = ThumbnailCache::default();
+    let cache = ThumbnailCache::new(std::convert::identity);
     for kind in [
         "acacia.mesh.mesh",
         "Audio",
@@ -72,8 +73,8 @@ fn placeholder_is_square_for_any_kind() {
     ] {
         let asset = AssetEntry::new("id", "x", kind, "x.bin");
         let thumb = cache.thumbnail_for(&asset, "/unused");
-        assert_eq!(thumb.size().width, THUMB_SIZE);
-        assert_eq!(thumb.size().height, THUMB_SIZE);
+        assert_eq!(thumb.width(), THUMB_SIZE);
+        assert_eq!(thumb.height(), THUMB_SIZE);
     }
 }
 
@@ -117,7 +118,7 @@ fn decodes_video_poster_frame_into_a_clamped_thumbnail() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("intro.gif"), poster_gif()).unwrap();
 
-    let cache = ThumbnailCache::default();
+    let cache = ThumbnailCache::new(std::convert::identity);
     let asset = AssetEntry::new(
         "vid1",
         "intro.gif",
@@ -127,20 +128,20 @@ fn decodes_video_poster_frame_into_a_clamped_thumbnail() {
     .with_import_action_sha256("fp1");
     let thumb = cache.thumbnail_for(&asset, project.to_str().unwrap());
     // 128x64 fit within 64x64 -> 64x32: a real decode, not the 64x64 swatch.
-    assert!(thumb.size().width > 0 && thumb.size().width <= THUMB_SIZE);
-    assert!(thumb.size().height > 0 && thumb.size().height <= THUMB_SIZE);
-    assert!(thumb.size().width != THUMB_SIZE || thumb.size().height != THUMB_SIZE);
+    assert!(thumb.width() > 0 && thumb.width() <= THUMB_SIZE);
+    assert!(thumb.height() > 0 && thumb.height() <= THUMB_SIZE);
+    assert!(thumb.width() != THUMB_SIZE || thumb.height() != THUMB_SIZE);
     // Second call is served from the image cache (same action-digest key).
     let again = cache.thumbnail_for(&asset, project.to_str().unwrap());
-    assert_eq!(again.size().width, thumb.size().width);
-    assert_eq!(again.size().height, thumb.size().height);
+    assert_eq!(again.width(), thumb.width());
+    assert_eq!(again.height(), thumb.height());
 
     std::fs::remove_dir_all(&project).ok();
 }
 
 #[test]
 fn missing_video_source_falls_back_to_placeholder() {
-    let cache = ThumbnailCache::default();
+    let cache = ThumbnailCache::new(std::convert::identity);
     let asset = AssetEntry::new(
         "vid2",
         "gone.avi",
@@ -148,20 +149,20 @@ fn missing_video_source_falls_back_to_placeholder() {
         "videos/gone.avi",
     );
     let thumb = cache.thumbnail_for(&asset, "/nonexistent/project");
-    assert_eq!(thumb.size().width, THUMB_SIZE);
-    assert_eq!(thumb.size().height, THUMB_SIZE);
+    assert_eq!(thumb.width(), THUMB_SIZE);
+    assert_eq!(thumb.height(), THUMB_SIZE);
 }
 
 #[test]
 fn cached_render_wins_over_a_model_placeholder() {
-    let cache = ThumbnailCache::default();
+    let cache = ThumbnailCache::new(std::convert::identity);
     let asset = AssetEntry::new("model-1", "hero", "acacia.asset.model", "assets/hero.fbx")
         .with_import_action_sha256("fp1");
 
     // No render yet: a Model row falls back to the per-kind placeholder swatch.
     assert!(!cache.has_render(&asset.id, &asset.import_action_sha256));
     let placeholder = cache.thumbnail_for(&asset, "/unused");
-    assert_eq!(placeholder.size().width, THUMB_SIZE);
+    assert_eq!(placeholder.width(), THUMB_SIZE);
 
     // Once a render is inserted, `thumbnail_for` returns it (a distinct 96x96
     // image here) instead of the 64x64 swatch.
@@ -169,13 +170,13 @@ fn cached_render_wins_over_a_model_placeholder() {
     cache.insert_render(&asset.id, &asset.import_action_sha256, render);
     assert!(cache.has_render(&asset.id, &asset.import_action_sha256));
     let shown = cache.thumbnail_for(&asset, "/unused");
-    assert_eq!(shown.size().width, 96);
-    assert_eq!(shown.size().height, 96);
+    assert_eq!(shown.width(), 96);
+    assert_eq!(shown.height(), 96);
 }
 
 #[test]
 fn a_reimport_action_sha256_change_misses_the_stale_render() {
-    let cache = ThumbnailCache::default();
+    let cache = ThumbnailCache::new(std::convert::identity);
     cache.insert_render("model-1", "fp1", solid_swatch_sized([1, 2, 3, 255], 96));
 
     // The row now carries a new action digest (a reimport): the old render is a
@@ -184,12 +185,12 @@ fn a_reimport_action_sha256_change_misses_the_stale_render() {
         .with_import_action_sha256("fp2");
     assert!(!cache.has_render(&reimported.id, &reimported.import_action_sha256));
     let shown = cache.thumbnail_for(&reimported, "/unused");
-    assert_eq!(shown.size().width, THUMB_SIZE);
+    assert_eq!(shown.width(), THUMB_SIZE);
 }
 
 #[test]
 fn retain_renders_evicts_keys_outside_the_live_set() {
-    let cache = ThumbnailCache::default();
+    let cache = ThumbnailCache::new(std::convert::identity);
     cache.insert_render("keep", "fp", solid_swatch_sized([0, 0, 0, 255], 96));
     cache.insert_render("drop", "fp", solid_swatch_sized([0, 0, 0, 255], 96));
 
@@ -203,7 +204,7 @@ fn retain_renders_evicts_keys_outside_the_live_set() {
 
 #[test]
 fn clearing_renders_evicts_dependency_stale_model_thumbnails() {
-    let cache = ThumbnailCache::default();
+    let cache = ThumbnailCache::new(std::convert::identity);
     cache.insert_render("model-1", "same-fp", solid_swatch_sized([0, 0, 0, 255], 96));
     cache.insert_render("model-2", "same-fp", solid_swatch_sized([0, 0, 0, 255], 96));
 
@@ -213,11 +214,6 @@ fn clearing_renders_evicts_dependency_stale_model_thumbnails() {
     assert!(!cache.has_render("model-2", "same-fp"));
 }
 
-fn solid_swatch_sized(rgba: [u8; 4], edge: u32) -> Image {
-    let mut bytes = Vec::with_capacity((edge * edge * 4) as usize);
-    for _ in 0..(edge * edge) {
-        bytes.extend_from_slice(&rgba);
-    }
-    let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&bytes, edge, edge);
-    Image::from_rgba8(buffer)
+fn solid_swatch_sized(rgba: [u8; 4], edge: u32) -> RgbaImage {
+    RgbaImage::from_pixel(edge, edge, image::Rgba(rgba))
 }

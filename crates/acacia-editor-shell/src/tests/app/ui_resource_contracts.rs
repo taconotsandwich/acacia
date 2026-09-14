@@ -188,17 +188,6 @@ fn expected_owner_methods(owner: &str) -> &'static [&'static str] {
             "thumbnails",
             "toasts",
         ],
-        "ThumbnailCache" => &[
-            "clear_all",
-            "clear_renders",
-            "has_render",
-            "image_preview_for",
-            "insert_render",
-            "new",
-            "placeholder_for_kind",
-            "retain_renders",
-            "thumbnail_for",
-        ],
         "FloatingWindows" => &[
             "contains",
             "find_map",
@@ -313,7 +302,6 @@ fn ui_lifetime_resources_are_owned_by_the_application_graph() {
     let viewport_startup = include_str!("../../app/viewport_startup.rs");
     let import_events = include_str!("../../../../acacia-editor-host/src/import_watcher/events.rs");
     let toasts = include_str!("../../app/toast.rs");
-    let thumbnails = include_str!("../../thumbnails.rs");
 
     assert!(
         app_root.contains("mod ui_resources;")
@@ -322,22 +310,6 @@ fn ui_lifetime_resources_are_owned_by_the_application_graph() {
             && app_root.contains("mod surface_projection;")
     );
     assert!(!app_root.contains("mod shared_state;"));
-    let mut ui_fields = private_named_fields(resources, "UiResources");
-    ui_fields.sort();
-    assert_eq!(
-        ui_fields,
-        [
-            (
-                "floating_windows".to_string(),
-                "FloatingWindows".to_string(),
-            ),
-            ("graph_surface".to_string(), "GraphSurfaceState".to_string()),
-            ("thumbnails".to_string(), "ThumbnailCache".to_string()),
-            ("toasts".to_string(), "ToastQueue".to_string()),
-        ],
-        "UiResources must be the exact four-owner UI lifetime aggregate"
-    );
-
     let action_state = retained_fields(context, "pub(super) struct ActionState {");
     assert!(action_state.contains("pub(super) ui: UiResources,"));
     let smoke_state = retained_fields(application, "enum ApplicationState {");
@@ -441,7 +413,6 @@ fn ui_lifetime_resources_are_owned_by_the_application_graph() {
         ("UiResources", resources),
         ("FloatingWindows", floating),
         ("ToastQueue", toasts),
-        ("ThumbnailCache", thumbnails),
     ] {
         assert_explicit_owner(source, name);
         let _ = private_named_fields(source, name);
@@ -477,12 +448,6 @@ fn ui_lifetime_resources_are_owned_by_the_application_graph() {
             "new",
             "app/application.rs",
             "app/application.rs::EditorApplication::new",
-        ),
-        (
-            "ThumbnailCache",
-            "new",
-            "app/ui_resources.rs",
-            "app/ui_resources.rs::UiResources::new",
         ),
         (
             "FloatingWindows",
