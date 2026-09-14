@@ -77,7 +77,7 @@ impl ViewportRenderer {
         self.render_capture_with_surface(RenderSurface::Runtime)
     }
 
-    /// Capture a new frame after its observed 2D runtime asset dependencies resolve.
+    /// Capture a new frame after its observed runtime asset dependencies resolve.
     /// Asset loading, rendering, and readback share one timeout. Neither failure nor
     /// timeout returns cached pixels.
     pub fn capture_frame(
@@ -137,16 +137,25 @@ impl ViewportRenderer {
     }
 
     fn capture_assets_ready(&self) -> Result<bool, String> {
+        if self
+            .app
+            .world
+            .get_resource::<acacia_loader::AssetServer>()
+            .is_some_and(|server| server.has_pending_import_refreshes())
+        {
+            return Ok(false);
+        }
         let assets = self.viewport_asset_status();
         if assets.failed != 0 || assets.missing != 0 {
             return Err(format!(
-                "viewport capture has unresolved 2D runtime asset dependencies: \
+                "viewport capture has unresolved runtime asset dependencies: \
                  sprites={}, animation_clips={}, tilesets={}, tile_data={}, \
-                 loading={}, failed={}, missing={}",
+                 ui_documents={}, loading={}, failed={}, missing={}",
                 assets.sprites,
                 assets.anim_clips,
                 assets.tilesets,
                 assets.tile_data,
+                assets.ui_documents,
                 assets.loading,
                 assets.failed,
                 assets.missing,

@@ -1,5 +1,9 @@
 //! This crate holds the frontend-neutral editor runtime.
 
+#[cfg(all(test, feature = "editor-package-acacia-editor"))]
+#[path = "tests/import_registry.rs"]
+mod test_import_registry;
+
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod background_work;
 #[cfg(feature = "editor-package-acacia-editor")]

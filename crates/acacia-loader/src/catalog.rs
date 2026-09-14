@@ -247,8 +247,15 @@ impl ComposableCatalog {
         }
     }
 
-    pub fn add(&mut self, catalog: Box<dyn Catalog>) {
+    pub fn add(&mut self, catalog: Box<dyn Catalog>) -> usize {
+        let index = self.catalogs.len();
         self.catalogs.push(catalog);
+        index
+    }
+
+    #[cfg(feature = "authoring")]
+    pub(crate) fn replace(&mut self, index: usize, catalog: Box<dyn Catalog>) {
+        self.catalogs[index] = catalog;
     }
 }
 

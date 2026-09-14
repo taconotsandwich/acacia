@@ -177,8 +177,7 @@ fn a_canvas_whose_document_will_not_load_says_so_once() {
 }
 
 /// The document was there when the canvas mounted and is not there now. The
-/// canvas keeps drawing what it last had, which is exactly why the deletion
-/// needs saying: nothing on screen changes to report it.
+/// canvas must stop drawing the deleted document and explain why it disappeared.
 #[test]
 fn a_document_deleted_under_a_mounted_canvas_is_reported_too() {
     let handle = loaded_document_handle(r#"<div id="a">hi</div>"#);
@@ -196,6 +195,10 @@ fn a_document_deleted_under_a_mounted_canvas_is_reported_too() {
     for _ in 0..3 {
         ui_canvas_sync_system(&mut world);
     }
+    assert!(world
+        .resource::<UiDocumentStore>()
+        .get(entities[0])
+        .is_none());
 
     let lines = errors.lines();
     assert_eq!(lines.len(), 1, "once, not once a frame: {lines:?}");
@@ -206,6 +209,28 @@ fn a_document_deleted_under_a_mounted_canvas_is_reported_too() {
         "a document that is gone is named the same way one that will not read is: {}",
         lines[0]
     );
+}
+
+#[test]
+fn a_document_available_in_the_ui_cache_is_not_reported_as_unmounted() {
+    let handle = refused_document_handle();
+    let (mut world, entities) = canvases_waiting(&[("project://ui/cached.html", &handle)]);
+    let document = loaded_document_handle("<div>cached document</div>")
+        .get()
+        .unwrap();
+    let mut assets = crate::UiDocumentAssets::default();
+    assets.insert(handle.id(), document.as_ref().clone());
+    world.insert_resource(assets);
+    let (errors, _guard) = capture_errors();
+
+    for _ in 0..3 {
+        ui_canvas_sync_system(&mut world);
+    }
+    assert!(world
+        .resource::<UiDocumentStore>()
+        .get(entities[0])
+        .is_some());
+    assert!(errors.lines().is_empty(), "{:?}", errors.lines());
 }
 
 /// One broken document shared by two canvases is still two canvases nobody

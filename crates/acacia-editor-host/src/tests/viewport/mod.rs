@@ -98,6 +98,11 @@ mod capture;
 mod cell_geometry;
 mod display_and_camera;
 mod gizmo;
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui"
+))]
+mod import_catalog;
 mod navigation_and_guides;
 mod runtime_transforms;
 mod runtime_ui;

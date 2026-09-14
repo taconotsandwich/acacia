@@ -3,9 +3,6 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
 
-#[cfg(feature = "editor-package-acacia-ui")]
-use super::super::ui::hydrate_ui_document_assets;
-
 #[test]
 fn editor_viewport_pipeline_routing_is_split_from_app_bootstrap() {
     let app_src = include_str!("../../../viewport_world/app.rs");
@@ -180,91 +177,6 @@ fn editor_viewport_installs_video_ui_and_orders_overlays() {
 }
 
 #[test]
-fn hydrates_ui_document_assets_from_html_bytes() {
-    let document_id = AssetId::new();
-    let mut app = build_editor_viewport_app();
-    let entity = app.world.spawn();
-    app.world.add_component(
-        entity,
-        acacia_ui::UICanvas {
-            document: Handle::new(document_id),
-            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
-            target_window: acacia_window::PRIMARY_WINDOW_ID,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [960.0, 540.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: true,
-            face_camera: false,
-        },
-    );
-
-    let markup =
-        crate::test_ui_documents::compiled_bytes("<html><body><label>Hello</label></body></html>");
-    let loaded = hydrate_ui_document_assets(&mut app.world, |id| {
-        (id == document_id).then(|| markup.clone())
-    });
-
-    assert_eq!(loaded, 1);
-    let assets = app
-        .world
-        .get_resource::<acacia_ui::UiDocumentAssets>()
-        .unwrap();
-    assert!(
-        assets.get(document_id).is_some(),
-        "the UI sync system should be able to resolve the document from the cache"
-    );
-}
-
-#[test]
-fn source_ui_document_replaces_loaded_catalog_handle() {
-    let document_id = AssetId::new();
-    let mut app = build_editor_viewport_app();
-    let handle = Handle::new(document_id);
-    handle.set_loading();
-    handle.set_loaded(crate::test_ui_documents::document(
-        r#"<html><body><div id="state">catalog</div></body></html>"#,
-    ));
-
-    let entity = app.world.spawn();
-    app.world.add_component(
-        entity,
-        acacia_ui::UICanvas {
-            document: handle.clone(),
-            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
-            target_window: acacia_window::PRIMARY_WINDOW_ID,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [960.0, 540.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: true,
-            face_camera: false,
-        },
-    );
-
-    let source = crate::test_ui_documents::compiled_bytes(
-        r#"<html><body><div id="state">source</div></body></html>"#,
-    );
-    let loaded = hydrate_ui_document_assets(&mut app.world, |id| {
-        (id == document_id).then(|| source.clone())
-    });
-
-    assert_eq!(loaded, 1);
-    let document = handle.get().expect("source document should replace handle");
-    assert_eq!(document.bytes(), source.as_slice());
-}
-
-#[test]
 fn styled_ui_canvas_produces_overlay_draw_entries() {
     let document_id = AssetId::new();
     let mut app = build_editor_viewport_app();
@@ -308,12 +220,14 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
         </html>
     "#,
     );
-    assert_eq!(
-        hydrate_ui_document_assets(&mut app.world, |id| {
-            (id == document_id).then(|| markup.clone())
-        }),
-        1
-    );
+    let document = app
+        .world
+        .resource::<acacia_loader::AssetServer>()
+        .load_from_bytes::<acacia_ui::CompiledUiDocument>(document_id, &markup);
+    app.world
+        .get_component_mut::<acacia_ui::UICanvas>(entity)
+        .unwrap()
+        .document = document;
 
     app.update();
 
@@ -384,12 +298,14 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
         </html>
     "#,
     );
-    assert_eq!(
-        hydrate_ui_document_assets(&mut app.world, |id| {
-            (id == document_id).then(|| markup.clone())
-        }),
-        1
-    );
+    let document = app
+        .world
+        .resource::<acacia_loader::AssetServer>()
+        .load_from_bytes::<acacia_ui::CompiledUiDocument>(document_id, &markup);
+    app.world
+        .get_component_mut::<acacia_ui::UICanvas>(entity)
+        .unwrap()
+        .document = document;
 
     app.update();
 

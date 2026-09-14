@@ -151,7 +151,7 @@ fn missing_authored_sprite_cannot_produce_a_successful_background_capture() {
         .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2))
         .unwrap_err();
     assert!(
-        error.contains("unresolved 2D runtime asset dependencies"),
+        error.contains("unresolved runtime asset dependencies"),
         "{error}"
     );
     assert!(error.contains("sprites=1"), "{error}");

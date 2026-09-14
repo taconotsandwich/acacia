@@ -125,7 +125,7 @@ mod gpu_tests {
         thumbnail_camera_node, thumbnail_light_node, thumbnail_preview_world,
     };
     use acacia_asset::{
-        hash_bytes, AssetRegistry, ImportRecord, ImportTarget, ManifestOutput, ProjectImportStore,
+        hash_bytes, ImportRecord, ImportTarget, ManifestOutput, ProjectImportStore,
     };
     use acacia_core::AssetId;
     use acacia_mesh::{cube_mesh, encode_mesh};
@@ -232,6 +232,7 @@ mod gpu_tests {
                 }]
             }
         };
+        crate::test_import_registry::register_outputs(write.registry_mut(), source_path, &outputs);
         write
             .manifest_mut(&target)
             .upsert(ImportRecord {
@@ -481,12 +482,6 @@ mod gpu_tests {
                 .unwrap();
         write_fragment_manifest(project.path(), source_id, subasset_id, &fragment_bytes);
         let fragment = "assets/hero.glb#node.acacia";
-        let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
-        *write.registry_mut() = AssetRegistry::from_toml(&format!(
-                "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"gltf\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"{fragment}\"\nkey = \"project://{fragment}\"\ntype_name = \"acacia.node.nodeasset\"\n"
-            ))
-            .unwrap();
-        write.commit().unwrap();
 
         renderer.set_project_root(project.path().to_path_buf());
         renderer

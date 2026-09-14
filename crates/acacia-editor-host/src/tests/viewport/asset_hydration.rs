@@ -11,7 +11,12 @@ fn configure_import_store(renderer: &mut ViewportRenderer, project_root: &Path) 
         .unwrap();
 }
 
-fn record_import_output(project_root: &Path, id: AssetId, bytes: &[u8], type_name: &str) {
+pub(super) fn record_import_output(
+    project_root: &Path,
+    id: AssetId,
+    bytes: &[u8],
+    type_name: &str,
+) {
     let target = acacia_asset::ImportTarget::default();
     let mut write = acacia_asset::ProjectImportStore::begin_write(project_root).unwrap();
     let savepoint = write.begin_savepoint().unwrap();
@@ -20,6 +25,18 @@ fn record_import_output(project_root: &Path, id: AssetId, bytes: &[u8], type_nam
     let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
     let output = prepared.outputs().next().unwrap();
     let object_sha256 = output.object_sha256().clone();
+    let outputs = vec![acacia_asset::ManifestOutput {
+        asset_id: id,
+        subasset: None,
+        type_name: type_name.to_string(),
+        object_sha256,
+        dependencies: Vec::new(),
+    }];
+    crate::test_import_registry::register_outputs(
+        write.registry_mut(),
+        &format!("assets/{id}.source"),
+        &outputs,
+    );
     write
         .manifest_mut(&target)
         .upsert(acacia_asset::ImportRecord {
@@ -45,13 +62,7 @@ fn record_import_output(project_root: &Path, id: AssetId, bytes: &[u8], type_nam
                 .unwrap(),
             )
             .unwrap(),
-            outputs: vec![acacia_asset::ManifestOutput {
-                asset_id: id,
-                subasset: None,
-                type_name: type_name.to_string(),
-                object_sha256,
-                dependencies: Vec::new(),
-            }],
+            outputs,
         })
         .unwrap();
     write.publish_savepoint(prepared).unwrap();

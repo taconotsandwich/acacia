@@ -5,6 +5,10 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 
+#[path = "project_import_refresh.rs"]
+mod refresh;
+use std::path::Path;
+
 fn publish(project: &Path, target: &ImportTarget, bytes: &[u8]) -> (AssetId, ProjectImportStore) {
     let path = "assets/game.acaciadata";
     let mut write = ProjectImportStore::begin_write(project).unwrap();
@@ -59,7 +63,12 @@ fn mounted_imports_resolve_the_selected_target_and_keep_their_published_generati
     let client = ImportTarget::standard("web", acacia_asset::ImportRole::Client).unwrap();
     publish(project.path(), &client, b"client data");
     let mut server = AssetServer::new();
-    mount_project_imports(&mut server, project.path(), target.clone()).unwrap();
+    mount_project_imports(
+        &mut server,
+        Arc::new(ProjectImportStore::open(project.path()).unwrap()),
+        target.clone(),
+    )
+    .unwrap();
     assert_eq!(
         server.key_to_id("project://assets/game.acaciadata"),
         Some(id)
@@ -70,7 +79,12 @@ fn mounted_imports_resolve_the_selected_target_and_keep_their_published_generati
     publish(project.path(), &target, b"edited data");
     assert_eq!(server.fetch_raw_bytes(id).unwrap(), b"editor data");
     let mut next_session = AssetServer::new();
-    mount_project_imports(&mut next_session, project.path(), target).unwrap();
+    mount_project_imports(
+        &mut next_session,
+        Arc::new(ProjectImportStore::open(project.path()).unwrap()),
+        target,
+    )
+    .unwrap();
     assert_eq!(next_session.fetch_raw_bytes(id).unwrap(), b"edited data");
 }
 
@@ -88,7 +102,12 @@ fn mounted_imports_reject_missing_and_corrupt_objects_without_reading_authored_s
         .unwrap();
         let output = store.output_path(&target, id).unwrap().unwrap();
         let mut server = AssetServer::new();
-        mount_project_imports(&mut server, project.path(), target).unwrap();
+        mount_project_imports(
+            &mut server,
+            Arc::new(ProjectImportStore::open(project.path()).unwrap()),
+            target,
+        )
+        .unwrap();
         if corrupt {
             std::fs::write(output, b"corrupt").unwrap();
         } else {
@@ -104,6 +123,11 @@ fn an_unimported_target_does_not_mount_another_targets_assets() {
     let (id, _) = publish(project.path(), &ImportTarget::default(), b"editor data");
     let mut server = AssetServer::new();
     let target = ImportTarget::standard("web", acacia_asset::ImportRole::Client).unwrap();
-    mount_project_imports(&mut server, project.path(), target).unwrap();
+    mount_project_imports(
+        &mut server,
+        Arc::new(ProjectImportStore::open(project.path()).unwrap()),
+        target,
+    )
+    .unwrap();
     assert!(!server.has_catalog_entry(id));
 }

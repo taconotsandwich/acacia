@@ -42,5 +42,3 @@ pub use app::shared_test_gpu;
 #[cfg_attr(test, allow(unused_imports))]
 pub use authored_renderer::compile_project_renderer;
 pub use canonicalize::{canonicalize_node_file, canonicalize_project_node_file};
-#[cfg(feature = "editor-package-acacia-ui")]
-pub use ui::hydrate_ui_document_assets;

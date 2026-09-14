@@ -1,30 +1,32 @@
-use std::path::Path;
+use std::sync::Arc;
 
 use acacia_asset::{AssetRegistryError, ImportTarget, ProjectImportStore};
 
 use super::DevelopmentCatalog;
 use crate::{AssetError, AssetProvider, AssetServer, CatalogEntry, GroupDescriptor};
 
-/// Mount one published import generation and target for an editor Play session.
-/// Later imports cannot change the catalog or payload identities of that session.
+/// Mount one published import snapshot and target. It remains pinned until the
+/// caller explicitly mounts another snapshot. Replacing a mount updates tracked
+/// assets through the loader's normal dependency and event processing.
 pub fn mount_project_imports(
     server: &mut AssetServer,
-    project_root: &Path,
+    store: Arc<ProjectImportStore>,
     target: ImportTarget,
 ) -> Result<(), AssetRegistryError> {
-    let store = ProjectImportStore::open(project_root)?;
-    let Some(manifest) = store.manifest(&target) else {
-        return Ok(());
-    };
     let group = format!(
         "project-import://{}/{}",
         store
             .generation_sha256()
-            .expect("a manifest belongs to a generation"),
+            .map(ToString::to_string)
+            .unwrap_or_else(|| "empty".into()),
         target.cache_key()
     );
     let mut catalog = DevelopmentCatalog::new();
-    for record in manifest.all_records() {
+    for record in store
+        .manifest(&target)
+        .into_iter()
+        .flat_map(|manifest| manifest.all_records())
+    {
         for output in &record.outputs {
             let source = store.registry().lookup(output.asset_id).ok_or_else(|| {
                 AssetRegistryError::Import(format!(
@@ -43,17 +45,17 @@ pub fn mount_project_imports(
             entry.labels = source.labels().to_vec();
         }
     }
-    server.add_catalog(catalog);
-    server.add_provider(ImportProvider {
-        store,
-        target,
+    let provider = ImportProvider {
+        store: store.clone(),
+        target: target.clone(),
         group,
-    });
+    };
+    server.replace_project_imports(store, target, catalog, provider);
     Ok(())
 }
 
 struct ImportProvider {
-    store: ProjectImportStore,
+    store: Arc<ProjectImportStore>,
     target: ImportTarget,
     group: String,
 }

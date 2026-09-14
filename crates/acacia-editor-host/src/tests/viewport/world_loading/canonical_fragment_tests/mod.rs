@@ -2,9 +2,7 @@
 mod animation;
 
 use acacia_api_desc::{DescriptorKey, FieldId};
-use acacia_asset::{
-    hash_bytes, AssetRegistry, ImportRecord, ImportTarget, ManifestOutput, ProjectImportStore,
-};
+use acacia_asset::{hash_bytes, ImportRecord, ImportTarget, ManifestOutput, ProjectImportStore};
 use acacia_core::AssetId;
 use acacia_material::MaterialStore;
 use acacia_mesh::{cube_mesh, encode_mesh, sphere_mesh};
@@ -79,6 +77,7 @@ fn write_manifest_output(
             dependencies: Vec::new(),
         }],
     };
+    crate::test_import_registry::register_outputs(write.registry_mut(), source_path, &outputs);
     write
         .manifest_mut(&target)
         .upsert(ImportRecord {
@@ -292,12 +291,6 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
         fragment_asset_id,
         &fragment_bytes,
     );
-    let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
-    *write.registry_mut() = AssetRegistry::from_toml(&format!(
-            "schema = 2\n\n[[assets]]\nid = \"{source_asset_id}\"\npath = \"assets/dropped/crate.glb\"\nkey = \"project://assets/dropped/crate.glb\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"gltf\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{fragment_asset_id}\"\npath = \"{fragment}\"\nkey = \"project://{fragment}\"\ntype_name = \"acacia.node.nodeasset\"\n"
-        ))
-        .unwrap();
-    write.commit().unwrap();
 
     // The live editor viewport configuration (`viewport_startup`): project
     // root plus the exact import target.

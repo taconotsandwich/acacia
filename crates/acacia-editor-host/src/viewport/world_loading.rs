@@ -4,7 +4,7 @@ use std::sync::Arc;
 use acacia_asset::ImportTarget;
 use acacia_ecs::{GlobalTransform3D, IncludeInactive};
 use acacia_editor::play::PlayUiCanvasSnapshot;
-use acacia_loader::{AssetServer, BinaryCatalog, LocalProvider};
+use acacia_loader::AssetServer;
 use acacia_node::{load_node_file_into_world_with_sources, NodeComponentRegistry, NodeFile};
 use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::Camera3D;
@@ -26,6 +26,16 @@ impl ViewportRenderer {
         target: ImportTarget,
     ) -> Result<(), acacia_asset::AssetRegistryError> {
         let store = Arc::new(acacia_asset::ProjectImportStore::open(&project_root)?);
+        let server = self
+            .app
+            .world
+            .get_resource_mut::<AssetServer>()
+            .ok_or_else(|| {
+                acacia_asset::AssetRegistryError::Import(
+                    "viewport asset server is not registered".into(),
+                )
+            })?;
+        acacia_loader::development::mount_project_imports(server, store.clone(), target.clone())?;
         self.import_store = Some(ViewportImportStore {
             project_root,
             store,
@@ -51,32 +61,6 @@ impl ViewportRenderer {
             video.allow_filesystem_root(&dir);
         }
         self.project_root = Some(dir);
-    }
-
-    /// Mount a built runtime data directory (`.../data` containing
-    /// `catalog.bin`) so 2D sprites, atlases, tile data, and imported textures
-    /// resolve through the same asset server path as the runtime.
-    pub fn mount_asset_data_dir(&mut self, dir: PathBuf) -> Result<(), String> {
-        let catalog_path = dir.join("catalog.bin");
-        if !catalog_path.exists() {
-            return Err(format!(
-                "asset catalog not found at {}",
-                catalog_path.display()
-            ));
-        }
-
-        let bytes = std::fs::read(&catalog_path)
-            .map_err(|err| format!("read {} failed: {err}", catalog_path.display()))?;
-        let catalog = BinaryCatalog::from_bytes(&bytes)
-            .map_err(|err| format!("decode {} failed: {err}", catalog_path.display()))?;
-        let server = self
-            .app
-            .world
-            .get_resource_mut::<AssetServer>()
-            .ok_or("asset server is not registered")?;
-        server.add_catalog(catalog);
-        server.add_provider(LocalProvider::new(dir));
-        Ok(())
     }
 
     /// Execute a console command string against the viewport's preview world and
@@ -105,6 +89,7 @@ impl ViewportRenderer {
         node_file: &NodeFile,
         camera_mode: WorldCameraMode,
     ) -> Result<(), String> {
+        self.refresh_import_store_snapshot()?;
         let canonical = {
             let registry = self
                 .app

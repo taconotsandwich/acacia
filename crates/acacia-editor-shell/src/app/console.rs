@@ -57,26 +57,6 @@ pub(super) fn push_console_info(
     );
 }
 
-/// Report missing built runtime asset data for a viewport. Info for a project
-/// that has never been built (there is nothing to resolve yet); Warn once the
-/// registry lists assets, because then already-authored content silently fails
-/// to render until the project is rebuilt.
-pub(super) fn push_missing_runtime_data_notice(
-    window: &MainWindow,
-    session: &Rc<RefCell<EditorSession>>,
-    floating_windows: &FloatingWindows,
-    message: String,
-    source: &str,
-) {
-    let has_assets = !session.borrow().snapshot().assets.is_empty();
-    let entry = if has_assets {
-        ConsoleEntry::warn(message, source)
-    } else {
-        ConsoleEntry::info(message, source)
-    };
-    push_console_entry_synced(window, session, floating_windows, entry);
-}
-
 /// Push a pre-built console entry and re-sync the console surface. Lets callers
 /// route warnings/errors (e.g. a failed external open) through the same path as
 /// `push_console_info` without hardcoding the log level.

@@ -38,6 +38,12 @@ impl AssetServer {
             pending_completions: std::sync::Mutex::new(Vec::new()),
             eviction_pool: std::sync::Mutex::new(LruPool::new()),
             priorities: AssetMap::new(),
+            #[cfg(feature = "authoring")]
+            project_imports: None,
+            #[cfg(feature = "authoring")]
+            pending_import_refresh: std::sync::Mutex::new(HashSet::new()),
+            #[cfg(feature = "authoring")]
+            active_import_loads: Arc::new(std::sync::Mutex::new(HashSet::new())),
         }
     }
 
@@ -82,11 +88,18 @@ impl AssetServer {
             Ok(())
         }
 
+        #[cfg(feature = "authoring")]
+        fn retry_dep<T: Asset>(server: &AssetServer, id: AssetId) {
+            server.retry::<T>(id);
+        }
+
         self.dep_starters.insert(
             type_name.to_string(),
             DependencyStarter {
                 rust_type_id: type_id,
                 start: start_dep::<L::Asset>,
+                #[cfg(feature = "authoring")]
+                retry: retry_dep::<L::Asset>,
             },
         );
         self.loaders
@@ -360,5 +373,4 @@ impl AssetServer {
         normalize_asset_ids(&mut dependents);
         dependents
     }
-
 }

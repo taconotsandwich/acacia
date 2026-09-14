@@ -197,12 +197,6 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         fragment_asset_id,
         &fragment_bytes,
     );
-    let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
-    *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
-            "schema = 2\n\n[[assets]]\nid = \"{source_asset_id}\"\npath = \"assets/animated.glb\"\nkey = \"project://assets/animated.glb\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"gltf\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{fragment_asset_id}\"\npath = \"{fragment_path}\"\nkey = \"project://{fragment_path}\"\ntype_name = \"acacia.node.nodeasset\"\n"
-        ))
-        .unwrap();
-    write.commit().unwrap();
 
     let instance_root = Uuid::from_u128(0xF10);
     let mut instance = node_3d(0xF10, "animated", Some(0x1), acacia_binary::Table::new());

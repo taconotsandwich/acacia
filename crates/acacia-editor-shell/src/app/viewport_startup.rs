@@ -7,7 +7,7 @@ use acacia_editor::session::EditorSession;
 use crate::viewport_contract::ViewportRenderer;
 use crate::MainWindow;
 
-use super::console::{push_console_error, push_missing_runtime_data_notice};
+use super::console::push_console_error;
 use super::floating_windows::FloatingWindows;
 use super::gpu_context::EditorGpuContext;
 use super::project_paths::loaded_project_root;
@@ -125,22 +125,8 @@ fn configure_project_assets_for_renderer(
     let Some(open_project_root) = loaded_project_root(session) else {
         return;
     };
-    if let Err(err) = renderer.set_project_import_store(
-        open_project_root.clone(),
-        acacia_asset::ImportTarget::default(),
-    ) {
-        push_missing_runtime_data_notice(
-            window,
-            session,
-            floating_windows,
-            err.to_string(),
-            source,
-        );
-        return;
-    }
-    renderer.set_project_root(open_project_root.clone());
     if let Err(err) = configure_viewport_project_assets(renderer, &open_project_root) {
-        push_missing_runtime_data_notice(window, session, floating_windows, err, source);
+        push_console_error(window, session, floating_windows, err, source);
     }
 }
 

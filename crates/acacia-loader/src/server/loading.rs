@@ -29,7 +29,9 @@ impl AssetServer {
         let loader = match self.loader_registration_for_asset::<T>(Some(&entry)) {
             Some(registration) => Arc::clone(&registration.loader),
             None => {
-                let err = Arc::new(AssetError::NoLoader(core::any::type_name::<T>().to_string()));
+                let err = Arc::new(AssetError::NoLoader(
+                    core::any::type_name::<T>().to_string(),
+                ));
                 handle.set_failed(Arc::clone(&err));
                 self.push_event_sync(AssetEvent::Failed { id, error: err });
                 return;
@@ -56,56 +58,62 @@ impl AssetServer {
         let catalog_dependencies = entry.dependencies.clone();
         let ctx_extension = catalog_entry_extension(&entry);
         let fetch_entry = entry.clone();
+        #[cfg(feature = "authoring")]
+        let active_load = self.track_import_load(id);
 
         // Inner load step that decodes bytes through the handle + event
         // plumbing.
-        let dispatch_loaded = move |bytes_result: Result<Vec<u8>, AssetError>| match bytes_result {
-            Ok(bytes) => {
-                let mut ctx = LoadContext::new(id);
-                ctx.extension = ctx_extension;
-                match loader.load_erased(&bytes, &mut ctx) {
-                    Ok(boxed) => {
-                        let mut dependencies = catalog_dependencies;
-                        dependencies.extend(ctx.dependencies);
-                        normalize_asset_ids(&mut dependencies);
+        let dispatch_loaded = move |bytes_result: Result<Vec<u8>, AssetError>| {
+            #[cfg(feature = "authoring")]
+            let _active_load = active_load;
+            match bytes_result {
+                Ok(bytes) => {
+                    let mut ctx = LoadContext::new(id);
+                    ctx.extension = ctx_extension;
+                    match loader.load_erased(&bytes, &mut ctx) {
+                        Ok(boxed) => {
+                            let mut dependencies = catalog_dependencies;
+                            dependencies.extend(ctx.dependencies);
+                            normalize_asset_ids(&mut dependencies);
 
-                        if dependencies.is_empty() {
-                            if let Ok(asset) = boxed.downcast::<T>() {
-                                handle_clone.set_loaded(*asset);
-                                tx.send(AssetEvent::Loaded {
-                                    id,
-                                    type_id: AssetTypeId::of::<T>(),
-                                });
+                            if dependencies.is_empty() {
+                                if let Ok(asset) = boxed.downcast::<T>() {
+                                    handle_clone.set_loaded(*asset);
+                                    tx.send(AssetEvent::Loaded {
+                                        id,
+                                        type_id: AssetTypeId::of::<T>(),
+                                    });
+                                } else {
+                                    let err = Arc::new(AssetError::Deserialize(
+                                        "type mismatch after loading".to_string(),
+                                    ));
+                                    handle_clone.set_failed(Arc::clone(&err));
+                                    tx.send(AssetEvent::Failed { id, error: err });
+                                }
                             } else {
-                                let err = Arc::new(AssetError::Deserialize(
-                                    "type mismatch after loading".to_string(),
-                                ));
-                                handle_clone.set_failed(Arc::clone(&err));
-                                tx.send(AssetEvent::Failed { id, error: err });
+                                let untyped = UntypedHandle::from_typed(&handle_clone);
+                                ptx.send(PendingLoad {
+                                    parent_id: id,
+                                    parent_handle: untyped,
+                                    decoded_data: boxed,
+                                    dep_ids: dependencies,
+                                    asset_type_id: AssetTypeId::of::<T>(),
+                                    completion: PendingCompletion::Load,
+                                });
                             }
-                        } else {
-                            let untyped = UntypedHandle::from_typed(&handle_clone);
-                            ptx.send(PendingLoad {
-                                parent_id: id,
-                                parent_handle: untyped,
-                                decoded_data: boxed,
-                                dep_ids: dependencies,
-                                asset_type_id: AssetTypeId::of::<T>(),
-                                completion: PendingCompletion::Load,
-                            });
+                        }
+                        Err(err) => {
+                            let err = Arc::new(err);
+                            handle_clone.set_failed(Arc::clone(&err));
+                            tx.send(AssetEvent::Failed { id, error: err });
                         }
                     }
-                    Err(err) => {
-                        let err = Arc::new(err);
-                        handle_clone.set_failed(Arc::clone(&err));
-                        tx.send(AssetEvent::Failed { id, error: err });
-                    }
                 }
-            }
-            Err(err) => {
-                let err = Arc::new(err);
-                handle_clone.set_failed(Arc::clone(&err));
-                tx.send(AssetEvent::Failed { id, error: err });
+                Err(err) => {
+                    let err = Arc::new(err);
+                    handle_clone.set_failed(Arc::clone(&err));
+                    tx.send(AssetEvent::Failed { id, error: err });
+                }
             }
         };
 
@@ -137,7 +145,9 @@ impl AssetServer {
         let loader = match self.loader_registration_for_asset::<T>(catalog_entry) {
             Some(registration) => &registration.loader,
             None => {
-                let err = Arc::new(AssetError::NoLoader(core::any::type_name::<T>().to_string()));
+                let err = Arc::new(AssetError::NoLoader(
+                    core::any::type_name::<T>().to_string(),
+                ));
                 handle.set_failed(Arc::clone(&err));
                 self.push_event_sync(AssetEvent::Failed { id, error: err });
                 return;
@@ -278,6 +288,9 @@ impl AssetServer {
                 true
             }
         });
+        drop(completions);
+        #[cfg(feature = "authoring")]
+        self.process_import_refreshes();
     }
 
     fn begin_pending_load(&self, pending: PendingLoad) {

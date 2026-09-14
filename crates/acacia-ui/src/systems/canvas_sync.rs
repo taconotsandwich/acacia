@@ -151,12 +151,27 @@ pub fn ui_canvas_sync_system(world: &mut World) {
 
     world.query_each::<(acacia_core::Entity, &UICanvas), Active, ()>(|(entity, canvas)| {
         scratch.active_entities.insert(entity);
-        report_unloadable_document(
-            &mut scratch.reported_failures,
-            server.as_deref(),
-            entity,
-            canvas,
-        );
+        let cached = assets
+            .as_deref()
+            .and_then(|assets| assets.get(canvas.document.id()));
+        if cached.is_none()
+            && matches!(
+                canvas.document.state(),
+                HandleState::Failed | HandleState::Missing
+            )
+        {
+            report_unloadable_document(
+                &mut scratch.reported_failures,
+                server.as_deref(),
+                entity,
+                canvas,
+            );
+            scratch.stale_entities.push(entity);
+            return;
+        }
+        scratch
+            .reported_failures
+            .remove(&(entity, canvas.document.id()));
 
         if let Some(state) = store.get_mut(entity) {
             let old_mode = state.render_mode;
@@ -286,13 +301,13 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         .reported_failures
         .retain(|(entity, _)| active.contains(entity));
 
-    scratch
-        .stale_entities
-        .extend(store.iter().map(|(&entity, _)| entity));
+    scratch.stale_entities.extend(
+        store
+            .iter()
+            .map(|(&entity, _)| entity)
+            .filter(|entity| !scratch.active_entities.contains(entity)),
+    );
     for entity in scratch.stale_entities.drain(..) {
-        if scratch.active_entities.contains(&entity) {
-            continue;
-        }
         if let Some(state) = store.remove(entity) {
             // The instance is dropped after this action is published, which is
             // what retires the identities it handed out: nothing else holds

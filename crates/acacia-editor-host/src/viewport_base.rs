@@ -55,10 +55,6 @@ impl ViewportRenderer {
 
     pub fn set_project_root(&mut self, _dir: PathBuf) {}
 
-    pub fn mount_asset_data_dir(&mut self, _dir: PathBuf) -> Result<(), String> {
-        Ok(())
-    }
-
     pub fn execute_command(&mut self, _input: &str) -> CommandResult {
         CommandResult::Error(
             "viewport commands require the acacia-rendering editor package".to_string(),

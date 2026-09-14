@@ -2,7 +2,7 @@ use crate::viewport_contract::ViewportRenderer;
 use acacia_editor::session::EditorSession;
 use acacia_node::NodeFile;
 use acacia_project::manifest::ProjectManifest;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub fn project_supports_render(project_root: &Path) -> bool {
     let manifest = match ProjectManifest::load(project_root) {
@@ -47,38 +47,12 @@ pub fn configure_viewport_project_assets(
     renderer: &mut ViewportRenderer,
     project_root: &Path,
 ) -> Result<(), String> {
-    match project_runtime_data_dir(project_root) {
-        Some(data_dir) => {
-            renderer.mount_asset_data_dir(data_dir.clone()).map_err(|err| {
-                format!(
-                    "failed to mount viewport asset data at {}: {err}",
-                    data_dir.display()
-                )
-            })?;
-            Ok(())
-        }
-        None => Err(format!(
-            "no built runtime asset data found under {}; imported 2D assets will not resolve until the project is built",
-            project_root.join("builds").display()
-        )),
-    }
-}
-
-fn project_runtime_data_dir(project_root: &Path) -> Option<PathBuf> {
-    let triple = host_target_triple()?;
-    let build_root = project_root.join("builds").join(triple);
-    [build_root.join("dev/data"), build_root.join("release/data")]
-        .into_iter()
-        .find(|dir| dir.join("catalog.bin").exists())
-}
-
-fn host_target_triple() -> Option<&'static str> {
-    match (std::env::consts::ARCH, std::env::consts::OS) {
-        ("aarch64", "macos") => Some("aarch64-apple-darwin"),
-        ("x86_64", "macos") => Some("x86_64-apple-darwin"),
-        ("aarch64", "linux") => Some("aarch64-unknown-linux-gnu"),
-        ("x86_64", "linux") => Some("x86_64-unknown-linux-gnu"),
-        ("x86_64", "windows") => Some("x86_64-pc-windows-msvc"),
-        _ => None,
-    }
+    renderer
+        .set_project_import_store(
+            project_root.to_path_buf(),
+            acacia_asset::ImportTarget::editor(),
+        )
+        .map_err(|error| format!("failed to mount viewport project imports: {error}"))?;
+    renderer.set_project_root(project_root.to_path_buf());
+    Ok(())
 }

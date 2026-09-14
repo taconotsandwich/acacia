@@ -78,20 +78,8 @@ pub(super) fn run_smoke_mode(
     smoke_assert_inspector_paths(session, window, floating_windows, thumbnails)?;
 
     let mut renderer = ViewportRenderer::new(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
-    renderer
-        .set_project_import_store(
-            project_root.as_ref().to_path_buf(),
-            acacia_asset::ImportTarget::default(),
-        )
-        .map_err(|err| {
-            std::io::Error::other(format!(
-                "acacia-editor-shell smoke: project import store: {err}"
-            ))
-        })?;
-    renderer.set_project_root(project_root.as_ref().to_path_buf());
-    if let Err(err) = configure_viewport_project_assets(&mut renderer, project_root.as_ref()) {
-        println!("acacia-editor-shell smoke: viewport runtime assets unavailable: {err}");
-    }
+    configure_viewport_project_assets(&mut renderer, project_root.as_ref())
+        .map_err(std::io::Error::other)?;
     let Some(world) = load_initial_world(&session.borrow())
         .map_err(|err| std::io::Error::other(format!("acacia-editor-shell smoke: {err}")))?
     else {
