@@ -340,7 +340,8 @@ fn stale_output_does_not_hide_a_later_structural_error() {
 }
 
 #[test]
-fn corrupt_existing_object_rejects_dedupe_without_overwriting() {
+fn corrupt_existing_object_is_atomically_replaced_by_verified_bytes() {
+    use std::io::Read;
     let project = tempfile::tempdir().expect("project");
     let write = ProjectImportStore::begin_write(project.path()).expect("write");
     let savepoint = write.begin_savepoint().expect("savepoint");
@@ -356,11 +357,21 @@ fn corrupt_existing_object_rejects_dedupe_without_overwriting() {
     let destination = write.object_path(&digest);
     std::fs::create_dir_all(destination.parent().expect("prefix")).expect("prefix");
     std::fs::write(&destination, b"collision").expect("collision");
+    let mut old_reader = std::fs::File::open(&destination).expect("existing reader");
 
-    assert!(write.publish_savepoint(prepared).is_err());
+    write
+        .publish_savepoint(prepared)
+        .expect("repair corrupt object");
     assert_eq!(
-        std::fs::read(destination).expect("collision remains"),
-        b"collision"
+        std::fs::read(&destination).expect("repaired bytes"),
+        b"expected"
+    );
+    assert_eq!(crate::hash_file(&destination).unwrap(), digest);
+    let mut previous = Vec::new();
+    old_reader.read_to_end(&mut previous).unwrap();
+    assert_eq!(
+        previous, b"collision",
+        "repair replaces the entry rather than modifying readers' bytes"
     );
 }
 

@@ -412,6 +412,7 @@ include!("batch_tests.rs");
 include!("action_cache_tests.rs");
 include!("deletion_tests.rs");
 include!("selected_batch_tests.rs");
+include!("cache_recovery_tests.rs");
 
 struct ActivationFixture {
     _project: tempfile::TempDir,

@@ -164,6 +164,7 @@ impl ImportPipeline {
         reporter: &mut ImportBatchProgressReporter<'_>,
     ) -> Result<ImportBatchPlan, ImportFailure> {
         let mut source_keys = self.authoritative_selected_source_keys(selected)?;
+        self.retain_sources_with_invalid_outputs(&mut source_keys)?;
         reporter.emit(ImportBatchProgress::PlanExpanded {
             source_paths: expanded_source_paths(&source_keys),
         });

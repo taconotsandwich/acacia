@@ -51,6 +51,36 @@ impl ImportPipeline {
         graph.retain_prerequisites(&mut retained);
         Ok(retained)
     }
+
+    /// Publishing this target requires all its recorded outputs to be present.
+    /// A partial import must therefore also repair lost or corrupt cached
+    /// objects, while leaving intact unselected sources and other targets alone.
+    pub(super) fn retain_sources_with_invalid_outputs(
+        &self,
+        retained: &mut BTreeSet<AssetKey>,
+    ) -> Result<(), ImportFailure> {
+        for record in self.manifest.all_records() {
+            let source = record.action.primary().source_key();
+            if retained.contains(source) {
+                continue;
+            }
+            let valid = self.recorded_outputs_are_valid(record).map_err(|error| {
+                selected_source_failure(
+                    &self.project_root.join(source.path_without_scheme()),
+                    &self.target,
+                    ImportFailureKind::StoreRejected,
+                    error,
+                )
+            })?;
+            if !valid {
+                retained.insert(source.clone());
+            }
+        }
+        let graph = PublishedImportGraph::from_manifest(&self.manifest);
+        graph.retain_dependents(retained);
+        graph.retain_prerequisites(retained);
+        Ok(())
+    }
 }
 
 pub(super) fn expanded_source_paths(source_keys: &BTreeSet<AssetKey>) -> Vec<String> {
