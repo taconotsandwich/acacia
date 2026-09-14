@@ -6,6 +6,7 @@ pub mod assets;
 mod views;
 pub use views::AssetBrowserView;
 pub mod hierarchy;
+pub mod tree_drag;
 pub mod inspector;
 pub mod options;
 pub mod preview;
@@ -37,6 +38,7 @@ pub struct TreeView {
     pub filter: String,
     pub collapsed: HashSet<String>,
     pub anchor: String,
+    pub(crate) drag: Option<tree_drag::TreeDrag>,
 }
 
 impl TreeView {

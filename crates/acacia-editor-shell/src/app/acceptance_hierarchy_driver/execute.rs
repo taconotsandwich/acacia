@@ -97,21 +97,21 @@ pub(super) fn execute(
 
     super::super::world_actions::install_drop_node_dispatch(
         crate::app::action_surface::ActionSurface::main(&ui),
+        Rc::clone(&session),
         {
             let session = Rc::clone(&session);
             let invocation_count = Rc::clone(&invocation_count);
             let invocation = Rc::clone(&invocation);
             let command = Rc::clone(&command);
-            move |window, source_id, target_id, position| {
+            move |window, result, drop| {
                 invocation_count.set(invocation_count.get().saturating_add(1));
-                invocation.replace(Some(DropInvocation {
-                    source_id: source_id.clone(),
-                    target_id: target_id.clone(),
-                    drop_zone: callback_zone(position),
-                }));
-                let result = session
-                    .borrow_mut()
-                    .move_node(&source_id, &target_id, position);
+                if let Some(drop) = drop {
+                    invocation.replace(Some(DropInvocation {
+                        source_id: drop.source_id,
+                        target_id: drop.target_id,
+                        drop_zone: callback_zone(drop.position),
+                    }));
+                }
                 sync_callback_surfaces(window, &session);
                 command.replace(Some(result));
             }
@@ -120,11 +120,10 @@ pub(super) fn execute(
 
     ui.global::<WorldHierarchyContract>()
         .set_world_hierarchy_drag_active(true);
-    ui.global::<WorldHierarchyContract>().invoke_drop_node(
-        SharedString::from(request.source_id.as_str()),
-        target_index,
-        zone_code(request.drop_zone),
-    );
+    ui.global::<WorldHierarchyContract>()
+        .invoke_begin_node_drag(SharedString::from(request.source_id.as_str()));
+    ui.global::<WorldHierarchyContract>()
+        .invoke_drop_node(target_index, zone_code(request.drop_zone));
 
     let invocation = invocation.borrow_mut().take().ok_or_else(|| {
         fault(

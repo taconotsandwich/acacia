@@ -258,13 +258,13 @@ export component WorldHierarchyPanel inherits Rectangle {
                         // come straight off the pointer event.
                         pointer-event(event) => {
                             if (event.kind == PointerEventKind.cancel) {
+                                WorldHierarchyContract.cancel-node-drag();
                                 WorldHierarchyContract.world-hierarchy-drag-active = false;
                             } else if (event.button == PointerEventButton.left
                                 && event.kind == PointerEventKind.up) {
                                 if (WorldHierarchyContract.world-hierarchy-drag-active
                                     && WorldHierarchyContract.world-hierarchy-drag-source-id == row.id) {
                                     WorldHierarchyContract.drop-node(
-                                        WorldHierarchyContract.world-hierarchy-drag-source-id,
                                         WorldHierarchyContract.world-hierarchy-drag-target-index,
                                         WorldHierarchyContract.world-hierarchy-drag-zone);
                                     WorldHierarchyContract.world-hierarchy-drag-active = false;
@@ -309,7 +309,7 @@ export component WorldHierarchyPanel inherits Rectangle {
                                 if (!WorldHierarchyContract.world-hierarchy-drag-active
                                     && (self.mouse-y - self.pressed-y > 4px
                                         || self.pressed-y - self.mouse-y > 4px)) {
-                                    WorldHierarchyContract.world-hierarchy-drag-active = true;
+                                    WorldHierarchyContract.world-hierarchy-drag-active = WorldHierarchyContract.begin-node-drag(row.id);
                                     WorldHierarchyContract.world-hierarchy-drag-source-id = row.id;
                                     WorldHierarchyContract.world-hierarchy-drag-source-index = row.index;
                                 }

@@ -1,5 +1,10 @@
 use acacia_editor::state::DropPosition;
-use slint::{ComponentHandle, Model};
+use acacia_editor::{
+    presentation::tree_drag::TreeDrop,
+    session::{EditorCommandResult, EditorSession},
+};
+use slint::ComponentHandle;
+use std::{cell::RefCell, rc::Rc};
 
 use crate::{MainWindow, WorldHierarchyContract};
 
@@ -84,12 +89,10 @@ pub(super) fn wire_world_hierarchy_actions(surface: ActionSurface<'_>, context: 
         }
     });
 
-    install_drop_node_dispatch(surface, {
+    install_drop_node_dispatch(surface, Rc::clone(context.session()), {
         let context = context.clone();
-        move |window, source_id, target_id, position| {
-            run_command(&context, window, move |session| {
-                session.move_node(&source_id, &target_id, position)
-            });
+        move |window, result, _drop| {
+            super::super::apply_refresh(window, &context, &result.refresh_hints);
         }
     });
 
@@ -113,42 +116,37 @@ pub(super) fn wire_world_hierarchy_actions(surface: ActionSurface<'_>, context: 
     });
 }
 
-/// Install the generated Slint hierarchy-drop callback onto a typed editor
-/// command dispatcher. This is plumbing under `wire_world_hierarchy_actions`,
-/// the installer that derives the dispatcher from the shared `ActionContext`;
-/// keeping the row-index and drop-zone translation context-free at this
-/// boundary lets the production shell and its headless callback test cross the
-/// same ABI.
+/// Wire native drag capture to the shared session gesture. Row identities and
+/// document validation are resolved by the session before the result is painted.
 pub(in crate::app) fn install_drop_node_dispatch(
     surface: ActionSurface<'_>,
-    dispatch: impl Fn(&MainWindow, String, String, DropPosition) + 'static,
+    session: Rc<RefCell<EditorSession>>,
+    dispatch: impl Fn(&MainWindow, EditorCommandResult, Option<TreeDrop>) + 'static,
 ) {
     let panel = surface.global::<WorldHierarchyContract>();
-    panel.on_drop_node({
-        let weak = surface.main_window().as_weak();
-        move |source_id, target_index, zone| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let panel = window.global::<WorldHierarchyContract>();
-            panel.set_world_hierarchy_drag_active(false);
-            let Some(target) = panel
-                .get_world_hierarchy_rows()
-                .row_data(target_index.max(0) as usize)
-            else {
-                return;
-            };
-            let position = match zone {
-                0 => DropPosition::Before,
-                2 => DropPosition::After,
-                _ => DropPosition::Inside,
-            };
-            dispatch(
-                &window,
-                source_id.to_string(),
-                target.id.to_string(),
-                position,
-            );
-        }
+    panel.on_begin_node_drag({
+        let session = Rc::clone(&session);
+        move |source| session.borrow_mut().begin_hierarchy_drag(source.as_str())
+    });
+    panel.on_cancel_node_drag({
+        let session = Rc::clone(&session);
+        move || session.borrow_mut().cancel_hierarchy_drag()
+    });
+    let own_surface = surface.handle();
+    let weak = surface.main_window().as_weak();
+    panel.on_drop_node(move |target_index, zone| {
+        own_surface.clear_tree_drag();
+        let Some(window) = weak.upgrade() else {
+            return;
+        };
+        let position = match zone {
+            0 => DropPosition::Before,
+            2 => DropPosition::After,
+            _ => DropPosition::Inside,
+        };
+        let (result, drop) = session
+            .borrow_mut()
+            .finish_hierarchy_drag(target_index, position);
+        dispatch(&window, result, drop);
     });
 }

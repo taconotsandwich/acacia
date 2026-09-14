@@ -34,11 +34,11 @@ fn invoke_hierarchy_drop(ui: &MainWindow, source_id: &str, target_id: &str, zone
     let target_index = hierarchy_row_index(ui, target_id);
     ui.global::<WorldHierarchyContract>()
         .set_world_hierarchy_drag_active(true);
-    ui.global::<WorldHierarchyContract>().invoke_drop_node(
-        SharedString::from(source_id),
-        target_index,
-        zone,
-    );
+    assert!(ui
+        .global::<WorldHierarchyContract>()
+        .invoke_begin_node_drag(SharedString::from(source_id)));
+    ui.global::<WorldHierarchyContract>()
+        .invoke_drop_node(target_index, zone);
     assert!(
         !ui.global::<WorldHierarchyContract>()
             .get_world_hierarchy_drag_active(),
@@ -112,17 +112,18 @@ fn headless_slint_callbacks_drive_exact_product_state_transitions() {
     let editor_session = Rc::new(RefCell::new(editor_session));
     let last_drop_result = Rc::new(RefCell::new(None));
 
-    crate::app::world_actions::install_drop_node_dispatch(ActionSurface::main(&ui), {
-        let editor_session = Rc::clone(&editor_session);
-        let last_drop_result = Rc::clone(&last_drop_result);
-        move |window, source_id, target_id, position| {
-            let result = editor_session
-                .borrow_mut()
-                .move_node(&source_id, &target_id, position);
-            sync_hierarchy_callback_surfaces(window, &editor_session);
-            last_drop_result.replace(Some(result));
-        }
-    });
+    crate::app::world_actions::install_drop_node_dispatch(
+        ActionSurface::main(&ui),
+        Rc::clone(&editor_session),
+        {
+            let editor_session = Rc::clone(&editor_session);
+            let last_drop_result = Rc::clone(&last_drop_result);
+            move |window, result, _drop| {
+                sync_hierarchy_callback_surfaces(window, &editor_session);
+                last_drop_result.replace(Some(result));
+            }
+        },
+    );
     sync_hierarchy_callback_surfaces(&ui, &editor_session);
 
     invoke_hierarchy_drop(&ui, &child_id, &root_id, 0);

@@ -49,7 +49,9 @@ export global WorldHierarchyContract {
     // Toggle a node's expand/collapse view-state (no editor command).
     callback toggle-expand(string);
     // Commit a drag reorder: (source-id, target visible-row index, zone 0/1/2).
-    callback drop-node(string, int, int);
+    callback begin-node-drag(string) -> bool;
+    callback cancel-node-drag();
+    callback drop-node(int, int);
     // An asset (carried by its id) was dropped onto a hierarchy node row. The
     // shell resolves the asset's kind: node assets instantiate under the target
     // node as one undoable command; any other kind is rejected with a log

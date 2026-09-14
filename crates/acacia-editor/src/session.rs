@@ -56,6 +56,7 @@ mod settings;
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "session/timeline.rs"]
 mod timeline;
+mod tree_drag;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "session/ui_documents.rs"]
 mod ui_documents;

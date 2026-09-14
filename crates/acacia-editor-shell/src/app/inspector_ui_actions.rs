@@ -1,12 +1,12 @@
 use acacia_editor::state::DropPosition;
-use slint::{ComponentHandle, Model};
+use slint::ComponentHandle;
 
 use crate::AssetStructureContract;
 
 use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::surface_sync::{sync_hierarchies_surfaces, sync_inspector_surfaces};
-use super::{apply_refresh, ActionContext, VIEWPORT_SINGLE_FRAME_REQUEST};
+use super::{ActionContext, VIEWPORT_SINGLE_FRAME_REQUEST};
 
 pub(super) fn wire_ui_document_inspector_actions(
     surface: ActionSurface<'_>,
@@ -45,54 +45,43 @@ pub(super) fn wire_ui_document_inspector_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let asset_id = asset.to_string();
-            let parent_id = parent.to_string();
-            let template_key = template.to_string();
-            let (result, inserted_id) = {
-                let mut session = context.session().borrow_mut();
-                session.insert_ui_document_template(&asset_id, &parent_id, &template_key)
-            };
-            if result.is_success() {
-                if let Some(inserted_id) = inserted_id {
-                    context
-                        .session()
-                        .borrow_mut()
-                        .presentation_mut()
-                        .select_ui_element(&asset_id, &inserted_id);
-                }
-            }
-            apply_refresh(&window, &context, &result.refresh_hints);
+            run_command(&context, &window, |session| {
+                session
+                    .insert_ui_document_template(asset.as_str(), parent.as_str(), template.as_str())
+                    .0
+            });
         }
     });
 
+    panel.on_begin_ui_element_drag({
+        let context = context.clone();
+        move |source| {
+            context
+                .session()
+                .borrow_mut()
+                .begin_ui_element_drag(source.as_str())
+        }
+    });
+    panel.on_cancel_ui_element_drag({
+        let context = context.clone();
+        move || context.session().borrow_mut().cancel_ui_element_drag()
+    });
     panel.on_drop_ui_element({
         let context = context.clone();
         let weak = window.as_weak();
-        move |source_id, target_index, zone| {
+        let own_surface = surface.handle();
+        move |index, zone| {
+            own_surface.clear_tree_drag();
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let panel = window.global::<AssetStructureContract>();
-            panel.set_ui_element_drag_active(false);
-            let asset_id = context.session().borrow().snapshot().selected_asset_id;
-            let source_id = source_id.to_string();
-            let Some(target) = panel
-                .get_asset_structure_rows()
-                .row_data(target_index.max(0) as usize)
-            else {
-                return;
-            };
-            let target_id = target.id.to_string();
-            if asset_id.is_empty() || source_id.is_empty() || target_id.is_empty() {
-                return;
-            }
             let position = match zone {
                 0 => DropPosition::Before,
                 2 => DropPosition::After,
                 _ => DropPosition::Inside,
             };
-            run_command(&context, &window, move |session| {
-                session.move_ui_element(&asset_id, &source_id, &target_id, position)
+            run_command(&context, &window, |session| {
+                session.finish_ui_element_drag(index, position)
             });
         }
     });
@@ -122,25 +111,11 @@ pub(super) fn wire_ui_document_inspector_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let asset_id = asset.to_string();
-            let element_id = element.to_string();
-            if asset_id.is_empty() || element_id.is_empty() {
-                return;
-            }
-            let (result, new_id) = {
-                let mut session = context.session().borrow_mut();
-                session.duplicate_ui_element(&asset_id, &element_id)
-            };
-            if result.is_success() {
-                if let Some(new_id) = new_id {
-                    context
-                        .session()
-                        .borrow_mut()
-                        .presentation_mut()
-                        .select_ui_element(&asset_id, &new_id);
-                }
-            }
-            apply_refresh(&window, &context, &result.refresh_hints);
+            run_command(&context, &window, |session| {
+                session
+                    .duplicate_ui_element(asset.as_str(), element.as_str())
+                    .0
+            });
         }
     });
 

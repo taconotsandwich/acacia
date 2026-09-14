@@ -74,6 +74,31 @@ pub(super) enum SurfaceHandle {
 }
 
 impl SurfaceHandle {
+    pub(super) fn clear_tree_drag(&self) {
+        match self {
+            Self::Main(weak) => {
+                if let Some(window) = weak.upgrade() {
+                    window
+                        .global::<crate::WorldHierarchyContract>()
+                        .set_world_hierarchy_drag_active(false);
+                    window
+                        .global::<crate::AssetStructureContract>()
+                        .set_ui_element_drag_active(false);
+                }
+            }
+            Self::Floating(weak) => {
+                if let Some(window) = weak.upgrade() {
+                    window
+                        .global::<crate::WorldHierarchyContract>()
+                        .set_world_hierarchy_drag_active(false);
+                    window
+                        .global::<crate::AssetStructureContract>()
+                        .set_ui_element_drag_active(false);
+                }
+            }
+        }
+    }
+
     /// Focus this window's own root `FocusScope`. Popup search fields call it
     /// before `show()` so Slint captures the root scope as the popup's
     /// focus-item-in-parent, and every close path restores focus here; a

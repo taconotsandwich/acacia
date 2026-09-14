@@ -58,7 +58,9 @@ export global AssetStructureContract {
     // target visible-row index, zone 0/1/2). The shell resolves the target
     // element and drop position from the asset-structure rows, mirroring
     // `drop-node`, then moves the element within its UIDocument.
-    callback drop-ui-element(string, int, int);
+    callback begin-ui-element-drag(string) -> bool;
+    callback cancel-ui-element-drag();
+    callback drop-ui-element(int, int);
     // Delete a UI element (and its subtree): (asset-id, element data-acacia-id).
     callback delete-ui-element(string, string);
     // Duplicate a UI element as its following sibling; the shell selects the new

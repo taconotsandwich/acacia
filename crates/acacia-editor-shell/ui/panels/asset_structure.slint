@@ -249,13 +249,13 @@ export component AssetStructurePanel inherits Rectangle {
                                 : MouseCursor.default;
                             pointer-event(event) => {
                                 if (event.kind == PointerEventKind.cancel) {
+                                    AssetStructureContract.cancel-ui-element-drag();
                                     AssetStructureContract.ui-element-drag-active = false;
                                 } else if (event.button == PointerEventButton.left
                                     && event.kind == PointerEventKind.up) {
                                     if (AssetStructureContract.ui-element-drag-active
                                         && AssetStructureContract.ui-element-drag-source-id == row.id) {
                                         AssetStructureContract.drop-ui-element(
-                                            AssetStructureContract.ui-element-drag-source-id,
                                             AssetStructureContract.ui-element-drag-target-index,
                                             AssetStructureContract.ui-element-drag-zone);
                                         AssetStructureContract.ui-element-drag-active = false;
@@ -284,15 +284,15 @@ export component AssetStructurePanel inherits Rectangle {
                                     if (!AssetStructureContract.ui-element-drag-active
                                         && (self.mouse-y - self.pressed-y > 4px
                                             || self.pressed-y - self.mouse-y > 4px)) {
-                                        AssetStructureContract.ui-element-drag-active = true;
+                                        AssetStructureContract.ui-element-drag-active = AssetStructureContract.begin-ui-element-drag(row.id);
                                         AssetStructureContract.ui-element-drag-source-id = row.id;
                                         AssetStructureContract.ui-element-drag-source-index = row.index;
                                     }
                                     if (AssetStructureContract.ui-element-drag-active
                                         && AssetStructureContract.ui-element-drag-source-id == row.id) {
                                         let target = ControlLogic.tree-drop-target(row.index, self.mouse-y, Theme.row-height, AssetStructureContract.asset-structure-rows.length);
-                                    AssetStructureContract.ui-element-drag-target-index = target.index;
-                                    AssetStructureContract.ui-element-drag-zone = target.zone;
+                                        AssetStructureContract.ui-element-drag-target-index = target.index;
+                                        AssetStructureContract.ui-element-drag-zone = target.zone;
                                     }
                                 }
                             }
