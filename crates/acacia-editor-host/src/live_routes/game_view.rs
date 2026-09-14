@@ -1,0 +1,130 @@
+use crate::{
+    game_view_metrics::RenderBufferMetrics,
+    live_response::{live_error_response, live_success_response},
+    play_presentation::PlayPresentation,
+};
+use acacia_editor::{presentation::play::play_session_state_label, session::EditorSession};
+use acacia_editor_protocol::{
+    routes::{ApplicationRoute, PlayAction},
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
+
+pub fn game_view_play(
+    presentation: &PlayPresentation,
+    surface: Option<RenderBufferMetrics>,
+    action: PlayAction,
+) -> EditorHostResponse {
+    match presentation.apply(surface, action) {
+        Ok(status) => live_success_response(serde_json::json!({
+            "state": play_session_state_label(status.state), "playing": status.state.is_active(), "paused": status.state.is_paused(), "active": status.backend_active, "scriptsLoaded": status.scripts_loaded,
+        })),
+        Err(error) => live_error_response(&error.to_string()),
+    }
+}
+
+pub fn dispatch_play_application_route(
+    presentation: &PlayPresentation,
+    surface: Option<RenderBufferMetrics>,
+    route: ApplicationRoute,
+    request: &EditorHostRequest,
+) -> Option<EditorHostResponse> {
+    if !matches!(
+        route,
+        ApplicationRoute::EditorApplicationEnterPlayMode
+            | ApplicationRoute::EditorApplicationPausePlayMode
+            | ApplicationRoute::EditorApplicationStepFrame
+            | ApplicationRoute::EditorApplicationExitPlayMode
+    ) {
+        return None;
+    }
+    let result = match route {
+        ApplicationRoute::EditorApplicationEnterPlayMode => presentation
+            .enter(surface)
+            .map_err(|error| error.to_string()),
+        ApplicationRoute::EditorApplicationPausePlayMode => presentation.pause(),
+        ApplicationRoute::EditorApplicationStepFrame => {
+            let frames = request
+                .arguments
+                .get("frames")
+                .and_then(EditorHostValue::as_u64)
+                .unwrap_or(1)
+                .max(1) as u32;
+            presentation.step(surface, frames)
+        }
+        ApplicationRoute::EditorApplicationExitPlayMode => presentation.exit(),
+        _ => unreachable!("play route was checked before presentation"),
+    };
+    Some(match result {
+        Ok(command) => acacia_editor::host::command_response(command, None),
+        Err(message) => EditorHostResponse::error(EditorHostErrorKind::State, message),
+    })
+}
+
+pub fn game_view_input_state(session: &EditorSession) -> EditorHostResponse {
+    let status = session.play_status();
+    let playing = status.state.is_active();
+    if !status.backend_active {
+        return live_success_response(serde_json::json!({
+            "playing": playing,
+            "active": false,
+            "scriptsLoaded": status.scripts_loaded,
+            "keyboardDown": [],
+            "keyboardHeld": [],
+            "keyboardUp": [],
+            "keyboardText": "",
+            "mouseDown": [],
+            "mouseHeld": [],
+            "mouseUp": [],
+            "mousePosition": [0.0, 0.0],
+            "mouseDelta": [0.0, 0.0],
+            "pendingEvents": 0,
+        }));
+    }
+    match session.play_input_state() {
+        Ok(input) => live_success_response(serde_json::json!({
+            "playing": playing,
+            "active": status.backend_active,
+            "scriptsLoaded": status.scripts_loaded,
+            "keyboardDown": input.keyboard_down,
+            "keyboardHeld": input.keyboard_held,
+            "keyboardUp": input.keyboard_up,
+            "keyboardText": input.keyboard_text,
+            "mouseDown": input.mouse_down,
+            "mouseHeld": input.mouse_held,
+            "mouseUp": input.mouse_up,
+            "mousePosition": input.mouse_position,
+            "mouseDelta": input.mouse_delta,
+            "pendingEvents": input.pending_events,
+        })),
+        Err(err) => live_error_response(&format!("game view input state failed: {err}")),
+    }
+}
+
+pub fn game_view_send_text(session: &mut EditorSession, text: &str) -> EditorHostResponse {
+    if text.is_empty() {
+        return live_error_response("GameView.SendText requires non-empty 'text'.");
+    }
+    if !session.play_session_state().is_active() {
+        return live_error_response("GameView.SendText requires active PlayMode.");
+    }
+    match session.send_play_text(text) {
+        Ok(_) => live_success_response(serde_json::json!({
+            "queuedText": text,
+            "playing": true,
+        })),
+        Err(err) => live_error_response(&format!("game view text input failed: {err}")),
+    }
+}
+
+pub fn game_view_send_input(session: &mut EditorSession, keys: &[String]) -> EditorHostResponse {
+    if !session.play_session_state().is_active() {
+        return live_error_response("GameView.SendInput requires active PlayMode.");
+    }
+    match session.send_play_input(keys) {
+        Ok(_) => live_success_response(serde_json::json!({
+            "queuedKeys": keys,
+            "playing": true,
+        })),
+        Err(err) => live_error_response(&format!("game view key input failed: {err}")),
+    }
+}

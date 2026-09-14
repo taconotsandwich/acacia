@@ -1,10 +1,7 @@
 use acacia_editor::{host::EditorHost, protocol};
 use acacia_editor_protocol::{
-    routes::{
-        route_spec, validate_live_arguments, ApplicationRoute, HostRoute, LauncherRoute,
-        LiveArguments, RouteBinding, RouteSpec,
-    },
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    routes::{ApplicationRoute, HostRoute, LauncherRoute, LiveArguments, RouteSpec},
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
 };
 
 use crate::MainWindow;
@@ -13,15 +10,9 @@ use super::action_context::ActionContext;
 use super::apply_refresh;
 use super::floating_windows::FloatingWindows;
 use super::live_capture::{live_render_frame, LiveSurface};
-use super::live_editor_control::{
-    live_build_scripts, live_dock_select_panel, live_reload_scripts, live_select_asset,
-};
-use super::live_game_view_control::{
-    live_game_view_input_state, live_game_view_play, live_game_view_send_input,
-    live_game_view_send_text,
-};
-use super::live_timeline_control::live_timeline_scrub;
+use super::live_editor_control::live_dock_select_panel;
 use super::play_session::sync_play_session_state;
+use acacia_editor_host::live_routes::{self, resolve_control_route, ControlRoute};
 use acacia_editor_host::play_presentation::PlayPresentation;
 
 pub(super) struct LiveDispatcher {
@@ -35,19 +26,13 @@ impl LiveDispatcher {
     }
 }
 
-pub(super) enum ControlRoute {
-    Live(LiveArguments),
-    Host(&'static RouteSpec),
-    Missing,
-}
-
 pub(super) fn dispatch_visible_host_route(
     window: &MainWindow,
     dispatcher: &LiveDispatcher,
     spec: &'static RouteSpec,
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
-    let route = match validate_visible_host_route(&dispatcher.host, spec, request) {
+    let route = match dispatcher.host.validate_request_spec(spec, request) {
         Ok(route) => route,
         Err(response) => return response,
     };
@@ -82,14 +67,6 @@ pub(super) fn dispatch_visible_host_route(
     }
 }
 
-pub(super) fn validate_visible_host_route(
-    host: &EditorHost,
-    spec: &'static RouteSpec,
-    request: &EditorHostRequest,
-) -> Result<HostRoute, EditorHostResponse> {
-    host.validate_request_spec(spec, request)
-}
-
 fn dispatch_visible_play_route(
     window: &MainWindow,
     presentation: &PlayPresentation,
@@ -97,53 +74,16 @@ fn dispatch_visible_play_route(
     route: ApplicationRoute,
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
-    if !matches!(
-        route,
-        ApplicationRoute::EditorApplicationEnterPlayMode
-            | ApplicationRoute::EditorApplicationPausePlayMode
-            | ApplicationRoute::EditorApplicationStepFrame
-            | ApplicationRoute::EditorApplicationExitPlayMode
-    ) {
-        return None;
-    }
-    let result = super::play_actions::presentation::present(
+    super::play_actions::presentation::present(
         window,
         floating_windows,
         presentation,
-        |play, surface| match route {
-            ApplicationRoute::EditorApplicationEnterPlayMode => {
-                play.enter(surface).map_err(|error| error.to_string())
-            }
-            ApplicationRoute::EditorApplicationPausePlayMode => play.pause(),
-            ApplicationRoute::EditorApplicationStepFrame => {
-                let frames = request
-                    .arguments
-                    .get("frames")
-                    .and_then(EditorHostValue::as_u64)
-                    .unwrap_or(1)
-                    .max(1) as u32;
-                play.step(surface, frames)
-            }
-            ApplicationRoute::EditorApplicationExitPlayMode => play.exit(),
-            _ => unreachable!("play route was checked before presentation"),
+        |play, surface| {
+            acacia_editor_host::live_routes::dispatch_play_application_route(
+                play, surface, route, request,
+            )
         },
-    );
-    Some(match result {
-        Ok(command) => acacia_editor::host::command_response(command, None),
-        Err(message) => EditorHostResponse::error(EditorHostErrorKind::State, message),
-    })
-}
-
-pub(super) fn resolve_control_route(request: &EditorHostRequest) -> Result<ControlRoute, String> {
-    let Some(spec) = route_spec(&request.api) else {
-        return Ok(ControlRoute::Missing);
-    };
-    match spec.binding {
-        RouteBinding::Host(_) => Ok(ControlRoute::Host(spec)),
-        RouteBinding::Live(_) | RouteBinding::Override { .. } => {
-            validate_live_arguments(spec, &request.arguments).map(ControlRoute::Live)
-        }
-    }
+    )
 }
 
 pub(super) fn control_dispatch_on_ui(
@@ -178,6 +118,11 @@ pub(super) fn control_dispatch_on_ui(
             dispatcher.actions.ui().floating_windows(),
             dispatcher.actions.session().borrow().play_session_state(),
         );
+        super::surface_sync::set_is_building_surfaces(
+            window,
+            dispatcher.actions.ui().floating_windows(),
+            dispatcher.actions.background().is_building(),
+        );
         apply_refresh(window, &dispatcher.actions, &outcome.hints);
         outcome.json
     }))
@@ -197,19 +142,35 @@ fn dispatch_live_arguments(
         LiveArguments::GameViewRenderFrame { width, height } => {
             live_render_frame(window, actions, LiveSurface::GameView, width, height)
         }
-        LiveArguments::GameViewPlay(action) => live_game_view_play(
+        LiveArguments::GameViewPlay(action) => super::play_actions::presentation::present(
             window,
-            actions.play_presentation(),
             actions.ui().floating_windows(),
+            actions.play_presentation(),
+            |play, surface| live_routes::game_view_play(play, surface, action),
+        ),
+        LiveArguments::GameViewSendText(text) => {
+            live_routes::game_view_send_text(&mut actions.session().borrow_mut(), &text)
+        }
+        LiveArguments::GameViewSendInput(keys) => {
+            live_routes::game_view_send_input(&mut actions.session().borrow_mut(), &keys)
+        }
+        LiveArguments::GameViewInputState => {
+            live_routes::game_view_input_state(&mut actions.session().borrow_mut())
+        }
+        LiveArguments::DockSelectPanel(panel) => live_dock_select_panel(window, actions, &panel),
+        LiveArguments::BuildScripts => {
+            live_routes::build_scripts(&mut actions.session().borrow_mut(), actions.background())
+        }
+        LiveArguments::ReloadScripts => {
+            live_routes::reload_scripts(&mut actions.session().borrow_mut())
+        }
+        LiveArguments::SelectAsset(path) => {
+            live_routes::select_asset(&mut actions.session().borrow_mut(), &path)
+        }
+        LiveArguments::TimelineScrub(action) => live_routes::scrub_timeline(
+            &mut actions.session().borrow_mut(),
+            actions.render(),
             action,
         ),
-        LiveArguments::GameViewSendText(text) => live_game_view_send_text(actions, &text),
-        LiveArguments::GameViewSendInput(keys) => live_game_view_send_input(actions, &keys),
-        LiveArguments::GameViewInputState => live_game_view_input_state(actions),
-        LiveArguments::DockSelectPanel(panel) => live_dock_select_panel(window, actions, &panel),
-        LiveArguments::BuildScripts => live_build_scripts(window, actions),
-        LiveArguments::ReloadScripts => live_reload_scripts(window, actions),
-        LiveArguments::SelectAsset(path) => live_select_asset(window, actions, &path),
-        LiveArguments::TimelineScrub(action) => live_timeline_scrub(window, actions, action),
     }
 }

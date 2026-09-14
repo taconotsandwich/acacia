@@ -56,8 +56,6 @@ mod live_capture;
 mod live_control;
 mod live_editor_control;
 mod live_endpoint;
-mod live_game_view_control;
-mod live_timeline_control;
 mod managed_declarations;
 mod play_actions;
 mod play_session;
@@ -68,7 +66,6 @@ mod project_paths;
 mod recent_projects;
 mod refresh;
 mod render_timer;
-mod script_build;
 mod shell_actions;
 mod smoke_checks;
 mod smoke_mode;
@@ -105,8 +102,6 @@ use self::game_view_metrics::{
     game_view_render_metrics, game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
 };
 #[cfg(test)]
-use self::live_control::{resolve_control_route, ControlRoute};
-#[cfg(test)]
 use self::managed_declarations::{managed_menu_entries, node_create_menu_entries};
 
 #[cfg(test)]
@@ -125,8 +120,6 @@ use acacia_editor_host::render_coordinator::{
 use acacia_editor_host::project_init::project_settings_categories;
 #[cfg(test)]
 use acacia_editor_host::project_packages::missing_editor_packages_for_project;
-#[cfg(test)]
-use acacia_editor_protocol::routes::{LiveArguments, PlayAction, TimelineScrubAction};
 
 pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The launcher only learns whether this process opened the project from the
@@ -158,6 +151,6 @@ mod screenshot_harness;
 
 #[cfg(test)]
 use acacia_editor::project_capabilities::{
-    editor_package_capabilities_for_project,
-    render_authoring_capabilities_for_project, EditorPackageCapabilities,
+    editor_package_capabilities_for_project, render_authoring_capabilities_for_project,
+    EditorPackageCapabilities,
 };
