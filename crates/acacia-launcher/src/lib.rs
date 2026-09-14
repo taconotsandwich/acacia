@@ -22,6 +22,13 @@ use objc2_foundation::{NSBundle, NSFileManager, NSURL};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LauncherError {
+    #[error("no project selected")]
+    NoProjectSelected,
+    #[error("no project removal is awaiting confirmation")]
+    NoPendingProjectRemoval,
+    #[error("this removal action is unavailable for the selected project")]
+    ProjectRemovalUnavailable,
+
     #[error("user home directory is unavailable")]
     MissingUserHome,
 
@@ -323,6 +330,7 @@ fn normalize_records(records: Vec<ProjectRecord>) -> Result<Vec<ProjectRecord>, 
 
 mod launch;
 mod lifecycle;
+pub mod presentation;
 mod project;
 
 pub use launch::{

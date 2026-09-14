@@ -18,11 +18,7 @@ export struct PackageRow {
     enabled: bool,
     editable: bool,
     // True for a non-interactive section-header row (name holds the caption).
-    // Grouping/filtering can reorder and drop rows, so toggle-create-package
-    // is called with option-index (the row's stable position in the
-    // underlying package list) rather than its position in this display list.
     is-header: bool,
-    option-index: int,
 }
 
 // One New Project wizard template button, sourced from the bundled editor

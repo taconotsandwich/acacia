@@ -18,7 +18,7 @@ export component AppWindow inherits Window {
     background: Theme.window-bg;
 
     in-out property <[ProjectRow]> projects;
-    in-out property <int> selected-index: -1;
+    in property <int> selected-index: -1;
     in-out property <string> project-root;
     in-out property <string> project-root-input;
     in-out property <string> new-project-name;
@@ -35,7 +35,7 @@ export component AppWindow inherits Window {
     // `new-project-template`. Rust sets it to `default_template_id` when the
     // wizard opens (the packages it seeds) and to the applied preset id on each
     // Apply, so the template chips can show which one is active.
-    in-out property <string> selected-template-id;
+    in property <string> selected-template-id;
     in-out property <[PackageRow]> create-package-rows;
     in-out property <string> package-filter;
     in property <string> selected-name;
@@ -59,7 +59,7 @@ export component AppWindow inherits Window {
     callback apply-project-root(string);
     callback browse-project-root();
     callback create-project(string);
-    callback toggle-create-package(int, bool);
+    callback toggle-create-package(string, bool);
     callback apply-template-preset(string);
     callback filter-create-packages(string);
     callback add-external-project(string);
@@ -67,8 +67,8 @@ export component AppWindow inherits Window {
     callback open-selected(int);
     callback reveal-selected(int);
     callback request-delete-selected(int);
-    callback confirm-delete-selected(int);
-    callback confirm-unregister-selected(int);
+    callback confirm-delete-selected();
+    callback confirm-unregister-selected();
     callback cancel-delete();
     callback select-project(int);
     callback preview-project-name(string);
@@ -136,7 +136,7 @@ export component AppWindow inherits Window {
         width: root.width;
         height: Math.max(0px, root.height - Theme.toolbar-height - Theme.status-height);
         projects <=> root.projects;
-        selected-index <=> root.selected-index;
+        selected-index: root.selected-index;
         project-root: root.project-root;
         project-root-input <=> root.project-root-input;
         new-project-name <=> root.new-project-name;
@@ -146,7 +146,7 @@ export component AppWindow inherits Window {
         create-error: root.create-error;
         new-project-preview: root.new-project-preview;
         template-presets: root.template-presets;
-        selected-template-id <=> root.selected-template-id;
+        selected-template-id: root.selected-template-id;
         create-package-rows <=> root.create-package-rows;
         package-filter <=> root.package-filter;
         selected-name: root.selected-name;
@@ -171,8 +171,8 @@ export component AppWindow inherits Window {
         open-selected(index) => { root.open-selected(index); }
         reveal-selected(index) => { root.reveal-selected(index); }
         request-delete-selected(index) => { root.request-delete-selected(index); }
-        confirm-delete-selected(index) => { root.confirm-delete-selected(index); }
-        confirm-unregister-selected(index) => { root.confirm-unregister-selected(index); }
+        confirm-delete-selected => { root.confirm-delete-selected(); }
+        confirm-unregister-selected => { root.confirm-unregister-selected(); }
         cancel-delete => { root.cancel-delete(); }
         select-project(index) => { root.select-project(index); }
     }

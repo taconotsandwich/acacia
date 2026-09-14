@@ -1,17 +1,9 @@
 use std::cell::RefCell;
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use acacia_engine_packages::EditorPackageBuildManifest;
-use acacia_launcher::{
-    active_session_pid, create_project, create_project_from_template,
-    current_editor_package_manifest, default_template_id, delete_project, launch_project,
-    package_options_for_selection_with_editor_manifest, packages_for_template, register_project,
-    reveal_project, scan_projects_with_editor_manifest, set_project_root, slug_from_project_name,
-    template_presets, unregister_project, EditorStartup, LauncherConfig, LauncherStore,
-    ProjectInfo, ProjectPackageInfo, SystemTrash,
-};
+use acacia_launcher::presentation::LauncherController;
+use acacia_launcher::{current_editor_package_manifest, template_presets, LauncherStore};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 slint::include_modules!();
@@ -19,16 +11,6 @@ slint::include_modules!();
 mod wheel_scroll;
 
 use wheel_scroll::install_wheel_scroll_hook;
-
-struct LauncherUiState {
-    store: LauncherStore,
-    config: LauncherConfig,
-    editor_manifest: Option<EditorPackageBuildManifest>,
-    projects: Vec<ProjectInfo>,
-    create_packages: BTreeSet<String>,
-    create_package_options: Vec<ProjectPackageInfo>,
-    create_filter: String,
-}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::args_os().skip(1).any(|arg| is_help(&arg)) {
@@ -47,15 +29,11 @@ create a project here to open it in the editor.
     let store = LauncherStore::discover()?;
     let config = store.load_config()?;
     let editor_manifest = current_editor_package_manifest().unwrap_or(None);
-    let state = Rc::new(RefCell::new(LauncherUiState {
+    let state = Rc::new(RefCell::new(LauncherController::new(
         store,
         config,
         editor_manifest,
-        projects: Vec::new(),
-        create_packages: BTreeSet::new(),
-        create_package_options: Vec::new(),
-        create_filter: String::new(),
-    }));
+    )));
 
     let window = AppWindow::new()?;
     install_wheel_scroll_hook(window.window());

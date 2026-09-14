@@ -7,7 +7,7 @@ import { PackageRow, ProjectRow, TemplatePresetRow } from "models.slint";
 
 export component LauncherWorkspace inherits Rectangle {
     in-out property <[ProjectRow]> projects;
-    in-out property <int> selected-index: -1;
+    in property <int> selected-index: -1;
     in property <string> project-root;
     in-out property <string> project-root-input;
     in-out property <string> new-project-name;
@@ -17,7 +17,7 @@ export component LauncherWorkspace inherits Rectangle {
     in property <string> create-error;
     in property <string> new-project-preview;
     in property <[TemplatePresetRow]> template-presets;
-    in-out property <string> selected-template-id;
+    in property <string> selected-template-id;
     in-out property <[PackageRow]> create-package-rows;
     in-out property <string> package-filter;
     in property <string> selected-name;
@@ -36,15 +36,15 @@ export component LauncherWorkspace inherits Rectangle {
     callback apply-project-root(string);
     callback browse-project-root();
     callback create-project(string);
-    callback toggle-create-package(int, bool);
+    callback toggle-create-package(string, bool);
     callback apply-template-preset(string);
     callback add-external-project(string);
     callback browse-external-project();
     callback open-selected(int);
     callback reveal-selected(int);
     callback request-delete-selected(int);
-    callback confirm-delete-selected(int);
-    callback confirm-unregister-selected(int);
+    callback confirm-delete-selected();
+    callback confirm-unregister-selected();
     callback cancel-delete();
     callback select-project(int);
 
@@ -143,7 +143,6 @@ Rectangle {
             project: project;
             selected: root.selected-index == index;
             clicked => {
-                root.selected-index = index;
                 root.select-project(index);
             }
         }
@@ -284,7 +283,7 @@ right_pane := Rectangle {
                 text: "Remove from List";
                 prominent: true;
                 clicked => {
-                    root.confirm-unregister-selected(root.selected-index);
+                    root.confirm-unregister-selected();
                 }
             }
             if root.pending-delete-can-trash: FlatButtonChrome {
@@ -292,7 +291,7 @@ right_pane := Rectangle {
                 icon: Icons.trash;
                 destructive: true;
                 clicked => {
-                    root.confirm-delete-selected(root.selected-index);
+                    root.confirm-delete-selected();
                 }
             }
         }
@@ -492,7 +491,7 @@ right_pane := Rectangle {
                 width: Math.max(0px, right_pane.width);
                 package: package;
                 apply(enabled) => {
-                    root.toggle-create-package(package.option-index, enabled);
+                    root.toggle-create-package(package.id, enabled);
                 }
             }
         }
