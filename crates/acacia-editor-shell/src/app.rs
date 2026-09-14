@@ -41,7 +41,6 @@ mod dock_floating;
 mod floating_windows;
 mod game_view;
 mod game_view_input;
-mod game_view_metrics;
 mod gpu_context;
 #[cfg(feature = "editor-package-acacia-graph")]
 mod graph_actions;
@@ -94,15 +93,15 @@ use self::app_state::*;
 use self::application::EditorApplication;
 use self::console::push_console_error;
 #[cfg(test)]
-use self::game_view_metrics::{
+use self::managed_declarations::{managed_menu_entries, node_create_menu_entries};
+#[cfg(test)]
+use acacia_editor_host::game_view_metrics::{
     game_view_profile, game_view_profile_labels, panel_point_to_buffer_px, RenderBufferMetrics,
 };
 #[cfg(test)]
-use self::game_view_metrics::{
+use acacia_editor_host::game_view_metrics::{
     game_view_render_metrics, game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
 };
-#[cfg(test)]
-use self::managed_declarations::{managed_menu_entries, node_create_menu_entries};
 
 #[cfg(test)]
 use self::project_paths::{save_world_as_filename_seed, world_open_argument};

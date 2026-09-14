@@ -1,10 +1,6 @@
 use super::*;
 use acacia_editor::presentation::build::BuildPanel;
 
-pub fn sync_build(window: &impl BridgeSurface, snapshot: &EditorPanelSnapshot) {
-    set_build(&window.panel_surfaces(), snapshot);
-}
-
 pub(super) fn set_build(surfaces: &PanelSurfaces<'_>, snapshot: &EditorPanelSnapshot) {
     let panel = BuildPanel::from_snapshot(snapshot);
     let build = &surfaces.build;

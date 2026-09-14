@@ -42,7 +42,12 @@ fn render_build_panel_screenshot() {
     // docked Build panel so the capture shows the live ComboField.
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("Build", project.path().display().to_string(), "Loaded");
-    crate::dock::sinks::sync_build(&ui, &EditorSession::from_state(state).snapshot());
+    crate::dock::sinks::sync_hints(
+        &ui,
+        &EditorSession::from_state(state).snapshot(),
+        &[acacia_editor::session::EditorRefreshHint::Project],
+        &crate::thumbnails::create_thumbnail_cache(),
+    );
 
     assert_eq!(build.get_build_targets().row_count(), 3);
 

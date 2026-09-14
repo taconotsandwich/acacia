@@ -14,10 +14,7 @@ pub struct ViewportPresentation {
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 #[cfg_attr(test, allow(unused_imports))]
 pub use acacia_editor_host::viewport::ViewportRenderer;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-#[cfg_attr(test, allow(unused_imports))]
-pub use acacia_gizmos::GizmoTool;
 
 #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
 #[cfg_attr(test, allow(unused_imports))]
-pub use acacia_editor_host::viewport_base::{GizmoTool, ViewportRenderer};
+pub use acacia_editor_host::viewport_base::ViewportRenderer;

@@ -3,12 +3,12 @@ use acacia_editor_host::play_presentation::PlayPresentation;
 use slint::ComponentHandle;
 
 use super::super::floating_windows::FloatingWindows;
-use super::super::game_view_metrics::{
-    game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
-};
 use super::super::play_session::sync_play_session_state;
 use super::super::viewport_surfaces::{game_view_size_from_surfaces, viewport_size_from_surfaces};
 use crate::MainWindow;
+use acacia_editor_host::game_view_metrics::{
+    game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
+};
 
 /// Measure native surfaces, run the shared host action, and project its result
 /// even when the action failed and the session has already cleaned up Play.

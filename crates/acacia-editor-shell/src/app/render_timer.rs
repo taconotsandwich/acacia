@@ -10,7 +10,6 @@ use crate::MainWindow;
 use super::action_context::ActionContext;
 use super::background_work::BackgroundWorkTick;
 use super::console::push_console_error;
-use super::game_view_metrics::ViewportSurfaceMetrics;
 use super::play_session::sync_play_session_state;
 use super::surface_sync::{sync_game_view_camera_status_surfaces, sync_profiler_surfaces};
 use super::viewport_surfaces::{
@@ -19,6 +18,7 @@ use super::viewport_surfaces::{
     viewport_size_from_surfaces,
 };
 use super::EDITOR_VIEWPORT_FRAME_INTERVAL_MS;
+use acacia_editor_host::game_view_metrics::ViewportSurfaceMetrics;
 use acacia_editor_host::render_coordinator::surfaces::VisibleSurfaceTick;
 use acacia_editor_host::render_coordinator::tick::{EditorFrameUpdate, EditorSurfaceMetrics};
 use acacia_editor_host::viewport_input::ViewportInput;

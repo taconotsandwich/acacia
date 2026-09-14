@@ -2,8 +2,8 @@ use crate::GameViewContract;
 use slint::ComponentHandle;
 
 use super::action_surface::{ActionSurface, SurfaceHandle};
-use super::game_view_metrics::panel_point_to_buffer_px;
 use super::ActionContext;
+use acacia_editor_host::game_view_metrics::panel_point_to_buffer_px;
 
 pub(super) fn wire_game_view_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let weak = surface.main_window().as_weak();

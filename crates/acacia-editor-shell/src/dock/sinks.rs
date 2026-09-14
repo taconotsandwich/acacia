@@ -544,4 +544,3 @@ pub use game_view::sync_game_view_profile;
 
 mod build;
 use build::set_build;
-pub use build::sync_build;

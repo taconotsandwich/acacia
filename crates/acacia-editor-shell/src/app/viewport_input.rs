@@ -15,9 +15,9 @@ use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::floating_windows::FloatingWindows;
 use super::game_view_input::wire_game_view_input;
-use super::game_view_metrics::panel_point_to_buffer_px;
 use super::viewport_surfaces::{sync_active_tool_surfaces, sync_viewport_view_mode};
 use super::{apply_refresh, ActionContext, RenderCoordinator, VIEWPORT_SINGLE_FRAME_REQUEST};
+use acacia_editor_host::game_view_metrics::panel_point_to_buffer_px;
 
 /// Wire the viewport's pointer/scroll/key callbacks (declared on the
 /// [`ViewportContract`] global) to the editor camera, using the Unity world-view
