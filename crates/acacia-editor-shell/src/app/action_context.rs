@@ -18,17 +18,8 @@ use acacia_editor_host::viewport_input::ViewportInput;
 pub(super) struct ActionContext(Rc<ActionState>);
 
 pub(super) struct ActionState {
-    pub(super) documents: RefCell<acacia_editor_host::document_workflow::DocumentWorkflow>,
-    pub(super) session: Rc<RefCell<EditorSession>>,
-    pub(super) project_root: Rc<PathBuf>,
-    pub(super) project_windows: Rc<ProjectWindowCoordinator>,
-    pub(super) play_presentation: PlayPresentation,
-    pub(super) render: RenderCoordinator,
-    pub(super) background: BackgroundWorkCoordinator,
-    pub(super) dock: Rc<RefCell<DockState>>,
-    pub(super) managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
+    pub(super) services: acacia_editor_host::editor_services::EditorServices,
     pub(super) ui: UiResources,
-    pub(super) viewport_input: Rc<RefCell<ViewportInput>>,
 }
 
 impl ActionContext {
@@ -39,39 +30,48 @@ impl ActionContext {
     pub(super) fn documents(
         &self,
     ) -> &RefCell<acacia_editor_host::document_workflow::DocumentWorkflow> {
-        &self.0.documents
+        self.0.services.documents()
     }
 
     pub(super) fn session(&self) -> &Rc<RefCell<EditorSession>> {
-        &self.0.session
+        self.0.services.session()
     }
 
     pub(super) fn project_root(&self) -> &Rc<PathBuf> {
-        &self.0.project_root
+        self.0.services.project_root()
     }
 
     pub(super) fn project_windows(&self) -> &Rc<ProjectWindowCoordinator> {
-        &self.0.project_windows
+        self.0.services.project_windows()
     }
 
     pub(super) fn play_presentation(&self) -> &PlayPresentation {
-        &self.0.play_presentation
+        self.0.services.play_presentation()
     }
 
     pub(super) fn render(&self) -> &RenderCoordinator {
-        &self.0.render
+        self.0.services.render()
     }
 
     pub(super) fn background(&self) -> &BackgroundWorkCoordinator {
-        &self.0.background
+        self.0.services.background()
     }
 
     pub(super) fn dock(&self) -> &Rc<RefCell<DockState>> {
-        &self.0.dock
+        self.0.services.dock()
     }
 
     pub(super) fn managed_editor(&self) -> &Rc<RefCell<ManagedEditorDeclarations>> {
-        &self.0.managed_editor
+        self.0.services.managed_editor()
+    }
+
+    pub(super) fn services(&self) -> &acacia_editor_host::editor_services::EditorServices {
+        &self.0.services
+    }
+
+    #[cfg(feature = "editor-package-acacia-graph")]
+    pub(super) fn graph_surface(&self) -> &acacia_editor_host::graph_surface::GraphSurfaceState {
+        self.0.services.graph_surface()
     }
 
     pub(super) fn ui(&self) -> &UiResources {
@@ -81,6 +81,6 @@ impl ActionContext {
     /// Transient viewport pointer/key state, shared by the world viewport and
     /// the game view so every window's input callbacks drive one camera.
     pub(super) fn viewport_input(&self) -> &Rc<RefCell<ViewportInput>> {
-        &self.0.viewport_input
+        self.0.services.viewport_input()
     }
 }

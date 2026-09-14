@@ -1,0 +1,151 @@
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use acacia_console::LogCollectorReceiver;
+use acacia_editor::dock::controller::DockState;
+use acacia_editor::play::PlayChild;
+use acacia_editor::session::EditorSession;
+use acacia_editor::state::ConsoleEntry;
+
+use crate::background_work::BackgroundWorkCoordinator;
+use crate::document_workflow::DocumentWorkflow;
+use crate::managed_editor::ManagedEditorDeclarations;
+use crate::play_presentation::PlayPresentation;
+use crate::project_window::ProjectWindowCoordinator;
+use crate::render_coordinator::{
+    RenderCoordinator, VisibleRenderers, VIEWPORT_SETTLE_FRAME_REQUESTS,
+};
+use crate::viewport_contract::ViewportRenderer;
+use crate::viewport_input::ViewportInput;
+
+/// The frontend supplies its renderer contexts and panel composition. Services
+/// own the shared editor session and the workers that operate on it.
+pub struct EditorServiceInputs {
+    pub session: Rc<RefCell<EditorSession>>,
+    pub project_root: Rc<PathBuf>,
+    pub managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
+    pub dock: DockState,
+    pub renderers: VisibleRenderers,
+    pub thumbnail_renderer: ViewportRenderer,
+    pub logs: LogCollectorReceiver,
+}
+
+pub struct EditorServices {
+    session: Rc<RefCell<EditorSession>>,
+    project_root: Rc<PathBuf>,
+    managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
+    project_windows: Rc<ProjectWindowCoordinator>,
+    dock: Rc<RefCell<DockState>>,
+    render: RenderCoordinator,
+    background: BackgroundWorkCoordinator,
+    play_presentation: PlayPresentation,
+    viewport_input: Rc<RefCell<ViewportInput>>,
+    documents: RefCell<DocumentWorkflow>,
+    #[cfg(feature = "editor-package-acacia-graph")]
+    graph_surface: crate::graph_surface::GraphSurfaceState,
+    shut_down: Cell<bool>,
+}
+
+impl EditorServices {
+    pub fn new(inputs: EditorServiceInputs) -> Result<Self, String> {
+        let project_windows = Rc::new(
+            ProjectWindowCoordinator::from_current_process().map_err(|error| error.to_string())?,
+        );
+        inputs
+            .session
+            .borrow_mut()
+            .install_play_backend(PlayChild::new())?;
+        let render = RenderCoordinator::new(inputs.renderers, VIEWPORT_SETTLE_FRAME_REQUESTS);
+        let background = BackgroundWorkCoordinator::new(
+            inputs.logs,
+            inputs.thumbnail_renderer,
+            &inputs.session.borrow(),
+            &inputs.project_root,
+            Rc::clone(&project_windows),
+        );
+        let dock = Rc::new(RefCell::new(inputs.dock));
+        let play_presentation = PlayPresentation::new(&inputs.session, &render, &dock);
+        Ok(Self {
+            session: inputs.session,
+            project_root: inputs.project_root,
+            managed_editor: inputs.managed_editor,
+            project_windows,
+            dock,
+            render,
+            background,
+            play_presentation,
+            viewport_input: Rc::default(),
+            documents: RefCell::default(),
+            #[cfg(feature = "editor-package-acacia-graph")]
+            graph_surface: crate::graph_surface::GraphSurfaceState::new(),
+            shut_down: Cell::new(false),
+        })
+    }
+
+    pub fn session(&self) -> &Rc<RefCell<EditorSession>> {
+        &self.session
+    }
+    pub fn project_root(&self) -> &Rc<PathBuf> {
+        &self.project_root
+    }
+    pub fn managed_editor(&self) -> &Rc<RefCell<ManagedEditorDeclarations>> {
+        &self.managed_editor
+    }
+    pub fn project_windows(&self) -> &Rc<ProjectWindowCoordinator> {
+        &self.project_windows
+    }
+    pub fn dock(&self) -> &Rc<RefCell<DockState>> {
+        &self.dock
+    }
+    pub fn render(&self) -> &RenderCoordinator {
+        &self.render
+    }
+    pub fn background(&self) -> &BackgroundWorkCoordinator {
+        &self.background
+    }
+    pub fn play_presentation(&self) -> &PlayPresentation {
+        &self.play_presentation
+    }
+    pub fn viewport_input(&self) -> &Rc<RefCell<ViewportInput>> {
+        &self.viewport_input
+    }
+    pub fn documents(&self) -> &RefCell<DocumentWorkflow> {
+        &self.documents
+    }
+    #[cfg(feature = "editor-package-acacia-graph")]
+    pub fn graph_surface(&self) -> &crate::graph_surface::GraphSurfaceState {
+        &self.graph_surface
+    }
+
+    /// Stop event dispatch before calling this. It cancels background work and
+    /// Play before releasing renderers, even if frontend callbacks still retain
+    /// session handles. Repeated shutdown and Drop are harmless.
+    pub fn shutdown(&self) {
+        if self.shut_down.replace(true) {
+            return;
+        }
+        self.play_presentation.cancel_build_check();
+        self.background.shutdown();
+        let mut session = self.session.borrow_mut();
+        if session.play_session_state().can_stop() || session.play_backend_active() {
+            if let Err(error) = session.exit_play_mode() {
+                session.push_console_entry(ConsoleEntry::error(
+                    format!("Play shutdown failed: {error}"),
+                    "play",
+                ));
+            }
+        }
+        self.render.shutdown();
+    }
+}
+
+impl Drop for EditorServices {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/editor_services.rs"]
+mod tests;

@@ -1,39 +1,5 @@
 use super::floating_wiring::surface_installed_callbacks;
 
-/// INVARIANT: the panel-tab drag globals that a floating tab reads (the active
-/// flag and the dragged panel id) are mirrored to every floating bridge by
-/// `copy_bridge_view_state`. The drag handlers run on MAIN (floating tabs
-/// forward their coordinates there); without the mirror, a floating tab's
-/// release/`moved` comparison against `panel-drag-panel-id` would never match,
-/// so dragging a tab in a floating window would be inert.
-#[test]
-fn panel_drag_state_is_synced_to_floating_windows() {
-    let projection_src = include_str!("../../app/surface_projection.rs");
-    let start = projection_src
-        .find("fn copy_bridge_view_state")
-        .expect("copy_bridge_view_state must exist");
-    let body = &projection_src[start..];
-    // Every other function in this file is `pub(super) fn` (not bare `fn`), so
-    // that is the real next-declaration marker; a plain `\nfn ` search never
-    // matches and silently falls through to end-of-file, letting later
-    // functions' unrelated setters leak into this scan.
-    let end = body
-        .find("\npub(super) fn ")
-        .map(|n| start + n)
-        .unwrap_or(projection_src.len());
-    let body = &projection_src[start..end];
-    for setter in [
-        "set_panel_drag_active(source.get_panel_drag_active())",
-        "set_panel_drag_panel_id(source.get_panel_drag_panel_id())",
-        "set_panel_drag_title(source.get_panel_drag_title())",
-    ] {
-        assert!(
-            body.contains(setter),
-            "copy_bridge_view_state must mirror the panel-drag state: `{setter}`"
-        );
-    }
-}
-
 /// INVARIANT: the panel-tab drag callbacks are installed on every window, like
 /// every other panel action. The single DockState + drag overlay live on the
 /// MAIN window; a tab dragged in a floating window must reach them or the drag

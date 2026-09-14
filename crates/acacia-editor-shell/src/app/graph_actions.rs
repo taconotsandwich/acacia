@@ -27,11 +27,11 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            actions.ui().graph_surface().set_snap_enabled(enabled);
+            actions.graph_surface().set_snap_enabled(enabled);
             super::graph_surface::sync_graph_view(
                 &window,
                 actions.ui().floating_windows(),
-                actions.ui().graph_surface(),
+                actions.graph_surface(),
             );
         }
     });
@@ -42,11 +42,11 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            actions.ui().graph_surface().set_minimap_visible(visible);
+            actions.graph_surface().set_minimap_visible(visible);
             super::graph_surface::sync_graph_view(
                 &window,
                 actions.ui().floating_windows(),
-                actions.ui().graph_surface(),
+                actions.graph_surface(),
             );
         }
     });
@@ -57,11 +57,11 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            actions.ui().graph_surface().clear_pending_port();
+            actions.graph_surface().clear_pending_port();
             super::graph_surface::sync_graph_view(
                 &window,
                 actions.ui().floating_windows(),
-                actions.ui().graph_surface(),
+                actions.graph_surface(),
             );
         }
     });
@@ -73,7 +73,7 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
                 return;
             };
             run_command(&actions, &window, |session| {
-                actions.ui().graph_surface().select_port(session, &port)
+                actions.graph_surface().select_port(session, &port)
             });
         }
     });
@@ -98,7 +98,7 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let elements = actions.ui().graph_surface().selectable_elements();
+            let elements = actions.graph_surface().selectable_elements();
             run_command(&actions, &window, |session| {
                 session.select_graph_elements(elements, false)
             });
@@ -132,20 +132,13 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
     });
 
     graph.on_graph_create_filter_changed({
-        let weak = window.as_weak();
+        let handle = surface.handle();
         let actions = actions.clone();
         move |value| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            // Transient popover re-projection: store the new search text and re-rank
-            // the cached source options into the popover row model. No session
-            // borrow, no command, no reprojection -- the create itself still commits
-            // only through graph-create-node, so this never disturbs the capture
-            // invariant (the same discipline as graph-hit-test / graph-drag-preview).
-            let graph = window.global::<GraphContract>();
-            graph.set_graph_create_filter(value);
-            refresh_graph_create_rows(actions.ui().graph_surface(), &graph);
+            handle.with_graph(|graph| {
+                graph.set_graph_create_filter(value);
+                refresh_graph_create_rows(actions.graph_surface(), &graph);
+            });
         }
     });
 
@@ -189,24 +182,22 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
     });
 
     graph.on_graph_hit_test({
-        let weak = window.as_weak();
+        let handle = surface.handle();
         let actions = actions.clone();
         move |x, y| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
             // Transient hover query only: read the last projection's geometry and
             // publish the classification. No session borrow, no committed edit, no
             // reprojection, so this is safe to fire on every idle pointer move.
-            let hit = actions.ui().graph_surface().hit_at([x, y]);
-            let graph = window.global::<GraphContract>();
-            graph.set_graph_hover_kind(SharedString::from(hit.kind));
-            graph.set_graph_hover_id(SharedString::from(hit.id.as_str()));
-            graph.set_graph_hovered_wire_id(SharedString::from(if hit.kind == "edge" {
-                hit.id.as_str()
-            } else {
-                ""
-            }));
+            let hit = actions.graph_surface().hit_at([x, y]);
+            handle.with_graph(|graph| {
+                graph.set_graph_hover_kind(SharedString::from(hit.kind));
+                graph.set_graph_hover_id(SharedString::from(hit.id.as_str()));
+                graph.set_graph_hovered_wire_id(SharedString::from(if hit.kind == "edge" {
+                    hit.id.as_str()
+                } else {
+                    ""
+                }));
+            });
         }
     });
 
@@ -225,14 +216,16 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
 
     graph.on_graph_frame_selection({
         let weak = window.as_weak();
+        let handle = surface.handle();
         let actions = actions.clone();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
             let graph = window.global::<GraphContract>();
-            let viewport_size = [bridge.get_graph_px_width(), bridge.get_graph_px_height()];
+            let Some(viewport_size) = handle.graph_viewport_size() else {
+                return;
+            };
             let projection_origin = [graph.get_graph_origin_x(), graph.get_graph_origin_y()];
             run_command(&actions, &window, |session| {
                 session.frame_graph_selection_in_viewport(viewport_size, projection_origin)
@@ -250,10 +243,6 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
             // Pure capture: no document change, no undo entry. Copy the selection,
             // then publish the clipboard state so Paste enables immediately.
             run_command(&actions, &window, |session| session.copy_graph_selection());
-            let has = actions.session().borrow().has_graph_clipboard();
-            window
-                .global::<EditorBridge>()
-                .set_graph_clipboard_has_fragment(has);
         }
     });
 
@@ -298,37 +287,28 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
             run_command(&actions, &window, |session| {
                 session.duplicate_graph_selection([40.0, 40.0]).0
             });
-            let has = actions.session().borrow().has_graph_clipboard();
-            window
-                .global::<EditorBridge>()
-                .set_graph_clipboard_has_fragment(has);
         }
     });
 
     graph.on_graph_enum_field_select({
         let weak = window.as_weak();
+        let handle = surface.handle();
         let actions = actions.clone();
         move |value| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let graph = window.global::<GraphContract>();
-            let node = graph.get_graph_enum_field_node().to_string();
-            let property = graph.get_graph_enum_field_property().to_string();
-            // Close the transient popover before committing: the commit reprojects
-            // the surface, and leaving the dropdown open would float it over stale
-            // geometry. The commit itself reuses the existing by-text property
-            // setter (no new committing session method), exactly once per select.
-            graph.set_graph_enum_field_open(false);
-            // Closing tears down the popover's enum-nav FocusScope (its keyboard
-            // focus holder) with window focus parked on nothing, killing the canvas
-            // F/Space/Delete keys until the next click. Re-home the window root here
-            // so BOTH close routes through this handler -- a row click and the
-            // keyboard Enter path -- restore focus, the Rust twin of the Slint
-            // scrim/Escape close sites' focus-window-root() calls. The enum popover
-            // is main-owned transient state (never mirrored to floating windows),
-            // so the main window's root is always the correct target.
-            window.invoke_give_root_focus();
+            let Some((node, property)) = handle.with_graph(|graph| {
+                let fields = (
+                    graph.get_graph_enum_field_node().to_string(),
+                    graph.get_graph_enum_field_property().to_string(),
+                );
+                graph.set_graph_enum_field_open(false);
+                fields
+            }) else {
+                return;
+            };
+            handle.give_root_focus();
             run_command(&actions, &window, |session| {
                 session
                     .set_graph_node_property_by_text(&node, &property, value.as_str())
@@ -360,12 +340,9 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
     });
 
     graph.on_graph_open_enum({
-        let weak = window.as_weak();
+        let handle = surface.handle();
         let actions = actions.clone();
         move |node, property, surface_x, surface_y| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
             // Query the pure, read-only option set and open the dropdown at the button's
             // bottom-left surface point. An empty option set (non-enum or unknown id)
             // never opens, so a stray click is inert. No command, no reprojection --
@@ -375,13 +352,15 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
                 .borrow()
                 .graph_node_property_options(node.as_str(), property.as_str());
             if !options.is_empty() {
-                open_graph_enum_popover(
-                    &window.global::<GraphContract>(),
-                    node.as_str(),
-                    property.as_str(),
-                    [surface_x, surface_y],
-                    &options,
-                );
+                handle.with_graph(|graph| {
+                    open_graph_enum_popover(
+                        &graph,
+                        node.as_str(),
+                        property.as_str(),
+                        [surface_x, surface_y],
+                        &options,
+                    )
+                });
             }
         }
     });

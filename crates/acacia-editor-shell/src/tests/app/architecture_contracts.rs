@@ -25,16 +25,6 @@ pub(super) fn app_rust_sources(root: &std::path::Path, sources: &mut Vec<std::pa
     }
 }
 
-fn assert_ordered(source: &str, steps: &[&str], contract: &str) {
-    let mut cursor = 0;
-    for step in steps {
-        cursor = source[cursor..]
-            .find(step)
-            .map(|index| cursor + index)
-            .unwrap_or_else(|| panic!("{contract} must contain `{step}` in order"));
-    }
-}
-
 #[test]
 fn editor_application_is_the_only_lifecycle_root() {
     let app_root = include_str!("../../app.rs");
@@ -95,85 +85,6 @@ fn editor_application_is_the_only_lifecycle_root() {
 }
 
 #[test]
-fn editor_application_constructs_runs_and_shuts_down_one_owned_graph() {
-    let source = include_str!("../../app/application.rs");
-
-    assert_ordered(
-        source,
-        &[
-            "EditorGpuContext::initialize()?",
-            "startup_project_path()",
-            "build_startup_editor(&startup_project_root, smoke_mode)?",
-            "MainWindow::new()?",
-            "if smoke_mode {",
-            "ProjectWindowCoordinator::from_current_process()?",
-            "create_startup_renderers(",
-            "RenderCoordinator::new(",
-            ".install_play_backend(PlayChild::new())",
-            "BackgroundWorkCoordinator::new(",
-            "PlayPresentation::new(&session, &render, &dock)",
-            "ActionContext::compose(ActionState {",
-            "wire_actions(ActionSurface::main(&window), &actions);",
-            "wire_main_window_close_guard(&window, &actions);",
-            "start_viewport_timer(&window, &actions, &viewport_input)",
-            "LiveDispatcher::new(host, actions.clone())",
-        ],
-        "application composition",
-    );
-
-    let run = source
-        .find("fn run_interactive(&mut self)")
-        .expect("interactive run boundary");
-    let shutdown = source[run..]
-        .find("fn shutdown(&mut self)")
-        .map(|index| run + index)
-        .expect("shutdown boundary");
-    assert_ordered(
-        &source[run..shutdown],
-        &[
-            ".show()?",
-            "live_dispatcher\n                .take()",
-            "self.live_endpoint = Some(LiveEndpoint::start(",
-            "request_startup_maximize(window)",
-            ".floating_windows()\n            .restore_panels(window, actions)",
-            ".run()",
-        ],
-        "interactive run",
-    );
-    assert_ordered(
-        &source[shutdown..],
-        &[
-            "drop(self.live_endpoint.take())",
-            "drop(self.viewport_timer.take())",
-            "drop(live_dispatcher)",
-            "actions.background().shutdown()",
-            "actions.ui().floating_windows().release_all_windows()",
-            "actions.render().shutdown()",
-            "actions.ui().thumbnails().clear_all()",
-            "actions.ui().toasts().clear()",
-            "drop(viewport_input)",
-            "drop(actions)",
-            "drop(self.window.take())",
-            "drop(self.gpu_context.take())",
-        ],
-        "application shutdown",
-    );
-    assert!(source.contains("let result = match self.state.as_ref()"));
-    assert!(source.contains("self.shutdown();\n        result"));
-    assert!(source.contains(
-        "impl Drop for EditorApplication {\n    fn drop(&mut self) {\n        self.shutdown();\n    }\n}"
-    ));
-
-    let endpoint = include_str!("../../app/live_endpoint.rs");
-    let live = include_str!("../../app/live_control.rs");
-    assert!(!endpoint.contains("thread_local!"));
-    assert!(!live.contains("thread_local!") && !live.contains("static LIVE"));
-    assert!(endpoint.contains("pub(super) struct LiveEndpoint"));
-    assert!(live.contains("pub(super) struct LiveDispatcher"));
-    assert!(!live.contains("LiveControlState"));
-}
-
-#[test]
 fn one_action_context_is_the_explicit_shell_action_aggregate() {
     let app_root = include_str!("../../app.rs");
     let context = include_str!("../../app/action_context.rs");
@@ -184,24 +95,6 @@ fn one_action_context_is_the_explicit_shell_action_aggregate() {
     assert!(app_root.contains("mod action_context;"));
     assert!(app_root.contains("use self::action_context::ActionContext;"));
     assert!(context.contains("#[derive(Clone)]\npub(super) struct ActionContext(Rc<ActionState>);"));
-
-    let state = retained_fields(context, "pub(super) struct ActionState {");
-    for handle in [
-        "session: Rc<RefCell<EditorSession>>",
-        "project_root: Rc<PathBuf>",
-        "project_windows: Rc<ProjectWindowCoordinator>",
-        "play_presentation: PlayPresentation",
-        "render: RenderCoordinator",
-        "background: BackgroundWorkCoordinator",
-        "dock: Rc<RefCell<DockState>>",
-        "managed_editor: Rc<RefCell<ManagedEditorDeclarations>>",
-        "ui: UiResources",
-    ] {
-        assert!(
-            state.contains(handle),
-            "ActionState must retain the canonical action handle `{handle}`"
-        );
-    }
 
     assert!(registry.contains(
         "pub(super) fn wire_actions(surface: ActionSurface<'_>, actions: &ActionContext)"

@@ -55,7 +55,7 @@ use crate::InspectorRow;
 use crate::{
     AnimationContract, AssetPreviewContract, AssetStructureContract, AssetsContract, BuildContract,
     DebuggerContract, EditorBridge, FloatingPanelWindow, GameViewContract, InspectorContract,
-    LogContract, MainWindow, ProfilerContract, TasksContract, TimelineContract, ViewportContract,
+    LogContract, MainWindow, ProfilerContract, TasksContract, TimelineContract,
     WorldHierarchyContract,
 };
 use acacia_editor_host::thumbnails::ThumbnailCache;
@@ -104,7 +104,6 @@ pub struct PanelSurfaces<'a> {
     debugger: DebuggerContract<'a>,
     profiler: ProfilerContract<'a>,
     tasks: TasksContract<'a>,
-    viewport: ViewportContract<'a>,
     game_view: GameViewContract<'a>,
     build: BuildContract<'a>,
     timeline: TimelineContract<'a>,
@@ -162,11 +161,6 @@ impl<'a> PanelSurfaces<'a> {
         &self.tasks
     }
 
-    /// The Viewport panel's presentation, geometry, controls and actions.
-    pub(crate) fn viewport(&self) -> &ViewportContract<'a> {
-        &self.viewport
-    }
-
     /// The Game View panel's presentation, profile state, geometry and actions.
     pub(crate) fn game_view(&self) -> &GameViewContract<'a> {
         &self.game_view
@@ -200,7 +194,6 @@ impl BridgeSurface for MainWindow {
             debugger: self.global::<DebuggerContract>(),
             profiler: self.global::<ProfilerContract>(),
             tasks: self.global::<TasksContract>(),
-            viewport: self.global::<ViewportContract>(),
             game_view: self.global::<GameViewContract>(),
             build: self.global::<BuildContract>(),
             timeline: self.global::<TimelineContract>(),
@@ -222,7 +215,6 @@ impl BridgeSurface for FloatingPanelWindow {
             debugger: self.global::<DebuggerContract>(),
             profiler: self.global::<ProfilerContract>(),
             tasks: self.global::<TasksContract>(),
-            viewport: self.global::<ViewportContract>(),
             game_view: self.global::<GameViewContract>(),
             build: self.global::<BuildContract>(),
             timeline: self.global::<TimelineContract>(),

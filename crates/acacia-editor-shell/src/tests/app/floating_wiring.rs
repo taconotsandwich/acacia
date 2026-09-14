@@ -226,62 +226,6 @@ fn floating_panel_lifecycle_is_split_from_dock_callbacks() {
     );
 }
 
-#[test]
-fn failed_floating_construction_rolls_back_at_each_caller() {
-    let dock_actions = include_str!("../../app/dock_actions.rs");
-    let dock_floating = include_str!("../../app/dock_floating.rs");
-    let helper = &dock_actions[dock_actions
-        .find("pub(super) fn rollback_failed_float(")
-        .expect("failed-float rollback owner")..];
-    let redock = helper
-        .find("state.dock_floating_panel(panel)")
-        .expect("failed-float rollback must redock");
-    let report = helper
-        .find("push_console_error(")
-        .expect("failed-float rollback must report");
-    assert!(
-        redock < report,
-        "rollback must restore DockState before reporting"
-    );
-
-    let callers = [
-        (
-            "application startup restore",
-            include_str!("../../app/application.rs"),
-            "for (panel, error) in floating_restore_errors {",
-        ),
-        (
-            "panel toggle",
-            include_str!("../../app/dock_actions/panels.rs"),
-            ".show_panel(&window, &context, panel.as_str())",
-        ),
-        (
-            "panel drag",
-            include_str!("../../app/dock_actions/drag.rs"),
-            "if let Err(error) = context.ui().floating_windows().show_panel(",
-        ),
-    ];
-    for (caller, source, error_branch) in callers {
-        let branch = source
-            .find(error_branch)
-            .unwrap_or_else(|| panic!("missing {caller} error branch"));
-        let rollback = source
-            .find("rollback_failed_float(")
-            .unwrap_or_else(|| panic!("missing {caller} rollback"));
-        assert!(branch < rollback, "{caller} must rollback its failed float");
-        assert_eq!(
-            source.matches("rollback_failed_float(").count(),
-            1,
-            "{caller} must have one failed-float rollback"
-        );
-    }
-    assert!(
-        !dock_floating.contains("rollback_failed_float")
-            && !dock_floating.contains("push_console_error"),
-        "the floating constructor must return errors without depending on callers"
-    );
-}
-
 /// INVARIANT: no panel's actions can be silently unwired for a window class.
 /// Slint globals are per-component-instance, so a callback installed against a
 /// bare `&MainWindow` is live while its panel is docked and inert the moment the

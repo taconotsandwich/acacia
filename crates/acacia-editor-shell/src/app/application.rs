@@ -4,10 +4,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use acacia_console::{ConsoleTracingLayer, LogCollector};
-use acacia_editor::play::PlayChild;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorPanelSnapshot;
-use acacia_editor_host::project_window::ProjectWindowCoordinator;
 use acacia_editor_manifest::build_builtin_manifest;
 use slint::ComponentHandle;
 use tracing_subscriber::layer::SubscriberExt;
@@ -46,10 +44,7 @@ use super::viewport_context::sync_viewport_context_from_dock;
 use super::viewport_startup::create_startup_renderers;
 use super::wheel_scroll::install_wheel_scroll_hook;
 use super::window_lifecycle::request_startup_maximize;
-use acacia_editor_host::background_work::BackgroundWorkCoordinator;
-use acacia_editor_host::play_presentation::PlayPresentation;
-use acacia_editor_host::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
-use acacia_editor_host::viewport_input::ViewportInput;
+use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
 
 use acacia_editor_host::project_packages::validate_startup_editor_package_support;
 
@@ -63,7 +58,6 @@ enum ApplicationState {
     },
     Interactive {
         actions: ActionContext,
-        viewport_input: Rc<RefCell<ViewportInput>>,
         live_dispatcher: Option<LiveDispatcher>,
     },
 }
@@ -144,15 +138,14 @@ impl EditorApplication {
         }
         let ui = UiResources::new();
         sync_all_surfaces(&window, &snapshot, ui.floating_windows(), ui.thumbnails());
-        #[cfg(feature = "editor-package-acacia-graph")]
-        super::graph_surface::sync_graph_surface(
-            &window,
-            &session,
-            ui.floating_windows(),
-            ui.graph_surface(),
-        );
-
         if smoke_mode {
+            #[cfg(feature = "editor-package-acacia-graph")]
+            super::graph_surface::sync_graph_surface(
+                &window,
+                &session,
+                ui.floating_windows(),
+                &acacia_editor_host::graph_surface::GraphSurfaceState::new(),
+            );
             let _ = host;
             return Ok(Self {
                 window: Some(window),
@@ -169,7 +162,6 @@ impl EditorApplication {
             });
         }
 
-        let project_windows = Rc::new(ProjectWindowCoordinator::from_current_process()?);
         let renderers = create_startup_renderers(
             &window,
             &session,
@@ -177,52 +169,37 @@ impl EditorApplication {
             gpu_context.as_ref(),
         );
         let (visible_renderers, thumbnail_renderer) = renderers.into_domains();
-        let render = RenderCoordinator::new(visible_renderers, VIEWPORT_SETTLE_FRAME_REQUESTS);
-        session
-            .borrow_mut()
-            .install_play_backend(PlayChild::new())
-            .map_err(std::io::Error::other)?;
-        sync_play_session_state(
-            &window,
-            ui.floating_windows(),
-            session.borrow().play_session_state(),
-        );
-        let background = BackgroundWorkCoordinator::new(
-            log_rx,
-            thumbnail_renderer,
-            &session.borrow(),
-            project_root.as_path(),
-            Rc::clone(&project_windows),
-        );
-
-        let dock_state = acacia_paths::AcaciaPaths::discover()
+        let mut dock_state = acacia_paths::AcaciaPaths::discover()
             .map(DockState::with_paths)
             .unwrap_or_else(|err| {
                 tracing::error!("failed to resolve global editor state paths: {err}");
                 DockState::new()
             });
-        let dock = Rc::new(RefCell::new(dock_state));
-        {
-            let mut dock_state = dock.borrow_mut();
-            dock_state.set_panel_availability(initial_panel_availability(project_root.as_ref()));
-            dock_state.set_managed_panels(managed_window_panels(&managed_editor.borrow()));
-        }
-
-        let play_presentation = PlayPresentation::new(&session, &render, &dock);
-        let viewport_input = Rc::new(RefCell::new(ViewportInput::default()));
-        let actions = ActionContext::compose(ActionState {
-            documents: RefCell::default(),
+        dock_state.set_panel_availability(initial_panel_availability(project_root.as_ref()));
+        dock_state.set_managed_panels(managed_window_panels(&managed_editor.borrow()));
+        let services = EditorServices::new(EditorServiceInputs {
             session,
             project_root,
-            project_windows,
-            play_presentation,
-            render,
-            background,
-            dock,
             managed_editor,
-            ui,
-            viewport_input: Rc::clone(&viewport_input),
-        });
+            dock: dock_state,
+            renderers: visible_renderers,
+            thumbnail_renderer,
+            logs: log_rx,
+        })
+        .map_err(std::io::Error::other)?;
+        let actions = ActionContext::compose(ActionState { services, ui });
+        sync_play_session_state(
+            &window,
+            actions.ui().floating_windows(),
+            actions.session().borrow().play_session_state(),
+        );
+        #[cfg(feature = "editor-package-acacia-graph")]
+        super::graph_surface::sync_graph_surface(
+            &window,
+            actions.session(),
+            actions.ui().floating_windows(),
+            actions.graph_surface(),
+        );
 
         {
             let bridge = window.global::<EditorBridge>();
@@ -261,7 +238,7 @@ impl EditorApplication {
             actions.ui().floating_windows(),
         );
 
-        let viewport_timer = start_viewport_timer(&window, &actions, &viewport_input);
+        let viewport_timer = start_viewport_timer(&window, &actions, actions.viewport_input());
         let live_dispatcher = LiveDispatcher::new(host, actions.clone());
 
         Ok(Self {
@@ -269,7 +246,6 @@ impl EditorApplication {
             gpu_context,
             state: Some(ApplicationState::Interactive {
                 actions,
-                viewport_input,
                 live_dispatcher: Some(live_dispatcher),
             }),
             viewport_timer: Some(viewport_timer),
@@ -361,16 +337,13 @@ impl EditorApplication {
             match state {
                 ApplicationState::Interactive {
                     actions,
-                    viewport_input,
                     live_dispatcher,
                 } => {
                     drop(live_dispatcher);
-                    actions.background().shutdown();
                     actions.ui().floating_windows().release_all_windows();
-                    actions.render().shutdown();
+                    actions.services().shutdown();
                     actions.ui().thumbnails().clear_all();
                     actions.ui().toasts().clear();
-                    drop(viewport_input);
                     drop(actions);
                 }
                 ApplicationState::Smoke {

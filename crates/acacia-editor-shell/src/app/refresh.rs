@@ -30,6 +30,6 @@ pub(super) fn apply_refresh(
         window,
         actions.session(),
         actions.ui().floating_windows(),
-        actions.ui().graph_surface(),
+        actions.graph_surface(),
     );
 }

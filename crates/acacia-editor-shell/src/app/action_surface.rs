@@ -85,6 +85,33 @@ pub(super) enum SurfaceHandle {
 }
 
 impl SurfaceHandle {
+    #[cfg(feature = "editor-package-acacia-graph")]
+    pub(super) fn graph_viewport_size(&self) -> Option<[f32; 2]> {
+        let size = |bridge: crate::EditorBridge<'_>| {
+            [bridge.get_graph_px_width(), bridge.get_graph_px_height()]
+        };
+        match self {
+            Self::Main(weak) => weak
+                .upgrade()
+                .map(|window| size(window.global::<crate::EditorBridge>())),
+            Self::Floating(weak) => weak
+                .upgrade()
+                .map(|window| size(window.global::<crate::EditorBridge>())),
+        }
+    }
+
+    #[cfg(feature = "editor-package-acacia-graph")]
+    pub(super) fn with_graph<T>(&self, f: impl FnOnce(crate::GraphContract<'_>) -> T) -> Option<T> {
+        match self {
+            Self::Main(weak) => weak
+                .upgrade()
+                .map(|window| f(window.global::<crate::GraphContract>())),
+            Self::Floating(weak) => weak
+                .upgrade()
+                .map(|window| f(window.global::<crate::GraphContract>())),
+        }
+    }
+
     pub(super) fn clear_tree_drag(&self) {
         match self {
             Self::Main(weak) => {

@@ -180,11 +180,6 @@ fn graph_open_enum_handler_queries_options_and_opens_popover() {
     );
 }
 
-/// INVARIANT: the nav TouchArea records a group/note/edge press purely locally and
-/// commits the selection only on an un-dragged release -- the same capture
-/// invariant the node drag and marquee hold. Native rendering is the panel's only
-/// pipeline, so the HTML raster pointer/key path and its frame-ready gate are gone.
-
 /// INVARIANT: the create popover's search is a transient re-projection, and node
 /// creation still routes solely through the existing create-node commit path.
 ///
@@ -203,7 +198,9 @@ fn graph_create_search_filters_transiently_and_creates_through_the_existing_path
         .expect("the create-filter handler must be wired");
     // Bound the scan to this handler: end at the next callback wiring.
     let rest = &actions[start + "graph.on_graph_create_filter_changed".len()..];
-    let end = rest.find("graph.on_graph_move_node").unwrap_or(rest.len());
+    let end = rest
+        .find("graph.on_graph_disconnect_edge")
+        .unwrap_or(rest.len());
     let body = &rest[..end];
     assert!(
         !body.contains("run_command"),

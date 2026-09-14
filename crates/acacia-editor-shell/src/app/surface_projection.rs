@@ -48,7 +48,7 @@ pub(super) fn initialize_floating_surface(floating: &FloatingPanelWindow, action
     #[cfg(feature = "editor-package-acacia-graph")]
     {
         let mut session = actions.session().borrow_mut();
-        let state = actions.ui().graph_surface();
+        let state = actions.graph_surface();
         let panel = state.project_session(&mut session);
         super::graph_surface::sync_graph_target(
             &bridge,

@@ -1,3 +1,5 @@
+#![cfg(feature = "editor-package-acacia-timeline")]
+
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -5,7 +7,6 @@ use super::{floating_windows::FloatingWindows, push_console_error, RenderCoordin
 use crate::MainWindow;
 use acacia_editor::session::EditorSession;
 
-#[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) fn end_timeline_scrub(
     window: &MainWindow,
     session: &Rc<RefCell<EditorSession>>,

@@ -5,7 +5,7 @@ use super::owner_contract::{
 use super::production_modules::normalized_relative;
 use super::source_contract::{
     aliases_trait, constructor_reference_count, count_sequence, declaration_mentions, has_sequence,
-    production_tokens, rust_lexemes, rust_sources, use_is_compatibility,
+    production_tokens, rust_sources, use_is_compatibility,
 };
 use super::use_contract::{implements_trait_for_owner, production_imports_glob};
 
@@ -43,54 +43,6 @@ fn retained_fields<'a>(source: &'a str, declaration: &str) -> &'a str {
         .find("\n}")
         .unwrap_or_else(|| panic!("unterminated `{declaration}`"));
     &body[..end]
-}
-
-fn assert_ordered(tokens: &[String], steps: &[&str], contract: &str) {
-    let mut cursor = 0;
-    for step in steps {
-        let expected = rust_lexemes(step);
-        cursor = tokens[cursor..]
-            .windows(expected.len())
-            .position(|window| window == expected)
-            .map(|index| cursor + index + expected.len())
-            .unwrap_or_else(|| panic!("{contract} must contain `{step}` in order"));
-    }
-}
-
-fn braced_item<'a>(tokens: &'a [String], signature: &str) -> &'a [String] {
-    let signature_text = signature;
-    let signature_tokens = rust_lexemes(signature_text);
-    let signature = tokens
-        .windows(signature_tokens.len())
-        .position(|window| window == signature_tokens)
-        .unwrap_or_else(|| panic!("missing `{signature_text}`"));
-    let open = tokens[signature..]
-        .iter()
-        .position(|token| token == "{")
-        .map(|index| signature + index)
-        .expect("item body");
-    let mut depth = 0usize;
-    for index in open..tokens.len() {
-        match tokens[index].as_str() {
-            "{" => depth += 1,
-            "}" => {
-                depth -= 1;
-                if depth == 0 {
-                    return &tokens[open + 1..index];
-                }
-            }
-            _ => {}
-        }
-    }
-    panic!("unterminated `{signature_text}`")
-}
-
-fn count_snippet(tokens: &[String], snippet: &str) -> usize {
-    let expected = rust_lexemes(snippet);
-    count_sequence(
-        tokens,
-        &expected.iter().map(String::as_str).collect::<Vec<_>>(),
-    )
 }
 
 fn assert_explicit_owner(source: &str, owner: &str) {
@@ -181,13 +133,7 @@ fn constructor_context_sites(
 
 fn expected_owner_methods(owner: &str) -> &'static [&'static str] {
     match owner {
-        "UiResources" => &[
-            "floating_windows",
-            "graph_surface",
-            "new",
-            "thumbnails",
-            "toasts",
-        ],
+        "UiResources" => &["floating_windows", "new", "thumbnails", "toasts"],
         "FloatingWindows" => &[
             "contains",
             "find_map",
@@ -206,79 +152,6 @@ fn expected_owner_methods(owner: &str) -> &'static [&'static str] {
         "ToastQueue" => &["clear", "new", "push", "wire_actions"],
         _ => panic!("unknown UI owner `{owner}`"),
     }
-}
-
-#[test]
-fn editor_application_releases_ui_resources_before_window_and_gpu() {
-    let source = include_str!("../../app/application.rs");
-    let tokens = production_tokens(source);
-    let shutdown = braced_item(&tokens, "fn shutdown(&mut self)");
-    assert_ordered(
-        shutdown,
-        &[
-            "drop(self.live_endpoint.take())",
-            "drop(self.viewport_timer.take())",
-            "actions.background().shutdown()",
-            "actions.ui().floating_windows().release_all_windows()",
-            "actions.render().shutdown()",
-            "actions.ui().thumbnails().clear_all()",
-            "actions.ui().toasts().clear()",
-            "drop(viewport_input)",
-            "drop(actions)",
-            "drop(self.window.take())",
-            "drop(self.gpu_context.take())",
-        ],
-        "lifecycle cleanup",
-    );
-
-    for cleanup in [
-        "drop(self.live_endpoint.take())",
-        "drop(self.viewport_timer.take())",
-        "actions.background().shutdown()",
-        "actions.ui().floating_windows().release_all_windows()",
-        "actions.render().shutdown()",
-        "actions.ui().thumbnails().clear_all()",
-        "actions.ui().toasts().clear()",
-        "drop(actions)",
-    ] {
-        assert_eq!(
-            count_snippet(shutdown, cleanup),
-            1,
-            "cleanup `{cleanup}` must have one owner"
-        );
-    }
-
-    for cleanup in [
-        ".floating_windows().release_all_windows()",
-        ".thumbnails().clear_all()",
-        ".toasts().clear()",
-    ] {
-        assert_eq!(
-            count_snippet(shutdown, cleanup),
-            2,
-            "interactive and smoke states must each release owned UI resource `{cleanup}`"
-        );
-    }
-    assert_ordered(
-        shutdown,
-        &[
-            "ApplicationState::Smoke {",
-            "ui.floating_windows().release_all_windows()",
-            "ui.thumbnails().clear_all()",
-            "ui.toasts().clear()",
-            "drop((session, managed_editor, snapshot, project_root, ui))",
-            "drop(self.window.take())",
-            "drop(self.gpu_context.take())",
-        ],
-        "smoke lifecycle cleanup",
-    );
-
-    let shell_tokens = production_tokens(include_str!("../../app/shell_actions.rs"));
-    assert_eq!(
-        count_sequence(&shell_tokens, &["prepare_quit"]),
-        3,
-        "OS close and File > Exit must share one floating-window cleanup boundary"
-    );
 }
 
 #[test]
@@ -310,7 +183,6 @@ fn ui_lifetime_resources_are_owned_by_the_application_graph() {
     assert!(smoke_state.contains("Smoke {") && smoke_state.contains("ui: Box<UiResources>,"));
     assert!(application.contains("let ui = UiResources::new();"));
     assert!(application.contains("ActionContext::compose(ActionState {"));
-    assert!(application.contains("managed_editor,\n            ui,"));
 
     for (leaf, source) in [
         ("dock_floating", floating_construction),

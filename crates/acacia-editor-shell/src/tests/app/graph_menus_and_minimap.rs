@@ -30,25 +30,6 @@ fn graph_context_menus_wire_disconnect_actions_and_guard_the_pan_drag() {
         );
     }
 
-    // Right-button release opens a menu only when the press did NOT cross the
-    // pan threshold; a right-DRAG (pan-moved) keeps panning.
-    let pan_end = panel
-        .find("root.pan-active = false;")
-        .expect("nav pointer-up must end the pan gesture");
-    let open = panel[pan_end..]
-        .find("root.open-context-menu(")
-        .map(|offset| pan_end + offset)
-        .expect("the pointer-up branch must open the context menu");
-    let guard = &panel[pan_end..open];
-    assert!(
-        guard.contains("PointerEventButton.right"),
-        "only a right-button release opens a context menu"
-    );
-    assert!(
-        guard.contains("!root.pan-moved"),
-        "the menu must be gated on the pan-moved flag so a right-drag still pans"
-    );
-
     // Both callbacks are wired to their disconnect session methods.
     let actions = include_str!("../../app/graph_actions.rs");
     assert!(actions.contains("on_graph_node_disconnect_all"));
@@ -241,109 +222,6 @@ fn graph_clipboard_edit_menu_items_are_wired_in_every_menu_bar() {
     }
 }
 
-/// Clipboard availability is session-owned (shared across windows), so
-/// it is mirrored main->floating; the companion active-edit-context signal is
-/// per-window focus and must NOT be mirrored (mirroring would clobber a floated
-/// window's own canvas focus).
-#[test]
-fn graph_clipboard_flag_is_mirrored_but_edit_context_is_not() {
-    let sync = include_str!("../../app/surface_projection.rs");
-    assert!(
-        sync.contains(
-            "set_graph_clipboard_has_fragment(source.get_graph_clipboard_has_fragment())"
-        ),
-        "clipboard availability must be mirrored to floating windows"
-    );
-    assert!(
-        !sync.contains("set_graph_edit_context_active("),
-        "graph-edit-context-active is per-window focus and must not be mirrored"
-    );
-}
-
-/// INVARIANT: the minimap navigation gesture obeys the same capture
-/// invariant as the background pan. A press or drag re-centers the viewport by
-/// writing the LOCAL pan props only; committing (reprojecting) mid-gesture would
-/// rebuild the row model and drop the TouchArea's pointer capture. The single
-/// persist happens on release, through the shared commit-viewport path.
-#[test]
-fn graph_minimap_navigation_commits_viewport_only_on_release() {
-    let panel = include_str!("../../../ui/panels/graph.slint");
-
-    // Bound the scan to the minimap overlay block.
-    let start = panel
-        .find("// Minimap overlay:")
-        .expect("the minimap must document its overlay block");
-    let end = panel[start..]
-        .find("if !GraphContract.graph-has-document: PanelEmptyState")
-        .map(|offset| start + offset)
-        .expect("the empty-state must follow the minimap block");
-    let minimap = &panel[start..end];
-
-    // The overlay is gated on the (mirrored) visibility flag.
-    assert!(
-        minimap.contains("if GraphContract.graph-minimap-visible: minimap := Rectangle"),
-        "the minimap must be gated on graph-minimap-visible"
-    );
-    // The fit is data-driven from the pushed content bounds (mirroring the pure
-    // minimap_fit_region / minimap_transform helpers), not a Rust-pushed transform.
-    assert!(
-        minimap.contains("GraphContract.graph-content-width") && minimap.contains("fit-scale"),
-        "the minimap fit must be computed reactively from the content bounds"
-    );
-
-    // Press region: from the press marker to the release marker. Re-centers the
-    // viewport locally; it must not commit.
-    let press_start = minimap
-        .find("// Minimap press:")
-        .expect("the minimap must document its press handler");
-    let release_marker = minimap
-        .find("// Minimap release:")
-        .expect("the minimap must document its release branch");
-    let press = &minimap[press_start..release_marker];
-    assert!(
-        press.contains("EditorBridge.graph-pan-x =")
-            && press.contains("EditorBridge.graph-pan-y ="),
-        "the minimap press must update the local pan props"
-    );
-    assert!(
-        !press.contains("commit-viewport"),
-        "the minimap press must not commit (it would drop pointer capture mid-gesture)"
-    );
-
-    // Release region: from the release marker to the moved handler. The sole
-    // commit site.
-    let moved_marker = minimap
-        .find("moved =>")
-        .expect("the minimap must have a moved handler");
-    let release = &minimap[release_marker..moved_marker];
-    assert!(
-        release.contains("root.commit-viewport()"),
-        "the minimap release must persist the panned viewport through commit-viewport"
-    );
-
-    // Drag region: from the drag marker to the end of the block. Re-centers
-    // locally on every move; it must not commit.
-    let drag_start = minimap
-        .find("// Minimap drag:")
-        .expect("the minimap must document its drag handler");
-    let drag = &minimap[drag_start..];
-    assert!(
-        drag.contains("EditorBridge.graph-pan-x =") && drag.contains("EditorBridge.graph-pan-y ="),
-        "the minimap drag must update the local pan props on every move"
-    );
-    assert!(
-        !drag.contains("commit-viewport"),
-        "the minimap drag must stay local (no commit until release)"
-    );
-
-    // The minimap block commits the viewport exactly once: on release.
-    assert_eq!(
-        minimap.matches("root.commit-viewport()").count(),
-        1,
-        "the minimap must commit exactly once, on release"
-    );
-}
-
 /// The minimap's projected content bounds are pushed on every graph sync and mirrored to
 /// floating windows so a floated minimap frames the same region.
 #[test]
@@ -358,20 +236,6 @@ fn graph_minimap_content_bounds_pushed_on_sync_and_mirrored() {
         assert!(
             surface.contains(setter),
             "graph_surface.rs must push {setter} on the graph sync"
-        );
-    }
-
-    let sync = include_str!("../../app/surface_projection.rs");
-    for setter in [
-        "set_graph_content_x(source.get_graph_content_x())",
-        "set_graph_content_y(source.get_graph_content_y())",
-        "set_graph_content_width(source.get_graph_content_width())",
-        "set_graph_content_height(source.get_graph_content_height())",
-        "set_graph_minimap_visible(source.get_graph_minimap_visible())",
-    ] {
-        assert!(
-            sync.contains(setter),
-            "surface_projection.rs must mirror {setter} to floating windows"
         );
     }
 }

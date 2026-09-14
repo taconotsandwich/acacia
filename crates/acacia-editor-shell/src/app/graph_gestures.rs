@@ -31,7 +31,7 @@ pub(super) fn wire_graph_gestures(surface: ActionSurface<'_>, actions: &ActionCo
             };
             project(gesture.borrow_mut().begin(
                 &actions.session().borrow(),
-                actions.ui().graph_surface(),
+                actions.graph_surface(),
                 press,
                 [x, y],
                 additive,
@@ -44,7 +44,7 @@ pub(super) fn wire_graph_gestures(surface: ActionSurface<'_>, actions: &ActionCo
         move |x, y, width, height| {
             project(gesture.borrow_mut().begin(
                 &actions.session().borrow(),
-                actions.ui().graph_surface(),
+                actions.graph_surface(),
                 GraphPress::Center {
                     viewport: [width, height],
                 },
@@ -56,13 +56,7 @@ pub(super) fn wire_graph_gestures(surface: ActionSurface<'_>, actions: &ActionCo
     graph.on_graph_pointer_moved({
         let actions = actions.clone();
         let gesture = gesture.clone();
-        move |x, y| {
-            project(
-                gesture
-                    .borrow_mut()
-                    .update(actions.ui().graph_surface(), [x, y]),
-            )
-        }
+        move |x, y| project(gesture.borrow_mut().update(actions.graph_surface(), [x, y]))
     });
     graph.on_graph_pointer_end({
         let actions = actions.clone();
@@ -72,7 +66,7 @@ pub(super) fn wire_graph_gestures(surface: ActionSurface<'_>, actions: &ActionCo
         move |x, y, cancelled| {
             let end = gesture.borrow_mut().finish(
                 &mut actions.session().borrow_mut(),
-                actions.ui().graph_surface(),
+                actions.graph_surface(),
                 [x, y],
                 cancelled,
             );
@@ -108,22 +102,7 @@ pub(super) fn wire_graph_gestures(surface: ActionSurface<'_>, actions: &ActionCo
 }
 
 fn clear_preview(handle: &SurfaceHandle) {
-    match handle {
-        SurfaceHandle::Main(weak) => {
-            if let Some(window) = weak.upgrade() {
-                window
-                    .global::<GraphContract>()
-                    .set_graph_gesture(GraphPointerPreview::default());
-            }
-        }
-        SurfaceHandle::Floating(weak) => {
-            if let Some(window) = weak.upgrade() {
-                window
-                    .global::<GraphContract>()
-                    .set_graph_gesture(GraphPointerPreview::default());
-            }
-        }
-    }
+    handle.with_graph(|graph| graph.set_graph_gesture(GraphPointerPreview::default()));
 }
 
 fn project(preview: GraphGesturePreview) -> GraphPointerPreview {

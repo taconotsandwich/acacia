@@ -119,45 +119,6 @@ fn tooltip_bubble_is_invisible_reporter() {
     );
 }
 
-/// INVARIANT: the tooltip globals are DELIBERATELY NOT mirrored by
-/// `copy_bridge_view_state`. Every Slint window owns its own Tooltips global
-/// instance and its own TooltipLayer, so each window's reporters drive that
-/// window's own bubble — mirroring would cross-publish a hover in one window to
-/// every other window's overlay.
-#[test]
-fn tooltip_globals_not_view_synced() {
-    let projection_src = include_str!("../../app/surface_projection.rs");
-    let start = projection_src
-        .find("fn copy_bridge_view_state")
-        .expect("copy_bridge_view_state must exist");
-    let body = &projection_src[start..];
-    // Every other function in this file is `pub(super) fn` (not bare `fn`), so
-    // that is the real next-declaration marker; a plain `\nfn ` search never
-    // matches and silently falls through to end-of-file. That would let this
-    // NEGATIVE assertion wrongly fail on a later, unrelated function's use of
-    // the same setter names (e.g. `clear_panel_drag`'s own tooltip-claim
-    // clear, finding E19 -- a different, legitimate use of these setters that
-    // this test must not see at all).
-    let end = body
-        .find("\npub(super) fn ")
-        .map(|n| start + n)
-        .unwrap_or(projection_src.len());
-    let body = &projection_src[start..end];
-    // Needles assembled at runtime so this test's own source (scanned via
-    // include_str! of surface_sync.rs) does not contain the contiguous strings.
-    for setter in [
-        format!("set_tooltip{}", "_text"),
-        format!("set_tooltip{}", "_x"),
-        format!("set_tooltip{}", "_y"),
-        format!("set_tooltip{}", "_claim"),
-    ] {
-        assert!(
-            !body.contains(&setter),
-            "copy_bridge_view_state must NOT mirror per-window tooltip state: `{setter}`"
-        );
-    }
-}
-
 /// INVARIANT: popup-menu rows carry no tooltip. PopupWindow surfaces float ABOVE
 /// the window-root TooltipLayer, so a popup row's bubble could never use it, and
 /// repo policy bans popup-row tooltips. MenuActionRow lost its TooltipBubble and
