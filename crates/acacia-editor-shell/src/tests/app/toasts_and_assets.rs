@@ -64,48 +64,6 @@ fn remove_toast_drops_only_the_matching_id_and_tolerates_a_missing_one() {
     assert_eq!(entries[0].id, second);
 }
 
-/// INVARIANT: a successful Build Scripts completion that carries a
-/// descriptor-manifest warning must also raise a `ToastKind::Warn` toast, not
-/// just a buried console entry -- this is `ToastKind::Warn`'s one real
-/// call site (finding: `Warn` must be wired, not left `#[allow(dead_code)]`).
-/// The toast must only fire once the build itself succeeded, using the
-/// `descriptor_warning` captured before `outcome` moves into
-/// `apply_script_build_result`.
-#[test]
-fn build_completion_raises_a_warn_toast_for_a_descriptor_warning_on_success() {
-    let builds_src = include_str!("../../app/background_work/builds.rs");
-
-    assert!(
-        builds_src.contains("let warning = outcome.descriptor_warning.clone();"),
-        "the descriptor warning must be captured before `outcome` moves into \
-         apply_script_build_result"
-    );
-
-    let success_arm_start = builds_src
-        .find("BuildEvent::ScriptsBuilt { job_id, outcome } =>")
-        .expect("BuildEvent::ScriptsBuilt arm not found");
-    let success_arm_end = success_arm_start
-        + builds_src[success_arm_start..]
-            .find("BuildEvent::NativePluginsBuilt")
-            .expect("BuildEvent::NativePluginsBuilt arm not found after Success");
-    let success_arm = &builds_src[success_arm_start..success_arm_end];
-
-    let succeeded_gate = success_arm
-        .find("} else {")
-        .expect("the toast must be gated on the build result having succeeded");
-    let toast_pos = success_arm
-        .find("tick.toasts.push(tick.window, ToastKind::Warn, warning);")
-        .expect("builds.rs must raise a ToastKind::Warn toast for descriptor_warning");
-    assert!(
-        succeeded_gate < toast_pos,
-        "the warn toast must be inside the successful-result branch"
-    );
-    assert!(
-        success_arm[..toast_pos].contains("if let Some(warning) = warning {"),
-        "the warn toast must be gated on descriptor_warning being present"
-    );
-}
-
 // --- Assets panel dogfood findings (E4, N18, E27, E28) -----------------------
 
 /// INVARIANT (findings E4, N18): every place the Assets panel renders a

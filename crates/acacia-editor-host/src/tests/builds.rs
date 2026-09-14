@@ -32,12 +32,14 @@ fn cancelled_build_discards_a_late_success() {
         worker: None,
     });
 
+    work.follow_up = Some((job_id, BuildFollowUp::ScriptsThenPlay));
     assert!(work.cancel_job(&mut session, job_id));
+    assert!(work.follow_up.is_none());
     assert!(work.is_building());
     work.native_plugin_tx
         .send(NativePluginBuildCompletion::Success { job_id, plugins: 1 })
         .unwrap();
-    let update = work.poll(&mut session);
+    let update = work.poll_completions(&mut session);
 
     assert!(
         matches!(update.events.as_slice(), [BuildEvent::Finished { job_id: id }] if *id == job_id)
@@ -69,7 +71,7 @@ fn stale_completion_cannot_finish_a_different_build() {
         })
         .unwrap();
 
-    let update = work.poll(&mut session);
+    let update = work.poll_completions(&mut session);
 
     assert!(update.events.is_empty());
     assert_eq!(

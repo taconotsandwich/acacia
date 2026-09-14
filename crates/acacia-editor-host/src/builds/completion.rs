@@ -1,7 +1,11 @@
 use super::*;
 
 impl BuildService {
-    pub(super) fn drain_scripts(&mut self, session: &mut EditorSession, update: &mut BuildUpdate) {
+    pub(super) fn drain_scripts(
+        &mut self,
+        session: &mut EditorSession,
+        update: &mut BuildCompletions,
+    ) {
         while let Ok(completion) = self.script_rx.try_recv() {
             let job_id = match &completion {
                 BuildScriptsCompletion::Success { job_id, .. }
@@ -46,7 +50,7 @@ impl BuildService {
     pub(super) fn drain_native_plugins(
         &mut self,
         session: &mut EditorSession,
-        update: &mut BuildUpdate,
+        update: &mut BuildCompletions,
     ) {
         while let Ok(completion) = self.native_plugin_rx.try_recv() {
             let job_id = match &completion {
@@ -94,7 +98,11 @@ impl BuildService {
         }
     }
 
-    pub(super) fn drain_platform(&mut self, session: &mut EditorSession, update: &mut BuildUpdate) {
+    pub(super) fn drain_platform(
+        &mut self,
+        session: &mut EditorSession,
+        update: &mut BuildCompletions,
+    ) {
         const MAX_BUILD_LINES_PER_TICK: usize = 512;
         let mut line_count = 0;
         while line_count < MAX_BUILD_LINES_PER_TICK {

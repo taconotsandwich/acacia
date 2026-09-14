@@ -73,9 +73,10 @@ fn project() -> tempfile::TempDir {
     project
 }
 
-fn run_build(work: &mut BuildWork, tick: BuildTick<'_>, kind: BuildFixture) -> EditorJobStatus {
+fn run_build(work: &mut BuildService, tick: BuildTick<'_>, kind: BuildFixture) -> EditorJobStatus {
     let start = match kind {
-        BuildFixture::NativePlugins => work.start_native_plugin_build(
+        BuildFixture::NativePlugins => start_native_plugin_build(
+            work,
             tick.window,
             tick.session,
             tick.floating_windows,
@@ -83,7 +84,8 @@ fn run_build(work: &mut BuildWork, tick: BuildTick<'_>, kind: BuildFixture) -> E
             false,
             false,
         ),
-        BuildFixture::Scripts => work.start_script_build(
+        BuildFixture::Scripts => start_script_build(
+            work,
             tick.window,
             tick.session,
             tick.floating_windows,
@@ -94,12 +96,12 @@ fn run_build(work: &mut BuildWork, tick: BuildTick<'_>, kind: BuildFixture) -> E
     assert!(start.worker_started, "{:?}", start.result);
     let job_id = start.job_id.unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(600);
-    while work.service.is_building() {
+    while work.is_building() {
         assert!(
             std::time::Instant::now() < deadline,
             "build worker did not settle"
         );
-        work.tick(BuildTick { ..tick });
+        super::tick(work, BuildTick { ..tick });
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     let status = tick
@@ -182,7 +184,8 @@ fn assert_surfaces(
 }
 
 struct Shell {
-    work: BuildWork,
+    work: BuildService,
+    render: RenderCoordinator,
     window: MainWindow,
     floating: FloatingPanelWindow,
     session: Rc<RefCell<EditorSession>>,
@@ -226,7 +229,8 @@ impl Shell {
         let thumbnails = crate::thumbnails::create_thumbnail_cache();
         let toasts = ToastQueue::new();
         Self {
-            work: BuildWork::new(),
+            work: BuildService::new(),
+            render,
             window,
             floating,
             session,
@@ -242,6 +246,7 @@ impl Shell {
         run_build(
             &mut self.work,
             BuildTick {
+                render: &self.render,
                 window: &self.window,
                 session: &self.session,
                 play_presentation: &self.play,

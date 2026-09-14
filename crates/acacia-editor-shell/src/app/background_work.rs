@@ -1,4 +1,4 @@
-use acacia_editor_host::builds::ScriptBuildStart;
+use acacia_editor_host::builds::{BuildService, ScriptBuildStart};
 use acacia_editor_host::logs::LogService;
 use std::cell::RefCell;
 use std::path::Path;
@@ -31,14 +31,14 @@ use acacia_editor_host::import_watcher::{
     build_import_watcher, ImportWatcher, ImportedAssetActionTracker,
 };
 use acacia_editor_host::model_thumbnails::ModelThumbnails;
-use builds::{BuildTick, BuildWork};
+use builds::BuildTick;
 use model_thumbnails::drive_thumbnail_surface;
 
 const IMPORT_ACTION_SCAN_INTERVAL: Duration = Duration::from_millis(400);
 
 struct BackgroundWorkState {
     logs: LogService,
-    builds: BuildWork,
+    builds: BuildService,
     import_watcher: Option<ImportWatcher>,
     imported_asset_actions: ImportedAssetActionTracker,
     last_import_action_scan: Instant,
@@ -71,7 +71,7 @@ impl BackgroundWorkCoordinator {
         Self {
             state: RefCell::new(Some(BackgroundWorkState {
                 logs: LogService::new(logs),
-                builds: BuildWork::new(),
+                builds: BuildService::new(),
                 import_watcher: build_import_watcher(&session.borrow(), project_root),
                 imported_asset_actions: ImportedAssetActionTracker::new(&initial_assets),
                 last_import_action_scan: Instant::now(),
@@ -108,7 +108,8 @@ impl BackgroundWorkCoordinator {
     ) -> ScriptBuildStart {
         let mut owner = self.state.borrow_mut();
         match owner.as_mut() {
-            Some(state) => state.builds.start_script_build(
+            Some(state) => builds::start_script_build(
+                &mut state.builds,
                 window,
                 session,
                 ui.floating_windows(),
@@ -142,7 +143,8 @@ impl BackgroundWorkCoordinator {
     ) -> ScriptBuildStart {
         let mut owner = self.state.borrow_mut();
         match owner.as_mut() {
-            Some(state) => state.builds.start_native_plugin_build(
+            Some(state) => builds::start_native_plugin_build(
+                &mut state.builds,
                 window,
                 session,
                 ui.floating_windows(),
@@ -173,7 +175,8 @@ impl BackgroundWorkCoordinator {
     ) {
         let mut owner = self.state.borrow_mut();
         if let Some(state) = owner.as_mut() {
-            state.builds.start_platform_build(
+            builds::start_platform_build(
+                &mut state.builds,
                 window,
                 session,
                 ui.floating_windows(),
@@ -197,7 +200,8 @@ impl BackgroundWorkCoordinator {
     ) {
         let mut owner = self.state.borrow_mut();
         if let Some(state) = owner.as_mut() {
-            if state.builds.cancel_job(
+            if builds::cancel_job(
+                &mut state.builds,
                 window,
                 session,
                 ui.floating_windows(),
@@ -243,15 +247,19 @@ impl BackgroundWorkCoordinator {
             sync_console(tick.window, tick.session, tick.ui.floating_windows());
         }
 
-        state.builds.tick(BuildTick {
-            window: tick.window,
-            session: tick.session,
-            play_presentation: tick.play_presentation,
-            managed_editor: tick.managed_editor,
-            floating_windows: tick.ui.floating_windows(),
-            thumbnails: tick.ui.thumbnails(),
-            toasts: tick.ui.toasts(),
-        });
+        builds::tick(
+            &mut state.builds,
+            BuildTick {
+                render: tick.render,
+                window: tick.window,
+                session: tick.session,
+                play_presentation: tick.play_presentation,
+                managed_editor: tick.managed_editor,
+                floating_windows: tick.ui.floating_windows(),
+                thumbnails: tick.ui.thumbnails(),
+                toasts: tick.ui.toasts(),
+            },
+        );
 
         let now = Instant::now();
         let update = state

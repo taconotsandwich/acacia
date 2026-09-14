@@ -2,17 +2,16 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandStatus, EditorJobId, EditorRefreshHint, EditorSession,
-};
-use acacia_editor_host::builds::{BuildEvent, BuildService, ScriptBuildStart};
-use acacia_editor_host::script_build::refresh_native_scripts;
+use acacia_editor::session::{EditorJobId, EditorRefreshHint, EditorSession};
+use acacia_editor_host::builds::{BuildFollowUp, BuildService, ScriptBuildStart};
+use acacia_editor_host::render_coordinator::RenderCoordinator;
 use slint::{ComponentHandle, SharedString};
 
 use super::super::console::push_console_error;
 use super::super::floating_windows::FloatingWindows;
-use super::super::managed_declarations::reload_editor_declarations_after_build;
+use super::super::managed_declarations::sync_editor_declarations;
 use super::super::play_actions::presentation::PlayPresentation;
+use super::super::play_session::sync_play_session_state;
 use super::super::project_capabilities::build_target_for_project;
 use super::super::surface_sync::{set_is_building_surfaces, sync_hints_surfaces};
 use super::super::toast::{ToastKind, ToastQueue};
@@ -20,14 +19,9 @@ use crate::managed_editor::ManagedEditorDeclarations;
 use crate::{BuildContract, MainWindow};
 use acacia_editor_host::thumbnails::ThumbnailCache;
 
-pub(super) struct BuildWork {
-    service: BuildService,
-    deferred_play: Option<EditorJobId>,
-    follow_up_script_build: Option<EditorJobId>,
-}
-
 pub(super) struct BuildTick<'a> {
     pub(super) window: &'a MainWindow,
+    pub(super) render: &'a RenderCoordinator,
     pub(super) session: &'a Rc<RefCell<EditorSession>>,
     pub(super) play_presentation: &'a PlayPresentation,
     pub(super) managed_editor: &'a Rc<RefCell<ManagedEditorDeclarations>>,
@@ -36,259 +30,156 @@ pub(super) struct BuildTick<'a> {
     pub(super) toasts: &'a ToastQueue,
 }
 
-impl BuildWork {
-    pub(super) fn new() -> Self {
-        Self {
-            service: BuildService::new(),
-            deferred_play: None,
-            follow_up_script_build: None,
-        }
-    }
+pub(super) fn start_script_build(
+    service: &mut BuildService,
+    window: &MainWindow,
+    session: &Rc<RefCell<EditorSession>>,
+    floating_windows: &FloatingWindows,
+    thumbnails: &ThumbnailCache<slint::Image>,
+    defer_play: bool,
+) -> ScriptBuildStart {
+    let start = service.start_scripts(&mut session.borrow_mut(), defer_play);
+    set_is_building_surfaces(window, floating_windows, service.is_building());
+    sync_hints(
+        window,
+        session,
+        floating_windows,
+        thumbnails,
+        &start.result.refresh_hints,
+    );
+    start
+}
 
-    pub(super) fn start_script_build(
-        &mut self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        floating_windows: &FloatingWindows,
-        thumbnails: &ThumbnailCache<slint::Image>,
-        defer_play: bool,
-    ) -> ScriptBuildStart {
-        let start = self.service.start_scripts(&mut session.borrow_mut());
-        if start.worker_started {
-            self.deferred_play = start.job_id.filter(|_| defer_play);
-        }
-        set_is_building_surfaces(window, floating_windows, self.service.is_building());
-        sync_hints(
-            window,
-            session,
-            floating_windows,
-            thumbnails,
-            &start.result.refresh_hints,
-        );
-        start
-    }
+pub(super) fn start_native_plugin_build(
+    service: &mut BuildService,
+    window: &MainWindow,
+    session: &Rc<RefCell<EditorSession>>,
+    floating_windows: &FloatingWindows,
+    thumbnails: &ThumbnailCache<slint::Image>,
+    defer_play: bool,
+    follow_up_script_build: bool,
+) -> ScriptBuildStart {
+    let follow_up = match (defer_play, follow_up_script_build) {
+        (false, false) => BuildFollowUp::None,
+        (true, false) => BuildFollowUp::Play,
+        (false, true) => BuildFollowUp::Scripts,
+        (true, true) => BuildFollowUp::ScriptsThenPlay,
+    };
+    let start = service.start_native_plugins(&mut session.borrow_mut(), follow_up);
+    set_is_building_surfaces(window, floating_windows, service.is_building());
+    sync_hints(
+        window,
+        session,
+        floating_windows,
+        thumbnails,
+        &start.result.refresh_hints,
+    );
+    start
+}
 
-    pub(super) fn start_native_plugin_build(
-        &mut self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        floating_windows: &FloatingWindows,
-        thumbnails: &ThumbnailCache<slint::Image>,
-        defer_play: bool,
-        follow_up_script_build: bool,
-    ) -> ScriptBuildStart {
-        let start = self.service.start_native_plugins(&mut session.borrow_mut());
-        if start.worker_started {
-            self.deferred_play = start.job_id.filter(|_| defer_play);
-            self.follow_up_script_build = start.job_id.filter(|_| follow_up_script_build);
+pub(super) fn start_platform_build(
+    service: &mut BuildService,
+    window: &MainWindow,
+    session: &Rc<RefCell<EditorSession>>,
+    floating_windows: &FloatingWindows,
+    thumbnails: &ThumbnailCache<slint::Image>,
+    project_root: &Path,
+    run: bool,
+) {
+    let build = window.global::<BuildContract>();
+    let target = match build_target_for_project(project_root, build.get_build_target_index()) {
+        Ok(target) => target,
+        Err(error) => {
+            build.set_build_window_error(error.into());
+            return;
         }
-        set_is_building_surfaces(window, floating_windows, self.service.is_building());
-        sync_hints(
-            window,
-            session,
-            floating_windows,
-            thumbnails,
-            &start.result.refresh_hints,
-        );
-        start
-    }
+    };
+    let profile = if build.get_build_release_mode() {
+        "release"
+    } else {
+        "dev"
+    };
+    let start = service.start_platform(&mut session.borrow_mut(), target, profile, run);
+    build.set_build_window_error(if start.result.is_success() {
+        SharedString::new()
+    } else {
+        start.result.message.clone().into()
+    });
+    set_is_building_surfaces(window, floating_windows, service.is_building());
+    sync_hints(
+        window,
+        session,
+        floating_windows,
+        thumbnails,
+        &start.result.refresh_hints,
+    );
+}
 
-    pub(super) fn start_platform_build(
-        &mut self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        floating_windows: &FloatingWindows,
-        thumbnails: &ThumbnailCache<slint::Image>,
-        project_root: &Path,
-        run: bool,
-    ) {
-        let build = window.global::<BuildContract>();
-        let target = match build_target_for_project(project_root, build.get_build_target_index()) {
-            Ok(target) => target,
-            Err(error) => {
-                build.set_build_window_error(error.into());
-                return;
-            }
-        };
-        let profile = if build.get_build_release_mode() {
-            "release"
-        } else {
-            "dev"
-        };
-        let start = self
-            .service
-            .start_platform(&mut session.borrow_mut(), target, profile, run);
-        build.set_build_window_error(if start.result.is_success() {
-            SharedString::new()
-        } else {
-            start.result.message.clone().into()
-        });
-        set_is_building_surfaces(window, floating_windows, self.service.is_building());
-        sync_hints(
-            window,
-            session,
-            floating_windows,
-            thumbnails,
-            &start.result.refresh_hints,
-        );
+pub(super) fn cancel_job(
+    service: &mut BuildService,
+    window: &MainWindow,
+    session: &Rc<RefCell<EditorSession>>,
+    floating_windows: &FloatingWindows,
+    thumbnails: &ThumbnailCache<slint::Image>,
+    job_id: EditorJobId,
+) -> bool {
+    if !service.cancel_job(&mut session.borrow_mut(), job_id) {
+        return false;
     }
+    sync_hints(
+        window,
+        session,
+        floating_windows,
+        thumbnails,
+        &[EditorRefreshHint::Jobs, EditorRefreshHint::Console],
+    );
+    true
+}
 
-    pub(super) fn cancel_job(
-        &mut self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        floating_windows: &FloatingWindows,
-        thumbnails: &ThumbnailCache<slint::Image>,
-        job_id: EditorJobId,
-    ) -> bool {
-        if !self.service.cancel_job(&mut session.borrow_mut(), job_id) {
-            return false;
-        }
-        self.take_follow_up(job_id);
-        sync_hints(
-            window,
-            session,
-            floating_windows,
-            thumbnails,
-            &[EditorRefreshHint::Jobs, EditorRefreshHint::Console],
-        );
-        true
-    }
-
-    pub(super) fn tick(&mut self, tick: BuildTick<'_>) {
-        let update = self.service.poll(&mut tick.session.borrow_mut());
-        for event in update.events {
-            let (defer_play, chain_scripts) = self.take_follow_up(event.job_id());
-            let succeeded = match event {
-                BuildEvent::ScriptsBuilt { job_id, outcome } => {
-                    let assembly = outcome.script_assembly_path.clone();
-                    let warning = outcome.descriptor_warning.clone();
-                    let result = tick.play_presentation.apply_script_build_result(
-                        tick.window,
-                        tick.floating_windows,
-                        outcome,
-                    );
-                    sync_hints(
-                        tick.window,
-                        tick.session,
-                        tick.floating_windows,
-                        tick.thumbnails,
-                        &result.refresh_hints,
-                    );
-                    if result.status == EditorCommandStatus::Failed {
-                        tick.session.borrow_mut().fail_job(
-                            job_id,
-                            result.error_kind.unwrap_or(EditorCommandErrorKind::State),
-                            result.message,
-                        );
-                        false
-                    } else {
-                        tick.session
-                            .borrow_mut()
-                            .complete_job(job_id, result.message);
-                        reload_editor_declarations_after_build(
-                            tick.window,
-                            tick.session,
-                            tick.managed_editor,
-                            tick.floating_windows,
-                            Some(&assembly),
-                        );
-                        if let Some(warning) = warning {
-                            tick.toasts.push(tick.window, ToastKind::Warn, warning);
-                        }
-                        true
-                    }
-                }
-                BuildEvent::NativePluginsBuilt { .. } => {
-                    reload_editor_declarations_after_build(
-                        tick.window,
-                        tick.session,
-                        tick.managed_editor,
-                        tick.floating_windows,
-                        None,
-                    );
-                    let project_dir = tick.session.borrow().project_path().to_owned();
-                    let hints = refresh_native_scripts(
-                        &mut tick.session.borrow_mut(),
-                        Path::new(&project_dir),
-                    );
-                    sync_hints(
-                        tick.window,
-                        tick.session,
-                        tick.floating_windows,
-                        tick.thumbnails,
-                        &hints,
-                    );
-                    true
-                }
-                BuildEvent::Finished { .. } => false,
-            };
-            if succeeded && chain_scripts {
-                let start = self.start_script_build(
-                    tick.window,
-                    tick.session,
-                    tick.floating_windows,
-                    tick.thumbnails,
-                    defer_play,
-                );
-                if !start.worker_started {
-                    push_console_error(
-                        tick.window,
-                        tick.session,
-                        tick.floating_windows,
-                        format!(
-                            "Plugins are built, but the follow-up script build did not start: {}",
-                            start.result.message
-                        ),
-                        "build",
-                    );
-                }
-            } else if succeeded && defer_play {
-                if let Err(error) = tick
-                    .play_presentation
-                    .enter(tick.window, tick.floating_windows)
-                {
-                    push_console_error(
-                        tick.window,
-                        tick.session,
-                        tick.floating_windows,
-                        error.to_string(),
-                        "play",
-                    );
-                }
-            }
-        }
-        set_is_building_surfaces(
+pub(super) fn tick(service: &mut BuildService, tick: BuildTick<'_>) {
+    let update = service.poll(
+        &mut tick.session.borrow_mut(),
+        tick.render,
+        &mut tick.managed_editor.borrow_mut(),
+    );
+    sync_play_session_state(
+        tick.window,
+        tick.floating_windows,
+        tick.session.borrow().play_session_state(),
+    );
+    if let Some(manifest) = update.declarations {
+        sync_editor_declarations(
             tick.window,
+            &tick.managed_editor.borrow(),
             tick.floating_windows,
-            self.service.is_building(),
-        );
-        sync_hints(
-            tick.window,
-            tick.session,
-            tick.floating_windows,
-            tick.thumbnails,
-            &update.refresh_hints,
+            &manifest,
         );
     }
-
-    fn take_follow_up(&mut self, job_id: EditorJobId) -> (bool, bool) {
-        let play = self.deferred_play == Some(job_id);
-        let scripts = self.follow_up_script_build == Some(job_id);
-        if play {
-            self.deferred_play = None;
-        }
-        if scripts {
-            self.follow_up_script_build = None;
-        }
-        (play, scripts)
+    for warning in update.warnings {
+        tick.toasts.push(tick.window, ToastKind::Warn, warning);
     }
-
-    pub(super) fn shutdown(&mut self) {
-        self.service.shutdown();
-        self.deferred_play = None;
-        self.follow_up_script_build = None;
+    if update.enter_play {
+        if let Err(error) = tick
+            .play_presentation
+            .enter(tick.window, tick.floating_windows)
+        {
+            push_console_error(
+                tick.window,
+                tick.session,
+                tick.floating_windows,
+                error.to_string(),
+                "play",
+            );
+        }
     }
+    set_is_building_surfaces(tick.window, tick.floating_windows, service.is_building());
+    sync_hints(
+        tick.window,
+        tick.session,
+        tick.floating_windows,
+        tick.thumbnails,
+        &update.refresh_hints,
+    );
 }
 
 fn sync_hints(

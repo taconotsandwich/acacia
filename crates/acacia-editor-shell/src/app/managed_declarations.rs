@@ -1,9 +1,3 @@
-use std::cell::RefCell;
-use std::path::Path;
-use std::rc::Rc;
-
-use acacia_editor::session::EditorSession;
-use acacia_editor::state::ConsoleEntry;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::dock;
@@ -11,54 +5,24 @@ use crate::managed_editor::{self, ManagedEditorDeclarations};
 use crate::{EditorBridge, MainWindow, ManagedMenuEntry, NodeCreateMenuEntry};
 use acacia_editor::dock::controller::ManagedPanelDescriptor;
 
-use super::console::push_console_entry_synced;
 use super::floating_windows::FloatingWindows;
 
-/// Replace the full startup declaration set after either script build succeeds.
-/// A failed load leaves the current set and its inspector registrations intact.
-pub(super) fn reload_editor_declarations_after_build(
+pub(super) fn sync_editor_declarations(
     window: &MainWindow,
-    session: &Rc<RefCell<EditorSession>>,
-    managed_editor: &Rc<RefCell<ManagedEditorDeclarations>>,
+    declarations: &ManagedEditorDeclarations,
     floating_windows: &FloatingWindows,
-    script_assembly_path: Option<&Path>,
+    manifest: &acacia_api_manifest::DescriptorManifest,
 ) {
-    let loaded = managed_editor::reload_project_editor_declarations(
-        &mut session.borrow_mut(),
-        &mut managed_editor.borrow_mut(),
-        script_assembly_path,
-    );
-    match loaded {
-        Ok(manifest) => {
-            let declarations = managed_editor.borrow();
-            let entries = node_create_menu_entries(&declarations, &manifest);
-            let menus = managed_menu_entries(&declarations);
-            let bridge = window.global::<EditorBridge>();
-            bridge.set_node_create_menu_entries(entries.clone());
-            bridge.set_managed_menu_items(menus.clone());
-            floating_windows.for_each(|floating| {
-                let bridge = floating.global::<EditorBridge>();
-                bridge.set_node_create_menu_entries(entries.clone());
-                bridge.set_managed_menu_items(menus.clone());
-            });
-            super::surface_sync::sync_inspector_surfaces(
-                window,
-                floating_windows,
-                &session.borrow().snapshot(),
-            );
-        }
-        Err(err) => {
-            push_console_entry_synced(
-                window,
-                session,
-                floating_windows,
-                ConsoleEntry::warn(
-                    format!("Reloading editor plugins after script rebuild failed: {err}"),
-                    "editor extensions",
-                ),
-            );
-        }
-    }
+    let entries = node_create_menu_entries(declarations, manifest);
+    let menus = managed_menu_entries(declarations);
+    let bridge = window.global::<EditorBridge>();
+    bridge.set_node_create_menu_entries(entries.clone());
+    bridge.set_managed_menu_items(menus.clone());
+    floating_windows.for_each(|floating| {
+        let bridge = floating.global::<EditorBridge>();
+        bridge.set_node_create_menu_entries(entries.clone());
+        bridge.set_managed_menu_items(menus.clone());
+    });
 }
 
 pub(super) fn node_create_menu_entries(

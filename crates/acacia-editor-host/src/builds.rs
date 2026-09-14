@@ -12,6 +12,8 @@ use acacia_engine_packages::PlatformBuildTargetSpec;
 mod workers;
 use workers::*;
 mod completion;
+mod workflow;
+pub use workflow::{BuildFollowUp, BuildUpdate};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BuildKind {
@@ -33,7 +35,7 @@ pub struct ScriptBuildStart {
     pub worker_started: bool,
 }
 
-pub enum BuildEvent {
+enum BuildEvent {
     ScriptsBuilt {
         job_id: EditorJobId,
         outcome: BuildOutcome,
@@ -57,13 +59,13 @@ impl BuildEvent {
 }
 
 #[derive(Default)]
-pub struct BuildUpdate {
+struct BuildCompletions {
     pub events: Vec<BuildEvent>,
     pub refresh_hints: Vec<EditorRefreshHint>,
 }
 
 /// Owns the exclusive build lease, worker channels, cancellation, and joins.
-/// Application follow-ups consume its completion events after the lease settles.
+/// Completion processing applies reloads and follow-ups after the lease settles.
 pub struct BuildService {
     script_tx: std::sync::mpsc::Sender<BuildScriptsCompletion>,
     script_rx: std::sync::mpsc::Receiver<BuildScriptsCompletion>,
@@ -72,6 +74,7 @@ pub struct BuildService {
     platform_tx: std::sync::mpsc::Sender<PlatformBuildMessage>,
     platform_rx: std::sync::mpsc::Receiver<PlatformBuildMessage>,
     active: Option<ActiveBuild>,
+    follow_up: Option<(EditorJobId, BuildFollowUp)>,
 }
 
 impl Default for BuildService {
@@ -93,6 +96,7 @@ impl BuildService {
             platform_tx,
             platform_rx,
             active: None,
+            follow_up: None,
         }
     }
 
@@ -100,7 +104,11 @@ impl BuildService {
         self.active.is_some()
     }
 
-    pub fn start_scripts(&mut self, session: &mut EditorSession) -> ScriptBuildStart {
+    pub fn start_scripts(
+        &mut self,
+        session: &mut EditorSession,
+        defer_play: bool,
+    ) -> ScriptBuildStart {
         if self.active.is_some() {
             return busy();
         }
@@ -133,6 +141,7 @@ impl BuildService {
                     cancel,
                     worker: Some(worker),
                 });
+                self.follow_up = defer_play.then_some((job_id, BuildFollowUp::Play));
                 started(job_id, "Build Scripts started.", "scripting")
             }
             Err(error) => {
@@ -155,7 +164,11 @@ impl BuildService {
         }
     }
 
-    pub fn start_native_plugins(&mut self, session: &mut EditorSession) -> ScriptBuildStart {
+    pub fn start_native_plugins(
+        &mut self,
+        session: &mut EditorSession,
+        follow_up: BuildFollowUp,
+    ) -> ScriptBuildStart {
         if self.active.is_some() {
             return busy();
         }
@@ -174,6 +187,7 @@ impl BuildService {
             cancel,
             worker: Some(worker),
         });
+        self.follow_up = Some((job_id, follow_up));
         started(job_id, "Build Plugins started.", "build")
     }
 
@@ -263,6 +277,7 @@ impl BuildService {
         let Some(kind) = self.request_cancel(job_id) else {
             return false;
         };
+        self.take_follow_up(job_id);
         session.cancel_job(job_id);
         if kind == BuildKind::Scripts {
             session.set_script_reload_state(ScriptReloadState::Idle);
@@ -271,8 +286,8 @@ impl BuildService {
         true
     }
 
-    pub fn poll(&mut self, session: &mut EditorSession) -> BuildUpdate {
-        let mut update = BuildUpdate::default();
+    fn poll_completions(&mut self, session: &mut EditorSession) -> BuildCompletions {
+        let mut update = BuildCompletions::default();
         self.drain_scripts(session, &mut update);
         self.drain_native_plugins(session, &mut update);
         self.drain_platform(session, &mut update);
@@ -280,6 +295,7 @@ impl BuildService {
     }
 
     pub fn shutdown(&mut self) {
+        self.follow_up = None;
         if let Some(mut active) = self.active.take() {
             active.cancel.cancel();
             if let Some(worker) = active.worker.take() {
@@ -348,7 +364,7 @@ fn job_status(session: &EditorSession, id: EditorJobId) -> Option<EditorJobStatu
         .find(|job| job.id == id)
         .map(|job| job.status.clone())
 }
-fn changed(update: &mut BuildUpdate, hints: &[EditorRefreshHint]) {
+fn changed(update: &mut BuildCompletions, hints: &[EditorRefreshHint]) {
     for hint in hints {
         if !update.refresh_hints.contains(hint) {
             update.refresh_hints.push(hint.clone());

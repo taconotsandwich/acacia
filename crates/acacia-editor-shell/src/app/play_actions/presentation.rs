@@ -144,35 +144,6 @@ impl PlayPresentation {
         Ok(result)
     }
 
-    pub(in crate::app) fn apply_script_build_result(
-        &self,
-        window: &MainWindow,
-        floating_windows: &FloatingWindows,
-        outcome: acacia_editor::project::BuildOutcome,
-    ) -> EditorCommandResult {
-        let result = acacia_editor_host::script_build::apply_script_build(
-            &mut self.session.borrow_mut(),
-            outcome,
-            |session| {
-                let result = acacia_editor_host::play_runtime::exit_play(
-                    session,
-                    || self.render.clear_timeline_scrub(),
-                    |world| self.render.restore_play_world(world),
-                );
-                if result.is_ok() {
-                    self.render.request_viewport(VIEWPORT_SETTLE_FRAME_REQUESTS);
-                }
-                result
-            },
-        );
-        sync_play_session_state(
-            window,
-            floating_windows,
-            self.session.borrow().play_session_state(),
-        );
-        result
-    }
-
     /// Pause through the canonical session command and project the new chrome.
     pub(in crate::app) fn pause(
         &self,
