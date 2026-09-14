@@ -338,8 +338,6 @@ editor-package-acacia-rendering = [
     "dep:acacia-gpu",
     "dep:acacia-shader-aot",
     "dep:wgpu",
-    "slint/renderer-skia",
-    "slint/unstable-wgpu-29",
     "acacia-editor?/editor-package-acacia-rendering",
     "acacia-editor-host/editor-package-acacia-rendering",
     "acacia-editor-manifest/editor-package-acacia-rendering",

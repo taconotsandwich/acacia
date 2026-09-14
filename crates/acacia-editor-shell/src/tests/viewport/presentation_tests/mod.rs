@@ -67,10 +67,6 @@ fn live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture() {
         frame.surface.payload_route,
         ViewportPayloadRoute::CpuReadbackFrame
     );
-    assert!(
-        frame.image.to_wgpu_29_texture().is_none(),
-        "a CPU-backed image must not be mistaken for the unimplemented direct GPU-texture path"
-    );
 }
 
 #[test]
