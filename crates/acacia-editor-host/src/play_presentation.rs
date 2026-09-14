@@ -17,6 +17,7 @@ use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUEST
 /// chrome state, renderer snapshots, frame requests, and Game View selection.
 #[derive(Clone)]
 pub struct PlayPresentation {
+    build_gate: Rc<RefCell<crate::play_builds::PlayBuildGate>>,
     session: Rc<RefCell<EditorSession>>,
     render: RenderCoordinator,
     dock: Rc<RefCell<DockState>>,
@@ -29,10 +30,33 @@ impl PlayPresentation {
         dock: &Rc<RefCell<DockState>>,
     ) -> Self {
         Self {
+            build_gate: Rc::default(),
             session: Rc::clone(session),
             render: render.clone(),
             dock: Rc::clone(dock),
         }
+    }
+
+    pub fn begin_build_check(&self) -> Result<bool, String> {
+        self.build_gate
+            .borrow_mut()
+            .begin(std::path::Path::new(self.session.borrow().project_path()))
+    }
+
+    pub fn poll_build_check(&self) -> crate::play_builds::PlayBuildPoll {
+        self.build_gate
+            .borrow_mut()
+            .poll(std::path::Path::new(self.session.borrow().project_path()))
+    }
+
+    pub fn take_pending_builds(&self) -> Option<crate::play_builds::PendingPlayBuilds> {
+        self.build_gate
+            .borrow_mut()
+            .take_pending(std::path::Path::new(self.session.borrow().project_path()))
+    }
+
+    pub fn cancel_build_check(&self) {
+        self.build_gate.borrow_mut().cancel();
     }
 
     pub fn dock(&self) -> &Rc<RefCell<DockState>> {
@@ -73,6 +97,7 @@ impl PlayPresentation {
                 self.enter(surface)?;
             }
             PlayAction::Stop => {
+                self.cancel_build_check();
                 if self.session.borrow().play_session_state().can_stop() {
                     self.exit().map_err(PlayError::backend)?;
                 } else {
@@ -106,6 +131,7 @@ impl PlayPresentation {
         &self,
         surface: Option<RenderBufferMetrics>,
     ) -> Result<EditorCommandResult, PlayActionError> {
+        self.cancel_build_check();
         if self.session.borrow().play_session_state().can_enter() {
             self.render.clear_timeline_scrub();
         }
@@ -134,6 +160,7 @@ impl PlayPresentation {
 
     /// Exit through the canonical session command and restore authoring pixels.
     pub fn exit(&self) -> Result<EditorCommandResult, String> {
+        self.cancel_build_check();
         let result = exit_play(
             &mut self.session.borrow_mut(),
             || self.render.clear_timeline_scrub(),

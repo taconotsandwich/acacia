@@ -1,5 +1,3 @@
-use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
 use std::rc::Rc;
 
 use acacia_editor_protocol::routes::PlayAction;
@@ -10,11 +8,9 @@ use crate::MainWindow;
 use super::super::action_surface::ActionSurface;
 use super::super::console::{push_console_error, push_console_info};
 use super::super::ActionContext;
-use super::script_prompt::{
-    check_play_builds, install_script_rebuild_decisions, prompt_play_rebuild_if_needed,
-    PendingPlayBuilds,
-};
+use super::script_prompt::{install_script_rebuild_decisions, prompt_play_rebuild_if_needed};
 use acacia_editor_host::builds::{BuildFollowUp, ScriptBuildStart};
+use acacia_editor_host::play_builds::{PendingPlayBuilds, PlayBuildPoll};
 use acacia_editor_host::play_runtime::play_error_requires_native_plugin_build;
 
 /// Report a started-or-not build on the console in the wording the play flow uses:
@@ -132,91 +128,74 @@ pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &Ac
     let window = surface.main_window();
     let bridge = surface.global::<crate::EditorActions>();
 
-    // What the last raised prompt found out of date, so Rebuild starts exactly
-    // those builds. Measured by the raiser and read by the confirm closure, which
-    // are separate callbacks - re-measuring inside the confirm would race the very
-    // rebuild the user just asked for.
-    let pending = Rc::new(Cell::new(PendingPlayBuilds::default()));
-    let checking = Rc::new(RefCell::new(None::<PathBuf>));
     let check_timer = Rc::new(slint::Timer::default());
 
     install_script_rebuild_decisions(
         surface,
         {
             let context = context.clone();
-            let pending = Rc::clone(&pending);
             move |window| {
-                start_pending_builds_then_play(window, &context, pending.get());
+                if let Some(pending) = context.play_presentation().take_pending_builds() {
+                    start_pending_builds_then_play(window, &context, pending);
+                }
             }
         },
         {
             let context = context.clone();
-            move |window| apply_play_enter(window, &context)
+            move |window| {
+                if context.play_presentation().take_pending_builds().is_some() {
+                    apply_play_enter(window, &context);
+                }
+            }
+        },
+        {
+            let context = context.clone();
+            move || context.play_presentation().cancel_build_check()
         },
     );
 
     bridge.on_enter_play({
         let context = context.clone();
-        let pending = Rc::clone(&pending);
-        let checking = Rc::clone(&checking);
         let check_timer = Rc::clone(&check_timer);
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            // Proactive gate: a build that predates its sources would either fail
-            // the enter outright or, worse, succeed and silently run the
-            // previously compiled code. Ask before entering; the reactive path
-            // inside `apply_play_enter` stays as the backstop for everything else.
-            let project_dir = PathBuf::from(context.session().borrow().project_path());
-            if checking.borrow().as_ref() == Some(&project_dir) {
-                return;
-            }
-            checking.replace(Some(project_dir.clone()));
-            let worker_project = project_dir.clone();
-            let (sender, receiver) = std::sync::mpsc::channel();
-            if let Err(error) = std::thread::Builder::new()
-                .name("play-build-check".to_owned())
-                .spawn(move || {
-                    let _ = sender.send(check_play_builds(&worker_project));
-                })
-            {
-                checking.replace(None);
-                push_console_error(
-                    &window,
-                    context.session(),
-                    context.ui().floating_windows(),
-                    error.to_string(),
-                    "play",
-                );
-                return;
+            match context.play_presentation().begin_build_check() {
+                Ok(true) => {}
+                Ok(false) => return,
+                Err(error) => {
+                    push_console_error(
+                        &window,
+                        context.session(),
+                        context.ui().floating_windows(),
+                        error,
+                        "play",
+                    );
+                    return;
+                }
             }
             let weak = weak.clone();
             let context = context.clone();
-            let pending = Rc::clone(&pending);
-            let checking = Rc::clone(&checking);
             let weak_timer = Rc::downgrade(&check_timer);
             check_timer.start(
                 slint::TimerMode::Repeated,
                 std::time::Duration::from_millis(25),
                 move || {
-                    let result = match receiver.try_recv() {
-                        Err(std::sync::mpsc::TryRecvError::Empty) => return,
-                        result => result,
-                    };
+                    let result = context.play_presentation().poll_build_check();
+                    if matches!(result, PlayBuildPoll::Pending) {
+                        return;
+                    }
                     if let Some(timer) = weak_timer.upgrade() {
                         timer.stop();
                     }
-                    checking.replace(None);
+                    let PlayBuildPoll::Ready(result) = result else {
+                        return;
+                    };
                     let Some(window) = weak.upgrade() else {
                         return;
                     };
-                    if project_dir.as_path()
-                        != std::path::Path::new(context.session().borrow().project_path())
-                    {
-                        return;
-                    }
                     let check = match result {
                         Ok(check) => check,
                         Err(error) => {
@@ -231,7 +210,6 @@ pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &Ac
                         }
                     };
                     let needed = prompt_play_rebuild_if_needed(&window, check);
-                    pending.set(needed);
                     if !needed.any() {
                         apply_play_enter(&window, &context);
                     }
@@ -242,12 +220,10 @@ pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &Ac
 
     bridge.on_exit_play({
         let context = context.clone();
-        let checking = Rc::clone(&checking);
         let check_timer = Rc::clone(&check_timer);
         let weak = window.as_weak();
         move || {
             check_timer.stop();
-            checking.replace(None);
             let Some(window) = weak.upgrade() else {
                 return;
             };

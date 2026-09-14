@@ -1,8 +1,9 @@
 use super::*;
 use crate::app::action_surface::ActionSurface;
 use crate::app::play_actions::script_prompt::{
-    check_play_builds, install_script_rebuild_decisions, prompt_play_rebuild_if_needed,
+    install_script_rebuild_decisions, prompt_play_rebuild_if_needed,
 };
+use acacia_editor_host::play_builds::check_play_builds;
 use slint::SharedString;
 use std::cell::{Cell, RefCell};
 
@@ -333,6 +334,7 @@ fn headless_stale_script_prompt_gates_play_entry() {
             let decisions = Rc::clone(&decisions);
             move |_| decisions.borrow_mut().push("play")
         },
+        || {},
     );
 
     let temp = tempfile::tempdir().expect("create rebuild prompt project root");
