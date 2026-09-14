@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use super::*;
 use crate::material::{
     AssetTextureSource, BaseTextureSource, LitTextureBindings, MaterialTextureBindings,
@@ -232,15 +230,9 @@ impl MaterialBindGroupStore {
             return (white_texture, false);
         }
 
-        let key = MaterialTextureKey::new(texture_source.id(), color_space);
+        let key = MaterialTextureKey::new(texture_source.id(), color_space, &image);
         if let Some(entry) = self.textures.get(&key) {
-            if Arc::ptr_eq(&entry.source, &image) {
-                return (entry.texture, true);
-            }
-        }
-
-        if let Some(entry) = self.textures.remove(&key) {
-            let _ = textures.destroy(entry.texture);
+            return (entry.texture, true);
         }
 
         let Some(texture) = super::super::material_texture_upload::upload_image_texture(
@@ -255,7 +247,7 @@ impl MaterialBindGroupStore {
             key,
             MaterialTextureEntry {
                 texture,
-                source: image,
+                _source: image,
             },
         );
         (texture, true)
@@ -279,8 +271,8 @@ impl MaterialBindGroupStore {
     pub(super) fn collect_live_pipeline_textures(
         material_store: Option<&MaterialStore>,
         authored_store: Option<&crate::project_material::AuthoredMaterialStore>,
-    ) -> HashMap<MaterialTextureKey, Arc<Texture>> {
-        let mut live_textures = HashMap::new();
+    ) -> HashSet<MaterialTextureKey> {
+        let mut live_textures = HashSet::new();
         if let Some(material_store) = material_store {
             for (_, material) in material_store.iter() {
                 visit_asset_sources(material.texture_sources(), |source, color_space| {
@@ -307,7 +299,7 @@ impl MaterialBindGroupStore {
 }
 
 fn insert_live_texture(
-    live_textures: &mut HashMap<MaterialTextureKey, Arc<Texture>>,
+    live_textures: &mut HashSet<MaterialTextureKey>,
     handle: Option<&Handle<Texture>>,
     color_space: UploadColorSpace,
 ) {
@@ -318,7 +310,7 @@ fn insert_live_texture(
         return;
     };
     if image.is_data_complete() {
-        live_textures.insert(MaterialTextureKey::new(handle.id(), color_space), image);
+        live_textures.insert(MaterialTextureKey::new(handle.id(), color_space, &image));
     }
 }
 

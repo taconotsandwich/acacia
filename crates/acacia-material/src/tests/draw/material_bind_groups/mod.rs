@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use crate::material::{MaterialTextureBindings, PbrTextureBindings, ResolvedTextureBinding};
 
+mod texture_lifetime;
+
 fn resolved_binding(texture: TextureHandle, sampler: SamplerHandle) -> ResolvedTextureBinding {
     ResolvedTextureBinding {
         texture,
@@ -148,24 +150,19 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
     );
 
     let mut store = MaterialBindGroupStore::new();
+    let stale_image = Arc::new((*current_image).clone());
     store.textures.insert(
-        MaterialTextureKey::new(missing_texture_id, UploadColorSpace::Srgb),
+        MaterialTextureKey::new(missing_texture_id, UploadColorSpace::Srgb, &stale_image),
         MaterialTextureEntry {
             texture: TextureHandle::PLACEHOLDER,
-            source: Arc::new(Texture {
-                width: 1,
-                height: 1,
-                format: ImageFormat::Rgba8,
-                data: vec![255, 255, 255, 255],
-                mips: Vec::new(),
-            }),
+            _source: Arc::clone(&stale_image),
         },
     );
     store.textures.insert(
-        MaterialTextureKey::new(changed_texture_id, UploadColorSpace::Linear),
+        MaterialTextureKey::new(changed_texture_id, UploadColorSpace::Linear, &stale_image),
         MaterialTextureEntry {
             texture: TextureHandle::PLACEHOLDER,
-            source: Arc::new((*current_image).clone()),
+            _source: stale_image,
         },
     );
 
@@ -181,10 +178,10 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
     assert!(store.textures.is_empty());
 
     store.textures.insert(
-        MaterialTextureKey::new(changed_texture_id, UploadColorSpace::Linear),
+        MaterialTextureKey::new(changed_texture_id, UploadColorSpace::Linear, &current_image),
         MaterialTextureEntry {
             texture: TextureHandle::PLACEHOLDER,
-            source: Arc::clone(&current_image),
+            _source: Arc::clone(&current_image),
         },
     );
     store.cleanup_stale(
@@ -198,6 +195,7 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
     assert!(store.textures.contains_key(&MaterialTextureKey::new(
         changed_texture_id,
         UploadColorSpace::Linear,
+        &current_image,
     )));
 
     assert!(changed_image.reload_with(Texture {
@@ -314,8 +312,6 @@ fn pipeline_texture_slots_select_expected_color_spaces() {
 #[test]
 fn texture_cache_distinguishes_color_spaces_for_same_asset() {
     let asset_id = AssetId::new();
-    let srgb_key = MaterialTextureKey::new(asset_id, UploadColorSpace::Srgb);
-    let linear_key = MaterialTextureKey::new(asset_id, UploadColorSpace::Linear);
     let srgb_texture = unsafe { TextureHandle::from_bits(1_u64 << 32) };
     let linear_texture = unsafe { TextureHandle::from_bits((1_u64 << 32) | 1) };
     let source = Arc::new(Texture {
@@ -325,19 +321,21 @@ fn texture_cache_distinguishes_color_spaces_for_same_asset() {
         data: vec![255, 255, 255, 255],
         mips: Vec::new(),
     });
+    let srgb_key = MaterialTextureKey::new(asset_id, UploadColorSpace::Srgb, &source);
+    let linear_key = MaterialTextureKey::new(asset_id, UploadColorSpace::Linear, &source);
     let mut store = MaterialBindGroupStore::new();
     store.textures.insert(
         srgb_key,
         MaterialTextureEntry {
             texture: srgb_texture,
-            source: Arc::clone(&source),
+            _source: Arc::clone(&source),
         },
     );
     store.textures.insert(
         linear_key,
         MaterialTextureEntry {
             texture: linear_texture,
-            source,
+            _source: source,
         },
     );
 
