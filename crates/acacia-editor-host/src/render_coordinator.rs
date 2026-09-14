@@ -24,6 +24,7 @@ pub struct VisibleRenderers {
 }
 
 pub mod readback;
+pub mod refresh;
 pub mod surfaces;
 pub mod tick;
 mod timeline;
