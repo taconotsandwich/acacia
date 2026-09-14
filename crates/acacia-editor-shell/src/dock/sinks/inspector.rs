@@ -29,14 +29,22 @@ mod rgba;
 pub(super) use rgba::parse_swatch_color;
 use rgba::{color_channel_parts, rgba_row};
 
-/// Collect a Slint `[string]` model into a set of owned ids.
-fn id_set(model: &ModelRc<SharedString>) -> HashSet<String> {
-    model.iter().map(|value| value.to_string()).collect()
-}
-
 pub(super) fn set_inspector(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let bridge = surfaces.bridge();
     let inspector = surfaces.inspector();
+    let view = &snapshot.presentation.inspector;
+    inspector.set_component_filter(view.component_filter.as_str().into());
+    inspector.set_reference_kind(view.reference.kind.as_str().into());
+    inspector.set_reference_asset_kind(view.reference.asset_kind.as_str().into());
+    inspector.set_reference_filter(view.reference.tree.filter.as_str().into());
+    inspector.set_reference_collapsed_folders(vec_model(
+        view.reference
+            .tree
+            .collapsed
+            .iter()
+            .map(|id| id.as_str().into())
+            .collect(),
+    ));
     // Build the asset/node option models once per sync; every "asset"/"node"
     // row shares the same picker model via cheap ref-count clones.
     let options = InspectorOptions::from_snapshot(snapshot);
@@ -149,17 +157,16 @@ pub(super) fn set_inspector(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnap
     ));
     inspector.set_component_options(vec_model(component_options(
         snapshot,
-        inspector.get_component_filter().as_str(),
+        &view.component_filter,
     )));
     inspector.set_component_picker_message(SharedString::from(component_picker_message(snapshot)));
     inspector.set_component_picker_needs_build(component_picker_needs_build(snapshot));
-    let collapsed = id_set(&inspector.get_reference_collapsed_folders());
     inspector.set_reference_options(vec_model(reference_options(
         snapshot,
-        inspector.get_reference_kind().as_str(),
-        inspector.get_reference_asset_kind().as_str(),
-        inspector.get_reference_filter().as_str(),
-        &collapsed,
+        &view.reference.kind,
+        &view.reference.asset_kind,
+        &view.reference.tree.filter,
+        &view.reference.tree.collapsed,
     )));
 }
 

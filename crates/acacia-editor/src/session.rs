@@ -182,6 +182,7 @@ impl EditorCommandResult {
 
 #[derive(Debug)]
 pub struct EditorSession {
+    presentation: crate::presentation::EditorPresentation,
     workspace: WorkspaceDomain,
     snapshots: SnapshotHandle,
     launcher: LauncherService,
@@ -207,6 +208,7 @@ impl Default for EditorSession {
         let snapshots = SnapshotHandle::new(workspace.state.snapshot());
         Self {
             workspace,
+            presentation: crate::presentation::EditorPresentation::default(),
             snapshots,
             launcher: LauncherService::new(),
             extensions: ExtensionDomain::default(),
@@ -228,6 +230,14 @@ impl Default for EditorSession {
 }
 
 impl EditorSession {
+    pub fn presentation(&self) -> &crate::presentation::EditorPresentation {
+        &self.presentation
+    }
+
+    pub fn presentation_mut(&mut self) -> &mut crate::presentation::EditorPresentation {
+        &mut self.presentation
+    }
+
     pub fn with_launcher(mut self, launcher: LauncherService) -> Self {
         self.launcher = launcher;
         self

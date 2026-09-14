@@ -8,7 +8,6 @@ use acacia_editor_host::project_window::ProjectWindowCoordinator;
 use crate::dock::bind::DockState;
 use crate::managed_editor::ManagedEditorDeclarations;
 
-use super::app_state::ProfilerUiState;
 use super::background_work::BackgroundWorkCoordinator;
 use super::play_actions::presentation::PlayPresentation;
 use super::ui_resources::UiResources;
@@ -26,7 +25,6 @@ pub(super) struct ActionState {
     pub(super) render: RenderCoordinator,
     pub(super) background: BackgroundWorkCoordinator,
     pub(super) dock: Rc<RefCell<DockState>>,
-    pub(super) profiler_ui: Rc<RefCell<ProfilerUiState>>,
     pub(super) managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
     pub(super) ui: UiResources,
     pub(super) viewport_input: Rc<RefCell<ViewportInput>>,
@@ -63,10 +61,6 @@ impl ActionContext {
 
     pub(super) fn dock(&self) -> &Rc<RefCell<DockState>> {
         &self.0.dock
-    }
-
-    pub(super) fn profiler_ui(&self) -> &Rc<RefCell<ProfilerUiState>> {
-        &self.0.profiler_ui
     }
 
     pub(super) fn managed_editor(&self) -> &Rc<RefCell<ManagedEditorDeclarations>> {

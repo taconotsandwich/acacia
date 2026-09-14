@@ -36,6 +36,15 @@ use css_stylesheet::is_css_stylesheet_asset_cfg;
 use ui_document::is_ui_document_asset_cfg;
 
 pub(super) fn set_asset_structure(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let view = &snapshot.presentation.asset_structure;
+    surfaces
+        .asset_structure()
+        .set_asset_structure_filter(view.filter.as_str().into());
+    surfaces
+        .asset_structure()
+        .set_asset_structure_collapsed(vec_model(
+            view.collapsed.iter().map(|id| id.as_str().into()).collect(),
+        ));
     let Some(asset) = selected_asset(snapshot) else {
         clear_asset_structure(
             surfaces.asset_structure(),

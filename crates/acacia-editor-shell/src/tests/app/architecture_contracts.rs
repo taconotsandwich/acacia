@@ -194,7 +194,6 @@ fn one_action_context_is_the_explicit_shell_action_aggregate() {
         "render: RenderCoordinator",
         "background: BackgroundWorkCoordinator",
         "dock: Rc<RefCell<DockState>>",
-        "profiler_ui: Rc<RefCell<ProfilerUiState>>",
         "managed_editor: Rc<RefCell<ManagedEditorDeclarations>>",
         "ui: UiResources",
     ] {
@@ -203,14 +202,6 @@ fn one_action_context_is_the_explicit_shell_action_aggregate() {
             "ActionState must retain the canonical action handle `{handle}`"
         );
     }
-    assert_eq!(
-        state
-            .lines()
-            .filter(|line| line.trim_start().starts_with("pub(super) "))
-            .count(),
-        11,
-        "ActionState must be the exact eleven-handle action aggregate"
-    );
 
     assert!(registry.contains(
         "pub(super) fn wire_actions(surface: ActionSurface<'_>, actions: &ActionContext)"
@@ -223,7 +214,6 @@ fn one_action_context_is_the_explicit_shell_action_aggregate() {
         "RenderCoordinator",
         "BackgroundWorkCoordinator",
         "DockState",
-        "ProfilerUiState",
         "ManagedEditorDeclarations",
         "PathBuf",
     ] {

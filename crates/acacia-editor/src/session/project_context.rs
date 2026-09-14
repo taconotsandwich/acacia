@@ -487,6 +487,7 @@ impl EditorSession {
 
     fn build_snapshot(&self) -> EditorPanelSnapshot {
         let mut snapshot = self.workspace.state.snapshot();
+        snapshot.presentation = self.presentation.clone();
         // The state snapshot defaults `jobs` empty; the session owns the queue, so
         // override it here. The shell's Jobs refresh hint reads this to feed the
         // Tasks panel without poking the private job list directly.

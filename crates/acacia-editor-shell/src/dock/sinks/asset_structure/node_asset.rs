@@ -7,7 +7,7 @@ use slint::SharedString;
 use crate::HierarchyRow;
 
 use super::super::hierarchy::{flatten_hierarchy, hierarchy_issue_summaries};
-use super::super::{id_set, vec_model, PanelSurfaces};
+use super::super::{vec_model, PanelSurfaces};
 
 pub fn set_node_asset_structure(
     surfaces: &PanelSurfaces,
@@ -48,9 +48,9 @@ pub fn set_node_asset_structure(
             let rows = flatten_hierarchy(
                 &nodes,
                 selected.as_str(),
-                &id_set(&structure.get_asset_structure_collapsed()),
+                &snapshot.presentation.asset_structure.collapsed,
                 &selected_ids,
-                structure.get_asset_structure_filter().as_str(),
+                &snapshot.presentation.asset_structure.filter,
                 &issue_summaries,
             );
             structure.set_asset_structure_rows(vec_model(rows));

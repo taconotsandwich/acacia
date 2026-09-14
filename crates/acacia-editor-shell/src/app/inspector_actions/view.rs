@@ -1,7 +1,5 @@
 use slint::ComponentHandle;
 
-use crate::InspectorContract;
-
 use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
 use super::super::surface_sync::sync_inspector_surfaces;
@@ -44,9 +42,12 @@ pub(super) fn wire_inspector_view_actions(surface: ActionSurface<'_>, context: &
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            window
-                .global::<InspectorContract>()
-                .set_component_filter(value);
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .inspector
+                .component_filter = value.to_string();
             let snapshot = context.session().borrow().snapshot();
             sync_inspector_surfaces(&window, context.ui().floating_windows(), &snapshot);
         }

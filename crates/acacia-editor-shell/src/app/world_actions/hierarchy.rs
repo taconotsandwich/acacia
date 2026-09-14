@@ -1,11 +1,10 @@
 use acacia_editor::state::DropPosition;
-use slint::{ComponentHandle, Model, SharedString};
+use slint::{ComponentHandle, Model};
 
 use crate::{MainWindow, WorldHierarchyContract};
 
 use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
-use super::super::model_helpers::{id_vec, string_model};
 use super::super::selection_helpers::{active_after_selection, compute_selection};
 use super::super::surface_sync::sync_hierarchies_surfaces;
 use super::super::viewport_surfaces::set_viewport_context_kind_surfaces;
@@ -77,10 +76,21 @@ pub(super) fn wire_world_hierarchy_actions(surface: ActionSurface<'_>, context: 
                 .iter()
                 .map(|row| row.id.to_string())
                 .collect::<Vec<_>>();
-            let anchor = panel.get_world_hierarchy_anchor_id().to_string();
+            let anchor = context
+                .session()
+                .borrow()
+                .presentation()
+                .hierarchy
+                .anchor
+                .clone();
             let next = compute_selection(&id, additive, range, &anchor, &base, &visible);
             if !range {
-                panel.set_world_hierarchy_anchor_id(SharedString::from(id.as_str()));
+                context
+                    .session()
+                    .borrow_mut()
+                    .presentation_mut()
+                    .hierarchy
+                    .anchor = id.clone();
             }
             let next_active = active_after_selection(&next, &id);
             let mut ordered = vec![next_active.clone()];
@@ -99,15 +109,12 @@ pub(super) fn wire_world_hierarchy_actions(surface: ActionSurface<'_>, context: 
                 return;
             };
             set_viewport_context_kind_surfaces(&window, context.ui().floating_windows(), "world");
-            let panel = window.global::<WorldHierarchyContract>();
-            let id = id.to_string();
-            let mut collapsed = id_vec(&panel.get_world_hierarchy_collapsed());
-            if let Some(pos) = collapsed.iter().position(|existing| *existing == id) {
-                collapsed.remove(pos);
-            } else {
-                collapsed.push(id);
-            }
-            panel.set_world_hierarchy_collapsed(string_model(collapsed));
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .hierarchy
+                .toggle(id.as_str());
             let snapshot = context.session().borrow().snapshot();
             sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
         }
@@ -129,9 +136,12 @@ pub(super) fn wire_world_hierarchy_actions(surface: ActionSurface<'_>, context: 
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            window
-                .global::<WorldHierarchyContract>()
-                .set_world_hierarchy_filter(value);
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .hierarchy
+                .filter = value.to_string();
             set_viewport_context_kind_surfaces(&window, context.ui().floating_windows(), "world");
             let snapshot = context.session().borrow().snapshot();
             sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);

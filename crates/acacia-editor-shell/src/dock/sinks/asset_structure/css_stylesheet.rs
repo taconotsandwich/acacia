@@ -6,7 +6,7 @@ use slint::SharedString;
 
 use crate::HierarchyRow;
 
-use super::super::{id_set, vec_model, PanelSurfaces};
+use super::super::{vec_model, PanelSurfaces};
 
 pub fn set_css_stylesheet_structure(
     surfaces: &PanelSurfaces,
@@ -35,8 +35,8 @@ pub fn set_css_stylesheet_structure(
             let rows = flatten_css_structure(
                 &rules,
                 selected.as_str(),
-                &id_set(&structure.get_asset_structure_collapsed()),
-                structure.get_asset_structure_filter().as_str(),
+                &snapshot.presentation.asset_structure.collapsed,
+                &snapshot.presentation.asset_structure.filter,
             );
             structure.set_asset_structure_rows(vec_model(rows));
             structure.set_asset_structure_status(SharedString::from(if rules.is_empty() {

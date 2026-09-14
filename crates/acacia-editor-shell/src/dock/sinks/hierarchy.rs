@@ -3,25 +3,25 @@ use std::collections::{HashMap, HashSet};
 use acacia_editor::state::{EditorDiagnostic, EditorPanelSnapshot, Node};
 use slint::{Model, ModelRc, SharedString};
 
-use super::{id_set, vec_model, PanelSurfaces};
+use super::{vec_model, PanelSurfaces};
 use crate::HierarchyRow;
 
 pub(super) fn set_world_hierarchy(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let panel = surfaces.world_hierarchy();
-    // Collapse and filter are panel-owned view state (they survive every command
-    // refresh); read them back here when rebuilding the rows. The multi-selection
-    // set is NOT view state: it is session-authoritative, so take it from the
-    // snapshot the sink is already rendering.
-    let collapsed = id_set(&panel.get_world_hierarchy_collapsed());
+    let view = &snapshot.presentation.hierarchy;
+    panel.set_world_hierarchy_filter(view.filter.as_str().into());
+    panel.set_world_hierarchy_collapsed(vec_model(
+        view.collapsed.iter().map(|id| id.as_str().into()).collect(),
+    ));
+    panel.set_world_hierarchy_anchor_id(view.anchor.as_str().into());
     let selected_ids: HashSet<String> = snapshot.selected_node_ids.iter().cloned().collect();
-    let filter = panel.get_world_hierarchy_filter();
     let issue_summaries = hierarchy_issue_summaries(&snapshot.diagnostics);
     let rows = flatten_hierarchy(
         &snapshot.nodes,
         &snapshot.selected_node_id,
-        &collapsed,
+        &view.collapsed,
         &selected_ids,
-        filter.as_str(),
+        &view.filter,
         &issue_summaries,
     );
     panel.set_world_hierarchy_rows(vec_model(rows));

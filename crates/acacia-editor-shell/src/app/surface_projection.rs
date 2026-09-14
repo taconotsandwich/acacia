@@ -5,8 +5,8 @@ use crate::dock::sinks::BridgeSurface;
 use crate::thumbnails::ThumbnailCache;
 use crate::{
     dock, AssetPreviewContract, AssetStructureContract, AssetsContract, EditorBridge,
-    FloatingPanelWindow, GameViewContract, GraphContract, InspectorContract, MainWindow,
-    ViewportContract, WorldHierarchyContract,
+    FloatingPanelWindow, GameViewContract, GraphContract, MainWindow, ViewportContract,
+    WorldHierarchyContract,
 };
 
 /// Mirror only view state that MAIN owns on behalf of all windows.
@@ -28,7 +28,6 @@ pub(super) fn copy_panel_view_state(source: &MainWindow, target: &FloatingPanelW
         source_surfaces.asset_structure(),
         target_surfaces.asset_structure(),
     );
-    copy_inspector_view_state(source_surfaces.inspector(), target_surfaces.inspector());
     copy_assets_view_state(source_surfaces.assets(), target_surfaces.assets());
     copy_asset_preview_view_state(
         source_surfaces.asset_preview(),
@@ -46,10 +45,7 @@ fn copy_world_hierarchy_view_state(
     source: &WorldHierarchyContract<'_>,
     target: &WorldHierarchyContract<'_>,
 ) {
-    target.set_world_hierarchy_filter(source.get_world_hierarchy_filter());
-    target.set_world_hierarchy_collapsed(source.get_world_hierarchy_collapsed());
     // Multi-selection is session-authoritative and arrives through the sinks.
-    target.set_world_hierarchy_anchor_id(source.get_world_hierarchy_anchor_id());
     target.set_world_hierarchy_drag_active(source.get_world_hierarchy_drag_active());
     target.set_world_hierarchy_drag_source_id(source.get_world_hierarchy_drag_source_id());
     target.set_world_hierarchy_drag_source_index(source.get_world_hierarchy_drag_source_index());
@@ -61,19 +57,9 @@ fn copy_asset_structure_view_state(
     source: &AssetStructureContract<'_>,
     target: &AssetStructureContract<'_>,
 ) {
-    target.set_asset_structure_filter(source.get_asset_structure_filter());
-    target.set_asset_structure_collapsed(source.get_asset_structure_collapsed());
     target.set_asset_structure_selected_asset_id(source.get_asset_structure_selected_asset_id());
     target.set_asset_structure_selected_id(source.get_asset_structure_selected_id());
     target.set_asset_structure_authorable(source.get_asset_structure_authorable());
-}
-
-fn copy_inspector_view_state(source: &InspectorContract<'_>, target: &InspectorContract<'_>) {
-    target.set_component_filter(source.get_component_filter());
-    target.set_reference_filter(source.get_reference_filter());
-    target.set_reference_kind(source.get_reference_kind());
-    target.set_reference_asset_kind(source.get_reference_asset_kind());
-    target.set_reference_collapsed_folders(source.get_reference_collapsed_folders());
 }
 
 fn copy_assets_view_state(source: &AssetsContract<'_>, target: &AssetsContract<'_>) {

@@ -5,7 +5,7 @@ use slint::SharedString;
 
 use crate::HierarchyRow;
 
-use super::super::{id_set, vec_model, PanelSurfaces};
+use super::super::{vec_model, PanelSurfaces};
 use acacia_editor::authoring_source::{is_ui_document_asset, read_ui_document_outline};
 
 pub fn set_ui_document_structure(
@@ -51,8 +51,8 @@ pub fn set_ui_document_structure(
             let rows = flatten_ui_structure(
                 &outline,
                 selected.as_str(),
-                &id_set(&structure.get_asset_structure_collapsed()),
-                structure.get_asset_structure_filter().as_str(),
+                &snapshot.presentation.asset_structure.collapsed,
+                &snapshot.presentation.asset_structure.filter,
             );
             structure.set_asset_structure_rows(vec_model(rows));
             structure.set_asset_structure_status(SharedString::from(if outline.is_empty() {

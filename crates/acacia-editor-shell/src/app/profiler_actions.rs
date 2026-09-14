@@ -8,23 +8,36 @@ pub(super) fn wire_profiler_actions(surface: ActionSurface<'_>, context: &Action
     profiler.on_select_frame({
         let context = context.clone();
         move |frame| {
-            let mut ui = context.profiler_ui().borrow_mut();
-            ui.selected = Some(frame.max(0) as u64);
-            ui.follow_live = false;
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .profiler
+                .select_frame(frame.max(0) as u64);
         }
     });
 
     profiler.on_toggle_follow_live({
         let context = context.clone();
         move |on| {
-            context.profiler_ui().borrow_mut().follow_live = on;
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .profiler
+                .follow_live = on;
         }
     });
 
     profiler.on_toggle_profiling({
         let context = context.clone();
         move |on| {
-            context.profiler_ui().borrow_mut().enabled = on;
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .profiler
+                .enabled = on;
             context.render().set_profiling_enabled(on);
         }
     });

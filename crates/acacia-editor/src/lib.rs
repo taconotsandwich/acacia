@@ -16,6 +16,7 @@ pub mod host;
 pub mod material_fields;
 pub mod panels;
 pub mod play;
+pub mod presentation;
 pub mod project;
 pub mod project_capabilities;
 pub mod protocol;

@@ -3,7 +3,6 @@ use slint::ComponentHandle;
 use crate::{AssetStructureContract, EditorBridge};
 
 use super::action_surface::ActionSurface;
-use super::model_helpers::{id_vec, string_model};
 use super::surface_sync::{sync_hierarchies_surfaces, sync_inspector_surfaces};
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::VIEWPORT_SETTLE_FRAME_REQUESTS;
@@ -22,9 +21,12 @@ pub(super) fn wire_asset_structure_actions(surface: ActionSurface<'_>, context: 
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            window
-                .global::<AssetStructureContract>()
-                .set_asset_structure_filter(value);
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .asset_structure
+                .filter = value.to_string();
             let snapshot = context.session().borrow().snapshot();
             sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
             context
@@ -40,15 +42,12 @@ pub(super) fn wire_asset_structure_actions(surface: ActionSurface<'_>, context: 
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let panel = window.global::<AssetStructureContract>();
-            let id = id.to_string();
-            let mut collapsed = id_vec(&panel.get_asset_structure_collapsed());
-            if let Some(pos) = collapsed.iter().position(|existing| *existing == id) {
-                collapsed.remove(pos);
-            } else {
-                collapsed.push(id);
-            }
-            panel.set_asset_structure_collapsed(string_model(collapsed));
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .asset_structure
+                .toggle(id.as_str());
             let snapshot = context.session().borrow().snapshot();
             sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
             context

@@ -51,7 +51,6 @@ pub(super) fn start_viewport_timer(
                 };
                 let render = actions.render();
                 let dock = actions.dock();
-                let profiler_ui = actions.profiler_ui();
                 let session = actions.session();
                 let floating_windows = actions.ui().floating_windows();
 
@@ -72,7 +71,8 @@ pub(super) fn start_viewport_timer(
                     )
                 };
                 let profiler_drives_render = {
-                    let ui = profiler_ui.borrow();
+                    let session = actions.session().borrow();
+                        let ui = &session.presentation().profiler;
                     profiler_visible && ui.enabled && ui.follow_live
                 };
                 let mut play_state_now = session.borrow().play_session_state();
@@ -249,7 +249,8 @@ pub(super) fn start_viewport_timer(
                 // when it is visible and the renderer produced or consumed a frame.
                 if profiler_visible && (profiler_drives_render || renderer_advanced) {
                     let (selected, follow_live, enabled) = {
-                        let ui = profiler_ui.borrow();
+                        let session = actions.session().borrow();
+                        let ui = &session.presentation().profiler;
                         let selected = if ui.follow_live { None } else { ui.selected };
                         (selected, ui.follow_live, ui.enabled)
                     };

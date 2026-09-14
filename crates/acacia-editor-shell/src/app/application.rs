@@ -22,7 +22,7 @@ use crate::{BuildContract, EditorBridge, GameViewContract, MainWindow, ViewportC
 use super::action_context::{ActionContext, ActionState};
 use super::action_registry::wire_actions;
 use super::action_surface::ActionSurface;
-use super::app_state::{ProfilerUiState, INITIAL_DOCK_H, INITIAL_DOCK_W};
+use super::app_state::{INITIAL_DOCK_H, INITIAL_DOCK_W};
 use super::background_work::BackgroundWorkCoordinator;
 use super::game_view::seed_game_view_profiles;
 use super::gpu_context::EditorGpuContext;
@@ -185,7 +185,6 @@ impl EditorApplication {
         );
         let (visible_renderers, thumbnail_renderer) = renderers.into_domains();
         let render = RenderCoordinator::new(visible_renderers, VIEWPORT_SETTLE_FRAME_REQUESTS);
-        let profiler_ui = Rc::new(RefCell::new(ProfilerUiState::default()));
         session
             .borrow_mut()
             .install_play_backend(PlayChild::new())
@@ -226,7 +225,6 @@ impl EditorApplication {
             render,
             background,
             dock,
-            profiler_ui,
             managed_editor,
             ui,
             viewport_input: Rc::clone(&viewport_input),
