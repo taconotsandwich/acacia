@@ -5,8 +5,8 @@ use std::rc::Rc;
 use acacia_editor::session::EditorSession;
 use acacia_editor_host::project_window::ProjectWindowCoordinator;
 
-use crate::dock::bind::DockState;
 use crate::managed_editor::ManagedEditorDeclarations;
+use acacia_editor::dock::controller::DockState;
 
 use super::background_work::BackgroundWorkCoordinator;
 use super::play_actions::presentation::PlayPresentation;

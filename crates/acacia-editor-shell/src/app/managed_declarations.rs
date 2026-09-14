@@ -6,9 +6,10 @@ use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use crate::dock::{self, bind::ManagedPanelDescriptor};
+use crate::dock;
 use crate::managed_editor::{self, ManagedEditorDeclarations};
 use crate::{EditorBridge, MainWindow, ManagedMenuEntry, NodeCreateMenuEntry};
+use acacia_editor::dock::controller::ManagedPanelDescriptor;
 
 use super::console::push_console_entry_synced;
 use super::floating_windows::FloatingWindows;

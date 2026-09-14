@@ -9,9 +9,9 @@ use acacia_editor::state::AssetEntry;
 use slint::{ComponentHandle, Model};
 
 #[cfg(test)]
-use crate::dock::bind::DockState;
-#[cfg(test)]
 use crate::*;
+#[cfg(test)]
+use acacia_editor::dock::controller::DockState;
 
 #[cfg(feature = "acceptance-hierarchy-driver")]
 pub(crate) mod acceptance_hierarchy_driver;

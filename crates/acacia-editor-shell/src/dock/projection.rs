@@ -1,4 +1,4 @@
-use slint::{Model, VecModel};
+use slint::{Model, ModelRc, VecModel};
 
 use super::model::{DropPosition, Side};
 use super::solve::SplitterLayout;
@@ -41,5 +41,55 @@ pub(super) fn splitter_slot(sp: &SplitterLayout) -> SplitterSlot {
         w: sp.rect.w,
         h: sp.rect.h,
         vertical: sp.vertical,
+    }
+}
+
+pub(crate) fn persistent_model<T: Clone + 'static>(
+    current: ModelRc<T>,
+    rows: Vec<T>,
+) -> ModelRc<T> {
+    if let Some(model) = current.as_any().downcast_ref::<VecModel<T>>() {
+        replace_model_rows(model, rows);
+        current
+    } else {
+        ModelRc::new(VecModel::from(rows))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{persistent_model, zone_to_int};
+    use slint::{Model, ModelRc, VecModel};
+
+    #[test]
+    fn floating_menu_subscription_survives_dock_model_refresh_and_resize() {
+        let initial = crate::WindowMenuEntry {
+            id: "inspector".into(),
+            title: "Inspector".into(),
+            open: true,
+            closable: true,
+        };
+        let model = ModelRc::new(VecModel::from(vec![initial.clone()]));
+        let floating_menu = model.clone();
+        let closed = crate::WindowMenuEntry {
+            open: false,
+            ..initial.clone()
+        };
+        let model = persistent_model(model, vec![closed]);
+        assert!(!floating_menu.row_data(0).unwrap().open);
+        let model = persistent_model(model, vec![initial.clone(), initial]);
+        assert_eq!(floating_menu.row_count(), 2);
+        assert!(floating_menu.row_data(0).unwrap().open);
+        assert_eq!(model.row_count(), floating_menu.row_count());
+    }
+
+    #[test]
+    fn zone_int_encoding_round_trips_every_variant() {
+        use crate::dock::model::{DropPosition, Side};
+        assert_eq!(zone_to_int(DropPosition::Center), 0);
+        assert_eq!(zone_to_int(DropPosition::Edge(Side::Left)), 1);
+        assert_eq!(zone_to_int(DropPosition::Edge(Side::Right)), 2);
+        assert_eq!(zone_to_int(DropPosition::Edge(Side::Top)), 3);
+        assert_eq!(zone_to_int(DropPosition::Edge(Side::Bottom)), 4);
     }
 }

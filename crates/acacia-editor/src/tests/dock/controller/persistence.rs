@@ -10,15 +10,15 @@ fn bind_project_persists_and_restores_across_sessions() {
 
     // Session 1: close Inspector and persist.
     let mut first = DockState::with_paths(paths.clone());
-    first.bind_project(project.clone());
+    first.bind_project(project.clone()).unwrap();
     first.toggle_panel(INSPECTOR);
-    first.save();
+    first.save().unwrap();
     assert!(!first.tree.is_mounted(INSPECTOR));
 
     // Session 2: a fresh state binding the same project restores the complete
-    // v1 panel set.
+    // v1 panel set after reporting that the incomplete saved layout was rejected.
     let mut second = DockState::with_paths(paths);
-    second.bind_project(project.clone());
+    assert!(second.bind_project(project.clone()).is_err());
     assert!(
         second.tree.is_mounted(INSPECTOR),
         "registered v1 panels are ensured on load"
@@ -44,16 +44,16 @@ fn bind_project_restores_a_floating_panel_as_floating_not_docked() {
 
     // Session 1: float Inspector out into its own window, then persist.
     let mut first = DockState::with_paths(paths.clone());
-    first.bind_project(project.clone());
+    first.bind_project(project.clone()).unwrap();
     assert!(first.float_panel(INSPECTOR));
     assert!(!first.tree.is_mounted(INSPECTOR));
-    first.save();
+    first.save().unwrap();
 
     // Session 2: a fresh state binding the same project must restore Inspector
     // as FLOATING (so the caller recreates its window), never re-docked into
     // the tree — re-docking is what produced the windowless ghost.
     let mut second = DockState::with_paths(paths);
-    second.bind_project(project.clone());
+    second.bind_project(project.clone()).unwrap();
     assert!(
         second.is_floating(INSPECTOR),
         "a panel saved floating restores as floating"

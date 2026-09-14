@@ -6,8 +6,8 @@ use acacia_editor::session::{EditorCommandResult, EditorSession, PlayStatus};
 use acacia_editor_protocol::routes::PlayAction;
 use slint::ComponentHandle;
 
-use crate::dock::bind::DockState;
 use crate::{GameViewContract, MainWindow};
+use acacia_editor::dock::controller::DockState;
 
 use super::super::floating_windows::FloatingWindows;
 use super::super::game_view_metrics::{
@@ -127,8 +127,8 @@ impl PlayPresentation {
         // deliberately tab-preserving and only refreshes the authoring pixels.
         let mut dock = self.dock.borrow_mut();
         if dock.select_panel(acacia_editor::panels::GAME_VIEW) {
-            dock.push_models(window);
-            dock.save();
+            crate::dock::bind::push_models(&mut dock, window);
+            crate::app::dock_actions::report_layout_save(dock.save());
         }
         Ok(result)
     }

@@ -1,7 +1,6 @@
-use acacia_editor::panels::{self, PanelRole};
-use slint::SharedString;
+use crate::panels::{self, PanelRole};
 
-use super::{DockState, WindowMenuEntry};
+use super::{projection::WindowMenuEntry, DockState};
 use crate::dock::registry::{self, Region};
 
 #[derive(Clone, Copy)]
@@ -45,12 +44,12 @@ impl DockState {
             })
     }
 
-    pub(super) fn window_menu_entries(&self) -> Vec<WindowMenuEntry> {
+    pub fn window_menu_entries(&self) -> Vec<WindowMenuEntry> {
         self.descriptors_for_menu()
             .into_iter()
             .map(|descriptor| WindowMenuEntry {
-                id: SharedString::from(descriptor.id),
-                title: SharedString::from(descriptor.title),
+                id: String::from(descriptor.id),
+                title: String::from(descriptor.title),
                 open: self.tree.is_mounted(descriptor.id)
                     || self.floating.iter().any(|panel| panel == descriptor.id),
                 closable: descriptor.closable,

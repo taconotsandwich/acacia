@@ -5,10 +5,9 @@
 //! - [`registry`]: the finite set of known panels and the default layout.
 //!
 //! - [`sinks`]: snapshot -> Slint panel props (via the `EditorBridge` global).
-//! - [`bind`]: the live tree state + the mutate -> solve -> push loop.
+//! - [`bind`]: converts the core dock controller into Slint models.
 
 pub mod bind;
-pub(super) use acacia_editor::dock::min_size;
-pub use acacia_editor::dock::{model, persist, registry, solve};
+pub use acacia_editor::dock::{model, registry, solve};
 pub(crate) mod projection;
 pub mod sinks;

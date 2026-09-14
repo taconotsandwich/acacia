@@ -74,7 +74,7 @@ pub(super) fn wire_dock_layout_actions(surface: ActionSurface<'_>, context: &Act
     bridge.on_save_layout({
         let context = context.clone();
         move || {
-            context.dock().borrow().save();
+            super::report_layout_save(context.dock().borrow().save());
         }
     });
 }

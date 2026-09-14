@@ -20,7 +20,7 @@ pub(super) fn live_dock_select_panel(
     let selected = {
         let mut dock = actions.dock().borrow_mut();
         let selected = dock.open_or_select_panel(panel);
-        dock.push_models(window);
+        crate::dock::bind::push_models(&mut dock, window);
         selected
     };
     if selected {

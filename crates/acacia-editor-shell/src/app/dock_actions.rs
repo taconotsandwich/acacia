@@ -4,8 +4,8 @@ use std::rc::Rc;
 use super::action_surface::ActionSurface;
 use super::console::push_console_error;
 use super::ActionContext;
-use crate::dock::bind::DockState;
 use crate::MainWindow;
+use acacia_editor::dock::controller::DockState;
 
 mod drag;
 mod layout;
@@ -20,7 +20,7 @@ pub(super) fn wire_dock(surface: ActionSurface<'_>, actions: &ActionContext) {
 fn with_dock(dock: &Rc<RefCell<DockState>>, window: &MainWindow, f: impl FnOnce(&mut DockState)) {
     let mut state = dock.borrow_mut();
     f(&mut state);
-    state.push_models(window);
+    crate::dock::bind::push_models(&mut state, window);
 }
 
 pub(super) fn with_dock_save(
@@ -58,7 +58,14 @@ fn with_dock_save_result<T>(
 ) -> T {
     let mut state = dock.borrow_mut();
     let result = f(&mut state);
-    state.push_models(window);
-    state.save();
+    crate::dock::bind::push_models(&mut state, window);
+    report_layout_save(state.save());
     result
+}
+
+pub(super) fn report_layout_save(result: std::io::Result<()>) {
+    if let Err(error) = result {
+        eprintln!("acacia-editor-shell: failed to save dock layout: {error}");
+        tracing::error!("failed to save dock layout: {error}");
+    }
 }

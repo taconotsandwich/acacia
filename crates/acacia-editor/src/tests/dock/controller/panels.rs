@@ -104,7 +104,7 @@ fn leaf_slots_mark_registered_panels_known_and_managed_panels_unknown() {
         h: 720.0,
     });
 
-    for descriptor in acacia_editor::panels::PANELS {
+    for descriptor in crate::panels::PANELS {
         assert!(
             state.select_panel(descriptor.id),
             "the factory layout must mount the registered `{}` panel",
@@ -135,14 +135,14 @@ fn leaf_slots_mark_registered_panels_known_and_managed_panels_unknown() {
 }
 
 /// The pushed slot for the leaf currently showing `panel`.
-fn selected_leaf_slot(state: &DockState, panel: &str) -> LeafSlot {
+fn selected_leaf_slot(state: &DockState, panel: &str) -> DockLeaf {
     let leaf = state
         .layout
         .leaves
         .iter()
         .find(|leaf| leaf.tabs.get(leaf.selected).is_some_and(|tab| tab == panel))
         .unwrap_or_else(|| panic!("`{panel}` must be the selected tab of a solved leaf"));
-    state.leaf_slot(leaf)
+    state.leaf(leaf)
 }
 
 #[test]

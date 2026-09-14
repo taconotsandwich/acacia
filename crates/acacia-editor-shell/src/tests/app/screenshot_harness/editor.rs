@@ -440,7 +440,7 @@ fn render_editor_screenshot() {
     dock.set_area(dock_w, dock_h);
 
     // Default factory layout: Project at the bottom of the centre column.
-    dock.push_models(&ui);
+    crate::dock::bind::push_models(&mut dock, &ui);
     let dock_leaves = bridge.get_dock_leaves();
     assert!(
         slint::Model::row_count(&dock_leaves) > 0,
@@ -468,10 +468,10 @@ fn render_editor_screenshot() {
     // (Debugger/Timeline/Animation/Build/Tasks) so a fixed ordinal no longer
     // lands on the intended panel.
     dock.select_panel(acacia_editor::panels::LOG);
-    dock.push_models(&ui);
+    crate::dock::bind::push_models(&mut dock, &ui);
     capture("editor-console.png");
     dock.select_panel(acacia_editor::panels::PROFILER);
-    dock.push_models(&ui);
+    crate::dock::bind::push_models(&mut dock, &ui);
     capture("editor-profiler.png");
 
     // Play mode: Project back at the bottom, Play -> blue Stop, tools dim. Flip
@@ -481,7 +481,7 @@ fn render_editor_screenshot() {
     dock.select_tab(1, 1);
     bridge.set_is_playing(true);
     bridge.set_is_paused(true);
-    dock.push_models(&ui);
+    crate::dock::bind::push_models(&mut dock, &ui);
     capture("editor-play-mode.png");
 
     // Asset inspection: flip the inspector target to a material asset and seed
@@ -542,7 +542,7 @@ fn render_editor_screenshot() {
             ..Default::default()
         },
     ]));
-    dock.push_models(&ui);
+    crate::dock::bind::push_models(&mut dock, &ui);
     capture("editor-material-inspector.png");
 
     // Project settings inspection: flip the inspector to the project-settings
@@ -627,6 +627,6 @@ fn render_editor_screenshot() {
             "text",
         ),
     ]));
-    dock.push_models(&ui);
+    crate::dock::bind::push_models(&mut dock, &ui);
     capture("editor-project-settings-inspector.png");
 }

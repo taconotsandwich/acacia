@@ -1,6 +1,4 @@
-use acacia_editor::panels::{
-    PanelRole, ASSETS, ASSET_PREVIEW, GAME_VIEW, VIEWPORT, WORLD_HIERARCHY,
-};
+use crate::panels::{PanelRole, ASSETS, ASSET_PREVIEW, GAME_VIEW, VIEWPORT, WORLD_HIERARCHY};
 
 use super::DockState;
 use crate::dock::model::{drop_zone, DockNode, DropPosition, Side};

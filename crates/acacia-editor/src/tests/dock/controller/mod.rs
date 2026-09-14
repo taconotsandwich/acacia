@@ -1,9 +1,7 @@
-use acacia_editor::panels::{ASSETS, GRAPH, INSPECTOR, LOG, TASKS, TIMELINE};
+use crate::panels::{ASSETS, GRAPH, INSPECTOR, LOG, TASKS, TIMELINE};
 
 use super::*;
 use crate::dock::persist;
-use crate::dock::projection::zone_to_int;
-use slint::Model;
 use std::fs;
 use std::path::{Path, PathBuf};
 

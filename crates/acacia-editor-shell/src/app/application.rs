@@ -14,10 +14,10 @@ use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::EnvFilter;
 
-use crate::dock::bind::DockState;
 use crate::dock::sinks::verify_panel_sink_bindings;
 use crate::managed_editor::ManagedEditorDeclarations;
 use crate::{BuildContract, EditorBridge, GameViewContract, MainWindow, ViewportContract};
+use acacia_editor::dock::controller::DockState;
 
 use super::action_context::{ActionContext, ActionState};
 use super::action_registry::wire_actions;
@@ -256,10 +256,13 @@ impl EditorApplication {
             let mut dock_state = actions.dock().borrow_mut();
             if let Some(open_project_root) = loaded_project_root(actions.session()) {
                 dock_state.set_panel_availability(initial_panel_availability(&open_project_root));
-                dock_state.bind_project(open_project_root);
+                if let Err(error) = dock_state.bind_project(open_project_root) {
+                    eprintln!("acacia-editor-shell: rejected dock layout: {error}");
+                    tracing::error!("rejected dock layout: {error}");
+                }
             }
             dock_state.set_area(INITIAL_DOCK_W, INITIAL_DOCK_H);
-            dock_state.push_models(&window);
+            crate::dock::bind::push_models(&mut dock_state, &window);
         }
         sync_viewport_context_from_dock(
             &window,

@@ -8,9 +8,9 @@ use slint::{ComponentHandle, Model};
 
 use super::floating_windows::FloatingWindows;
 use super::surface_sync::sync_hints_surfaces;
-use crate::dock::bind::DockState;
 use crate::thumbnails::ThumbnailCache;
 use crate::{EditorBridge, InspectorContract, MainWindow};
+use acacia_editor::dock::controller::DockState;
 
 fn smoke_error(message: impl Into<String>) -> std::io::Error {
     std::io::Error::other(format!("acacia-editor-shell smoke: {}", message.into()))
@@ -46,7 +46,7 @@ pub(super) fn smoke_assert_dock_float_round_trip(
             "Inspector panel should float from the default dock",
         ));
     }
-    dock.push_models(window);
+    crate::dock::bind::push_models(dock, window);
     let floated_leaves = slint::Model::row_count(&bridge.get_dock_leaves());
     let floated_menu_open = bridge
         .get_window_menu()
@@ -63,7 +63,7 @@ pub(super) fn smoke_assert_dock_float_round_trip(
             "floating Inspector should dock back into the tree",
         ));
     }
-    dock.push_models(window);
+    crate::dock::bind::push_models(dock, window);
     let redocked_leaves = slint::Model::row_count(&bridge.get_dock_leaves());
     let redocked_menu_open = bridge
         .get_window_menu()

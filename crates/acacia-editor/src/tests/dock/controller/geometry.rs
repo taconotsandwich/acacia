@@ -284,16 +284,6 @@ fn hover_zone_matches_drop_panel_for_the_same_cursor() {
 }
 
 #[test]
-fn zone_int_encoding_round_trips_every_variant() {
-    use crate::dock::model::{DropPosition, Side};
-    assert_eq!(zone_to_int(DropPosition::Center), 0);
-    assert_eq!(zone_to_int(DropPosition::Edge(Side::Left)), 1);
-    assert_eq!(zone_to_int(DropPosition::Edge(Side::Right)), 2);
-    assert_eq!(zone_to_int(DropPosition::Edge(Side::Top)), 3);
-    assert_eq!(zone_to_int(DropPosition::Edge(Side::Bottom)), 4);
-}
-
-#[test]
 fn drop_panel_zone_center_ignores_cross_role_target() {
     let mut state = solved(Size {
         w: 1280.0,

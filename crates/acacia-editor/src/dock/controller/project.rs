@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use acacia_editor::panels::PanelAvailability;
+use crate::panels::PanelAvailability;
 
 use super::{DockState, ManagedPanelDescriptor};
 use crate::dock::{persist, registry};
@@ -12,37 +12,38 @@ impl DockState {
     ///
     /// Panels saved as floating are restored into the `floating` set here; the
     /// caller recreates a real window for each (see [`DockState::floating_panels`]).
-    pub fn bind_project(&mut self, project_root: PathBuf) {
+    pub fn bind_project(&mut self, project_root: PathBuf) -> std::io::Result<()> {
         self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
         self.floating.clear();
-        if let Some(paths) = &self.user_paths {
-            match persist::load(paths, &project_root, &self.available_builtin_panels) {
-                Ok(Some(restored)) => {
-                    self.tree = restored.tree;
-                    self.floating = restored.floating;
-                }
-                Ok(None) => {}
-                Err(error) => {
-                    eprintln!("acacia-editor-shell: rejected dock layout: {error}");
-                    tracing::error!("rejected dock layout: {error}");
-                }
+        self.floating_origin.clear();
+        self.layout_root = Some(project_root.clone());
+        let restored = match &self.user_paths {
+            Some(paths) => persist::load(paths, &project_root, &self.available_builtin_panels),
+            None => Ok(None),
+        };
+        let result = restored.map(|layout| {
+            if let Some(layout) = layout {
+                self.tree = layout.tree;
+                self.floating = layout.floating;
             }
-        }
+        });
         self.select_default_panel();
-        self.layout_root = Some(project_root);
+        self.resolve();
+        result
     }
 
     pub fn set_panel_availability(&mut self, availability: PanelAvailability) {
         self.available_builtin_panels = availability;
         self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
         self.floating.clear();
+        self.floating_origin.clear();
         self.select_default_panel();
     }
 
     pub fn set_managed_panels(&mut self, panels: Vec<ManagedPanelDescriptor>) {
         self.managed_panels = panels
             .into_iter()
-            .filter(|panel| acacia_editor::panels::descriptor(panel.id.as_str()).is_none())
+            .filter(|panel| crate::panels::descriptor(panel.id.as_str()).is_none())
             .collect();
     }
 
@@ -53,24 +54,19 @@ impl DockState {
         self.floating.clone()
     }
 
-    /// Persist the current layout, if bound to a project. Best-effort: an I/O
-    /// failure is logged but never blocks editing.
-    pub fn save(&self) {
+    /// Persist the current layout, returning failures for the host to report.
+    pub fn save(&self) -> std::io::Result<()> {
         if let (Some(paths), Some(root)) = (&self.user_paths, &self.layout_root) {
-            if let Err(err) = persist::save(paths, root, &self.tree, &self.floating) {
-                eprintln!("acacia-editor-shell: failed to save dock layout: {err}");
-                // Surface the persistence failure in the editor log too. This
-                // call site has no window/host handle, so route through `tracing`,
-                // which the ConsoleTracingLayer drains into the Log panel.
-                tracing::error!("failed to save dock layout: {err}");
-            }
+            persist::save(paths, root, &self.tree, &self.floating)?;
         }
+        Ok(())
     }
 
     /// Reset to the factory layout (the Reset Layout menu action).
     pub fn reset(&mut self) {
         self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
         self.floating.clear();
+        self.floating_origin.clear();
         self.select_default_panel();
     }
 }

@@ -3,6 +3,7 @@ pub mod authoring_source;
 pub mod data_fields;
 pub mod project_paths;
 pub mod dock {
+    pub mod controller;
     pub mod min_size;
     pub mod model;
     pub mod persist;

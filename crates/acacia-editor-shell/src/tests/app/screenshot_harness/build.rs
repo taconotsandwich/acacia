@@ -58,7 +58,7 @@ fn render_build_panel_screenshot() {
     let mut dock = DockState::new();
     dock.set_area(dock_w, dock_h);
     assert!(dock.select_panel(acacia_editor::panels::BUILD));
-    dock.push_models(&ui);
+    crate::dock::bind::push_models(&mut dock, &ui);
 
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../screenshots");
     std::fs::create_dir_all(dir).expect("create screenshots dir");

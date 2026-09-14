@@ -363,9 +363,9 @@ fn hierarchy_blank_space_clears_selection_for_root_creation() {
 
     let initial_snapshot = session.borrow().snapshot();
     crate::dock::sinks::sync_all(&ui, &initial_snapshot, &thumbnails);
-    let mut dock = crate::dock::bind::DockState::new();
+    let mut dock = acacia_editor::dock::controller::DockState::new();
     dock.set_area(WIDTH as f32, HEIGHT as f32 - 20.0);
-    dock.push_models(&ui);
+    crate::dock::bind::push_models(&mut dock, &ui);
     let bridge = ui.global::<crate::EditorBridge>();
     bridge.set_viewport_context_kind("asset".into());
     assert!(bridge.get_has_selection());

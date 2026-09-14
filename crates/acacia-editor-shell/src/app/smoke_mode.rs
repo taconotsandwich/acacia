@@ -7,11 +7,11 @@ use std::time::Duration;
 use acacia_editor::{session::EditorSession, state::EditorPanelSnapshot};
 use slint::ComponentHandle;
 
-use crate::dock::bind::DockState;
 use crate::managed_editor::ManagedEditorDeclarations;
 use crate::thumbnails::ThumbnailCache;
 use crate::viewport_contract::ViewportRenderer;
 use crate::{EditorBridge, MainWindow};
+use acacia_editor::dock::controller::DockState;
 
 use super::app_state::{INITIAL_DOCK_H, INITIAL_DOCK_W, VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
 use super::floating_windows::FloatingWindows;
@@ -64,7 +64,7 @@ pub(super) fn run_smoke_mode(
     let mut dock = DockState::new();
     dock.set_managed_panels(managed_window_panels(&managed_editor.borrow()));
     dock.set_area(INITIAL_DOCK_W, INITIAL_DOCK_H);
-    dock.push_models(window);
+    crate::dock::bind::push_models(&mut dock, window);
     let bridge = window.global::<EditorBridge>();
     let leaves = slint::Model::row_count(&bridge.get_dock_leaves());
     let splitters = slint::Model::row_count(&bridge.get_dock_splitters());

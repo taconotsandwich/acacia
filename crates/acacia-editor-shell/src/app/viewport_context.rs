@@ -3,8 +3,8 @@ use std::rc::Rc;
 
 use acacia_editor::session::EditorSession;
 
-use crate::dock::bind::DockState;
 use crate::MainWindow;
+use acacia_editor::dock::controller::DockState;
 
 use super::floating_windows::FloatingWindows;
 use super::surface_sync::sync_hierarchies_surfaces;
