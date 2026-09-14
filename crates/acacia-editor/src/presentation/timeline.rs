@@ -46,6 +46,7 @@ pub struct TimelineSelection {
     pub can_remove_clip: bool,
 }
 
+#[cfg(any(feature = "editor-package-acacia-timeline", test))]
 pub(crate) struct TimelineDragCommit {
     pub asset: String,
     pub track: String,
@@ -232,6 +233,7 @@ impl TimelineView {
         self.project(snapshot)
     }
 
+    #[cfg(any(feature = "editor-package-acacia-timeline", test))]
     pub(crate) fn finish_drag(&self, snapshot: &EditorPanelSnapshot) -> Option<TimelineDragCommit> {
         self.project(snapshot);
         let drag = self.state.borrow_mut().drag.take()?;

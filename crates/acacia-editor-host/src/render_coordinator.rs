@@ -1,6 +1,6 @@
 use std::cell::{Ref, RefCell, RefMut};
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use acacia_console::CommandResult;
 use acacia_core::AssetId;
@@ -25,6 +25,7 @@ pub struct VisibleRenderers {
 
 pub mod readback;
 pub mod surfaces;
+pub mod tick;
 mod timeline;
 pub use timeline::{TimelineScrubEnd, TimelineScrubUpdate};
 
@@ -62,6 +63,7 @@ pub struct RenderCoordinator {
 }
 
 struct RenderState {
+    last_tick: Instant,
     viewport: ViewportRenderer,
     asset_preview: ViewportRenderer,
     game_view: ViewportRenderer,
@@ -82,6 +84,7 @@ impl RenderCoordinator {
         } = renderers;
         Self {
             state: Rc::new(RefCell::new(Some(RenderState {
+                last_tick: Instant::now(),
                 viewport,
                 asset_preview,
                 game_view,

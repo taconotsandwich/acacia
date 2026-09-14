@@ -118,6 +118,7 @@ impl RenderCoordinator {
             active_viewport_preview,
             active_asset_preview,
             timeline_scrub,
+            ..
         } = &mut *state;
         let world = drive_world_viewport_surface(
             world_input,

@@ -6,6 +6,7 @@ use acacia_node::NodeFile;
 pub(crate) struct Backend {
     pub(crate) world: Option<NodeFile>,
     pub(crate) fail_step: bool,
+    pub(crate) steps: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     pub(crate) fail_enter: bool,
 }
 
@@ -32,6 +33,8 @@ impl acacia_editor::play::PlayModeBackend for Backend {
             self.world = None;
             return Err(PlayError::backend("step callback failed"));
         }
+        self.steps
+            .fetch_add(frames as usize, std::sync::atomic::Ordering::SeqCst);
         Ok(acacia_editor::play::PlayStepResult {
             frame: u64::from(frames),
             logs: Vec::new(),
