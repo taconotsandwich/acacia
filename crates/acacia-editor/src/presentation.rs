@@ -3,15 +3,16 @@ pub mod animation;
 pub mod asset_inspector;
 pub mod asset_structure;
 pub mod assets;
+pub mod build;
 mod views;
 pub use views::AssetBrowserView;
 pub mod hierarchy;
-pub mod tree_drag;
 pub mod inspector;
 pub mod options;
 pub mod preview;
 pub mod selection;
 pub mod timeline;
+pub mod tree_drag;
 #[cfg(feature = "editor-package-acacia-ui")]
 pub mod ui_document;
 
@@ -29,6 +30,7 @@ pub struct EditorPresentation {
     pub structure_selection: AssetElementSelection,
     pub profiler: ProfilerView,
     pub game_view: GameViewSettings,
+    pub build: build::BuildView,
     #[cfg(feature = "editor-package-acacia-ui")]
     pub ui_preview_mode: preview::UiDocumentPreviewMode,
 }

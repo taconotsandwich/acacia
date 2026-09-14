@@ -49,7 +49,7 @@ export component BuildPanel inherits Rectangle {
                 : "No platform targets enabled";
             tooltip: "Choose the platform to build for";
             selected(value, index) => {
-                BuildContract.set-build-target(index);
+                BuildContract.set-build-target(BuildContract.build-target-ids[index]);
             }
         }
 
@@ -76,7 +76,7 @@ export component BuildPanel inherits Rectangle {
                 active: !BuildContract.build-release-mode;
                 enabled: !EditorBridge.is-building && !EditorBridge.is-playing;
                 clicked => {
-                    BuildContract.build-release-mode = false;
+                    BuildContract.set-build-release(false);
                 }
             }
             ChoiceChip {
@@ -86,7 +86,7 @@ export component BuildPanel inherits Rectangle {
                 active: BuildContract.build-release-mode;
                 enabled: !EditorBridge.is-building && !EditorBridge.is-playing;
                 clicked => {
-                    BuildContract.build-release-mode = true;
+                    BuildContract.set-build-release(true);
                 }
             }
         }

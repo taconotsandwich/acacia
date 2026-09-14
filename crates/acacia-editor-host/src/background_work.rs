@@ -97,6 +97,42 @@ impl BackgroundWorkCoordinator {
             })
     }
 
+    pub fn start_selected_platform_build(
+        &self,
+        session: &mut EditorSession,
+        run: bool,
+    ) -> ScriptBuildStart {
+        let target = session
+            .presentation()
+            .build
+            .target_for_project(Path::new(session.project_path()));
+        let profile = if session.presentation().build.release {
+            "release"
+        } else {
+            "dev"
+        };
+        let mut start = match target {
+            Ok(target) => self.start_platform_build(session, target, profile, run),
+            Err(error) => ScriptBuildStart {
+                result: EditorCommandResult::failed(
+                    error,
+                    "build",
+                    EditorCommandErrorKind::Validation,
+                    vec![EditorRefreshHint::Project],
+                ),
+                job_id: None,
+                worker_started: false,
+            },
+        };
+        session.presentation_mut().build.error = if start.result.is_success() {
+            String::new()
+        } else {
+            start.result.message.clone()
+        };
+        start.result.extend_refresh([EditorRefreshHint::Project]);
+        start
+    }
+
     pub fn start_platform_build(
         &self,
         session: &mut EditorSession,

@@ -59,7 +59,6 @@ mod live_endpoint;
 mod live_game_view_control;
 mod live_timeline_control;
 mod managed_declarations;
-mod model_helpers;
 mod play_actions;
 mod play_session;
 mod profiler_actions;
@@ -109,10 +108,7 @@ use self::game_view_metrics::{
 use self::live_control::{resolve_control_route, ControlRoute};
 #[cfg(test)]
 use self::managed_declarations::{managed_menu_entries, node_create_menu_entries};
-#[cfg(test)]
-use self::project_capabilities::{
-    build_target_for_project, host_target_index, host_target_token, sync_build_targets_for_project,
-};
+
 #[cfg(test)]
 use self::project_paths::{save_world_as_filename_seed, world_open_argument};
 use self::refresh::apply_refresh;
@@ -162,6 +158,6 @@ mod screenshot_harness;
 
 #[cfg(test)]
 use acacia_editor::project_capabilities::{
-    editor_package_capabilities_for_project, enabled_build_targets_for_project,
+    editor_package_capabilities_for_project,
     render_authoring_capabilities_for_project, EditorPackageCapabilities,
 };

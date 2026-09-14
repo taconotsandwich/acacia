@@ -53,7 +53,7 @@ use crate::dock::projection::replace_model_rows;
 #[cfg(test)]
 use crate::InspectorRow;
 use crate::{
-    AnimationContract, AssetPreviewContract, AssetStructureContract, AssetsContract,
+    AnimationContract, AssetPreviewContract, AssetStructureContract, AssetsContract, BuildContract,
     DebuggerContract, EditorBridge, FloatingPanelWindow, GameViewContract, InspectorContract,
     LogContract, MainWindow, ProfilerContract, TasksContract, TimelineContract, ViewportContract,
     WorldHierarchyContract,
@@ -106,6 +106,7 @@ pub struct PanelSurfaces<'a> {
     tasks: TasksContract<'a>,
     viewport: ViewportContract<'a>,
     game_view: GameViewContract<'a>,
+    build: BuildContract<'a>,
     timeline: TimelineContract<'a>,
     animation: AnimationContract<'a>,
 }
@@ -201,6 +202,7 @@ impl BridgeSurface for MainWindow {
             tasks: self.global::<TasksContract>(),
             viewport: self.global::<ViewportContract>(),
             game_view: self.global::<GameViewContract>(),
+            build: self.global::<BuildContract>(),
             timeline: self.global::<TimelineContract>(),
             animation: self.global::<AnimationContract>(),
         }
@@ -222,6 +224,7 @@ impl BridgeSurface for FloatingPanelWindow {
             tasks: self.global::<TasksContract>(),
             viewport: self.global::<ViewportContract>(),
             game_view: self.global::<GameViewContract>(),
+            build: self.global::<BuildContract>(),
             timeline: self.global::<TimelineContract>(),
             animation: self.global::<AnimationContract>(),
         }
@@ -252,6 +255,7 @@ pub fn sync_all(
     set_timeline(&surfaces, snapshot);
     set_animation(&surfaces, snapshot);
     set_project(&surfaces, snapshot);
+    build::set_build(&surfaces, snapshot);
     set_history(&surfaces, snapshot);
     set_viewport_status(&surfaces, snapshot);
     set_viewport_context(&surfaces, snapshot);
@@ -419,7 +423,7 @@ static PANEL_SINKS: &[PanelSinkBinding] = &[
     },
     PanelSinkBinding {
         id: panels::BUILD,
-        setters: &[sink!(set_project)],
+        setters: &[sink!(set_project), sink!(set_build)],
     },
     PanelSinkBinding {
         id: panels::TASKS,
@@ -537,3 +541,7 @@ mod tests;
 
 mod game_view;
 pub use game_view::sync_game_view_profile;
+
+mod build;
+use build::set_build;
+pub use build::sync_build;

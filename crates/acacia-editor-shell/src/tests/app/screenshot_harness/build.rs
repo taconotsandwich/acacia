@@ -40,7 +40,9 @@ fn render_build_panel_screenshot() {
 
     // Seed the dropdown exactly as the shell does at startup, then select the
     // docked Build panel so the capture shows the live ComboField.
-    sync_build_targets_for_project(&bridge, &build, project.path());
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("Build", project.path().display().to_string(), "Loaded");
+    crate::dock::sinks::sync_build(&ui, &EditorSession::from_state(state).snapshot());
 
     assert_eq!(build.get_build_targets().row_count(), 3);
 

@@ -2,18 +2,16 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
 
-use super::project_capabilities::build_target_for_project;
 use super::surface_sync::{set_is_building_surfaces, sync_hints_surfaces};
 use super::ui_resources::UiResources;
 use super::ActionContext;
 use crate::managed_editor::ManagedEditorDeclarations;
-use crate::{BuildContract, MainWindow};
+use crate::MainWindow;
 use acacia_editor::session::{EditorRefreshHint, EditorSession};
 use acacia_editor_host::background_work::BackgroundWorkCoordinator;
 use acacia_editor_host::builds::{BuildFollowUp, ScriptBuildStart};
 use acacia_editor_host::play_presentation::PlayPresentation;
 use acacia_editor_host::render_coordinator::RenderCoordinator;
-use slint::ComponentHandle;
 
 mod builds;
 use builds::BuildSurfaces;
@@ -52,33 +50,9 @@ pub(super) fn start_native_plugin_build(
 }
 
 pub(super) fn start_platform_build(window: &MainWindow, context: &ActionContext, run: bool) {
-    let build = window.global::<BuildContract>();
-    let target = match build_target_for_project(
-        context.project_root().as_path(),
-        build.get_build_target_index(),
-    ) {
-        Ok(target) => target,
-        Err(error) => {
-            build.set_build_window_error(error.into());
-            return;
-        }
-    };
-    let profile = if build.get_build_release_mode() {
-        "release"
-    } else {
-        "dev"
-    };
-    let start = context.background().start_platform_build(
-        &mut context.session().borrow_mut(),
-        target,
-        profile,
-        run,
-    );
-    build.set_build_window_error(if start.result.is_success() {
-        "".into()
-    } else {
-        start.result.message.clone().into()
-    });
+    let start = context
+        .background()
+        .start_selected_platform_build(&mut context.session().borrow_mut(), run);
     sync_build_start(window, context, &start);
 }
 

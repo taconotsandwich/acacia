@@ -6,43 +6,6 @@ fn unique_asset_stem_uses_base_when_folder_is_empty() {
 }
 
 #[test]
-fn platform_build_package_alone_has_no_targets() {
-    let temp = tempfile::tempdir().unwrap();
-    write_package_test_project(temp.path(), &["acacia-platform-build"]);
-
-    let targets = enabled_build_targets_for_project(temp.path()).unwrap();
-    assert!(targets.is_empty());
-    assert!(build_target_for_project(temp.path(), 0).is_err());
-}
-
-#[test]
-fn build_target_out_of_range_is_explicit_error() {
-    let temp = tempfile::tempdir().unwrap();
-    write_package_test_project(temp.path(), &["acacia-platform-macos"]);
-
-    assert!(build_target_for_project(temp.path(), 99).is_err());
-    assert!(build_target_for_project(temp.path(), -1).is_err());
-}
-
-#[test]
-fn host_target_index_selects_host_when_enabled() {
-    let temp = tempfile::tempdir().unwrap();
-    let package = match host_target_token() {
-        "windows" => "acacia-platform-windows",
-        "macos" => "acacia-platform-macos",
-        "linux" => "acacia-platform-linux",
-        other => panic!("unexpected host target token {other}"),
-    };
-    write_package_test_project(temp.path(), &[package]);
-
-    let index = host_target_index(temp.path()).unwrap();
-    assert_eq!(
-        build_target_for_project(temp.path(), index).unwrap().token,
-        host_target_token()
-    );
-}
-
-#[test]
 fn render_authoring_capabilities_follow_render_packages() {
     let temp = tempfile::tempdir().unwrap();
     write_package_test_project(temp.path(), &["acacia-rendering2d"]);
