@@ -56,6 +56,7 @@ public sealed partial class ImportFacadePass
                     name = model.Type.Name,
                     displayName = model.Type.Name,
                     category = "scripting",
+                    dimension = Acacia.Tooling.ScriptDimensionContract.DescriptorDimension(model.Dimension),
                     classification = new
                     {
                         authoring = true,

@@ -347,6 +347,8 @@ namespace Acacia.SourceGenerator
                 sb.Append(',');
                 AppendJsonProperty(sb, "displayName", GetSimpleName(behaviour.FullyQualifiedName));
                 sb.Append(",\"category\":\"scripting\"");
+                sb.Append(',');
+                AppendJsonProperty(sb, "dimension", Acacia.Tooling.ScriptDimensionContract.DescriptorDimension(behaviour.Dimension));
                 sb.Append(",\"classification\":{\"authoring\":true,\"runtimeOnly\":false,\"hidden\":false,\"serializable\":true,\"scriptVisible\":true}");
                 sb.Append(",\"required\":");
                 AppendRequiredDescriptorRefsJson(sb, behaviour.RequiredComponentNames);

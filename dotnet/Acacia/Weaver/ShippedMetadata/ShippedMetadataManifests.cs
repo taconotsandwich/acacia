@@ -46,6 +46,7 @@ public static partial class ShippedMetadataCompiler
     {
         Dictionary<string, CanonicalTypeMetadata> expected = assembly.Canonical.ScriptTypes
             .ToDictionary(type => type.FullName, StringComparer.Ordinal);
+        var descriptorDimensions = new Dictionary<string, string>(StringComparer.Ordinal);
         using (JsonDocument behavior = ParseManifest(
                    assembly.BehaviorManifestJson,
                    assembly.AssemblyIdentity,
@@ -101,6 +102,8 @@ public static partial class ShippedMetadataCompiler
                 }
                 if (!actual.TryAdd(fullName, typeId))
                     throw new WeaverException($"behavior manifest repeats '{fullName}'.");
+                descriptorDimensions.Add(fullName,
+                    Acacia.Tooling.ScriptDimensionContract.DescriptorDimension(dimensionElement.GetString()!));
             }
             if (actual.Count != expected.Count || expected.Any(pair =>
                     !actual.TryGetValue(pair.Key, out ulong typeId) ||
@@ -147,7 +150,7 @@ public static partial class ShippedMetadataCompiler
                 component,
                 [
                     "id", "key", "name", "displayName", "category", "classification",
-                    "required", "fields",
+                    "dimension", "required", "fields",
                 ],
                 "descriptor component");
             string key = RequireManifestKey(
@@ -194,6 +197,13 @@ public static partial class ShippedMetadataCompiler
                     $"descriptor script owner '{ownerName}' has noncanonical identity metadata.");
             }
             ValidateDescriptorClassification(component, ownerName);
+            JsonElement dimension = component.GetProperty("dimension");
+            if (dimension.ValueKind != JsonValueKind.String ||
+                dimension.GetString() != descriptorDimensions[ownerName])
+            {
+                throw new WeaverException(
+                    $"descriptor script owner '{ownerName}' has a dimension inconsistent with its behavior manifest.");
+            }
             ValidateDescriptorRequirements(component, ownerName);
             if (!component.TryGetProperty("fields", out JsonElement fields) ||
                 fields.ValueKind != JsonValueKind.Array)

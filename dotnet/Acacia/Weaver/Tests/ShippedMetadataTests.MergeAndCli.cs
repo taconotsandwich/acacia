@@ -13,6 +13,17 @@ public sealed partial class ShippedMetadataTests
     public void Merge_rejects_malformed_descriptor_classification_refs_and_field_types()
     {
         AssertDescriptorRejected(
+            "DescriptorMissingDimension.Script",
+            component => component.Remove("dimension"),
+            "missing or unknown properties");
+        foreach (string dimension in new[] { "general", "requires2D", "requires3D" })
+        {
+            AssertDescriptorRejected(
+                "DescriptorDimension.Script",
+                component => component["dimension"] = dimension,
+                "dimension inconsistent");
+        }
+        AssertDescriptorRejected(
             "DescriptorClassification.Script",
             component => component["classification"]!["authoring"] = "yes",
             "invalid classification");

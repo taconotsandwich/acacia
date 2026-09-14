@@ -160,6 +160,9 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 libloading = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
+acacia-api-manifest = { path = "../acacia-api-manifest" }
+serde_json.workspace = true
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }

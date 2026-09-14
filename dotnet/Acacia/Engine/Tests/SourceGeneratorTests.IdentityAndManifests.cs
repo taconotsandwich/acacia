@@ -330,5 +330,17 @@ public partial class SourceGeneratorTests
         Assert.Contains("\"\"fullName\"\":\"\"MyGame.Enemy\"\"", source);
         Assert.Contains("\"\"name\"\":\"\"Enemy\"\"", source);
         Assert.DoesNotContain("BaseBrain", source);
+        string descriptorSource = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "GeneratedDescriptorManifest.g.cs").SourceText.ToString();
+        using JsonDocument descriptorDocument = JsonDocument.Parse(
+            ExtractGeneratedConstString(descriptorSource, "DescriptorManifestJsonLiteral"));
+        Dictionary<string, string?> dimensions = descriptorDocument.RootElement
+            .GetProperty("components").EnumerateArray()
+            .ToDictionary(item => item.GetProperty("name").GetString()!,
+                item => item.GetProperty("dimension").GetString());
+        Assert.Equal("any", dimensions["Player"]);
+        Assert.Equal("requires2D", dimensions["Mover2D"]);
+        Assert.Equal("requires3D", dimensions["Mover3D"]);
     }
 }
