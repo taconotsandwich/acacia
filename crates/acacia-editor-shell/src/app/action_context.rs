@@ -8,10 +8,10 @@ use acacia_editor_host::project_window::ProjectWindowCoordinator;
 use crate::managed_editor::ManagedEditorDeclarations;
 use acacia_editor::dock::controller::DockState;
 
-use super::play_actions::presentation::PlayPresentation;
 use super::ui_resources::UiResources;
 use super::RenderCoordinator;
 use acacia_editor_host::background_work::BackgroundWorkCoordinator;
+use acacia_editor_host::play_presentation::PlayPresentation;
 use acacia_editor_host::viewport_input::ViewportInput;
 
 #[derive(Clone)]

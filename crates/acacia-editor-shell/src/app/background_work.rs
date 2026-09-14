@@ -2,7 +2,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
 
-use super::play_actions::presentation::PlayPresentation;
 use super::project_capabilities::build_target_for_project;
 use super::surface_sync::{set_is_building_surfaces, sync_hints_surfaces};
 use super::ui_resources::UiResources;
@@ -12,6 +11,7 @@ use crate::{BuildContract, MainWindow};
 use acacia_editor::session::{EditorRefreshHint, EditorSession};
 use acacia_editor_host::background_work::BackgroundWorkCoordinator;
 use acacia_editor_host::builds::{BuildFollowUp, ScriptBuildStart};
+use acacia_editor_host::play_presentation::PlayPresentation;
 use acacia_editor_host::render_coordinator::RenderCoordinator;
 use slint::ComponentHandle;
 

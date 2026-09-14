@@ -17,7 +17,6 @@ use super::game_view_metrics::{
 use acacia_editor::session::PlayFrame;
 
 use super::play_runtime::step_play_world;
-use super::play_session::{play_should_step_state, viewport_should_consume_play_snapshot};
 use super::surface_sync::{sync_game_view_camera_status_surfaces, sync_profiler_surfaces};
 use super::viewport_surfaces::{
     asset_preview_size_from_surfaces, game_view_size_from_surfaces,
@@ -25,6 +24,9 @@ use super::viewport_surfaces::{
     viewport_size_from_surfaces,
 };
 use super::EDITOR_VIEWPORT_FRAME_INTERVAL_MS;
+use acacia_editor::presentation::play::{
+    play_should_step_state, viewport_should_consume_play_snapshot,
+};
 use acacia_editor_host::render_coordinator::surfaces::{
     AssetPreviewSurfaceDrive, GameViewSurfaceDrive, VisibleSurfaceDrive, VisibleSurfaceTick,
     WorldViewportSurfaceDrive,

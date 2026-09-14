@@ -30,7 +30,6 @@ use super::live_endpoint::LiveEndpoint;
 use super::managed_declarations::{
     managed_menu_entries, managed_window_panels, node_create_menu_entries,
 };
-use super::play_actions::presentation::PlayPresentation;
 use super::play_session::sync_play_session_state;
 use super::project_capabilities::{
     initial_panel_availability, sync_package_capabilities_for_project,
@@ -49,6 +48,7 @@ use super::viewport_startup::create_startup_renderers;
 use super::wheel_scroll::install_wheel_scroll_hook;
 use super::window_lifecycle::request_startup_maximize;
 use acacia_editor_host::background_work::BackgroundWorkCoordinator;
+use acacia_editor_host::play_presentation::PlayPresentation;
 use acacia_editor_host::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
 use acacia_editor_host::viewport_input::ViewportInput;
 

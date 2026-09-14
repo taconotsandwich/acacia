@@ -27,6 +27,8 @@ pub mod managed_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod model_thumbnails;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod play_presentation;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_runtime;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod project_init;
@@ -78,3 +80,7 @@ pub mod viewport_world;
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
 #[path = "tests/ui_documents.rs"]
 pub(crate) mod test_ui_documents;
+
+#[cfg(all(test, feature = "editor-package-acacia-editor"))]
+#[path = "tests/play_backend.rs"]
+pub(crate) mod test_play_backend;

@@ -111,10 +111,6 @@ use self::live_control::{resolve_control_route, ControlRoute};
 #[cfg(test)]
 use self::managed_declarations::{managed_menu_entries, node_create_menu_entries};
 #[cfg(test)]
-use self::play_session::play_can_step_one_state;
-#[cfg(test)]
-use self::play_session::{play_should_step_state, viewport_should_consume_play_snapshot};
-#[cfg(test)]
 use self::project_capabilities::{
     build_target_for_project, host_target_index, host_target_token, sync_build_targets_for_project,
 };

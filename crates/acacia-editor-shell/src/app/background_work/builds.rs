@@ -7,12 +7,12 @@ use acacia_editor_host::builds::BuildUpdate;
 use super::super::console::push_console_error;
 use super::super::floating_windows::FloatingWindows;
 use super::super::managed_declarations::sync_editor_declarations;
-use super::super::play_actions::presentation::PlayPresentation;
 use super::super::play_session::sync_play_session_state;
 use super::super::surface_sync::{set_is_building_surfaces, sync_hints_surfaces};
 use super::super::toast::{ToastKind, ToastQueue};
 use crate::managed_editor::ManagedEditorDeclarations;
 use crate::MainWindow;
+use acacia_editor_host::play_presentation::PlayPresentation;
 use acacia_editor_host::thumbnails::ThumbnailCache;
 
 pub(super) struct BuildSurfaces<'a> {
@@ -43,10 +43,12 @@ pub(super) fn present(update: BuildUpdate, is_building: bool, tick: BuildSurface
         tick.toasts.push(tick.window, ToastKind::Warn, warning);
     }
     if update.enter_play {
-        if let Err(error) = tick
-            .play_presentation
-            .enter(tick.window, tick.floating_windows)
-        {
+        if let Err(error) = super::super::play_actions::presentation::present(
+            tick.window,
+            tick.floating_windows,
+            tick.play_presentation,
+            |play, surface| play.enter(surface),
+        ) {
             push_console_error(
                 tick.window,
                 tick.session,

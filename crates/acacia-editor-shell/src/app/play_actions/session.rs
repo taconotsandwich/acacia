@@ -99,10 +99,11 @@ fn start_pending_builds_then_play(
 /// over missing compiled scripts is reported instead of rebuilt: the script
 /// build is the C# package's own action and is never started behind the user.
 fn apply_play_enter(window: &MainWindow, context: &ActionContext) {
-    let result = context.play_presentation().apply(
+    let result = super::presentation::present(
         window,
         context.ui().floating_windows(),
-        PlayAction::Enter,
+        context.play_presentation(),
+        |play, surface| play.apply(surface, PlayAction::Enter),
     );
     match result {
         Ok(_) => {}
@@ -250,10 +251,11 @@ pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &Ac
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            if let Err(err) = context.play_presentation().apply(
+            if let Err(err) = super::presentation::present(
                 &window,
                 context.ui().floating_windows(),
-                PlayAction::Stop,
+                context.play_presentation(),
+                |play, surface| play.apply(surface, PlayAction::Stop),
             ) {
                 push_console_error(
                     &window,

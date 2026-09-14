@@ -16,10 +16,12 @@ pub(super) fn wire_play_control_actions(surface: ActionSurface<'_>, context: &Ac
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            if let Err(error) = context
-                .play_presentation()
-                .toggle_pause(&window, context.ui().floating_windows())
-            {
+            if let Err(error) = super::presentation::present(
+                &window,
+                context.ui().floating_windows(),
+                context.play_presentation(),
+                |play, _| play.toggle_pause(),
+            ) {
                 push_console_error(
                     &window,
                     context.session(),
@@ -41,10 +43,11 @@ pub(super) fn wire_play_control_actions(surface: ActionSurface<'_>, context: &Ac
             if !context.play_presentation().can_step_once() {
                 return;
             }
-            if let Err(error) = context.play_presentation().apply(
+            if let Err(error) = super::presentation::present(
                 &window,
                 context.ui().floating_windows(),
-                PlayAction::Step,
+                context.play_presentation(),
+                |play, surface| play.apply(surface, PlayAction::Step),
             ) {
                 push_console_error(
                     &window,

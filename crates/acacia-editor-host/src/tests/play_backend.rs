@@ -1,0 +1,70 @@
+use acacia_editor::play::PlayError;
+use acacia_editor::session::EditorSession;
+use acacia_node::NodeFile;
+
+#[derive(Debug, Default)]
+pub(crate) struct Backend {
+    pub(crate) world: Option<NodeFile>,
+    pub(crate) fail_step: bool,
+    pub(crate) fail_enter: bool,
+}
+
+impl acacia_editor::play::PlayModeBackend for Backend {
+    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+        Ok(())
+    }
+    fn enter(
+        &mut self,
+        world: &NodeFile,
+        _root: &std::path::Path,
+    ) -> Result<acacia_editor::play::PlayStepResult, PlayError> {
+        self.world = Some(world.clone());
+        if self.fail_enter {
+            return Err(PlayError::backend("entry callback failed"));
+        }
+        Ok(acacia_editor::play::PlayStepResult {
+            frame: 0,
+            logs: Vec::new(),
+        })
+    }
+    fn step(&mut self, frames: u32) -> Result<acacia_editor::play::PlayStepResult, PlayError> {
+        if self.fail_step {
+            self.world = None;
+            return Err(PlayError::backend("step callback failed"));
+        }
+        Ok(acacia_editor::play::PlayStepResult {
+            frame: u64::from(frames),
+            logs: Vec::new(),
+        })
+    }
+    fn exit(&mut self) -> Result<(), PlayError> {
+        self.world = None;
+        Ok(())
+    }
+    fn snapshot(&self) -> Result<NodeFile, PlayError> {
+        self.world.clone().ok_or(PlayError::NotActive)
+    }
+    fn is_active(&self) -> bool {
+        self.world.is_some()
+    }
+    fn scripts_loaded(&self) -> bool {
+        true
+    }
+    fn reload_scripts(
+        &mut self,
+        _root: &std::path::Path,
+    ) -> Result<acacia_editor::play::ScriptReloadResult, PlayError> {
+        Ok(acacia_editor::play::ScriptReloadResult {
+            mode: acacia_editor::play::ScriptReloadMode::Patch,
+            message: "Reloaded scripts".into(),
+        })
+    }
+}
+
+pub(crate) fn session(backend: Backend) -> EditorSession {
+    let mut state = acacia_editor::state::EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    let mut session = EditorSession::from_state(state);
+    session.install_play_backend(backend).unwrap();
+    session
+}

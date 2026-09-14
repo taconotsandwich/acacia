@@ -21,8 +21,8 @@ use super::live_game_view_control::{
     live_game_view_send_text,
 };
 use super::live_timeline_control::live_timeline_scrub;
-use super::play_actions::presentation::PlayPresentation;
 use super::play_session::sync_play_session_state;
+use acacia_editor_host::play_presentation::PlayPresentation;
 
 pub(super) struct LiveDispatcher {
     host: EditorHost,
@@ -97,27 +97,37 @@ fn dispatch_visible_play_route(
     route: ApplicationRoute,
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
-    let result = match route {
-        ApplicationRoute::EditorApplicationEnterPlayMode => presentation
-            .enter(window, floating_windows)
-            .map_err(|error| error.to_string()),
-        ApplicationRoute::EditorApplicationPausePlayMode => {
-            presentation.pause(window, floating_windows)
-        }
-        ApplicationRoute::EditorApplicationStepFrame => {
-            let frames = request
-                .arguments
-                .get("frames")
-                .and_then(EditorHostValue::as_u64)
-                .unwrap_or(1)
-                .max(1) as u32;
-            presentation.step(window, floating_windows, frames)
-        }
-        ApplicationRoute::EditorApplicationExitPlayMode => {
-            presentation.exit(window, floating_windows)
-        }
-        _ => return None,
-    };
+    if !matches!(
+        route,
+        ApplicationRoute::EditorApplicationEnterPlayMode
+            | ApplicationRoute::EditorApplicationPausePlayMode
+            | ApplicationRoute::EditorApplicationStepFrame
+            | ApplicationRoute::EditorApplicationExitPlayMode
+    ) {
+        return None;
+    }
+    let result = super::play_actions::presentation::present(
+        window,
+        floating_windows,
+        presentation,
+        |play, surface| match route {
+            ApplicationRoute::EditorApplicationEnterPlayMode => {
+                play.enter(surface).map_err(|error| error.to_string())
+            }
+            ApplicationRoute::EditorApplicationPausePlayMode => play.pause(),
+            ApplicationRoute::EditorApplicationStepFrame => {
+                let frames = request
+                    .arguments
+                    .get("frames")
+                    .and_then(EditorHostValue::as_u64)
+                    .unwrap_or(1)
+                    .max(1) as u32;
+                play.step(surface, frames)
+            }
+            ApplicationRoute::EditorApplicationExitPlayMode => play.exit(),
+            _ => unreachable!("play route was checked before presentation"),
+        },
+    );
     Some(match result {
         Ok(command) => acacia_editor::host::command_response(command, None),
         Err(message) => EditorHostResponse::error(EditorHostErrorKind::State, message),

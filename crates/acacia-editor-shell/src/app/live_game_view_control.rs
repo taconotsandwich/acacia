@@ -5,9 +5,9 @@ use crate::MainWindow;
 
 use super::action_context::ActionContext;
 use super::floating_windows::FloatingWindows;
-use super::play_actions::presentation::PlayPresentation;
-use super::play_session::play_session_state_label;
+use acacia_editor::presentation::play::play_session_state_label;
 use acacia_editor_host::live_response::{live_error_response, live_success_response};
+use acacia_editor_host::play_presentation::PlayPresentation;
 
 /// Drive the visible Game View play path over the wire. `enter`/`stop` reuse the
 /// same `enter_play`/`exit_play` the Play/Stop button uses; `pause`, `resume`,
@@ -20,7 +20,12 @@ pub(super) fn live_game_view_play(
     floating_windows: &FloatingWindows,
     action: PlayAction,
 ) -> EditorHostResponse {
-    match presentation.apply(window, floating_windows, action) {
+    match super::play_actions::presentation::present(
+        window,
+        floating_windows,
+        presentation,
+        |play, surface| play.apply(surface, action),
+    ) {
         Ok(status) => {
             let state = status.state;
             live_success_response(serde_json::json!({
