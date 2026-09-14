@@ -2,7 +2,7 @@ use acacia_editor::state::EditorPanelSnapshot;
 use slint::SharedString;
 
 use super::{vec_model, PanelSurfaces};
-use acacia_editor::presentation::assets::asset_state_label;
+use acacia_editor::presentation::assets::selected_asset_fields;
 
 pub(super) fn set_project(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let bridge = surfaces.bridge();
@@ -64,35 +64,6 @@ pub(super) fn set_asset_selection(surfaces: &PanelSurfaces, snapshot: &EditorPan
     bridge.set_selected_asset_path(SharedString::from(fields.path.as_str()));
     bridge.set_selected_asset_state(SharedString::from(fields.state.as_str()));
     bridge.set_selected_asset_labels(SharedString::from(fields.labels.as_str()));
-}
-
-/// The selected-asset strings surfaced in the inspector header (Labels / State /
-/// path) and the asset preview. The snapshot
-/// has no precomputed `selected_asset_*`, so each is derived here by matching
-/// the selected id against the asset list; everything is empty when nothing
-/// matches. `labels` joins the asset's normalized labels with ", ".
-#[derive(Default)]
-pub(super) struct SelectedAssetFields {
-    pub(super) name: String,
-    pub(super) kind: String,
-    pub(super) path: String,
-    pub(super) state: String,
-    pub(super) labels: String,
-}
-
-pub(super) fn selected_asset_fields(snapshot: &EditorPanelSnapshot) -> SelectedAssetFields {
-    snapshot
-        .assets
-        .iter()
-        .find(|asset| asset.id == snapshot.selected_asset_id)
-        .map(|asset| SelectedAssetFields {
-            name: asset.name.clone(),
-            kind: asset.kind.clone(),
-            path: asset.path.clone(),
-            state: asset_state_label(&asset.lifecycle_state).to_string(),
-            labels: asset.labels.join(", "),
-        })
-        .unwrap_or_default()
 }
 
 /// Project name decorated with a dirty marker so the chrome reflects unsaved

@@ -1,6 +1,6 @@
-use acacia_editor::state::EditorPanelSnapshot;
+use crate::state::EditorPanelSnapshot;
 
-use crate::InspectorRow;
+use crate::presentation::inspector::InspectorRow;
 
 #[path = "ui_document/style_specs.rs"]
 mod style_specs;
@@ -16,13 +16,13 @@ mod style_facts;
 #[path = "ui_document/style_rows.rs"]
 mod style_rows;
 
-pub(super) use outline::{
+pub use outline::{
     ui_document_error_row, ui_document_prepare_authoring_row, ui_document_target_asset,
 };
 #[allow(unused_imports)]
-pub(super) use style_rows::css_swatch_color;
+pub use style_rows::css_swatch_color;
 
-use acacia_editor::authoring_source::read_ui_document_source;
+use crate::authoring_source::read_ui_document_source;
 use authoring::ui_document_authoring_rows;
 use linked_stylesheet::ui_document_stylesheet_rows;
 use outline::ui_document_element_detail_rows;
@@ -33,20 +33,20 @@ use style_facts::ui_document_style_fact_rows;
 use style_rows::{ui_document_style_property_rows, ui_document_style_sources};
 
 #[derive(Debug)]
-pub(super) struct UiDocumentRows {
-    pub(super) selected_asset_id: String,
-    pub(super) selected_asset_name: String,
-    pub(super) selected_asset_path: String,
-    pub(super) selected_element_id: String,
-    pub(super) selected_element_label: String,
-    pub(super) focused_element: bool,
-    pub(super) rows: Vec<InspectorRow>,
+pub struct UiDocumentRows {
+    pub selected_asset_id: String,
+    pub selected_asset_name: String,
+    pub selected_asset_path: String,
+    pub selected_element_id: String,
+    pub selected_element_label: String,
+    pub focused_element: bool,
+    pub rows: Vec<InspectorRow>,
 }
 
 #[derive(Debug)]
-pub(super) struct UiElementInspectorTarget {
-    pub(super) name: String,
-    pub(super) source: String,
+pub struct UiElementInspectorTarget {
+    pub name: String,
+    pub source: String,
 }
 
 impl From<&UiDocumentRows> for UiElementInspectorTarget {
@@ -64,13 +64,13 @@ impl From<&UiDocumentRows> for UiElementInspectorTarget {
 }
 
 #[derive(Debug)]
-struct UiDocumentStyleSource {
-    kind: acacia_editor::ui_document::UiStyleSourceKind,
+pub(super) struct UiDocumentStyleSource {
+    kind: crate::ui_document::UiStyleSourceKind,
     key: String,
     css: String,
 }
 
-pub(super) fn ui_document_inspector_rows(
+pub fn ui_document_inspector_rows(
     snapshot: &EditorPanelSnapshot,
     requested_asset_id: &str,
     requested_element_id: &str,
@@ -85,8 +85,8 @@ pub(super) fn ui_document_inspector_rows(
     if !collapsed {
         match read_ui_document_source(&snapshot.project_path, asset) {
             Ok((source_file, markup)) => {
-                let source = acacia_editor::ui_document::ui_source(&markup);
-                let outline = acacia_editor::ui_document::outline_rows(&source);
+                let source = crate::ui_document::ui_source(&markup);
+                let outline = crate::ui_document::outline_rows(&source);
                 // An element without an authoring identity cannot be edited,
                 // so the panel offers to stamp the missing ids before it shows
                 // what can be selected.
@@ -160,5 +160,5 @@ pub(super) fn ui_document_inspector_rows(
 }
 
 #[cfg(test)]
-#[path = "../../tests/dock/sinks/ui_document/mod.rs"]
+#[path = "../tests/presentation/ui_document/mod.rs"]
 mod tests;

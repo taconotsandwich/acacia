@@ -2,7 +2,7 @@
 //! own CSS, presented.
 
 use super::super::ui_document_inspector_rows;
-use acacia_editor::state::AssetEntry;
+use crate::state::AssetEntry;
 
 /// A document whose embedded sheet uses every construct a plain declaration
 /// list cannot express: a surface condition, a container condition, a custom
@@ -27,7 +27,7 @@ fn style_fact_pairs(markup: &str) -> Vec<(String, String)> {
     std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
     std::fs::write(&document_path, markup).unwrap();
 
-    let mut state = acacia_editor::state::EditorState::default();
+    let mut state = crate::state::EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",

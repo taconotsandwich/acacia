@@ -2,9 +2,8 @@
 
 use std::collections::HashSet;
 
-use acacia_editor::state::AssetEntry;
-use acacia_editor::ui_style_properties::{ui_style_authoring_field, UiEditorControl};
-use slint::Model;
+use crate::state::AssetEntry;
+use crate::ui_style_properties::{ui_style_authoring_field, UiEditorControl};
 
 use super::super::style_specs::UI_STYLE_GROUPS;
 use super::super::ui_document_inspector_rows;
@@ -44,7 +43,7 @@ fn every_style_row_carries_its_registry_control() {
     )
     .unwrap();
 
-    let mut state = acacia_editor::state::EditorState::default();
+    let mut state = crate::state::EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",

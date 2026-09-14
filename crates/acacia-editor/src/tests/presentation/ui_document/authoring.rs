@@ -2,7 +2,7 @@
 //! document and the manifest's own vocabulary, presented.
 
 use super::super::ui_document_inspector_rows;
-use acacia_editor::state::AssetEntry;
+use crate::state::AssetEntry;
 
 /// A component taking one defaulted and one required parameter, holding
 /// content in a default slot and a named one, used once with only the named
@@ -22,13 +22,16 @@ const COMPONENT_DOCUMENT: &str = concat!(
 );
 
 /// The inspector rows for `markup` with `element_id` selected.
-fn authoring_rows(markup: &str, element_id: &str) -> Vec<crate::InspectorRow> {
+fn authoring_rows(
+    markup: &str,
+    element_id: &str,
+) -> Vec<crate::presentation::inspector::InspectorRow> {
     let temp = tempfile::tempdir().unwrap();
     let document_path = temp.path().join("assets/ui/hud.html");
     std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
     std::fs::write(&document_path, markup).unwrap();
 
-    let mut state = acacia_editor::state::EditorState::default();
+    let mut state = crate::state::EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",
@@ -45,7 +48,7 @@ fn authoring_rows(markup: &str, element_id: &str) -> Vec<crate::InspectorRow> {
 }
 
 /// The name and value of every row the authoring group owns.
-fn authoring_pairs(rows: &[crate::InspectorRow]) -> Vec<(String, String)> {
+fn authoring_pairs(rows: &[crate::presentation::inspector::InspectorRow]) -> Vec<(String, String)> {
     rows.iter()
         .filter(|row| row.group.as_str() == "UI Authoring")
         .map(|row| (row.name.to_string(), row.value.to_string()))
@@ -88,7 +91,7 @@ fn a_parameter_row_edits_the_use_sites_own_attribute() {
     assert_eq!(count.raw_value.as_str(), "ui-asset");
     assert!(count.editable);
 
-    let edited = acacia_editor::ui_document::edit_ui_element_field(
+    let edited = crate::ui_document::edit_ui_element_field(
         COMPONENT_DOCUMENT,
         count.component.as_str(),
         count.field_key.as_str(),
@@ -134,10 +137,10 @@ fn a_use_site_reads_every_slot_and_what_supplies_it() {
 #[test]
 fn the_elements_this_build_declares_are_reported_from_the_manifest() {
     let pairs = authoring_pairs(&authoring_rows(COMPONENT_DOCUMENT, "row-use"));
-    let manifest = acacia_editor::ui_document::authoring_manifest().expect("this build imports UI");
-    let declared = acacia_editor::ui_document::ui_package_element_controls(
+    let manifest = crate::ui_document::authoring_manifest().expect("this build imports UI");
+    let declared = crate::ui_document::ui_package_element_controls(
         manifest,
-        &acacia_editor::ui_document::UiElementTemplateRegistry::with_builtins(),
+        &crate::ui_document::UiElementTemplateRegistry::with_builtins(),
     );
     let templated = declared.iter().filter(|element| element.templated).count();
 
@@ -206,7 +209,7 @@ fn an_element_offers_every_binding_the_compiler_says_it_can_carry() {
         .map(|(name, _)| name)
         .collect::<Vec<_>>();
 
-    let description = acacia_editor::ui_document::describe(COMPONENT_DOCUMENT)
+    let description = crate::ui_document::describe(COMPONENT_DOCUMENT)
         .expect("the document compiles against this build");
     let element = description
         .element_by_identity("foot")
@@ -271,7 +274,7 @@ fn a_binding_row_edits_the_elements_own_binding_attribute() {
     assert_eq!(visible.raw_value.as_str(), "ui-asset");
     assert!(visible.editable);
 
-    let edited = acacia_editor::ui_document::edit_ui_element_field(
+    let edited = crate::ui_document::edit_ui_element_field(
         COMPONENT_DOCUMENT,
         visible.component.as_str(),
         visible.field_key.as_str(),

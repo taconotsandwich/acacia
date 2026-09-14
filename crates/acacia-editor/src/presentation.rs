@@ -1,7 +1,12 @@
 pub mod activity;
+pub mod asset_inspector;
+pub mod asset_structure;
 pub mod assets;
 pub mod hierarchy;
+pub mod inspector;
 pub mod options;
+#[cfg(feature = "editor-package-acacia-ui")]
+pub mod ui_document;
 
 use std::collections::HashSet;
 

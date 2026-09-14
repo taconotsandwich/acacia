@@ -346,3 +346,50 @@ fn folder_row_labels_root_as_assets_and_marks_selection() {
     assert!(row.selected);
     assert!(!folder_row(&child, "textures").selected);
 }
+
+#[test]
+fn selected_asset_fields_derives_strip_strings_including_joined_labels() {
+    let mut state = crate::state::EditorState::default();
+    state.set_assets(vec![
+        AssetEntry::new("asset-1", "Hero", "acacia.image.texture", "art/hero.png")
+            .with_labels(vec!["enemy".to_string(), "boss".to_string()]),
+        AssetEntry::new("asset-2", "Brick", "acacia.image.texture", "art/brick.png"),
+    ]);
+    state.select_asset("asset-1");
+    let snapshot = state.snapshot();
+
+    let fields = selected_asset_fields(&snapshot);
+    assert_eq!(fields.name, "Hero");
+    assert_eq!(fields.kind, "acacia.image.texture");
+    assert_eq!(fields.path, "art/hero.png");
+    // `with_labels` normalizes (sorts/dedupes); the strip joins with ", ".
+    assert_eq!(fields.labels, "boss, enemy");
+}
+
+#[test]
+fn selected_asset_fields_are_empty_for_no_labels_and_no_selection() {
+    let mut state = crate::state::EditorState::default();
+    state.set_assets(vec![AssetEntry::new(
+        "asset-1",
+        "Brick",
+        "acacia.image.texture",
+        "art/brick.png",
+    )]);
+
+    // A selected asset with no labels yields an empty labels string.
+    state.select_asset("asset-1");
+    let snapshot = state.snapshot();
+    let fields = selected_asset_fields(&snapshot);
+    assert_eq!(fields.name, "Brick");
+    assert_eq!(fields.labels, "");
+
+    // No selection yields all-empty fields.
+    state.clear_selection();
+    let snapshot = state.snapshot();
+    let fields = selected_asset_fields(&snapshot);
+    assert_eq!(fields.name, "");
+    assert_eq!(fields.kind, "");
+    assert_eq!(fields.path, "");
+    assert_eq!(fields.state, "");
+    assert_eq!(fields.labels, "");
+}

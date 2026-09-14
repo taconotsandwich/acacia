@@ -14,8 +14,6 @@
 
 #[path = "sinks/activity.rs"]
 mod activity;
-#[path = "sinks/asset_inspector.rs"]
-mod asset_inspector;
 #[path = "sinks/asset_structure.rs"]
 mod asset_structure;
 
@@ -37,26 +35,17 @@ mod status;
 mod target;
 #[path = "sinks/timeline.rs"]
 mod timeline;
-#[cfg(feature = "editor-package-acacia-ui")]
-#[path = "sinks/ui_document.rs"]
-mod ui_document;
 
-#[cfg(test)]
-use std::collections::HashMap;
-#[cfg(test)]
-use std::collections::HashSet;
 #[cfg(test)]
 use std::rc::Rc;
 
 use acacia_editor::panels::{self, PanelRegistrationError};
 use acacia_editor::session::EditorRefreshHint;
+#[cfg(test)]
+use acacia_editor::state::AssetEntry;
 use acacia_editor::state::EditorPanelSnapshot;
 #[cfg(test)]
-use acacia_editor::state::{AssetEntry, InspectorSection, Node};
-#[cfg(test)]
 use acacia_profiler::{FrameDetail, FrameSummary};
-#[cfg(test)]
-use slint::Color;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 #[cfg(test)]
@@ -71,28 +60,13 @@ use crate::{
     WorldHierarchyContract,
 };
 
-#[cfg(all(test, feature = "editor-package-acacia-ui"))]
-use acacia_editor::authoring_source::read_ui_document_outline;
-#[cfg(test)]
-use acacia_editor::authoring_source::{read_css_asset_source, read_node_asset_nodes};
 use activity::{set_debugger, set_log, set_tasks};
-#[cfg(test)]
-use asset_inspector::{css_asset_inspector_rows, node_asset_inspector_rows};
 use asset_structure::set_asset_structure;
-#[cfg(test)]
-use asset_structure::{
-    flatten_css_structure, flatten_ui_structure, selected_asset, selected_node_asset_row,
-};
 #[cfg(test)]
 use assets::asset_row;
 use assets::{set_asset_browser_folder, set_asset_child_folders, set_assets, set_folders};
 use hierarchy::set_world_hierarchy;
-#[cfg(any(test, feature = "editor-package-acacia-ui"))]
-use inspector::parse_swatch_color;
-use inspector::InspectorOptions;
-use inspector::{blank_inspector_row, inspector_row, section_header_row, set_inspector};
-#[cfg(test)]
-use inspector::{inspector_section_rows, inspector_section_rows_for_mode};
+use inspector::set_inspector;
 #[cfg(test)]
 use preview::asset_has_preview;
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
@@ -105,8 +79,6 @@ pub use profiler::sync_profiler;
 use profiler::{
     frame_summary_rows, gpu_pass_rows, phase_rows, profiler_status, span_rows, system_rows,
 };
-#[cfg(test)]
-use status::selected_asset_fields;
 use status::{
     set_asset_selection, set_data_asset_types, set_history, set_project, set_selection,
     set_viewport_status,
@@ -114,11 +86,6 @@ use status::{
 #[cfg(test)]
 use timeline::{animation_rows, animation_selected_key, animation_selected_key_index};
 use timeline::{set_animation, set_timeline};
-#[cfg(all(test, feature = "editor-package-acacia-ui"))]
-use ui_document::{
-    css_swatch_color, ui_document_error_row, ui_document_inspector_rows,
-    ui_document_prepare_authoring_row, ui_document_target_asset,
-};
 
 /// Every Slint global one window's sinks publish into, resolved together.
 ///

@@ -4,7 +4,7 @@
 //!
 //! The shell owns the order and the wording here and nothing else. Every fact
 //! comes from the engine's stylesheet parser through
-//! [`acacia_editor::ui_document::ui_style_facts`], so a condition form the
+//! [`crate::ui_document::ui_style_facts`], so a condition form the
 //! engine learns to read, or a state a rule starts asking about, reaches the
 //! inspector without a list here being edited.
 //!
@@ -13,13 +13,12 @@
 //! restating them as fields would put a second grammar of at-rules in the
 //! editor, which is the one thing this panel does not do.
 
-use acacia_editor::state::AssetEntry;
-use acacia_editor::ui_document::{UiDocumentOutlineRow, UiStyleConditionKind, UiStyleFacts};
-use slint::SharedString;
+use crate::state::AssetEntry;
+use crate::ui_document::{UiDocumentOutlineRow, UiStyleConditionKind, UiStyleFacts};
 
-use super::super::blank_inspector_row;
 use super::UiDocumentStyleSource;
-use crate::InspectorRow;
+use crate::presentation::inspector::blank_inspector_row;
+use crate::presentation::inspector::InspectorRow;
 
 /// The rows describing what `sources` declare, or none when they declare
 /// nothing beyond plain rules.
@@ -30,13 +29,13 @@ pub(super) fn ui_document_style_fact_rows(
 ) -> Vec<InspectorRow> {
     let source_refs = sources
         .iter()
-        .map(|source| acacia_editor::ui_document::UiStylesheetSource {
+        .map(|source| crate::ui_document::UiStylesheetSource {
             kind: source.kind,
             key: source.key.as_str(),
             css: source.css.as_str(),
         })
         .collect::<Vec<_>>();
-    let facts = acacia_editor::ui_document::ui_style_facts(&source_refs);
+    let facts = crate::ui_document::ui_style_facts(&source_refs);
     if facts.is_empty() {
         return Vec::new();
     }
@@ -94,9 +93,9 @@ pub(super) fn ui_document_style_fact_rows(
 /// readable while the section is collapsed.
 fn ui_style_fact_section_row(facts: &UiStyleFacts) -> InspectorRow {
     let mut row = blank_inspector_row("ui-authoring-section");
-    row.group = SharedString::from("UI Style");
-    row.name = SharedString::from("Style Rules");
-    row.value = SharedString::from(format!(
+    row.group = String::from("UI Style");
+    row.name = String::from("Style Rules");
+    row.value = String::from(format!(
         "{} conditional, {} states, {} animations",
         facts.conditions.len(),
         facts.states.len(),
@@ -112,11 +111,11 @@ fn ui_style_fact_row(
     value: &str,
 ) -> InspectorRow {
     let mut row = blank_inspector_row("none");
-    row.group = SharedString::from("Style Rules");
-    row.name = SharedString::from(name);
-    row.value = SharedString::from(value);
-    row.component = SharedString::from(selected.id.as_str());
-    row.raw_value = SharedString::from(asset.id.as_str());
+    row.group = String::from("Style Rules");
+    row.name = String::from(name);
+    row.value = String::from(value);
+    row.component = String::from(selected.id.as_str());
+    row.raw_value = String::from(asset.id.as_str());
     row
 }
 

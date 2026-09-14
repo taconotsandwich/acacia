@@ -18,15 +18,14 @@
 //! insertion lives on the Asset Structure context menu, and this states what a
 //! build declares so an author can see what that menu is choosing among.
 
-use acacia_editor::state::AssetEntry;
-use acacia_editor::ui_document::{
+use crate::state::AssetEntry;
+use crate::ui_document::{
     UiAuthoringControl, UiControlSubject, UiDocumentOutlineRow, UiElementControl,
     UiElementTemplateRegistry, UiSlotControl,
 };
-use slint::SharedString;
 
-use super::super::blank_inspector_row;
-use crate::InspectorRow;
+use crate::presentation::inspector::blank_inspector_row;
+use crate::presentation::inspector::InspectorRow;
 
 /// The component, slot and declaration rows for the selected element.
 ///
@@ -37,18 +36,18 @@ pub(super) fn ui_document_authoring_rows(
     selected: &UiDocumentOutlineRow,
     markup: &str,
 ) -> Vec<InspectorRow> {
-    let Ok(description) = acacia_editor::ui_document::describe(markup) else {
+    let Ok(description) = crate::ui_document::describe(markup) else {
         return Vec::new();
     };
     let described = description.element_by_identity(selected.id.as_str());
     let mut rows = Vec::new();
 
     if let Some(element) = described.map(|element| element.source) {
-        let controls = acacia_editor::ui_document::ui_element_controls(&description, element);
+        let controls = crate::ui_document::ui_element_controls(&description, element);
         let (parameters, bindings): (Vec<_>, Vec<_>) = controls
             .into_iter()
             .partition(|control| control.subject == UiControlSubject::Parameter);
-        let slots = acacia_editor::ui_document::ui_element_slots(&description, element);
+        let slots = crate::ui_document::ui_element_slots(&description, element);
         if !parameters.is_empty() || !slots.is_empty() {
             rows.push(ui_authoring_section_row(
                 "Component",
@@ -72,10 +71,10 @@ pub(super) fn ui_document_authoring_rows(
         }
     }
 
-    let Ok(manifest) = acacia_editor::ui_document::authoring_manifest() else {
+    let Ok(manifest) = crate::ui_document::authoring_manifest() else {
         return rows;
     };
-    let offered = acacia_editor::ui_document::ui_package_element_controls(
+    let offered = crate::ui_document::ui_package_element_controls(
         manifest,
         // The registry an insertion actually uses, so a tag the inspector says
         // carries chrome is a tag that inserts with it.
@@ -121,7 +120,7 @@ pub(super) fn ui_document_authoring_rows(
 }
 
 /// Whether the registry carries authoring chrome for `tag`.
-fn templated(offered: &[acacia_editor::ui_document::UiPackageElementControl], tag: &str) -> bool {
+fn templated(offered: &[crate::ui_document::UiPackageElementControl], tag: &str) -> bool {
     offered
         .iter()
         .any(|element| element.tag == tag && element.templated)
@@ -143,13 +142,13 @@ fn ui_component_parameter_row(
         (false, None) => control.label.clone(),
     };
     let mut row = blank_inspector_row("ui-element-field");
-    row.group = SharedString::from("UI Authoring");
-    row.name = SharedString::from(name.as_str());
-    row.value = SharedString::from(control.value.as_str());
+    row.group = String::from("UI Authoring");
+    row.name = String::from(name.as_str());
+    row.value = String::from(control.value.as_str());
     row.editable = true;
-    row.field_key = SharedString::from(control.field.as_str());
-    row.component = SharedString::from(selected.id.as_str());
-    row.raw_value = SharedString::from(asset.id.as_str());
+    row.field_key = String::from(control.field.as_str());
+    row.component = String::from(selected.id.as_str());
+    row.raw_value = String::from(asset.id.as_str());
     row
 }
 
@@ -167,13 +166,13 @@ fn ui_element_binding_row(
 ) -> InspectorRow {
     let name = format!("{} ({})", control.label, binding_kind(&control.control));
     let mut row = blank_inspector_row("ui-element-field");
-    row.group = SharedString::from("UI Authoring");
-    row.name = SharedString::from(name.as_str());
-    row.value = SharedString::from(control.value.as_str());
+    row.group = String::from("UI Authoring");
+    row.name = String::from(name.as_str());
+    row.value = String::from(control.value.as_str());
     row.editable = true;
-    row.field_key = SharedString::from(control.field.as_str());
-    row.component = SharedString::from(selected.id.as_str());
-    row.raw_value = SharedString::from(asset.id.as_str());
+    row.field_key = String::from(control.field.as_str());
+    row.component = String::from(selected.id.as_str());
+    row.raw_value = String::from(asset.id.as_str());
     row
 }
 
@@ -219,9 +218,9 @@ fn ui_component_slot_row(
 
 fn ui_authoring_section_row(title: &str, summary: &str) -> InspectorRow {
     let mut row = blank_inspector_row("ui-authoring-section");
-    row.group = SharedString::from("UI Authoring");
-    row.name = SharedString::from(title);
-    row.value = SharedString::from(summary);
+    row.group = String::from("UI Authoring");
+    row.name = String::from(title);
+    row.value = String::from(summary);
     row
 }
 
@@ -232,10 +231,10 @@ fn ui_authoring_note_row(
     value: &str,
 ) -> InspectorRow {
     let mut row = blank_inspector_row("none");
-    row.group = SharedString::from("UI Authoring");
-    row.name = SharedString::from(name);
-    row.value = SharedString::from(value);
-    row.component = SharedString::from(selected.id.as_str());
-    row.raw_value = SharedString::from(asset.id.as_str());
+    row.group = String::from("UI Authoring");
+    row.name = String::from(name);
+    row.value = String::from(value);
+    row.component = String::from(selected.id.as_str());
+    row.raw_value = String::from(asset.id.as_str());
     row
 }

@@ -1,6 +1,6 @@
 use super::options::ReferenceOptionRow;
 use crate::asset_tree::{self, FolderNode};
-use crate::state::{AssetEntry, AssetLifecycleState};
+use crate::state::{AssetEntry, AssetLifecycleState, EditorPanelSnapshot};
 use std::collections::{BTreeMap, HashSet};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -335,4 +335,40 @@ pub fn asset_state_label(state: &AssetLifecycleState) -> &'static str {
         AssetLifecycleState::ImportStale => "Stale",
         AssetLifecycleState::SourceMissing => "Missing",
     }
+}
+
+pub fn selected_asset(snapshot: &EditorPanelSnapshot) -> Option<&AssetEntry> {
+    snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == snapshot.selected_asset_id)
+}
+
+/// The selected-asset strings surfaced in the inspector header (Labels / State /
+/// path) and the asset preview. The snapshot
+/// has no precomputed `selected_asset_*`, so each is derived here by matching
+/// the selected id against the asset list; everything is empty when nothing
+/// matches. `labels` joins the asset's normalized labels with ", ".
+#[derive(Default)]
+pub struct SelectedAssetFields {
+    pub name: String,
+    pub kind: String,
+    pub path: String,
+    pub state: String,
+    pub labels: String,
+}
+
+pub fn selected_asset_fields(snapshot: &EditorPanelSnapshot) -> SelectedAssetFields {
+    snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == snapshot.selected_asset_id)
+        .map(|asset| SelectedAssetFields {
+            name: asset.name.clone(),
+            kind: asset.kind.clone(),
+            path: asset.path.clone(),
+            state: asset_state_label(&asset.lifecycle_state).to_string(),
+            labels: asset.labels.join(", "),
+        })
+        .unwrap_or_default()
 }

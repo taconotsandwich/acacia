@@ -1,25 +1,24 @@
 use std::path::Path;
 
-use acacia_api_desc::ComponentDescriptor;
-use acacia_editor::state::{
+use crate::state::{
     asset_type_for_field, editor_kind_for_descriptor_field, format_component_field,
     format_component_value, resolve_layer_names, AssetEntry, EditorPanelSnapshot, InspectorField,
     InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
 };
-use slint::SharedString;
+use acacia_api_desc::ComponentDescriptor;
 
-use crate::InspectorRow;
+use crate::presentation::inspector::InspectorRow;
 
 #[cfg(feature = "editor-package-acacia-ui")]
-use super::asset_structure::css_structure_id_exists;
-use super::{blank_inspector_row, inspector_row, section_header_row, InspectorOptions};
+use super::asset_structure::css_stylesheet::css_structure_id_exists;
+use super::inspector::{blank_inspector_row, inspector_row, section_header_row, InspectorOptions};
 #[cfg(feature = "editor-package-acacia-ui")]
-use acacia_editor::authoring_source::{is_css_stylesheet_asset, read_css_asset_source};
-use acacia_editor::authoring_source::{is_node_asset, read_node_asset_nodes};
-use acacia_editor::presentation::hierarchy::preorder_indices;
-use acacia_editor::presentation::options::component_display_name;
+use crate::authoring_source::{is_css_stylesheet_asset, read_css_asset_source};
+use crate::authoring_source::{is_node_asset, read_node_asset_nodes};
+use crate::presentation::hierarchy::preorder_indices;
+use crate::presentation::options::component_display_name;
 
-pub(super) fn node_asset_inspector_rows(
+pub fn node_asset_inspector_rows(
     snapshot: &EditorPanelSnapshot,
     requested_node_id: &str,
 ) -> Option<Vec<InspectorRow>> {
@@ -68,7 +67,7 @@ pub(super) fn node_asset_inspector_rows(
     Some(rows)
 }
 
-pub(super) fn node_asset_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&AssetEntry> {
+pub fn node_asset_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&AssetEntry> {
     match snapshot.inspector_target_type.as_str() {
         "asset" => snapshot
             .assets
@@ -80,9 +79,9 @@ pub(super) fn node_asset_target_asset(snapshot: &EditorPanelSnapshot) -> Option<
 
 fn node_asset_detail_row(name: &str, value: &str) -> InspectorRow {
     let mut row = blank_inspector_row("none");
-    row.group = SharedString::from("Asset Structure");
-    row.name = SharedString::from(name);
-    row.value = SharedString::from(value);
+    row.group = String::from("Asset Structure");
+    row.name = String::from(name);
+    row.value = String::from(value);
     row
 }
 
@@ -99,13 +98,13 @@ fn node_asset_edit_row(
         "int" => "node-asset-int",
         _ => "node-asset-text",
     });
-    row.group = SharedString::from("Asset Structure");
-    row.name = SharedString::from(name);
-    row.value = SharedString::from(value);
+    row.group = String::from("Asset Structure");
+    row.name = String::from(name);
+    row.value = String::from(value);
     row.editable = true;
-    row.raw_value = SharedString::from(asset.id.as_str());
-    row.component = SharedString::from(node.id.as_str());
-    row.field_key = SharedString::from(field);
+    row.raw_value = String::from(asset.id.as_str());
+    row.component = String::from(node.id.as_str());
+    row.field_key = String::from(field);
     row
 }
 
@@ -349,7 +348,7 @@ fn read_only_section_rows(
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
-pub(super) fn css_asset_inspector_rows(
+pub fn css_asset_inspector_rows(
     snapshot: &EditorPanelSnapshot,
     selected_structure_id: &str,
 ) -> Option<Vec<InspectorRow>> {
@@ -358,7 +357,7 @@ pub(super) fn css_asset_inspector_rows(
         Ok(source) => source,
         Err(message) => return Some(vec![css_asset_note_row(asset, "Error", message.as_str())]),
     };
-    let rules = acacia_editor::ui_document::stylesheet_rules(&css);
+    let rules = crate::ui_document::stylesheet_rules(&css);
     let mut rows = Vec::new();
     rows.push(css_asset_note_row(
         asset,
@@ -429,21 +428,21 @@ fn css_asset_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&AssetEntry>
 #[cfg(feature = "editor-package-acacia-ui")]
 fn css_asset_note_row(asset: &AssetEntry, name: &str, value: &str) -> InspectorRow {
     let mut row = blank_inspector_row("none");
-    row.group = SharedString::from("CSS Stylesheet");
-    row.name = SharedString::from(name);
-    row.value = SharedString::from(value);
-    row.raw_value = SharedString::from(asset.id.as_str());
+    row.group = String::from("CSS Stylesheet");
+    row.name = String::from(name);
+    row.value = String::from(value);
+    row.raw_value = String::from(asset.id.as_str());
     row
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
 fn css_asset_field_row(asset: &AssetEntry, name: &str, field: &str, value: &str) -> InspectorRow {
     let mut row = blank_inspector_row("css-stylesheet-field");
-    row.group = SharedString::from("CSS Stylesheet");
-    row.name = SharedString::from(name);
-    row.value = SharedString::from(value);
+    row.group = String::from("CSS Stylesheet");
+    row.name = String::from(name);
+    row.value = String::from(value);
     row.editable = true;
-    row.raw_value = SharedString::from(asset.id.as_str());
-    row.field_key = SharedString::from(field);
+    row.raw_value = String::from(asset.id.as_str());
+    row.field_key = String::from(field);
     row
 }

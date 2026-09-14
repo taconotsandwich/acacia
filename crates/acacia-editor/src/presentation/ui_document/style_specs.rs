@@ -3,16 +3,16 @@
 //! Only the grouping and the order are the shell's. What each property is --
 //! its identifier, the control that edits it, the keywords it accepts, the
 //! label it shows -- comes from the engine's style property registry through
-//! [`acacia_editor::ui_style_properties`], so the inspector can never offer a
+//! [`crate::ui_style_properties`], so the inspector can never offer a
 //! property the engine does not implement or edit one with the wrong control.
 
 /// One inspector section of the UI style rows.
 pub(super) struct UiStyleGroupSpec {
-    pub(super) title: &'static str,
-    pub(super) summary: &'static str,
+    pub title: &'static str,
+    pub summary: &'static str,
     /// The registry's CSS names, longhand or shorthand, in the order the
     /// section shows them.
-    pub(super) properties: &'static [&'static str],
+    pub properties: &'static [&'static str],
 }
 
 pub(super) const UI_STYLE_GROUPS: &[UiStyleGroupSpec] = &[

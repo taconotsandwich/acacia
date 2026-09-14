@@ -148,8 +148,8 @@ fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
     // empty component does not promote it to a node/component edit — so the
     // shell routes each commit to `edit-project-setting` for the
     // project-settings target.
+    use crate::settings_fields::SettingsCategory;
     use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection};
-    use acacia_editor::settings_fields::SettingsCategory;
 
     let field = |key: &str, label: &str, field_type: SettingsFieldType| SettingsFieldDef {
         key: key.to_string(),
@@ -182,7 +182,7 @@ fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
         }],
     };
 
-    let mut state = acacia_editor::state::EditorState::default();
+    let mut state = crate::state::EditorState::default();
     state.set_settings_categories(vec![SettingsCategory::new("physics", "Physics", schema)]);
     state.select_project_settings();
     let snapshot = state.snapshot();
@@ -256,7 +256,7 @@ fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
 
 #[test]
 fn selected_plain_node_flattens_visible_transform_rows() {
-    let mut state = acacia_editor::state::EditorState::default();
+    let mut state = crate::state::EditorState::default();
     state.set_nodes(vec![node("node-1", "Player", None, 0)]);
     state.select_node("node-1");
     let snapshot = state.snapshot();
@@ -315,7 +315,7 @@ fn selected_plain_node_flattens_visible_transform_rows() {
 fn selected_2d_node_keeps_native_2d_transform_widgets() {
     use acacia_node::TransformData2D;
 
-    let mut state = acacia_editor::state::EditorState::default();
+    let mut state = crate::state::EditorState::default();
     state.set_nodes(vec![node("node-1", "Sprite", None, 0).with_transform_2d(
         TransformData2D {
             position: [3.0, 4.0],
@@ -359,7 +359,7 @@ fn selected_2d_node_keeps_native_2d_transform_widgets() {
 
 #[test]
 fn debug_inspector_mode_includes_internal_node_section() {
-    let mut state = acacia_editor::state::EditorState::default();
+    let mut state = crate::state::EditorState::default();
     state.set_nodes(vec![node("node-1", "Player", None, 0)]);
     state.select_node("node-1");
     let normal = state.snapshot();
@@ -430,14 +430,11 @@ fn reference_type_row_keeps_display_names_and_type_ids_in_exact_parallel_models(
 
     assert_eq!(row.editor_kind.as_str(), "reference-type");
     assert_eq!(row.selected_index, 1);
-    assert_eq!(row.variants.row_data(0).unwrap().as_str(), "None");
+    assert_eq!(row.variants.get(0).unwrap().as_str(), "None");
+    assert_eq!(row.variants.get(1).unwrap().as_str(), "Game.EnemyTarget");
+    assert_eq!(row.option_values.get(0).unwrap().as_str(), "0");
     assert_eq!(
-        row.variants.row_data(1).unwrap().as_str(),
-        "Game.EnemyTarget"
-    );
-    assert_eq!(row.option_values.row_data(0).unwrap().as_str(), "0");
-    assert_eq!(
-        row.option_values.row_data(1).unwrap().as_str(),
+        row.option_values.get(1).unwrap().as_str(),
         "12751021375793990662"
     );
 }
@@ -460,7 +457,7 @@ fn flags_row_decodes_mask_into_summary_and_raw_value() {
     assert_eq!(row.value.as_str(), "Default (+1)");
     assert_eq!(row.raw_value.as_str(), "5");
     // The names list reaches the popup through the variants model.
-    assert_eq!(row.variants.row_count(), 3);
+    assert_eq!(row.variants.len(), 3);
 }
 
 #[test]
@@ -546,51 +543,4 @@ fn importer_setting_keeps_its_catalog_widget_when_value_matches_an_asset_id() {
     assert_eq!(row.editor_kind.as_str(), "text");
     assert_eq!(row.value.as_str(), asset_id);
     assert_eq!(row.raw_value.as_str(), "");
-}
-
-#[test]
-fn selected_asset_fields_derives_strip_strings_including_joined_labels() {
-    let mut state = acacia_editor::state::EditorState::default();
-    state.set_assets(vec![
-        AssetEntry::new("asset-1", "Hero", "acacia.image.texture", "art/hero.png")
-            .with_labels(vec!["enemy".to_string(), "boss".to_string()]),
-        AssetEntry::new("asset-2", "Brick", "acacia.image.texture", "art/brick.png"),
-    ]);
-    state.select_asset("asset-1");
-    let snapshot = state.snapshot();
-
-    let fields = selected_asset_fields(&snapshot);
-    assert_eq!(fields.name, "Hero");
-    assert_eq!(fields.kind, "acacia.image.texture");
-    assert_eq!(fields.path, "art/hero.png");
-    // `with_labels` normalizes (sorts/dedupes); the strip joins with ", ".
-    assert_eq!(fields.labels, "boss, enemy");
-}
-
-#[test]
-fn selected_asset_fields_are_empty_for_no_labels_and_no_selection() {
-    let mut state = acacia_editor::state::EditorState::default();
-    state.set_assets(vec![AssetEntry::new(
-        "asset-1",
-        "Brick",
-        "acacia.image.texture",
-        "art/brick.png",
-    )]);
-
-    // A selected asset with no labels yields an empty labels string.
-    state.select_asset("asset-1");
-    let snapshot = state.snapshot();
-    let fields = selected_asset_fields(&snapshot);
-    assert_eq!(fields.name, "Brick");
-    assert_eq!(fields.labels, "");
-
-    // No selection yields all-empty fields.
-    state.clear_selection();
-    let snapshot = state.snapshot();
-    let fields = selected_asset_fields(&snapshot);
-    assert_eq!(fields.name, "");
-    assert_eq!(fields.kind, "");
-    assert_eq!(fields.path, "");
-    assert_eq!(fields.state, "");
-    assert_eq!(fields.labels, "");
 }

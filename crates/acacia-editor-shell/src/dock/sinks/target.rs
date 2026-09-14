@@ -3,12 +3,12 @@ use slint::SharedString;
 
 use super::PanelSurfaces;
 
-use super::asset_inspector::node_asset_target_asset;
-#[cfg(feature = "editor-package-acacia-ui")]
-pub(super) use super::ui_document::UiElementInspectorTarget;
 use acacia_editor::authoring_source::read_node_asset_nodes;
+use acacia_editor::presentation::asset_inspector::node_asset_target_asset;
 use acacia_editor::presentation::assets::{asset_data_type_label, asset_icon};
 use acacia_editor::presentation::hierarchy::preorder_indices;
+#[cfg(feature = "editor-package-acacia-ui")]
+pub(super) use acacia_editor::presentation::ui_document::UiElementInspectorTarget;
 #[cfg(not(feature = "editor-package-acacia-ui"))]
 pub(super) struct UiElementInspectorTarget;
 

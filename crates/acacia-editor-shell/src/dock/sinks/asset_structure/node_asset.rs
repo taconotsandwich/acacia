@@ -1,7 +1,8 @@
 use acacia_editor::authoring_source::read_node_asset_nodes;
+use acacia_editor::presentation::asset_structure::selected_node_asset_row;
 use std::collections::HashSet;
 
-use acacia_editor::state::{editor_diagnostics_for_nodes, AssetEntry, EditorPanelSnapshot, Node};
+use acacia_editor::state::{editor_diagnostics_for_nodes, AssetEntry, EditorPanelSnapshot};
 use slint::SharedString;
 
 use crate::HierarchyRow;
@@ -67,16 +68,4 @@ pub fn set_node_asset_structure(
             structure.set_asset_structure_status(SharedString::from(message.as_str()));
         }
     }
-}
-
-pub fn selected_node_asset_row(
-    nodes: &[Node],
-    requested_asset_id: &str,
-    asset_id: &str,
-    requested_node_id: &str,
-) -> String {
-    if requested_asset_id == asset_id && nodes.iter().any(|node| node.id == requested_node_id) {
-        return requested_node_id.to_string();
-    }
-    String::new()
 }

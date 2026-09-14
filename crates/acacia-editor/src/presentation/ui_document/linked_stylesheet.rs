@@ -1,11 +1,10 @@
-use acacia_editor::authoring_source::read_linked_stylesheet;
-use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
-use slint::SharedString;
+use crate::authoring_source::read_linked_stylesheet;
+use crate::state::{AssetEntry, EditorPanelSnapshot};
 
-use crate::InspectorRow;
+use crate::presentation::inspector::InspectorRow;
 
-use super::super::blank_inspector_row;
-use acacia_editor::authoring_source::read_ui_document_source;
+use crate::authoring_source::read_ui_document_source;
+use crate::presentation::inspector::blank_inspector_row;
 
 pub(super) fn ui_document_stylesheet_rows(
     snapshot: &EditorPanelSnapshot,
@@ -14,7 +13,7 @@ pub(super) fn ui_document_stylesheet_rows(
     let Ok((source_file, markup)) = read_ui_document_source(&snapshot.project_path, asset) else {
         return Vec::new();
     };
-    let source = acacia_editor::ui_document::ui_source(&markup);
+    let source = crate::ui_document::ui_source(&markup);
     let hrefs = source.stylesheet_links();
     if hrefs.is_empty() {
         return Vec::new();
@@ -24,7 +23,7 @@ pub(super) fn ui_document_stylesheet_rows(
     for href in hrefs {
         match read_linked_stylesheet(&snapshot.project_path, &source_file, href) {
             Ok(css) => {
-                let rules = acacia_editor::ui_document::stylesheet_rules(&css);
+                let rules = crate::ui_document::stylesheet_rules(&css);
                 rows.push(ui_stylesheet_header_row(asset, href, rules.len()));
                 if rules.is_empty() {
                     rows.push(ui_stylesheet_note_row(
@@ -68,11 +67,11 @@ pub(super) fn ui_stylesheet_header_row(
     rule_count: usize,
 ) -> InspectorRow {
     let mut row = blank_inspector_row("none");
-    row.group = SharedString::from("Stylesheet");
-    row.name = SharedString::from(href);
-    row.value = SharedString::from(format!("{rule_count} rules"));
-    row.raw_value = SharedString::from(asset.id.as_str());
-    row.component = SharedString::from(href);
+    row.group = String::from("Stylesheet");
+    row.name = String::from(href);
+    row.value = String::from(format!("{rule_count} rules"));
+    row.raw_value = String::from(asset.id.as_str());
+    row.component = String::from(href);
     row
 }
 
@@ -84,13 +83,13 @@ pub(super) fn ui_stylesheet_field_row(
     value: &str,
 ) -> InspectorRow {
     let mut row = blank_inspector_row("ui-stylesheet-field");
-    row.group = SharedString::from(format!("Stylesheet: {href}"));
-    row.name = SharedString::from(name);
-    row.value = SharedString::from(value);
+    row.group = String::from(format!("Stylesheet: {href}"));
+    row.name = String::from(name);
+    row.value = String::from(value);
     row.editable = true;
-    row.field_key = SharedString::from(field);
-    row.component = SharedString::from(href);
-    row.raw_value = SharedString::from(asset.id.as_str());
+    row.field_key = String::from(field);
+    row.component = String::from(href);
+    row.raw_value = String::from(asset.id.as_str());
     row
 }
 
@@ -101,11 +100,11 @@ pub(super) fn ui_stylesheet_note_row(
     value: &str,
 ) -> InspectorRow {
     let mut row = blank_inspector_row("none");
-    row.group = SharedString::from(format!("Stylesheet: {href}"));
-    row.name = SharedString::from(name);
-    row.value = SharedString::from(value);
-    row.raw_value = SharedString::from(asset.id.as_str());
-    row.component = SharedString::from(href);
+    row.group = String::from(format!("Stylesheet: {href}"));
+    row.name = String::from(name);
+    row.value = String::from(value);
+    row.raw_value = String::from(asset.id.as_str());
+    row.component = String::from(href);
     row
 }
 

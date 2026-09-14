@@ -97,3 +97,5 @@ mod activity;
 mod assets;
 mod component_options;
 mod reference_options;
+
+mod inspector;

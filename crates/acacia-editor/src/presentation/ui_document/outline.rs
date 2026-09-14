@@ -1,12 +1,11 @@
-use acacia_editor::authoring_source::is_ui_document_asset;
+use crate::authoring_source::is_ui_document_asset;
 
-use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
-use slint::SharedString;
+use crate::state::{AssetEntry, EditorPanelSnapshot};
 
-use crate::InspectorRow;
+use crate::presentation::inspector::InspectorRow;
 
-use super::super::asset_structure::selected_asset;
-use super::super::blank_inspector_row;
+use crate::presentation::assets::selected_asset;
+use crate::presentation::inspector::blank_inspector_row;
 
 pub fn ui_document_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&AssetEntry> {
     if let Some(asset) = selected_asset(snapshot).filter(|asset| is_ui_document_asset(asset)) {
@@ -43,11 +42,11 @@ pub fn ui_document_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&Asset
 /// identity can be selected: every edit names the element by that id, so an
 /// element without one is shown in the outline but cannot be the target.
 pub(super) fn selected_ui_element<'a>(
-    outline: &'a [acacia_editor::ui_document::UiDocumentOutlineRow],
+    outline: &'a [crate::ui_document::UiDocumentOutlineRow],
     asset_id: &str,
     requested_asset_id: &str,
     requested_element_id: &str,
-) -> Option<&'a acacia_editor::ui_document::UiDocumentOutlineRow> {
+) -> Option<&'a crate::ui_document::UiDocumentOutlineRow> {
     let mut identified = outline.iter().filter(|row| !row.id.is_empty());
     if requested_asset_id == asset_id {
         if let Some(row) = identified
@@ -68,28 +67,28 @@ pub(super) const MISSING_AUTHORING_IDS: &str =
 
 pub(super) fn ui_document_header_row(asset: &AssetEntry, collapsed: bool) -> InspectorRow {
     let mut row = blank_inspector_row("ui-section-header");
-    row.group = SharedString::from("Asset Structure");
-    row.value = SharedString::from(asset.name.as_str());
-    row.field_key = SharedString::from(asset.id.as_str());
-    row.component = SharedString::from("__ui-document");
+    row.group = String::from("Asset Structure");
+    row.value = String::from(asset.name.as_str());
+    row.field_key = String::from(asset.id.as_str());
+    row.component = String::from("__ui-document");
     row.collapsed = collapsed;
     row
 }
 
 pub(super) fn ui_document_element_row(
     asset: &AssetEntry,
-    outline: &acacia_editor::ui_document::UiDocumentOutlineRow,
+    outline: &crate::ui_document::UiDocumentOutlineRow,
     selected_element_id: &str,
 ) -> InspectorRow {
     let mut row = blank_inspector_row("ui-element");
-    row.group = SharedString::from("Asset Structure");
-    row.name = SharedString::from(outline.label.as_str());
-    row.value = SharedString::from(outline.text.as_str());
-    row.field_key = SharedString::from(outline.id.as_str());
-    row.raw_value = SharedString::from(asset.id.as_str());
-    row.value_x = SharedString::from(outline.tag.as_str());
-    row.value_y = SharedString::from(outline.classes.as_str());
-    row.value_z = SharedString::from(outline.inline_style.as_str());
+    row.group = String::from("Asset Structure");
+    row.name = String::from(outline.label.as_str());
+    row.value = String::from(outline.text.as_str());
+    row.field_key = String::from(outline.id.as_str());
+    row.raw_value = String::from(asset.id.as_str());
+    row.value_x = String::from(outline.tag.as_str());
+    row.value_y = String::from(outline.classes.as_str());
+    row.value_z = String::from(outline.inline_style.as_str());
     row.array_index = outline.depth;
     row.fixed_size = outline.has_children;
     row.is_modified = outline.id == selected_element_id;
@@ -98,7 +97,7 @@ pub(super) fn ui_document_element_row(
 
 pub(super) fn ui_document_element_detail_rows(
     asset: &AssetEntry,
-    selected: &acacia_editor::ui_document::UiDocumentOutlineRow,
+    selected: &crate::ui_document::UiDocumentOutlineRow,
 ) -> Vec<InspectorRow> {
     vec![
         ui_document_detail_row(asset, selected, "Tag", "tag", selected.tag.as_str(), false),
@@ -131,43 +130,43 @@ pub(super) fn ui_document_element_detail_rows(
 
 pub(super) fn ui_document_detail_row(
     asset: &AssetEntry,
-    selected: &acacia_editor::ui_document::UiDocumentOutlineRow,
+    selected: &crate::ui_document::UiDocumentOutlineRow,
     name: &str,
     field: &str,
     value: &str,
     editable: bool,
 ) -> InspectorRow {
     let mut row = blank_inspector_row(if editable { "ui-element-field" } else { "none" });
-    row.group = SharedString::from("UI Element");
-    row.name = SharedString::from(name);
-    row.value = SharedString::from(value);
+    row.group = String::from("UI Element");
+    row.name = String::from(name);
+    row.value = String::from(value);
     row.editable = editable;
-    row.field_key = SharedString::from(field);
-    row.component = SharedString::from(selected.id.as_str());
-    row.raw_value = SharedString::from(asset.id.as_str());
+    row.field_key = String::from(field);
+    row.component = String::from(selected.id.as_str());
+    row.raw_value = String::from(asset.id.as_str());
     row
 }
 
 pub fn ui_document_error_row(message: &str) -> InspectorRow {
     let mut row = blank_inspector_row("none");
-    row.group = SharedString::from("Asset Structure");
+    row.group = String::from("Asset Structure");
     if message.contains("missing required data-acacia-id") {
-        row.name = SharedString::from("Authoring IDs required");
-        row.value = SharedString::from(
+        row.name = String::from("Authoring IDs required");
+        row.value = String::from(
             "Add data-acacia-id to authored HTML elements before editing this hierarchy.",
         );
     } else {
-        row.name = SharedString::from("Error");
-        row.value = SharedString::from(message);
+        row.name = String::from("Error");
+        row.value = String::from(message);
     }
     row
 }
 
 pub fn ui_document_prepare_authoring_row(asset: &AssetEntry) -> InspectorRow {
     let mut row = blank_inspector_row("ui-authoring-action-row");
-    row.group = SharedString::from("Asset Structure");
-    row.name = SharedString::from("Authoring IDs");
-    row.value = SharedString::from("Add Authoring IDs");
-    row.raw_value = SharedString::from(asset.id.as_str());
+    row.group = String::from("Asset Structure");
+    row.name = String::from("Authoring IDs");
+    row.value = String::from("Add Authoring IDs");
+    row.raw_value = String::from(asset.id.as_str());
     row
 }

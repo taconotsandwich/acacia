@@ -1,4 +1,7 @@
-use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
+pub(super) use acacia_editor::presentation::assets::selected_asset;
+#[cfg(not(feature = "editor-package-acacia-ui"))]
+use acacia_editor::state::AssetEntry;
+use acacia_editor::state::EditorPanelSnapshot;
 use slint::SharedString;
 
 use crate::{AssetStructureContract, HierarchyRow};
@@ -17,16 +20,8 @@ mod ui_document;
 use acacia_editor::authoring_source::is_node_asset;
 
 #[cfg(feature = "editor-package-acacia-ui")]
-#[allow(unused_imports)]
-pub(super) use css_stylesheet::flatten_css_structure;
-#[cfg(feature = "editor-package-acacia-ui")]
-pub(super) use css_stylesheet::{css_structure_id_exists, set_css_stylesheet_structure};
-#[allow(unused_imports)]
-pub(super) use node_asset::selected_node_asset_row;
+pub(super) use css_stylesheet::set_css_stylesheet_structure;
 pub(super) use node_asset::set_node_asset_structure;
-#[cfg(feature = "editor-package-acacia-ui")]
-#[allow(unused_imports)]
-pub(super) use ui_document::flatten_ui_structure;
 #[cfg(feature = "editor-package-acacia-ui")]
 pub(super) use ui_document::set_ui_document_structure;
 
@@ -96,14 +91,3 @@ fn clear_asset_structure(structure: &AssetStructureContract, status: &str) {
     structure.set_asset_structure_selected_html_id(SharedString::new());
     structure.set_asset_structure_authorable(false);
 }
-
-pub(super) fn selected_asset(snapshot: &EditorPanelSnapshot) -> Option<&AssetEntry> {
-    snapshot
-        .assets
-        .iter()
-        .find(|asset| asset.id == snapshot.selected_asset_id)
-}
-
-#[cfg(test)]
-#[path = "../../tests/dock/sinks/asset_structure/mod.rs"]
-mod tests;
