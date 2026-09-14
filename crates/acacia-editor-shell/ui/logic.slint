@@ -4,7 +4,10 @@
 // query safe to drive reactive bindings; none mutate authored or editor state.
 // The Rust wiring lives in `src/app/controls_logic.rs` and runs once per window
 // instance (main + each floating panel), like the asset drag-payload helpers.
+export struct TreeDropTarget { index: int, zone: int }
+
 export global ControlLogic {
+    pure callback tree-drop-target(int, length, length, int) -> TreeDropTarget;
     // Slider fill fraction of a value across its range, clamped to 0..1.
     pure callback fraction(float, float, float) -> float;                          // min, max, value -> 0..1
     // Inverse of `fraction`: the value at a fill fraction, clamped into range.

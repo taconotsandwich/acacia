@@ -19,6 +19,20 @@ pub(crate) fn wire_controls_logic(surface: ActionSurface<'_>) {
     logic.on_value_at_fraction(acacia_ui_controls::value_at_fraction);
     logic.on_value_from_pointer(acacia_ui_controls::value_from_pointer);
     logic.on_linear_value(acacia_ui_controls::linear_value);
+    logic.on_tree_drop_target(|source, y, height, count| {
+        use acacia_ui_controls::TreeDropZone;
+        match acacia_ui_controls::tree_drop_target(source, y, height, count.max(0) as usize) {
+            Some(target) => crate::TreeDropTarget {
+                index: target.index as i32,
+                zone: match target.zone {
+                    TreeDropZone::Before => 0,
+                    TreeDropZone::Inside => 1,
+                    TreeDropZone::After => 2,
+                },
+            },
+            None => crate::TreeDropTarget { index: -1, zone: 1 },
+        }
+    });
 
     logic.on_step_value(|value, min, max, op| {
         let op = match op {

@@ -94,7 +94,6 @@ fn hierarchy_ui_source() -> &'static str {
         &SOURCE,
         &[
             include_str!("../../../ui/panels/hierarchy.slint"),
-            include_str!("../../../ui/panels/hierarchy_drag.slint"),
             include_str!("../../../ui/panels/hierarchy_header.slint"),
             include_str!("../../../ui/panels/world_hierarchy.slint"),
             include_str!("../../../ui/panels/world_hierarchy_contract.slint"),

@@ -32,7 +32,7 @@ pub(super) fn set_timeline(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnaps
     timeline.set_timeline_editable(view.editable);
     timeline.set_timeline_playback_enabled(view.playback_enabled);
     timeline.set_timeline_duration_s(view.duration);
-    timeline.set_timeline_ruler_ticks(vec_model(timeline_ruler_ticks(view.duration)));
+    timeline.set_timeline_ruler_ticks(vec_model(acacia_ui_controls::ruler_ticks(view.duration)));
     let track_rows: Vec<TimelineTrackRow> = view
         .tracks
         .iter()
@@ -184,25 +184,4 @@ fn clear_animation_selected_key(animation: &AnimationContract) {
     animation.set_animation_selected_key_source(SharedString::new());
     animation.set_animation_selected_key_time_s(0.0);
     animation.set_animation_selected_key_duration_s(0.0);
-}
-
-/// "Nice" ruler tick positions (in seconds) spanning `[0, duration]`. Picks the
-/// smallest step from a fixed 1-2-5 ladder that yields at most ~10 ticks, so the
-/// time axis stays legible across short and long timelines. Always includes 0;
-/// a non-positive duration yields just `[0.0]`.
-pub(super) fn timeline_ruler_ticks(duration: f32) -> Vec<f32> {
-    if duration.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
-        return vec![0.0];
-    }
-    const STEPS: [f32; 12] = [
-        0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0, 600.0,
-    ];
-    let target = duration / 10.0;
-    let step = STEPS
-        .iter()
-        .copied()
-        .find(|&candidate| candidate >= target)
-        .unwrap_or(600.0);
-    let count = (duration / step).floor() as i32;
-    (0..=count).map(|index| index as f32 * step).collect()
 }

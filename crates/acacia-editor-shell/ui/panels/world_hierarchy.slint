@@ -7,10 +7,7 @@ import { EditorBridge } from "../bridge.slint";
 import { WorldHierarchyContract } from "world_hierarchy_contract.slint";
 import { ListView } from "std-widgets.slint";
 
-// Pure helpers that translate a hierarchy drag grab into a target row index and a
-// drop zone. Kept in a global so the row delegate can call them inline without
-// declaring locals inside a callback body.
-import { HierarchyDragMath } from "hierarchy_drag.slint";
+import { ControlLogic } from "../logic.slint";
 import { HierarchyScopeHeader } from "hierarchy_header.slint";
 export component WorldHierarchyPanel inherits Rectangle {
     background: Theme.panel-bg;
@@ -318,16 +315,9 @@ export component WorldHierarchyPanel inherits Rectangle {
                                 }
                                 if (WorldHierarchyContract.world-hierarchy-drag-active
                                     && WorldHierarchyContract.world-hierarchy-drag-source-id == row.id) {
-                                    WorldHierarchyContract.world-hierarchy-drag-target-index =
-                                        HierarchyDragMath.target-index(
-                                            HierarchyDragMath.rows-from-top(
-                                                row.index, self.mouse-y, Theme.row-height),
-                                            WorldHierarchyContract.world-hierarchy-rows.length);
-                                    WorldHierarchyContract.world-hierarchy-drag-zone =
-                                        HierarchyDragMath.zone(
-                                            HierarchyDragMath.rows-from-top(
-                                                row.index, self.mouse-y, Theme.row-height),
-                                            WorldHierarchyContract.world-hierarchy-rows.length);
+                                    let target = ControlLogic.tree-drop-target(row.index, self.mouse-y, Theme.row-height, WorldHierarchyContract.world-hierarchy-rows.length);
+                                    WorldHierarchyContract.world-hierarchy-drag-target-index = target.index;
+                                    WorldHierarchyContract.world-hierarchy-drag-zone = target.zone;
                                 }
                             }
                         }

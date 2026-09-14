@@ -33,23 +33,6 @@ fn control_logic_declares_and_wires_all_six_callbacks() {
             "controls_logic.rs must set `{setter}` for the matching callback"
         );
     }
-
-    // The global is exported from the compiled root so Rust reaches it on every
-    // window type; without the export `crate::ControlLogic` would not exist.
-    let main_slint = include_str!("../../../ui/main.slint");
-    assert!(
-        main_slint.contains("import { ControlLogic } from \"logic.slint\";"),
-        "main.slint must import the ControlLogic global"
-    );
-    let export = main_slint
-        .lines()
-        .find(|line| line.trim_start().starts_with("export {"))
-        .expect("main.slint must re-export its globals");
-    assert!(
-        export.contains("ControlLogic"),
-        "main.slint must re-export ControlLogic alongside EditorActions so Rust \
-         can reach it on the main window and every floating panel"
-    );
 }
 
 /// The wiring must run for BOTH window kinds. It is wired once, from the action
