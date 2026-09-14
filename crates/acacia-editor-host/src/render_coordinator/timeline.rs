@@ -22,10 +22,19 @@ impl RenderCoordinator {
         if session.play_session_state().is_active() || self.timeline_scrub_active() {
             return Ok(());
         }
-        let world = session
-            .to_node_file()
-            .map_err(|err| format!("reflect serialize failed: {err}"))?;
-        self.reload_authoring_world(&world)
+        let world = match session.to_node_file() {
+            Ok(world) => world,
+            Err(acacia_editor::state::EditorStateError::NoWorldDocument) => {
+                crate::viewport_preview::empty_authoring_world()
+            }
+            Err(error) => return Err(format!("reflect serialize failed: {error}")),
+        };
+        self.reload_authoring_world(&world)?;
+        if !session.has_world() {
+            self.state_mut().active_viewport_preview =
+                Some(crate::viewport_preview_key::ViewportPreviewKey::Empty { context: "world" });
+        }
+        Ok(())
     }
 
     #[cfg(feature = "editor-package-acacia-timeline")]

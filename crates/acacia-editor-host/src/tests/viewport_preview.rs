@@ -5,7 +5,7 @@ use crate::viewport_preview_key::{viewport_source_stamp, ViewportPreviewKey, Vie
 use std::path::Path;
 
 #[test]
-fn missing_world_document_leaves_authoring_preview_idle() {
+fn missing_world_document_loads_an_empty_preview_then_stays_idle() {
     let session = EditorSession::new();
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     let Some(gpu) = crate::viewport_world::shared_test_gpu() else {
@@ -19,9 +19,16 @@ fn missing_world_document_leaves_authoring_preview_idle() {
 
     assert_eq!(
         sync_authoring_viewport_preview(&session, &mut renderer, &mut active_key),
+        Ok(true)
+    );
+    assert_eq!(
+        active_key,
+        Some(ViewportPreviewKey::Empty { context: "world" })
+    );
+    assert_eq!(
+        sync_authoring_viewport_preview(&session, &mut renderer, &mut active_key),
         Ok(false)
     );
-    assert_eq!(active_key, None);
 }
 
 #[test]

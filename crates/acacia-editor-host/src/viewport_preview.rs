@@ -86,20 +86,19 @@ pub fn sync_authoring_viewport_preview(
     active_key: &mut Option<ViewportPreviewKey>,
 ) -> Result<bool, String> {
     let snapshot = session.snapshot();
-    let world = match session.to_node_file() {
-        Ok(world) => world,
-        Err(EditorStateError::NoWorldDocument) => return Ok(false),
+    let preview = match session.to_node_file() {
+        Ok(world) => ViewportPreviewWorld {
+            key: ViewportPreviewKey::World,
+            world,
+            selection: (!snapshot.selected_node_id.is_empty()).then_some(snapshot.selected_node_id),
+            #[cfg(all(
+                feature = "editor-package-acacia-ui",
+                feature = "editor-package-acacia-rendering3d"
+            ))]
+            ui_selection: None,
+        },
+        Err(EditorStateError::NoWorldDocument) => empty_viewport_preview_world("world"),
         Err(err) => return Err(format!("viewport world serialize failed: {err}")),
-    };
-    let preview = ViewportPreviewWorld {
-        key: ViewportPreviewKey::World,
-        world,
-        selection: (!snapshot.selected_node_id.is_empty()).then_some(snapshot.selected_node_id),
-        #[cfg(all(
-            feature = "editor-package-acacia-ui",
-            feature = "editor-package-acacia-rendering3d"
-        ))]
-        ui_selection: None,
     };
     renderer.set_selection(preview.selection.clone());
     if preview_content_matches(active_key.as_ref(), &preview.key) {
@@ -467,6 +466,10 @@ pub fn thumbnail_preview_world(
         },
         nodes,
     }
+}
+
+pub(crate) fn empty_authoring_world() -> NodeFile {
+    empty_viewport_preview_world("world").world
 }
 
 fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {
