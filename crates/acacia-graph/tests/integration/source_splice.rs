@@ -212,3 +212,37 @@ impl GraphDocumentTestExt for acacia_graph::GraphDocument {
         self.nodes.iter_mut().find(|node| node.id == id).unwrap()
     }
 }
+
+#[test]
+fn first_entries_replace_empty_arrays_without_reformatting_untouched_source() {
+    let rich = GraphSourceDocument::parse(RICH).unwrap().into_graph();
+    let empty = acacia_graph::GraphDocument::new(rich.id, rich.domain.clone(), rich.domain_version);
+    let source = GraphSourceDocument::from_graph(empty).unwrap();
+    let text = source
+        .source_text()
+        .replace("edges = []", "edges = [\n] # preserve edge comment");
+    let source = GraphSourceDocument::parse_str(&text).unwrap();
+    let mut candidate = rich.clone();
+    candidate.settings.clear();
+    candidate.extensions.clear();
+    let populated = source.apply_document_change(&candidate).unwrap();
+    assert_eq!(populated.graph(), &candidate);
+    assert!(populated.source_text().contains("# preserve edge comment"));
+    let node_only = acacia_graph::GraphDocument {
+        nodes: candidate
+            .nodes
+            .iter()
+            .map(|node| GraphNode {
+                ports: Vec::new(),
+                ..node.clone()
+            })
+            .collect(),
+        edges: Vec::new(),
+        ..candidate.clone()
+    };
+    let source = GraphSourceDocument::from_graph(node_only).unwrap();
+    let mut changed = candidate.clone();
+    changed.nodes[0].position = [13.0, 27.0];
+    let populated = source.apply_document_change(&changed).unwrap();
+    assert_eq!(populated.graph(), &changed);
+}
