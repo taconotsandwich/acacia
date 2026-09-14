@@ -93,7 +93,11 @@ fn session_animation_clip2d_timing_edit_rewrites_asset_and_refreshes_surfaces() 
         .clone();
     session.select_asset(&asset_id);
 
-    let result = session.animation_clip2d_set_sample_rate(&asset_id, "12");
+    let stamp = session.snapshot().animation_selection.sample_rate_stamp;
+    let result = session.edit_animation_sample_rate(&stamp, "12");
+    assert!(!session
+        .edit_animation_sample_rate(&stamp, "24")
+        .is_success());
 
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
     assert!(result.refresh_hints.contains(&EditorRefreshHint::World));
@@ -102,6 +106,25 @@ fn session_animation_clip2d_timing_edit_rewrites_asset_and_refreshes_surfaces() 
     assert!(std::fs::read_to_string(&source)
         .unwrap()
         .contains("duration = 0.08333333333333333"));
+    let after_rate = std::fs::read(&source).unwrap();
+    let stamp = session.snapshot().animation_selection.duration_stamp;
+    assert!(session
+        .edit_animation_key_duration(&stamp, "0.25")
+        .is_success());
+    assert!(!session
+        .edit_animation_key_duration(&stamp, "0.5")
+        .is_success());
+    assert_eq!(
+        session
+            .snapshot()
+            .animation_selection
+            .selected
+            .unwrap()
+            .duration,
+        0.25
+    );
+    assert!(session.undo().is_success());
+    assert_eq!(std::fs::read(&source).unwrap(), after_rate);
 }
 
 #[cfg(feature = "editor-package-acacia-animation3d")]
@@ -136,7 +159,11 @@ fn session_animation_clip3d_sample_rate_edit_rewrites_asset_and_refreshes_surfac
         .clone();
     session.select_asset(&asset_id);
 
-    let result = session.animation_clip3d_set_sample_rate(&asset_id, "48");
+    let stamp = session.snapshot().animation_selection.sample_rate_stamp;
+    let result = session.edit_animation_sample_rate(&stamp, "48");
+    assert!(!session
+        .edit_animation_sample_rate(&stamp, "60")
+        .is_success());
 
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
     assert!(result.refresh_hints.contains(&EditorRefreshHint::World));

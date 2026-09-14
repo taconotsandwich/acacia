@@ -1,4 +1,3 @@
-use acacia_editor::session::EditorCommandResult;
 use slint::ComponentHandle;
 
 use crate::EditorBridge;
@@ -38,75 +37,67 @@ pub(super) fn wire_animation_actions(surface: ActionSurface<'_>, context: &Actio
     animation.on_animation_set_sample_rate({
         let context = context.clone();
         let weak = window.as_weak();
-        move |value| {
+        move |stamp, value| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let value = value.to_string();
-            run_command(&context, &window, move |session| {
-                let Some(view) = session.snapshot().animation_panel else {
-                    return EditorCommandResult::no_op(
-                        "Select an animation clip asset to edit sample rate.",
-                        "animation",
-                        Vec::new(),
-                    );
-                };
-                if !view.editable {
-                    return EditorCommandResult::no_op(
-                        "Selected animation context is read-only.",
-                        "animation",
-                        Vec::new(),
-                    );
-                }
-                match view.clip_kind.as_str() {
-                    "acacia.animation2d.animationclip2d" => {
-                        session.animation_clip2d_set_sample_rate(&view.asset_id, &value)
-                    }
-                    "acacia.animation3d.animationclip3d" => {
-                        session.animation_clip3d_set_sample_rate(&view.asset_id, &value)
-                    }
-                    _ => EditorCommandResult::no_op(
-                        "Selected animation clip kind has no sample-rate editor.",
-                        "animation",
-                        Vec::new(),
-                    ),
-                }
+            run_command(&context, &window, |session| {
+                session.edit_animation_sample_rate(stamp.as_str(), value.as_str())
             });
         }
     });
-
     animation.on_animation_set_key_duration({
         let context = context.clone();
         let weak = window.as_weak();
-        move |index, value| {
+        move |stamp, value| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let value = value.to_string();
-            run_command(&context, &window, move |session| {
-                let Some(view) = session.snapshot().animation_panel else {
-                    return EditorCommandResult::no_op(
-                        "Select an animation clip asset to edit key duration.",
-                        "animation",
-                        Vec::new(),
-                    );
-                };
-                if !view.editable || view.clip_kind != "acacia.animation2d.animationclip2d" {
-                    return EditorCommandResult::no_op(
-                        "Selected animation context is read-only.",
-                        "animation",
-                        Vec::new(),
-                    );
-                }
-                let Ok(key_index) = usize::try_from(index) else {
-                    return EditorCommandResult::no_op(
-                        "Select an animation key to edit duration.",
-                        "animation",
-                        Vec::new(),
-                    );
-                };
-                session.animation_clip2d_set_key_duration(&view.asset_id, key_index, &value)
+            run_command(&context, &window, |session| {
+                session.edit_animation_key_duration(stamp.as_str(), value.as_str())
             });
         }
+    });
+    animation.on_animation_select_key({
+        let context = context.clone();
+        let weak = window.as_weak();
+        move |index| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let Ok(index) = usize::try_from(index) else {
+                return;
+            };
+            let selection = context.session().borrow_mut().select_animation_key(index);
+            present_selection(&window, &context, &selection);
+        }
+    });
+    animation.on_animation_scrub({
+        let context = context.clone();
+        let weak = window.as_weak();
+        move |time| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let selection = context.session().borrow_mut().scrub_animation(time);
+            present_selection(&window, &context, &selection);
+        }
+    });
+}
+
+fn present_selection(
+    window: &crate::MainWindow,
+    context: &ActionContext,
+    selection: &acacia_editor::presentation::animation::AnimationSelection,
+) {
+    crate::dock::sinks::sync_animation_selection(
+        &window.global::<crate::AnimationContract>(),
+        selection,
+    );
+    context.ui().floating_windows().for_each(|floating| {
+        crate::dock::sinks::sync_animation_selection(
+            &floating.global::<crate::AnimationContract>(),
+            selection,
+        );
     });
 }

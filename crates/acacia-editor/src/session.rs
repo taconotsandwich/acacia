@@ -190,6 +190,7 @@ impl EditorCommandResult {
 pub struct EditorSession {
     presentation: crate::presentation::EditorPresentation,
     log_view: crate::presentation::activity::LogView,
+    animation_view: crate::presentation::animation::AnimationView,
     workspace: WorkspaceDomain,
     snapshots: SnapshotHandle,
     launcher: LauncherService,
@@ -217,6 +218,7 @@ impl Default for EditorSession {
             workspace,
             presentation: crate::presentation::EditorPresentation::default(),
             log_view: crate::presentation::activity::LogView::default(),
+            animation_view: crate::presentation::animation::AnimationView::default(),
             snapshots,
             launcher: LauncherService::new(),
             extensions: ExtensionDomain::default(),

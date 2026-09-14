@@ -1,3 +1,4 @@
+use acacia_editor::presentation::animation::{animation_keys, AnimationSelection};
 use acacia_editor::state::{AnimationPanelView, EditorPanelSnapshot};
 use slint::SharedString;
 
@@ -70,6 +71,7 @@ pub(super) fn set_timeline(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnaps
 /// sequences.
 pub(super) fn set_animation(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let animation = surfaces.animation();
+    sync_animation_selection(animation, &snapshot.animation_selection);
     let Some(view) = snapshot.animation_panel.as_ref() else {
         animation.set_animation_has_selection(false);
         animation.set_animation_asset_name(SharedString::new());
@@ -86,8 +88,6 @@ pub(super) fn set_animation(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnap
         animation.set_animation_key_count(0);
         animation.set_animation_lane_rows(vec_model(Vec::<AnimationLaneRow>::new()));
         animation.set_animation_key_rows(vec_model(Vec::<AnimationKeyRow>::new()));
-        animation.set_animation_selected_key_index(-1);
-        clear_animation_selected_key(animation);
         return;
     };
 
@@ -104,11 +104,7 @@ pub(super) fn set_animation(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnap
     animation.set_animation_repeat_count(SharedString::from(view.repeat_count.as_str()));
     animation.set_animation_direction(SharedString::from(view.direction.as_str()));
     let (lane_rows, key_rows) = animation_rows(view);
-    let requested = animation.get_animation_selected_key_index();
-    let selected = animation_selected_key_index(&key_rows, requested);
     animation.set_animation_key_count(key_rows.len() as i32);
-    animation.set_animation_selected_key_index(selected);
-    set_animation_selected_key(animation, &key_rows, selected);
     animation.set_animation_lane_rows(vec_model(lane_rows));
     animation.set_animation_key_rows(vec_model(key_rows));
 }
@@ -129,17 +125,13 @@ pub(super) fn animation_rows(
             key_count: lane.keys.len() as i32,
         })
         .collect::<Vec<_>>();
-    let key_rows = view
-        .lanes
-        .iter()
-        .flat_map(|lane| lane.keys.iter().map(move |key| (lane.index as i32, key)))
-        .enumerate()
-        .map(|(index, (lane_index, key))| AnimationKeyRow {
-            index: index as i32,
-            lane_index,
-            label: SharedString::from(key.label.as_str()),
-            value: SharedString::from(key.value.as_str()),
-            source: SharedString::from(key.source.as_str()),
+    let key_rows = animation_keys(view)
+        .map(|key| AnimationKeyRow {
+            index: key.index as i32,
+            lane_index: key.lane_index as i32,
+            label: key.label.into(),
+            value: key.value.into(),
+            source: key.source.into(),
             time_s: key.time,
             duration_s: key.duration,
         })
@@ -147,41 +139,17 @@ pub(super) fn animation_rows(
     (lane_rows, key_rows)
 }
 
-pub(super) fn animation_selected_key_index(key_rows: &[AnimationKeyRow], requested: i32) -> i32 {
-    if key_rows.iter().any(|key| key.index == requested) {
-        requested
-    } else {
-        key_rows.first().map_or(-1, |key| key.index)
-    }
-}
-
-fn set_animation_selected_key(
-    animation: &AnimationContract,
-    key_rows: &[AnimationKeyRow],
-    selected: i32,
-) {
-    let Some(key) = animation_selected_key(key_rows, selected) else {
-        clear_animation_selected_key(animation);
-        return;
-    };
-    animation.set_animation_selected_key_label(key.label.clone());
-    animation.set_animation_selected_key_value(key.value.clone());
-    animation.set_animation_selected_key_source(key.source.clone());
-    animation.set_animation_selected_key_time_s(key.time_s);
-    animation.set_animation_selected_key_duration_s(key.duration_s);
-}
-
-pub(super) fn animation_selected_key(
-    key_rows: &[AnimationKeyRow],
-    selected: i32,
-) -> Option<&AnimationKeyRow> {
-    key_rows.iter().find(|key| key.index == selected)
-}
-
-fn clear_animation_selected_key(animation: &AnimationContract) {
-    animation.set_animation_selected_key_label(SharedString::new());
-    animation.set_animation_selected_key_value(SharedString::new());
-    animation.set_animation_selected_key_source(SharedString::new());
-    animation.set_animation_selected_key_time_s(0.0);
-    animation.set_animation_selected_key_duration_s(0.0);
+pub fn sync_animation_selection(animation: &AnimationContract<'_>, selection: &AnimationSelection) {
+    animation.set_animation_sample_rate_stamp(selection.sample_rate_stamp.as_str().into());
+    animation.set_animation_duration_stamp(selection.duration_stamp.as_str().into());
+    animation.set_animation_sample_rate_editable(selection.sample_rate_editable);
+    animation.set_animation_key_duration_editable(selection.key_duration_editable);
+    animation.set_animation_playhead_s(selection.playhead);
+    let key = selection.selected.as_ref();
+    animation.set_animation_selected_key_index(key.map_or(-1, |key| key.index as i32));
+    animation.set_animation_selected_key_label(key.map_or("", |key| key.label.as_str()).into());
+    animation.set_animation_selected_key_value(key.map_or("", |key| key.value.as_str()).into());
+    animation.set_animation_selected_key_source(key.map_or("", |key| key.source.as_str()).into());
+    animation.set_animation_selected_key_time_s(key.map_or(0.0, |key| key.time));
+    animation.set_animation_selected_key_duration_s(key.map_or(0.0, |key| key.duration));
 }

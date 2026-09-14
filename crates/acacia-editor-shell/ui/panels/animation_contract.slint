@@ -1,19 +1,6 @@
 import { AnimationLaneRow, AnimationKeyRow } from "../theme.slint";
 
-// The Animation panel's own contract with the Rust shell: the snapshot-driven
-// lane/key rows and status it presents, the playhead and key selection it owns,
-// the clip-authoring actions it fires.
-//
-// Animation-clip creation and its package-capability gate stay on EditorActions
-// and EditorBridge because the main and floating menus plus the Assets panel
-// use them too.
-//
-// Like every Slint global this is per-component-instance, so MAIN and each
-// floating panel window carry their own copy: the sink layer publishes into the
-// copy of the window it is syncing (dock::sinks::PanelSurfaces), MAIN's
-// view-state is mirrored onto every floating copy
-// (app::surface_projection::copy_panel_view_state), and the actions are
-// installed once per window through the shared ActionSurface.
+// Session-owned animation data and selection, projected into each window.
 export global AnimationContract {
     // --- Panel data (snapshot-driven) ---
     // Populated by dock::sinks::set_animation from AnimationClip2D/3D assets or
@@ -34,16 +21,23 @@ export global AnimationContract {
     in property <[AnimationLaneRow]> animation-lane-rows;
     in property <[AnimationKeyRow]> animation-key-rows;
 
-    // --- View-state (owned by the UI) ---
-    in-out property <float> animation-playhead-s;
-    in-out property <int> animation-selected-key-index: -1;
-    in-out property <string> animation-selected-key-label;
-    in-out property <string> animation-selected-key-value;
-    in-out property <string> animation-selected-key-source;
-    in-out property <float> animation-selected-key-time-s;
-    in-out property <float> animation-selected-key-duration-s;
+    in property <string> animation-sample-rate-stamp;
+    in property <string> animation-duration-stamp;
+    in property <bool> animation-sample-rate-editable;
+    in property <bool> animation-key-duration-editable;
+
+    // --- Session-owned selection ---
+    in property <float> animation-playhead-s;
+    in property <int> animation-selected-key-index: -1;
+    in property <string> animation-selected-key-label;
+    in property <string> animation-selected-key-value;
+    in property <string> animation-selected-key-source;
+    in property <float> animation-selected-key-time-s;
+    in property <float> animation-selected-key-duration-s;
 
     // --- Actions ---
-    callback animation-set-sample-rate(string);
-    callback animation-set-key-duration(int, string);
+    callback animation-set-sample-rate(string, string);
+    callback animation-set-key-duration(string, string);
+    callback animation-select-key(int);
+    callback animation-scrub(float);
 }

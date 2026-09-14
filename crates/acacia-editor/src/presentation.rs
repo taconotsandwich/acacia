@@ -1,4 +1,5 @@
 pub mod activity;
+pub mod animation;
 pub mod asset_inspector;
 pub mod asset_structure;
 pub mod assets;

@@ -101,6 +101,7 @@ pub struct EditorPanelSnapshot {
     /// unless the active asset selection is an `AnimationClip2D` or
     /// `AnimationClip3D` `.acaciadata`.
     pub animation_panel: Option<AnimationPanelView>,
+    pub animation_selection: crate::presentation::animation::AnimationSelection,
     /// Project-relative path of the open world document, or `None` when none is
     /// open. Doubles as the document id on the wire.
     pub world_document_path: Option<String>,

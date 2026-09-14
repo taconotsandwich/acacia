@@ -86,15 +86,13 @@ export component AnimationPanel inherits Rectangle {
             if AnimationContract.animation-has-selection: FlatField {
                 width: 64px;
                 text: "\{AnimationContract.animation-sample-rate}";
-                enabled: AnimationContract.animation-editable
-                    && (AnimationContract.animation-clip-kind == "acacia.animation2d.animationclip2d"
-                        || AnimationContract.animation-clip-kind == "acacia.animation3d.animationclip3d");
+                enabled: AnimationContract.animation-sample-rate-editable;
                 control-height: Theme.field-height;
                 text-size: Theme.font-caption;
                 alignment: right;
-                commit-stamp: AnimationContract.animation-asset-name + ":fps";
+                commit-stamp: AnimationContract.animation-sample-rate-stamp;
                 accepted(value) => {
-                    AnimationContract.animation-set-sample-rate(value);
+                    AnimationContract.animation-set-sample-rate(AnimationContract.animation-sample-rate-stamp, value);
                 }
             }
         }
@@ -153,17 +151,17 @@ export component AnimationPanel inherits Rectangle {
             mouse-cursor: MouseCursor.ew-resize;
             moved => {
                 if (self.pressed) {
-                    AnimationContract.animation-playhead-s = ControlLogic.linear-value(
+                    AnimationContract.animation-scrub(ControlLogic.linear-value(
                         self.mouse-x, 0px, root.px-per-second,
-                        0, AnimationContract.animation-duration-s);
+                        0, AnimationContract.animation-duration-s));
                 }
             }
             pointer-event(event) => {
                 if (event.button == PointerEventButton.left
                     && event.kind == PointerEventKind.down) {
-                    AnimationContract.animation-playhead-s = ControlLogic.linear-value(
+                    AnimationContract.animation-scrub(ControlLogic.linear-value(
                         self.mouse-x, 0px, root.px-per-second,
-                        0, AnimationContract.animation-duration-s);
+                        0, AnimationContract.animation-duration-s));
                 }
             }
         }
@@ -327,17 +325,17 @@ export component AnimationPanel inherits Rectangle {
             mouse-cursor: MouseCursor.ew-resize;
             moved => {
                 if (self.pressed) {
-                    AnimationContract.animation-playhead-s = ControlLogic.linear-value(
+                    AnimationContract.animation-scrub(ControlLogic.linear-value(
                         self.mouse-x, 0px, root.px-per-second,
-                        0, AnimationContract.animation-duration-s);
+                        0, AnimationContract.animation-duration-s));
                 }
             }
             pointer-event(event) => {
                 if (event.button == PointerEventButton.left
                     && event.kind == PointerEventKind.down) {
-                    AnimationContract.animation-playhead-s = ControlLogic.linear-value(
+                    AnimationContract.animation-scrub(ControlLogic.linear-value(
                         self.mouse-x, 0px, root.px-per-second,
-                        0, AnimationContract.animation-duration-s);
+                        0, AnimationContract.animation-duration-s));
                 }
             }
         }
@@ -380,13 +378,7 @@ export component AnimationPanel inherits Rectangle {
                 width: max(key.duration-s * root.px-per-second, root.key-hit-width);
                 height: root.lane-height;
                 clicked => {
-                    AnimationContract.animation-selected-key-index = key.index;
-                    AnimationContract.animation-selected-key-label = key.label;
-                    AnimationContract.animation-selected-key-value = key.value;
-                    AnimationContract.animation-selected-key-source = key.source;
-                    AnimationContract.animation-selected-key-time-s = key.time-s;
-                    AnimationContract.animation-selected-key-duration-s = key.duration-s;
-                    AnimationContract.animation-playhead-s = key.time-s;
+                    AnimationContract.animation-select-key(key.index);
                 }
             }
         }
@@ -473,25 +465,21 @@ export component AnimationPanel inherits Rectangle {
                     font-family: Theme.ui-font;
                     overflow: elide;
                 }
-                if AnimationContract.animation-editable
-                    && AnimationContract.animation-clip-kind == "acacia.animation2d.animationclip2d": FlatField {
+                if AnimationContract.animation-key-duration-editable: FlatField {
                     width: 86px;
                     text: "\{AnimationContract.animation-selected-key-duration-s}";
                     enabled: true;
                     control-height: Theme.inspector-field-height;
                     text-size: Theme.font-body;
                     alignment: right;
-                    commit-stamp: AnimationContract.animation-asset-name
-                        + ":key:"
-                        + "\{AnimationContract.animation-selected-key-index}";
+                    commit-stamp: AnimationContract.animation-duration-stamp;
                     accepted(value) => {
                         AnimationContract.animation-set-key-duration(
-                            AnimationContract.animation-selected-key-index,
+                            AnimationContract.animation-duration-stamp,
                             value);
                     }
                 }
-                if !AnimationContract.animation-editable
-                    || AnimationContract.animation-clip-kind != "acacia.animation2d.animationclip2d": Text {
+                if !AnimationContract.animation-key-duration-editable: Text {
                     text: "\{AnimationContract.animation-selected-key-duration-s}s";
                     color: Theme.text;
                     font-size: Theme.font-label;

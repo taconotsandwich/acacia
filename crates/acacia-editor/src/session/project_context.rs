@@ -272,6 +272,7 @@ impl EditorSession {
         self.workspace
             .replace_project(replacement.candidate_state, replacement.import_service);
         self.log_view.clear_selection();
+        self.animation_view.clear();
         self.presentation.reparent_marked_node.clear();
         self.presentation.structure_selection = Default::default();
         self.presentation.inspector.ui_document = Default::default();
@@ -524,6 +525,7 @@ impl EditorSession {
             snapshot.animation_panel = project::selected_animation_view(&self.workspace.state);
         }
         snapshot.log_panel = self.log_view.project(&snapshot);
+        snapshot.animation_selection = self.animation_view.project(&snapshot);
         snapshot
     }
 
