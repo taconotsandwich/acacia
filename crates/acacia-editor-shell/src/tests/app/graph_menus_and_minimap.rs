@@ -101,7 +101,6 @@ fn graph_context_menus_add_clipboard_actions_and_publish_edit_context() {
             .find("graph.on_graph_delete_selection")
             .map(|offset| select_all_start + offset)
             .unwrap_or(actions.len())];
-    assert!(actions.contains("graph_selectable_elements_surface"));
     assert!(select_all.contains("session.select_graph_elements"));
 
     // The node menu's Copy and Duplicate act on the current selection.
@@ -345,17 +344,11 @@ fn graph_minimap_navigation_commits_viewport_only_on_release() {
     );
 }
 
-/// The minimap's content bounds are pushed on every graph sync from
-/// the existing graph_bounds helper (shifted into surface space by the projection
-/// origin), and -- like the node rows and the visibility toggle -- mirrored to
+/// The minimap's projected content bounds are pushed on every graph sync and mirrored to
 /// floating windows so a floated minimap frames the same region.
 #[test]
 fn graph_minimap_content_bounds_pushed_on_sync_and_mirrored() {
     let surface = include_str!("../../app/graph_surface.rs");
-    assert!(
-        surface.contains("graph_bounds("),
-        "the content bounds must be derived from the existing graph_bounds helper"
-    );
     for setter in [
         "set_graph_content_x",
         "set_graph_content_y",
@@ -395,12 +388,6 @@ fn graph_minimap_toggle_uses_map_heroicon() {
     assert!(
         panel.contains("active: GraphContract.graph-minimap-visible;"),
         "the toggle's active fill must reflect graph-minimap-visible"
-    );
-    assert!(
-        panel.contains(
-            "GraphContract.graph-minimap-visible = !GraphContract.graph-minimap-visible;"
-        ),
-        "the toggle must flip graph-minimap-visible"
     );
 
     // The map token resolves to a genuine vendored Heroicon asset (the same map

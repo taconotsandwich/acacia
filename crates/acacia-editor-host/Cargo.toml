@@ -72,6 +72,7 @@ editor-package-acacia-editor = [
     "dep:acacia-import",
 ]
 editor-package-acacia-graph = [
+    "acacia-editor?/editor-package-acacia-graph",
     "dep:acacia-graph",
     "acacia-editor-manifest?/editor-package-acacia-graph",
 ]
@@ -145,6 +146,7 @@ editor-package-acacia-timeline = [
 ]
 editor-package-acacia-tweening = ["acacia-editor-manifest?/editor-package-acacia-tweening"]
 editor-package-acacia-ui = [
+    "acacia-editor?/editor-package-acacia-ui",
     "editor-package-acacia-window",
     "dep:acacia-ui",
     "dep:acacia-ui-paint",

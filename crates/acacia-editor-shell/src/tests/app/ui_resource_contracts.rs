@@ -188,19 +188,6 @@ fn expected_owner_methods(owner: &str) -> &'static [&'static str] {
             "thumbnails",
             "toasts",
         ],
-        "GraphSurfaceState" => &[
-            "clear_document",
-            "clear_projection",
-            "compensate_origin",
-            "drag_snap",
-            "elements_in_rect",
-            "hit_at",
-            "new",
-            "ranked_create_options",
-            "replace_create_source",
-            "selectable_elements",
-            "set_projection",
-        ],
         "ThumbnailCache" => &[
             "clear_all",
             "clear_renders",
@@ -317,7 +304,6 @@ fn ui_lifetime_resources_are_owned_by_the_application_graph() {
     let application = include_str!("../../app/application.rs");
     let context = include_str!("../../app/action_context.rs");
     let resources = include_str!("../../app/ui_resources.rs");
-    let graph_surface_state = include_str!("../../app/graph_surface/state.rs");
     let floating_construction = include_str!("../../app/dock_floating.rs");
     let floating = include_str!("../../app/floating_windows.rs");
     let console = include_str!("../../app/console.rs");
@@ -453,7 +439,6 @@ fn ui_lifetime_resources_are_owned_by_the_application_graph() {
 
     for (name, source) in [
         ("UiResources", resources),
-        ("GraphSurfaceState", graph_surface_state),
         ("FloatingWindows", floating),
         ("ToastQueue", toasts),
         ("ThumbnailCache", thumbnails),
@@ -492,12 +477,6 @@ fn ui_lifetime_resources_are_owned_by_the_application_graph() {
             "new",
             "app/application.rs",
             "app/application.rs::EditorApplication::new",
-        ),
-        (
-            "GraphSurfaceState",
-            "new",
-            "app/ui_resources.rs",
-            "app/ui_resources.rs::UiResources::new",
         ),
         (
             "ThumbnailCache",

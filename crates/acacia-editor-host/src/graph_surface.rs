@@ -16,43 +16,52 @@ struct GraphHitProjection {
     wires: Vec<GraphWireProjection>,
 }
 
-pub(in crate::app) struct GraphSurfaceState {
+pub struct GraphSurfaceState {
     hit_projection: RefCell<Option<GraphHitProjection>>,
+    view: RefCell<GraphView>,
     create_source: RefCell<Vec<GraphNodeCreateOption>>,
     last_origin: Cell<Option<(AssetId, [f32; 2])>>,
 }
 
+impl Default for GraphSurfaceState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl GraphSurfaceState {
-    pub(in crate::app) fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             hit_projection: RefCell::new(None),
+            view: RefCell::new(GraphView::default()),
             create_source: RefCell::new(Vec::new()),
             last_origin: Cell::new(None),
         }
     }
 
-    pub(super) fn set_projection(&self, projection: &GraphProjection) {
+    pub fn set_projection(&self, projection: &GraphProjection) {
         *self.hit_projection.borrow_mut() = Some(GraphHitProjection {
             element_rects: projection.element_rects.clone(),
             wires: projection.wires.clone(),
         });
     }
 
-    pub(super) fn clear_projection(&self) {
+    pub fn clear_projection(&self) {
         *self.hit_projection.borrow_mut() = None;
     }
 
-    pub(super) fn clear_document(&self) {
+    pub fn clear_document(&self) {
         self.clear_projection();
         self.create_source.borrow_mut().clear();
         self.last_origin.set(None);
+        self.clear_pending_port();
     }
 
-    pub(super) fn replace_create_source(&self, source: Vec<GraphNodeCreateOption>) {
+    pub fn replace_create_source(&self, source: Vec<GraphNodeCreateOption>) {
         *self.create_source.borrow_mut() = source;
     }
 
-    pub(super) fn ranked_create_options(&self, filter: &str) -> Vec<GraphNodeCreateOption> {
+    pub fn ranked_create_options(&self, filter: &str) -> Vec<GraphNodeCreateOption> {
         let source = self.create_source.borrow();
         let candidates = source
             .iter()
@@ -67,7 +76,7 @@ impl GraphSurfaceState {
             .collect()
     }
 
-    pub(super) fn hit_at(&self, point: [f32; 2]) -> GraphHit {
+    pub fn hit_at(&self, point: [f32; 2]) -> GraphHit {
         self.hit_projection
             .borrow()
             .as_ref()
@@ -75,7 +84,7 @@ impl GraphSurfaceState {
             .unwrap_or_default()
     }
 
-    pub(super) fn elements_in_rect(&self, band: GraphRect) -> Vec<GraphElementId> {
+    pub fn elements_in_rect(&self, band: GraphRect) -> Vec<GraphElementId> {
         self.hit_projection
             .borrow()
             .as_ref()
@@ -83,7 +92,7 @@ impl GraphSurfaceState {
             .unwrap_or_default()
     }
 
-    pub(super) fn selectable_elements(&self) -> Vec<GraphElementId> {
+    pub fn selectable_elements(&self) -> Vec<GraphElementId> {
         self.hit_projection
             .borrow()
             .as_ref()
@@ -106,7 +115,13 @@ impl GraphSurfaceState {
             .unwrap_or_default()
     }
 
-    pub(super) fn drag_snap(&self, dragged: &str, desired: [f32; 2]) -> GraphSnap {
+    pub fn drag_snap(&self, dragged: &str, desired: [f32; 2]) -> GraphSnap {
+        if !self.view.borrow().snap_enabled {
+            return GraphSnap {
+                position: desired,
+                guides: Vec::new(),
+            };
+        }
         let projection = self.hit_projection.borrow();
         let Some(projection) = projection.as_ref() else {
             return GraphSnap {
@@ -132,7 +147,7 @@ impl GraphSurfaceState {
         }
     }
 
-    pub(super) fn compensate_origin(
+    pub fn compensate_origin(
         &self,
         document: AssetId,
         pan: [f32; 2],
@@ -156,5 +171,64 @@ impl GraphSurfaceState {
         };
         self.last_origin.set(Some((document, new_origin)));
         compensated
+    }
+}
+
+mod project;
+pub use project::{project_graph_snapshot, reconcile_graph_origin_shift, GraphPanel};
+
+#[cfg(test)]
+#[path = "tests/graph_surface/mod.rs"]
+mod tests;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GraphView {
+    pub snap_enabled: bool,
+    pub minimap_visible: bool,
+    pub pending_port: String,
+}
+
+impl Default for GraphView {
+    fn default() -> Self {
+        Self {
+            snap_enabled: true,
+            minimap_visible: true,
+            pending_port: String::new(),
+        }
+    }
+}
+
+impl GraphSurfaceState {
+    pub fn view(&self) -> GraphView {
+        self.view.borrow().clone()
+    }
+    pub fn set_snap_enabled(&self, enabled: bool) {
+        self.view.borrow_mut().snap_enabled = enabled;
+    }
+    pub fn set_minimap_visible(&self, visible: bool) {
+        self.view.borrow_mut().minimap_visible = visible;
+    }
+    pub fn clear_pending_port(&self) {
+        self.view.borrow_mut().pending_port.clear();
+    }
+
+    pub fn select_port(
+        &self,
+        session: &mut acacia_editor::session::EditorSession,
+        port: &str,
+    ) -> acacia_editor::session::EditorCommandResult {
+        let result = session.select_graph_element_by_id("port", port, false);
+        if !result.is_success() {
+            return result;
+        }
+        let pending = std::mem::take(&mut self.view.borrow_mut().pending_port);
+        if pending.is_empty() {
+            self.view.borrow_mut().pending_port = port.to_owned();
+            result
+        } else if pending == port {
+            result
+        } else {
+            session.connect_graph_ports(&pending, port).0
+        }
     }
 }

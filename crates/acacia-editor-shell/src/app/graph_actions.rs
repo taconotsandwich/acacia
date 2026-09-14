@@ -11,17 +11,71 @@ use crate::{EditorBridge, GraphContract};
 
 use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
-use super::graph_surface::{
-    graph_drag_snap_surface, graph_elements_in_rect_surface, graph_guide_rows,
-    graph_hit_at_surface, graph_selectable_elements_surface, open_graph_enum_popover,
-    refresh_graph_create_rows,
-};
+use super::graph_surface::{graph_guide_rows, open_graph_enum_popover, refresh_graph_create_rows};
 use super::ActionContext;
 
 pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionContext) {
     let window = surface.main_window();
     let bridge = surface.global::<EditorBridge>();
     let graph = surface.global::<GraphContract>();
+
+    graph.on_graph_set_snap_enabled({
+        let weak = window.as_weak();
+        let actions = actions.clone();
+        move |enabled| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            actions.ui().graph_surface().set_snap_enabled(enabled);
+            super::graph_surface::sync_graph_view(
+                &window,
+                actions.ui().floating_windows(),
+                actions.ui().graph_surface(),
+            );
+        }
+    });
+    graph.on_graph_set_minimap_visible({
+        let weak = window.as_weak();
+        let actions = actions.clone();
+        move |visible| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            actions.ui().graph_surface().set_minimap_visible(visible);
+            super::graph_surface::sync_graph_view(
+                &window,
+                actions.ui().floating_windows(),
+                actions.ui().graph_surface(),
+            );
+        }
+    });
+    graph.on_graph_clear_pending_port({
+        let weak = window.as_weak();
+        let actions = actions.clone();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            actions.ui().graph_surface().clear_pending_port();
+            super::graph_surface::sync_graph_view(
+                &window,
+                actions.ui().floating_windows(),
+                actions.ui().graph_surface(),
+            );
+        }
+    });
+    graph.on_graph_select_port({
+        let weak = window.as_weak();
+        let actions = actions.clone();
+        move |port| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&actions, &window, |session| {
+                actions.ui().graph_surface().select_port(session, &port)
+            });
+        }
+    });
 
     graph.on_graph_select_element({
         let weak = window.as_weak();
@@ -47,7 +101,16 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
             // first (a pure query with no session borrow), then commit the selection
             // in one transaction. This fires on RELEASE only, so committing here
             // never disturbs the capture invariant.
-            let elements = graph_elements_in_rect_surface(actions.ui().graph_surface(), x, y, w, h);
+            let elements =
+                actions
+                    .ui()
+                    .graph_surface()
+                    .elements_in_rect(crate::graph_projection::GraphRect {
+                        x,
+                        y,
+                        width: w,
+                        height: h,
+                    });
             run_command(&actions, &window, |session| {
                 session.select_graph_elements(elements, additive)
             });
@@ -61,7 +124,7 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let elements = graph_selectable_elements_surface(actions.ui().graph_surface());
+            let elements = actions.ui().graph_surface().selectable_elements();
             run_command(&actions, &window, |session| {
                 session.select_graph_elements(elements, false)
             });
@@ -142,7 +205,7 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
             // reprojection -- like graph-hit-test this stays non-committing so the
             // drag TouchArea keeps its pointer capture. The move itself is committed
             // by graph-move-node on release.
-            let snap = graph_drag_snap_surface(actions.ui().graph_surface(), id.as_str(), [x, y]);
+            let snap = actions.ui().graph_surface().drag_snap(id.as_str(), [x, y]);
             let graph = window.global::<GraphContract>();
             // The snap is computed in surface space; convert to authored (pre-origin)
             // coords, the space graph-move-node and the drag overlay both expect.
@@ -214,7 +277,7 @@ pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionCon
             // Transient hover query only: read the last projection's geometry and
             // publish the classification. No session borrow, no committed edit, no
             // reprojection, so this is safe to fire on every idle pointer move.
-            let hit = graph_hit_at_surface(actions.ui().graph_surface(), [x, y]);
+            let hit = actions.ui().graph_surface().hit_at([x, y]);
             let graph = window.global::<GraphContract>();
             graph.set_graph_hover_kind(SharedString::from(hit.kind));
             graph.set_graph_hover_id(SharedString::from(hit.id.as_str()));

@@ -9,6 +9,11 @@ pub mod frame_diagnostics;
 pub mod game_view_metrics;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub mod graph_projection;
+#[cfg(all(
+    feature = "editor-package-acacia-editor",
+    feature = "editor-package-acacia-graph"
+))]
+pub mod graph_surface;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod import_watcher;
 #[cfg(feature = "editor-package-acacia-editor")]

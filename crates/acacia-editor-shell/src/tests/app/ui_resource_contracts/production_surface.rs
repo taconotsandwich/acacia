@@ -2,7 +2,6 @@
 fn production_app_has_no_ambient_or_compatibility_ui_resource_surface() {
     let owners = [
         "UiResources",
-        "GraphSurfaceState",
         "ThumbnailCache",
         "FloatingWindows",
         "ToastQueue",

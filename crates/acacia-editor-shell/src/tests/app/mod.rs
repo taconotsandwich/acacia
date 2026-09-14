@@ -194,8 +194,6 @@ mod graph_canvas;
 #[cfg(feature = "editor-package-acacia-graph")]
 mod graph_menus_and_minimap;
 #[cfg(feature = "editor-package-acacia-graph")]
-mod graph_origin;
-#[cfg(feature = "editor-package-acacia-graph")]
 mod graph_popovers;
 mod icons_and_declarations;
 mod inspector_wiring;
@@ -219,3 +217,6 @@ mod transport_and_dock;
 mod ui_resource_contracts;
 mod use_contract;
 mod wire_signature_contract;
+
+#[cfg(feature = "editor-package-acacia-graph")]
+mod graph_metrics;

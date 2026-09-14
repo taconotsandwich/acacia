@@ -1,9 +1,9 @@
 use crate::thumbnails::ThumbnailCache;
 
 use super::floating_windows::FloatingWindows;
-#[cfg(feature = "editor-package-acacia-graph")]
-use super::graph_surface::state::GraphSurfaceState;
 use super::toast::ToastQueue;
+#[cfg(feature = "editor-package-acacia-graph")]
+use acacia_editor_host::graph_surface::GraphSurfaceState;
 
 pub(super) struct UiResources {
     thumbnails: ThumbnailCache,

@@ -5,17 +5,14 @@
 //! panel paints. No panel state is ever converted back into Graph source.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
 use std::rc::Rc;
 
-use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphEnumOption, GraphImportState};
+use acacia_editor::graph_authoring::GraphEnumOption;
 use acacia_editor::session::EditorSession;
-use acacia_graph::{GraphElementId, PortDirection};
+use acacia_graph::PortDirection;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use crate::graph_projection::{
-    graph_bounds, GraphGuide, GraphHit, GraphProjection, GraphProjector, GraphRect, GraphSnap,
-};
+use crate::graph_projection::GraphGuide;
 use crate::{
     EditorBridge, GraphContract, GraphCreateRow, GraphEnumRow, GraphGroupRow, GraphGuideRow,
     GraphNodeRow, GraphNoteRow, GraphPortRow, GraphPropertyRow, GraphWireRow, MainWindow,
@@ -24,46 +21,7 @@ use crate::{
 use super::floating_windows::FloatingWindows;
 use super::surface_projection::copy_panel_view_state;
 
-pub(super) mod state;
-
-use self::state::GraphSurfaceState;
-
-/// Cancel a projection-origin shift by sliding the open graph's session pan, so the
-/// on-screen position of every element is unchanged across a bounds-changing edit.
-/// Returns the pan the caller should hand to `push_graph_projection` this sync: the
-/// compensated pan when a shift is detected against the same document, otherwise the
-/// snapshot's own pan.
-///
-/// The compensation is persisted into the *session* view (not merely the bridge) via
-/// the non-journaling `set_graph_viewport`, which creates no undo entry and triggers
-/// no re-entrant sync. Persisting through the session is essential: a bridge-only pan
-/// nudge would be wiped by the next unrelated sync -- whose own delta is zero, so it
-/// would restore the stale committed pan and snap the view straight back. Writing the
-/// compensated pan into the session means the *next* snapshot already carries it.
-///
-/// `new_origin` is the origin the just-computed projection used; `snapshot.view.pan`
-/// / `.zoom` are the pre-compensation session values. The stored origin is refreshed
-/// to `new_origin` on every sync and keyed to the document, upholding the invariant
-/// that the stored origin always matches the origin the session pan is expressed
-/// against -- so paths that already set the pan for the new origin (e.g.
-/// `frame_graph_selection_in_viewport`, which computes pan from the current
-/// projection origin and then triggers a fresh sync) see a zero delta here and are
-/// never double-compensated.
-pub(super) fn reconcile_graph_origin_shift(
-    state: &GraphSurfaceState,
-    session: &mut EditorSession,
-    snapshot: &GraphEditorSnapshot,
-    new_origin: [f32; 2],
-) -> [f32; 2] {
-    let document = snapshot.asset_id;
-    let pan = snapshot.view.pan;
-    let zoom = snapshot.view.zoom;
-    let compensated = state.compensate_origin(document, pan, zoom, new_origin);
-    if compensated != pan {
-        session.set_graph_viewport(compensated, zoom);
-    }
-    compensated
-}
+use acacia_editor_host::graph_surface::{GraphPanel, GraphSurfaceState};
 
 pub(super) fn sync_graph_surface(
     window: &MainWindow,
@@ -71,24 +29,26 @@ pub(super) fn sync_graph_surface(
     floating_windows: &FloatingWindows,
     state: &GraphSurfaceState,
 ) {
-    let (snapshot, create_source, clipboard_has_fragment) = {
-        let session = session.borrow();
+    let (panel, clipboard_has_fragment) = {
+        let mut session = session.borrow_mut();
         (
-            session.graph_snapshot(),
-            session.graph_node_create_options(),
+            state.project_session(&mut session),
             session.has_graph_clipboard(),
         )
     };
-    // The read-only borrow above is dropped before `sync_graph_projection` re-borrows
-    // the session mutably, so the origin-shift compensation can persist through the
-    // session viewport without a double borrow.
-    sync_graph_projection(window, session, state, snapshot.as_ref());
-    // Cache the unfiltered options and re-push the popover rows ranked against the
-    // popover's current filter (an empty filter reproduces the categorized source
-    // order). Keeping the source in Rust lets the transient filter handler re-rank
-    // without a session borrow.
-    state.replace_create_source(create_source);
-    refresh_graph_create_rows(state, &window.global::<GraphContract>());
+    let graph = window.global::<GraphContract>();
+    match panel {
+        Ok(Some(panel)) => push_graph_projection(&window.global::<EditorBridge>(), &graph, &panel),
+        Ok(None) => clear_graph_surface(&graph),
+        Err(error) => {
+            graph.set_graph_has_document(true);
+            graph.set_graph_diagnostic_label(
+                format!("Graph view projection failed: {error}").into(),
+            );
+        }
+    }
+    refresh_graph_create_rows(state, &graph);
+    sync_graph_view(window, floating_windows, state);
 
     let source = window.global::<EditorBridge>();
     // Keep Paste enablement in step with session-owned clipboard state on every
@@ -100,100 +60,24 @@ pub(super) fn sync_graph_surface(
     });
 }
 
-pub(super) fn project_graph_snapshot(
-    snapshot: &GraphEditorSnapshot,
-) -> Result<GraphProjection, String> {
-    let selected = snapshot
-        .view
-        .selection
-        .iter()
-        .copied()
-        .collect::<HashSet<_>>();
-    GraphProjector::default().project(&snapshot.document, &selected)
-}
-
-/// Project the open graph, compensate the session pan for any projection-origin
-/// shift, and push the result to the bridge (plus the pure hit surface).
-///
-/// Split out of `sync_graph_surface` so the read-only snapshot borrow is already
-/// dropped by the time `reconcile_graph_origin_shift` needs the mutable session
-/// borrow to persist the compensation. The projection is computed once, up front,
-/// so the compensation reads the same origin the push then carries to the bridge.
-fn sync_graph_projection(
-    window: &MainWindow,
-    session: &Rc<RefCell<EditorSession>>,
-    state: &GraphSurfaceState,
-    snapshot: Option<&GraphEditorSnapshot>,
-) {
-    let bridge = window.global::<EditorBridge>();
-    let graph = window.global::<GraphContract>();
-    let Some(snapshot) = snapshot else {
-        clear_graph_surface(state, &graph);
-        return;
-    };
-    let projection = match project_graph_snapshot(snapshot) {
-        Ok(projection) => projection,
-        Err(error) => {
-            graph.set_graph_has_document(true);
-            graph.set_graph_diagnostic_label(SharedString::from(format!(
-                "Graph view projection failed: {error}"
-            )));
-            state.clear_projection();
-            return;
-        }
-    };
-    // Compensate the session pan for an origin shift *before* the push, then push the
-    // compensated pan so the bridge and the persisted session viewport agree. The
-    // mutable session borrow is scoped so it never overlaps the push.
-    let pan = {
-        let mut session = session.borrow_mut();
-        reconcile_graph_origin_shift(state, &mut session, snapshot, projection.origin)
-    };
-    push_graph_projection(&bridge, &graph, snapshot, &projection, pan);
-    state.set_projection(&projection);
-}
-
-fn push_graph_projection(
-    bridge: &EditorBridge,
-    graph: &GraphContract,
-    snapshot: &GraphEditorSnapshot,
-    projection: &GraphProjection,
-    pan: [f32; 2],
-) {
+fn push_graph_projection(bridge: &EditorBridge, graph: &GraphContract, panel: &GraphPanel) {
+    let projection = &panel.projection;
     graph.set_graph_has_document(true);
-    graph.set_graph_asset_name(SharedString::from(graph_asset_name(snapshot)));
-    graph.set_graph_domain_label(SharedString::from(snapshot.document.domain.key.as_str()));
-    graph.set_graph_status_label(SharedString::from(graph_status(snapshot)));
-    graph.set_graph_diagnostic_label(SharedString::from(graph_diagnostic_summary(snapshot)));
+    graph.set_graph_asset_name(panel.name.as_str().into());
+    graph.set_graph_domain_label(panel.domain.as_str().into());
+    graph.set_graph_status_label(panel.status.as_str().into());
+    graph.set_graph_diagnostic_label(panel.diagnostic.as_str().into());
     graph.set_graph_surface_width(projection.surface_size[0] as f32);
     graph.set_graph_surface_height(projection.surface_size[1] as f32);
     graph.set_graph_origin_x(projection.origin[0]);
     graph.set_graph_origin_y(projection.origin[1]);
-    // The pan is origin-shift-compensated by `reconcile_graph_origin_shift`, which
-    // also persisted it to the session, so bridge and session agree this sync.
-    bridge.set_graph_pan_x(pan[0]);
-    bridge.set_graph_pan_y(pan[1]);
-    bridge.set_graph_zoom(snapshot.view.zoom);
-
-    // Minimap content bounds: the graph's authored extent (graph_bounds) shifted
-    // into surface space by the projection origin, so it shares the coordinate
-    // space of the node rows below. An empty graph has no meaningful extent, so
-    // push the zero-size sentinel and let the minimap frame the viewport alone.
-    let has_content = !snapshot.document.nodes.is_empty()
-        || !snapshot.document.groups.is_empty()
-        || !snapshot.document.notes.is_empty();
-    if has_content {
-        let bounds = graph_bounds(&snapshot.document);
-        graph.set_graph_content_x(bounds.x + projection.origin[0]);
-        graph.set_graph_content_y(bounds.y + projection.origin[1]);
-        graph.set_graph_content_width(bounds.width);
-        graph.set_graph_content_height(bounds.height);
-    } else {
-        graph.set_graph_content_x(0.0);
-        graph.set_graph_content_y(0.0);
-        graph.set_graph_content_width(0.0);
-        graph.set_graph_content_height(0.0);
-    }
+    bridge.set_graph_pan_x(panel.pan[0]);
+    bridge.set_graph_pan_y(panel.pan[1]);
+    bridge.set_graph_zoom(panel.zoom);
+    graph.set_graph_content_x(panel.content.x);
+    graph.set_graph_content_y(panel.content.y);
+    graph.set_graph_content_width(panel.content.width);
+    graph.set_graph_content_height(panel.content.height);
 
     graph.set_graph_node_rows(vec_model(
         projection
@@ -318,7 +202,7 @@ fn push_graph_projection(
     ));
 }
 
-fn clear_graph_surface(state: &GraphSurfaceState, graph: &GraphContract) {
+fn clear_graph_surface(graph: &GraphContract) {
     graph.set_graph_has_document(false);
     graph.set_graph_asset_name(SharedString::new());
     graph.set_graph_domain_label(SharedString::new());
@@ -337,62 +221,8 @@ fn clear_graph_surface(state: &GraphSurfaceState, graph: &GraphContract) {
     graph.set_graph_content_width(0.0);
     graph.set_graph_content_height(0.0);
     graph.set_graph_create_rows(vec_model(Vec::<GraphCreateRow>::new()));
-    state.clear_document();
     graph.set_graph_create_filter(SharedString::new());
     graph.set_graph_create_highlight(0);
-    graph.set_graph_pending_port_id(SharedString::new());
-}
-
-/// Classify the element under a surface-space graph point using the last pushed
-/// projection. Pure with respect to the editor: it never touches the session and
-/// never reprojects, so the `graph-hit-test` callback can call it on every idle
-/// pointer move. Returns an empty hit when no document is projected.
-pub(super) fn graph_hit_at_surface(state: &GraphSurfaceState, point: [f32; 2]) -> GraphHit {
-    state.hit_at(point)
-}
-
-/// Marquee hit-test over the last pushed projection: the top-level elements whose
-/// rects intersect the surface-space band `(x, y, w, h)`. Like
-/// `graph_hit_at_surface` this is pure with respect to the editor -- it reads the
-/// application-owned geometry and never touches the session or reprojects -- so the
-/// `graph-marquee-select` release handler can classify the band without a borrow.
-pub(super) fn graph_elements_in_rect_surface(
-    state: &GraphSurfaceState,
-    x: f32,
-    y: f32,
-    w: f32,
-    h: f32,
-) -> Vec<GraphElementId> {
-    let band = GraphRect {
-        x,
-        y,
-        width: w,
-        height: h,
-    };
-    state.elements_in_rect(band)
-}
-
-/// Return every selectable top-level element from the last pushed projection.
-/// Pure with respect to the editor: this reads only application-owned geometry,
-/// never touches the session, and never reprojects. Returns an empty set when no
-/// document is projected.
-pub(super) fn graph_selectable_elements_surface(state: &GraphSurfaceState) -> Vec<GraphElementId> {
-    state.selectable_elements()
-}
-
-/// Snap a dragged node against the last pushed projection. `dragged` is the node
-/// id string the `graph-drag-preview` callback carries; `desired` is the surface
-/// top-left the raw drag would place it at. Pure with respect to the editor -- it
-/// reads only the application-owned geometry, never the session -- so the transient
-/// preview handler can call it on every pointer move without a borrow or
-/// reprojection. Falls back to the desired position with no guides when no
-/// document is projected or the id is unknown, so the caller keeps the raw drag.
-pub(super) fn graph_drag_snap_surface(
-    state: &GraphSurfaceState,
-    dragged: &str,
-    desired: [f32; 2],
-) -> GraphSnap {
-    state.drag_snap(dragged, desired)
 }
 
 /// Map pure alignment guides into Slint rows for the graph overlay.
@@ -465,45 +295,21 @@ pub(super) fn open_graph_enum_popover(
     graph.set_graph_enum_field_open(true);
 }
 
-fn graph_asset_name(snapshot: &GraphEditorSnapshot) -> String {
-    snapshot
-        .source_path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("Graph")
-        .to_string()
-}
-
-fn graph_status(snapshot: &GraphEditorSnapshot) -> String {
-    match &snapshot.import_state {
-        GraphImportState::NotAttempted => format!("Revision {} | not compiled", snapshot.revision),
-        GraphImportState::Imported => format!("Revision {} | compiled", snapshot.revision),
-        GraphImportState::Failed(error) => {
-            format!(
-                "Revision {} | last-good output retained: {error}",
-                snapshot.revision
-            )
-        }
-    }
-}
-
-fn graph_diagnostic_summary(snapshot: &GraphEditorSnapshot) -> String {
-    match snapshot.diagnostics.as_slice() {
-        [] => String::new(),
-        [only] => format!("{}: {}", only.code, only.message),
-        diagnostics => format!(
-            "{} diagnostics | {}: {}",
-            diagnostics.len(),
-            diagnostics[0].code,
-            diagnostics[0].message
-        ),
-    }
-}
-
 fn vec_model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(rows))
 }
 
-#[cfg(test)]
-#[path = "../tests/app/graph_surface/mod.rs"]
-mod tests;
+pub(super) fn sync_graph_view(
+    window: &MainWindow,
+    floating_windows: &FloatingWindows,
+    state: &GraphSurfaceState,
+) {
+    let view = state.view();
+    let set = |graph: GraphContract<'_>| {
+        graph.set_graph_snap_enabled(view.snap_enabled);
+        graph.set_graph_minimap_visible(view.minimap_visible);
+        graph.set_graph_pending_port_id(view.pending_port.as_str().into());
+    };
+    set(window.global::<GraphContract>());
+    floating_windows.for_each(|floating| set(floating.global::<GraphContract>()));
+}

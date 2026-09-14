@@ -61,7 +61,7 @@ export global GraphContract {
     in-out property <float> graph-enum-field-y;
     in property <[GraphEnumRow]> graph-enum-field-rows;
 
-    in-out property <string> graph-pending-port-id;
+    in property <string> graph-pending-port-id;
     // Wire currently under the pointer during an idle move. The hit-test pass
     // drives it; until then it stays empty so wire hover styling is inert.
     in-out property <string> graph-hovered-wire-id;
@@ -77,12 +77,12 @@ export global GraphContract {
     in-out property <float> graph-content-y;
     in-out property <float> graph-content-width;
     in-out property <float> graph-content-height;
-    in-out property <bool> graph-minimap-visible: true;
+    in property <bool> graph-minimap-visible: true;
 
     // --- Grid snap + alignment guides (drag preview) ---
     // The persistent toggle is mirrored. The authored preview position and guide
     // rows are rebuilt during a drag and remain transient per-window state.
-    in-out property <bool> graph-snap-enabled: true;
+    in property <bool> graph-snap-enabled: true;
     in-out property <float> graph-snap-authored-x;
     in-out property <float> graph-snap-authored-y;
     in-out property <[GraphGuideRow]> graph-guide-rows;
@@ -90,6 +90,10 @@ export global GraphContract {
     // --- Graph authoring callbacks ---
     // Element type is one of node/port/edge/group/note/variable and `id` is the
     // stable UUID projected in data-acacia-id. Empty type/id clears selection.
+    callback graph-set-snap-enabled(bool);
+    callback graph-set-minimap-visible(bool);
+    callback graph-clear-pending-port();
+    callback graph-select-port(string);
     callback graph-select-element(string, string, bool);
     // Set-based selection over a marquee band in surface coordinates. `additive`
     // unions the intersected elements into the current selection.

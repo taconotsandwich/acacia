@@ -271,10 +271,7 @@ fn graph_drag_preview_snaps_transiently_without_committing() {
         !body.contains("actions.session()"),
         "graph-drag-preview must not borrow the editor session"
     );
-    assert!(
-        body.contains("graph_drag_snap_surface"),
-        "graph-drag-preview must resolve the snap through the pure geometry query"
-    );
+
     assert!(
         body.contains("set_graph_snap_authored_x") && body.contains("set_graph_guide_rows"),
         "graph-drag-preview must publish the transient snapped position and guides"
@@ -574,10 +571,7 @@ fn graph_marquee_commits_selection_only_on_release() {
     let rest = &actions[handler + "graph.on_graph_marquee_select".len()..];
     let end = rest.find("graph.on_graph_select_all").unwrap_or(rest.len());
     let body = &rest[..end];
-    assert!(
-        body.contains("graph_elements_in_rect_surface"),
-        "the marquee handler must classify the band through the pure geometry query"
-    );
+
     assert!(
         body.contains("session.select_graph_elements"),
         "the marquee handler must commit the set selection through the session"
@@ -615,10 +609,7 @@ fn graph_hit_test_handler_publishes_hover_without_committing() {
         !body.contains("run_command"),
         "graph-hit-test must not commit a command or trigger a reprojection"
     );
-    assert!(
-        body.contains("graph_hit_at_surface"),
-        "graph-hit-test must classify the point through the pure hit-test query"
-    );
+
     assert!(
         body.contains("set_graph_hover_kind") && body.contains("set_graph_hover_id"),
         "graph-hit-test must publish the transient hover kind/id"

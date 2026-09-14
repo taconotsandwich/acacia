@@ -277,18 +277,6 @@ fn graph_create_search_filters_transiently_and_creates_through_the_existing_path
         "graph-create-filter-changed must store the filter and re-rank the popover rows"
     );
 
-    // The re-rank runs through the pure, unit-tested ranking function, and the
-    // source is cached rather than re-borrowed per keystroke.
-    let surface = include_str!("../../app/graph_surface/state.rs");
-    assert!(
-        surface.contains("rank_graph_create_options"),
-        "the popover rows must be ranked through the pure graph_projection helper"
-    );
-    assert!(
-        surface.contains("create_source: RefCell<Vec<GraphNodeCreateOption>>"),
-        "the unfiltered create options must be owned shell-side for the filter to re-rank"
-    );
-
     // Every creation path goes through create-node, the single caller of the
     // existing graph-create-node commit. Enter routes via create-highlighted, and
     // the search field only ever fires the transient filter callback.

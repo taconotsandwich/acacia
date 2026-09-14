@@ -1,9 +1,11 @@
+use super::project::graph_status;
 use super::*;
 use acacia_core::AssetId;
+use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use acacia_graph::GraphSourceDocument;
 use std::path::PathBuf;
 
-const RICH: &[u8] = include_bytes!("../../../../../acacia-graph/tests/fixtures/rich.acaciadata");
+const RICH: &[u8] = include_bytes!("../../../../acacia-graph/tests/fixtures/rich.acaciadata");
 
 fn snapshot() -> GraphEditorSnapshot {
     let document = GraphSourceDocument::parse(RICH).unwrap().into_graph();
@@ -36,3 +38,5 @@ fn graph_status_reports_last_good_retention_on_compile_failure() {
     assert!(status.contains("last-good output retained"));
     assert!(status.contains("bad edge"));
 }
+
+mod origin;

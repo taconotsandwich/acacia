@@ -7,7 +7,10 @@
 //! harness exists in this crate) and read the projection + session view state
 //! directly.
 
-use super::*;
+use crate::graph_surface::{
+    project_graph_snapshot, reconcile_graph_origin_shift, GraphSurfaceState,
+};
+use acacia_editor::session::EditorSession;
 
 /// Build a live session with an open two-node graph at known positions and return the
 /// node ids. `anchor` sits at `anchor_pos` (the bounds-defining top-left corner);
@@ -24,7 +27,8 @@ fn open_graph_pan_fixture(
     acacia_graph::NodeId,
 ) {
     use acacia_graph::{
-        descriptor, GraphDocument, GraphId, GraphNode, GraphSourceDocument, NodeId,
+        descriptor, GraphDocument, GraphId, GraphNode, GraphPort, GraphSourceDocument, NodeId,
+        PortCapacity, PortDirection, PortId,
     };
 
     let temp = tempfile::tempdir().unwrap();
@@ -44,7 +48,20 @@ fn open_graph_pan_fixture(
         authored_size: Some([200.0, 120.0]),
         parent: None,
         properties: Default::default(),
-        ports: Vec::new(),
+        ports: [PortDirection::Input, PortDirection::Output]
+            .into_iter()
+            .enumerate()
+            .map(|(order, direction)| GraphPort {
+                id: PortId::new(),
+                definition: descriptor("test.editor.port").unwrap(),
+                direction,
+                data_type: descriptor("test.editor.float").unwrap(),
+                capacity: PortCapacity::Multi,
+                default_value: None,
+                order: order as i32,
+                extensions: Default::default(),
+            })
+            .collect(),
         extensions: Default::default(),
     };
     let mut document =
@@ -75,15 +92,13 @@ fn open_graph_pan_fixture(
 /// sync feeds `reconcile_graph_origin_shift`).
 fn graph_projection_origin(session: &EditorSession) -> [f32; 2] {
     let snapshot = session.graph_snapshot().unwrap();
-    super::super::graph_surface::project_graph_snapshot(&snapshot)
-        .unwrap()
-        .origin
+    project_graph_snapshot(&snapshot).unwrap().origin
 }
 
 /// The surface-space rect of `node` in the current projection.
 fn graph_node_rect(session: &EditorSession, node: acacia_graph::NodeId) -> (f32, f32) {
     let snapshot = session.graph_snapshot().unwrap();
-    let projection = super::super::graph_surface::project_graph_snapshot(&snapshot).unwrap();
+    let projection = project_graph_snapshot(&snapshot).unwrap();
     let rect = projection
         .nodes
         .into_iter()
@@ -102,7 +117,7 @@ fn graph_origin_shift_compensation_keeps_reference_node_fixed_and_shifts_pan() {
 
     let (mut session, _temp, anchor, reference) =
         open_graph_pan_fixture("shift", [100.0, 100.0], [400.0, 300.0]);
-    let surface = super::super::graph_surface::state::GraphSurfaceState::new();
+    let surface = GraphSurfaceState::new();
     let zoom = 1.5_f32;
     session.set_graph_viewport([64.0, -48.0], zoom);
 
@@ -110,12 +125,8 @@ fn graph_origin_shift_compensation_keeps_reference_node_fixed_and_shifts_pan() {
     // document never compensates.
     let origin_before = graph_projection_origin(&session);
     let snapshot_before = session.graph_snapshot().unwrap();
-    let pan_seed = super::super::graph_surface::reconcile_graph_origin_shift(
-        &surface,
-        &mut session,
-        &snapshot_before,
-        origin_before,
-    );
+    let pan_seed =
+        reconcile_graph_origin_shift(&surface, &mut session, &snapshot_before, origin_before);
     assert_eq!(
         pan_seed,
         [64.0, -48.0],
@@ -147,12 +158,8 @@ fn graph_origin_shift_compensation_keeps_reference_node_fixed_and_shifts_pan() {
     );
 
     let snapshot_after = session.graph_snapshot().unwrap();
-    let pan_after = super::super::graph_surface::reconcile_graph_origin_shift(
-        &surface,
-        &mut session,
-        &snapshot_after,
-        origin_after,
-    );
+    let pan_after =
+        reconcile_graph_origin_shift(&surface, &mut session, &snapshot_after, origin_after);
 
     // (b) the session pan shifted by exactly -Δorigin * zoom ...
     assert!((pan_after[0] - (pan_seed[0] - delta[0] * zoom)).abs() < 1e-3);
@@ -183,18 +190,13 @@ fn graph_origin_shift_compensation_is_idempotent_without_a_model_change() {
 
     let (mut session, _temp, anchor, _reference) =
         open_graph_pan_fixture("idem", [100.0, 100.0], [400.0, 300.0]);
-    let surface = super::super::graph_surface::state::GraphSurfaceState::new();
+    let surface = GraphSurfaceState::new();
     session.set_graph_viewport([10.0, 20.0], 1.0);
 
     // Seed the origin.
     let origin0 = graph_projection_origin(&session);
     let snapshot0 = session.graph_snapshot().unwrap();
-    super::super::graph_surface::reconcile_graph_origin_shift(
-        &surface,
-        &mut session,
-        &snapshot0,
-        origin0,
-    );
+    reconcile_graph_origin_shift(&surface, &mut session, &snapshot0, origin0);
 
     // Shift the origin and let the first post-edit sync compensate.
     let mut positions = BTreeMap::new();
@@ -202,12 +204,7 @@ fn graph_origin_shift_compensation_is_idempotent_without_a_model_change() {
     session.move_graph_nodes("Move anchor node", positions);
     let origin1 = graph_projection_origin(&session);
     let snapshot1 = session.graph_snapshot().unwrap();
-    let pan1 = super::super::graph_surface::reconcile_graph_origin_shift(
-        &surface,
-        &mut session,
-        &snapshot1,
-        origin1,
-    );
+    let pan1 = reconcile_graph_origin_shift(&surface, &mut session, &snapshot1, origin1);
 
     // A subsequent sync with no model change: same origin, so no further compensation.
     let origin2 = graph_projection_origin(&session);
@@ -216,12 +213,7 @@ fn graph_origin_shift_compensation_is_idempotent_without_a_model_change() {
         "an unchanged model must not shift the origin"
     );
     let snapshot2 = session.graph_snapshot().unwrap();
-    let pan2 = super::super::graph_surface::reconcile_graph_origin_shift(
-        &surface,
-        &mut session,
-        &snapshot2,
-        origin2,
-    );
+    let pan2 = reconcile_graph_origin_shift(&surface, &mut session, &snapshot2, origin2);
     assert!(
         (pan2[0] - pan1[0]).abs() < 1e-4 && (pan2[1] - pan1[1]).abs() < 1e-4,
         "an unchanged sync must leave the pan fixed ({pan1:?} then {pan2:?})"
@@ -233,7 +225,7 @@ fn graph_origin_shift_compensation_is_idempotent_without_a_model_change() {
 /// id, so a switch re-seeds without a bogus delta.
 #[test]
 fn graph_origin_shift_compensation_does_not_leak_across_a_document_switch() {
-    let surface = super::super::graph_surface::state::GraphSurfaceState::new();
+    let surface = GraphSurfaceState::new();
     let (mut session_a, _temp_a, _anchor_a, _ref_a) =
         open_graph_pan_fixture("doc-a", [100.0, 100.0], [400.0, 300.0]);
     // Document B's bounds min is far from A's, so the two documents' origins differ.
@@ -243,12 +235,7 @@ fn graph_origin_shift_compensation_does_not_leak_across_a_document_switch() {
     session_a.set_graph_viewport([5.0, 5.0], 1.0);
     let origin_a = graph_projection_origin(&session_a);
     let snapshot_a = session_a.graph_snapshot().unwrap();
-    super::super::graph_surface::reconcile_graph_origin_shift(
-        &surface,
-        &mut session_a,
-        &snapshot_a,
-        origin_a,
-    );
+    reconcile_graph_origin_shift(&surface, &mut session_a, &snapshot_a, origin_a);
 
     // Now sync document B. Its asset id differs from A's, so the reconcile must take the
     // re-seed branch and leave B's pan exactly as it went in.
@@ -263,12 +250,7 @@ fn graph_origin_shift_compensation_does_not_leak_across_a_document_switch() {
         origin_a, origin_b,
         "the two documents must have distinct origins for a meaningful guard"
     );
-    let pan_b = super::super::graph_surface::reconcile_graph_origin_shift(
-        &surface,
-        &mut session_b,
-        &snapshot_b,
-        origin_b,
-    );
+    let pan_b = reconcile_graph_origin_shift(&surface, &mut session_b, &snapshot_b, origin_b);
     assert_eq!(
         pan_b,
         [70.0, -30.0],
@@ -281,65 +263,59 @@ fn graph_origin_shift_compensation_does_not_leak_across_a_document_switch() {
     );
 }
 
-/// PARITY: the graph panel's native node-body layout constants (the
-/// `GraphMetrics` global in ui/panels/graph.slint) must equal the Rust
-/// projection's `NODE_HEADER_HEIGHT` / `PROPERTY_ROW_HEIGHT` in
-/// graph_projection.rs. The native header strip and the property rows lay out
-/// against exactly the surface geometry the projection reserves for them (the
-/// row y-coordinates already assume those pixel heights), so any drift between
-/// the two sides would misalign every native node body under the
-/// render-disabled fallback. Both sides are scanned from source and compared,
-/// so bumping one constant without the other trips here.
 #[test]
-fn graph_layout_constants_mirror_the_rust_projection_consts() {
-    let rust_src = include_str!("../../../../acacia-editor-host/src/graph_projection.rs");
-    let slint_src = include_str!("../../../ui/panels/graph.slint");
-
-    // `const NAME: f32 = <n>;` -> <n>.
-    fn rust_const_px(src: &str, name: &str) -> f32 {
-        let marker = format!("const {name}: f32 = ");
-        let start = src
-            .find(&marker)
-            .unwrap_or_else(|| panic!("graph_projection.rs is missing `{marker}`"))
-            + marker.len();
-        let rest = &src[start..];
-        let end = rest
-            .find(';')
-            .unwrap_or_else(|| panic!("`{name}` const is not terminated"));
-        rest[..end]
-            .trim()
-            .parse::<f32>()
-            .unwrap_or_else(|_| panic!("`{name}` is not a plain f32 literal"))
-    }
-
-    // `<name>: <n>px;` in the GraphMetrics global -> <n>. The `<name>: ` colon
-    // form only appears on the definition; every consumer reads it as
-    // `GraphMetrics.<name> * ...` with no trailing colon, so the first hit is
-    // the global's value.
-    fn slint_metric_px(src: &str, name: &str) -> f32 {
-        let marker = format!("{name}: ");
-        let start = src
-            .find(&marker)
-            .unwrap_or_else(|| panic!("graph.slint GraphMetrics is missing `{marker}`"))
-            + marker.len();
-        let rest = &src[start..];
-        let end = rest
-            .find("px;")
-            .unwrap_or_else(|| panic!("`{name}` metric is not a plain `<n>px;` length"));
-        rest[..end]
-            .trim()
-            .parse::<f32>()
-            .unwrap_or_else(|_| panic!("`{name}` metric is not a plain px literal"))
-    }
-
+fn graph_panel_prepares_content_and_clears_geometry_without_losing_view_preferences() {
+    let (mut session, _temp, _, _) =
+        open_graph_pan_fixture("panel-view", [0.0, 0.0], [240.0, 160.0]);
+    let surface = GraphSurfaceState::new();
+    surface.set_snap_enabled(false);
+    surface.set_minimap_visible(false);
+    let panel = surface.project_session(&mut session).unwrap().unwrap();
+    assert_eq!(panel.name, "panel-view.acaciadata");
+    assert!(panel.content.width > 0.0);
+    assert!(panel.content.height > 0.0);
+    assert_eq!(surface.selectable_elements().len(), 2);
+    let before = session.graph_snapshot().unwrap().view;
+    let desired = [37.0, 29.0];
     assert_eq!(
-        slint_metric_px(slint_src, "node-header-height"),
-        rust_const_px(rust_src, "NODE_HEADER_HEIGHT"),
-        "GraphMetrics.node-header-height must mirror NODE_HEADER_HEIGHT"
+        surface
+            .drag_snap(&panel.projection.nodes[0].id.to_string(), desired)
+            .position,
+        desired
     );
-    assert_eq!(
-        slint_metric_px(slint_src, "property-row-height"),
-        rust_const_px(rust_src, "PROPERTY_ROW_HEIGHT"),
-        "GraphMetrics.property-row-height must mirror PROPERTY_ROW_HEIGHT"
-    );
+    let again = surface.project_session(&mut session).unwrap().unwrap();
+    assert_eq!(again.pan, before.pan);
+    session.clear_selection();
+    assert!(surface.project_session(&mut session).unwrap().is_none());
+    assert!(surface.selectable_elements().is_empty());
+    assert!(surface.ranked_create_options("").is_empty());
+    assert!(!surface.view().snap_enabled);
+    assert!(!surface.view().minimap_visible);
+}
+
+#[test]
+fn port_gesture_connects_cancels_and_rejects_missing_ports() {
+    let (mut session, _temp, _, _) = open_graph_pan_fixture("ports", [0.0, 0.0], [240.0, 160.0]);
+    let surface = GraphSurfaceState::new();
+    surface.project_session(&mut session).unwrap();
+    let graph = session.graph_snapshot().unwrap().document;
+    let output = graph.nodes[0].ports[1].id.to_string();
+    let input = graph.nodes[1].ports[0].id.to_string();
+    assert!(surface.select_port(&mut session, &output).is_success());
+    assert_eq!(surface.view().pending_port, output);
+    assert!(!surface.select_port(&mut session, "missing").is_success());
+    assert_eq!(surface.view().pending_port, output);
+    assert!(surface.select_port(&mut session, &output).is_success());
+    assert!(surface.view().pending_port.is_empty());
+    assert!(session.graph_snapshot().unwrap().document.edges.is_empty());
+    assert!(surface.select_port(&mut session, &output).is_success());
+    let result = surface.select_port(&mut session, &input);
+    assert!(result.is_success(), "{result:?}");
+    assert!(surface.view().pending_port.is_empty());
+    assert_eq!(session.graph_snapshot().unwrap().document.edges.len(), 1);
+    let result = surface.select_port(&mut session, &input);
+    assert!(result.is_success(), "{result:?}");
+    session.clear_selection();
+    surface.project_session(&mut session).unwrap();
+    assert!(surface.view().pending_port.is_empty());
 }

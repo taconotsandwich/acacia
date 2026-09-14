@@ -393,7 +393,7 @@ export component GraphPanel inherits Rectangle {
                 enabled: GraphContract.graph-has-document;
                 tooltip: "Snap to grid";
                 clicked => {
-                    GraphContract.graph-snap-enabled = !GraphContract.graph-snap-enabled;
+                    GraphContract.graph-set-snap-enabled(!GraphContract.graph-snap-enabled);
                 }
             }
             FlatButton {
@@ -404,7 +404,7 @@ export component GraphPanel inherits Rectangle {
                 enabled: GraphContract.graph-has-document;
                 tooltip: "Minimap";
                 clicked => {
-                    GraphContract.graph-minimap-visible = !GraphContract.graph-minimap-visible;
+                    GraphContract.graph-set-minimap-visible(!GraphContract.graph-minimap-visible);
                 }
             }
             Rectangle { horizontal-stretch: 1; }
@@ -720,7 +720,7 @@ export component GraphPanel inherits Rectangle {
                         // Do not re-home window focus here: that would steal canvas
                         // focus and break F/Space/Delete after clearing a pending port.
                         root.create-open = false;
-                        GraphContract.graph-pending-port-id = "";
+                        GraphContract.graph-clear-pending-port();
                         accept
                     } else {
                         reject
@@ -1256,16 +1256,7 @@ export component GraphPanel inherits Rectangle {
                                     // Sub-threshold release: keep the accessible
                                     // click-then-click arming exactly as before.
                                     root.wire-drag-armed = false;
-                                    GraphContract.graph-select-element("port", port.id, false);
-                                    if (GraphContract.graph-pending-port-id == "") {
-                                        GraphContract.graph-pending-port-id = port.id;
-                                    } else if (GraphContract.graph-pending-port-id == port.id) {
-                                        GraphContract.graph-pending-port-id = "";
-                                    } else {
-                                        GraphContract.graph-connect-ports(
-                                            GraphContract.graph-pending-port-id, port.id);
-                                        GraphContract.graph-pending-port-id = "";
-                                    }
+                                    GraphContract.graph-select-port(port.id);
                                 } else {
                                     // Cancel: drop the transient drag without committing.
                                     root.wire-drag-active = false;
@@ -1774,7 +1765,7 @@ export component GraphPanel inherits Rectangle {
             // once. Clearing the pending port matches the canvas Escape close site.
             clicked => {
                 root.create-open = false;
-                GraphContract.graph-pending-port-id = "";
+                GraphContract.graph-clear-pending-port();
                 EditorActions.focus-window-root();
                 root.canvas-refocus-request += 1;
             }
