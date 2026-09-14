@@ -1,6 +1,3 @@
-use super::inspector_helpers::{
-    array_path_from_field_key, component_array_op_from, layer_mask_bit_set,
-};
 use super::play_session::{play_chrome_state, play_session_state_label, PlayChromeState};
 use super::{
     append_toast, build_target_for_project, default_new_project_template_id,
@@ -25,7 +22,6 @@ use acacia_editor::play::PlaySessionState;
 use acacia_editor::presentation::preview::UiDocumentPreviewMode;
 use acacia_editor::project_paths::{node_asset_stem, unique_asset_stem, unique_folder_name};
 use acacia_editor::session::EditorRefreshHint;
-use acacia_editor::state::ComponentArrayOp;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_editor_host::viewport_preview::ui_document_preview_world;
 use slint::Model;

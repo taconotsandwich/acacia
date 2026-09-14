@@ -21,10 +21,6 @@ export component FieldEditorRow inherits Rectangle {
     property <bool> vector4-row: root.item.editor-kind == "vec4";
     property <bool> quaternion-row: root.item.editor-kind == "quat";
     property <bool> rgba-row: root.item.editor-kind == "rgba";
-    property <bool> packed-rgba-row: root.rgba-row
-        && root.item.field-key-x == root.item.field-key-y
-        && root.item.field-key-y == root.item.field-key-z
-        && root.item.field-key-z == root.item.field-key-w;
     property <bool> stacked-value: false;
     property <length> row-height: root.stacked-value ? Theme.inspector-stacked-height : Theme.inspector-row-height;
     property <length> field-height: Theme.inspector-field-height;
@@ -88,11 +84,7 @@ export component FieldEditorRow inherits Rectangle {
     // under them: row delegates are reused in place across an inspector
     // target swap, so a still-focused field would otherwise commit the old
     // target's text into the new target's field.
-    property <string> row-stamp: EditorBridge.inspector-target-id
-        + "\n" + root.target-type
-        + "\n" + root.item.component
-        + "\n" + root.item.field-key
-        + "\n" + root.item.raw-value;
+    property <string> row-stamp: root.item.stamp;
 
     height: root.row-height;
     background: transparent;
@@ -122,7 +114,6 @@ export component FieldEditorRow inherits Rectangle {
         width: parent.width;
         height: parent.height;
         item: root.item;
-        target-type: root.target-type;
         row-editable: root.row-editable;
         value-x: root.value-x;
         control-y: root.control-y;
@@ -135,7 +126,6 @@ export component FieldEditorRow inherits Rectangle {
         width: parent.width;
         height: parent.height;
         item: root.item;
-        target-type: root.target-type;
         row-editable: root.row-editable;
         value-x: root.value-x;
         control-y: root.control-y;
@@ -147,7 +137,6 @@ export component FieldEditorRow inherits Rectangle {
         vector4-row: root.vector4-row;
         quaternion-row: root.quaternion-row;
         rgba-row: root.rgba-row;
-        packed-rgba-row: root.packed-rgba-row;
         vec2-cell-width: root.vec2-cell-width;
         vec3-cell-width: root.vec3-cell-width;
         vec4-cell-width: root.vec4-cell-width;
@@ -158,7 +147,6 @@ export component FieldEditorRow inherits Rectangle {
         width: parent.width;
         height: parent.height;
         item: root.item;
-        target-type: root.target-type;
         row-editable: root.row-editable;
         value-x: root.value-x;
         control-y: root.control-y;

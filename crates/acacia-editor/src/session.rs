@@ -86,6 +86,9 @@ pub enum EditorCommandStatus {
     NoOp,
 }
 
+mod inspector;
+pub use inspector::InspectorFieldEdit;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EditorCommandErrorKind {
     Project,

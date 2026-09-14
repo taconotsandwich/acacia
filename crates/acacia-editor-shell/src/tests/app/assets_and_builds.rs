@@ -6,25 +6,6 @@ fn unique_asset_stem_uses_base_when_folder_is_empty() {
 }
 
 #[test]
-fn layer_mask_bit_set_decodes_each_bit_u32_safe() {
-    // Low bits decode straightforwardly.
-    assert!(layer_mask_bit_set("5", 0));
-    assert!(!layer_mask_bit_set("5", 1));
-    assert!(layer_mask_bit_set("5", 2));
-    // The high bit (bit 31) overflows `i32`; the decode stays in `u32` so it
-    // round-trips. `2147483648` == 1 << 31.
-    assert!(layer_mask_bit_set("2147483648", 31));
-    assert!(!layer_mask_bit_set("2147483648", 30));
-    // u32::MAX has every bit set.
-    assert!(layer_mask_bit_set("4294967295", 0));
-    assert!(layer_mask_bit_set("4294967295", 31));
-    // Out-of-range bits and malformed masks read as clear.
-    assert!(!layer_mask_bit_set("5", 32));
-    assert!(!layer_mask_bit_set("5", -1));
-    assert!(!layer_mask_bit_set("not-a-number", 0));
-}
-
-#[test]
 fn platform_build_package_alone_has_no_targets() {
     let temp = tempfile::tempdir().unwrap();
     write_package_test_project(temp.path(), &["acacia-platform-build"]);

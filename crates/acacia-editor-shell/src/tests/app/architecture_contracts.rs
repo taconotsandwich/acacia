@@ -332,8 +332,6 @@ fn asset_actions_are_split_by_domain() {
     }
 
     for callback in [
-        "on_rename_asset",
-        "on_set_asset_labels",
         "on_move_asset",
         "on_delete_asset",
         "on_open_asset",

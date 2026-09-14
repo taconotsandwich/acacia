@@ -106,7 +106,34 @@ impl InspectorPanel {
             panel.ui_collapsed = snapshot.presentation.inspector.ui_document.collapsed;
             panel.rows.extend(rows.rows);
         }
+        panel.target.stamp = serde_json::to_string(&(
+            &snapshot.project_path,
+            &snapshot.world_document_path,
+            &snapshot.inspector_target_id,
+            &panel.target.id,
+            &panel.target.target_type,
+            &panel.target.name,
+            &panel.target.asset_labels,
+        ))
+        .expect("inspector target identity contains only serializable values");
         panel.rows.push(blank_inspector_row("inspector-actions"));
+        for row in &mut panel.rows {
+            row.stamp = serde_json::to_string(&(
+                &snapshot.project_path,
+                &snapshot.world_document_path,
+                &snapshot.inspector_target_id,
+                &panel.target.id,
+                &panel.target.target_type,
+                &row.component,
+                &row.field_key,
+                &row.editor_kind,
+                row.script,
+                &row.raw_value,
+                &row.value,
+                (&row.value_x, &row.value_y, &row.value_z, &row.value_w),
+            ))
+            .expect("inspector row identity contains only serializable values");
+        }
         panel
     }
 }

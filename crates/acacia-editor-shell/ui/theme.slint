@@ -97,6 +97,7 @@ export struct TaskRow {
 }
 
 export struct InspectorRow {
+    stamp: string,
     group: string,
     name: string,
     value: string,
@@ -108,13 +109,13 @@ export struct InspectorRow {
     // field name. Empty when read-only.
     field-key: string,
     // Component key this row edits (equal to the descriptor name). Empty for
-    // Transform rows, which routes commits to `edit-transform-field` instead.
+    // Transform rows. The core resolves the command using the row stamp.
     component: string,
     // Which widget renders this row: "bool", "enum", "text", vector kinds,
     // "color", "asset", "node", or "none".
     editor-kind: string,
-    // When true this row edits a serialized C# script field, so commits route
-    // through `edit-script-field` with `component` carrying the script key.
+    // When true this row edits a serialized script field; `component` carries
+    // the script key.
     // False for Transform/component rows.
     script: bool,
     // Variant labels for an "enum" row; empty otherwise.

@@ -45,6 +45,8 @@ mod field_paths;
 mod general_nodes;
 #[path = "hierarchy.rs"]
 mod hierarchy;
+#[path = "inspector_gestures.rs"]
+mod inspector_gestures;
 #[path = "inspector_scripts.rs"]
 mod inspector_scripts;
 #[path = "instances.rs"]

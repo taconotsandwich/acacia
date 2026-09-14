@@ -151,10 +151,7 @@ export component InspectorHeader inherits Rectangle {
         text: root.has-target
             ? (root.multi-node-target ? "Multiple Nodes" : EditorBridge.inspector-target-name)
             : "";
-        // rename-node / rename-asset resolve the inspector target at commit time,
-        // so a blur commit must be dropped when the target swapped under the
-        // focused field; the commit-stamp (target id + type) tracks that swap.
-        commit-stamp: EditorBridge.inspector-target-id + "\n" + EditorBridge.inspector-target-type;
+        commit-stamp: InspectorContract.inspector-target-stamp;
         // Rename-on-create: a just-created asset (e.g. New Script) reveals itself
         // as the inspector target, which lands here as a commit-stamp change (the
         // target id flips to the new asset). If it matches the creation command's
@@ -169,11 +166,7 @@ export component InspectorHeader inherits Rectangle {
         }
         accepted(value) => {
             if (EditorBridge.inspector-can-rename && !root.multi-node-target) {
-                if (root.asset-target) {
-                    InspectorContract.rename-asset(value);
-                } else {
-                    EditorActions.rename-node(value);
-                }
+                InspectorContract.rename-target(InspectorContract.inspector-target-stamp, value);
             }
         }
     }
@@ -251,11 +244,7 @@ export component InspectorHeader inherits Rectangle {
             : InspectorContract.inspector-target-kind;
     }
 
-    // Labels row: the asset's comma-separated labels are editable inline (the
-    // function the deleted browser strip used to host), with the import State
-    // trailing on the same row. set-asset-labels resolves the selected asset at
-    // commit time, so the commit-stamp (selected-asset-path) drops a blur commit
-    // when the selection swapped under the focused field.
+    // Metadata follows the displayed asset, including a locked Inspector.
     if root.asset-target: InspectorText {
         x: root.field-x;
         y: Theme.toolbar-height + 30px;
@@ -272,11 +261,11 @@ export component InspectorHeader inherits Rectangle {
         width: root.meta-labels-width;
         control-height: 22px;
         text-size: Theme.font-caption;
-        text: EditorBridge.selected-asset-labels;
+        text: InspectorContract.inspector-asset-labels;
         placeholder: "comma-separated";
-        commit-stamp: EditorBridge.selected-asset-path;
+        commit-stamp: InspectorContract.inspector-target-stamp;
         accepted(value) => {
-            InspectorContract.set-asset-labels(value);
+            InspectorContract.set-asset-labels(InspectorContract.inspector-target-stamp, value);
         }
     }
 
@@ -285,7 +274,7 @@ export component InspectorHeader inherits Rectangle {
         y: Theme.toolbar-height + 30px;
         width: root.meta-state-width;
         height: 18px;
-        text: "State: " + EditorBridge.selected-asset-state;
+        text: "State: " + InspectorContract.inspector-asset-state;
         content-color: Theme.dim-text;
         text-size: Theme.font-caption;
     }
@@ -295,7 +284,7 @@ export component InspectorHeader inherits Rectangle {
         y: Theme.toolbar-height + 50px;
         width: root.field-width;
         height: 18px;
-        text: EditorBridge.selected-asset-path;
+        text: InspectorContract.inspector-asset-path;
         content-color: Theme.dim-text;
         text-size: Theme.font-caption;
     }

@@ -11,7 +11,6 @@ import { RowStructureButton } from "ui_rows.slint";
 
 export component FieldValueEditors inherits Rectangle {
     in property <InspectorRow> item;
-    in property <string> target-type;
     in property <bool> row-editable;
     in property <length> value-x;
     in property <length> control-y;
@@ -51,11 +50,7 @@ export component FieldValueEditors inherits Rectangle {
             enabled: root.row-editable;
             commit-stamp: root.row-stamp;
             accepted(value) => {
-                if (root.target-type == "asset") {
-                    InspectorContract.edit-asset-field(root.item.field-key, value);
-                } else {
-                    InspectorContract.edit-component-field(root.item.component, root.item.field-key, value);
-                }
+                InspectorContract.edit-field(root.row-stamp, value);
             }
         }
     }
@@ -78,16 +73,9 @@ export component FieldValueEditors inherits Rectangle {
         raw-value: root.item.raw-value;
         enabled: root.row-editable;
         tooltip: root.row-editable ? "Choose " + root.item.name : root.item.name;
-        selected(value) => {
-            if (root.item.script) {
-                InspectorContract.edit-script-field(root.item.component, root.item.field-key, value);
-            } else if (root.target-type == "asset") {
-                InspectorContract.edit-asset-field(root.item.field-key, value);
-            } else if (root.target-type == "project-settings") {
-                InspectorContract.edit-project-setting(root.item.field-key, value);
-            } else {
-                InspectorContract.edit-component-field(root.item.component, root.item.field-key, value);
-            }
+        commit-stamp: root.row-stamp;
+        selected(value, stamp) => {
+            InspectorContract.edit-field(stamp, value);
         }
         open-requested(value) => {
             InspectorContract.open-reference-asset(value);
@@ -132,7 +120,7 @@ export component FieldValueEditors inherits Rectangle {
             tooltip: "Add " + root.item.name + " element";
             enabled: root.row-editable;
             clicked => {
-                InspectorContract.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "insert", -1);
+                InspectorContract.edit-array(root.row-stamp, "insert", -1);
             }
         }
     }
@@ -156,7 +144,7 @@ export component FieldValueEditors inherits Rectangle {
             tooltip: "Move up";
             enabled: root.row-editable && root.item.array-index > 0;
             clicked => {
-                InspectorContract.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "move-up", root.item.array-index);
+                InspectorContract.edit-array(root.row-stamp, "move-up", root.item.array-index);
             }
         }
         RowStructureButton {
@@ -167,7 +155,7 @@ export component FieldValueEditors inherits Rectangle {
             tooltip: "Move down";
             enabled: root.row-editable;
             clicked => {
-                InspectorContract.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "move-down", root.item.array-index);
+                InspectorContract.edit-array(root.row-stamp, "move-down", root.item.array-index);
             }
         }
         RowStructureButton {
@@ -179,7 +167,7 @@ export component FieldValueEditors inherits Rectangle {
             enabled: root.row-editable;
             destructive: true;
             clicked => {
-                InspectorContract.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "remove", root.item.array-index);
+                InspectorContract.edit-array(root.row-stamp, "remove", root.item.array-index);
             }
         }
     }

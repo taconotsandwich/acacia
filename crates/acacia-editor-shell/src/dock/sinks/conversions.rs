@@ -39,6 +39,7 @@ impl From<acacia_editor::presentation::assets::FolderRow> for crate::FolderRow {
 impl From<acacia_editor::presentation::inspector::InspectorRow> for crate::InspectorRow {
     fn from(row: acacia_editor::presentation::inspector::InspectorRow) -> Self {
         Self {
+            stamp: row.stamp.into(),
             group: row.group.into(),
             name: row.name.into(),
             value: row.value.into(),

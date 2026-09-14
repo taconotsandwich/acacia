@@ -17,6 +17,7 @@ use rgba::{color_channel_parts, rgba_row};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InspectorRow {
+    pub stamp: String,
     pub group: String,
     pub name: String,
     pub value: String,
@@ -234,6 +235,7 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
     };
 
     InspectorRow {
+        stamp: String::new(),
         group: String::from(field.group.as_str()),
         name: String::from(field.name.as_str()),
         value,
@@ -292,6 +294,7 @@ fn split_scalar_values(value: &str) -> Vec<String> {
 /// carries the section fold key the toggle callback reports.
 pub fn section_header_row(section: &InspectorSection) -> InspectorRow {
     InspectorRow {
+        stamp: String::new(),
         group: String::from(section.title.as_str()),
         name: String::new(),
         value: String::new(),
@@ -330,6 +333,7 @@ pub fn section_header_row(section: &InspectorSection) -> InspectorRow {
 
 pub fn blank_inspector_row(editor_kind: &str) -> InspectorRow {
     InspectorRow {
+        stamp: String::new(),
         group: String::new(),
         name: String::new(),
         value: String::new(),
@@ -384,3 +388,6 @@ fn resolve_reference_label<'a, T: 'a>(
     }
     format!("missing: {id}")
 }
+
+mod edits;
+pub use edits::{array_path_from_field_key, component_array_op_from, layer_mask_bit_set};

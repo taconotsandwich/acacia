@@ -8,7 +8,6 @@ import { LayerMaskField } from "references.slint";
 
 export component FieldScalarEditors inherits Rectangle {
     in property <InspectorRow> item;
-    in property <string> target-type;
     in property <bool> row-editable;
     in property <length> value-x;
     in property <length> control-y;
@@ -25,15 +24,7 @@ export component FieldScalarEditors inherits Rectangle {
         enabled: root.row-editable;
         tooltip: root.row-editable ? "Toggle " + root.item.name : root.item.name;
         toggled(value) => {
-            if (root.item.script) {
-                InspectorContract.edit-script-field(root.item.component, root.item.field-key, value ? "true" : "false");
-            } else if (root.target-type == "asset") {
-                InspectorContract.edit-asset-field(root.item.field-key, value ? "true" : "false");
-            } else if (root.target-type == "project-settings") {
-                InspectorContract.edit-project-setting(root.item.field-key, value ? "true" : "false");
-            } else {
-                InspectorContract.edit-component-field(root.item.component, root.item.field-key, value ? "true" : "false");
-            }
+            InspectorContract.edit-field(root.row-stamp, value ? "true" : "false");
         }
     }
 
@@ -46,7 +37,7 @@ export component FieldScalarEditors inherits Rectangle {
         enabled: root.row-editable;
         tooltip: root.row-editable ? "Toggle " + root.item.name : root.item.name;
         toggled(value) => {
-            InspectorContract.edit-node-asset-field(root.item.raw-value, root.item.component, root.item.field-key, value ? "true" : "false");
+            InspectorContract.edit-field(root.row-stamp, value ? "true" : "false");
         }
     }
 
@@ -60,18 +51,11 @@ export component FieldScalarEditors inherits Rectangle {
         options: root.item.variants;
         current-value: root.item.value;
         selected-index: root.item.selected-index;
+        commit-stamp: root.row-stamp;
         enabled: root.row-editable;
         tooltip: root.row-editable ? "Choose " + root.item.name : root.item.name;
         selected(value, index) => {
-            if (root.item.script) {
-                InspectorContract.edit-script-field(root.item.component, root.item.field-key, value);
-            } else if (root.target-type == "asset") {
-                InspectorContract.edit-asset-field(root.item.field-key, value);
-            } else if (root.target-type == "project-settings") {
-                InspectorContract.edit-project-setting(root.item.field-key, value);
-            } else {
-                InspectorContract.edit-component-field(root.item.component, root.item.field-key, value);
-            }
+            InspectorContract.edit-field(root.row-stamp, value);
         }
     }
 
@@ -85,15 +69,12 @@ export component FieldScalarEditors inherits Rectangle {
         options: root.item.variants;
         current-value: root.item.value;
         selected-index: root.item.selected-index;
+        commit-stamp: root.row-stamp;
         enabled: root.row-editable;
         tooltip: root.row-editable ? "Choose " + root.item.name : root.item.name;
         selected(value, index) => {
             if (index >= 0 && index < root.item.option-values.length) {
-                InspectorContract.edit-reference-type(
-                    root.item.component,
-                    root.item.field-key,
-                    root.item.option-values[index],
-                    root.item.script);
+                InspectorContract.edit-field(root.row-stamp, root.item.option-values[index]);
             }
         }
     }
@@ -109,17 +90,7 @@ export component FieldScalarEditors inherits Rectangle {
         text: root.item.value;
         commit-stamp: root.row-stamp;
         accepted(value) => {
-            if (root.item.script) {
-                InspectorContract.edit-script-field(root.item.component, root.item.field-key, value);
-            } else if (root.target-type == "asset") {
-                InspectorContract.edit-asset-field(root.item.field-key, value);
-            } else if (root.target-type == "project-settings") {
-                InspectorContract.edit-project-setting(root.item.field-key, value);
-            } else if (root.item.component == "") {
-                InspectorContract.edit-transform-field(root.item.field-key, value);
-            } else {
-                InspectorContract.edit-component-field(root.item.component, root.item.field-key, value);
-            }
+            InspectorContract.edit-field(root.row-stamp, value);
         }
     }
 
@@ -134,7 +105,7 @@ export component FieldScalarEditors inherits Rectangle {
         text: root.item.value;
         commit-stamp: root.row-stamp;
         accepted(value) => {
-            InspectorContract.edit-node-asset-field(root.item.raw-value, root.item.component, root.item.field-key, value);
+            InspectorContract.edit-field(root.row-stamp, value);
         }
     }
 
@@ -149,11 +120,7 @@ export component FieldScalarEditors inherits Rectangle {
         text: root.item.value;
         commit-stamp: root.row-stamp;
         accepted(value) => {
-            InspectorContract.edit-ui-element-field(
-                root.item.raw-value,
-                root.item.component,
-                root.item.field-key,
-                value);
+            InspectorContract.edit-field(root.row-stamp, value);
         }
     }
 
@@ -168,11 +135,7 @@ export component FieldScalarEditors inherits Rectangle {
         text: root.item.value;
         commit-stamp: root.row-stamp;
         accepted(value) => {
-            InspectorContract.edit-ui-stylesheet-field(
-                root.item.raw-value,
-                root.item.component,
-                root.item.field-key,
-                value);
+            InspectorContract.edit-field(root.row-stamp, value);
         }
     }
 
@@ -187,10 +150,7 @@ export component FieldScalarEditors inherits Rectangle {
         text: root.item.value;
         commit-stamp: root.row-stamp;
         accepted(value) => {
-            InspectorContract.edit-css-stylesheet-field(
-                root.item.raw-value,
-                root.item.field-key,
-                value);
+            InspectorContract.edit-field(root.row-stamp, value);
         }
     }
 
@@ -205,11 +165,7 @@ export component FieldScalarEditors inherits Rectangle {
         text: root.item.value;
         commit-stamp: root.row-stamp;
         accepted(value) => {
-            InspectorContract.edit-ui-style-property(
-                root.item.raw-value,
-                root.item.component,
-                root.item.field-key,
-                value);
+            InspectorContract.edit-field(root.row-stamp, value);
         }
     }
 
@@ -223,14 +179,11 @@ export component FieldScalarEditors inherits Rectangle {
         options: root.item.variants;
         current-value: root.item.value;
         selected-index: root.item.selected-index;
+        commit-stamp: root.row-stamp;
         enabled: root.row-editable;
         tooltip: root.row-editable ? "Choose " + root.item.name : root.item.name;
         selected(value, index) => {
-            InspectorContract.edit-ui-style-property(
-                root.item.raw-value,
-                root.item.component,
-                root.item.field-key,
-                value);
+            InspectorContract.edit-field(root.row-stamp, value);
         }
     }
 
@@ -261,11 +214,7 @@ export component FieldScalarEditors inherits Rectangle {
             enabled: root.row-editable;
             commit-stamp: root.row-stamp;
             accepted(value) => {
-                InspectorContract.edit-ui-style-property(
-                    root.item.raw-value,
-                    root.item.component,
-                    root.item.field-key,
-                    value);
+                InspectorContract.edit-field(root.row-stamp, value);
             }
         }
     }
@@ -285,17 +234,7 @@ export component FieldScalarEditors inherits Rectangle {
         text: root.item.value;
         commit-stamp: root.row-stamp;
         accepted(value) => {
-            if (root.item.script) {
-                InspectorContract.edit-script-field(root.item.component, root.item.field-key, value);
-            } else if (root.target-type == "asset") {
-                InspectorContract.edit-asset-field(root.item.field-key, value);
-            } else if (root.target-type == "project-settings") {
-                InspectorContract.edit-project-setting(root.item.field-key, value);
-            } else if (root.item.component == "") {
-                InspectorContract.edit-transform-field(root.item.field-key, value);
-            } else {
-                InspectorContract.edit-component-field(root.item.component, root.item.field-key, value);
-            }
+            InspectorContract.edit-field(root.row-stamp, value);
         }
     }
 
@@ -311,7 +250,7 @@ export component FieldScalarEditors inherits Rectangle {
         text: root.item.value;
         commit-stamp: root.row-stamp;
         accepted(value) => {
-            InspectorContract.edit-node-asset-field(root.item.raw-value, root.item.component, root.item.field-key, value);
+            InspectorContract.edit-field(root.row-stamp, value);
         }
     }
 
@@ -332,20 +271,9 @@ export component FieldScalarEditors inherits Rectangle {
         raw-mask: root.item.raw-value;
         layer-names: root.item.variants;
         tooltip: root.row-editable ? "Edit " + root.item.name : root.item.name;
-        toggled(bit, checked) => {
-            InspectorContract.edit-layer-mask-bit(
-                root.item.script
-                    ? "script"
-                    : (root.target-type == "asset"
-                        ? "asset"
-                        : (root.target-type == "project-settings"
-                            ? "project-settings"
-                            : "component")),
-                root.item.component,
-                root.item.field-key,
-                root.item.raw-value,
-                bit,
-                checked);
+        commit-stamp: root.row-stamp;
+        toggled(bit, checked, stamp) => {
+            InspectorContract.edit-layer-mask-bit(stamp, bit, checked);
         }
     }
 }

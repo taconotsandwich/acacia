@@ -127,7 +127,9 @@ export component LayerMaskField inherits Rectangle {
     in property <length> control-height: Theme.field-height;
     in property <length> text-size: Theme.font-body;
     // Emits (bit-index, desired-checked) when a checklist row is toggled.
-    callback toggled(int, bool);
+    in property <string> commit-stamp;
+    property <string> active-stamp;
+    callback toggled(int, bool, string);
 
     property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : "Edit layers";
 
@@ -166,6 +168,7 @@ export component LayerMaskField inherits Rectangle {
                 // checklist has no text input, but closing by click-outside must
                 // still leave the window's focus chain clean.
                 EditorActions.focus-window-root();
+                root.active-stamp = root.commit-stamp;
                 menu.show();
             }
         }
@@ -215,7 +218,12 @@ export component LayerMaskField inherits Rectangle {
                     // each toggle commits and the row refreshes.
                     checked: InspectorContract.layer-mask-bit-set(root.raw-mask, index);
                     toggled(value) => {
-                        root.toggled(index, value);
+                        if (root.active-stamp == root.commit-stamp) {
+                            root.toggled(index, value, root.active-stamp);
+                            root.active-stamp = root.commit-stamp;
+                        } else {
+                            menu.close();
+                        }
                     }
                 }
             }
@@ -257,7 +265,9 @@ export component ObjectReferenceField inherits Rectangle {
     property <length> open-icon-width: 18px;
     property <length> open-icon-right-inset: root.field-pad-right + root.chevron-width + root.field-spacing;
     // Emits the chosen option's raw value ("" clears the reference).
-    callback selected(string);
+    in property <string> commit-stamp;
+    property <string> active-stamp;
+    callback selected(string, string);
     // Explicit asset navigation, separate from picking a new reference.
     callback open-requested(string);
 
@@ -346,6 +356,7 @@ export component ObjectReferenceField inherits Rectangle {
                 // mirrors the kind/asset-kind back to this window before its sink
                 // runs (so a floating picker is not clobbered by the view-state
                 // mirror). See reference-picker-opened.
+                root.active-stamp = root.commit-stamp;
                 InspectorContract.reference-picker-opened(root.editor-kind, root.expected-asset-kind);
                 picker.show();
             }
@@ -457,7 +468,7 @@ export component ObjectReferenceField inherits Rectangle {
                         // folder rows carry a path in `value` and never match.
                         selected: !option.is-folder && option.value == root.raw-value;
                         chosen => {
-                            root.selected(option.value);
+                            root.selected(option.value, root.active-stamp);
                             picker.close();
                         }
                         toggled => {
@@ -488,7 +499,7 @@ export component ObjectReferenceField inherits Rectangle {
                 ? DragAction.copy : DragAction.none
         }
         dropped(event) => {
-            root.selected(EditorActions.asset-drag-id(event.data));
+            root.selected(EditorActions.asset-drag-id(event.data), root.commit-stamp);
             DragAction.copy
         }
     }

@@ -1,12 +1,16 @@
 use crate::authoring_source::read_node_asset_nodes;
 use crate::presentation::asset_inspector::node_asset_target_asset;
-use crate::presentation::assets::{asset_data_type_label, asset_icon};
+use crate::presentation::assets::{asset_data_type_label, asset_icon, asset_state_label};
 use crate::presentation::hierarchy::preorder_indices;
 use crate::state::EditorPanelSnapshot;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InspectorTarget {
+    pub stamp: String,
     pub id: String,
+    pub asset_labels: String,
+    pub asset_path: String,
+    pub asset_state: String,
     pub name: String,
     pub target_type: String,
     pub kind: String,
@@ -76,6 +80,9 @@ impl InspectorTarget {
         {
             target.has_selection = true;
             target.name = asset.name.clone();
+            target.asset_labels = asset.labels.join(", ");
+            target.asset_path = asset.path.clone();
+            target.asset_state = asset_state_label(&asset.lifecycle_state).into();
             target.kind = asset.kind.clone();
             target.data_type = asset_data_type_label(asset);
             target.icon = asset_icon(asset).into();

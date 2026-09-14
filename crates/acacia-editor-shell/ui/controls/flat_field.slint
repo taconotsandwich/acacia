@@ -1,0 +1,257 @@
+import { TooltipBubble } from "../tooltip.slint";
+import { Theme } from "../theme.slint";
+import { EditorBridge } from "../bridge.slint";
+import { EditorActions } from "../editor_actions.slint";
+
+// A dense, flat text field for inspector values: inset dark box, accent border on
+// focus, no clear icon. Re-seeds from `text` when the selection changes; emits the
+// edited string on Enter (accepted) and on each keystroke (edited).
+export component FlatField inherits Rectangle {
+    in property <string> text;
+    in property <string> placeholder;
+    in property <bool> enabled: true;
+    in property <length> control-height: Theme.field-height;
+    in property <length> text-size: Theme.font-label;
+    in property <length> text-y-nudge: 0px;
+    // Reset the field to empty after Enter (for command-style inputs).
+    in property <bool> clear-on-accept: false;
+    // Commit the edit on focus loss (clicking away), Unity/Godot-style. Disable
+    // for live-filter/command inputs whose `edited` already drives their effect.
+    in property <bool> commit-on-blur: true;
+    in property <TextHorizontalAlignment> alignment: left;
+    // Restrict input to unsigned whole numbers (ASCII digits only). Inspector
+    // unsigned-integer fields set this so the widget never holds a sign,
+    // fractional, or non-numeric value. Signed integers leave it false and lean
+    // on the backend commit to reject a stray decimal.
+    in property <bool> integer: false;
+    // When false the field renders its value read-only and its TextInput is
+    // withdrawn from hit-testing entirely (a static Text stands in), so the field
+    // keeps its enabled look but never grabs a pointer -- used by the graph's
+    // native property rows, which paint above the canvas nav TouchArea and use
+    // this switch to control whether they receive pointer input. Defaults true, so
+    // every existing inspector/filter/rename call site is unaffected.
+    in property <bool> interactive: true;
+    callback accepted(string);
+    callback edited(string);
+    // Fired when the user abandons the edit with Escape, before focus is dropped.
+    // Inline-rename callers use it to leave edit mode; the value is discarded
+    // (the field has already restored its bound text). Inspector/filter fields
+    // that do not wire it are unaffected.
+    callback cancelled();
+    // Fired once on every focus-loss transition, after any commit-on-blur commit
+    // has run. Inline-rename callers use it to leave edit mode on a plain click-
+    // away (which neither `accepted` nor `cancelled` covers when the text is
+    // unchanged). Inspector/filter fields that do not wire it are unaffected.
+    callback edit-finished();
+
+    // Set while the user has typed since the field gained focus (or since the
+    // last commit). Blur only commits dirty fields: a focused field's text can
+    // also diverge from the bound value when the backend changes underneath it
+    // (undo, external edit), and committing that stale text would silently
+    // reapply what the user just undid.
+    property <bool> user-edited: false;
+
+    // Identity of the value this field commits to, bound by the caller (for
+    // inspector fields: target id + field key). The blur commit only fires
+    // while the live binding still matches the copy captured at typing time.
+    // `changed has-focus` runs deferred in the event loop, so when the
+    // inspector target swaps under a focused field (the row delegates are
+    // reused in place across a selection change), the blur callback sees the
+    // NEW target in every live property and would commit the old target's
+    // text into the new target's field. Callers that leave it unbound keep
+    // plain blur-commit semantics ("" always matches).
+    in property <string> commit-stamp;
+    property <string> typed-stamp;
+    property <string> last-emitted-edit-text;
+    property <string> last-emitted-edit-stamp;
+
+    // True when this field's last commit was rejected by the backend (an
+    // inspector row's commit-stamp matches the shared error stamp reported by
+    // inspector_actions::fields after a failed edit-*-field commit). Non-
+    // inspector callers (rename, filters, command console) leave commit-stamp
+    // unbound ("" ), which never matches a real error stamp, so they never
+    // show the error state.
+    property <bool> has-error: root.commit-stamp != ""
+        && root.commit-stamp == EditorBridge.inspector-field-error-stamp;
+
+    height: root.control-height;
+    border-radius: Theme.control-radius;
+    border-width: 1px;
+    background: root.enabled ? Theme.field-bg : Theme.panel-bg;
+    // No grey resting border; only the accent ring on focus -- an invalid
+    // commit's error ring takes priority over the plain focus ring.
+    border-color: root.has-error ? Theme.error-text : (input.has-focus ? Theme.accent : Theme.soft-border);
+    forward-focus: input;
+
+    // User typing permanently breaks the `text: root.text` binding, so re-seed
+    // the input from the backend value whenever it changes while the field is
+    // not being edited (the spinbox-base idiom). This lets backend-normalized
+    // values land in the field after a commit without clobbering live typing.
+    changed text => {
+        if (!input.has-focus) {
+            input.text = self.text;
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.field-pad-h;
+        padding-right: Theme.field-pad-h;
+        Rectangle {
+            clip: true;
+            input := TextInput {
+                // Withdrawn from rendering and hit-testing when non-interactive
+                // (Slint excludes `visible: false` elements from input), so the
+                // field never steals a pointer from the canvas beneath it.
+                visible: root.interactive;
+                y: root.text-y-nudge;
+                width: 100%;
+                height: 100%;
+                text: root.text;
+                color: root.enabled ? Theme.text : Theme.dim-text;
+                font-size: root.text-size;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                horizontal-alignment: root.alignment;
+                single-line: true;
+                read-only: !root.enabled;
+                // Unsigned integer fields accept digits only (no sign, no
+                // decimal point); other fields stay free text. Signed integers
+                // keep the free-text field so a leading minus is typeable, and
+                // rely on the backend commit to reject a stray decimal.
+                input-type: root.integer ? InputType.number : InputType.text;
+                accepted => {
+                    if (root.user-edited && root.typed-stamp != root.commit-stamp) {
+                        self.text = root.text;
+                        root.user-edited = false;
+                        return;
+                    }
+                    root.user-edited = false;
+                    root.last-emitted-edit-text = self.text;
+                    root.last-emitted-edit-stamp = root.commit-stamp;
+                    root.accepted(self.text);
+                    if (root.clear-on-accept) {
+                        self.text = "";
+                    } else if (root.has-error) {
+                        // The commit above ran synchronously and rejected this
+                        // text (has-error now reads the fresh bridge stamp).
+                        // Revert immediately instead of waiting for blur, so
+                        // invalid text cannot linger past Enter.
+                        self.text = root.text;
+                    }
+                }
+                edited => {
+                    if (self.text != root.last-emitted-edit-text
+                        || root.commit-stamp != root.last-emitted-edit-stamp) {
+                        root.user-edited = true;
+                        // Capture the commit identity synchronously with the
+                        // keystroke, before any selection change can retarget
+                        // this field's bindings.
+                        root.typed-stamp = root.commit-stamp;
+                        root.last-emitted-edit-text = self.text;
+                        root.last-emitted-edit-stamp = root.commit-stamp;
+                        root.edited(self.text);
+                    }
+                }
+                changed text => {
+                    if (self.has-focus
+                        && self.text != root.text
+                        && (self.text != root.last-emitted-edit-text
+                            || root.commit-stamp != root.last-emitted-edit-stamp)) {
+                        root.user-edited = true;
+                        root.typed-stamp = root.commit-stamp;
+                        root.last-emitted-edit-text = self.text;
+                        root.last-emitted-edit-stamp = root.commit-stamp;
+                        root.edited(self.text);
+                    }
+                }
+                // Commit on blur: clicking away commits a pending user edit,
+                // but only an edit the user actually typed. Text merely
+                // differing from the bound value is not enough — the backend
+                // can change the value under a focused field (undo, external
+                // edit), and a blur must not re-commit that stale text.
+                changed has-focus => {
+                    if (self.has-focus) {
+                        root.user-edited = false;
+                        root.last-emitted-edit-text = self.text;
+                        root.last-emitted-edit-stamp = root.commit-stamp;
+                        // Gate the global undo/redo/delete/escape shortcuts so the
+                        // field keeps its keys while it is being edited. Routed
+                        // through set-text-focus so every window's menu bar gates.
+                        EditorBridge.set-text-focus(true);
+                    } else {
+                        if (root.commit-on-blur) {
+                            if (root.user-edited
+                                && root.typed-stamp == root.commit-stamp
+                                && self.text != root.text) {
+                                root.accepted(self.text);
+                                if (root.has-error) {
+                                    // Same rejected-commit revert as the Enter
+                                    // path: a blur-triggered commit can fail
+                                    // too, and must not leave invalid text
+                                    // showing once focus has left the field.
+                                    self.text = root.text;
+                                }
+                            } else {
+                                self.text = root.text;
+                            }
+                        }
+                        root.user-edited = false;
+                        // Hand keyboard focus back to the root scope; clear-focus()
+                        // (the Escape path) leaves window focus on nothing, so the
+                        // shortcuts would otherwise go dead until the next click.
+                        EditorBridge.set-text-focus(false);
+                        EditorActions.restore-root-focus();
+                        // After any commit-on-blur commit, let inline-rename callers
+                        // tear down their edit mode (the click-away cancel/commit).
+                        root.edit-finished();
+                    }
+                }
+                // Escape abandons the edit: restore the bound value and drop
+                // focus. TextInput does not consume Escape, so handle it here.
+                key-pressed(event) => {
+                    if (event.text == Key.Escape) {
+                        self.text = root.text;
+                        root.cancelled();
+                        self.clear-focus();
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+            // Static display of the bound value while non-interactive, styled to
+            // match the withdrawn TextInput so the field reads identically.
+            if !root.interactive: Text {
+                y: root.text-y-nudge;
+                width: 100%;
+                height: 100%;
+                text: root.text;
+                color: root.enabled ? Theme.text : Theme.dim-text;
+                font-size: root.text-size;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                horizontal-alignment: root.alignment;
+                overflow: elide;
+            }
+            placeholder := Text {
+                y: root.text-y-nudge;
+                width: 100%;
+                height: 100%;
+                visible: input.text == "";
+                text: root.placeholder;
+                color: Theme.dim-text;
+                font-size: root.text-size;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                horizontal-alignment: root.alignment;
+                overflow: elide;
+            }
+        }
+    }
+
+    TooltipBubble {
+        x: 0px;
+        y: root.height + 5px;
+        text: EditorBridge.inspector-field-error-message;
+        shown: root.has-error && input.has-focus;
+    }
+}

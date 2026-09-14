@@ -74,7 +74,7 @@ export global EditorBridge {
     // Row-stamp (see FieldEditorRow's `row-stamp`) of the inspector field whose
     // last commit failed validation; "" when no field is in an error state. Set
     // directly by inspector_actions::fields (not part of the snapshot) after a
-    // failed edit-transform/component/script/asset-field commit, and cleared the
+    // failed inspector field commit, and cleared the
     // same way on the next successful commit. A field widget compares its own
     // commit-stamp against this to decide whether to show the error border.
     in property <string> inspector-field-error-stamp;

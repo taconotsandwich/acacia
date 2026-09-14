@@ -36,6 +36,7 @@ export global WorldHierarchyContract {
     in-out property <int> world-hierarchy-drag-zone;
 
     // --- Actions ---
+    callback rename-node(string, string);
     // Right-click selection for the row context menu (Unity-parity): if the
     // clicked row is already part of the multi-selection the set is preserved and
     // the clicked row just becomes the active target; otherwise it replaces the

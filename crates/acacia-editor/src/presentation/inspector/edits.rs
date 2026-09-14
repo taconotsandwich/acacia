@@ -1,11 +1,11 @@
-use acacia_editor::state::ComponentArrayOp;
+use crate::state::ComponentArrayOp;
 
 /// Recover the bare array field path from an inspector row's `field-key`. Header
 /// rows already carry the bare name (`waypoints`); element rows carry an indexed
 /// key (`waypoints[2]`) whose `[i]` suffix is stripped so both route to the same
 /// array. Only a trailing `[...]` is removed, so indices on nested segments are
 /// preserved.
-pub(super) fn array_path_from_field_key(field_key: &str) -> &str {
+pub fn array_path_from_field_key(field_key: &str) -> &str {
     match field_key.rfind('[') {
         Some(open) if field_key.ends_with(']') => &field_key[..open],
         _ => field_key
@@ -27,7 +27,7 @@ pub(super) fn array_path_from_field_key(field_key: &str) -> &str {
 /// move-down past the last element is left to the session, which rejects an
 /// out-of-range `to` and reports it (the array length is not known here). An
 /// unknown op or a negative index for a positional op returns `None`.
-pub(super) fn component_array_op_from(op: &str, index: i32) -> Option<ComponentArrayOp> {
+pub fn component_array_op_from(op: &str, index: i32) -> Option<ComponentArrayOp> {
     match op {
         "insert" => Some(ComponentArrayOp::Insert),
         "remove" if index >= 0 => Some(ComponentArrayOp::Remove(index as usize)),
@@ -37,7 +37,7 @@ pub(super) fn component_array_op_from(op: &str, index: i32) -> Option<ComponentA
         }),
         "move-down" if index >= 0 => Some(ComponentArrayOp::Move {
             from: index as usize,
-            to: (index + 1) as usize,
+            to: index as usize + 1,
         }),
         _ => None,
     }
@@ -47,7 +47,7 @@ pub(super) fn component_array_op_from(op: &str, index: i32) -> Option<ComponentA
 /// in Rust because Slint `int` is `i32` and cannot represent the high bit of a
 /// `u32` mask; the inspector checklist seeds each checkbox through this query. A
 /// malformed mask reads as all-clear, and an out-of-range bit is never set.
-pub(super) fn layer_mask_bit_set(raw_mask: &str, bit: i32) -> bool {
+pub fn layer_mask_bit_set(raw_mask: &str, bit: i32) -> bool {
     if !(0..32).contains(&bit) {
         return false;
     }
@@ -55,19 +55,6 @@ pub(super) fn layer_mask_bit_set(raw_mask: &str, bit: i32) -> bool {
     mask & (1u32 << bit) != 0
 }
 
-/// Compose a `FieldEditorRow`'s `row-stamp` identity from Rust, matching
-/// `inspector.slint`'s `row-stamp` property exactly (target id + target-type +
-/// component + field-key + raw-value) so a field widget's own `commit-stamp`
-/// compares equal to the stamp a failed commit reports. `raw-value` is always
-/// empty here: only text-committed rows (transform/component/script/asset
-/// scalar fields) reach the commit paths that report an error, never
-/// asset/node reference rows, which commit through a picker selection instead
-/// of typed text.
-pub(super) fn inspector_row_stamp(
-    target_id: &str,
-    target_type: &str,
-    component: &str,
-    field_key: &str,
-) -> String {
-    format!("{target_id}\n{target_type}\n{component}\n{field_key}\n")
-}
+#[cfg(test)]
+#[path = "../../tests/presentation/inspector/edits.rs"]
+mod tests;

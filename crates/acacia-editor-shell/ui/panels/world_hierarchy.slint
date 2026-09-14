@@ -360,17 +360,14 @@ export component WorldHierarchyPanel inherits Rectangle {
                                 control-height: Theme.row-height;
                                 text-size: Theme.font-label;
                                 text: row.name;
-                                // rename-node resolves the inspector target at commit
-                                // time, so a blur commit must be dropped when the
-                                // selection swapped away mid-rename.
-                                commit-stamp: EditorBridge.inspector-target-id + "\n" + EditorBridge.inspector-target-type;
+                                commit-stamp: row.id + "\n" + row.name;
                                 init => {
                                     self.focus();
                                 }
                                 // Enter commits through the same undoable path the
                                 // inspector name field uses, then leaves rename mode.
                                 accepted(value) => {
-                                    EditorActions.rename-node(value);
+                                    WorldHierarchyContract.rename-node(row.id, value);
                                     EditorBridge.renaming-node-id = "";
                                 }
                                 // Escape abandons the edit (FlatField restores the text).

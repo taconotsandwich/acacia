@@ -31,6 +31,10 @@ export global InspectorContract {
     // applied Rust-side (Slint strings have no substring search), so the option
     // list is re-pushed whenever `reference-filter-changed` fires.
     in property <[ReferenceOptionRow]> reference-options;
+    in property <string> inspector-target-stamp;
+    in property <string> inspector-asset-labels;
+    in property <string> inspector-asset-path;
+    in property <string> inspector-asset-state;
     in property <string> inspector-target-kind;
     // For a `.acaciadata` data asset, the complete type display label (its
     // ScriptableObject class line, e.g. `WeaponStatsData (Data)`, composed sink-side);
@@ -75,73 +79,16 @@ export global InspectorContract {
     callback set-node-active(string, bool);
     callback apply-node-asset();
     callback unpack-node-instance();
-    callback edit-transform-field(string, string);
-    callback edit-component-field(string, string, string);
-    callback edit-script-field(string, string, string);
-    callback edit-reference-type(string, string, string, bool);
-    // Commit an inline edit of an importer setting, timeline, typed data, or
-    // material field from the inspector: (field-key, value). The asset is the
-    // current inspector target, resolved in the Rust handler from
-    // `inspector-target-id`. `field-key` is the inspector row's source field key.
-    // Routed only when `inspector-target-type == "asset"`; node targets keep using
-    // the transform/component/script callbacks above.
-    callback edit-asset-field(string, string);
-    // Commit an inline edit of a project-settings field from the inspector:
-    // (field-key, value). The inspector target is the project-settings target
-    // (empty `inspector-target-id`), so the field-key is already category-
-    // qualified by editor-core (`"physics/gravity"`, indexed
-    // `"layers/layer_names[3]"`) and is forwarded verbatim. Routed only when
-    // `inspector-target-type == "project-settings"`; node/asset targets keep
-    // using their own edit callbacks above.
-    callback edit-project-setting(string, string);
-    // Inspector-local UIDocument hierarchy actions. `select-ui-element` changes
-    // only the Inspector's selected UI element. `edit-ui-element-field` commits a
-    // markup edit to the selected UIDocument asset: (asset-id, element-id, field,
-    // value), where field is text, class, style, or attr:<name>.
+    // The displayed row identity selects the authoring target in editor core.
+    callback edit-field(string, string);
+    callback edit-channel(string, int, string);
     callback select-ui-element(string, string);
-    callback edit-ui-element-field(string, string, string, string);
-    // Commit an inline edit of a stylesheet linked from a UIDocument:
-    // (asset-id, stylesheet href, field, value), where field is selector:<rule>
-    // or decl:<rule>:<declaration>.
-    callback edit-ui-stylesheet-field(string, string, string, string);
-    // Commit one typed CSS style property edit for a UIDocument element:
-    // (asset-id, element data-acacia-id, css property, value).
-    callback edit-ui-style-property(string, string, string, string);
-    // Commit an inline edit of a local node inside a Node asset source:
-    // (asset-id, node-id, field, value). Used by Asset Structure inspector rows.
-    callback edit-node-asset-field(string, string, string, string);
-    // Commit an inline edit of a standalone CSS asset:
-    // (asset-id, field, value), where field is selector:<rule>
-    // or decl:<rule>:<declaration>.
-    callback edit-css-stylesheet-field(string, string, string);
     // Explicitly rewrite an imported UIDocument source to add stable
     // data-acacia-id attributes before strict hierarchy editing.
     callback prepare-ui-document-authoring(string);
     callback toggle-ui-document-section();
-    // Structure-edit an expanded array field (component or script) from the
-    // inspector:
-    // (route, node-id, component, field-key, op, index). `route` is the
-    // already-resolved array target ("component" | "script"), matching the row's
-    // own dispatch (script rows route to `mutate_node_script_array`, every other
-    // row to `mutate_node_component_array`). `op` is one of "insert" / "remove" /
-    // "move-up" / "move-down". `field-key` always names the ARRAY field WITHOUT
-    // the `[i]` suffix (the dispatcher strips it from element rows, and the header
-    // row already carries the bare name), so the Rust wire maps it straight onto
-    // the array path. `index` is the element row's `array-index` (ignored for
-    // "insert", which always appends; the wire no-op-guards "move-up" at index 0).
-    // Move-down on the last element is left to the session, which rejects
-    // out-of-range moves and reports the error to the log (the row count is
-    // not available here to guard against).
-    callback edit-array(string, string, string, string, string, int);
-    // Toggle one bit of a 32-bit layer-mask field from the inspector checklist:
-    // (route, component, field-key, raw-mask, bit, checked). The bit flip is done
-    // in Rust (`u32` math is exact; Slint `int` is `i32` and would overflow the
-    // high bit), then the new mask is committed through the same write path the
-    // row's plain-value commit would use. `route` is the already-resolved target
-    // ("component" | "script" | "asset" | "project-settings"); `raw-mask` is the
-    // current decimal mask string; `bit` is the layer index (0-31); `checked` is
-    // the desired post-toggle state of that bit.
-    callback edit-layer-mask-bit(string, string, string, string, int, bool);
+    callback edit-array(string, string, int);
+    callback edit-layer-mask-bit(string, int, bool);
     // Pure query: is `bit` (0-31) set in the decimal layer-mask string? Decoded
     // in Rust because Slint `int` is `i32` and cannot hold the high bit of a
     // `u32` mask. The checklist popup calls this per row to seed each checkbox.
@@ -183,9 +130,6 @@ export global InspectorContract {
     callback revert-field(string, string);
     // Revert every override on the selected node's node instance.
     callback revert-all();
-    // Rename the current inspector target asset, and set its labels from a
-    // comma-separated string. Both are fired only by the asset header's inline
-    // fields; the asset browser renames through the shared asset actions.
-    callback rename-asset(string);
-    callback set-asset-labels(string);
+    callback rename-target(string, string);
+    callback set-asset-labels(string, string);
 }

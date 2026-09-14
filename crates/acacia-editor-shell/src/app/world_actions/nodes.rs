@@ -15,6 +15,19 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
     let panel = surface.global::<crate::WorldHierarchyContract>();
     let inspector = surface.global::<crate::InspectorContract>();
 
+    panel.on_rename_node({
+        let context = context.clone();
+        let weak = window.as_weak();
+        move |id, name| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&context, &window, |session| {
+                session.rename_node(id.as_str(), name.as_str())
+            });
+        }
+    });
+
     bridge.on_create_node_preset({
         let context = context.clone();
         let weak = window.as_weak();

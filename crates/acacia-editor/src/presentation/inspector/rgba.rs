@@ -34,6 +34,7 @@ pub fn rgba_row(prefix: &str, fields: &[&InspectorField]) -> Option<InspectorRow
     let value = format!("{}, {}, {}, {}", r.value, g.value, b.value, a.value);
     let editable = r.editable && g.editable && b.editable && a.editable;
     Some(InspectorRow {
+        stamp: String::new(),
         group: String::from(r.group.as_str()),
         name: String::from(prefix),
         value: String::from(value.as_str()),
