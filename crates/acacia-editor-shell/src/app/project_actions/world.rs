@@ -1,17 +1,15 @@
-use acacia_editor::session::EditorCommandStatus;
 use acacia_editor::state::NodeDimension;
+use acacia_editor_host::document_workflow::DocumentIntent;
+use acacia_editor_host::notifications::EditorNotification;
 use slint::{ComponentHandle, SharedString};
 
 use crate::EditorBridge;
 
 use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
-use super::super::console::push_console_error;
-use super::super::project_capabilities::{can_create_world_dimension, dimension_title};
-use super::super::project_paths::{save_world_as_filename_seed, world_open_argument};
-use super::super::toast::ToastKind;
+use super::super::project_paths::save_world_as_filename_seed;
 use super::super::viewport_input::sync_active_tool_projection;
-use super::super::world_lifecycle::confirm_discard_unsaved_world;
+use super::super::world_lifecycle::run_document_transition;
 use super::super::{ActionContext, VIEWPORT_SINGLE_FRAME_REQUEST};
 use acacia_editor::project_paths::project_relative_path;
 
@@ -67,22 +65,11 @@ pub(super) fn wire_world_file_actions(surface: ActionSurface<'_>, context: &Acti
                 return;
             };
             let result = run_command(&context, &window, |session| session.save_world());
-            // Ctrl+S previously completed (or failed) with no confirmation
-            // surface at all beyond the console (buried) and the viewport
-            // caption (swallowed while a selection is active) -- see finding
-            // E16/X1.
-            if result.status == EditorCommandStatus::Failed {
-                context.ui().toasts().push(
-                    &window,
-                    ToastKind::Error,
-                    format!("Save failed: {}", result.message),
-                );
-            } else {
-                context
-                    .ui()
-                    .toasts()
-                    .push(&window, ToastKind::Info, "World saved");
-            }
+            let notification = EditorNotification::world_saved(&result);
+            context
+                .ui()
+                .toasts()
+                .push(&window, notification.kind, notification.message);
         }
     });
 
@@ -96,9 +83,6 @@ pub(super) fn wire_world_file_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            if !confirm_discard_unsaved_world(&context, &window) {
-                return;
-            }
             let Some(root_dimension) = NodeDimension::from_serialized_key(&kind) else {
                 window
                     .global::<EditorBridge>()
@@ -107,18 +91,7 @@ pub(super) fn wire_world_file_actions(surface: ActionSurface<'_>, context: &Acti
                     )));
                 return;
             };
-            if !can_create_world_dimension(&window.global::<EditorBridge>(), root_dimension) {
-                window
-                    .global::<EditorBridge>()
-                    .set_viewport_status(SharedString::from(format!(
-                        "New World failed: project packages do not enable {} worlds.",
-                        dimension_title(root_dimension)
-                    )));
-                return;
-            }
-            run_command(&context, &window, move |session| {
-                session.new_world_with_root(None, root_dimension)
-            });
+            run_document_transition(&context, &window, DocumentIntent::New(root_dimension));
         }
     });
 
@@ -132,30 +105,7 @@ pub(super) fn wire_world_file_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            if !confirm_discard_unsaved_world(&context, &window) {
-                return;
-            }
-            let root = context.project_root();
-            let Some(picked) = rfd::FileDialog::new()
-                .set_directory(root.as_path())
-                .pick_file()
-            else {
-                return;
-            };
-            let rel = match world_open_argument(root.as_path(), &picked) {
-                Ok(rel) => rel,
-                Err(message) => {
-                    push_console_error(
-                        &window,
-                        context.session(),
-                        context.ui().floating_windows(),
-                        message,
-                        "project",
-                    );
-                    return;
-                }
-            };
-            run_command(&context, &window, move |session| session.open_world(&rel));
+            run_document_transition(&context, &window, DocumentIntent::Open);
         }
     });
 
@@ -197,10 +147,7 @@ pub(super) fn wire_world_file_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            if !confirm_discard_unsaved_world(&context, &window) {
-                return;
-            }
-            run_command(&context, &window, |session| session.close_world_document());
+            run_document_transition(&context, &window, DocumentIntent::Close);
         }
     });
 }

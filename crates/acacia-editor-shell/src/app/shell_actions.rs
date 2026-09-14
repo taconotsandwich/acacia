@@ -1,4 +1,4 @@
-use acacia_editor::session::EditorCommandStatus;
+use acacia_editor_host::document_workflow::DocumentIntent;
 use slint::{CloseRequestResponse, ComponentHandle};
 
 use crate::{EditorBridge, MainWindow};
@@ -6,46 +6,15 @@ use crate::{EditorBridge, MainWindow};
 use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::surface_sync::set_text_input_focused_surfaces;
-use super::toast::ToastKind;
-use super::world_lifecycle::world_is_dirty;
+use super::world_lifecycle::run_document_transition;
 use super::ActionContext;
 
-/// Shared unsaved-changes guard for both the OS close button and File > Exit.
-/// A clean world proceeds immediately; a dirty one raises a Yes/No/Cancel
-/// prompt: Yes saves (and keeps the window open if the save fails, so a failed
-/// save never silently discards edits), No discards, Cancel stays.
-fn confirm_quit(context: &ActionContext, window: &MainWindow) -> CloseRequestResponse {
-    if !world_is_dirty(context) {
-        return CloseRequestResponse::HideWindow;
-    }
-    match rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Warning)
-        .set_title("Unsaved Changes")
-        .set_description("Save changes to the current world before quitting?")
-        .set_buttons(rfd::MessageButtons::YesNoCancel)
-        .show()
-    {
-        rfd::MessageDialogResult::Yes => {
-            let result = run_command(context, window, |session| session.save_world());
-            if result.status == EditorCommandStatus::Failed {
-                // Save failed (error already on the console); keep the
-                // window open so the user does not lose their edits.
-                CloseRequestResponse::KeepWindowShown
-            } else {
-                context
-                    .ui()
-                    .toasts()
-                    .push(window, ToastKind::Info, "World saved");
-                CloseRequestResponse::HideWindow
-            }
-        }
-        rfd::MessageDialogResult::No => CloseRequestResponse::HideWindow,
-        _ => CloseRequestResponse::KeepWindowShown,
-    }
-}
-
 fn prepare_quit(context: &ActionContext, window: &MainWindow) -> CloseRequestResponse {
-    let response = confirm_quit(context, window);
+    let response = if run_document_transition(context, window, DocumentIntent::Quit) {
+        CloseRequestResponse::HideWindow
+    } else {
+        CloseRequestResponse::KeepWindowShown
+    };
     if response == CloseRequestResponse::HideWindow {
         context.ui().floating_windows().hide_all_windows();
     }
@@ -55,7 +24,7 @@ fn prepare_quit(context: &ActionContext, window: &MainWindow) -> CloseRequestRes
 /// Quit-time guard on the main window. This is the editor's only on-close hook
 /// and belongs to the one main window rather than to the per-window action
 /// registry: the floating panels keep their own close handler that re-docks
-/// instead of closing. Shares `confirm_quit` with File > Exit.
+/// instead of closing. Shares the document workflow with File > Exit.
 pub(super) fn wire_main_window_close_guard(window: &MainWindow, context: &ActionContext) {
     window.window().on_close_requested({
         let context = context.clone();

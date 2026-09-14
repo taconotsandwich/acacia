@@ -211,6 +211,7 @@ impl EditorApplication {
         let play_presentation = PlayPresentation::new(&session, &render, &dock);
         let viewport_input = Rc::new(RefCell::new(ViewportInput::default()));
         let actions = ActionContext::compose(ActionState {
+            documents: RefCell::default(),
             session,
             project_root,
             project_windows,

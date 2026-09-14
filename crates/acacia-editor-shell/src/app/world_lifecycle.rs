@@ -1,54 +1,67 @@
-use acacia_editor::session::EditorCommandStatus;
-
+use super::{apply_refresh, ActionContext};
 use crate::MainWindow;
+use acacia_editor_host::document_workflow::{DocumentIntent, DocumentRequest, SaveDecision};
 
-use super::command_helpers::run_command;
-use super::toast::ToastKind;
-use super::ActionContext;
-
-/// Whether the current world has unsaved edits. Read straight off the live
-/// snapshot so the dirty prompt (File menu actions, quit) reflects the same
-/// `is-world-dirty` the toolbar Save button gates on.
-pub(super) fn world_is_dirty(context: &ActionContext) -> bool {
-    context.session().borrow().snapshot().is_world_dirty
-}
-
-/// Resolve a discarding world action (New / Open / Close / quit) against the
-/// unsaved-changes prompt. Returns `true` when the caller should proceed with
-/// the swap, `false` when the user cancelled or the requested save failed.
-///
-/// When the world is clean the action proceeds with no dialog. When it is dirty
-/// a native Yes/No/Cancel dialog asks whether to save first: Yes saves through
-/// `run_command` (so the World hint repaints) and proceeds only if the save
-/// succeeded, reporting any failure to the console and aborting; No discards and
-/// proceeds; Cancel aborts. The dialog is the shell's only modal surface (there
-/// is no in-window modal infrastructure), so it blocks the UI thread like the
-/// file pickers do.
-pub(super) fn confirm_discard_unsaved_world(context: &ActionContext, window: &MainWindow) -> bool {
-    if !world_is_dirty(context) {
-        return true;
-    }
-    match rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Warning)
-        .set_title("Unsaved Changes")
-        .set_description("Save changes to the current world?")
-        .set_buttons(rfd::MessageButtons::YesNoCancel)
-        .show()
-    {
-        rfd::MessageDialogResult::Yes => {
-            let result = run_command(context, window, |session| session.save_world());
-            if result.status == EditorCommandStatus::Failed {
-                // `save_world` already routed its error to the console; just abort
-                // the swap so the user does not silently lose their edits.
-                return false;
-            }
+/// Present host requests and feed native dialog results back to the shared workflow.
+/// Returns true only when the host authorizes quitting.
+pub(super) fn run_document_transition(
+    context: &ActionContext,
+    window: &MainWindow,
+    intent: DocumentIntent,
+) -> bool {
+    let mut update = context
+        .documents()
+        .borrow_mut()
+        .begin(&mut context.session().borrow_mut(), intent);
+    loop {
+        let hints = update
+            .commands
+            .iter()
+            .flat_map(|command| command.refresh_hints.iter().cloned())
+            .collect::<Vec<_>>();
+        if !hints.is_empty() {
+            apply_refresh(window, context, &hints);
+        }
+        for notification in update.notifications {
             context
                 .ui()
                 .toasts()
-                .push(window, ToastKind::Info, "World saved");
-            true
+                .push(window, notification.kind, notification.message);
         }
-        rfd::MessageDialogResult::No => true,
-        _ => false,
+        update = match update.request {
+            DocumentRequest::None => return false,
+            DocumentRequest::Quit => return true,
+            DocumentRequest::SaveChanges(intent) => {
+                let description = if intent == DocumentIntent::Quit {
+                    "Save changes to the current world before quitting?"
+                } else {
+                    "Save changes to the current world?"
+                };
+                let decision = match rfd::MessageDialog::new()
+                    .set_level(rfd::MessageLevel::Warning)
+                    .set_title("Unsaved Changes")
+                    .set_description(description)
+                    .set_buttons(rfd::MessageButtons::YesNoCancel)
+                    .show()
+                {
+                    rfd::MessageDialogResult::Yes => SaveDecision::Save,
+                    rfd::MessageDialogResult::No => SaveDecision::Discard,
+                    _ => SaveDecision::Cancel,
+                };
+                context
+                    .documents()
+                    .borrow_mut()
+                    .decide(&mut context.session().borrow_mut(), decision)
+            }
+            DocumentRequest::ChooseWorld => {
+                let picked = rfd::FileDialog::new()
+                    .set_directory(context.project_root().as_path())
+                    .pick_file();
+                context
+                    .documents()
+                    .borrow_mut()
+                    .choose_world(&mut context.session().borrow_mut(), picked.as_deref())
+            }
+        };
     }
 }

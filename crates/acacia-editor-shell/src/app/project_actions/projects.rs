@@ -1,18 +1,16 @@
 use std::path::PathBuf;
 
-use acacia_editor::recent::RecentProjectStatus;
-use acacia_editor_host::project_window::ProjectWindowError;
+use acacia_editor_host::project_window::workflow::ProjectUpdate;
 use slint::{ComponentHandle, SharedString};
 
-use crate::{new_project, EditorBridge};
+use crate::{EditorBridge, MainWindow};
 
 use super::super::action_surface::ActionSurface;
-use super::super::console::{push_console_error, push_console_info};
+use super::super::console::sync_console;
 use super::super::project_paths::default_new_project_location;
 use super::super::recent_projects::refresh_recent_project_rows;
 use super::super::template_presets::default_new_project_template_id;
 use super::super::ActionContext;
-use acacia_editor::project_paths::project_path_matches_current;
 
 pub(super) fn wire_project_file_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
@@ -33,56 +31,10 @@ pub(super) fn wire_project_file_actions(surface: ActionSurface<'_>, context: &Ac
             let Some(picked) = rfd::FileDialog::new().pick_folder() else {
                 return;
             };
-            let result = match context
+            let update = context
                 .project_windows()
-                .open(&context.session().borrow(), &picked)
-            {
-                Ok(result) => result,
-                Err(ProjectWindowError::Project(err)) => {
-                    rfd::MessageDialog::new()
-                        .set_level(rfd::MessageLevel::Info)
-                        .set_title("Open Project")
-                        .set_description(format!(
-                            "Not an Acacia project: {}\n\n{err}",
-                            picked.display()
-                        ))
-                        .set_buttons(rfd::MessageButtons::Ok)
-                        .show();
-                    return;
-                }
-                Err(ProjectWindowError::Spawn { source, .. }) => {
-                    push_console_error(
-                        &window,
-                        context.session(),
-                        context.ui().floating_windows(),
-                        format!("Failed to open a new editor window: {source}"),
-                        "project",
-                    );
-                    refresh_recent_project_rows(
-                        &window,
-                        context.ui().floating_windows(),
-                        &context.session().borrow(),
-                    );
-                    return;
-                }
-            };
-            let opened_name = result
-                .project
-                .as_ref()
-                .map(|entry| entry.name.clone())
-                .unwrap_or_else(|| picked.display().to_string());
-            push_console_info(
-                &window,
-                context.session(),
-                context.ui().floating_windows(),
-                format!("Opened {opened_name} in a new editor window."),
-                "project",
-            );
-            refresh_recent_project_rows(
-                &window,
-                context.ui().floating_windows(),
-                &context.session().borrow(),
-            );
+                .open_from_picker(&mut context.session().borrow_mut(), &picked);
+            present_project_update(&context, &window, update);
         }
     });
 
@@ -161,72 +113,13 @@ pub(super) fn wire_project_file_actions(surface: ActionSurface<'_>, context: &Ac
             let name = bridge.get_new_project_name().to_string();
             let location = bridge.get_new_project_location().to_string();
             let template_id = bridge.get_new_project_template().to_string();
-            if template_id.is_empty() {
-                bridge.set_new_project_error(SharedString::from("Choose a project template."));
-                return;
-            }
-
-            let validated = match new_project::validate_new_project(&name, &location) {
-                Ok(validated) => validated,
-                Err(message) => {
-                    bridge.set_new_project_error(SharedString::from(message));
-                    return;
-                }
-            };
-
-            let result = match context.project_windows().create(
-                &context.session().borrow(),
-                &validated.project_dir,
-                Some(template_id),
-            ) {
-                Ok(result) => result,
-                Err(ProjectWindowError::Project(err)) => {
-                    bridge.set_new_project_error(SharedString::from(format!(
-                        "Could not create the project:\n{err}"
-                    )));
-                    return;
-                }
-                Err(ProjectWindowError::Spawn { source, .. }) => {
-                    bridge.set_new_project_error(SharedString::from(""));
-                    bridge.set_new_project_dialog_open(false);
-                    push_console_error(
-                        &window,
-                        context.session(),
-                        context.ui().floating_windows(),
-                        format!("Failed to open the new project in a new editor window: {source}"),
-                        "project",
-                    );
-                    refresh_recent_project_rows(
-                        &window,
-                        context.ui().floating_windows(),
-                        &context.session().borrow(),
-                    );
-                    return;
-                }
-            };
-
-            let created_name = result
-                .project
-                .as_ref()
-                .map(|entry| entry.name.clone())
-                .unwrap_or(validated.name);
-
-            // Scaffolding and the sibling-window launch succeeded.
-            bridge.set_new_project_error(SharedString::from(""));
-            bridge.set_new_project_dialog_open(false);
-
-            push_console_info(
-                &window,
-                context.session(),
-                context.ui().floating_windows(),
-                format!("Created {created_name} and opened it in a new editor window."),
-                "project",
+            let update = context.project_windows().create_from_form(
+                &mut context.session().borrow_mut(),
+                &name,
+                &location,
+                &template_id,
             );
-            refresh_recent_project_rows(
-                &window,
-                context.ui().floating_windows(),
-                &context.session().borrow(),
-            );
+            present_project_update(&context, &window, update);
         }
     });
 
@@ -242,93 +135,12 @@ pub(super) fn wire_project_file_actions(surface: ActionSurface<'_>, context: &Ac
                 return;
             };
             let path = PathBuf::from(path.to_string());
-            if context.session().borrow().validate_recent_project(&path)
-                != RecentProjectStatus::Valid
-            {
-                rfd::MessageDialog::new()
-                    .set_level(rfd::MessageLevel::Info)
-                    .set_title("Open Recent Project")
-                    .set_description(format!(
-                        "This project is no longer available:\n{}\n\nIt has been removed from \
-                         Recent Projects.",
-                        path.display()
-                    ))
-                    .set_buttons(rfd::MessageButtons::Ok)
-                    .show();
-                if let Err(err) = context.session().borrow().prune_recent_projects() {
-                    eprintln!("acacia-editor-shell: pruning recents failed: {err}");
-                }
-                refresh_recent_project_rows(
-                    &window,
-                    context.ui().floating_windows(),
-                    &context.session().borrow(),
-                );
-                return;
-            }
-            if project_path_matches_current(&path, context.project_root().as_path()) {
-                push_console_info(
-                    &window,
-                    context.session(),
-                    context.ui().floating_windows(),
-                    "Project is already open.".to_string(),
-                    "project",
-                );
-                return;
-            }
-            let opened_name = match context
-                .project_windows()
-                .open(&context.session().borrow(), &path)
-            {
-                Ok(result) => result
-                    .project
-                    .as_ref()
-                    .map(|entry| entry.name.clone())
-                    .unwrap_or_else(|| path.display().to_string()),
-                Err(ProjectWindowError::Project(err)) => {
-                    // Validation passed above, so a failure here is unexpected;
-                    // report it and bail rather than spawning a doomed window.
-                    push_console_error(
-                        &window,
-                        context.session(),
-                        context.ui().floating_windows(),
-                        format!("Could not open recent project: {err}"),
-                        "project",
-                    );
-                    refresh_recent_project_rows(
-                        &window,
-                        context.ui().floating_windows(),
-                        &context.session().borrow(),
-                    );
-                    return;
-                }
-                Err(ProjectWindowError::Spawn { source, .. }) => {
-                    push_console_error(
-                        &window,
-                        context.session(),
-                        context.ui().floating_windows(),
-                        format!("Failed to open a new editor window: {source}"),
-                        "project",
-                    );
-                    refresh_recent_project_rows(
-                        &window,
-                        context.ui().floating_windows(),
-                        &context.session().borrow(),
-                    );
-                    return;
-                }
-            };
-            push_console_info(
-                &window,
-                context.session(),
-                context.ui().floating_windows(),
-                format!("Opened {opened_name} in a new editor window."),
-                "project",
+            let update = context.project_windows().open_recent(
+                &mut context.session().borrow_mut(),
+                &path,
+                context.project_root().as_path(),
             );
-            refresh_recent_project_rows(
-                &window,
-                context.ui().floating_windows(),
-                &context.session().borrow(),
-            );
+            present_project_update(&context, &window, update);
         }
     });
 
@@ -351,4 +163,31 @@ pub(super) fn wire_project_file_actions(surface: ActionSurface<'_>, context: &Ac
             );
         }
     });
+}
+
+fn present_project_update(context: &ActionContext, window: &MainWindow, update: ProjectUpdate) {
+    let bridge = window.global::<EditorBridge>();
+    if let Some(error) = update.inline_error {
+        bridge.set_new_project_error(error.into());
+    }
+    if update.close_form {
+        bridge.set_new_project_error("".into());
+        bridge.set_new_project_dialog_open(false);
+    }
+    if let Some(notice) = update.notice {
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Info)
+            .set_title(notice.title)
+            .set_description(notice.message)
+            .set_buttons(rfd::MessageButtons::Ok)
+            .show();
+    }
+    sync_console(window, context.session(), context.ui().floating_windows());
+    if update.refresh_recents {
+        refresh_recent_project_rows(
+            window,
+            context.ui().floating_windows(),
+            &context.session().borrow(),
+        );
+    }
 }

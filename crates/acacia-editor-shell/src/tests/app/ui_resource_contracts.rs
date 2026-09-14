@@ -274,12 +274,6 @@ fn editor_application_releases_ui_resources_before_window_and_gpu() {
     );
 
     let shell_tokens = production_tokens(include_str!("../../app/shell_actions.rs"));
-    let prepare_quit = braced_item(&shell_tokens, "fn prepare_quit(");
-    assert_eq!(
-        prepare_quit,
-        rust_lexemes("let response = confirm_quit(context, window); if response == CloseRequestResponse::HideWindow { context.ui().floating_windows().hide_all_windows(); } response"),
-        "guarded quit visibility cleanup",
-    );
     assert_eq!(
         count_sequence(&shell_tokens, &["prepare_quit"]),
         3,

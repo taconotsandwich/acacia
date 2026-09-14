@@ -18,6 +18,7 @@ use acacia_editor_host::viewport_input::ViewportInput;
 pub(super) struct ActionContext(Rc<ActionState>);
 
 pub(super) struct ActionState {
+    pub(super) documents: RefCell<acacia_editor_host::document_workflow::DocumentWorkflow>,
     pub(super) session: Rc<RefCell<EditorSession>>,
     pub(super) project_root: Rc<PathBuf>,
     pub(super) project_windows: Rc<ProjectWindowCoordinator>,
@@ -33,6 +34,12 @@ pub(super) struct ActionState {
 impl ActionContext {
     pub(super) fn compose(state: ActionState) -> Self {
         Self(Rc::new(state))
+    }
+
+    pub(super) fn documents(
+        &self,
+    ) -> &RefCell<acacia_editor_host::document_workflow::DocumentWorkflow> {
+        &self.0.documents
     }
 
     pub(super) fn session(&self) -> &Rc<RefCell<EditorSession>> {

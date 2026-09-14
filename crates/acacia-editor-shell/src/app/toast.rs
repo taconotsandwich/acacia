@@ -8,28 +8,7 @@ use crate::{EditorBridge, MainWindow, ToastEntry};
 
 use super::action_surface::ActionSurface;
 
-/// Toast severity. Maps 1:1 onto the "info"/"warn"/"error" `kind` strings the
-/// Slint `ToastChip` reads to pick its icon/tint, mirroring `LogRow.level`'s
-/// three-way split.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum ToastKind {
-    Info,
-    // A non-fatal caution: the action went through, but the result needs a
-    // second look (e.g. a Build Scripts run that succeeded but produced a
-    // descriptor-manifest warning -- see the background build coordinator).
-    Warn,
-    Error,
-}
-
-impl ToastKind {
-    fn as_str(self) -> &'static str {
-        match self {
-            ToastKind::Info => "info",
-            ToastKind::Warn => "warn",
-            ToastKind::Error => "error",
-        }
-    }
-}
+pub(super) use acacia_editor_host::notifications::NotificationKind as ToastKind;
 
 /// One live toast record: the queue's internal representation. Fields are
 /// `pub(super)` so the append/remove unit tests in `app/tests.rs` can inspect

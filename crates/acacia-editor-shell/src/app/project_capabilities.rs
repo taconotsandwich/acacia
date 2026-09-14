@@ -4,7 +4,6 @@ use acacia_editor::project_capabilities::{
     editor_package_capabilities_for_project, navigation_overlay_capability_for_project,
     render_authoring_capabilities_for_project,
 };
-use acacia_editor::state::NodeDimension;
 
 use crate::{EditorBridge, ViewportContract};
 
@@ -39,22 +38,6 @@ fn sync_render_authoring_capabilities_for_project(
     viewport.set_can_use_navigation_overlay(can_use_navigation_overlay);
     if !can_use_navigation_overlay {
         viewport.set_navigation_overlay_visible(false);
-    }
-}
-
-pub(super) fn can_create_world_dimension(bridge: &EditorBridge, dimension: NodeDimension) -> bool {
-    match dimension {
-        NodeDimension::General => true,
-        NodeDimension::D2 => bridge.get_can_create_world_2d(),
-        NodeDimension::D3 => bridge.get_can_create_world_3d(),
-    }
-}
-
-pub(super) fn dimension_title(dimension: NodeDimension) -> &'static str {
-    match dimension {
-        NodeDimension::General => "General",
-        NodeDimension::D2 => "2D",
-        NodeDimension::D3 => "3D",
     }
 }
 

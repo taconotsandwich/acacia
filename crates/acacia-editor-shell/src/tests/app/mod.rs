@@ -4,9 +4,8 @@ use super::{
     game_view_render_metrics_with_fallback, managed_menu_entries,
     missing_editor_packages_for_project, node_create_menu_entries, panel_point_to_buffer_px,
     project_settings_categories, remove_toast, render_authoring_capabilities_for_project,
-    save_world_as_filename_seed, template_preset_rows, world_open_argument, AssetEntry,
-    EditorPackageCapabilities, EditorSession, RenderBufferMetrics, ToastKind,
-    ViewportSurfaceMetrics,
+    save_world_as_filename_seed, template_preset_rows, AssetEntry, EditorPackageCapabilities,
+    EditorSession, RenderBufferMetrics, ToastKind, ViewportSurfaceMetrics,
 };
 use crate::managed_editor::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
@@ -21,7 +20,7 @@ use acacia_editor::session::EditorRefreshHint;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_editor_host::viewport_preview::ui_document_preview_world;
 use slint::Model;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::OnceLock;
 
 fn joined_ui_source(cache: &'static OnceLock<String>, parts: &[&str]) -> &'static str {

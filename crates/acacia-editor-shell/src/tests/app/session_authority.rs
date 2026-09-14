@@ -19,10 +19,8 @@ fn shell_uses_the_session_as_its_only_application_authority() {
     assert!(!application.contains("pub(super) launcher:"));
     assert!(application.contains("session.register_existing_project(&startup_project_root)"));
     assert!(projects.contains(".project_windows()"));
-    assert!(projects.contains(".open(&context.session().borrow(),"));
     assert!(project_windows.contains(".open_project_for_new_window("));
     assert!(project_windows.contains(".create_project_for_new_window("));
-    assert!(projects.contains("context.session().borrow().validate_recent_project"));
     assert!(live.contains("dispatch_visible_host_route("));
     assert!(live.contains(".dispatch_spec("));
     assert!(live.contains("dispatcher.actions.session().borrow_mut()"));

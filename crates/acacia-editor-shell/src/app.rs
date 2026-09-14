@@ -104,7 +104,7 @@ use acacia_editor_host::game_view_metrics::{
 };
 
 #[cfg(test)]
-use self::project_paths::{save_world_as_filename_seed, world_open_argument};
+use self::project_paths::save_world_as_filename_seed;
 use self::refresh::apply_refresh;
 use self::startup_report::{report_startup_failed, report_startup_ready};
 #[cfg(test)]

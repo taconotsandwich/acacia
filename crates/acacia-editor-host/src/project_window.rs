@@ -16,6 +16,8 @@ const PROCESS_LOCAL_STARTUP_ENVIRONMENT: [&str; 4] = [
     "ACACIA_EDITOR_WORLD_FILE",
 ];
 
+pub mod workflow;
+
 /// Owns the process policy for opening a project in a separate editor window.
 ///
 /// The current editor remains a single-project session. Opening or creating a

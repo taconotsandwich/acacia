@@ -92,3 +92,11 @@ pub(crate) mod test_ui_documents;
 #[cfg(all(test, feature = "editor-package-acacia-editor"))]
 #[path = "tests/play_backend.rs"]
 pub(crate) mod test_play_backend;
+
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod document_workflow;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod notifications;
+
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod new_project;

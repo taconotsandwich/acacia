@@ -2,7 +2,6 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use acacia_editor::project_paths::project_relative_path;
 use acacia_editor::session::EditorSession;
 
 /// Resolve the currently selected asset into its project-relative path and the
@@ -38,20 +37,6 @@ pub(super) fn default_new_project_location(project_root: &Path) -> PathBuf {
         .filter(|parent| !parent.as_os_str().is_empty())
         .map(Path::to_path_buf)
         .unwrap_or_else(|| project_root.to_path_buf())
-}
-
-/// Resolve the project-relative argument for "Open World" from a file the user
-/// picked. Unlike asset import (which falls back to the absolute path so the
-/// session can reject it with a console error), opening a world rejects an
-/// outside-project pick up front and returns the message the console shows, so
-/// the picked path never reaches `open_world` as an un-canonicalizable absolute.
-pub(super) fn world_open_argument(project_root: &Path, picked: &Path) -> Result<String, String> {
-    project_relative_path(project_root, picked).ok_or_else(|| {
-        format!(
-            "Open world failed: {} is outside the project.",
-            picked.display()
-        )
-    })
 }
 
 /// The file name to seed the "Save World As" dialog with. Uses the current

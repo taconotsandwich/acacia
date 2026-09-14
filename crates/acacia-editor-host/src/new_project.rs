@@ -60,5 +60,5 @@ pub fn validate_new_project(
 }
 
 #[cfg(test)]
-#[path = "tests/new_project/mod.rs"]
+#[path = "tests/new_project.rs"]
 mod tests;

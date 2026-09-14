@@ -5,18 +5,6 @@ use super::{floating_windows::FloatingWindows, push_console_error, RenderCoordin
 use crate::MainWindow;
 use acacia_editor::session::EditorSession;
 
-pub(super) fn reflect_world_to_viewport(
-    window: &MainWindow,
-    session: &Rc<RefCell<EditorSession>>,
-    render: &RenderCoordinator,
-    floating_windows: &FloatingWindows,
-) {
-    let result = render.reflect_authoring(&session.borrow());
-    if let Err(error) = result {
-        push_console_error(window, session, floating_windows, error, "editor");
-    }
-}
-
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) fn end_timeline_scrub(
     window: &MainWindow,
