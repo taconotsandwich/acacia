@@ -15,7 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Shared/ScriptDimensionContract.cs" Link="ScriptDimensionContract.cs" />
-    <PackageReference Include="Mono.Cecil" Version="0.11.5" />
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
   </ItemGroup>
   <ItemGroup>
     <!-- The weaver tests pin the internal xxHash and facade-namespace helpers
