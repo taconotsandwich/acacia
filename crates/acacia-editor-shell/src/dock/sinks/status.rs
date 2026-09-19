@@ -1,7 +1,8 @@
 use acacia_editor::state::EditorPanelSnapshot;
 use slint::SharedString;
 
-use super::{vec_model, PanelSurfaces};
+use super::PanelSurfaces;
+use crate::dock::projection::persistent_model;
 use acacia_editor::presentation::assets::selected_asset_fields;
 
 pub(super) fn set_project(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
@@ -20,7 +21,7 @@ pub(super) fn set_data_asset_types(surfaces: &PanelSurfaces, snapshot: &EditorPa
         .iter()
         .map(|name| SharedString::from(name.as_str()))
         .collect();
-    bridge.set_data_asset_types(vec_model(rows));
+    bridge.set_data_asset_types(persistent_model(bridge.get_data_asset_types(), rows));
 }
 
 pub(super) fn set_history(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
