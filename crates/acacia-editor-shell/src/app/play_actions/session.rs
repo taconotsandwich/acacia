@@ -8,8 +8,8 @@ use crate::MainWindow;
 use super::super::action_surface::ActionSurface;
 use super::super::console::push_console_error;
 use super::super::ActionContext;
-use super::script_prompt::{install_script_rebuild_decisions, prompt_play_rebuild_if_needed};
-use acacia_editor_host::play_builds::PlayBuildPoll;
+use super::script_prompt::{install_script_rebuild_decisions, show_rebuild_prompt};
+use acacia_editor_host::play_presentation::PlayBuildProgress;
 
 fn present_build_result(
     window: &MainWindow,
@@ -32,53 +32,24 @@ fn present_build_result(
     }
 }
 
-fn apply_play_enter(window: &MainWindow, context: &ActionContext) {
-    let result = super::presentation::present(
-        window,
-        context.ui().floating_windows(),
-        context.play_presentation(),
-        |play, surface| play.enter_or_build_native_plugins(context.background(), surface),
-    );
-    present_build_result(window, context, result);
-}
-
 pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
     let bridge = surface.global::<crate::EditorActions>();
 
     let check_timer = Rc::new(slint::Timer::default());
 
-    install_script_rebuild_decisions(
-        surface,
-        {
-            let context = context.clone();
-            move |window| {
-                if let Some(pending) = context.play_presentation().take_pending_builds() {
-                    let result = super::presentation::present(
-                        window,
-                        context.ui().floating_windows(),
-                        context.play_presentation(),
-                        |play, surface| {
-                            play.build_then_play(context.background(), pending, surface)
-                        },
-                    );
-                    present_build_result(window, &context, result);
-                }
-            }
-        },
-        {
-            let context = context.clone();
-            move |window| {
-                if context.play_presentation().take_pending_builds().is_some() {
-                    apply_play_enter(window, &context);
-                }
-            }
-        },
-        {
-            let context = context.clone();
-            move || context.play_presentation().cancel_build_check()
-        },
-    );
+    install_script_rebuild_decisions(surface, {
+        let context = context.clone();
+        move |window, decision| {
+            let result = super::presentation::present(
+                window,
+                context.ui().floating_windows(),
+                context.play_presentation(),
+                |play, surface| play.decide_rebuild(decision, context.background(), surface),
+            );
+            present_build_result(window, &context, result);
+        }
+    });
 
     bridge.on_enter_play({
         let context = context.clone();
@@ -109,35 +80,34 @@ pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &Ac
                 slint::TimerMode::Repeated,
                 std::time::Duration::from_millis(25),
                 move || {
-                    let result = context.play_presentation().poll_build_check();
-                    if matches!(result, PlayBuildPoll::Pending) {
+                    let Some(window) = weak.upgrade() else {
+                        context.play_presentation().cancel_build_check();
+                        if let Some(timer) = weak_timer.upgrade() {
+                            timer.stop();
+                        }
+                        return;
+                    };
+                    let result = super::presentation::present(
+                        &window,
+                        context.ui().floating_windows(),
+                        context.play_presentation(),
+                        |play, surface| play.advance_build_check(context.background(), surface),
+                    );
+                    if matches!(result, Ok(PlayBuildProgress::Waiting)) {
                         return;
                     }
                     if let Some(timer) = weak_timer.upgrade() {
                         timer.stop();
                     }
-                    let PlayBuildPoll::Ready(result) = result else {
-                        return;
-                    };
-                    let Some(window) = weak.upgrade() else {
-                        return;
-                    };
-                    let check = match result {
-                        Ok(check) => check,
-                        Err(error) => {
-                            push_console_error(
-                                &window,
-                                context.session(),
-                                context.ui().floating_windows(),
-                                error.to_string(),
-                                "play",
-                            );
-                            return;
+                    match result {
+                        Ok(PlayBuildProgress::Prompt(prompt)) => {
+                            show_rebuild_prompt(&window, prompt)
                         }
-                    };
-                    let needed = prompt_play_rebuild_if_needed(&window, check);
-                    if !needed.any() {
-                        apply_play_enter(&window, &context);
+                        Ok(PlayBuildProgress::Started(start)) => {
+                            present_build_result(&window, &context, Ok(start))
+                        }
+                        Err(error) => present_build_result(&window, &context, Err(error)),
+                        _ => {}
                     }
                 },
             );

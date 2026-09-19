@@ -13,6 +13,9 @@ use crate::play_builds::PendingPlayBuilds;
 use crate::play_runtime::{enter_play, exit_play, PlayActionError};
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
 
+mod workflow;
+pub use workflow::{PlayBuildProgress, RebuildDecision};
+
 /// Projects the session-owned play lifecycle onto the visible editor surfaces.
 ///
 /// The session remains the sole play authority. This coordinator owns only the

@@ -4,7 +4,6 @@ use std::rc::Rc;
 use acacia_editor::session::{EditorRefreshHint, EditorSession};
 use acacia_editor_host::builds::BuildUpdate;
 
-use super::super::console::push_console_error;
 use super::super::floating_windows::FloatingWindows;
 use super::super::managed_declarations::sync_editor_declarations;
 use super::super::play_session::sync_play_session_state;
@@ -25,7 +24,13 @@ pub(super) struct BuildSurfaces<'a> {
     pub(super) toasts: &'a ToastQueue,
 }
 
-pub(super) fn present(update: BuildUpdate, is_building: bool, tick: BuildSurfaces<'_>) {
+pub(super) fn present(mut update: BuildUpdate, is_building: bool, tick: BuildSurfaces<'_>) {
+    super::super::play_actions::presentation::present(
+        tick.window,
+        tick.floating_windows,
+        tick.play_presentation,
+        |play, surface| play.complete_build_update(&mut update, surface),
+    );
     sync_play_session_state(
         tick.window,
         tick.floating_windows,
@@ -41,22 +46,6 @@ pub(super) fn present(update: BuildUpdate, is_building: bool, tick: BuildSurface
     }
     for warning in update.warnings {
         tick.toasts.push(tick.window, ToastKind::Warn, warning);
-    }
-    if update.enter_play {
-        if let Err(error) = super::super::play_actions::presentation::present(
-            tick.window,
-            tick.floating_windows,
-            tick.play_presentation,
-            |play, surface| play.enter(surface),
-        ) {
-            push_console_error(
-                tick.window,
-                tick.session,
-                tick.floating_windows,
-                error.to_string(),
-                "play",
-            );
-        }
     }
     set_is_building_surfaces(tick.window, tick.floating_windows, is_building);
     sync_hints(

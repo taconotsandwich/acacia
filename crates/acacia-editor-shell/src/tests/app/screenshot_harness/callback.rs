@@ -1,9 +1,8 @@
 use super::*;
 use crate::app::action_surface::ActionSurface;
 use crate::app::play_actions::script_prompt::{
-    install_script_rebuild_decisions, prompt_play_rebuild_if_needed,
+    install_script_rebuild_decisions, show_rebuild_prompt,
 };
-use acacia_editor_host::play_builds::check_play_builds;
 use slint::SharedString;
 use std::cell::{Cell, RefCell};
 
@@ -311,133 +310,46 @@ fn headless_slint_callbacks_drive_exact_product_state_transitions() {
     );
 }
 
-/// The proactive stale-build gate Play raises before it enters. Drives the
-/// generated dialog callbacks so the three decisions cross the same ABI the
-/// shell wires them to: Play Anyway enters, Cancel stays in edit mode, and
-/// Rebuild runs the builds - each leaving the overlay closed. The gate covers
-/// both halves of a project's compiled code, so it also proves a Rust-only
-/// project is gated on its plugin dylib and told so by name.
 #[test]
-fn headless_stale_script_prompt_gates_play_entry() {
+fn headless_rebuild_prompt_projects_the_host_prompt_and_returns_typed_decisions() {
+    use acacia_editor_host::play_builds::PlayBuildPrompt;
+    use acacia_editor_host::play_presentation::RebuildDecision;
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-    slint::platform::set_platform(Box::new(SwPlatform { window }))
-        .expect("install the headless Slint software platform");
-    let ui = MainWindow::new().expect("construct MainWindow on the headless platform");
-    crate::app::controls_logic::wire_controls_logic(
-        crate::app::action_surface::ActionSurface::main(&ui),
-    );
-
-    let decisions = Rc::new(RefCell::new(Vec::<&'static str>::new()));
-    install_script_rebuild_decisions(
-        ActionSurface::main(&ui),
-        {
-            let decisions = Rc::clone(&decisions);
-            move |_| decisions.borrow_mut().push("rebuild")
-        },
-        {
-            let decisions = Rc::clone(&decisions);
-            move |_| decisions.borrow_mut().push("play")
-        },
-        || {},
-    );
-
-    let temp = tempfile::tempdir().expect("create rebuild prompt project root");
-    let project_dir = temp.path().join("script-prompt-project");
-    std::fs::create_dir_all(project_dir.join("assets/scripts/csharp"))
-        .expect("create script source tree");
-
-    let bridge = ui.global::<EditorBridge>();
-    let actions = ui.global::<crate::EditorActions>();
-    assert!(!bridge.get_script_rebuild_dialog_open());
-
-    // A project that authors neither C# nor a native plugin must never be
-    // interrupted by the gate.
-    assert!(
-        !prompt_play_rebuild_if_needed(&ui, check_play_builds(&project_dir)).any(),
-        "a project without sources must enter play without a prompt"
-    );
-    assert!(!bridge.get_script_rebuild_dialog_open());
-
-    std::fs::write(project_dir.join("assets/scripts/csharp/Player.cs"), "")
-        .expect("write script source");
-    let pending = prompt_play_rebuild_if_needed(&ui, check_play_builds(&project_dir));
-    assert!(
-        pending.scripts && !pending.native_plugins,
-        "sources without a completed script build must gate the enter on the managed half alone"
-    );
-    assert!(bridge.get_script_rebuild_dialog_open());
-    assert_eq!(
-        bridge.get_script_rebuild_title().as_str(),
-        "Rebuild Scripts"
-    );
-    assert!(
-        !bridge.get_script_rebuild_reason().is_empty(),
-        "the raised prompt must carry the reason Rust measured"
-    );
-
-    actions.invoke_script_rebuild_play_anyway();
-    assert!(!bridge.get_script_rebuild_dialog_open());
-    assert_eq!(
-        decisions.borrow().as_slice(),
-        ["play"],
-        "Play Anyway must enter play without starting a build"
-    );
-
-    assert!(prompt_play_rebuild_if_needed(&ui, check_play_builds(&project_dir)).any());
-    actions.invoke_script_rebuild_cancel();
-    assert!(!bridge.get_script_rebuild_dialog_open());
-    assert_eq!(
-        decisions.borrow().as_slice(),
-        ["play"],
-        "Cancel must dismiss without entering play or starting a build"
-    );
-
-    assert!(prompt_play_rebuild_if_needed(&ui, check_play_builds(&project_dir)).any());
-    actions.invoke_script_rebuild_confirm();
-    assert!(!bridge.get_script_rebuild_dialog_open());
-    assert_eq!(
-        decisions.borrow().as_slice(),
-        ["play", "rebuild"],
-        "Rebuild and Play must run the builds instead of entering directly"
-    );
-
-    // A project whose gameplay lives in a Rust plugin is gated on the plugin's
-    // dylib, and the prompt names the plugin instead of talking about scripts it
-    // does not have.
-    let native_dir = temp.path().join("native-prompt-project");
-    let plugin_dir = native_dir.join("plugins/gameplay");
-    std::fs::create_dir_all(plugin_dir.join("src")).expect("create plugin crate tree");
-    std::fs::write(
-        native_dir.join("acacia.toml"),
-        "[project]\nname = \"native-prompt\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\ngameplay = { path = \"plugins/gameplay\", importers = false }\n",
-    )
-    .expect("write project manifest");
-    std::fs::write(
-        plugin_dir.join("Cargo.toml"),
-        "[package]\nname = \"gameplay\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\ncrate-type = [\"cdylib\"]\n\n[workspace]\n",
-    )
-    .expect("write plugin crate manifest");
-    std::fs::write(plugin_dir.join("src/lib.rs"), "").expect("write plugin source");
-
-    let pending = prompt_play_rebuild_if_needed(&ui, check_play_builds(&native_dir));
-    assert!(
-        pending.native_plugins && !pending.scripts,
-        "an unbuilt native plugin must gate the enter on the native half alone"
-    );
-    assert_eq!(
-        bridge.get_script_rebuild_title().as_str(),
-        "Rebuild Plugins"
-    );
-    assert!(
-        bridge.get_script_rebuild_reason().contains("gameplay"),
-        "the prompt must name the plugin that is not built: {}",
-        bridge.get_script_rebuild_reason()
-    );
-    actions.invoke_script_rebuild_cancel();
-    assert!(!bridge.get_script_rebuild_dialog_open());
-    assert_eq!(
-        decisions.borrow().as_slice(),
-        ["play", "rebuild"],
-        "Cancel must dismiss the native prompt without starting anything"
-    );
+    slint::platform::set_platform(Box::new(SwPlatform { window })).unwrap();
+    let ui = MainWindow::new().unwrap();
+    let decisions = Rc::new(RefCell::new(Vec::new()));
+    install_script_rebuild_decisions(ActionSurface::main(&ui), {
+        let decisions = Rc::clone(&decisions);
+        move |window, decision| {
+            assert!(!window
+                .global::<EditorBridge>()
+                .get_script_rebuild_dialog_open());
+            decisions.borrow_mut().push(match decision {
+                RebuildDecision::Build => "build",
+                RebuildDecision::PlayAnyway => "play",
+                RebuildDecision::Cancel => "cancel",
+            });
+        }
+    });
+    for decision in ["build", "play", "cancel"] {
+        show_rebuild_prompt(
+            &ui,
+            PlayBuildPrompt {
+                title: "Rebuild Plugins",
+                reason: "Gameplay changed.".into(),
+            },
+        );
+        let bridge = ui.global::<EditorBridge>();
+        assert!(bridge.get_script_rebuild_dialog_open());
+        assert_eq!(bridge.get_script_rebuild_title(), "Rebuild Plugins");
+        assert_eq!(bridge.get_script_rebuild_reason(), "Gameplay changed.");
+        let actions = ui.global::<crate::EditorActions>();
+        match decision {
+            "build" => actions.invoke_script_rebuild_confirm(),
+            "play" => actions.invoke_script_rebuild_play_anyway(),
+            _ => actions.invoke_script_rebuild_cancel(),
+        }
+        assert!(!bridge.get_script_rebuild_dialog_open());
+    }
+    assert_eq!(*decisions.borrow(), ["build", "play", "cancel"]);
 }
