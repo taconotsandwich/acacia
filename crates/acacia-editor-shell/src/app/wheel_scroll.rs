@@ -100,9 +100,16 @@ fn wheel_delta_to_logical_px(
 /// called for every window that hosts a `ListView`: the main editor window,
 /// each floating panel window, and (via its own copy in `acacia-launcher`,
 /// which is a separate crate/binary) the launcher window.
-pub(super) fn install_wheel_scroll_hook(window: &slint::Window) {
+pub(super) fn install_wheel_scroll_hook(
+    window: &slint::Window,
+    mut focus_changed: impl FnMut(bool) + 'static,
+) {
     let mut last_cursor: Option<(f32, f32)> = None;
     window.on_winit_window_event(move |window, event| match event {
+        winit::event::WindowEvent::Focused(focused) => {
+            focus_changed(*focused);
+            EventResult::Propagate
+        }
         winit::event::WindowEvent::CursorMoved { position, .. } => {
             let scale = window.scale_factor() as f64;
             let logical = position.to_logical::<f64>(scale);

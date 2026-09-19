@@ -1,0 +1,20 @@
+import { EditorBridge, InputContext } from "../bridge.slint";
+
+// Native focus notifications carry an opaque host claim. Delayed blur from a
+// removed field cannot release the control that replaced it.
+export component FocusSession inherits Rectangle {
+    width: 0px;
+    height: 0px;
+    in property <bool> focused;
+    in property <InputContext> context: InputContext.text;
+    property <string> claim;
+    property <bool> owning: root.focused && EditorBridge.window-focused;
+    changed owning => {
+        if (root.owning) {
+            root.claim = EditorBridge.claim-input(root.context);
+        } else {
+            EditorBridge.release-input(root.claim);
+            root.claim = "";
+        }
+    }
+}

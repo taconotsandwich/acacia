@@ -90,3 +90,26 @@ fn generated_choice_control_drops_a_stale_target() {
     assert!(!stale.accepted);
     assert!(!stale.state.active);
 }
+
+#[test]
+fn generated_command_policy_respects_text_focus_and_graph_clipboard() {
+    let ui = controls_window();
+    let bridge = ui.global::<crate::EditorBridge>();
+    let mut state = crate::EditCommandState {
+        can_undo: true,
+        undo_name: "Move".into(),
+        has_selection: true,
+        text_focused: true,
+        ..Default::default()
+    };
+    let typing = bridge.invoke_edit_commands(state.clone());
+    assert!(!typing.undo && !typing.delete);
+    state.text_focused = false;
+    let editing = bridge.invoke_edit_commands(state.clone());
+    assert!(editing.undo && editing.delete);
+    assert_eq!(editing.undo_label.as_str(), "Undo Move");
+    state.graph_focused = true;
+    assert!(!bridge.invoke_edit_commands(state.clone()).paste);
+    state.graph_clipboard = true;
+    assert!(bridge.invoke_edit_commands(state).paste);
+}

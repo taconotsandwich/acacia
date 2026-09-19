@@ -1,3 +1,4 @@
+import { FocusSession } from "focus_session.slint";
 import { FieldSession } from "field_session.slint";
 import { FieldEditEvent } from "../logic.slint";
 import { TooltipBubble } from "../tooltip.slint";
@@ -107,9 +108,7 @@ export component FlatField inherits Rectangle {
                 changed text => { edit-session.dispatch(FieldEditEvent.change); }
                 changed has-focus => {
                     edit-session.dispatch(self.has-focus ? FieldEditEvent.focus : FieldEditEvent.blur);
-                    EditorBridge.set-text-focus(self.has-focus);
                     if (!self.has-focus) {
-                        EditorActions.restore-root-focus();
                         root.edit-finished();
                     }
                 }
@@ -154,6 +153,8 @@ export component FlatField inherits Rectangle {
             }
         }
     }
+
+    FocusSession { focused: input.has-focus; }
 
     edit-session := FieldSession {
         draft <=> input.text;

@@ -1,3 +1,4 @@
+import { FocusSession } from "../controls/focus_session.slint";
 import { EditorActions } from "../editor_actions.slint";
 import { Theme, AssetText, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
@@ -133,6 +134,7 @@ export component AssetsPanel inherits Rectangle {
                 background: Theme.field-bg;
                 forward-focus: search-input;
 
+                FocusSession { focused: search-input.has-focus; }
                 search-input := TextInput {
                     x: 5px;
                     width: Math.max(0px, parent.width - 10px);
@@ -150,12 +152,6 @@ export component AssetsPanel inherits Rectangle {
                     changed text => {
                         if (self.has-focus) {
                             AssetsContract.asset-filter-changed(self.text);
-                        }
-                    }
-                    changed has-focus => {
-                        EditorBridge.set-text-focus(self.has-focus);
-                        if (!self.has-focus) {
-                            EditorActions.restore-root-focus();
                         }
                     }
                     key-pressed(event) => {

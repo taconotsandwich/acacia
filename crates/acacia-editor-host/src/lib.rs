@@ -108,3 +108,6 @@ pub mod dock_windows;
 
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod editor_services;
+
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod input_focus;

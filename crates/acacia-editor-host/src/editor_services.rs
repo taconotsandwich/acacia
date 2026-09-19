@@ -40,6 +40,7 @@ pub struct EditorServices {
     play_presentation: PlayPresentation,
     viewport_input: Rc<RefCell<ViewportInput>>,
     documents: RefCell<DocumentWorkflow>,
+    input_focus: RefCell<crate::input_focus::InputFocus>,
     #[cfg(feature = "editor-package-acacia-graph")]
     graph_surface: crate::graph_surface::GraphSurfaceState,
     shut_down: Cell<bool>,
@@ -73,6 +74,7 @@ impl EditorServices {
             play_presentation,
             viewport_input: Rc::default(),
             documents: RefCell::default(),
+            input_focus: RefCell::default(),
             #[cfg(feature = "editor-package-acacia-graph")]
             graph_surface: crate::graph_surface::GraphSurfaceState::new(),
             shut_down: Cell::new(false),
@@ -109,6 +111,49 @@ impl EditorServices {
     }
     pub fn documents(&self) -> &RefCell<DocumentWorkflow> {
         &self.documents
+    }
+    pub fn input_focus(&self) -> &RefCell<crate::input_focus::InputFocus> {
+        &self.input_focus
+    }
+
+    pub fn claim_input(
+        &self,
+        window: acacia_editor::dock::controller::DockWindow,
+        context: crate::input_focus::InputContext,
+    ) -> String {
+        let (claim, previous) = self.input_focus.borrow_mut().claim(window, context);
+        self.release_input_context(previous);
+        claim
+    }
+
+    pub fn release_input(
+        &self,
+        window: &acacia_editor::dock::controller::DockWindow,
+        claim: &str,
+    ) -> Option<crate::input_focus::InputContext> {
+        let released = self.input_focus.borrow_mut().release(window, claim);
+        self.release_input_context(released);
+        released
+    }
+
+    pub fn clear_window_input(&self, window: &acacia_editor::dock::controller::DockWindow) {
+        let released = self.input_focus.borrow_mut().clear_window(window);
+        self.release_input_context(released);
+    }
+
+    fn release_input_context(&self, context: Option<crate::input_focus::InputContext>) {
+        if context != Some(crate::input_focus::InputContext::Game) {
+            return;
+        }
+        let position = self.viewport_input.borrow_mut().release_game_input();
+        let Some([x, y]) = position else {
+            return;
+        };
+        let mut session = self.session.borrow_mut();
+        if session.play_session_state().is_active() {
+            let _ = session.send_play_input(&[]);
+            let _ = session.send_play_pointer(x, y, &[]);
+        }
     }
     #[cfg(feature = "editor-package-acacia-graph")]
     pub fn graph_surface(&self) -> &crate::graph_surface::GraphSurfaceState {

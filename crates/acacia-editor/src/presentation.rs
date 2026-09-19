@@ -165,3 +165,5 @@ impl Default for GameViewSettings {
         Self { profile_index: 1 }
     }
 }
+
+pub mod commands;

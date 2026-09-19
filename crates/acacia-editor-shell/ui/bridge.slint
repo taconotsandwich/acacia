@@ -5,7 +5,30 @@ import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, Spli
 // in main.rs). Living in a global means a panel instantiated anywhere in the
 // dock tree reads its data and emits its actions without prop threading, so
 // moving or re-tabbing a panel needs no per-instance re-sync.
+export enum InputContext { text, graph, game, control }
+
+export struct EditCommandState {
+    playing: bool, text-focused: bool, can-undo: bool, can-redo: bool,
+    undo-name: string, redo-name: string, has-selection: bool,
+    can-rename: bool, selection-count: int, graph-focused: bool, graph-clipboard: bool,
+}
+export struct EditCommands {
+    undo: bool, redo: bool, undo-label: string, redo-label: string,
+    copy: bool, paste: bool, duplicate: bool, delete: bool, rename: bool, clear-selection: bool,
+}
+
 export global EditorBridge {
+    pure callback edit-commands(EditCommandState) -> EditCommands;
+    out property <EditCommands> commands: EditorBridge.edit-commands({
+        playing: EditorBridge.is-playing, text-focused: EditorBridge.text-input-focused,
+        can-undo: EditorBridge.can-undo, can-redo: EditorBridge.can-redo,
+        undo-name: EditorBridge.undo-label, redo-name: EditorBridge.redo-label,
+        has-selection: EditorBridge.has-selection, can-rename: EditorBridge.inspector-can-rename,
+        selection-count: EditorBridge.inspector-selection-count,
+        graph-focused: EditorBridge.graph-edit-context-active,
+        graph-clipboard: EditorBridge.graph-clipboard-has-fragment,
+    });
+
     // --- Shared Graph menu routing + viewport state ---
     // The panel-only projection, transient state and authoring callbacks live on
     // GraphContract. These members remain here because the main and floating Edit
@@ -20,7 +43,7 @@ export global EditorBridge {
     in-out property <bool> graph-clipboard-has-fragment;
     // Per-window canvas focus gates shared Edit-menu routing and is deliberately
     // not mirrored between windows.
-    in-out property <bool> graph-edit-context-active;
+    in property <bool> graph-edit-context-active;
     // These callbacks are fired by the Graph panel and both shared Edit menus.
     callback graph-copy();
     callback graph-paste(float /* surface x */, float /* surface y */);
@@ -90,17 +113,12 @@ export global EditorBridge {
     in property <bool> has-selection;
     // True while any TextInput (FlatField/ChannelField) holds keyboard focus;
     // gates the undo/redo/delete/escape shortcuts so text editing keeps its keys
-    // instead of having them swallowed by the global FocusScope. Fields write it
-    // through `set-text-focus` (not directly) so the shell fans the flag out to
-    // every window's bridge: the native macOS menu bar is per-OS-window, so a
-    // floating window's Edit menu must gate identically to a field focused in any
-    // window. The Rust handler sets this property on every surface, including the
-    // emitting one, so it stays the single source of truth across all menu bars.
-    in-out property <bool> text-input-focused: false;
-    // Set the shared text-input-focused flag across every window's bridge. Called
-    // on field focus (true) and blur (false) instead of assigning the property
-    // directly, so the flag never goes stale on a non-emitting window's menu bar.
-    callback set-text-focus(bool);
+    // The host projects focus ownership to every native window.
+    in property <bool> text-input-focused: false;
+    callback claim-input(InputContext) -> string;
+    callback release-input(string);
+    callback root-focused();
+    in property <bool> window-focused: true;
 
     // --- Inspector view-state the Asset Structure panel also drives ---
     // The Inspector's rows, target description, picker state and actions live on
@@ -125,7 +143,7 @@ export global EditorBridge {
     // delegate swaps its name Text for a focused FlatField while its id matches.
     // Lives on the bridge (not the row struct) so only one row edits at a time and
     // the mode survives the row-model rebuilds that selection/expand trigger.
-    in-out property <string> renaming-node-id;
+    in property <string> renaming-node-id;
     // Cross-panel request to open the Inspector's Add Component popup for the
     // current selection, set by the hierarchy row context menu's "Add
     // Component..." item (the popup itself lives in inspector.slint, and Slint

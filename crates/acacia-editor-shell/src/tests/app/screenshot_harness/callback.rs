@@ -323,6 +323,9 @@ fn headless_stale_script_prompt_gates_play_entry() {
     slint::platform::set_platform(Box::new(SwPlatform { window }))
         .expect("install the headless Slint software platform");
     let ui = MainWindow::new().expect("construct MainWindow on the headless platform");
+    crate::app::controls_logic::wire_controls_logic(
+        crate::app::action_surface::ActionSurface::main(&ui),
+    );
 
     let decisions = Rc::new(RefCell::new(Vec::<&'static str>::new()));
     install_script_rebuild_decisions(

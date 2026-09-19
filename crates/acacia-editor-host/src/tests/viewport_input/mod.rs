@@ -62,3 +62,16 @@ fn game_input_tracks_controls_independently_from_editor_navigation() {
     assert_eq!(input.play_buttons(), &["LeftButton".to_string()]);
     assert!(input.game_pointer("left", "cancel").is_empty());
 }
+
+#[test]
+fn game_focus_loss_releases_both_device_states_once() {
+    let mut input = ViewportInput::default();
+    input.set_game_position(24.0, 36.0);
+    input.game_key("w", true);
+    input.game_pointer("left", "down");
+    assert_eq!(input.release_game_input(), Some([24.0, 36.0]));
+    assert!(input.play_buttons().is_empty());
+    assert_eq!(input.game_key("s", true).keys, Some(vec!["S".to_string()]));
+    assert_eq!(input.release_game_input(), Some([24.0, 36.0]));
+    assert_eq!(input.release_game_input(), None);
+}

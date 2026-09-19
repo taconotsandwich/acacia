@@ -25,7 +25,7 @@ export component EditorWorkspace inherits FocusScope {
             // gate across every window's menu bar. (Fields set it true on gain and
             // restore-root-focus on blur.)
             if (self.has-focus) {
-                EditorBridge.set-text-focus(false);
+                EditorBridge.root-focused();
             }
         }
         capture-key-pressed(event) => {
@@ -44,9 +44,7 @@ export component EditorWorkspace inherits FocusScope {
             // swaps its label for a focused FlatField.
             if (!event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
                 && event.text == Key.F2) {
-                if (!EditorBridge.text-input-focused && !EditorBridge.is-playing
-                    && EditorBridge.inspector-can-rename
-                    && EditorBridge.inspector-selection-count == 1) {
+                if (EditorBridge.commands.rename) {
                     WorldHierarchyContract.begin-node-rename(EditorBridge.selected-node-id);
                     return accept;
                 }
@@ -55,7 +53,7 @@ export component EditorWorkspace inherits FocusScope {
             // Delete / Backspace: delete the selection.
             if (!event.modifiers.control && !event.modifiers.alt
                 && (event.text == Key.Delete || event.text == Key.Backspace)) {
-                if (!EditorBridge.text-input-focused && !EditorBridge.is-playing && EditorBridge.has-selection) {
+                if (EditorBridge.commands.delete) {
                     EditorActions.delete-node();
                     return accept;
                 }
@@ -64,7 +62,7 @@ export component EditorWorkspace inherits FocusScope {
             // Escape: clear the selection.
             if (!event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
                 && event.text == Key.Escape) {
-                if (!EditorBridge.text-input-focused && !EditorBridge.is-playing && EditorBridge.has-selection) {
+                if (EditorBridge.commands.clear-selection) {
                     EditorActions.clear-selection();
                     return accept;
                 }

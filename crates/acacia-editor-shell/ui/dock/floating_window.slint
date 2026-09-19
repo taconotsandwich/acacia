@@ -169,17 +169,17 @@ export component FloatingPanelWindow inherits Window {
         Menu {
             title: "Edit";
             MenuItem {
-                title: EditorBridge.undo-label == "" ? "Undo" : "Undo " + EditorBridge.undo-label;
+                title: EditorBridge.commands.undo-label;
                 shortcut: @keys(Control + Z);
-                enabled: EditorBridge.can-undo && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: EditorBridge.commands.undo;
                 activated => {
                     EditorActions.undo();
                 }
             }
             MenuItem {
-                title: EditorBridge.redo-label == "" ? "Redo" : "Redo " + EditorBridge.redo-label;
+                title: EditorBridge.commands.redo-label;
                 shortcut: @keys(Control + Shift + Z);
-                enabled: EditorBridge.can-redo && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: EditorBridge.commands.redo;
                 activated => {
                     EditorActions.redo();
                 }
@@ -191,7 +191,7 @@ export component FloatingPanelWindow inherits Window {
             if EditorBridge.graph-edit-context-active: MenuItem {
                 title: "Copy";
                 shortcut: @keys(Control + C);
-                enabled: !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: EditorBridge.commands.copy;
                 activated => {
                     EditorBridge.graph-copy();
                 }
@@ -199,8 +199,7 @@ export component FloatingPanelWindow inherits Window {
             if EditorBridge.graph-edit-context-active: MenuItem {
                 title: "Paste";
                 shortcut: @keys(Control + V);
-                enabled: EditorBridge.graph-clipboard-has-fragment
-                    && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: EditorBridge.commands.paste;
                 activated => {
                     EditorBridge.graph-paste(
                         (EditorBridge.graph-px-width / 2 - EditorBridge.graph-pan-x * 1px) / EditorBridge.graph-zoom / 1px,
@@ -212,8 +211,7 @@ export component FloatingPanelWindow inherits Window {
             MenuItem {
                 title: "Duplicate";
                 shortcut: @keys(Control + D);
-                enabled: (EditorBridge.graph-edit-context-active || EditorBridge.has-selection)
-                    && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: EditorBridge.commands.duplicate;
                 activated => {
                     if (EditorBridge.graph-edit-context-active) {
                         EditorBridge.graph-duplicate();
@@ -224,7 +222,7 @@ export component FloatingPanelWindow inherits Window {
             }
             MenuItem {
                 title: "Delete";
-                enabled: EditorBridge.has-selection && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: EditorBridge.commands.delete;
                 activated => {
                     EditorActions.delete-node();
                 }
@@ -232,8 +230,7 @@ export component FloatingPanelWindow inherits Window {
             MenuItem {
                 title: "Rename";
                 shortcut: @keys(F2);
-                enabled: EditorBridge.inspector-can-rename && EditorBridge.inspector-selection-count == 1
-                    && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: EditorBridge.commands.rename;
                 activated => {
                     WorldHierarchyContract.begin-node-rename(EditorBridge.selected-node-id);
                 }
@@ -505,7 +502,7 @@ export component FloatingPanelWindow inherits Window {
             // When the root scope owns focus, no text field can, so clear the
             // gate across every window's menu bar.
             if (self.has-focus) {
-                EditorBridge.set-text-focus(false);
+                EditorBridge.root-focused();
             }
         }
 

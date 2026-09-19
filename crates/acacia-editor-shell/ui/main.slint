@@ -1,7 +1,7 @@
 import "../../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf";
 import { Theme, HierarchyRow, AssetRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "theme.slint";
 import { Icons, Icon } from "icons.slint";
-import { EditorBridge } from "bridge.slint";
+import { EditorBridge, InputContext, EditCommandState, EditCommands } from "bridge.slint";
 import { EditorActions } from "editor_actions.slint";
 import { WorldHierarchyContract } from "panels/world_hierarchy_contract.slint";
 import { AssetStructureContract } from "panels/asset_structure_contract.slint";
@@ -31,7 +31,7 @@ import { EditorWorkspace } from "editor_workspace.slint";
 
 // Re-export the row + dock structs so `slint::include_modules!()` generates the
 // Rust types the sink + bind layers construct by name.
-export { HierarchyRow, AssetRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow, NodeCreateMenuEntry, ManagedMenuEntry, ToastEntry, TemplatePresetRow, EditorBridge, EditorActions, WorldHierarchyContract, AssetStructureContract, InspectorContract, AssetsContract, AssetPreviewContract, LogContract, DebuggerContract, ProfilerContract, TasksContract, ViewportContract, GameViewContract, TimelineContract, AnimationContract, GraphContract, GraphPointerPreview, GraphPointerEnd, BuildContract, ControlLogic, Tooltips, FloatingPanelWindow }
+export { HierarchyRow, AssetRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow, NodeCreateMenuEntry, ManagedMenuEntry, ToastEntry, TemplatePresetRow, EditorBridge, InputContext, EditCommandState, EditCommands, EditorActions, WorldHierarchyContract, AssetStructureContract, InspectorContract, AssetsContract, AssetPreviewContract, LogContract, DebuggerContract, ProfilerContract, TasksContract, ViewportContract, GameViewContract, TimelineContract, AnimationContract, GraphContract, GraphPointerPreview, GraphPointerEnd, BuildContract, ControlLogic, Tooltips, FloatingPanelWindow }
 
 export component MainWindow inherits Window {
     // `project-name` already carries a trailing " *" while the project is
@@ -190,17 +190,17 @@ export component MainWindow inherits Window {
         Menu {
             title: "Edit";
             MenuItem {
-                title: EditorBridge.undo-label == "" ? "Undo" : "Undo " + EditorBridge.undo-label;
+                title: EditorBridge.commands.undo-label;
                 shortcut: @keys(Control + Z);
-                enabled: EditorBridge.can-undo && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: EditorBridge.commands.undo;
                 activated => {
                     EditorActions.undo();
                 }
             }
             MenuItem {
-                title: EditorBridge.redo-label == "" ? "Redo" : "Redo " + EditorBridge.redo-label;
+                title: EditorBridge.commands.redo-label;
                 shortcut: @keys(Control + Shift + Z);
-                enabled: EditorBridge.can-redo && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: EditorBridge.commands.redo;
                 activated => {
                     EditorActions.redo();
                 }
@@ -213,7 +213,7 @@ export component MainWindow inherits Window {
             if EditorBridge.graph-edit-context-active: MenuItem {
                 title: "Copy";
                 shortcut: @keys(Control + C);
-                enabled: !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: EditorBridge.commands.copy;
                 activated => {
                     EditorBridge.graph-copy();
                 }
@@ -221,8 +221,7 @@ export component MainWindow inherits Window {
             if EditorBridge.graph-edit-context-active: MenuItem {
                 title: "Paste";
                 shortcut: @keys(Control + V);
-                enabled: EditorBridge.graph-clipboard-has-fragment
-                    && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: EditorBridge.commands.paste;
                 activated => {
                     EditorBridge.graph-paste(
                         (EditorBridge.graph-px-width / 2 - EditorBridge.graph-pan-x * 1px) / EditorBridge.graph-zoom / 1px,
@@ -235,8 +234,7 @@ export component MainWindow inherits Window {
             MenuItem {
                 title: "Duplicate";
                 shortcut: @keys(Control + D);
-                enabled: (EditorBridge.graph-edit-context-active || EditorBridge.has-selection)
-                    && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: EditorBridge.commands.duplicate;
                 activated => {
                     if (EditorBridge.graph-edit-context-active) {
                         EditorBridge.graph-duplicate();
@@ -247,7 +245,7 @@ export component MainWindow inherits Window {
             }
             MenuItem {
                 title: "Delete";
-                enabled: EditorBridge.has-selection && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: EditorBridge.commands.delete;
                 activated => {
                     EditorActions.delete-node();
                 }
@@ -255,8 +253,7 @@ export component MainWindow inherits Window {
             MenuItem {
                 title: "Rename";
                 shortcut: @keys(F2);
-                enabled: EditorBridge.inspector-can-rename && EditorBridge.inspector-selection-count == 1
-                    && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: EditorBridge.commands.rename;
                 activated => {
                     WorldHierarchyContract.begin-node-rename(EditorBridge.selected-node-id);
                 }

@@ -3,6 +3,7 @@ use slint::SharedString;
 use super::action_surface::ActionSurface;
 
 mod choice;
+mod commands;
 mod field;
 mod value;
 
@@ -15,6 +16,7 @@ mod value;
 /// other installer in the action registry. A window whose `ControlLogic` is left
 /// unwired would silently return `0.0` from every query.
 pub(crate) fn wire_controls_logic(surface: ActionSurface<'_>) {
+    commands::wire_commands(surface);
     let logic = surface.global::<crate::ControlLogic>();
     logic.on_field_edit(field::transition);
     logic.on_value_edit(value::transition);

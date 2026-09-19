@@ -1,5 +1,6 @@
+import { FocusSession } from "../controls/focus_session.slint";
 import { Theme } from "../theme.slint";
-import { EditorBridge } from "../bridge.slint";
+import { EditorBridge, InputContext } from "../bridge.slint";
 import { Icons } from "../icons.slint";
 import { ComboField, FlatButton, PanelEmptyState } from "../widgets.slint";
 import { TooltipBubble } from "../tooltip.slint";
@@ -156,6 +157,7 @@ export component GameViewPanel inherits Rectangle {
                         : "No game frame yet. Enter Play or build runtime assets.";
                 }
 
+                FocusSession { focused: focus-scope.has-focus; context: InputContext.game; }
                 focus-scope := FocusScope {
                     width: 100%;
                     height: 100%;

@@ -122,26 +122,6 @@ fn list_views_have_no_inert_per_row_wheel_scaffolding() {
     );
 }
 
-/// INVARIANT (dogfood finding X3, corrected): the window-level winit hook
-/// (`app::wheel_scroll::install_wheel_scroll_hook`) must be installed on
-/// every window that hosts a `ListView` -- the main editor window and every
-/// floating panel window. (The launcher is a separate crate/binary with its
-/// own single window and its own copy of the hook; covered by its own test.)
-#[test]
-fn wheel_scroll_hook_is_installed_on_every_editor_window() {
-    let application_src = include_str!("../../app/application.rs");
-    assert!(
-        application_src.contains("install_wheel_scroll_hook(window.window());"),
-        "the main editor window must install the wheel-scroll hook at startup"
-    );
-
-    let dock_floating_src = include_str!("../../app/dock_floating.rs");
-    assert!(
-        dock_floating_src.contains("install_wheel_scroll_hook(floating.window());"),
-        "every floating panel window must install the wheel-scroll hook"
-    );
-}
-
 /// INVARIANT (log auto-scroll yank): the `changed row-count` auto-scroll
 /// (finding E24) must only snap the log list to its newest entry while the
 /// user is still pinned to the bottom -- otherwise a row streamed in during

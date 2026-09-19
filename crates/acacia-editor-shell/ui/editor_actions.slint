@@ -18,19 +18,7 @@ export global EditorActions {
     // Clear the current node selection (the Escape shortcut), dropping both the
     // active node and the hierarchy multi-selection set.
     callback clear-selection();
-    // Fired on text-field blur so the main window can return keyboard focus to
-    // the root FocusScope: Slint's clear-focus() leaves window focus on nothing,
-    // which would route every subsequent key press into the void.
-    callback restore-root-focus();
-    // Focus the EMITTING window's own root FocusScope. Unlike restore-root-focus
-    // (which floating windows forward to the main window's fan-out), this is wired
-    // LOCALLY per window so each window re-arms its OWN root. Popup search fields
-    // (the reference and component pickers) call this before show() so Slint
-    // captures the root scope as the popup's focus-item-in-parent: every close
-    // path — row chosen, Escape, click-outside — then restores focus to the root,
-    // whose `changed has-focus` clears `text-input-focused` and unwedges the
-    // window. Without it a popup destroyed mid-focus latches the flag true and
-    // leaves window focus on nothing (no TextInput can be focused afterward).
+    // Park focus on this native window before showing a popup.
     callback focus-window-root();
     callback delete-node();
     callback undo();

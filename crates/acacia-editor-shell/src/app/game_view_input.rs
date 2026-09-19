@@ -25,6 +25,7 @@ pub(super) fn wire_game_view_input(
             }
             let (bx, by) =
                 game_view_point_to_buffer_px(&handle, context.render().game_view_size(), x, y);
+            input.borrow_mut().set_game_position(bx, by);
             let buttons = input
                 .borrow_mut()
                 .game_pointer(button.as_str(), kind.as_str());
@@ -45,6 +46,7 @@ pub(super) fn wire_game_view_input(
             }
             let (bx, by) =
                 game_view_point_to_buffer_px(&handle, context.render().game_view_size(), x, y);
+            input.borrow_mut().set_game_position(bx, by);
             let buttons = input.borrow().play_buttons().to_vec();
             let _ = context
                 .session()

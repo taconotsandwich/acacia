@@ -7,7 +7,6 @@ use super::action_registry::wire_actions;
 use super::action_surface::ActionSurface;
 use super::floating_windows::FloatingWindows;
 use super::surface_projection::initialize_floating_surface;
-use super::wheel_scroll::install_wheel_scroll_hook;
 use super::ActionContext;
 
 impl FloatingWindows {
@@ -65,7 +64,6 @@ impl FloatingWindows {
                 return Err(format!("failed to create floating panel {panel}: {err}"));
             }
         };
-        install_wheel_scroll_hook(floating.window());
         floating.set_panel_id(SharedString::from(panel));
         floating.set_panel_known(registry::is_registered_panel(panel));
         let panel_title = actions.dock().borrow().title_for(panel);

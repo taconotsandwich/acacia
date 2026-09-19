@@ -35,6 +35,7 @@ pub struct ViewportInput {
     /// Keyboard controls currently held from Game View focus, forwarded to the
     /// runtime backend without sharing the editor camera's WASD/QE fly state.
     play_keys: Vec<String>,
+    play_position: [f32; 2],
 }
 
 impl ViewportInput {
@@ -161,6 +162,17 @@ impl ViewportInput {
 
     pub fn play_buttons(&self) -> &[String] {
         &self.play_buttons
+    }
+
+    pub fn set_game_position(&mut self, x: f32, y: f32) {
+        self.play_position = [x, y];
+    }
+
+    pub fn release_game_input(&mut self) -> Option<[f32; 2]> {
+        let held = !self.play_keys.is_empty() || !self.play_buttons.is_empty();
+        self.play_keys.clear();
+        self.play_buttons.clear();
+        held.then_some(self.play_position)
     }
 
     pub fn game_pointer(&mut self, button: &str, kind: &str) -> Vec<String> {

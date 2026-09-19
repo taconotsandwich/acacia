@@ -18,6 +18,9 @@ fn render_build_panel_screenshot() {
     }));
 
     let ui = MainWindow::new().expect("construct MainWindow");
+    crate::app::controls_logic::wire_controls_logic(
+        crate::app::action_surface::ActionSurface::main(&ui),
+    );
     let bridge = ui.global::<EditorBridge>();
     let build = ui.global::<BuildContract>();
     let actions = ui.global::<crate::EditorActions>();

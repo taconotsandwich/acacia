@@ -1,3 +1,4 @@
+import { FocusSession } from "../../controls/focus_session.slint";
 import { FieldSession } from "../../controls/field_session.slint";
 import { FieldEditEvent } from "../../logic.slint";
 import { EditorActions } from "../../editor_actions.slint";
@@ -162,8 +163,6 @@ export component ChannelField inherits Rectangle {
         changed text => { edit-session.dispatch(FieldEditEvent.change); }
         changed has-focus => {
             edit-session.dispatch(self.has-focus ? FieldEditEvent.focus : FieldEditEvent.blur);
-            EditorBridge.set-text-focus(self.has-focus);
-            if (!self.has-focus) { EditorActions.restore-root-focus(); }
         }
         // Escape abandons the edit: restore the bound value and drop focus.
         key-pressed(event) => {
@@ -175,6 +174,8 @@ export component ChannelField inherits Rectangle {
             return reject;
         }
     }
+
+    FocusSession { focused: input.has-focus; }
 
     edit-session := FieldSession {
         draft <=> input.text;

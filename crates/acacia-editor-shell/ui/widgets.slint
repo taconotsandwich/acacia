@@ -1,3 +1,4 @@
+import { FocusSession } from "controls/focus_session.slint";
 import { ChoiceSession } from "controls/choice_session.slint";
 import { ChoiceEvent } from "logic.slint";
 import { EditorActions } from "editor_actions.slint";
@@ -6,7 +7,7 @@ import { EditorActions } from "editor_actions.slint";
 
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
-import { EditorBridge } from "bridge.slint";
+import { EditorBridge, InputContext } from "bridge.slint";
 import { ControlLogic, ValueEditEvent, ValueEditState } from "logic.slint";
 import { TooltipBubble } from "tooltip.slint";
 import { AlignedIcon, AlignedText, IconTextRow, PanelScopeHeader, PanelEmptyState, FlatButton, ToolButton, ChoiceChip } from "primitives.slint";
@@ -503,6 +504,7 @@ export component FlatSlider inherits Rectangle {
     // arrow/page/home/end keys nudge the value through `step`. Declared before
     // `touch` so the TouchArea stays topmost for the pointer gesture -- the same
     // arrangement the graph canvas parks its nav TouchArea over its FocusScope.
+    FocusSession { focused: key-focus.has-focus; context: InputContext.control; }
     key-focus := FocusScope {
         width: 100%;
         height: 100%;

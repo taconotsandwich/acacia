@@ -37,7 +37,6 @@ use super::template_presets::seed_new_project_template_presets;
 use super::ui_resources::UiResources;
 use super::viewport_context::sync_viewport_context_from_dock;
 use super::viewport_startup::create_startup_renderers;
-use super::wheel_scroll::install_wheel_scroll_hook;
 use super::window_lifecycle::request_startup_maximize;
 use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
 use acacia_editor_protocol::startup::{StartupReport, StartupStatus};
@@ -108,7 +107,6 @@ impl EditorApplication {
 
         let window = MainWindow::new()?;
         window.window().set_maximized(true);
-        install_wheel_scroll_hook(window.window());
         {
             let bridge = window.global::<EditorBridge>();
             let viewport = window.global::<ViewportContract>();

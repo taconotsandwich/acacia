@@ -143,26 +143,6 @@ pub(super) fn sync_profiler_surfaces(
     });
 }
 
-/// Set the shared `text-input-focused` flag on the main window and every floating
-/// panel window. The native macOS menu bar is per-OS-window, so the Edit menu's
-/// `!text-input-focused` gates must agree across every window: a field focused in
-/// any window (or the root scope reclaiming focus) drives every menu bar through
-/// this one fan-out, so the flag never goes stale on a non-emitting window.
-pub(super) fn set_text_input_focused_surfaces(
-    window: &MainWindow,
-    floating_windows: &FloatingWindows,
-    focused: bool,
-) {
-    window
-        .global::<EditorBridge>()
-        .set_text_input_focused(focused);
-    floating_windows.for_each(|floating| {
-        floating
-            .global::<EditorBridge>()
-            .set_text_input_focused(focused);
-    });
-}
-
 /// Clear the panel-tab drag state on the main window and every floating panel.
 /// The drag globals live on the bridge so the avatar/preview overlay (in
 /// MainWindow) and the per-window tab tooltips read one source of truth; resetting

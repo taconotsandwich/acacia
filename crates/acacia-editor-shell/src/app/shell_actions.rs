@@ -1,11 +1,10 @@
 use acacia_editor_host::document_workflow::DocumentIntent;
 use slint::{CloseRequestResponse, ComponentHandle};
 
-use crate::{EditorBridge, MainWindow};
+use crate::MainWindow;
 
 use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
-use super::surface_sync::set_text_input_focused_surfaces;
 use super::world_lifecycle::run_document_transition;
 use super::ActionContext;
 
@@ -40,7 +39,7 @@ pub(super) fn wire_main_window_close_guard(window: &MainWindow, context: &Action
 
 pub(super) fn wire_shell_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
-    let bridge = surface.global::<EditorBridge>();
+    input::wire_input(surface, context);
     let actions = surface.global::<crate::EditorActions>();
 
     // File > Exit: the menu-driven equivalent of the OS close button. The
@@ -73,40 +72,6 @@ pub(super) fn wire_shell_actions(surface: ActionSurface<'_>, context: &ActionCon
             run_command(&context, &window, |session| session.clear_selection());
         }
     });
-
-    // Return keyboard focus to the main window's root FocusScope after a text
-    // field blurs. Slint's clear-focus() leaves window focus on nothing, so
-    // without this the global shortcuts go dead until the next click.
-    actions.on_restore_root_focus({
-        let weak = window.as_weak();
-        move || {
-            if let Some(window) = weak.upgrade() {
-                window.invoke_give_root_focus();
-            }
-        }
-    });
-
-    // Focus THIS window's own root scope, so each window re-arms its own root:
-    // popup search fields call it before show() so Slint captures the root scope
-    // as the popup's focus-item-in-parent and every close path restores focus
-    // here, clearing text-input-focused and unwedging the window's focus chain.
-    actions.on_focus_window_root({
-        let handle = surface.handle();
-        move || handle.give_root_focus()
-    });
-
-    // A field gained/lost keyboard focus. The native macOS menu bar is
-    // per-OS-window, so every window's Edit-menu gate (Undo/Redo/Duplicate/
-    // Delete/Rename) must see the same flag: fan it out to the main window and
-    // every floating panel window, not just the emitting one. Floating windows
-    // forward their `set-text-focus` here, so this is the single fan-out point.
-    bridge.on_set_text_focus({
-        let context = context.clone();
-        let weak = window.as_weak();
-        move |focused| {
-            if let Some(window) = weak.upgrade() {
-                set_text_input_focused_surfaces(&window, context.ui().floating_windows(), focused);
-            }
-        }
-    });
 }
+
+mod input;

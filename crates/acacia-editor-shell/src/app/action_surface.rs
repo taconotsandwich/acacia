@@ -45,6 +45,13 @@ impl<'a> ActionSurface<'a> {
         self.main
     }
 
+    pub(super) fn native_window(&self) -> &slint::Window {
+        match self.target {
+            SurfaceTarget::Main => self.main.window(),
+            SurfaceTarget::Floating(window) => window.window(),
+        }
+    }
+
     /// The global instance to install callbacks on for this window.
     pub(super) fn global<T>(&self) -> T
     where
@@ -85,6 +92,25 @@ pub(super) enum SurfaceHandle {
 }
 
 impl SurfaceHandle {
+    pub(super) fn set_window_focused(&self, focused: bool) {
+        match self {
+            Self::Main(weak) => {
+                if let Some(window) = weak.upgrade() {
+                    window
+                        .global::<crate::EditorBridge>()
+                        .set_window_focused(focused);
+                }
+            }
+            Self::Floating(weak) => {
+                if let Some(window) = weak.upgrade() {
+                    window
+                        .global::<crate::EditorBridge>()
+                        .set_window_focused(focused);
+                }
+            }
+        }
+    }
+
     #[cfg(feature = "editor-package-acacia-graph")]
     pub(super) fn graph_viewport_size(&self) -> Option<[f32; 2]> {
         let size = |bridge: crate::EditorBridge<'_>| {
