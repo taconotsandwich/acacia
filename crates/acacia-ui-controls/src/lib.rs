@@ -8,6 +8,7 @@ pub mod choice;
 pub mod field;
 mod format;
 pub mod pointer;
+pub mod preview;
 mod progress;
 pub mod radio;
 mod range;

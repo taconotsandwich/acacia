@@ -41,7 +41,13 @@ export enum PointerGestureEffect { none, start, move, click, drop, cancel }
 export struct PointerGestureState { phase: int, target: string, origin-x: float, origin-y: float }
 export struct PointerGestureResult { state: PointerGestureState, effect: PointerGestureEffect }
 
+export enum PreviewEvent { sync, reset, zoom, press, move, release, cancel }
+export struct PreviewState { identity: string, scale: float, pan-x: float, pan-y: float, pressed: bool, last-x: float, last-y: float, dragged: bool }
+export struct PreviewContext { identity: string, width: float, height: float, image-width: float, image-height: float, selectable: bool }
+export struct PreviewResult { state: PreviewState, pick: bool, x: float, y: float }
+
 export global ControlLogic {
+    pure callback preview-interaction(PreviewState, PreviewEvent, PreviewContext, float, float, float) -> PreviewResult;
     pure callback pointer-gesture(PointerGestureState, PointerGestureEvent, string, float, float, bool, bool) -> PointerGestureResult;
     pure callback field-edit(FieldEditState, FieldEditEvent, FieldEditContext) -> FieldEditResult;
     pure callback value-edit(ValueEditState, ValueEditEvent, ValueEditContext, float, string) -> ValueEditResult;
