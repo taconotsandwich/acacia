@@ -5,9 +5,7 @@ use std::path::Path;
 mod managed_engine_test_fixture;
 
 use acacia_app::console_plugin::LogReceiverResource;
-use acacia_app::{
-    App, CollisionSettings, ConsolePlugin, MinimalPlugins, RenderLayerSettings, TagSettings,
-};
+use acacia_app::{App, ConsolePlugin, MinimalPlugins};
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_ecs::GlobalTransform3D;
 #[cfg(feature = "editor-package-acacia-rendering")]
@@ -37,6 +35,7 @@ use super::session::ScriptingState;
 
 pub(super) fn build_physics_app() -> App {
     let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
     app.add_plugin(NodePlugin);
     #[cfg(feature = "editor-package-acacia-physics3d")]
     app.add_plugin(PhysicsPlugin3D);
@@ -44,10 +43,6 @@ pub(super) fn build_physics_app() -> App {
     app.add_plugin(PhysicsPlugin2D);
     #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(acacia_ui::UiPlugin);
-    // The physics-only app still loads all project classification settings.
-    app.register_settings::<RenderLayerSettings>();
-    app.register_settings::<CollisionSettings>();
-    app.register_settings::<TagSettings>();
     app
 }
 

@@ -1,6 +1,23 @@
 use super::*;
 
 #[test]
+fn native_play_app_advances_the_script_clock_without_a_managed_host() {
+    use acacia_scripting_core::time::{install_script_time, TimeResource};
+
+    let mut app = build_physics_app();
+    install_script_time(&mut app);
+    app.update();
+    app.update();
+
+    let time = app.world.resource::<TimeResource>();
+    assert_eq!(time.frame_count, 2);
+    assert!(time.delta_time > 0.0);
+    assert!(time.elapsed > 0.0);
+    drop(time);
+    app.shutdown().unwrap();
+}
+
+#[test]
 fn rejects_a_staged_non_editor_managed_engine() {
     let temp = tempfile::tempdir().expect("create scripts fixture");
     std::fs::write(
