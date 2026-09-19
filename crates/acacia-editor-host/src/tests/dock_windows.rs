@@ -56,3 +56,62 @@ fn failed_extension_window_is_closed_and_can_be_opened_again() {
     dock.toggle_panel("extension");
     assert!(dock.is_floating("extension"));
 }
+
+fn extension_dock(floating: bool) -> DockState {
+    let mut dock = DockState::new();
+    dock.set_managed_panels(vec![
+        acacia_editor::dock::controller::ManagedPanelDescriptor {
+            id: "extension".into(),
+            title: "Extension".into(),
+            closable: true,
+            role: acacia_editor::panels::PanelRole::Tool,
+            default_region: acacia_editor::dock::registry::Region::Bottom,
+            default_floating: floating,
+        },
+    ]);
+    dock
+}
+
+#[test]
+fn extension_lifecycle_follows_mount_changes_across_toggle_float_and_reset() {
+    let mut dock = extension_dock(false);
+    let before = DockSnapshot::capture(&dock);
+    dock.toggle_panel("extension");
+    assert_eq!(before.effects(&dock).open_extensions, vec!["extension"]);
+    let before = DockSnapshot::capture(&dock);
+    assert!(dock.float_panel("extension"));
+    let floated = before.effects(&dock);
+    assert_eq!(floated.create_windows, vec!["extension"]);
+    assert!(floated.close_extensions.is_empty() && floated.open_extensions.is_empty());
+    let before = DockSnapshot::capture(&dock);
+    dock.close_floating_window("extension");
+    let docked = before.effects(&dock);
+    assert_eq!(docked.close_windows, vec!["extension"]);
+    assert!(docked.close_extensions.is_empty() && docked.open_extensions.is_empty());
+    assert_eq!(
+        docked.reset_input,
+        vec![
+            acacia_editor::dock::controller::DockWindow::Main,
+            acacia_editor::dock::controller::DockWindow::Floating("extension".into())
+        ]
+    );
+    let before = DockSnapshot::capture(&dock);
+    dock.reset();
+    assert_eq!(before.effects(&dock).close_extensions, vec!["extension"]);
+}
+
+#[test]
+fn closing_a_window_only_extension_releases_its_mount_and_native_window() {
+    let mut dock = extension_dock(true);
+    dock.toggle_panel("extension");
+    let before = DockSnapshot::capture(&dock);
+    dock.close_floating_window("extension");
+    let closed = before.effects(&dock);
+    assert_eq!(closed.close_extensions, vec!["extension"]);
+    assert_eq!(closed.close_windows, vec!["extension"]);
+    assert!(closed.create_windows.is_empty());
+    assert!(!dock.is_panel_mounted("extension"));
+    let before = DockSnapshot::capture(&dock);
+    dock.close_floating_window("extension");
+    assert_eq!(before.effects(&dock), DockEffects::default());
+}

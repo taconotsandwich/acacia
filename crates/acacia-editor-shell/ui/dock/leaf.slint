@@ -1,3 +1,4 @@
+import { PanelPointer } from "panel_pointer.slint";
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { EditorActions } from "../editor_actions.slint";
@@ -90,71 +91,15 @@ export component DockLeaf inherits Rectangle {
                     background: Theme.border;
                 }
 
-                tab-touch := TouchArea {
-                    x: 0;
-                    y: 0;
-                    width: 100%;
-                    height: 100%;
-                    // Below threshold on release = select; a drag does not select.
-                    // Window-relative coordinates come from absolute-position plus
-                    // the in-area mouse offset (the area fills the tab), so the
-                    // overlay/hit-test in main.slint share one coordinate space.
-                    pointer-event(event) => {
-                        if (event.kind == PointerEventKind.cancel) {
-                            // Funnel through clear_panel_drag (via the bridge
-                            // callback) rather than writing the LOCAL bridge's
-                            // panel-drag-active: the drag globals are mirrored
-                            // per window, and only the Rust reset clears every
-                            // surface (finding E19's cancel path).
-                            if (EditorBridge.panel-drag-active) {
-                                EditorActions.panel-drag-cancelled();
-                            }
-                        } else if (event.button == PointerEventButton.left
-                            && event.kind == PointerEventKind.up) {
-                            if (EditorBridge.panel-drag-active
-                                && EditorBridge.panel-drag-panel-id == tab.panel-id) {
-                                EditorActions.panel-drag-dropped(
-                                    self.absolute-position.x + self.mouse-x,
-                                    self.absolute-position.y + self.mouse-y);
-                            } else {
-                                if (tab.panel-id == "world-hierarchy") {
-                                    EditorBridge.set-viewport-context("world");
-                                }
-                                EditorActions.select-tab(root.leaf-index, ti);
-                            }
-                        }
+                tab-touch := PanelPointer {
+                    width: 100%; height: 100%; panel-id: tab.panel-id;
+                    selected => {
+                        if (tab.panel-id == "world-hierarchy") { EditorBridge.set-viewport-context("world"); }
+                        EditorActions.select-tab(root.leaf-index, ti);
                     }
-                    // Arm the drag once the grab crosses the threshold, then stream
-                    // the cursor. `moved` is a SYNCHRONOUS callback (unlike the
-                    // deferred `changed`), so the avatar/preview track the pointer
-                    // without lag.
-                    moved => {
-                        if (self.pressed) {
-                            if (!EditorBridge.panel-drag-active
-                                && (self.mouse-x - self.pressed-x > 5px
-                                    || self.pressed-x - self.mouse-x > 5px
-                                    || self.mouse-y - self.pressed-y > 5px
-                                    || self.pressed-y - self.mouse-y > 5px)) {
-                                // Report the dock area's window origin from a FRESH
-                                // absolute-position read at the instant the drag
-                                // arms. `absolute-position` is not reactive to
-                                // layout moves, so a one-shot init-time report goes
-                                // stale (pre-layout zero) and shifts every
-                                // hit-test/preview by the chrome above the dock.
-                                // origin = this leaf's window position minus its
-                                // area-relative solved rect.
-                                EditorActions.dock-area-origin(
-                                    root.absolute-position.x - root.leaf.x,
-                                    root.absolute-position.y - root.leaf.y);
-                                EditorActions.panel-drag-started(tab.panel-id);
-                            }
-                            if (EditorBridge.panel-drag-active
-                                && EditorBridge.panel-drag-panel-id == tab.panel-id) {
-                                EditorActions.panel-drag-moved(
-                                    self.absolute-position.x + self.mouse-x,
-                                    self.absolute-position.y + self.mouse-y);
-                            }
-                        }
+                    prepare-drag => {
+                        EditorActions.dock-area-origin(root.absolute-position.x - root.leaf.x,
+                            root.absolute-position.y - root.leaf.y);
                     }
                 }
 

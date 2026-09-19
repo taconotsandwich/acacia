@@ -1,3 +1,4 @@
+import { PanelPointer } from "panel_pointer.slint";
 import { WorldHierarchyContract } from "../panels/world_hierarchy_contract.slint";
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
@@ -550,46 +551,8 @@ export component FloatingPanelWindow inherits Window {
                     // label/button layout so the FlatButton below still wins input
                     // priority for its own plain click. This only covers drags that
                     // start on this Slint tab label, not the native OS title bar.
-                    tab-drag-touch := TouchArea {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
-                        pointer-event(event) => {
-                            if (event.kind == PointerEventKind.cancel) {
-                                // Same funnel as DockLeaf's tab: a local
-                                // panel-drag-active write here would leave
-                                // MAIN's mirror stale (and the next surface
-                                // sync would re-poison this window's copy).
-                                if (EditorBridge.panel-drag-active) {
-                                    EditorActions.panel-drag-cancelled();
-                                }
-                            } else if (event.button == PointerEventButton.left
-                                && event.kind == PointerEventKind.up
-                                && EditorBridge.panel-drag-active
-                                && EditorBridge.panel-drag-panel-id == root.panel-id) {
-                                EditorActions.panel-drag-dropped(
-                                    self.absolute-position.x + self.mouse-x,
-                                    self.absolute-position.y + self.mouse-y);
-                            }
-                        }
-                        moved => {
-                            if (self.pressed) {
-                                if (!EditorBridge.panel-drag-active
-                                    && (self.mouse-x - self.pressed-x > 5px
-                                        || self.pressed-x - self.mouse-x > 5px
-                                        || self.mouse-y - self.pressed-y > 5px
-                                        || self.pressed-y - self.mouse-y > 5px)) {
-                                    EditorActions.panel-drag-started(root.panel-id);
-                                }
-                                if (EditorBridge.panel-drag-active
-                                    && EditorBridge.panel-drag-panel-id == root.panel-id) {
-                                    EditorActions.panel-drag-moved(
-                                        self.absolute-position.x + self.mouse-x,
-                                        self.absolute-position.y + self.mouse-y);
-                                }
-                            }
-                        }
+                    tab-drag-touch := PanelPointer {
+                        width: 100%; height: 100%; panel-id: root.panel-id;
                     }
 
                     HorizontalLayout {

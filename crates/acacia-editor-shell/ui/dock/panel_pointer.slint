@@ -1,0 +1,38 @@
+import { EditorBridge } from "../bridge.slint";
+import { EditorActions } from "../editor_actions.slint";
+import { ControlLogic, PointerGestureEvent, PointerGestureEffect } from "../logic.slint";
+
+export component PanelPointer inherits TouchArea {
+    in property <string> panel-id;
+    callback selected();
+    callback prepare-drag();
+    function dispatch(event: PointerGestureEvent) {
+        let result = ControlLogic.pointer-gesture(EditorBridge.panel-pointer-state, event,
+            root.panel-id, root.mouse-x / 1px, root.mouse-y / 1px, true, true);
+        EditorBridge.panel-pointer-state = result.state;
+        if (result.effect == PointerGestureEffect.start) {
+            root.prepare-drag();
+            EditorActions.panel-drag-started(root.panel-id);
+        }
+        if (result.effect == PointerGestureEffect.start || result.effect == PointerGestureEffect.move) {
+            EditorActions.panel-drag-moved(root.absolute-position.x + root.mouse-x,
+                root.absolute-position.y + root.mouse-y);
+        } else if (result.effect == PointerGestureEffect.drop) {
+            EditorActions.panel-drag-dropped(root.absolute-position.x + root.mouse-x,
+                root.absolute-position.y + root.mouse-y);
+        } else if (result.effect == PointerGestureEffect.cancel) {
+            EditorActions.panel-drag-cancelled();
+        } else if (result.effect == PointerGestureEffect.click) {
+            root.selected();
+        }
+    }
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.cancel) {
+            root.dispatch(PointerGestureEvent.cancel);
+        } else if (event.button == PointerEventButton.left) {
+            if (event.kind == PointerEventKind.down) { root.dispatch(PointerGestureEvent.press); }
+            else if (event.kind == PointerEventKind.up) { root.dispatch(PointerGestureEvent.release); }
+        }
+    }
+    moved => { if (root.pressed) { root.dispatch(PointerGestureEvent.move); } }
+}

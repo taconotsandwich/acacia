@@ -34,6 +34,7 @@ const TAB_STRIP_PX: f32 = 34.0;
 /// Live dock layout and persistence state, independent of native windows.
 pub struct DockState {
     drag: Option<PanelDrag>,
+    splitter_drag: Option<splitters::SplitterDrag>,
     tree: DockTree,
     floating: Vec<String>,
     /// The leaf path + tab index a panel occupied just before it was floated,
@@ -87,6 +88,7 @@ impl DockState {
     fn with_optional_paths(user_paths: Option<AcaciaPaths>) -> Self {
         DockState {
             drag: None,
+            splitter_drag: None,
             tree: registry::default_tree(),
             floating: Vec::new(),
             floating_origin: HashMap::new(),
@@ -180,6 +182,18 @@ impl DockState {
 
     pub fn is_floating(&self, panel: &str) -> bool {
         self.floating.iter().any(|floating| floating == panel)
+    }
+
+    pub fn is_panel_visible(&self, panel: &str) -> bool {
+        self.tree.is_selected(panel) || self.is_floating(panel)
+    }
+
+    pub fn mounted_extension_panels(&self) -> Vec<String> {
+        self.managed_panels
+            .iter()
+            .filter(|panel| self.is_panel_mounted(&panel.id))
+            .map(|panel| panel.id.clone())
+            .collect()
     }
 
     pub fn is_panel_mounted(&self, panel: &str) -> bool {

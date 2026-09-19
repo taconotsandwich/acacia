@@ -1,8 +1,8 @@
 use super::super::action_surface::ActionSurface;
-use super::{rollback_failed_float, with_dock_save_result};
+use super::with_dock_save_result;
 use crate::app::{surface_sync::clear_panel_drag, ActionContext};
 use crate::{EditorBridge, MainWindow};
-use acacia_editor::dock::controller::{PanelDrag, PanelDrop};
+use acacia_editor::dock::controller::PanelDrag;
 use slint::{ComponentHandle, SharedString};
 
 pub(super) fn wire_panel_drag_actions(surface: ActionSurface<'_>, context: &ActionContext) {
@@ -58,26 +58,11 @@ pub(super) fn wire_panel_drag_actions(surface: ActionSurface<'_>, context: &Acti
                 return;
             };
             let (x, y) = handle.point_to_main_window(&window, x, y);
-            let result = with_dock_save_result(&context, &window, |dock| {
+            with_dock_save_result(&context, &window, |dock| {
                 dock.finish_panel_drag(&source, [x, y])
             });
             if context.dock().borrow().panel_drag().is_none() {
                 clear_panel_drag(&window, context.ui().floating_windows());
-            }
-            match result {
-                PanelDrop::CreateWindow(panel) => {
-                    if let Err(error) = context
-                        .ui()
-                        .floating_windows()
-                        .show_panel(&window, &context, &panel)
-                    {
-                        rollback_failed_float(&window, &context, &panel, error);
-                    }
-                }
-                PanelDrop::Docked {
-                    close_window: Some(panel),
-                } => context.ui().floating_windows().remove_panel(&panel),
-                _ => {}
             }
         }
     });

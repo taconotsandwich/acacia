@@ -75,3 +75,4 @@ pub(super) fn wire_shell_actions(surface: ActionSurface<'_>, context: &ActionCon
 }
 
 mod input;
+pub(super) use input::sync_input;

@@ -137,7 +137,9 @@ export global EditorActions {
     callback select-tab(int, int);
     // Drag splitter `splitter-index` so its boundary follows `cursor` (the
     // pointer position along the split's axis, in dock-area coordinates).
-    callback drag-splitter(int, length);
+    callback begin-splitter(int, length);
+    callback move-splitter(length);
+    callback end-splitter();
     // The dock area was resized; re-solve against the new (width, height).
     callback dock-area-resized(length, length);
     // The dock area's window-relative origin (logical px). Panel-tab drags report

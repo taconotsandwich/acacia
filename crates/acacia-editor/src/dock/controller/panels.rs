@@ -81,6 +81,22 @@ impl DockState {
         true
     }
 
+    /// Closing a native window restores a dockable panel to its previous home.
+    /// Window-only extensions close instead of reopening the same native window.
+    pub fn close_floating_window(&mut self, panel: &str) {
+        if !self.is_floating(panel) {
+            return;
+        }
+        if self
+            .descriptor_for(panel)
+            .is_some_and(|descriptor| descriptor.default_floating)
+        {
+            self.toggle_panel(panel);
+        } else {
+            self.dock_floating_panel(panel);
+        }
+    }
+
     pub fn dock_floating_panel(&mut self, panel: &str) -> bool {
         if !self.is_floating(panel) {
             return false;

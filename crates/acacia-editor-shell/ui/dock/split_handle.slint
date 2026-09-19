@@ -5,8 +5,7 @@ import { TooltipBubble } from "../tooltip.slint";
 export component SplitHandle inherits TouchArea {
     in property <SplitterSlot> sp;
     in property <int> splitter-index;
-    property <bool> dragging;
-    property <bool> active: root.has-hover || root.pressed || root.dragging;
+    property <bool> active: root.has-hover || root.pressed;
     mouse-cursor: sp.vertical ? MouseCursor.ew-resize : MouseCursor.ns-resize;
 
     Rectangle {
@@ -39,30 +38,21 @@ export component SplitHandle inherits TouchArea {
         x: sp.vertical ? 8px : (root.width - self.width) / 2;
         y: sp.vertical ? Math.max(0px, (root.height - self.height) / 2) : 8px;
         text: "Drag to resize panels";
-        shown: root.has-hover && !root.dragging;
+        shown: root.has-hover && !root.pressed;
     }
 
     moved => {
-        if (root.dragging && sp.vertical) {
-            EditorActions.drag-splitter(root.splitter-index, root.x + root.mouse-x);
-        } else if (root.dragging) {
-            EditorActions.drag-splitter(root.splitter-index, root.y + root.mouse-y);
+        if (root.pressed) {
+            EditorActions.move-splitter(sp.vertical ? root.x + root.mouse-x : root.y + root.mouse-y);
         }
     }
 
     pointer-event(event) => {
         if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-            root.dragging = true;
-            if (sp.vertical) {
-                EditorActions.drag-splitter(root.splitter-index, root.x + root.mouse-x);
-            } else {
-                EditorActions.drag-splitter(root.splitter-index, root.y + root.mouse-y);
-            }
+            EditorActions.begin-splitter(root.splitter-index,
+                sp.vertical ? root.x + root.mouse-x : root.y + root.mouse-y);
         } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
-            if (root.dragging) {
-                EditorActions.save-layout();
-            }
-            root.dragging = false;
+            EditorActions.end-splitter();
         }
     }
 }

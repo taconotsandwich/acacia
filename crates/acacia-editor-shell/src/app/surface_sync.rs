@@ -152,6 +152,7 @@ pub(super) fn sync_profiler_surfaces(
 pub(super) fn clear_panel_drag(window: &MainWindow, floating_windows: &FloatingWindows) {
     let reset_drag = |bridge: &EditorBridge<'_>| {
         bridge.set_panel_drag_active(false);
+        bridge.set_panel_pointer_state(Default::default());
         bridge.set_panel_drag_panel_id(SharedString::new());
         bridge.set_panel_drag_title(SharedString::new());
         bridge.set_panel_drag_hovered_leaf(-1);

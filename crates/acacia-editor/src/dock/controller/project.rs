@@ -14,6 +14,7 @@ impl DockState {
     /// caller recreates a real window for each (see [`DockState::floating_panels`]).
     pub fn bind_project(&mut self, project_root: PathBuf) -> std::io::Result<()> {
         self.drag = None;
+        self.splitter_drag = None;
         self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
         self.floating.clear();
         self.floating_origin.clear();
@@ -35,6 +36,7 @@ impl DockState {
 
     pub fn set_panel_availability(&mut self, availability: PanelAvailability) {
         self.drag = None;
+        self.splitter_drag = None;
         self.available_builtin_panels = availability;
         self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
         self.floating.clear();
@@ -67,6 +69,7 @@ impl DockState {
     /// Reset to the factory layout (the Reset Layout menu action).
     pub fn reset(&mut self) {
         self.drag = None;
+        self.splitter_drag = None;
         self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
         self.floating.clear();
         self.floating_origin.clear();

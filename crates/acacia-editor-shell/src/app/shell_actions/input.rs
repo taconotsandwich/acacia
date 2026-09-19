@@ -87,7 +87,7 @@ pub(super) fn wire_input(surface: ActionSurface<'_>, context: &ActionContext) {
     });
 }
 
-fn sync_input(window: &MainWindow, context: &ActionContext) {
+pub(in crate::app) fn sync_input(window: &MainWindow, context: &ActionContext) {
     let focus = context.services().input_focus().borrow();
     let set = |bridge: EditorBridge<'_>, owner: &DockWindow| {
         bridge.set_text_input_focused(focus.text_focused());

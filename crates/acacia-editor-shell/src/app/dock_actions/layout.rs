@@ -47,7 +47,7 @@ pub(super) fn wire_dock_layout_actions(surface: ActionSurface<'_>, context: &Act
         }
     });
 
-    bridge.on_drag_splitter({
+    bridge.on_begin_splitter({
         let context = context.clone();
         let weak = window.as_weak();
         move |index, cursor| {
@@ -55,8 +55,29 @@ pub(super) fn wire_dock_layout_actions(surface: ActionSurface<'_>, context: &Act
                 return;
             };
             with_dock(&context, &window, |state| {
-                state.drag_splitter(index.max(0) as usize, cursor)
+                state.begin_splitter_drag(index.max(0) as usize, cursor)
             });
+        }
+    });
+
+    bridge.on_move_splitter({
+        let context = context.clone();
+        let weak = window.as_weak();
+        move |cursor| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            with_dock(&context, &window, |state| {
+                state.update_splitter_drag(cursor)
+            });
+        }
+    });
+    bridge.on_end_splitter({
+        let context = context.clone();
+        move || {
+            if context.dock().borrow_mut().finish_splitter_drag() {
+                super::report_layout_save(context.dock().borrow().save());
+            }
         }
     });
 
@@ -67,12 +88,8 @@ pub(super) fn wire_dock_layout_actions(surface: ActionSurface<'_>, context: &Act
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let floating = context.dock().borrow().floating_panels();
             with_dock_save(&context, &window, |state| state.reset());
             super::super::surface_sync::clear_panel_drag(&window, context.ui().floating_windows());
-            for panel in floating {
-                context.ui().floating_windows().remove_panel(&panel);
-            }
         }
     });
 

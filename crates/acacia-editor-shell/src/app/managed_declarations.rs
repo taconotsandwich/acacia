@@ -149,7 +149,3 @@ fn managed_window_dock_defaults(area: &str) -> (dock::registry::Region, bool) {
         _ => unreachable!("managed editor declarations validate dock areas"),
     }
 }
-
-pub(super) fn is_managed_window_id(declarations: &ManagedEditorDeclarations, panel: &str) -> bool {
-    declarations.windows.iter().any(|window| window.id == panel)
-}
