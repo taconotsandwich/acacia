@@ -53,9 +53,7 @@ mod inspector_component_actions;
 mod inspector_reference_actions;
 #[cfg(feature = "editor-package-acacia-ui")]
 mod inspector_ui_actions;
-mod live_capture;
 mod live_control;
-mod live_editor_control;
 mod live_endpoint;
 mod managed_declarations;
 mod play_actions;

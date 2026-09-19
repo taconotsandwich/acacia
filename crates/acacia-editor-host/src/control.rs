@@ -18,6 +18,8 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+pub mod dispatch;
+
 /// How often a connected-but-idle client is polled so the server stays responsive
 /// to a shutdown request (`ControlGuard::drop`) without losing partial input.
 const POLL_INTERVAL: Duration = Duration::from_millis(200);

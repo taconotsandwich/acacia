@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 use acacia_editor::protocol;
 use acacia_editor_host::control;
@@ -12,7 +12,6 @@ use crate::{EditorActions, MainWindow};
 use super::live_control::{control_dispatch_on_ui, LiveDispatcher};
 
 const UI_RESPONSE_TIMEOUT: Duration = Duration::from_secs(10);
-const SHUTDOWN_POLL_INTERVAL: Duration = Duration::from_millis(25);
 
 pub(super) struct LiveEndpoint {
     window: slint::Weak<MainWindow>,
@@ -115,38 +114,17 @@ fn dispatch_from_transport(
     line: &str,
     stop: &AtomicBool,
 ) -> String {
-    let line = line.to_owned();
     let weak_window = weak_window.clone();
-    let (tx, rx) = std::sync::mpsc::sync_channel::<String>(1);
-    let posted = slint::invoke_from_event_loop(move || {
-        let reply = match weak_window.upgrade() {
-            Some(window) => window
-                .global::<EditorActions>()
-                .invoke_dispatch_live_control(line.into())
-                .to_string(),
-            None => protocol::session_error_json("editor window is gone"),
-        };
-        let _ = tx.send(reply);
-    });
-    if posted.is_err() {
-        return protocol::session_error_json("editor event loop is not running");
-    }
-
-    let deadline = Instant::now() + UI_RESPONSE_TIMEOUT;
-    loop {
-        if stop.load(Ordering::SeqCst) {
-            return protocol::session_error_json("editor is shutting down");
-        }
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            return protocol::session_error_json("editor did not respond in time");
-        }
-        match rx.recv_timeout(remaining.min(SHUTDOWN_POLL_INTERVAL)) {
-            Ok(reply) => return reply,
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                return protocol::session_error_json("editor event loop disconnected")
-            }
-        }
-    }
+    control::dispatch::dispatch_request(line, stop, UI_RESPONSE_TIMEOUT, move |request| {
+        slint::invoke_from_event_loop(move || {
+            request.execute(|line| match weak_window.upgrade() {
+                Some(window) => window
+                    .global::<EditorActions>()
+                    .invoke_dispatch_live_control(line.into())
+                    .to_string(),
+                None => protocol::session_error_json("editor window is gone"),
+            });
+        })
+        .map_err(|_| "editor event loop is not running".to_owned())
+    })
 }

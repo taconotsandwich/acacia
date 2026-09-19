@@ -1,0 +1,156 @@
+use super::*;
+use crate::editor_services::EditorServices;
+use crate::game_view_metrics::game_view_surface_metrics;
+use crate::render_coordinator::tick::EditorSurfaceMetrics;
+use acacia_editor::{host::EditorHost, protocol};
+use acacia_editor_protocol::{
+    routes::{HostRoute, LauncherRoute},
+    EditorHostErrorKind, EditorHostResponse,
+};
+
+pub struct LiveOutcome {
+    pub line: protocol::SessionLineOutcome,
+    pub dock_changed: bool,
+}
+
+/// Execute on the editor's owning thread. The frontend measures native
+/// surfaces and applies returned refresh/dock effects after all borrows end.
+pub fn dispatch_line(
+    host: &EditorHost,
+    services: &EditorServices,
+    metrics: EditorSurfaceMetrics,
+    line: &str,
+) -> LiveOutcome {
+    let mut dock_changed = false;
+    let response = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let request = match acacia_editor_protocol::decode_request(line) {
+            Ok(request) => request,
+            Err(error) => {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    format!("Invalid editor host request JSON: {error}"),
+                )
+            }
+        };
+        match resolve_control_route(&request) {
+            Ok(ControlRoute::Live(arguments)) => {
+                dispatch_live(services, metrics, arguments, &mut dock_changed)
+            }
+            Ok(ControlRoute::Host(spec)) => dispatch_host(host, services, metrics, spec, &request),
+            Ok(ControlRoute::Missing) => EditorHost::missing_route(&request.api),
+            Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error),
+        }
+    }))
+    .unwrap_or_else(|_| {
+        EditorHostResponse::error(EditorHostErrorKind::State, "live editor request panicked")
+    });
+    LiveOutcome {
+        line: protocol::session_line_from_response(response),
+        dock_changed,
+    }
+}
+
+fn play_surface(
+    services: &EditorServices,
+    metrics: EditorSurfaceMetrics,
+) -> Option<crate::game_view_metrics::RenderBufferMetrics> {
+    game_view_surface_metrics(
+        metrics.game_view,
+        metrics.world,
+        services.play_presentation().game_view_profile_index(),
+    )
+}
+
+fn dispatch_host(
+    host: &EditorHost,
+    services: &EditorServices,
+    metrics: EditorSurfaceMetrics,
+    spec: &'static RouteSpec,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
+    let route = match host.validate_request_spec(spec, request) {
+        Ok(route) => route,
+        Err(response) => return response,
+    };
+    match route {
+        HostRoute::Application(route) => dispatch_play_application_route(
+            services.play_presentation(),
+            play_surface(services, metrics),
+            route,
+            request,
+        )
+        .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
+        HostRoute::Launcher(
+            route @ (LauncherRoute::LauncherLauncherOpenProject
+            | LauncherRoute::LauncherLauncherCreateProject),
+        ) => services.project_windows().dispatch_host_route(
+            route,
+            &services.session().borrow(),
+            request,
+        ),
+        _ => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
+    }
+}
+
+fn dispatch_live(
+    services: &EditorServices,
+    metrics: EditorSurfaceMetrics,
+    arguments: LiveArguments,
+    dock_changed: &mut bool,
+) -> EditorHostResponse {
+    match arguments {
+        LiveArguments::ViewportRenderFrame { width, height } => {
+            capture(services, metrics, LiveSurface::Viewport, width, height)
+        }
+        LiveArguments::GameViewRenderFrame { width, height } => {
+            capture(services, metrics, LiveSurface::GameView, width, height)
+        }
+        LiveArguments::GameViewPlay(action) => game_view_play(
+            services.play_presentation(),
+            play_surface(services, metrics),
+            action,
+        ),
+        LiveArguments::GameViewSendText(text) => {
+            game_view_send_text(&mut services.session().borrow_mut(), &text)
+        }
+        LiveArguments::GameViewSendInput(keys) => {
+            game_view_send_input(&mut services.session().borrow_mut(), &keys)
+        }
+        LiveArguments::GameViewInputState => game_view_input_state(&services.session().borrow()),
+        LiveArguments::DockSelectPanel(panel) => {
+            let response = select_dock_panel(&mut services.dock().borrow_mut(), &panel);
+            *dock_changed = response.is_success();
+            response
+        }
+        LiveArguments::BuildScripts => {
+            build_scripts(&mut services.session().borrow_mut(), services.background())
+        }
+        LiveArguments::ReloadScripts => reload_scripts(&mut services.session().borrow_mut()),
+        LiveArguments::SelectAsset(path) => {
+            select_asset(&mut services.session().borrow_mut(), &path)
+        }
+        LiveArguments::TimelineScrub(action) => scrub_timeline(
+            &mut services.session().borrow_mut(),
+            services.render(),
+            action,
+        ),
+    }
+}
+
+fn capture(
+    services: &EditorServices,
+    metrics: EditorSurfaceMetrics,
+    surface: LiveSurface,
+    width: Option<u32>,
+    height: Option<u32>,
+) -> EditorHostResponse {
+    render_frame(
+        &mut services.session().borrow_mut(),
+        services.render(),
+        surface,
+        metrics.game_view.map(|m| m.surface),
+        metrics.game_view.map_or(1.0, |m| m.scale_factor as f32),
+        width,
+        height,
+    )
+}

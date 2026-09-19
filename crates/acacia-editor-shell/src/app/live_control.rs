@@ -1,19 +1,10 @@
-use acacia_editor::{host::EditorHost, protocol};
-use acacia_editor_protocol::{
-    routes::{ApplicationRoute, HostRoute, LauncherRoute, LiveArguments, RouteSpec},
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
-};
-
-use crate::MainWindow;
-
 use super::action_context::ActionContext;
 use super::apply_refresh;
-use super::floating_windows::FloatingWindows;
-use super::live_capture::{live_render_frame, LiveSurface};
-use super::live_editor_control::live_dock_select_panel;
 use super::play_session::sync_play_session_state;
-use acacia_editor_host::live_routes::{self, resolve_control_route, ControlRoute};
-use acacia_editor_host::play_presentation::PlayPresentation;
+use super::viewport_surfaces::surface_metrics;
+use crate::MainWindow;
+use acacia_editor::{host::EditorHost, panels};
+use acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics;
 
 pub(super) struct LiveDispatcher {
     host: EditorHost,
@@ -26,151 +17,43 @@ impl LiveDispatcher {
     }
 }
 
-pub(super) fn dispatch_visible_host_route(
-    window: &MainWindow,
-    dispatcher: &LiveDispatcher,
-    spec: &'static RouteSpec,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
-    let route = match dispatcher.host.validate_request_spec(spec, request) {
-        Ok(route) => route,
-        Err(response) => return response,
-    };
-    match route {
-        HostRoute::Application(route) => dispatch_visible_play_route(
-            window,
-            dispatcher.actions.play_presentation(),
-            dispatcher.actions.ui().floating_windows(),
-            route,
-            request,
-        )
-        .unwrap_or_else(|| {
-            dispatcher.host.dispatch_spec(
-                &mut dispatcher.actions.session().borrow_mut(),
-                spec,
-                request,
-            )
-        }),
-        HostRoute::Launcher(
-            route @ (LauncherRoute::LauncherLauncherOpenProject
-            | LauncherRoute::LauncherLauncherCreateProject),
-        ) => dispatcher.actions.project_windows().dispatch_host_route(
-            route,
-            &dispatcher.actions.session().borrow(),
-            request,
-        ),
-        _ => dispatcher.host.dispatch_spec(
-            &mut dispatcher.actions.session().borrow_mut(),
-            spec,
-            request,
-        ),
-    }
-}
-
-fn dispatch_visible_play_route(
-    window: &MainWindow,
-    presentation: &PlayPresentation,
-    floating_windows: &FloatingWindows,
-    route: ApplicationRoute,
-    request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    super::play_actions::presentation::present(
-        window,
-        floating_windows,
-        presentation,
-        |play, surface| {
-            acacia_editor_host::live_routes::dispatch_play_application_route(
-                play, surface, route, request,
-            )
-        },
-    )
-}
-
 pub(super) fn control_dispatch_on_ui(
     window: &MainWindow,
     dispatcher: &LiveDispatcher,
     line: &str,
 ) -> String {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let request = match acacia_editor_protocol::decode_request(line) {
-            Ok(request) => request,
-            Err(err) => {
-                return protocol::session_line_from_response(EditorHostResponse::error(
-                    EditorHostErrorKind::InvalidArguments,
-                    format!("Invalid editor host request JSON: {err}"),
-                ))
-                .json
-            }
-        };
-        let response = match resolve_control_route(&request) {
-            Ok(ControlRoute::Live(arguments)) => {
-                dispatch_live_arguments(window, dispatcher, arguments)
-            }
-            Ok(ControlRoute::Host(spec)) => {
-                dispatch_visible_host_route(window, dispatcher, spec, &request)
-            }
-            Ok(ControlRoute::Missing) => EditorHost::missing_route(&request.api),
-            Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error),
-        };
-        let outcome = protocol::session_line_from_response(response);
-        sync_play_session_state(
-            window,
-            dispatcher.actions.ui().floating_windows(),
-            dispatcher.actions.session().borrow().play_session_state(),
-        );
-        super::surface_sync::set_is_building_surfaces(
-            window,
-            dispatcher.actions.ui().floating_windows(),
-            dispatcher.actions.background().is_building(),
-        );
-        apply_refresh(window, &dispatcher.actions, &outcome.hints);
-        outcome.json
-    }))
-    .unwrap_or_else(|_| protocol::session_error_json("live editor request panicked"))
-}
-
-fn dispatch_live_arguments(
-    window: &MainWindow,
-    dispatcher: &LiveDispatcher,
-    arguments: LiveArguments,
-) -> EditorHostResponse {
     let actions = &dispatcher.actions;
-    match arguments {
-        LiveArguments::ViewportRenderFrame { width, height } => {
-            live_render_frame(window, actions, LiveSurface::Viewport, width, height)
-        }
-        LiveArguments::GameViewRenderFrame { width, height } => {
-            live_render_frame(window, actions, LiveSurface::GameView, width, height)
-        }
-        LiveArguments::GameViewPlay(action) => super::play_actions::presentation::present(
+    let floating = actions.ui().floating_windows();
+    let outcome = acacia_editor_host::live_routes::dispatch_line(
+        &dispatcher.host,
+        actions.services(),
+        EditorSurfaceMetrics {
+            world: surface_metrics(window, floating, panels::VIEWPORT),
+            asset_preview: surface_metrics(window, floating, panels::ASSET_PREVIEW),
+            game_view: surface_metrics(window, floating, panels::GAME_VIEW),
+        },
+        line,
+    );
+    sync_play_session_state(
+        window,
+        floating,
+        actions.session().borrow().play_session_state(),
+    );
+    super::surface_sync::set_is_building_surfaces(
+        window,
+        floating,
+        actions.background().is_building(),
+    );
+    crate::dock::bind::push_models(&mut actions.dock().borrow_mut(), window);
+    if outcome.dock_changed {
+        super::viewport_context::sync_viewport_context_from_dock(
             window,
-            actions.ui().floating_windows(),
-            actions.play_presentation(),
-            |play, surface| live_routes::game_view_play(play, surface, action),
-        ),
-        LiveArguments::GameViewSendText(text) => {
-            live_routes::game_view_send_text(&mut actions.session().borrow_mut(), &text)
-        }
-        LiveArguments::GameViewSendInput(keys) => {
-            live_routes::game_view_send_input(&mut actions.session().borrow_mut(), &keys)
-        }
-        LiveArguments::GameViewInputState => {
-            live_routes::game_view_input_state(&mut actions.session().borrow_mut())
-        }
-        LiveArguments::DockSelectPanel(panel) => live_dock_select_panel(window, actions, &panel),
-        LiveArguments::BuildScripts => {
-            live_routes::build_scripts(&mut actions.session().borrow_mut(), actions.background())
-        }
-        LiveArguments::ReloadScripts => {
-            live_routes::reload_scripts(&mut actions.session().borrow_mut())
-        }
-        LiveArguments::SelectAsset(path) => {
-            live_routes::select_asset(&mut actions.session().borrow_mut(), &path)
-        }
-        LiveArguments::TimelineScrub(action) => live_routes::scrub_timeline(
-            &mut actions.session().borrow_mut(),
+            actions.dock(),
+            actions.session(),
             actions.render(),
-            action,
-        ),
+            floating,
+        );
     }
+    apply_refresh(window, actions, &outcome.line.hints);
+    outcome.line.json
 }

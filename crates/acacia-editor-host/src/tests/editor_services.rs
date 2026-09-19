@@ -109,3 +109,61 @@ fn console_and_profiler_actions_publish_results_into_the_shared_session() {
     serde_json::from_str::<serde_json::Value>(&json).unwrap();
     services.shutdown();
 }
+
+#[test]
+fn live_dispatch_validates_and_returns_refresh_and_dock_effects_without_a_frontend() {
+    use crate::live_routes::dispatch_line;
+    use crate::render_coordinator::tick::EditorSurfaceMetrics;
+    let services = services();
+    let host = acacia_editor::host::EditorHost::new();
+    let metrics = EditorSurfaceMetrics {
+        world: None,
+        asset_preview: None,
+        game_view: None,
+    };
+    let invalid = dispatch_line(&host, &services, metrics, "not json");
+    let response: acacia_editor_protocol::EditorHostResponse =
+        serde_json::from_str(&invalid.line.json).unwrap();
+    assert!(!response.is_success());
+    services.session().borrow_mut().activate_tool("move");
+    let request = acacia_editor_protocol::EditorHostRequest::new(
+        acacia_editor_protocol::routes::api::UNDO_EDITOR_UNDO_UNDO,
+    );
+    let outcome = dispatch_line(
+        &host,
+        &services,
+        metrics,
+        &serde_json::to_string(&request).unwrap(),
+    );
+    assert!(outcome
+        .line
+        .hints
+        .contains(&acacia_editor::session::EditorRefreshHint::World));
+    assert_eq!(
+        services.session().borrow().snapshot().active_tool.id(),
+        "select"
+    );
+    assert!(!outcome.dock_changed);
+    let request = acacia_editor_protocol::EditorHostRequest::new(
+        acacia_editor_protocol::routes::api::DOCK_SELECT_PANEL,
+    )
+    .with_argument(
+        "panel",
+        acacia_editor_protocol::EditorHostValue::String(acacia_editor::panels::PROFILER.to_owned()),
+    );
+    let outcome = dispatch_line(
+        &host,
+        &services,
+        metrics,
+        &serde_json::to_string(&request).unwrap(),
+    );
+    let response: acacia_editor_protocol::EditorHostResponse =
+        serde_json::from_str(&outcome.line.json).unwrap();
+    assert!(response.is_success());
+    assert!(outcome.dock_changed);
+    assert!(services
+        .dock()
+        .borrow()
+        .is_panel_visible(acacia_editor::panels::PROFILER));
+    services.shutdown();
+}
