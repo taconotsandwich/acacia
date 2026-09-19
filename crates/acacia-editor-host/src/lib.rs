@@ -104,6 +104,9 @@ pub mod notifications;
 pub mod new_project;
 
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod file_selection;
+
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod dock_windows;
 
 #[cfg(feature = "editor-package-acacia-editor")]

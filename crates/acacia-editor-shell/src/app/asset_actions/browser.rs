@@ -7,7 +7,6 @@ use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
 use super::super::surface_sync::sync_hints_surfaces;
 use super::super::ActionContext;
-use acacia_editor::project_paths::project_relative_path;
 
 pub(super) fn wire_asset_browser_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
@@ -76,18 +75,21 @@ pub(super) fn wire_asset_browser_actions(surface: ActionSurface<'_>, context: &A
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let Some(root) = context.project_root() else {
+            let Some(selection) = acacia_editor_host::file_selection::FileSelection::import(
+                &context.session().borrow(),
+            ) else {
                 return;
             };
             let Some(picked) = rfd::FileDialog::new()
-                .set_directory(root.as_path())
+                .set_directory(&selection.directory)
+                .set_file_name(&selection.filename)
                 .pick_file()
             else {
                 return;
             };
-            let arg = project_relative_path(root.as_path(), &picked)
-                .unwrap_or_else(|| picked.to_string_lossy().into_owned());
-            run_command(&context, &window, move |session| session.import_asset(&arg));
+            run_command(&context, &window, move |session| {
+                selection.finish(session, &picked)
+            });
         }
     });
 

@@ -27,6 +27,7 @@ pub mod workflow;
 pub struct ProjectWindowCoordinator {
     editor_executable: PathBuf,
     children: RefCell<Vec<Child>>,
+    pub draft: RefCell<crate::new_project::NewProjectDraft>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -46,6 +47,7 @@ impl ProjectWindowCoordinator {
         Self {
             editor_executable,
             children: RefCell::new(Vec::new()),
+            draft: RefCell::default(),
         }
     }
 

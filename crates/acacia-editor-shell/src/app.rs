@@ -104,14 +104,14 @@ use acacia_editor_host::game_view_metrics::{
     game_view_render_metrics, game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
 };
 
-#[cfg(test)]
-use self::project_paths::save_world_as_filename_seed;
 use self::refresh::apply_refresh;
 use self::startup_report::report_startup;
 #[cfg(test)]
-use self::template_presets::{default_new_project_template_id, template_preset_rows};
+use self::template_presets::template_preset_rows;
 #[cfg(test)]
 use self::toast::{append_toast, remove_toast, ToastKind};
+#[cfg(test)]
+use acacia_editor_host::file_selection::save_world_filename as save_world_as_filename_seed;
 use acacia_editor_host::render_coordinator::{
     RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
 };

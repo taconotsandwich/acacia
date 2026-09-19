@@ -6,7 +6,6 @@ use super::super::command_helpers::run_command;
 use super::super::console::{push_console_entry_synced, push_console_info};
 use super::super::project_paths::selected_asset_paths;
 use super::super::ActionContext;
-use acacia_editor::project_paths::project_relative_path;
 
 pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
@@ -20,34 +19,20 @@ pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let Some(root) = context.project_root() else {
+            let Some(selection) = acacia_editor_host::file_selection::FileSelection::move_asset(
+                &context.session().borrow(),
+            ) else {
                 return;
             };
-            let (asset_id, current_name) = {
-                let h = context.session().borrow();
-                let snap = h.snapshot();
-                let name = snap
-                    .assets
-                    .iter()
-                    .find(|a| a.id == snap.selected_asset_id)
-                    .map(|a| a.name.clone())
-                    .unwrap_or_default();
-                (snap.selected_asset_id, name)
-            };
-            if asset_id.is_empty() {
-                return;
-            }
             let Some(picked) = rfd::FileDialog::new()
-                .set_directory(root.as_path())
-                .set_file_name(&current_name)
+                .set_directory(&selection.directory)
+                .set_file_name(&selection.filename)
                 .save_file()
             else {
                 return;
             };
-            let arg = project_relative_path(root.as_path(), &picked)
-                .unwrap_or_else(|| picked.to_string_lossy().into_owned());
             run_command(&context, &window, move |session| {
-                session.move_asset(&asset_id, &arg)
+                selection.finish(session, &picked)
             });
         }
     });

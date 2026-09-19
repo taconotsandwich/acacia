@@ -96,17 +96,6 @@ fn template_preset_rows_mirror_the_bundled_presets_in_order() {
 }
 
 #[test]
-fn default_new_project_template_id_matches_the_bundled_default() {
-    let expected = acacia_project::scaffold::default_template_id()
-        .expect("a bundled default template must exist");
-    assert_eq!(default_new_project_template_id(), expected);
-    // The default must also be one of the selectable rows, or the dialog would
-    // seed a selection no button ever highlights.
-    let rows = template_preset_rows();
-    assert!(rows.iter().any(|row| row.id == expected));
-}
-
-#[test]
 fn game_view_profiles_use_visible_render_surface() {
     let visible = Some(ViewportSurfaceMetrics {
         device_width: 1565,

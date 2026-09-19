@@ -71,6 +71,7 @@ export global EditorActions {
     // Validate + scaffold + open in a new window. On a validation/scaffold
     // failure Rust sets `new-project-error` and leaves the dialog open; on
     // success it closes the dialog and spawns the new editor process.
+    callback new-project-edit(string, string);
     callback new-project-confirm();
     // Dismiss the dialog without scaffolding.
     callback new-project-cancel();

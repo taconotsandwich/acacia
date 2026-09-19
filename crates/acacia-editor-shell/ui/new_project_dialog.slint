@@ -67,10 +67,10 @@ export component NewProjectDialog inherits Rectangle {
                     text: EditorBridge.new-project-name;
                     commit-on-blur: false;
                     edited(value) => {
-                        EditorBridge.new-project-name = value;
+                        EditorActions.new-project-edit("name", value);
                     }
                     accepted(value) => {
-                        EditorBridge.new-project-name = value;
+                        EditorActions.new-project-edit("name", value);
                         EditorActions.new-project-confirm();
                     }
                 }
@@ -93,7 +93,7 @@ export component NewProjectDialog inherits Rectangle {
                         text: EditorBridge.new-project-location;
                         commit-on-blur: false;
                         edited(value) => {
-                            EditorBridge.new-project-location = value;
+                            EditorActions.new-project-edit("location", value);
                         }
                     }
                     FlatButton {
@@ -123,7 +123,7 @@ export component NewProjectDialog inherits Rectangle {
                         label: preset.label;
                         active: EditorBridge.new-project-template == preset.id;
                         clicked => {
-                            EditorBridge.new-project-template = preset.id;
+                            EditorActions.new-project-edit("template", preset.id);
                         }
                     }
                 }

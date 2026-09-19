@@ -20,6 +20,21 @@ pub struct ProjectNotice {
 }
 
 impl ProjectWindowCoordinator {
+    pub fn confirm_draft(&self, session: &mut EditorSession) -> ProjectUpdate {
+        let draft = self.draft.borrow().clone();
+        if !draft.open {
+            return ProjectUpdate::default();
+        }
+        let update = self.create_from_form(session, &draft.name, &draft.location, &draft.template);
+        let mut draft = self.draft.borrow_mut();
+        if update.close_form {
+            draft.cancel();
+        } else if let Some(error) = &update.inline_error {
+            draft.error = error.clone();
+        }
+        update
+    }
+
     pub fn open_from_picker(&self, session: &mut EditorSession, path: &Path) -> ProjectUpdate {
         self.open_from_ui(session, path, false)
     }

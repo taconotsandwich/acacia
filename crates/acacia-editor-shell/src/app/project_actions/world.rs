@@ -7,11 +7,9 @@ use crate::EditorBridge;
 
 use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
-use super::super::project_paths::save_world_as_filename_seed;
 use super::super::viewport_input::sync_active_tool_projection;
 use super::super::world_lifecycle::run_document_transition;
 use super::super::{ActionContext, VIEWPORT_SINGLE_FRAME_REQUEST};
-use acacia_editor::project_paths::project_relative_path;
 
 pub(super) fn wire_world_file_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
@@ -120,22 +118,20 @@ pub(super) fn wire_world_file_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let Some(root) = context.project_root() else {
+            let Some(selection) = acacia_editor_host::file_selection::FileSelection::save_world(
+                &context.session().borrow(),
+            ) else {
                 return;
             };
-            let seed =
-                save_world_as_filename_seed(context.session().borrow().world_document_path());
             let Some(picked) = rfd::FileDialog::new()
-                .set_directory(root.as_path())
-                .set_file_name(&seed)
+                .set_directory(&selection.directory)
+                .set_file_name(&selection.filename)
                 .save_file()
             else {
                 return;
             };
-            let arg = project_relative_path(root.as_path(), &picked)
-                .unwrap_or_else(|| picked.to_string_lossy().into_owned());
             run_command(&context, &window, move |session| {
-                session.save_world_as(&arg)
+                selection.finish(session, &picked)
             });
         }
     });

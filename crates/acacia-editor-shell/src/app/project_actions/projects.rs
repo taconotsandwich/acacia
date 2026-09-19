@@ -1,15 +1,13 @@
 use std::path::PathBuf;
 
 use acacia_editor_host::project_window::workflow::ProjectUpdate;
-use slint::{ComponentHandle, SharedString};
+use slint::ComponentHandle;
 
 use crate::{EditorBridge, MainWindow};
 
 use super::super::action_surface::ActionSurface;
 use super::super::console::sync_console;
-use super::super::project_paths::default_new_project_location;
 use super::super::recent_projects::refresh_recent_project_rows;
-use super::super::template_presets::default_new_project_template_id;
 use super::super::ActionContext;
 
 pub(super) fn wire_project_file_actions(surface: ActionSurface<'_>, context: &ActionContext) {
@@ -49,63 +47,60 @@ pub(super) fn wire_project_file_actions(surface: ActionSurface<'_>, context: &Ac
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            bridge.set_new_project_name(SharedString::from(""));
-            bridge.set_new_project_location(SharedString::from(
-                context
-                    .project_root()
-                    .as_deref()
-                    .map(default_new_project_location)
-                    .unwrap_or_else(|| std::env::current_dir().unwrap_or_default())
-                    .display()
-                    .to_string(),
-            ));
-            bridge.set_new_project_template(SharedString::from(default_new_project_template_id()));
-            bridge.set_new_project_error(SharedString::from(""));
-            bridge.set_new_project_dialog_open(true);
+            context.project_windows().draft.borrow_mut().begin(
+                context.project_root().as_deref(),
+                std::env::current_dir().unwrap_or_default(),
+            );
+            sync_draft(&context, &window);
         }
     });
 
-    // Browse... in the New Project dialog. Opens the native folder picker for the
-    // parent location and writes the pick back into the dialog field. The dialog
-    // is a root overlay (not a PopupWindow), so the native picker stealing focus
-    // does not close it. A cancelled pick leaves the field untouched.
+    actions.on_new_project_edit({
+        let context = context.clone();
+        let weak = window.as_weak();
+        move |field, value| {
+            context
+                .project_windows()
+                .draft
+                .borrow_mut()
+                .edit(field.as_str(), value.as_str());
+            if let Some(window) = weak.upgrade() {
+                sync_draft(&context, &window);
+            }
+        }
+    });
     actions.on_new_project_browse_location({
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
+            let current = PathBuf::from(&context.project_windows().draft.borrow().location);
             let mut dialog = rfd::FileDialog::new();
-            let current = bridge.get_new_project_location().to_string();
-            let current_path = PathBuf::from(&current);
-            if current_path.is_dir() {
-                dialog = dialog.set_directory(&current_path);
+            if current.is_dir() {
+                dialog = dialog.set_directory(current);
             }
             if let Some(picked) = dialog.pick_folder() {
-                bridge.set_new_project_location(SharedString::from(picked.display().to_string()));
+                context
+                    .project_windows()
+                    .draft
+                    .borrow_mut()
+                    .edit("location", &picked.display().to_string());
+                sync_draft(&context, &window);
             }
         }
     });
-
-    // Cancel: dismiss the dialog without scaffolding.
     actions.on_new_project_cancel({
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
+            context.project_windows().draft.borrow_mut().cancel();
             if let Some(window) = weak.upgrade() {
-                window
-                    .global::<EditorBridge>()
-                    .set_new_project_dialog_open(false);
+                sync_draft(&context, &window);
             }
         }
     });
-
-    // Create: validate the request, scaffold (synchronously on the UI thread --
-    // a project is ~35 small file writes, fast enough not to warrant a worker
-    // thread), record it in recents, then open it in a new editor process exactly
-    // like Open Project. A validation or scaffold failure sets the inline error
-    // text and leaves the dialog open so the user can correct it.
     actions.on_new_project_confirm({
         let context = context.clone();
         let weak = window.as_weak();
@@ -113,16 +108,10 @@ pub(super) fn wire_project_file_actions(surface: ActionSurface<'_>, context: &Ac
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            let name = bridge.get_new_project_name().to_string();
-            let location = bridge.get_new_project_location().to_string();
-            let template_id = bridge.get_new_project_template().to_string();
-            let update = context.project_windows().create_from_form(
-                &mut context.session().borrow_mut(),
-                &name,
-                &location,
-                &template_id,
-            );
+            let update = context
+                .project_windows()
+                .confirm_draft(&mut context.session().borrow_mut());
+            sync_draft(&context, &window);
             present_project_update(&context, &window, update);
         }
     });
@@ -170,14 +159,6 @@ pub(super) fn wire_project_file_actions(surface: ActionSurface<'_>, context: &Ac
 }
 
 fn present_project_update(context: &ActionContext, window: &MainWindow, update: ProjectUpdate) {
-    let bridge = window.global::<EditorBridge>();
-    if let Some(error) = update.inline_error {
-        bridge.set_new_project_error(error.into());
-    }
-    if update.close_form {
-        bridge.set_new_project_error("".into());
-        bridge.set_new_project_dialog_open(false);
-    }
     if let Some(notice) = update.notice {
         rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Info)
@@ -194,4 +175,14 @@ fn present_project_update(context: &ActionContext, window: &MainWindow, update: 
             &context.session().borrow(),
         );
     }
+}
+
+fn sync_draft(context: &ActionContext, window: &MainWindow) {
+    let draft = context.project_windows().draft.borrow();
+    let bridge = window.global::<EditorBridge>();
+    bridge.set_new_project_dialog_open(draft.open);
+    bridge.set_new_project_name(draft.name.as_str().into());
+    bridge.set_new_project_location(draft.location.as_str().into());
+    bridge.set_new_project_template(draft.template.as_str().into());
+    bridge.set_new_project_error(draft.error.as_str().into());
 }

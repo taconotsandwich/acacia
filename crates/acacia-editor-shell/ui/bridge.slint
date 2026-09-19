@@ -257,11 +257,11 @@ export global EditorBridge {
     in property <[NodeCreateMenuEntry]> node-create-menu-entries;
     in property <[ManagedMenuEntry]> managed-menu-items;
 
-    in-out property <bool> new-project-dialog-open: false;
-    in-out property <string> new-project-name;
-    in-out property <string> new-project-location;
+    in property <bool> new-project-dialog-open: false;
+    in property <string> new-project-name;
+    in property <string> new-project-location;
     in property <[TemplatePresetRow]> new-project-template-presets;
-    in-out property <string> new-project-template;
+    in property <string> new-project-template;
     in property <string> new-project-error;
 
 }

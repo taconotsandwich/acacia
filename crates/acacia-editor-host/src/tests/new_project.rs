@@ -1,5 +1,25 @@
 use super::*;
 
+#[test]
+fn draft_cancel_and_reopen_discard_old_values_and_errors() {
+    let mut draft = NewProjectDraft::default();
+    draft.begin(
+        Some(Path::new("/projects/current")),
+        PathBuf::from("/fallback"),
+    );
+    assert_eq!(draft.location, "/projects");
+    draft.edit("name", "draft");
+    draft.error = "invalid".into();
+    draft.edit("name", "corrected");
+    assert!(draft.error.is_empty());
+    draft.cancel();
+    draft.edit("name", "late native callback");
+    assert_eq!(draft, NewProjectDraft::default());
+    draft.begin(None, PathBuf::from("/fallback"));
+    assert_eq!(draft.location, "/fallback");
+    assert!(draft.open && draft.name.is_empty());
+}
+
 fn temp_dir() -> tempfile::TempDir {
     tempfile::tempdir().unwrap()
 }

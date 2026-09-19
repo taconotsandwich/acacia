@@ -7,6 +7,56 @@
 
 use std::path::{Path, PathBuf};
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NewProjectDraft {
+    pub open: bool,
+    pub name: String,
+    pub location: String,
+    pub template: String,
+    pub error: String,
+}
+
+impl NewProjectDraft {
+    pub fn begin(&mut self, project: Option<&Path>, fallback: PathBuf) {
+        let location = project
+            .map(|root| {
+                root.parent()
+                    .filter(|parent| !parent.as_os_str().is_empty())
+                    .unwrap_or(root)
+                    .to_path_buf()
+            })
+            .unwrap_or(fallback);
+        let template = acacia_project::scaffold::default_template_id();
+        *self = Self {
+            open: true,
+            location: location.display().to_string(),
+            template: template.as_ref().cloned().unwrap_or_default(),
+            error: template
+                .err()
+                .map(|error| error.to_string())
+                .unwrap_or_default(),
+            ..Default::default()
+        };
+    }
+
+    pub fn edit(&mut self, field: &str, value: &str) {
+        if !self.open {
+            return;
+        }
+        match field {
+            "name" => self.name = value.into(),
+            "location" => self.location = value.into(),
+            "template" => self.template = value.into(),
+            _ => return,
+        }
+        self.error.clear();
+    }
+
+    pub fn cancel(&mut self) {
+        *self = Self::default();
+    }
+}
+
 /// A validated New Project request, ready to hand to the launcher's scaffolder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ValidatedNewProject {
