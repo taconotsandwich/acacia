@@ -18,14 +18,14 @@ pub struct PreparedEditor {
     pub failure: Option<String>,
 }
 
-/// Prepare the project atomically before starting project-bound workers or
-/// creating windows. Recovery contains no loaded project or declarations from
-/// the failed request; the request's path is only retained in its diagnostic.
+/// Prepare the project before starting project-bound workers or creating windows.
+/// An unavailable extension set leaves a valid project open for rebuilding.
+/// Project-open failures recover with an empty session; strict startup fails on either.
 pub fn prepare_editor(
     project: &Path,
     strict: bool,
 ) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
-    match prepare_project(project) {
+    match prepare_project(project, strict) {
         Ok(editor) => Ok(editor),
         Err(error) if strict => Err(error),
         Err(error) => {
@@ -45,10 +45,26 @@ pub fn prepare_editor(
     }
 }
 
-fn prepare_project(project: &Path) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
+fn prepare_project(
+    project: &Path,
+    strict: bool,
+) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
     validate_startup_editor_package_support(project).map_err(std::io::Error::other)?;
     let (host, mut session) = open_project(project)?;
-    let declarations = load_project_editor_declarations(Path::new(session.project_path()), None)?;
+    let declarations = match load_project_editor_declarations(
+        Path::new(session.project_path()),
+        None,
+    ) {
+        Ok(declarations) => declarations,
+        Err(error) if strict => return Err(error.into()),
+        Err(error) => {
+            session.push_console_entry(ConsoleEntry::error(
+                format!("Project editor extensions are unavailable: {error}. Rebuild the project's scripts or plugins to load its editor extensions."),
+                "scripting",
+            ));
+            ManagedEditorDeclarations::default()
+        }
+    };
     let applied = apply_startup_inspector_editors(&mut session, &declarations);
     if !applied.is_success() {
         return Err(std::io::Error::other(applied.message).into());

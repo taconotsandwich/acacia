@@ -36,3 +36,47 @@ fn malformed_project_recovers_without_loading_its_extensions() {
     assert!(prepared.session.project_path().is_empty());
     assert!(prepared.declarations.windows.is_empty());
 }
+
+#[test]
+fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
+    let project = tempfile::tempdir().unwrap();
+    let plugin = project.path().join("plugin");
+    let script_api = plugin.join("script-api");
+    std::fs::create_dir_all(plugin.join("src")).unwrap();
+    std::fs::create_dir_all(script_api.join("src")).unwrap();
+    std::fs::write(plugin.join("src/lib.rs"), "").unwrap();
+    std::fs::write(script_api.join("src/lib.rs"), "").unwrap();
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        "[project]\nname = \"rebuildable\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nfixture = { path = \"plugin\", importers = false }\n",
+    ).unwrap();
+    std::fs::write(
+        plugin.join("Cargo.toml"),
+        "[package]\nname = \"fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = { path = \"script-api\" }\n",
+    ).unwrap();
+    std::fs::write(
+        script_api.join("Cargo.toml"),
+        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    let images = acacia_project::native_plugins::play_image::image_root(project.path());
+    std::fs::create_dir_all(&images).unwrap();
+    std::fs::write(images.join("current.json"), "invalid cached publication").unwrap();
+
+    let prepared = prepare_editor(project.path(), false).unwrap();
+    assert!(prepared.failure.is_none());
+    assert_eq!(Path::new(prepared.session.project_path()), project.path());
+    assert!(prepared.declarations.windows.is_empty());
+    assert!(prepared
+        .session
+        .snapshot()
+        .console_entries
+        .iter()
+        .any(|entry| {
+            entry
+                .message
+                .contains("Project editor extensions are unavailable")
+                && entry.message.contains("Rebuild")
+        }));
+    assert!(prepare_editor(project.path(), true).is_err());
+}
