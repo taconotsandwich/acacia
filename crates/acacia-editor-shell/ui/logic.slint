@@ -36,7 +36,13 @@ export enum ChoiceEvent { open, choose, toggle, cancel }
 export struct ChoiceState { active: bool, target: string }
 export struct ChoiceResult { state: ChoiceState, accepted: bool }
 
+export enum PointerGestureEvent { press, move, release, cancel }
+export enum PointerGestureEffect { none, start, move, click, drop, cancel }
+export struct PointerGestureState { phase: int, target: string, origin-x: float, origin-y: float }
+export struct PointerGestureResult { state: PointerGestureState, effect: PointerGestureEffect }
+
 export global ControlLogic {
+    pure callback pointer-gesture(PointerGestureState, PointerGestureEvent, string, float, float, bool, bool) -> PointerGestureResult;
     pure callback field-edit(FieldEditState, FieldEditEvent, FieldEditContext) -> FieldEditResult;
     pure callback value-edit(ValueEditState, ValueEditEvent, ValueEditContext, float, string) -> ValueEditResult;
     pure callback choice(ChoiceState, ChoiceEvent, string, bool) -> ChoiceResult;

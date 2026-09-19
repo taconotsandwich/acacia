@@ -7,7 +7,8 @@ import { EditorBridge } from "../bridge.slint";
 import { WorldHierarchyContract } from "world_hierarchy_contract.slint";
 import { ListView } from "std-widgets.slint";
 
-import { ControlLogic } from "../logic.slint";
+import { PointerGestureEvent } from "../logic.slint";
+import { TreePointer } from "../controls/tree_pointer.slint";
 import { HierarchyScopeHeader } from "hierarchy_header.slint";
 export component WorldHierarchyPanel inherits Rectangle {
     background: Theme.panel-bg;
@@ -258,23 +259,11 @@ export component WorldHierarchyPanel inherits Rectangle {
                         // come straight off the pointer event.
                         pointer-event(event) => {
                             if (event.kind == PointerEventKind.cancel) {
-                                WorldHierarchyContract.cancel-node-drag();
-                                WorldHierarchyContract.world-hierarchy-drag-active = false;
-                            } else if (event.button == PointerEventButton.left
-                                && event.kind == PointerEventKind.up) {
-                                if (WorldHierarchyContract.world-hierarchy-drag-active
-                                    && WorldHierarchyContract.world-hierarchy-drag-source-id == row.id) {
-                                    WorldHierarchyContract.drop-node(
-                                        WorldHierarchyContract.world-hierarchy-drag-target-index,
-                                        WorldHierarchyContract.world-hierarchy-drag-zone);
-                                    WorldHierarchyContract.world-hierarchy-drag-active = false;
-                                } else {
-                                    EditorBridge.set-viewport-context("world");
-                                    WorldHierarchyContract.select-node-at(
-                                        row.id,
-                                        event.modifiers.control,
-                                        event.modifiers.shift);
-                                }
+                                pointer.dispatch(PointerGestureEvent.cancel, self.mouse-x, self.mouse-y, false, false);
+                            } else if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                                pointer.dispatch(PointerGestureEvent.press, self.mouse-x, self.mouse-y, false, false);
+                            } else if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                                pointer.dispatch(PointerGestureEvent.release, self.mouse-x, self.mouse-y, event.modifiers.control, event.modifiers.shift);
                             } else if (event.button == PointerEventButton.right
                                 && event.kind == PointerEventKind.down) {
                                 // Right-down: clear the overlay tooltip so it does not
@@ -299,27 +288,23 @@ export component WorldHierarchyPanel inherits Rectangle {
                                 });
                             }
                         }
-                        // Begin/continue a drag once the grab crosses a small
-                        // threshold, then track the drop target.
                         moved => {
-                            // Reorder is a tree-only gesture; while a filter is active
-                            // the rows are a flat match list, so do not start a drag (the
-                            // insertion line would lie about where the node lands).
-                            if (self.pressed && WorldHierarchyContract.world-hierarchy-filter == "") {
-                                if (!WorldHierarchyContract.world-hierarchy-drag-active
-                                    && (self.mouse-y - self.pressed-y > 4px
-                                        || self.pressed-y - self.mouse-y > 4px)) {
-                                    WorldHierarchyContract.world-hierarchy-drag-active = WorldHierarchyContract.begin-node-drag(row.id);
-                                    WorldHierarchyContract.world-hierarchy-drag-source-id = row.id;
-                                    WorldHierarchyContract.world-hierarchy-drag-source-index = row.index;
-                                }
-                                if (WorldHierarchyContract.world-hierarchy-drag-active
-                                    && WorldHierarchyContract.world-hierarchy-drag-source-id == row.id) {
-                                    let target = ControlLogic.tree-drop-target(row.index, self.mouse-y, Theme.row-height, WorldHierarchyContract.world-hierarchy-rows.length);
-                                    WorldHierarchyContract.world-hierarchy-drag-target-index = target.index;
-                                    WorldHierarchyContract.world-hierarchy-drag-zone = target.zone;
-                                }
-                            }
+                            if (self.pressed) { pointer.dispatch(PointerGestureEvent.move, self.mouse-x, self.mouse-y, false, false); }
+                        }
+                        pointer := TreePointer {
+                            target: row.id; index: row.index; document: WorldHierarchyContract.document-stamp;
+                            count: WorldHierarchyContract.world-hierarchy-rows.length;
+                            row-height: Theme.row-height;
+                            drag-enabled: WorldHierarchyContract.world-hierarchy-filter == "";
+                            state <=> WorldHierarchyContract.pointer-gesture;
+                            active <=> WorldHierarchyContract.world-hierarchy-drag-active;
+                            source <=> WorldHierarchyContract.world-hierarchy-drag-source-id;
+                            drop-index <=> WorldHierarchyContract.world-hierarchy-drag-target-index;
+                            drop-zone <=> WorldHierarchyContract.world-hierarchy-drag-zone;
+                            begin(id) => { WorldHierarchyContract.begin-node-drag(id) }
+                            cancel => { WorldHierarchyContract.cancel-node-drag(); }
+                            drop(index, zone) => { WorldHierarchyContract.drop-node(index, zone); }
+                            select(additive, range) => { EditorBridge.set-viewport-context("world"); WorldHierarchyContract.select-node-at(row.id, additive, range); }
                         }
                         HorizontalLayout {
                             padding-left: Theme.content-inset + row.depth * Theme.indent-step;

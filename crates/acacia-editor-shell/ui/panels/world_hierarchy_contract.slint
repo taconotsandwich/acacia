@@ -1,3 +1,4 @@
+import { PointerGestureState } from "../logic.slint";
 import { HierarchyRow } from "../theme.slint";
 
 // The World Hierarchy panel's own contract with the Rust shell: the rows its
@@ -29,9 +30,10 @@ export global WorldHierarchyContract {
     // view state: the range origin is not part of what a selection command records.
     in-out property <string> world-hierarchy-anchor-id;
     // Live drag-and-drop reorder state.
+    in property <string> document-stamp;
+    in-out property <PointerGestureState> pointer-gesture;
     in-out property <bool> world-hierarchy-drag-active;
     in-out property <string> world-hierarchy-drag-source-id;
-    in-out property <int> world-hierarchy-drag-source-index;
     in-out property <int> world-hierarchy-drag-target-index;
     in-out property <int> world-hierarchy-drag-zone;
 

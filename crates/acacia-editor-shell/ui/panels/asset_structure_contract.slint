@@ -1,3 +1,4 @@
+import { PointerGestureState } from "../logic.slint";
 import { HierarchyRow } from "../theme.slint";
 
 // The Asset Structure panel's own contract with the Rust shell: the rows its
@@ -43,9 +44,10 @@ export global AssetStructureContract {
     // Element-outline drag reorder/reparent state, mirroring the world
     // hierarchy's drag model (`world-hierarchy-drag-*`) but targeting UIDocument
     // elements. The zone is 0/1/2 for before/inside/after.
+    in property <string> document-stamp;
+    in-out property <PointerGestureState> pointer-gesture;
     in-out property <bool> ui-element-drag-active;
     in-out property <string> ui-element-drag-source-id;
-    in-out property <int> ui-element-drag-source-index;
     in-out property <int> ui-element-drag-target-index;
     in-out property <int> ui-element-drag-zone;
 

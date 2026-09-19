@@ -146,8 +146,14 @@ impl SurfaceHandle {
                         .global::<crate::WorldHierarchyContract>()
                         .set_world_hierarchy_drag_active(false);
                     window
+                        .global::<crate::WorldHierarchyContract>()
+                        .set_pointer_gesture(Default::default());
+                    window
                         .global::<crate::AssetStructureContract>()
                         .set_ui_element_drag_active(false);
+                    window
+                        .global::<crate::AssetStructureContract>()
+                        .set_pointer_gesture(Default::default());
                 }
             }
             Self::Floating(weak) => {
@@ -156,8 +162,14 @@ impl SurfaceHandle {
                         .global::<crate::WorldHierarchyContract>()
                         .set_world_hierarchy_drag_active(false);
                     window
+                        .global::<crate::WorldHierarchyContract>()
+                        .set_pointer_gesture(Default::default());
+                    window
                         .global::<crate::AssetStructureContract>()
                         .set_ui_element_drag_active(false);
+                    window
+                        .global::<crate::AssetStructureContract>()
+                        .set_pointer_gesture(Default::default());
                 }
             }
         }

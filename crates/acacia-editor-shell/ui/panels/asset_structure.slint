@@ -5,7 +5,8 @@ import { Tooltips, TooltipBubble } from "../tooltip.slint";
 import { AssetStructureContract } from "asset_structure_contract.slint";
 import { ListView } from "std-widgets.slint";
 
-import { ControlLogic } from "../logic.slint";
+import { PointerGestureEvent } from "../logic.slint";
+import { TreePointer } from "../controls/tree_pointer.slint";
 import { HierarchyScopeHeader } from "hierarchy_header.slint";
 export component AssetStructurePanel inherits Rectangle {
     background: Theme.panel-bg;
@@ -249,19 +250,11 @@ export component AssetStructurePanel inherits Rectangle {
                                 : MouseCursor.default;
                             pointer-event(event) => {
                                 if (event.kind == PointerEventKind.cancel) {
-                                    AssetStructureContract.cancel-ui-element-drag();
-                                    AssetStructureContract.ui-element-drag-active = false;
-                                } else if (event.button == PointerEventButton.left
-                                    && event.kind == PointerEventKind.up) {
-                                    if (AssetStructureContract.ui-element-drag-active
-                                        && AssetStructureContract.ui-element-drag-source-id == row.id) {
-                                        AssetStructureContract.drop-ui-element(
-                                            AssetStructureContract.ui-element-drag-target-index,
-                                            AssetStructureContract.ui-element-drag-zone);
-                                        AssetStructureContract.ui-element-drag-active = false;
-                                    } else {
-                                        AssetStructureContract.select-asset-structure-row(row.id);
-                                    }
+                                    pointer.dispatch(PointerGestureEvent.cancel, self.mouse-x, self.mouse-y, false, false);
+                                } else if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                                    pointer.dispatch(PointerGestureEvent.press, self.mouse-x, self.mouse-y, false, false);
+                                } else if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                                    pointer.dispatch(PointerGestureEvent.release, self.mouse-x, self.mouse-y, event.modifiers.control, event.modifiers.shift);
                                 } else if (event.button == PointerEventButton.right
                                     && event.kind == PointerEventKind.down
                                     && AssetStructureContract.asset-structure-authorable) {
@@ -273,30 +266,24 @@ export component AssetStructurePanel inherits Rectangle {
                                     });
                                 }
                             }
-                            // Begin/continue a drag once the grab crosses a small
-                            // threshold, then track the drop target. Elements only:
-                            // gated on authorable, and disabled while a filter makes
-                            // the rows a flat match list (the insertion line would
-                            // then lie about where the element lands).
                             moved => {
-                                if (self.pressed && AssetStructureContract.asset-structure-authorable
-                                    && AssetStructureContract.asset-structure-filter == "") {
-                                    if (!AssetStructureContract.ui-element-drag-active
-                                        && (self.mouse-y - self.pressed-y > 4px
-                                            || self.pressed-y - self.mouse-y > 4px)) {
-                                        AssetStructureContract.ui-element-drag-active = AssetStructureContract.begin-ui-element-drag(row.id);
-                                        AssetStructureContract.ui-element-drag-source-id = row.id;
-                                        AssetStructureContract.ui-element-drag-source-index = row.index;
-                                    }
-                                    if (AssetStructureContract.ui-element-drag-active
-                                        && AssetStructureContract.ui-element-drag-source-id == row.id) {
-                                        let target = ControlLogic.tree-drop-target(row.index, self.mouse-y, Theme.row-height, AssetStructureContract.asset-structure-rows.length);
-                                        AssetStructureContract.ui-element-drag-target-index = target.index;
-                                        AssetStructureContract.ui-element-drag-zone = target.zone;
-                                    }
-                                }
+                                if (self.pressed) { pointer.dispatch(PointerGestureEvent.move, self.mouse-x, self.mouse-y, false, false); }
                             }
-
+                            pointer := TreePointer {
+                                target: row.id; index: row.index; document: AssetStructureContract.document-stamp;
+                                count: AssetStructureContract.asset-structure-rows.length;
+                                row-height: Theme.row-height;
+                                drag-enabled: AssetStructureContract.asset-structure-authorable && AssetStructureContract.asset-structure-filter == "";
+                                state <=> AssetStructureContract.pointer-gesture;
+                                active <=> AssetStructureContract.ui-element-drag-active;
+                                source <=> AssetStructureContract.ui-element-drag-source-id;
+                                drop-index <=> AssetStructureContract.ui-element-drag-target-index;
+                                drop-zone <=> AssetStructureContract.ui-element-drag-zone;
+                                begin(id) => { AssetStructureContract.begin-ui-element-drag(id) }
+                                cancel => { AssetStructureContract.cancel-ui-element-drag(); }
+                                drop(index, zone) => { AssetStructureContract.drop-ui-element(index, zone); }
+                                select(additive, range) => { AssetStructureContract.select-asset-structure-row(row.id); }
+                            }
                             HorizontalLayout {
                                 padding-left: Theme.content-inset + row.depth * Theme.indent-step;
                                 padding-right: Theme.content-inset;

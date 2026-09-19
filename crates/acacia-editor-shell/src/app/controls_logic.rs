@@ -5,6 +5,7 @@ use super::action_surface::ActionSurface;
 mod choice;
 mod commands;
 mod field;
+mod pointer;
 mod value;
 
 /// Wire the `ControlLogic` Slint global to the headless widget math in
@@ -19,6 +20,7 @@ pub(crate) fn wire_controls_logic(surface: ActionSurface<'_>) {
     commands::wire_commands(surface);
     let logic = surface.global::<crate::ControlLogic>();
     logic.on_field_edit(field::transition);
+    logic.on_pointer_gesture(pointer::transition);
     logic.on_value_edit(value::transition);
     logic.on_choice(choice::transition);
 

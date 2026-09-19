@@ -7,6 +7,7 @@ pub(super) fn set_asset_structure(surfaces: &PanelSurfaces, snapshot: &EditorPan
     let panel = AssetStructurePanel::from_snapshot(snapshot);
     let view = &snapshot.presentation.asset_structure;
     let structure = surfaces.asset_structure();
+    structure.set_document_stamp(format!("{}\n{}", snapshot.project_path, panel.asset_id).into());
     let rename =
         acacia_editor::presentation::rename::RenameSession::ui_element(snapshot, &panel.asset_id);
     structure.set_renaming_ui_element_id(rename.map_or("", |edit| edit.target.as_str()).into());

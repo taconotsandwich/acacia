@@ -6,6 +6,14 @@ use crate::HierarchyRow;
 
 pub(super) fn set_world_hierarchy(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let panel = surfaces.world_hierarchy();
+    panel.set_document_stamp(
+        format!(
+            "{}\n{}",
+            snapshot.project_path,
+            snapshot.world_document_path.as_deref().unwrap_or_default()
+        )
+        .into(),
+    );
     let view = &snapshot.presentation.hierarchy;
     let rename = acacia_editor::presentation::rename::RenameSession::world(snapshot);
     surfaces
