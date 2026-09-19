@@ -10,10 +10,15 @@ use crate::SplitterSlot;
 /// vector wholesale when the length differs. The `ModelRc` the bridge holds is
 /// never recreated, so the inspector and dock surfaces keep focus across the
 /// common same-length refresh.
-pub(crate) fn replace_model_rows<T: Clone + 'static>(model: &VecModel<T>, rows: Vec<T>) {
+pub(crate) fn replace_model_rows<T: Clone + PartialEq + 'static>(
+    model: &VecModel<T>,
+    rows: Vec<T>,
+) {
     if model.row_count() == rows.len() {
         for (index, row) in rows.into_iter().enumerate() {
-            model.set_row_data(index, row);
+            if model.row_data(index).as_ref() != Some(&row) {
+                model.set_row_data(index, row);
+            }
         }
     } else {
         model.set_vec(rows);
@@ -44,7 +49,7 @@ pub(super) fn splitter_slot(sp: &SplitterLayout) -> SplitterSlot {
     }
 }
 
-pub(crate) fn persistent_model<T: Clone + 'static>(
+pub(crate) fn persistent_model<T: Clone + PartialEq + 'static>(
     current: ModelRc<T>,
     rows: Vec<T>,
 ) -> ModelRc<T> {

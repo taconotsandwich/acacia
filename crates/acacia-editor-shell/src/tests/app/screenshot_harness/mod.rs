@@ -52,3 +52,4 @@ mod control_callbacks;
 mod controls;
 mod editor;
 mod fixture;
+mod pointer_events;
