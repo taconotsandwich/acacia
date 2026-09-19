@@ -23,7 +23,6 @@ use acacia_editor_host::viewport_startup::{configure_viewport_project_assets, lo
 pub(super) fn run_smoke_mode(
     window: &MainWindow,
     session: &Rc<RefCell<EditorSession>>,
-    project_root: &Rc<PathBuf>,
     managed_editor: &Rc<RefCell<ManagedEditorDeclarations>>,
     snapshot: &EditorPanelSnapshot,
     floating_windows: &FloatingWindows,
@@ -77,6 +76,7 @@ pub(super) fn run_smoke_mode(
     smoke_assert_dock_float_round_trip(&mut dock, window)?;
     smoke_assert_inspector_paths(session, window, floating_windows, thumbnails)?;
 
+    let project_root = PathBuf::from(session.borrow().project_path());
     let mut renderer = ViewportRenderer::new(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
     configure_viewport_project_assets(&mut renderer, project_root.as_ref())
         .map_err(std::io::Error::other)?;

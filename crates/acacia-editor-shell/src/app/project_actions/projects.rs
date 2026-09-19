@@ -52,7 +52,11 @@ pub(super) fn wire_project_file_actions(surface: ActionSurface<'_>, context: &Ac
             let bridge = window.global::<EditorBridge>();
             bridge.set_new_project_name(SharedString::from(""));
             bridge.set_new_project_location(SharedString::from(
-                default_new_project_location(context.project_root().as_path())
+                context
+                    .project_root()
+                    .as_deref()
+                    .map(default_new_project_location)
+                    .unwrap_or_else(|| std::env::current_dir().unwrap_or_default())
                     .display()
                     .to_string(),
             ));
@@ -138,7 +142,7 @@ pub(super) fn wire_project_file_actions(surface: ActionSurface<'_>, context: &Ac
             let update = context.project_windows().open_recent(
                 &mut context.session().borrow_mut(),
                 &path,
-                context.project_root().as_path(),
+                context.project_root().as_deref(),
             );
             present_project_update(&context, &window, update);
         }

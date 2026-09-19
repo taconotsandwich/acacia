@@ -15,9 +15,7 @@ use super::*;
 pub(crate) const MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH: &str =
     "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-shell";
 
-// Keep in sync with `EDITOR_READY_LINE_PREFIX` in
-// crates/acacia-editor-shell/src/app/startup_report.rs, which writes these lines.
-const EDITOR_READY_LINE_PREFIX: &str = "ACACIA_EDITOR_READY";
+use acacia_editor_protocol::startup::StartupStatus;
 
 /// How long a launch waits for the editor's verdict. A cold start on a large
 /// project pays for GPU initialization, the managed editor assembly and a full
@@ -192,18 +190,10 @@ impl EditorLogTail {
 }
 
 fn parse_readiness_line(line: &str) -> Option<EditorStartup> {
-    let verdict = line.trim().strip_prefix(EDITOR_READY_LINE_PREFIX)?.trim();
-    let (kind, reason) = verdict
-        .split_once(char::is_whitespace)
-        .unwrap_or((verdict, ""));
-    match kind {
-        "ok" => Some(EditorStartup::Ready),
-        "failed" => Some(EditorStartup::Failed(match reason.trim() {
-            "" => "the editor reported no reason".to_string(),
-            reason => reason.to_string(),
-        })),
-        _ => None,
-    }
+    StartupStatus::from_line(line).map(|status| match status {
+        StartupStatus::Ready => EditorStartup::Ready,
+        StartupStatus::Failed(reason) => EditorStartup::Failed(reason),
+    })
 }
 
 pub(crate) fn launch_plan_with_editor(

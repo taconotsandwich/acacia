@@ -20,7 +20,9 @@ pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let root = context.project_root();
+            let Some(root) = context.project_root() else {
+                return;
+            };
             let (asset_id, current_name) = {
                 let h = context.session().borrow();
                 let snap = h.snapshot();
@@ -68,9 +70,7 @@ pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let Some((relative, absolute)) =
-                selected_asset_paths(context.session(), context.project_root().as_path())
-            else {
+            let Some((relative, absolute)) = selected_asset_paths(context.session()) else {
                 return;
             };
             match opener::open(&absolute) {
@@ -98,9 +98,7 @@ pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let Some((relative, absolute)) =
-                selected_asset_paths(context.session(), context.project_root().as_path())
-            else {
+            let Some((relative, absolute)) = selected_asset_paths(context.session()) else {
                 return;
             };
             match opener::reveal(&absolute) {

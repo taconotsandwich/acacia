@@ -1,13 +1,12 @@
 use super::*;
 use crate::test_play_backend::Backend;
 
-fn services(project: &std::path::Path) -> EditorServices {
+fn services() -> EditorServices {
     let (_, logs) = acacia_console::LogCollector::channel();
     EditorServices::new(EditorServiceInputs {
         session: Rc::new(RefCell::new(crate::test_play_backend::session(
             Backend::default(),
         ))),
-        project_root: Rc::new(project.to_owned()),
         managed_editor: Rc::default(),
         dock: DockState::new(),
         renderers: VisibleRenderers {
@@ -23,8 +22,7 @@ fn services(project: &std::path::Path) -> EditorServices {
 
 #[test]
 fn shutdown_stops_play_and_rejects_work_while_session_handles_survive() {
-    let project = tempfile::tempdir().unwrap();
-    let services = services(project.path());
+    let services = services();
     let session = Rc::clone(services.session());
     session
         .borrow_mut()
@@ -47,8 +45,7 @@ fn shutdown_stops_play_and_rejects_work_while_session_handles_survive() {
 
 #[test]
 fn dropping_services_stops_an_active_session_without_explicit_shutdown() {
-    let project = tempfile::tempdir().unwrap();
-    let services = services(project.path());
+    let services = services();
     let session = Rc::clone(services.session());
     session
         .borrow_mut()

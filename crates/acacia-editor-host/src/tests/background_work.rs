@@ -4,14 +4,12 @@ use acacia_console::{LogCollector, LogEntry, LogLevel, LogSource};
 
 #[test]
 fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
-    let project = tempfile::tempdir().unwrap();
     let mut session = EditorSession::new();
     let (sender, receiver) = LogCollector::channel();
     let background = BackgroundWorkCoordinator::new(
         receiver,
         ViewportRenderer::new(1, 1),
         &session,
-        project.path(),
         Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
     );
     let render = RenderCoordinator::new(

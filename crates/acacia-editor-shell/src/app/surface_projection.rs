@@ -13,7 +13,7 @@ pub(super) fn initialize_floating_surface(floating: &FloatingPanelWindow, action
     super::project_capabilities::sync_package_capabilities_for_project(
         &bridge,
         &viewport,
-        actions.project_root().as_path(),
+        actions.project_root().as_deref(),
     );
     super::play_session::apply_play_chrome_state(
         &bridge,

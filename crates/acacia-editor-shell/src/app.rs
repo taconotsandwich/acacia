@@ -107,7 +107,7 @@ use acacia_editor_host::game_view_metrics::{
 #[cfg(test)]
 use self::project_paths::save_world_as_filename_seed;
 use self::refresh::apply_refresh;
-use self::startup_report::{report_startup_failed, report_startup_ready};
+use self::startup_report::report_startup;
 #[cfg(test)]
 use self::template_presets::{default_new_project_template_id, template_preset_rows};
 #[cfg(test)]
@@ -122,18 +122,14 @@ use acacia_editor_host::project_init::project_settings_categories;
 use acacia_editor_host::project_packages::missing_editor_packages_for_project;
 
 pub fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // The launcher only learns whether this process opened the project from the
-    // verdict below, so every exit out of construction has to name itself.
-    match EditorApplication::new() {
-        Ok(application) => {
-            report_startup_ready();
-            application.run()
-        }
-        Err(err) => {
-            report_startup_failed(&err.to_string());
-            Err(err)
-        }
+    use acacia_editor_protocol::startup::{StartupReport, StartupStatus};
+    let mut startup = StartupReport::default();
+    let result =
+        EditorApplication::new(&mut startup).and_then(|application| application.run(&mut startup));
+    if let Err(error) = &result {
+        report_startup(&mut startup, StartupStatus::Failed(error.to_string()));
     }
+    result
 }
 
 #[cfg(test)]

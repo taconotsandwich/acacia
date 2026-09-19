@@ -76,7 +76,9 @@ pub(super) fn wire_asset_browser_actions(surface: ActionSurface<'_>, context: &A
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let root = context.project_root();
+            let Some(root) = context.project_root() else {
+                return;
+            };
             let Some(picked) = rfd::FileDialog::new()
                 .set_directory(root.as_path())
                 .pick_file()

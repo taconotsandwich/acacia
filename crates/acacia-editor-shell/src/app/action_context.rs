@@ -37,7 +37,7 @@ impl ActionContext {
         self.0.services.session()
     }
 
-    pub(super) fn project_root(&self) -> &Rc<PathBuf> {
+    pub(super) fn project_root(&self) -> Option<PathBuf> {
         self.0.services.project_root()
     }
 

@@ -1,6 +1,4 @@
-use acacia_editor_host::managed_editor::load_project_editor_declarations;
 use std::cell::RefCell;
-use std::path::PathBuf;
 use std::rc::Rc;
 
 use acacia_console::{ConsoleTracingLayer, LogCollector};
@@ -15,7 +13,6 @@ use tracing_subscriber::EnvFilter;
 use crate::dock::sinks::verify_panel_sink_bindings;
 use crate::managed_editor::ManagedEditorDeclarations;
 use crate::{EditorBridge, MainWindow, ViewportContract};
-use acacia_editor::dock::controller::DockState;
 
 use super::action_context::{ActionContext, ActionState};
 use super::action_registry::wire_actions;
@@ -28,15 +25,13 @@ use super::managed_declarations::{
     managed_menu_entries, managed_window_panels, node_create_menu_entries,
 };
 use super::play_session::sync_play_session_state;
-use super::project_capabilities::{
-    initial_panel_availability, sync_package_capabilities_for_project,
-};
-use super::project_paths::loaded_project_root;
+use super::project_capabilities::sync_package_capabilities_for_project;
 use super::recent_projects::refresh_recent_project_rows;
 use super::render_timer::start_viewport_timer;
 use super::shell_actions::wire_main_window_close_guard;
 use super::smoke_mode::run_smoke_mode;
-use super::startup_host::{build_startup_editor, startup_project_path};
+use super::startup_host::startup_project_path;
+use super::startup_report::report_startup;
 use super::surface_sync::sync_all_surfaces;
 use super::template_presets::seed_new_project_template_presets;
 use super::ui_resources::UiResources;
@@ -45,15 +40,15 @@ use super::viewport_startup::create_startup_renderers;
 use super::wheel_scroll::install_wheel_scroll_hook;
 use super::window_lifecycle::request_startup_maximize;
 use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
+use acacia_editor_protocol::startup::{StartupReport, StartupStatus};
 
-use acacia_editor_host::project_packages::validate_startup_editor_package_support;
+use acacia_editor_host::startup::{initialize_dock, prepare_editor};
 
 enum ApplicationState {
     Smoke {
         session: Rc<RefCell<EditorSession>>,
         managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
         snapshot: Box<EditorPanelSnapshot>,
-        project_root: Rc<PathBuf>,
         ui: Box<UiResources>,
     },
     Interactive {
@@ -71,7 +66,7 @@ pub(super) struct EditorApplication {
 }
 
 impl EditorApplication {
-    pub(super) fn new() -> Result<Self, Box<dyn std::error::Error>> {
+    pub(super) fn new(startup: &mut StartupReport) -> Result<Self, Box<dyn std::error::Error>> {
         // Panel refreshes are dispatched from the editor's panel registry, so a
         // registry panel with no sink binding (or a binding for a panel that no
         // longer exists) would silently stop refreshing. Fail here instead.
@@ -98,26 +93,18 @@ impl EditorApplication {
         let gpu_context = EditorGpuContext::initialize()?;
 
         let startup_project_root = startup_project_path();
-        validate_startup_editor_package_support(&startup_project_root)
-            .map_err(|err| std::io::Error::other(format!("editor package check failed: {err}")))?;
         let smoke_mode =
             std::env::var_os("ACACIA_EDITOR_SHELL_SMOKE").is_some_and(|value| value == "1");
-        let (host, session) = build_startup_editor(&startup_project_root, smoke_mode)?;
-        if let Err(err) = session.register_existing_project(&startup_project_root) {
-            eprintln!("acacia-editor-shell: could not register startup project in recents: {err}");
+        let prepared = prepare_editor(&startup_project_root, smoke_mode)?;
+        if let Some(failure) = prepared.failure {
+            report_startup(startup, StartupStatus::Failed(failure));
         }
-        let session = Rc::new(RefCell::new(session));
-        let managed_editor = Rc::new(RefCell::new(
-            load_project_editor_declarations(&startup_project_root, None).map_err(|err| {
-                std::io::Error::other(format!("managed editor startup failed: {err}"))
-            })?,
-        ));
-        crate::managed_editor::apply_startup_inspector_editors(
-            &mut session.borrow_mut(),
-            &managed_editor.borrow(),
-        );
+        let host = prepared.host;
+        let session = Rc::new(RefCell::new(prepared.session));
+        let managed_editor = Rc::new(RefCell::new(prepared.declarations));
         let snapshot = session.borrow().snapshot();
-        let project_root = Rc::new(startup_project_root);
+        let project_root = (!snapshot.project_path.is_empty())
+            .then(|| std::path::PathBuf::from(&snapshot.project_path));
 
         let window = MainWindow::new()?;
         window.window().set_maximized(true);
@@ -134,7 +121,7 @@ impl EditorApplication {
             bridge.set_node_create_menu_entries(node_create_menu_entries(&declarations, &manifest));
             bridge.set_managed_menu_items(managed_menu_entries(&declarations));
             drop(declarations);
-            sync_package_capabilities_for_project(&bridge, &viewport, project_root.as_path());
+            sync_package_capabilities_for_project(&bridge, &viewport, project_root.as_deref());
         }
         let ui = UiResources::new();
         sync_all_surfaces(&window, &snapshot, ui.floating_windows(), ui.thumbnails());
@@ -154,7 +141,6 @@ impl EditorApplication {
                     session,
                     managed_editor,
                     snapshot: Box::new(snapshot),
-                    project_root,
                     ui: Box::new(ui),
                 }),
                 viewport_timer: None,
@@ -168,18 +154,12 @@ impl EditorApplication {
             ui.floating_windows(),
             gpu_context.as_ref(),
         );
-        let (visible_renderers, thumbnail_renderer) = renderers.into_domains();
-        let mut dock_state = acacia_paths::AcaciaPaths::discover()
-            .map(DockState::with_paths)
-            .unwrap_or_else(|err| {
-                tracing::error!("failed to resolve global editor state paths: {err}");
-                DockState::new()
-            });
-        dock_state.set_panel_availability(initial_panel_availability(project_root.as_ref()));
+        let (visible_renderers, thumbnail_renderer) = renderers;
+        let mut dock_state = acacia_editor_host::startup::create_dock();
         dock_state.set_managed_panels(managed_window_panels(&managed_editor.borrow()));
+        initialize_dock(&mut session.borrow_mut(), &mut dock_state);
         let services = EditorServices::new(EditorServiceInputs {
             session,
-            project_root,
             managed_editor,
             dock: dock_state,
             renderers: visible_renderers,
@@ -207,7 +187,7 @@ impl EditorApplication {
             sync_package_capabilities_for_project(
                 &bridge,
                 &viewport,
-                actions.project_root().as_ref(),
+                actions.project_root().as_deref(),
             );
             seed_new_project_template_presets(&bridge);
         }
@@ -220,13 +200,6 @@ impl EditorApplication {
         );
         {
             let mut dock_state = actions.dock().borrow_mut();
-            if let Some(open_project_root) = loaded_project_root(actions.session()) {
-                dock_state.set_panel_availability(initial_panel_availability(&open_project_root));
-                if let Err(error) = dock_state.bind_project(open_project_root) {
-                    eprintln!("acacia-editor-shell: rejected dock layout: {error}");
-                    tracing::error!("rejected dock layout: {error}");
-                }
-            }
             dock_state.set_area(INITIAL_DOCK_W, INITIAL_DOCK_H);
             crate::dock::bind::push_models(&mut dock_state, &window);
         }
@@ -238,6 +211,7 @@ impl EditorApplication {
             actions.ui().floating_windows(),
         );
 
+        super::console::sync_console(&window, actions.session(), actions.ui().floating_windows());
         let viewport_timer = start_viewport_timer(&window, &actions, actions.viewport_input());
         let live_dispatcher = LiveDispatcher::new(host, actions.clone());
 
@@ -253,10 +227,15 @@ impl EditorApplication {
         })
     }
 
-    pub(super) fn run(mut self) -> Result<(), Box<dyn std::error::Error>> {
+    pub(super) fn run(
+        mut self,
+        startup: &mut StartupReport,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let result = match self.state.as_ref() {
-            Some(ApplicationState::Smoke { .. }) => self.run_smoke(),
-            Some(ApplicationState::Interactive { .. }) => self.run_interactive(),
+            Some(ApplicationState::Smoke { .. }) => self.run_smoke().inspect(|_| {
+                report_startup(startup, StartupStatus::Ready);
+            }),
+            Some(ApplicationState::Interactive { .. }) => self.run_interactive(startup),
             None => unreachable!("application must own a lifecycle state before run"),
         };
         self.shutdown();
@@ -269,7 +248,6 @@ impl EditorApplication {
             session,
             managed_editor,
             snapshot,
-            project_root,
             ui,
         }) = self.state.as_ref()
         else {
@@ -278,7 +256,6 @@ impl EditorApplication {
         run_smoke_mode(
             window,
             session,
-            project_root,
             managed_editor,
             snapshot,
             ui.floating_windows(),
@@ -286,7 +263,10 @@ impl EditorApplication {
         )
     }
 
-    fn run_interactive(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+    fn run_interactive(
+        &mut self,
+        startup: &mut StartupReport,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         self.window.as_ref().expect("application window").show()?;
         let dispatcher = match self.state.as_mut() {
             Some(ApplicationState::Interactive {
@@ -313,6 +293,7 @@ impl EditorApplication {
         for (panel, error) in floating_restore_errors {
             super::dock_actions::rollback_failed_float(window, actions, panel.as_str(), error);
         }
+        report_startup(startup, StartupStatus::Ready);
         if std::env::var_os("ACACIA_EDITOR_SHELL_CLOSE_PROBE").is_some() {
             #[cfg(feature = "editor-package-acacia-rendering3d")]
             if let Some(gpu_context) = self.gpu_context.as_ref() {
@@ -350,13 +331,12 @@ impl EditorApplication {
                     session,
                     managed_editor,
                     snapshot,
-                    project_root,
                     ui,
                 } => {
                     ui.floating_windows().release_all_windows();
                     ui.thumbnails().clear_all();
                     ui.toasts().clear();
-                    drop((session, managed_editor, snapshot, project_root, ui));
+                    drop((session, managed_editor, snapshot, ui));
                 }
             }
         }

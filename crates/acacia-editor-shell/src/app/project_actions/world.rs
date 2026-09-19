@@ -120,7 +120,9 @@ pub(super) fn wire_world_file_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let root = context.project_root();
+            let Some(root) = context.project_root() else {
+                return;
+            };
             let seed =
                 save_world_as_filename_seed(context.session().borrow().world_document_path());
             let Some(picked) = rfd::FileDialog::new()

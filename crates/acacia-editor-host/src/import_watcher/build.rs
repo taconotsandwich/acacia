@@ -5,7 +5,11 @@ use acacia_editor::session::EditorSession;
 
 use super::ImportWatcher;
 
-pub fn build_import_watcher(session: &EditorSession, project_dir: &Path) -> Option<ImportWatcher> {
+pub fn build_import_watcher(session: &EditorSession) -> Option<ImportWatcher> {
+    if session.project_path().is_empty() {
+        return None;
+    }
+    let project_dir = Path::new(session.project_path());
     let package_manifest_bytes = match std::fs::read(project_dir.join("acacia.toml")) {
         Ok(bytes) => bytes,
         Err(error) => {

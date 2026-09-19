@@ -111,7 +111,6 @@ enabled = []
         logs,
         ViewportRenderer::new(1, 1),
         &play.session.borrow(),
-        project.path(),
         Rc::new(crate::project_window::ProjectWindowCoordinator::from_current_process().unwrap()),
     );
     let pending = PendingPlayBuilds {

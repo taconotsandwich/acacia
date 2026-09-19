@@ -5,6 +5,7 @@ fn startup_project_path_uses_positional_arg_before_env() {
     let resolved = startup_project_path_from(
         [std::ffi::OsString::from("/from/arg")],
         Some(std::ffi::OsString::from("/from/env")),
+        || PathBuf::from("/fallback"),
     );
 
     assert_eq!(resolved, PathBuf::from("/from/arg"));
@@ -12,7 +13,10 @@ fn startup_project_path_uses_positional_arg_before_env() {
 
 #[test]
 fn startup_project_path_uses_env_when_no_positional_arg() {
-    let resolved = startup_project_path_from([], Some(std::ffi::OsString::from("/from/env")));
+    let resolved =
+        startup_project_path_from([], Some(std::ffi::OsString::from("/from/env")), || {
+            PathBuf::from("/fallback")
+        });
 
     assert_eq!(resolved, PathBuf::from("/from/env"));
 }
@@ -22,6 +26,7 @@ fn startup_project_path_ignores_dash_prefixed_launch_args() {
     let resolved = startup_project_path_from(
         [std::ffi::OsString::from("-psn_0_123")],
         Some(std::ffi::OsString::from("/from/env")),
+        || PathBuf::from("/fallback"),
     );
 
     assert_eq!(resolved, PathBuf::from("/from/env"));

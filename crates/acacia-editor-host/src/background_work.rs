@@ -48,14 +48,13 @@ impl BackgroundWorkCoordinator {
         logs: LogCollectorReceiver,
         thumbnail_renderer: ViewportRenderer,
         session: &EditorSession,
-        project_root: &Path,
         project_windows: Rc<ProjectWindowCoordinator>,
     ) -> Self {
         Self {
             state: RefCell::new(Some(BackgroundWorkState {
                 logs: LogService::new(logs),
                 builds: BuildService::new(),
-                import_watcher: build_import_watcher(session, project_root),
+                import_watcher: build_import_watcher(session),
                 imported_asset_actions: ImportedAssetActionTracker::new(&session.snapshot().assets),
                 last_import_action_scan: Instant::now(),
                 model_thumbnails: ModelThumbnails::new(thumbnail_renderer),

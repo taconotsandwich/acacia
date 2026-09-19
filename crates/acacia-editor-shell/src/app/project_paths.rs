@@ -11,9 +11,13 @@ use acacia_editor::session::EditorSession;
 /// OS integration (`opener`) is handed.
 pub(super) fn selected_asset_paths(
     session: &Rc<RefCell<EditorSession>>,
-    project_root: &Path,
 ) -> Option<(String, PathBuf)> {
-    let snapshot = session.borrow().snapshot();
+    let session = session.borrow();
+    if session.project_path().is_empty() {
+        return None;
+    }
+    let project_root = Path::new(session.project_path());
+    let snapshot = session.snapshot();
     let relative = snapshot
         .assets
         .iter()
@@ -29,8 +33,7 @@ pub(super) fn selected_asset_paths(
 /// Default the New Project dialog's location field to the folder containing the
 /// current project, so a freshly created project lands as a sibling of the open
 /// one. Falls back to the project root itself when it has no parent (e.g. a
-/// drive root), so the field is never empty (the editor always opens against a
-/// real project directory).
+/// drive root). The caller supplies its native default when no project is open.
 pub(super) fn default_new_project_location(project_root: &Path) -> PathBuf {
     project_root
         .parent()
@@ -52,9 +55,4 @@ pub(super) fn save_world_as_filename_seed(document_path: Option<&str>) -> String
                 .filter(|name| !name.is_empty())
         })
         .unwrap_or_else(|| "untitled.acacia".to_string())
-}
-
-pub(super) fn loaded_project_root(session: &Rc<RefCell<EditorSession>>) -> Option<PathBuf> {
-    let path = session.borrow().project_path().to_string();
-    (!path.is_empty()).then(|| PathBuf::from(path))
 }

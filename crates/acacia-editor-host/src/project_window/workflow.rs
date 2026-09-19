@@ -28,7 +28,7 @@ impl ProjectWindowCoordinator {
         &self,
         session: &mut EditorSession,
         path: &Path,
-        current: &Path,
+        current: Option<&Path>,
     ) -> ProjectUpdate {
         if session.validate_recent_project(path) != RecentProjectStatus::Valid {
             if let Err(error) = session.prune_recent_projects() {
@@ -43,7 +43,7 @@ impl ProjectWindowCoordinator {
                 ..Default::default()
             };
         }
-        if project_path_matches_current(path, current) {
+        if current.is_some_and(|current| project_path_matches_current(path, current)) {
             session.push_console_entry(ConsoleEntry::info("Project is already open.", "project"));
             return ProjectUpdate::default();
         }

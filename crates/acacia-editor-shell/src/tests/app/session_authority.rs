@@ -1,39 +1,4 @@
 #[test]
-fn shell_uses_the_session_as_its_only_application_authority() {
-    let application = include_str!("../../app/application.rs");
-    let registry = include_str!("../../app/action_registry.rs");
-    let projects = include_str!("../../app/project_actions/projects.rs");
-    let project_windows = include_str!("../../../../acacia-editor-host/src/project_window.rs");
-    let live = include_str!("../../app/live_control.rs");
-
-    for (name, source) in [
-        ("application.rs", application),
-        ("action_registry.rs", registry),
-        ("project_actions/projects.rs", projects),
-    ] {
-        assert!(
-            !source.contains("LauncherService"),
-            "{name} must use the session-owned launcher capability"
-        );
-    }
-    assert!(!application.contains("pub(super) launcher:"));
-    assert!(application.contains("session.register_existing_project(&startup_project_root)"));
-    assert!(projects.contains(".project_windows()"));
-    assert!(project_windows.contains(".open_project_for_new_window("));
-    assert!(project_windows.contains(".create_project_for_new_window("));
-    assert!(live.contains("dispatch_visible_host_route("));
-    assert!(live.contains(".dispatch_spec("));
-    assert!(live.contains("dispatcher.actions.session().borrow_mut()"));
-    assert!(!application.contains("Rc<RefCell<EditorHost>>"));
-    assert!(application.contains("let (host, session) = build_startup_editor("));
-    assert!(application.contains("LiveDispatcher::new(host, actions.clone())"));
-    assert!(live.contains("host: EditorHost,"));
-    assert!(live.contains("actions: ActionContext,"));
-    assert!(!live.contains("Rc<RefCell<EditorHost>>"));
-    assert!(!live.contains("host.borrow_mut()"));
-}
-
-#[test]
 fn shell_production_never_wraps_the_stateless_host_in_interior_mutability() {
     fn rust_sources(root: &std::path::Path, sources: &mut Vec<std::path::PathBuf>) {
         for entry in std::fs::read_dir(root).expect("read shell source directory") {

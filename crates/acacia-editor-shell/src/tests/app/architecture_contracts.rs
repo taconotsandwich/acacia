@@ -26,65 +26,6 @@ pub(super) fn app_rust_sources(root: &std::path::Path, sources: &mut Vec<std::pa
 }
 
 #[test]
-fn editor_application_is_the_only_lifecycle_root() {
-    let app_root = include_str!("../../app.rs");
-    let application = include_str!("../../app/application.rs");
-    let app_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app");
-
-    assert!(app_root.contains("mod application;"));
-    assert!(app_root.contains("use self::application::EditorApplication;"));
-    assert!(app_root.contains("match EditorApplication::new() {"));
-    assert!(app_root.contains("application.run()"));
-    assert!(!app_root.contains("mod bootstrap;") && !app_root.contains("bootstrap::"));
-    assert!(!app_root.contains("mod startup_context;"));
-    assert!(!app_dir.join("bootstrap.rs").exists());
-    assert!(!app_dir.join("startup_context.rs").exists());
-
-    assert_eq!(
-        application
-            .matches("pub(super) struct EditorApplication {")
-            .count(),
-        1
-    );
-    assert_eq!(application.matches("enum ApplicationState {").count(), 1);
-    assert!(!application.contains("Rc<EditorApplication>"));
-    assert!(!application.contains("#[derive(Clone)]\npub(super) struct EditorApplication"));
-    assert!(!application.contains("impl Clone for EditorApplication"));
-    let owner = retained_fields(application, "pub(super) struct EditorApplication {");
-    for field in [
-        "window: Option<MainWindow>",
-        "gpu_context: Option<EditorGpuContext>",
-        "state: Option<ApplicationState>",
-        "viewport_timer: Option<slint::Timer>",
-        "live_endpoint: Option<LiveEndpoint>",
-    ] {
-        assert!(owner.contains(field), "lifecycle root must own `{field}`");
-    }
-    assert_eq!(
-        owner.lines().filter(|line| !line.trim().is_empty()).count(),
-        5,
-        "EditorApplication must retain only top-level lifecycle resources"
-    );
-
-    for compatibility_surface in [
-        "StartupContext",
-        "struct Bootstrap",
-        "type EditorApplication",
-        "impl std::ops::Deref",
-        "impl Deref",
-        "impl AsRef<ActionContext>",
-        "pub(super) fn run_editor",
-        "pub(super) fn bootstrap",
-    ] {
-        assert!(
-            !application.contains(compatibility_surface),
-            "application retained compatibility surface `{compatibility_surface}`"
-        );
-    }
-    assert!(!app_root.contains("pub use self::application"));
-}
-
-#[test]
 fn one_action_context_is_the_explicit_shell_action_aggregate() {
     let app_root = include_str!("../../app.rs");
     let context = include_str!("../../app/action_context.rs");

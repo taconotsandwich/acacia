@@ -1396,6 +1396,7 @@ dependencies = [
 name = "acacia-launcher"
 version = "0.1.0"
 dependencies = [
+ "acacia-editor-protocol",
  "acacia-editor-theme",
  "acacia-engine-packages",
  "acacia-paths",

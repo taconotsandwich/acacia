@@ -58,6 +58,8 @@ pub mod session_thread;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod snapshot_queries;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod startup;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod thumbnails;
 #[cfg(all(
     feature = "editor-package-acacia-editor",

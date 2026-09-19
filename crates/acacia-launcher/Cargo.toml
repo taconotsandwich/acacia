@@ -9,6 +9,7 @@ name = "acacia-launcher"
 path = "src/main.rs"
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }

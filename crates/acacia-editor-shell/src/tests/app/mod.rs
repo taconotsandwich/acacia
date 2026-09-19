@@ -190,7 +190,6 @@ mod owner_contract;
 mod panel_drag;
 mod play_and_tooltips;
 mod play_child_lifecycle;
-mod play_sessions;
 mod production_modules;
 mod project_paths;
 mod scrubber_source;

@@ -54,9 +54,11 @@ pub(super) fn run_document_transition(
                     .decide(&mut context.session().borrow_mut(), decision)
             }
             DocumentRequest::ChooseWorld => {
-                let picked = rfd::FileDialog::new()
-                    .set_directory(context.project_root().as_path())
-                    .pick_file();
+                let mut dialog = rfd::FileDialog::new();
+                if let Some(root) = context.project_root() {
+                    dialog = dialog.set_directory(root);
+                }
+                let picked = dialog.pick_file();
                 context
                     .documents()
                     .borrow_mut()

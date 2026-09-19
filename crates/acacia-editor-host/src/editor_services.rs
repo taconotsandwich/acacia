@@ -23,7 +23,6 @@ use crate::viewport_input::ViewportInput;
 /// own the shared editor session and the workers that operate on it.
 pub struct EditorServiceInputs {
     pub session: Rc<RefCell<EditorSession>>,
-    pub project_root: Rc<PathBuf>,
     pub managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
     pub dock: DockState,
     pub renderers: VisibleRenderers,
@@ -33,7 +32,6 @@ pub struct EditorServiceInputs {
 
 pub struct EditorServices {
     session: Rc<RefCell<EditorSession>>,
-    project_root: Rc<PathBuf>,
     managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
     project_windows: Rc<ProjectWindowCoordinator>,
     dock: Rc<RefCell<DockState>>,
@@ -61,14 +59,12 @@ impl EditorServices {
             inputs.logs,
             inputs.thumbnail_renderer,
             &inputs.session.borrow(),
-            &inputs.project_root,
             Rc::clone(&project_windows),
         );
         let dock = Rc::new(RefCell::new(inputs.dock));
         let play_presentation = PlayPresentation::new(&inputs.session, &render, &dock);
         Ok(Self {
             session: inputs.session,
-            project_root: inputs.project_root,
             managed_editor: inputs.managed_editor,
             project_windows,
             dock,
@@ -86,8 +82,9 @@ impl EditorServices {
     pub fn session(&self) -> &Rc<RefCell<EditorSession>> {
         &self.session
     }
-    pub fn project_root(&self) -> &Rc<PathBuf> {
-        &self.project_root
+    pub fn project_root(&self) -> Option<PathBuf> {
+        let session = self.session.borrow();
+        (!session.project_path().is_empty()).then(|| PathBuf::from(session.project_path()))
     }
     pub fn managed_editor(&self) -> &Rc<RefCell<ManagedEditorDeclarations>> {
         &self.managed_editor
