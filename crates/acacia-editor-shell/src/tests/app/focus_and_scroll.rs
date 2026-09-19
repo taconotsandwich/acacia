@@ -134,7 +134,7 @@ fn log_auto_scroll_only_snaps_while_pinned_to_bottom() {
     let log_src = include_str!("../../../ui/panels/log.slint");
 
     assert!(
-        log_src.contains("property <bool> pinned-to-bottom: true;"),
+        log_src.contains("property <FollowScrollState> follow-state: { pinned: true };"),
         "log.slint must track whether the view is pinned to the bottom, defaulting to true"
     );
     assert_eq!(
@@ -143,14 +143,29 @@ fn log_auto_scroll_only_snaps_while_pinned_to_bottom() {
         "log-list may only have a single `changed viewport-y` block"
     );
     assert!(
-        log_src.contains(
-            "root.pinned-to-bottom = log-list.viewport-y\n                    <= (log-list.visible-height - log-list.viewport-height) + 4px;"
-        ),
-        "the changed viewport-y block must derive pinned-to-bottom from an at-or-below-the-\
-         bottom-bound comparison (viewport-y is 0 at top and most negative at bottom)"
+        log_src.contains("root.follow(FollowScrollEvent.scrolled);"),
+        "viewport scrolling must update the shared follow reducer"
     );
     assert!(
-        log_src.contains("if (root.pinned-to-bottom) {\n            log-list.viewport-y = min(0px, log-list.visible-height - log-list.viewport-height);\n        }"),
-        "the row-count auto-scroll snap must be gated on pinned-to-bottom"
+        log_src.contains("root.follow(FollowScrollEvent.rows);")
+            && log_src
+                .contains("if (result.scroll) { log-list.viewport-y = result.offset * 1px; }"),
+        "row-count changes must scroll only when the shared reducer requests it"
+    );
+    let mut state = acacia_ui_controls::follow_scroll::FollowScroll::default();
+    use acacia_ui_controls::follow_scroll::Event;
+    assert_eq!(
+        state.transition(Event::Rows, 20, 0.0, 100.0, 400.0),
+        Some(-300.0)
+    );
+    state.transition(Event::Scrolled, 20, -100.0, 100.0, 400.0);
+    assert_eq!(
+        state.transition(Event::Rows, 21, -100.0, 100.0, 420.0),
+        None
+    );
+    state.transition(Event::Scrolled, 21, -320.0, 100.0, 420.0);
+    assert_eq!(
+        state.transition(Event::Rows, 22, -320.0, 100.0, 440.0),
+        Some(-340.0)
     );
 }

@@ -472,7 +472,7 @@ fn floating_window_has_root_focus_recovery() {
         "FloatingPanelWindow must wrap its content in a root FocusScope"
     );
     assert!(
-        region_src.contains("EditorBridge.set-text-focus(false)"),
+        region_src.contains("EditorBridge.root-focused()"),
         "FloatingPanelWindow's root scope must clear text-input-focused when it \
              regains focus (e.g. after a popup search field closes)"
     );

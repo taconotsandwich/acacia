@@ -279,9 +279,13 @@ fn panel_tab_drag_is_touch_area_with_no_mime() {
         "the per-tab control must be a plain Rectangle (drag handled by an inner TouchArea)"
     );
     assert!(
-        region_src.contains("EditorActions.panel-drag-started(tab.panel-id)")
-            && region_src.contains("EditorActions.panel-drag-moved(")
-            && region_src.contains("EditorActions.panel-drag-dropped("),
+        region_src.contains("panel-id: tab.panel-id;")
+            && include_str!("../../../ui/dock/panel_pointer.slint")
+                .contains("EditorActions.panel-drag-started(root.panel-id)")
+            && include_str!("../../../ui/dock/panel_pointer.slint")
+                .contains("EditorActions.panel-drag-moved(")
+            && include_str!("../../../ui/dock/panel_pointer.slint")
+                .contains("EditorActions.panel-drag-dropped("),
         "the tab TouchArea must fire panel-drag-started/moved/dropped"
     );
     // The tab still selects below the drag threshold.
@@ -297,14 +301,14 @@ fn panel_tab_drag_is_touch_area_with_no_mime() {
         .find("label := Text")
         .expect("the tab label must exist");
     let touch_pos = tab_loop_block
-        .find("tab-touch := TouchArea {")
+        .find("tab-touch := PanelPointer {")
         .expect("the tab hit target must exist");
     assert!(
         touch_pos > label_pos,
         "the tab TouchArea must be declared after the label so it stays topmost"
     );
     let tab_touch_start = region_src
-        .find("tab-touch := TouchArea {")
+        .find("tab-touch := PanelPointer {")
         .expect("the per-tab TouchArea must exist");
     let tab_touch_block = &region_src[tab_touch_start..];
     let tab_touch_end = tab_touch_block

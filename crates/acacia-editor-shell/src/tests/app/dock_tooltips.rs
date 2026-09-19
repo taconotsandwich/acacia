@@ -10,14 +10,14 @@
 fn dock_area_origin_is_reported_at_drag_arm() {
     let region_src = super::dock_region_ui_source();
     let arm = region_src
-        .find("EditorActions.panel-drag-started(")
+        .find("prepare-drag =>")
         .expect("the tab drag-arm site must exist in region.slint");
-    let report = region_src[..arm]
-        .rfind("EditorActions.dock-area-origin(")
+    let report = region_src[arm..]
+        .find("EditorActions.dock-area-origin(")
         .expect("the drag-arm site must report a fresh dock-area origin first");
     assert!(
-        region_src[report..arm].contains("root.absolute-position.x - root.leaf.x")
-            && region_src[report..arm].contains("root.absolute-position.y - root.leaf.y"),
+        region_src[arm + report..].contains("root.absolute-position.x - root.leaf.x")
+            && region_src[arm + report..].contains("root.absolute-position.y - root.leaf.y"),
         "the origin must be the leaf's fresh window position minus its solved area rect"
     );
 

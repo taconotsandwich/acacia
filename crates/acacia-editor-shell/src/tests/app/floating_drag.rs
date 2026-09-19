@@ -37,7 +37,7 @@ fn floating_panel_tab_strip_streams_drag_back() {
     let region_src = super::dock_region_ui_source();
 
     let start = region_src
-        .find("tab-drag-touch := TouchArea {")
+        .find("tab-drag-touch := PanelPointer {")
         .expect("FloatingPanelWindow must host a drag-back TouchArea on its own tab label");
     let window_start = region_src
         .find("export component FloatingPanelWindow")
@@ -54,16 +54,23 @@ fn floating_panel_tab_strip_streams_drag_back() {
     let block = &region_src[start..end];
 
     assert!(
-        block.contains("EditorActions.panel-drag-started(root.panel-id)"),
+        block.contains("panel-id: root.panel-id")
+            && include_str!("../../../ui/dock/panel_pointer.slint")
+                .contains("EditorActions.panel-drag-started(root.panel-id)"),
         "the drag-back gesture must arm using this floating window's own panel-id"
     );
     assert!(
-        block.contains("EditorActions.panel-drag-moved(")
-            && block.contains("EditorActions.panel-drag-dropped("),
+        include_str!("../../../ui/dock/panel_pointer.slint")
+            .contains("EditorActions.panel-drag-moved(")
+            && include_str!("../../../ui/dock/panel_pointer.slint")
+                .contains("EditorActions.panel-drag-dropped("),
         "the drag-back gesture must stream moved/dropped like the docked tab strip"
     );
     assert!(
-        block.contains("EditorBridge.panel-drag-panel-id == root.panel-id"),
+        include_str!("../../../ui/dock/panel_pointer.slint")
+            .contains("ControlLogic.pointer-gesture(EditorBridge.panel-pointer-state, event,")
+            && include_str!("../../../ui/dock/panel_pointer.slint")
+                .contains("root.panel-id, root.mouse-x / 1px"),
         "moved/dropped must only fire while THIS panel is the one being dragged"
     );
 }
@@ -197,10 +204,10 @@ fn cancelled_panel_drags_funnel_through_clear_panel_drag() {
          invoke panel-drag-cancelled() so the Rust reset clears every surface"
     );
     assert_eq!(
-        region_src
+        include_str!("../../../ui/dock/panel_pointer.slint")
             .matches("EditorActions.panel-drag-cancelled();")
             .count(),
-        2,
+        1,
         "both drag sources (DockLeaf's tab and the floating drag-back tab) must \
          funnel their cancel branch through panel-drag-cancelled()"
     );

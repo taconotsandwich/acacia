@@ -92,6 +92,7 @@ export component DockLeaf inherits Rectangle {
                 }
 
                 tab-touch := PanelPointer {
+                    x: 0; y: 0;
                     width: 100%; height: 100%; panel-id: tab.panel-id;
                     selected => {
                         if (tab.panel-id == "world-hierarchy") { EditorBridge.set-viewport-context("world"); }

@@ -260,6 +260,7 @@ export component AssetStructurePanel inherits Rectangle {
                                     && AssetStructureContract.asset-structure-authorable) {
                                     Tooltips.tooltip-text = "";
                                     AssetStructureContract.select-asset-structure-row(row.id);
+                                    Tooltips.tooltip-text = "";
                                     ui-template-ctx.show({
                                         x: self.absolute-position.x - ui-template-ctx.absolute-position.x + self.mouse-x,
                                         y: self.absolute-position.y - ui-template-ctx.absolute-position.y + self.mouse-y,

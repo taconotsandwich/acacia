@@ -13,16 +13,22 @@ use super::assets_and_builds::item_has_presence_condition;
 fn graph_context_menus_wire_disconnect_actions_and_guard_the_pan_drag() {
     let panel = include_str!("../../../ui/panels/graph.slint");
 
-    for callback in [
-        "graph-disconnect-edge",
-        "graph-node-disconnect-all",
-        "graph-port-disconnect",
-    ] {
-        assert!(
-            panel.contains(callback),
-            "graph.slint must invoke `{callback}` from a context menu"
-        );
-    }
+    assert_eq!(
+        panel
+            .matches("GraphContract.graph-context-command(\"disconnect\")")
+            .count(),
+        2,
+        "node and port menus must dispatch the captured target's disconnect command"
+    );
+    let wire = panel
+        .split("wire-ctx := ContextMenuArea")
+        .nth(1)
+        .unwrap()
+        .split("port-ctx := ContextMenuArea")
+        .next()
+        .unwrap();
+    assert!(wire.contains("GraphContract.graph-context-command(\"delete\")"));
+    assert!(panel.contains("GraphContract.graph-pointer-end(self.mouse-x / 1px, self.mouse-y / 1px, event.kind == PointerEventKind.cancel).context-menu"));
     for menu in ["canvas-ctx", "node-ctx", "wire-ctx", "port-ctx"] {
         assert!(
             panel.contains(&format!("{menu} := ContextMenuArea")),
@@ -31,11 +37,10 @@ fn graph_context_menus_wire_disconnect_actions_and_guard_the_pan_drag() {
     }
 
     // Both callbacks are wired to their disconnect session methods.
-    let actions = include_str!("../../app/graph_actions.rs");
-    assert!(actions.contains("on_graph_node_disconnect_all"));
-    assert!(actions.contains("session.disconnect_graph_node_edges"));
-    assert!(actions.contains("on_graph_port_disconnect"));
-    assert!(actions.contains("session.disconnect_graph_port_edges"));
+    let actions = include_str!("../../app/graph_actions/menus.rs");
+    assert!(actions.contains("on_graph_context_command"));
+    assert!(actions.contains("ContextAction::Disconnect"));
+    assert!(actions.contains("context_command(session, &owner, action)"));
 }
 
 /// The Graph context menus provide clipboard actions. The canvas menu
@@ -90,20 +95,22 @@ fn graph_context_menus_add_clipboard_actions_and_publish_edit_context() {
         .expect("graph.slint must declare the wire-ctx menu");
     let node_menu = &panel[node_pos..wire_pos];
     assert!(
-        node_menu.contains("title: \"Copy\";") && node_menu.contains("EditorBridge.graph-copy()"),
+        node_menu.contains("title: \"Copy\";")
+            && node_menu.contains("GraphContract.graph-context-command(\"copy\")"),
         "the node menu must offer Copy on the current selection"
     );
     assert!(
         node_menu.contains("title: \"Duplicate\";")
-            && node_menu.contains("EditorBridge.graph-duplicate()"),
+            && node_menu.contains("GraphContract.graph-context-command(\"duplicate\")"),
         "the node menu must offer Duplicate on the current selection"
     );
 
     // The canvas FocusScope publishes the active-edit-context signal so the
     // shared Edit-menu items can route to the graph callbacks.
     assert!(
-        panel.contains("changed has-focus =>")
-            && panel.contains("EditorBridge.graph-edit-context-active = self.has-focus;"),
+        panel.contains("FocusSession {")
+            && panel.contains("context: InputContext.graph;")
+            && panel.contains("focused: focus-scope.has-focus;"),
         "the canvas FocusScope must publish graph-edit-context-active from its focus"
     );
 }
@@ -157,7 +164,7 @@ fn graph_clipboard_edit_menu_items_are_wired_in_every_menu_bar() {
             .find("title: \"Paste\";")
             .unwrap_or_else(|| panic!("{label}: Graph Paste MenuItem not found"));
         assert!(
-            source[paste_pos..].contains("enabled: EditorBridge.graph-clipboard-has-fragment"),
+            source[paste_pos..].contains("enabled: EditorBridge.commands.paste"),
             "{label}: Graph Paste must enable on stored clipboard state"
         );
 
@@ -203,7 +210,7 @@ fn graph_minimap_content_bounds_pushed_on_sync_and_mirrored() {
 /// with a genuine vendored Heroicon (20/solid `map`).
 #[test]
 fn graph_minimap_toggle_uses_map_heroicon() {
-    let panel = include_str!("../../../ui/panels/graph.slint");
+    let panel = include_str!("../../../ui/panels/graph/toolbar.slint");
     assert!(
         panel.contains("icon: Icons.map;"),
         "the minimap toggle must use the map icon"

@@ -1,7 +1,7 @@
 #[test]
 fn graph_layout_constants_mirror_the_rust_projection_consts() {
     let rust_src = include_str!("../../../../acacia-editor-host/src/graph_projection.rs");
-    let slint_src = include_str!("../../../ui/panels/graph.slint");
+    let slint_src = include_str!("../../../ui/panels/graph/node.slint");
 
     // `const NAME: f32 = <n>;` -> <n>.
     fn rust_const_px(src: &str, name: &str) -> f32 {

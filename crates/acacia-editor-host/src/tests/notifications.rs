@@ -5,7 +5,10 @@ fn notifications_assign_monotonic_ids_and_record_kind_and_text() {
     let mut queue = NotificationQueue::default();
     let first = queue.push(NotificationKind::Info, "World saved".into());
     let second = queue.push(NotificationKind::Error, "Save failed: disk full".into());
-    let third = queue.push(NotificationKind::Warn, "No usable script-field descriptors".into());
+    let third = queue.push(
+        NotificationKind::Warn,
+        "No usable script-field descriptors".into(),
+    );
     assert_eq!([first, second, third], [0, 1, 2]);
     let entries = queue.entries();
     assert_eq!(entries.len(), 3);
