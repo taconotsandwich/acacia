@@ -1,3 +1,5 @@
+import { ChoiceSession } from "../../controls/choice_session.slint";
+import { ChoiceEvent } from "../../logic.slint";
 import { EditorActions } from "../../editor_actions.slint";
 import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
@@ -75,7 +77,10 @@ export component ComponentOptionItem inherits Rectangle {
     }
 }
 export component ComponentPickerButton inherits Rectangle {
-    property <string> target-stamp;
+    choice-session := ChoiceSession {
+        target: InspectorContract.inspector-target-stamp;
+        enabled: EditorBridge.has-selection;
+    }
     height: Theme.icon-button-size;
 
     // Mirrors the hierarchy row context menu's request-open-component-picker
@@ -89,7 +94,7 @@ export component ComponentPickerButton inherits Rectangle {
             EditorActions.focus-window-root();
             InspectorContract.component-filter = "";
             InspectorContract.component-filter-changed("");
-            root.target-stamp = InspectorContract.inspector-target-stamp;
+            choice-session.dispatch(ChoiceEvent.open);
             component-picker.show();
         }
         EditorBridge.request-open-component-picker = false;
@@ -114,12 +119,14 @@ export component ComponentPickerButton inherits Rectangle {
                 EditorActions.focus-window-root();
                 InspectorContract.component-filter = "";
                 InspectorContract.component-filter-changed("");
-                root.target-stamp = InspectorContract.inspector-target-stamp;
+                choice-session.dispatch(ChoiceEvent.open);
                 component-picker.show();
             }
         }
     }
 
+    property <bool> picker-open: component-picker.is-open;
+    changed picker-open => { if (!root.picker-open) { choice-session.dispatch(ChoiceEvent.cancel); } }
     component-picker := PopupWindow {
         close-policy: close-on-click-outside;
         x: Math.min(0px, root.width - self.width);
@@ -219,7 +226,9 @@ export component ComponentPickerButton inherits Rectangle {
                         width: parent.width;
                         option: option;
                         clicked => {
-                            InspectorContract.attach-component(root.target-stamp, option.kind, option.value);
+                            if (choice-session.dispatch(ChoiceEvent.choose)) {
+                                InspectorContract.attach-component(choice-session.captured-target, option.kind, option.value);
+                            }
                             component-picker.close();
                         }
                     }

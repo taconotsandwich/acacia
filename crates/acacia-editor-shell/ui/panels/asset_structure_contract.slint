@@ -37,7 +37,9 @@ export global AssetStructureContract {
     in-out property <string> asset-structure-selected-html-id;
     // The element-outline row currently in inline-rename mode (editing its HTML
     // `id`), or "" when none. Sibling of `renaming-node-id` for the world tree.
-    in-out property <string> renaming-ui-element-id;
+    in property <string> renaming-ui-element-id;
+    in property <string> renaming-ui-asset-id;
+    in property <string> renaming-ui-text;
     // Element-outline drag reorder/reparent state, mirroring the world
     // hierarchy's drag model (`world-hierarchy-drag-*`) but targeting UIDocument
     // elements. The zone is 0/1/2 for before/inside/after.
@@ -66,9 +68,8 @@ export global AssetStructureContract {
     // Duplicate a UI element as its following sibling; the shell selects the new
     // copy: (asset-id, element data-acacia-id).
     callback duplicate-ui-element(string, string);
-    // Commit an inline rename of a UI element's HTML `id` attribute. The value
-    // is the new id (empty removes it); the shell resolves the target from the
-    // current asset-structure selection at commit time (guarded by the field's
-    // commit-stamp against a selection swap), mirroring `rename-node`.
-    callback rename-ui-element(string);
+    callback begin-ui-element-rename();
+    callback cancel-ui-element-rename(string);
+    // Captured asset, element, and new HTML id (empty removes the attribute).
+    callback rename-ui-element(string, string, string);
 }

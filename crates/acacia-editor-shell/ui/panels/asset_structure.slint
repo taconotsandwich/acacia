@@ -108,7 +108,7 @@ export component AssetStructurePanel inherits Rectangle {
                 enabled: AssetStructureContract.asset-structure-authorable
                     && AssetStructureContract.asset-structure-selected-id != "";
                 activated => {
-                    AssetStructureContract.renaming-ui-element-id = AssetStructureContract.asset-structure-selected-id;
+                    AssetStructureContract.begin-ui-element-rename();
                 }
             }
             MenuItem {
@@ -335,31 +335,27 @@ export component AssetStructurePanel inherits Rectangle {
                                     // Seeded with the element's current HTML `id`
                                     // (empty when it has none); editing sets the id,
                                     // committing empty removes it.
-                                    text: AssetStructureContract.asset-structure-selected-html-id;
+                                    text: AssetStructureContract.renaming-ui-text;
                                     placeholder: "id";
-                                    // rename-ui-element resolves the target from the
-                                    // asset-structure selection at commit time, so a
-                                    // blur commit must be dropped when the selection
-                                    // swapped away mid-rename.
-                                    commit-stamp: AssetStructureContract.asset-structure-selected-asset-id
-                                        + "\n" + AssetStructureContract.asset-structure-selected-id;
+                                    commit-stamp: AssetStructureContract.renaming-ui-asset-id
+                                        + "\n" + row.id;
                                     init => {
                                         self.focus();
                                     }
                                     // Enter commits the new id through the undoable
                                     // session path, then leaves rename mode.
                                     accepted(value) => {
-                                        AssetStructureContract.rename-ui-element(value);
-                                        AssetStructureContract.renaming-ui-element-id = "";
+                                        AssetStructureContract.rename-ui-element(AssetStructureContract.renaming-ui-asset-id, row.id, value);
+                                        AssetStructureContract.cancel-ui-element-rename(row.id);
                                     }
                                     // Escape abandons the edit (FlatField restores).
                                     cancelled => {
-                                        AssetStructureContract.renaming-ui-element-id = "";
+                                        AssetStructureContract.cancel-ui-element-rename(row.id);
                                     }
                                     // Click-away: FlatField commits or restores per
                                     // its blur semantics; either way leave mode.
                                     edit-finished => {
-                                        AssetStructureContract.renaming-ui-element-id = "";
+                                        AssetStructureContract.cancel-ui-element-rename(row.id);
                                     }
                                 }
                                 if row.issue-count > 0: Icon {

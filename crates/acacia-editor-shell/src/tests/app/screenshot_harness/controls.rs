@@ -69,3 +69,24 @@ fn generated_value_control_rolls_back_a_cancelled_preview() {
     assert_eq!(cancelled.preview, 0.5);
     assert!(!cancelled.commit);
 }
+
+#[test]
+fn generated_choice_control_drops_a_stale_target() {
+    let ui = controls_window();
+    let logic = ui.global::<crate::ControlLogic>();
+    let opened = logic.invoke_choice(
+        Default::default(),
+        crate::ChoiceEvent::Open,
+        "first".into(),
+        true,
+    );
+    assert!(opened.accepted);
+    let stale = logic.invoke_choice(
+        opened.state,
+        crate::ChoiceEvent::Choose,
+        "second".into(),
+        true,
+    );
+    assert!(!stale.accepted);
+    assert!(!stale.state.active);
+}

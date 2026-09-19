@@ -91,4 +91,31 @@ fn ui_creation_selection_and_drag_identity_are_session_owned() {
     );
     session.undo();
     assert_eq!(std::fs::read(root.join(&path)).unwrap(), after_duplicate);
+
+    session
+        .presentation_mut()
+        .select_ui_element(&asset, &inserted);
+    session.begin_ui_element_rename();
+    session
+        .presentation_mut()
+        .select_ui_element(&asset, &duplicate);
+    assert!(session
+        .finish_ui_element_rename(&asset, &inserted, "captured-target")
+        .is_success());
+    session
+        .presentation_mut()
+        .select_ui_element(&asset, &inserted);
+    assert_eq!(
+        AssetStructurePanel::from_snapshot(&session.snapshot()).selected_html_id,
+        "captured-target"
+    );
+    session
+        .presentation_mut()
+        .select_ui_element(&asset, &duplicate);
+    assert_ne!(
+        AssetStructurePanel::from_snapshot(&session.snapshot()).selected_html_id,
+        "captured-target"
+    );
+    session.undo();
+    assert_eq!(std::fs::read(root.join(&path)).unwrap(), after_duplicate);
 }

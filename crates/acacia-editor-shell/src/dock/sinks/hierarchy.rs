@@ -7,6 +7,10 @@ use crate::HierarchyRow;
 pub(super) fn set_world_hierarchy(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let panel = surfaces.world_hierarchy();
     let view = &snapshot.presentation.hierarchy;
+    let rename = acacia_editor::presentation::rename::RenameSession::world(snapshot);
+    surfaces
+        .bridge()
+        .set_renaming_node_id(rename.map_or("", |edit| edit.target.as_str()).into());
     panel.set_world_hierarchy_filter(view.filter.as_str().into());
     panel.set_world_hierarchy_collapsed(vec_model(
         view.collapsed.iter().map(|id| id.as_str().into()).collect(),

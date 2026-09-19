@@ -11,6 +11,42 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
     let panel = surface.global::<crate::WorldHierarchyContract>();
     let inspector = surface.global::<crate::InspectorContract>();
 
+    panel.on_begin_node_rename({
+        let context = context.clone();
+        let weak = window.as_weak();
+        move |id| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            context.session().borrow_mut().begin_node_rename(&id);
+            let snapshot = context.session().borrow().snapshot();
+            super::super::surface_sync::sync_hierarchies_surfaces(
+                &window,
+                context.ui().floating_windows(),
+                &snapshot,
+            );
+        }
+    });
+    panel.on_cancel_node_rename({
+        let context = context.clone();
+        let weak = window.as_weak();
+        move |id| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            context
+                .session()
+                .borrow_mut()
+                .cancel_rename(acacia_editor::presentation::rename::RenameKind::Node, &id);
+            let snapshot = context.session().borrow().snapshot();
+            super::super::surface_sync::sync_hierarchies_surfaces(
+                &window,
+                context.ui().floating_windows(),
+                &snapshot,
+            );
+        }
+    });
+
     panel.on_rename_node({
         let context = context.clone();
         let weak = window.as_weak();
@@ -19,7 +55,7 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
                 return;
             };
             run_command(&context, &window, |session| {
-                session.rename_node(id.as_str(), name.as_str())
+                session.finish_node_rename(id.as_str(), name.as_str())
             });
         }
     });

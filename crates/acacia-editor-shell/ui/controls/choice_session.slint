@@ -1,0 +1,16 @@
+import { ControlLogic, ChoiceEvent, ChoiceState } from "../logic.slint";
+
+export component ChoiceSession inherits Rectangle {
+    width: 0px;
+    height: 0px;
+    in property <string> target;
+    in property <bool> enabled: true;
+    property <ChoiceState> state;
+    out property <string> captured-target: root.state.target;
+
+    public function dispatch(event: ChoiceEvent) -> bool {
+        let result = ControlLogic.choice(root.state, event, root.target, root.enabled);
+        root.state = result.state;
+        return result.accepted;
+    }
+}

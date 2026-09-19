@@ -119,26 +119,42 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    panel.on_rename_ui_element({
+    panel.on_begin_ui_element_rename({
         let context = context.clone();
         let weak = window.as_weak();
-        move |value| {
+        move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
+            context.session().borrow_mut().begin_ui_element_rename();
             let snapshot = context.session().borrow().snapshot();
-            let structure =
-                acacia_editor::presentation::asset_structure::AssetStructurePanel::from_snapshot(
-                    &snapshot,
-                );
-            let asset = structure.asset_id;
-            let element = structure.selected_id;
-            if asset.is_empty() || element.is_empty() {
+            sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
+        }
+    });
+    panel.on_cancel_ui_element_rename({
+        let context = context.clone();
+        let weak = window.as_weak();
+        move |id| {
+            let Some(window) = weak.upgrade() else {
                 return;
-            }
-            let value = value.to_string();
-            run_command(&context, &window, move |session| {
-                session.rename_ui_element_id(&asset, &element, &value)
+            };
+            context.session().borrow_mut().cancel_rename(
+                acacia_editor::presentation::rename::RenameKind::UiElement,
+                &id,
+            );
+            let snapshot = context.session().borrow().snapshot();
+            sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
+        }
+    });
+    panel.on_rename_ui_element({
+        let context = context.clone();
+        let weak = window.as_weak();
+        move |asset, element, value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&context, &window, |session| {
+                session.finish_ui_element_rename(&asset, &element, &value)
             });
         }
     });

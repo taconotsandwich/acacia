@@ -71,7 +71,7 @@ export component WorldHierarchyPanel inherits Rectangle {
                 enabled: EditorBridge.inspector-can-rename
                     && EditorBridge.inspector-selection-count == 1;
                 activated => {
-                    EditorBridge.renaming-node-id = EditorBridge.selected-node-id;
+                    WorldHierarchyContract.begin-node-rename(EditorBridge.selected-node-id);
                 }
             }
             MenuItem {
@@ -368,16 +368,16 @@ export component WorldHierarchyPanel inherits Rectangle {
                                 // inspector name field uses, then leaves rename mode.
                                 accepted(value) => {
                                     WorldHierarchyContract.rename-node(row.id, value);
-                                    EditorBridge.renaming-node-id = "";
+                                    WorldHierarchyContract.cancel-node-rename(row.id);
                                 }
                                 // Escape abandons the edit (FlatField restores the text).
                                 cancelled => {
-                                    EditorBridge.renaming-node-id = "";
+                                    WorldHierarchyContract.cancel-node-rename(row.id);
                                 }
                                 // Click-away: FlatField commits the pending edit (or
                                 // restores) per its blur semantics; either way leave mode.
                                 edit-finished => {
-                                    EditorBridge.renaming-node-id = "";
+                                    WorldHierarchyContract.cancel-node-rename(row.id);
                                 }
                             }
                             // Marked-for-reparent badge (finding N14): the only other

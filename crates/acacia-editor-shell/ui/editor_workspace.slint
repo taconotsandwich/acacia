@@ -1,3 +1,4 @@
+import { WorldHierarchyContract } from "panels/world_hierarchy_contract.slint";
 import { Theme } from "theme.slint";
 import { Icons, Icon } from "icons.slint";
 import { EditorBridge } from "bridge.slint";
@@ -46,7 +47,7 @@ export component EditorWorkspace inherits FocusScope {
                 if (!EditorBridge.text-input-focused && !EditorBridge.is-playing
                     && EditorBridge.inspector-can-rename
                     && EditorBridge.inspector-selection-count == 1) {
-                    EditorBridge.renaming-node-id = EditorBridge.selected-node-id;
+                    WorldHierarchyContract.begin-node-rename(EditorBridge.selected-node-id);
                     return accept;
                 }
                 return reject;

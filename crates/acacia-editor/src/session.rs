@@ -46,6 +46,7 @@ mod play;
 mod project_context;
 #[path = "session/query_facts.rs"]
 mod query_facts;
+mod rename;
 #[path = "session/scripts.rs"]
 mod scripts;
 #[path = "session/selection.rs"]

@@ -2,6 +2,7 @@ use slint::SharedString;
 
 use super::action_surface::ActionSurface;
 
+mod choice;
 mod field;
 mod value;
 
@@ -17,6 +18,7 @@ pub(crate) fn wire_controls_logic(surface: ActionSurface<'_>) {
     let logic = surface.global::<crate::ControlLogic>();
     logic.on_field_edit(field::transition);
     logic.on_value_edit(value::transition);
+    logic.on_choice(choice::transition);
 
     // 1:1 pass-throughs: the callback parameter order matches the function's, so
     // the function reference is the whole handler.

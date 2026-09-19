@@ -1,3 +1,4 @@
+import { WorldHierarchyContract } from "../panels/world_hierarchy_contract.slint";
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { EditorActions } from "../editor_actions.slint";
@@ -234,7 +235,7 @@ export component FloatingPanelWindow inherits Window {
                 enabled: EditorBridge.inspector-can-rename && EditorBridge.inspector-selection-count == 1
                     && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
                 activated => {
-                    EditorBridge.renaming-node-id = EditorBridge.selected-node-id;
+                    WorldHierarchyContract.begin-node-rename(EditorBridge.selected-node-id);
                 }
             }
             MenuSeparator { }

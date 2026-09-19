@@ -74,7 +74,6 @@ fn asset_structure_ui_templates_live_on_native_context_menu() {
     // Element operations act on the right-clicked (now selected) element and
     // dispatch through the session via their own bridge callbacks.
     for (title, call) in [
-        ("Rename", "AssetStructureContract.renaming-ui-element-id ="),
         ("Duplicate", "AssetStructureContract.duplicate-ui-element("),
         ("Delete", "AssetStructureContract.delete-ui-element("),
     ] {
@@ -249,7 +248,6 @@ fn hierarchy_row_actions_use_native_context_menu() {
     // selection when legal.
     for call in [
         "EditorActions.create-node-preset(entry.id);",
-        "EditorBridge.renaming-node-id = EditorBridge.selected-node-id;",
         "EditorActions.duplicate-node();",
         "WorldHierarchyContract.save-node-asset();",
         "WorldHierarchyContract.mark-reparent-source();",

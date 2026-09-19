@@ -10,6 +10,7 @@ pub mod hierarchy;
 pub mod inspector;
 pub mod options;
 pub mod preview;
+pub mod rename;
 pub mod selection;
 pub mod timeline;
 pub mod tree_drag;
@@ -22,6 +23,7 @@ use std::collections::HashSet;
 /// Shared panels retain this state when moved between native windows.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct EditorPresentation {
+    pub rename: Option<rename::RenameSession>,
     pub hierarchy: TreeView,
     pub reparent_marked_node: String,
     pub inspector: InspectorView,

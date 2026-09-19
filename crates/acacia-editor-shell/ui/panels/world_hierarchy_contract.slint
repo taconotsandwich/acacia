@@ -37,6 +37,8 @@ export global WorldHierarchyContract {
 
     // --- Actions ---
     callback rename-node(string, string);
+    callback begin-node-rename(string);
+    callback cancel-node-rename(string);
     // Right-click selection for the row context menu (Unity-parity): if the
     // clicked row is already part of the multi-selection the set is preserved and
     // the clicked row just becomes the active target; otherwise it replaces the

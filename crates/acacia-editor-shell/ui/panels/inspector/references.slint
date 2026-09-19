@@ -1,3 +1,5 @@
+import { ChoiceSession } from "../../controls/choice_session.slint";
+import { ChoiceEvent } from "../../logic.slint";
 import { EditorActions } from "../../editor_actions.slint";
 import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
@@ -128,7 +130,7 @@ export component LayerMaskField inherits Rectangle {
     in property <length> text-size: Theme.font-body;
     // Emits (bit-index, desired-checked) when a checklist row is toggled.
     in property <string> commit-stamp;
-    property <string> active-stamp;
+    choice-session := ChoiceSession { target: root.commit-stamp; enabled: root.enabled; }
     callback toggled(int, bool, string);
 
     property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : "Edit layers";
@@ -168,7 +170,7 @@ export component LayerMaskField inherits Rectangle {
                 // checklist has no text input, but closing by click-outside must
                 // still leave the window's focus chain clean.
                 EditorActions.focus-window-root();
-                root.active-stamp = root.commit-stamp;
+                choice-session.dispatch(ChoiceEvent.open);
                 menu.show();
             }
         }
@@ -181,6 +183,8 @@ export component LayerMaskField inherits Rectangle {
         shown: touch.has-hover;
     }
 
+    property <bool> picker-open: menu.is-open;
+    changed picker-open => { if (!root.picker-open) { choice-session.dispatch(ChoiceEvent.cancel); } }
     menu := PopupWindow {
         close-policy: close-on-click-outside;
         x: 0;
@@ -218,9 +222,8 @@ export component LayerMaskField inherits Rectangle {
                     // each toggle commits and the row refreshes.
                     checked: InspectorContract.layer-mask-bit-set(root.raw-mask, index);
                     toggled(value) => {
-                        if (root.active-stamp == root.commit-stamp) {
-                            root.toggled(index, value, root.active-stamp);
-                            root.active-stamp = root.commit-stamp;
+                        if (choice-session.dispatch(ChoiceEvent.toggle)) {
+                            root.toggled(index, value, choice-session.captured-target);
                         } else {
                             menu.close();
                         }
@@ -266,7 +269,7 @@ export component ObjectReferenceField inherits Rectangle {
     property <length> open-icon-right-inset: root.field-pad-right + root.chevron-width + root.field-spacing;
     // Emits the chosen option's raw value ("" clears the reference).
     in property <string> commit-stamp;
-    property <string> active-stamp;
+    choice-session := ChoiceSession { target: root.commit-stamp; enabled: root.enabled; }
     callback selected(string, string);
     // Explicit asset navigation, separate from picking a new reference.
     callback open-requested(string);
@@ -356,7 +359,7 @@ export component ObjectReferenceField inherits Rectangle {
                 // mirrors the kind/asset-kind back to this window before its sink
                 // runs (so a floating picker is not clobbered by the view-state
                 // mirror). See reference-picker-opened.
-                root.active-stamp = root.commit-stamp;
+                choice-session.dispatch(ChoiceEvent.open);
                 InspectorContract.reference-picker-opened(root.editor-kind, root.expected-asset-kind);
                 picker.show();
             }
@@ -394,6 +397,8 @@ export component ObjectReferenceField inherits Rectangle {
         shown: touch.has-hover;
     }
 
+    property <bool> picker-open: picker.is-open;
+    changed picker-open => { if (!root.picker-open) { choice-session.dispatch(ChoiceEvent.cancel); } }
     picker := PopupWindow {
         close-policy: close-on-click-outside;
         x: 0;
@@ -468,7 +473,9 @@ export component ObjectReferenceField inherits Rectangle {
                         // folder rows carry a path in `value` and never match.
                         selected: !option.is-folder && option.value == root.raw-value;
                         chosen => {
-                            root.selected(option.value, root.active-stamp);
+                            if (choice-session.dispatch(ChoiceEvent.choose)) {
+                                root.selected(option.value, choice-session.captured-target);
+                            }
                             picker.close();
                         }
                         toggled => {

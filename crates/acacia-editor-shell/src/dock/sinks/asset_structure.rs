@@ -7,6 +7,11 @@ pub(super) fn set_asset_structure(surfaces: &PanelSurfaces, snapshot: &EditorPan
     let panel = AssetStructurePanel::from_snapshot(snapshot);
     let view = &snapshot.presentation.asset_structure;
     let structure = surfaces.asset_structure();
+    let rename =
+        acacia_editor::presentation::rename::RenameSession::ui_element(snapshot, &panel.asset_id);
+    structure.set_renaming_ui_element_id(rename.map_or("", |edit| edit.target.as_str()).into());
+    structure.set_renaming_ui_asset_id(rename.map_or("", |edit| edit.document.as_str()).into());
+    structure.set_renaming_ui_text(rename.map_or("", |edit| edit.text.as_str()).into());
     structure.set_asset_structure_filter(view.filter.as_str().into());
     structure.set_asset_structure_collapsed(vec_model(
         view.collapsed.iter().map(|id| id.as_str().into()).collect(),

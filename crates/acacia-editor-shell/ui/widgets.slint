@@ -1,3 +1,5 @@
+import { ChoiceSession } from "controls/choice_session.slint";
+import { ChoiceEvent } from "logic.slint";
 import { EditorActions } from "editor_actions.slint";
 // Custom Acacia editor controls: no styled toolkit chrome, one dense grid, and
 // the compact World Hierarchy square as the general checkbox primitive.
@@ -188,7 +190,7 @@ export component ComboField inherits Rectangle {
     in property <length> text-size: Theme.font-label;
     in property <length> icon-y-nudge: Theme.baseline-nudge;
     in property <string> commit-stamp;
-    property <string> active-stamp;
+    choice-session := ChoiceSession { target: root.commit-stamp; enabled: root.enabled && root.options.length > 0; }
     callback selected(string, int);
 
     property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : "Choose option";
@@ -228,8 +230,7 @@ export component ComboField inherits Rectangle {
     touch := TouchArea {
         mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
         clicked => {
-            if (root.enabled && root.options.length > 0) {
-                root.active-stamp = root.commit-stamp;
+            if (choice-session.dispatch(ChoiceEvent.open)) {
                 menu.show();
             }
         }
@@ -241,6 +242,8 @@ export component ComboField inherits Rectangle {
         shown: touch.has-hover;
     }
 
+    property <bool> picker-open: menu.is-open;
+    changed picker-open => { if (!root.picker-open) { choice-session.dispatch(ChoiceEvent.cancel); } }
     menu := PopupWindow {
         close-policy: close-on-click-outside;
         x: 0;
@@ -267,7 +270,7 @@ export component ComboField inherits Rectangle {
                     text-size: root.text-size;
                     selected: index == root.selected-index;
                     clicked => {
-                        if (root.active-stamp == root.commit-stamp) {
+                        if (choice-session.dispatch(ChoiceEvent.choose)) {
                             root.selected(option, index);
                         }
                         menu.close();
