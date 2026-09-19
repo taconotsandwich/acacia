@@ -7,7 +7,9 @@ fn main() {
     // this env var which the Slint compiler reads at build time. The editor pins
     // slint = "1.16", so the API is stable for this version; revisit on upgrade.
     std::env::set_var("SLINT_ENABLE_EXPERIMENTAL_FEATURES", "1");
-    let config = slint_build::CompilerConfiguration::new().with_include_paths(vec![out_dir]);
+    let config = slint_build::CompilerConfiguration::new()
+        .with_include_paths(vec![out_dir])
+        .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles);
     slint_build::compile_with_config("ui/main.slint", config)
         .expect("failed to compile ui/main.slint");
 }
