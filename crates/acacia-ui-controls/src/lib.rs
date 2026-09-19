@@ -6,6 +6,7 @@
 
 pub mod choice;
 pub mod field;
+pub mod follow_scroll;
 mod format;
 pub mod pointer;
 pub mod preview;

@@ -5,6 +5,7 @@ use super::action_surface::ActionSurface;
 mod choice;
 mod commands;
 mod field;
+mod follow_scroll;
 mod pointer;
 mod preview;
 mod value;
@@ -40,6 +41,7 @@ pub(crate) fn wire_controls_logic(surface: ActionSurface<'_>) {
         }
     });
     logic.on_field_edit(field::transition);
+    logic.on_follow_scroll(follow_scroll::transition);
     logic.on_pointer_gesture(pointer::transition);
     logic.on_preview_interaction(preview::transition);
     logic.on_value_edit(value::transition);

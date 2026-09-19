@@ -1,3 +1,4 @@
+import { ControlLogic, FollowScrollEvent, FollowScrollState } from "../logic.slint";
 import { Theme, LogRow } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AlignedIcon, FlatField, FlatButton, MonoCheck } from "../widgets.slint";
@@ -12,25 +13,13 @@ export component LogPanel inherits Rectangle {
 
     property <[LogRow]> rows: LogContract.log-rows;
 
-    // Whether the user is currently scrolled to (or within 4px of) the
-    // bottom of the list. Maintained from `log-list`'s own `changed
-    // viewport-y` below; read here so the row-count auto-scroll only snaps
-    // to the newest entry while the user hasn't scrolled up to read older
-    // ones (continuous Play-mode log streaming was yanking the view out from
-    // under anyone scrolled up to read a past entry).
-    property <bool> pinned-to-bottom: true;
-
-    // Auto-scroll to the newest entry, but only when the entry COUNT actually
-    // grows AND the view is still pinned to the bottom. `rows` is handed a
-    // freshly built model on every sync (including a plain row click or a
-    // filter toggle, which re-sends the same entries) - keying off
-    // `row-count` instead of `rows` itself means selecting an old row to read
-    // its detail does not immediately scroll it back out of view, while
-    // genuinely new engine/command-console output still snaps into reach
-    // without a manual scroll (finding E24). The pinned guard on top of that
-    // means once the user scrolls up to read a past entry, new rows streaming
-    // in (e.g. during Play) no longer yank the view back down; scrolling back
-    // to the bottom re-pins it (see `log-list`'s `changed viewport-y`).
+    property <FollowScrollState> follow-state: { pinned: true };
+    function follow(event: FollowScrollEvent) {
+        let result = ControlLogic.follow-scroll(root.follow-state, event, root.rows.length,
+            log-list.viewport-y / 1px, log-list.visible-height / 1px, log-list.viewport-height / 1px);
+        root.follow-state = result.state;
+        if (result.scroll) { log-list.viewport-y = result.offset * 1px; }
+    }
     changed rows => {
         if (Tooltips.tooltip-owner == "log-row") {
             Tooltips.tooltip-claim += 1;
@@ -40,9 +29,7 @@ export component LogPanel inherits Rectangle {
     }
     property <int> row-count: root.rows.length;
     changed row-count => {
-        if (root.pinned-to-bottom) {
-            log-list.viewport-y = min(0px, log-list.visible-height - log-list.viewport-height);
-        }
+        root.follow(FollowScrollEvent.rows);
     }
 
     VerticalLayout {
@@ -148,21 +135,15 @@ export component LogPanel inherits Rectangle {
         // first screenful of rows (finding E24).
         log-list := ListView {
             vertical-stretch: 1;
-            // `viewport-y` is 0px at the top and grows more negative as the
-            // list scrolls down, clamped at `visible-height - viewport-height`
-            // (its most-negative, i.e. bottommost, value). "At the bottom"
-            // therefore means `viewport-y` is AT OR BELOW (<=) that bound; the
-            // 4px slack absorbs float rounding from the row-count snap below
-            // re-landing here. Anything scrolled further up is a strictly
-            // larger (less negative) `viewport-y`, so it reads as unpinned.
+            changed visible-height => { root.follow(FollowScrollEvent.geometry); }
+            changed viewport-height => { root.follow(FollowScrollEvent.geometry); }
             changed viewport-y => {
                 if (Tooltips.tooltip-owner == "log-row") {
                     Tooltips.tooltip-claim += 1;
                     Tooltips.tooltip-owner = "";
                     Tooltips.tooltip-text = "";
                 }
-                root.pinned-to-bottom = log-list.viewport-y
-                    <= (log-list.visible-height - log-list.viewport-height) + 4px;
+                root.follow(FollowScrollEvent.scrolled);
                 Tooltips.tooltip-text = "";
             }
             for row in root.rows: Rectangle {
