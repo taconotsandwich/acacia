@@ -55,6 +55,7 @@ impl TreeView {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InspectorView {
+    pub field_feedback: inspector::FieldFeedback,
     pub component_filter: String,
     pub reference: ReferencePicker,
     pub ui_document: UiDocumentView,

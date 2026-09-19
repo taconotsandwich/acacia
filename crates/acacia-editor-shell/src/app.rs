@@ -108,8 +108,6 @@ use self::startup_report::report_startup;
 #[cfg(test)]
 use self::template_presets::template_preset_rows;
 #[cfg(test)]
-use self::toast::{append_toast, remove_toast, ToastKind};
-#[cfg(test)]
 use acacia_editor_host::file_selection::save_world_filename as save_world_as_filename_seed;
 use acacia_editor_host::render_coordinator::{
     RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,

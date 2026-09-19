@@ -5,6 +5,25 @@ mod target;
 pub use panel::InspectorPanel;
 pub use target::InspectorTarget;
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FieldFeedback {
+    pub stamp: String,
+    pub message: String,
+}
+
+impl FieldFeedback {
+    pub fn record(&mut self, stamp: &str, result: &crate::session::EditorCommandResult) {
+        *self = if result.is_success() {
+            Self::default()
+        } else {
+            Self {
+                stamp: stamp.to_owned(),
+                message: result.message.clone(),
+            }
+        };
+    }
+}
+
 use super::assets::{asset_kind_icon, asset_object_label};
 use super::options::entity_label;
 use crate::state::{

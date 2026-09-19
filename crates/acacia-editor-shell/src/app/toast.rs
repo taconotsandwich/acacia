@@ -1,6 +1,5 @@
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::time::Duration;
 
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -10,73 +9,34 @@ use super::action_surface::ActionSurface;
 
 pub(super) use acacia_editor_host::notifications::NotificationKind as ToastKind;
 
-/// One live toast record: the queue's internal representation. Fields are
-/// `pub(super)` so the append/remove unit tests in `app/tests.rs` can inspect
-/// the queue's contents directly.
-pub(super) struct ToastRecord {
-    pub(super) id: i32,
-    pub(super) text: String,
-    pub(super) kind: ToastKind,
-}
-
-/// Append a new toast to `entries`, assigning it the next id from `next_id`
-/// (post-incrementing) and returning that id.
-pub(super) fn append_toast(
-    entries: &mut Vec<ToastRecord>,
-    next_id: &mut i32,
-    kind: ToastKind,
-    text: String,
-) -> i32 {
-    let id = *next_id;
-    *next_id += 1;
-    entries.push(ToastRecord { id, text, kind });
-    id
-}
-
-/// Remove a toast by id (dismiss click or auto-dismiss timer). A no-op if it
-/// was already removed (e.g. the user dismissed it just before the timer fired).
-pub(super) fn remove_toast(entries: &mut Vec<ToastRecord>, id: i32) {
-    entries.retain(|entry| entry.id != id);
-}
-
-#[derive(Default)]
-struct ToastQueueState {
-    next_id: i32,
-    entries: Vec<ToastRecord>,
-}
+use acacia_editor_host::notifications::{NotificationQueue, AUTO_DISMISS};
 
 pub(super) struct ToastQueue {
-    state: Rc<RefCell<ToastQueueState>>,
+    state: Rc<RefCell<NotificationQueue>>,
 }
 
 impl ToastQueue {
     pub(super) fn new() -> Self {
         Self {
-            state: Rc::new(RefCell::new(ToastQueueState::default())),
+            state: Rc::new(RefCell::new(NotificationQueue::default())),
         }
     }
 
     pub(super) fn clear(&self) {
-        let mut state = self.state.borrow_mut();
-        state.entries.clear();
-        state.next_id = 0;
+        self.state.borrow_mut().clear();
     }
 
     pub(super) fn push(&self, window: &MainWindow, kind: ToastKind, message: impl Into<String>) {
-        let id = {
-            let mut state = self.state.borrow_mut();
-            let ToastQueueState { next_id, entries } = &mut *state;
-            append_toast(entries, next_id, kind, message.into())
-        };
+        let id = self.state.borrow_mut().push(kind, message.into());
         publish_toast_rows(window, &self.state);
 
         let state = Rc::downgrade(&self.state);
         let weak_window = window.as_weak();
-        slint::Timer::single_shot(TOAST_AUTO_DISMISS, move || {
+        slint::Timer::single_shot(AUTO_DISMISS, move || {
             let (Some(state), Some(window)) = (state.upgrade(), weak_window.upgrade()) else {
                 return;
             };
-            remove_toast(&mut state.borrow_mut().entries, id);
+            state.borrow_mut().dismiss(id);
             publish_toast_rows(&window, &state);
         });
     }
@@ -90,18 +50,16 @@ impl ToastQueue {
             let (Some(state), Some(window)) = (state.upgrade(), weak_window.upgrade()) else {
                 return;
             };
-            remove_toast(&mut state.borrow_mut().entries, id);
+            state.borrow_mut().dismiss(id);
             publish_toast_rows(&window, &state);
         });
     }
 }
 
-const TOAST_AUTO_DISMISS: Duration = Duration::from_secs(4);
-
-fn publish_toast_rows(window: &MainWindow, state: &RefCell<ToastQueueState>) {
+fn publish_toast_rows(window: &MainWindow, state: &RefCell<NotificationQueue>) {
     let rows: Vec<ToastEntry> = state
         .borrow()
-        .entries
+        .entries()
         .iter()
         .map(|entry| ToastEntry {
             id: entry.id,

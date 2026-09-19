@@ -20,12 +20,15 @@ fn report_field_commit(
     stamp: &str,
     result: &EditorCommandResult,
 ) {
-    let (stamp, message) = if result.is_success() {
-        ("", "")
-    } else {
-        (stamp, result.message.as_str())
-    };
-    set_inspector_field_error_surfaces(window, context.ui().floating_windows(), stamp, message);
+    let mut session = context.session().borrow_mut();
+    let feedback = &mut session.presentation_mut().inspector.field_feedback;
+    feedback.record(stamp, result);
+    set_inspector_field_error_surfaces(
+        window,
+        context.ui().floating_windows(),
+        &feedback.stamp,
+        &feedback.message,
+    );
 }
 
 pub(super) fn wire_inspector_field_actions(surface: ActionSurface<'_>, context: &ActionContext) {

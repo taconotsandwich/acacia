@@ -15,6 +15,8 @@ pub(super) fn set_inspector(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnap
     let bridge = surfaces.bridge();
     let inspector = surfaces.inspector();
     let view = &snapshot.presentation.inspector;
+    bridge.set_inspector_field_error_stamp(view.field_feedback.stamp.as_str().into());
+    bridge.set_inspector_field_error_message(view.field_feedback.message.as_str().into());
     inspector.set_component_filter(view.component_filter.as_str().into());
     inspector.set_reference_kind(view.reference.kind.as_str().into());
     inspector.set_reference_asset_kind(view.reference.asset_kind.as_str().into());
