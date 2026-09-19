@@ -41,6 +41,7 @@ pub struct EditorServices {
     viewport_input: Rc<RefCell<ViewportInput>>,
     documents: RefCell<DocumentWorkflow>,
     input_focus: RefCell<crate::input_focus::InputFocus>,
+    input_refresh: RefCell<Vec<acacia_editor::session::EditorRefreshHint>>,
     #[cfg(feature = "editor-package-acacia-graph")]
     graph_surface: crate::graph_surface::GraphSurfaceState,
     shut_down: Cell<bool>,
@@ -75,6 +76,7 @@ impl EditorServices {
             viewport_input: Rc::default(),
             documents: RefCell::default(),
             input_focus: RefCell::default(),
+            input_refresh: RefCell::default(),
             #[cfg(feature = "editor-package-acacia-graph")]
             graph_surface: crate::graph_surface::GraphSurfaceState::new(),
             shut_down: Cell::new(false),
@@ -142,6 +144,15 @@ impl EditorServices {
     }
 
     fn release_input_context(&self, context: Option<crate::input_focus::InputContext>) {
+        if context == Some(crate::input_focus::InputContext::Viewport) {
+            if let Some(result) = self
+                .viewport_input
+                .borrow_mut()
+                .cancel_interaction(&mut self.session.borrow_mut(), &self.render)
+            {
+                self.input_refresh.borrow_mut().extend(result.refresh_hints);
+            }
+        }
         if context != Some(crate::input_focus::InputContext::Game) {
             return;
         }
@@ -154,6 +165,9 @@ impl EditorServices {
             let _ = session.send_play_input(&[]);
             let _ = session.send_play_pointer(x, y, &[]);
         }
+    }
+    pub fn take_input_refresh(&self) -> Vec<acacia_editor::session::EditorRefreshHint> {
+        std::mem::take(&mut *self.input_refresh.borrow_mut())
     }
     #[cfg(feature = "editor-package-acacia-graph")]
     pub fn graph_surface(&self) -> &crate::graph_surface::GraphSurfaceState {

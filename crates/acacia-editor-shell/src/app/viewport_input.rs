@@ -2,9 +2,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use acacia_editor::session::EditorSession;
-use slint::{ComponentHandle, SharedString};
+use slint::ComponentHandle;
 
-use crate::viewport_contract::ViewportViewMode;
 use acacia_editor_host::viewport_input::{
     active_tool_index, frame_selection, ViewportKeyAction, ViewportPointer,
 };
@@ -12,12 +11,10 @@ use acacia_editor_host::viewport_input::{
 use crate::{EditorBridge, MainWindow, ViewportContract};
 
 use super::action_surface::ActionSurface;
-use super::command_helpers::run_command;
 use super::floating_windows::FloatingWindows;
 use super::game_view_input::wire_game_view_input;
 use super::viewport_surfaces::{sync_active_tool_surfaces, sync_viewport_view_mode};
 use super::{apply_refresh, ActionContext, RenderCoordinator, VIEWPORT_SINGLE_FRAME_REQUEST};
-use acacia_editor_host::game_view_metrics::panel_point_to_buffer_px;
 
 /// Wire the viewport's pointer/scroll/key callbacks (declared on the
 /// [`ViewportContract`] global) to the editor camera, using the Unity world-view
@@ -53,24 +50,15 @@ pub(super) fn wire_viewport_input(surface: ActionSurface<'_>, context: &ActionCo
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            let viewport = window.global::<ViewportContract>();
-            if !viewport.get_can_use_render_view_mode() {
-                bridge.set_viewport_status(SharedString::from(
-                    "Viewport view mode failed: project packages do not enable acacia-rendering.",
-                ));
-                return;
-            }
-            let Some(mode) = ViewportViewMode::from_index(mode) else {
-                bridge.set_viewport_status(SharedString::from(format!(
-                    "Viewport view mode failed: unknown mode {mode}"
-                )));
-                return;
+            let mode = match context.services().set_viewport_view_mode(mode) {
+                Ok(mode) => mode,
+                Err(error) => {
+                    window
+                        .global::<EditorBridge>()
+                        .set_viewport_status(error.into());
+                    return;
+                }
             };
-            context.render().set_viewport_view_mode(mode);
-            context
-                .render()
-                .request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
             sync_viewport_view_mode(&window, context.ui().floating_windows(), mode);
         }
     });
@@ -83,8 +71,7 @@ pub(super) fn wire_viewport_input(surface: ActionSurface<'_>, context: &ActionCo
                 return;
             };
             let viewport = window.global::<ViewportContract>();
-            let visible = visible && viewport.get_can_use_navigation_overlay();
-            context.render().set_navigation_overlay_visible(visible);
+            let visible = context.services().set_navigation_overlay_visible(visible);
             viewport.set_navigation_overlay_visible(visible);
             context.ui().floating_windows().for_each(|floating| {
                 floating
@@ -101,27 +88,15 @@ pub(super) fn wire_viewport_input(surface: ActionSurface<'_>, context: &ActionCo
         let input = Rc::clone(input);
         let context = context.clone();
         let weak = window.as_weak();
+        let handle = surface.handle();
         move |button, kind, alt, shift, control, x, y| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            // Slint reports pointer positions in panel-logical pixels, but
-            // picking, gizmo handles, and the play backend's screen size all
-            // live in the render buffer's device-pixel space. Map once here;
-            // camera-drag deltas below keep the logical coordinates so drag
-            // sensitivity is display-independent.
-            let (bx, by) = {
-                let viewport = window.global::<ViewportContract>();
-                let (width, height) = context.render().viewport_size();
-                panel_point_to_buffer_px(
-                    viewport.get_viewport_px_width(),
-                    viewport.get_viewport_px_height(),
-                    window.window().scale_factor(),
-                    width,
-                    height,
-                    x,
-                    y,
-                )
+            let Some((bx, by)) =
+                handle.viewport_point_to_buffer(context.render().viewport_size(), x, y)
+            else {
+                return;
             };
             let result = input.borrow_mut().pointer_event(
                 &mut context.session().borrow_mut(),
@@ -129,6 +104,7 @@ pub(super) fn wire_viewport_input(surface: ActionSurface<'_>, context: &ActionCo
                 ViewportPointer {
                     button: button.as_str(),
                     pressed: kind.as_str() == "down",
+                    cancelled: kind.as_str() == "cancel",
                     alt,
                     additive: shift || control,
                     position: [x, y],
@@ -145,25 +121,15 @@ pub(super) fn wire_viewport_input(surface: ActionSurface<'_>, context: &ActionCo
         let input = Rc::clone(input);
         let context = context.clone();
         let weak = window.as_weak();
+        let handle = surface.handle();
         move |x, y| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            // Same logical-to-buffer mapping as the pointer handler: absolute
-            // positions (gizmo drags, play forwarding) need buffer pixels,
-            // while the camera-drag deltas below stay in logical pixels.
-            let (bx, by) = {
-                let viewport = window.global::<ViewportContract>();
-                let (width, height) = context.render().viewport_size();
-                panel_point_to_buffer_px(
-                    viewport.get_viewport_px_width(),
-                    viewport.get_viewport_px_height(),
-                    window.window().scale_factor(),
-                    width,
-                    height,
-                    x,
-                    y,
-                )
+            let Some((bx, by)) =
+                handle.viewport_point_to_buffer(context.render().viewport_size(), x, y)
+            else {
+                return;
             };
             let result = input.borrow_mut().move_pointer(
                 &mut context.session().borrow_mut(),
@@ -222,13 +188,8 @@ pub(super) fn wire_viewport_input(surface: ActionSurface<'_>, context: &ActionCo
 }
 
 fn activate_transform_tool(context: &ActionContext, window: &MainWindow, requested: i32) {
-    let id = match requested {
-        0 => "select",
-        2 => "rotate",
-        3 => "scale",
-        _ => "move",
-    };
-    run_command(context, window, |session| session.activate_tool(id));
+    let result = context.services().activate_transform_tool(requested);
+    apply_refresh(window, context, &result.refresh_hints);
     sync_active_tool_projection(
         context.session(),
         window,

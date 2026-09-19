@@ -1,6 +1,7 @@
 import { EditorActions } from "../editor_actions.slint";
 import { Theme } from "../theme.slint";
-import { EditorBridge } from "../bridge.slint";
+import { EditorBridge, InputContext } from "../bridge.slint";
+import { FocusSession } from "../controls/focus_session.slint";
 import { Icons } from "../icons.slint";
 import { ToolButton } from "../widgets.slint";
 import { TransportCluster } from "../transport.slint";
@@ -96,6 +97,7 @@ export component ViewportPanel inherits Rectangle {
             height: 100%;
             // Keyboard focus for WASD/QE fly + F frame. Focused on click by the
             // TouchArea below.
+            FocusSession { focused: focus-scope.has-focus; context: InputContext.viewport; }
             focus-scope := FocusScope {
                 key-pressed(event) => {
                     ViewportContract.viewport-key(event.text, true);

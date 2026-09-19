@@ -92,6 +92,39 @@ pub(super) enum SurfaceHandle {
 }
 
 impl SurfaceHandle {
+    pub(super) fn viewport_point_to_buffer(
+        &self,
+        size: (u32, u32),
+        x: f32,
+        y: f32,
+    ) -> Option<(f32, f32)> {
+        let map = |viewport: crate::ViewportContract<'_>, scale| {
+            acacia_editor_host::game_view_metrics::panel_point_to_buffer_px(
+                viewport.get_viewport_px_width(),
+                viewport.get_viewport_px_height(),
+                scale,
+                size.0,
+                size.1,
+                x,
+                y,
+            )
+        };
+        match self {
+            Self::Main(weak) => weak.upgrade().map(|window| {
+                map(
+                    window.global::<crate::ViewportContract>(),
+                    window.window().scale_factor(),
+                )
+            }),
+            Self::Floating(weak) => weak.upgrade().map(|window| {
+                map(
+                    window.global::<crate::ViewportContract>(),
+                    window.window().scale_factor(),
+                )
+            }),
+        }
+    }
+
     pub(super) fn set_window_focused(&self, focused: bool) {
         match self {
             Self::Main(weak) => {

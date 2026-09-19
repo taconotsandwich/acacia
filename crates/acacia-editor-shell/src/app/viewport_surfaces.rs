@@ -109,82 +109,68 @@ pub(super) fn sync_game_view_frame_surfaces(
     });
 }
 
-pub(super) fn viewport_size_from_surfaces(
-    window: &MainWindow,
-    floating_windows: &FloatingWindows,
-) -> (f32, f32) {
-    surface_size_from_surfaces(window, floating_windows, panels::VIEWPORT)
-}
-
-pub(super) fn asset_preview_size_from_surfaces(
-    window: &MainWindow,
-    floating_windows: &FloatingWindows,
-) -> (f32, f32) {
-    surface_size_from_surfaces(window, floating_windows, panels::ASSET_PREVIEW)
-}
-
-pub(super) fn game_view_size_from_surfaces(
-    window: &MainWindow,
-    floating_windows: &FloatingWindows,
-) -> (f32, f32) {
-    surface_size_from_surfaces(window, floating_windows, panels::GAME_VIEW)
-}
-
-fn surface_size_from_surfaces(
+pub(super) fn surface_metrics(
     window: &MainWindow,
     floating_windows: &FloatingWindows,
     panel_id: &str,
-) -> (f32, f32) {
-    let main = if panel_id == panels::GAME_VIEW {
-        let game_view = window.global::<GameViewContract>();
-        (
-            game_view.get_game_view_px_width(),
-            game_view.get_game_view_px_height(),
-        )
-    } else if panel_id == panels::ASSET_PREVIEW {
-        let preview = window.global::<AssetPreviewContract>();
-        (
-            preview.get_asset_preview_px_width(),
-            preview.get_asset_preview_px_height(),
-        )
-    } else if panel_id == panels::VIEWPORT {
-        let viewport = window.global::<ViewportContract>();
-        (
-            viewport.get_viewport_px_width(),
-            viewport.get_viewport_px_height(),
-        )
-    } else {
-        (0.0, 0.0)
-    };
-    if main.0 >= 1.0 && main.1 >= 1.0 {
-        return main;
-    }
-    floating_windows
-        .find_map(|floating| {
-            let panel = floating.get_panel_id();
-            if panel != panel_id {
-                return None;
-            }
-            let size = if panel_id == panels::GAME_VIEW {
-                let game_view = floating.global::<GameViewContract>();
-                (
-                    game_view.get_game_view_px_width(),
-                    game_view.get_game_view_px_height(),
-                )
-            } else if panel_id == panels::ASSET_PREVIEW {
-                let preview = floating.global::<AssetPreviewContract>();
-                (
-                    preview.get_asset_preview_px_width(),
-                    preview.get_asset_preview_px_height(),
-                )
-            } else {
-                let viewport = floating.global::<ViewportContract>();
-                (
-                    viewport.get_viewport_px_width(),
-                    viewport.get_viewport_px_height(),
-                )
+) -> Option<acacia_editor_host::game_view_metrics::RenderBufferMetrics> {
+    use acacia_editor_host::game_view_metrics::RenderBufferMetrics;
+    // A detached panel owns its measurement, even if the hidden main-window
+    // instance still reports its previous dimensions.
+    let floating = floating_windows.find_map(|floating| {
+        (floating.get_panel_id() == panel_id).then(|| {
+            let (width, height) = match panel_id {
+                panels::GAME_VIEW => {
+                    let panel = floating.global::<GameViewContract>();
+                    (
+                        panel.get_game_view_px_width(),
+                        panel.get_game_view_px_height(),
+                    )
+                }
+                panels::ASSET_PREVIEW => {
+                    let panel = floating.global::<AssetPreviewContract>();
+                    (
+                        panel.get_asset_preview_px_width(),
+                        panel.get_asset_preview_px_height(),
+                    )
+                }
+                _ => {
+                    let panel = floating.global::<ViewportContract>();
+                    (
+                        panel.get_viewport_px_width(),
+                        panel.get_viewport_px_height(),
+                    )
+                }
             };
-            (size.0 >= 1.0 && size.1 >= 1.0).then_some(size)
+            RenderBufferMetrics::from_logical(width, height, floating.window().scale_factor())
         })
-        .unwrap_or(main)
+    });
+    if let Some(metrics) = floating {
+        return metrics;
+    }
+    let (width, height) = match panel_id {
+        panels::GAME_VIEW => {
+            let panel = window.global::<GameViewContract>();
+            (
+                panel.get_game_view_px_width(),
+                panel.get_game_view_px_height(),
+            )
+        }
+        panels::ASSET_PREVIEW => {
+            let panel = window.global::<AssetPreviewContract>();
+            (
+                panel.get_asset_preview_px_width(),
+                panel.get_asset_preview_px_height(),
+            )
+        }
+        panels::VIEWPORT => {
+            let panel = window.global::<ViewportContract>();
+            (
+                panel.get_viewport_px_width(),
+                panel.get_viewport_px_height(),
+            )
+        }
+        _ => return None,
+    };
+    RenderBufferMetrics::from_logical(width, height, window.window().scale_factor())
 }

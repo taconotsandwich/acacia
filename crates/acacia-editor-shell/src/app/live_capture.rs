@@ -1,10 +1,8 @@
 use super::action_context::ActionContext;
-use super::viewport_surfaces::game_view_size_from_surfaces;
+use super::viewport_surfaces::surface_metrics;
 use crate::MainWindow;
-use acacia_editor_host::game_view_metrics::ViewportSurfaceMetrics;
 pub(super) use acacia_editor_host::live_routes::LiveSurface;
 use acacia_editor_protocol::EditorHostResponse;
-use slint::ComponentHandle;
 
 pub(super) fn live_render_frame(
     window: &MainWindow,
@@ -13,10 +11,13 @@ pub(super) fn live_render_frame(
     width: Option<u32>,
     height: Option<u32>,
 ) -> EditorHostResponse {
-    let scale = window.window().scale_factor();
-    let (game_width, game_height) =
-        game_view_size_from_surfaces(window, actions.ui().floating_windows());
-    let game_surface = ViewportSurfaceMetrics::from_logical(game_width, game_height, scale);
+    let measured = surface_metrics(
+        window,
+        actions.ui().floating_windows(),
+        acacia_editor::panels::GAME_VIEW,
+    );
+    let game_surface = measured.map(|m| m.surface);
+    let scale = measured.map_or(1.0, |m| m.scale_factor as f32);
     acacia_editor_host::live_routes::render_frame(
         &mut actions.session().borrow_mut(),
         actions.render(),

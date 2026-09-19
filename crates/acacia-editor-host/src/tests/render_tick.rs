@@ -21,8 +21,22 @@ fn metrics() -> EditorSurfaceMetrics {
         world: None,
         asset_preview: None,
         game_view: None,
-        scale: 1.0,
     }
+}
+
+#[test]
+fn game_view_profiles_preserve_the_selected_windows_display_scale() {
+    let main = RenderBufferMetrics::from_logical(800.0, 600.0, 1.0);
+    let floating = RenderBufferMetrics::from_logical(600.0, 400.0, 2.0);
+    let visible = game_view_surface_metrics(floating, main, 0).unwrap();
+    assert_eq!(visible.size(), (1200, 800));
+    assert_eq!(visible.scale_factor, 2.0);
+    let fallback = game_view_surface_metrics(None, main, 0).unwrap();
+    assert_eq!(fallback.size(), (800, 600));
+    assert_eq!(fallback.scale_factor, 1.0);
+    let fixed = game_view_surface_metrics(floating, main, 3).unwrap();
+    assert_eq!(fixed.size(), (960, 448));
+    assert_eq!(fixed.scale_factor, 1.0);
 }
 
 #[test]

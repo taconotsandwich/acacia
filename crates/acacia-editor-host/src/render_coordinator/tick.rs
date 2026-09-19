@@ -15,19 +15,16 @@ use super::surfaces::{
     WorldViewportSurfaceDrive,
 };
 use super::RenderCoordinator;
-use crate::game_view_metrics::{
-    game_view_render_metrics, game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
-};
+use crate::game_view_metrics::{game_view_surface_metrics, RenderBufferMetrics};
 use crate::viewport_input::ViewportInput;
 
 /// The native frontend reports measured sizes; visibility and render policy
 /// come from the shared dock and session.
 #[derive(Clone, Copy, Debug)]
 pub struct EditorSurfaceMetrics {
-    pub world: Option<ViewportSurfaceMetrics>,
-    pub asset_preview: Option<ViewportSurfaceMetrics>,
-    pub game_view: Option<ViewportSurfaceMetrics>,
-    pub scale: f32,
+    pub world: Option<RenderBufferMetrics>,
+    pub asset_preview: Option<RenderBufferMetrics>,
+    pub game_view: Option<RenderBufferMetrics>,
 }
 
 pub struct ProfilerPanelUpdate {
@@ -64,11 +61,10 @@ impl RenderCoordinator {
         let profiler_drives_render = profiler_visible && profiler.enabled && profiler.follow_live;
         let stepping = play_should_step_state(session.play_session_state());
         let fly_dir = input.fly_dir();
-        let shared_game_view_surface = game_view_render_metrics_with_fallback(
+        let shared_game_view_surface = game_view_surface_metrics(
             metrics.game_view,
             metrics.world,
             session.presentation().game_view.profile_index,
-            metrics.scale,
         );
         let mut step_error = None;
         let live_frame = if stepping && (viewport_visible || game_view_visible) {
@@ -93,8 +89,8 @@ impl RenderCoordinator {
             world: WorldViewportSurfaceDrive {
                 session,
                 visible: viewport_visible,
-                surface: metrics.world,
-                scale: metrics.scale,
+                surface: metrics.world.map(|m| m.surface),
+                scale: metrics.world.map_or(1.0, |m| m.scale_factor as f32),
                 profiler_drives_render,
                 camera_flying: viewport_visible && fly_dir != Vec3::ZERO,
                 fly_dir,
@@ -109,18 +105,18 @@ impl RenderCoordinator {
                 selection: &selection,
                 session,
                 visible: dock.is_asset_preview_visible(),
-                surface: metrics.asset_preview,
-                scale: metrics.scale,
+                surface: metrics.asset_preview.map(|m| m.surface),
+                scale: metrics.asset_preview.map_or(1.0, |m| m.scale_factor as f32),
                 preview_target: shared_game_view_surface,
                 playing,
             },
             game_view: GameViewSurfaceDrive {
                 session,
                 visible: game_view_visible,
-                render_surface: game_view_render_metrics(
+                render_surface: game_view_surface_metrics(
                     metrics.game_view,
+                    None,
                     session.presentation().game_view.profile_index,
-                    metrics.scale,
                 ),
                 stepping,
                 live_frame: live_frame.as_ref(),

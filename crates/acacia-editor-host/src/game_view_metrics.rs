@@ -36,6 +36,11 @@ pub struct RenderBufferMetrics {
 }
 
 impl RenderBufferMetrics {
+    pub fn from_logical(width: f32, height: f32, scale: f32) -> Option<Self> {
+        ViewportSurfaceMetrics::from_logical(width, height, scale)
+            .map(|surface| Self::from_surface(surface, f64::from(scale)))
+    }
+
     pub fn new(device_width: u32, device_height: u32, scale_factor: f64) -> Self {
         Self {
             surface: ViewportSurfaceMetrics {
@@ -56,6 +61,21 @@ impl RenderBufferMetrics {
     pub fn size(self) -> (u32, u32) {
         self.surface.size()
     }
+}
+
+/// Select a measured native surface before applying a Game View profile, so
+/// floating windows retain their own display scale through fallback.
+pub fn game_view_surface_metrics(
+    visible: Option<RenderBufferMetrics>,
+    fallback: Option<RenderBufferMetrics>,
+    profile_index: i32,
+) -> Option<RenderBufferMetrics> {
+    let measured = visible.or(fallback);
+    game_view_render_metrics(
+        measured.map(|metrics| metrics.surface),
+        profile_index,
+        measured.map_or(1.0, |metrics| metrics.scale_factor as f32),
+    )
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -5,6 +5,7 @@ pub enum InputContext {
     Text,
     Graph,
     Game,
+    Viewport,
     Control,
 }
 

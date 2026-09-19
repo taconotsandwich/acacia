@@ -2,6 +2,7 @@ use crate::viewport_contract::TransformValues;
 use acacia_editor::state::EditorTool;
 use glam::Vec3;
 use std::collections::HashSet;
+mod actions;
 mod interaction;
 pub use interaction::{frame_selection, ViewportPointer};
 mod play;
@@ -118,6 +119,11 @@ impl ViewportInput {
         self.right_down = false;
         self.last = None;
         transform
+    }
+
+    pub fn cancel_drag(&mut self) -> Option<(String, TransformValues)> {
+        self.held_keys.clear();
+        self.end_drag()
     }
 
     pub fn camera_motion(&mut self, x: f32, y: f32) -> Option<(DragMode, f32, f32)> {

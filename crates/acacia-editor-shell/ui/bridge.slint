@@ -6,7 +6,7 @@ import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, Spli
 // in main.rs). Living in a global means a panel instantiated anywhere in the
 // dock tree reads its data and emits its actions without prop threading, so
 // moving or re-tabbing a panel needs no per-instance re-sync.
-export enum InputContext { text, graph, game, control }
+export enum InputContext { text, graph, game, viewport, control }
 
 export struct EditCommandState {
     playing: bool, text-focused: bool, can-undo: bool, can-redo: bool,

@@ -20,19 +20,13 @@ pub(super) fn wire_game_view_input(
         let context = context.clone();
         let handle = surface.handle();
         move |button, kind, x, y| {
-            if !context.session().borrow().play_session_state().is_active() {
-                return;
-            }
             let (bx, by) =
                 game_view_point_to_buffer_px(&handle, context.render().game_view_size(), x, y);
-            input.borrow_mut().set_game_position(bx, by);
-            let buttons = input
-                .borrow_mut()
-                .game_pointer(button.as_str(), kind.as_str());
-            let _ = context
-                .session()
-                .borrow_mut()
-                .send_play_pointer(bx, by, &buttons);
+            input.borrow_mut().forward_game_pointer(
+                &mut context.session().borrow_mut(),
+                [bx, by],
+                Some((button.as_str(), kind.as_str())),
+            );
         }
     });
 
@@ -41,17 +35,13 @@ pub(super) fn wire_game_view_input(
         let context = context.clone();
         let handle = surface.handle();
         move |x, y| {
-            if !context.session().borrow().play_session_state().is_active() {
-                return;
-            }
             let (bx, by) =
                 game_view_point_to_buffer_px(&handle, context.render().game_view_size(), x, y);
-            input.borrow_mut().set_game_position(bx, by);
-            let buttons = input.borrow().play_buttons().to_vec();
-            let _ = context
-                .session()
-                .borrow_mut()
-                .send_play_pointer(bx, by, &buttons);
+            input.borrow_mut().forward_game_pointer(
+                &mut context.session().borrow_mut(),
+                [bx, by],
+                None,
+            );
         }
     });
 
@@ -59,16 +49,11 @@ pub(super) fn wire_game_view_input(
         let input = Rc::clone(input);
         let context = context.clone();
         move |text, pressed| {
-            if !context.session().borrow().play_session_state().is_active() {
-                return;
-            }
-            let update = input.borrow_mut().game_key(text.as_str(), pressed);
-            if let Some(text) = update.text {
-                let _ = context.session().borrow_mut().send_play_text(&text);
-            }
-            if let Some(keys) = update.keys {
-                let _ = context.session().borrow_mut().send_play_input(&keys);
-            }
+            input.borrow_mut().forward_game_key(
+                &mut context.session().borrow_mut(),
+                text.as_str(),
+                pressed,
+            );
         }
     });
 }

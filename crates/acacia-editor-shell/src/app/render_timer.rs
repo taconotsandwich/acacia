@@ -13,12 +13,10 @@ use super::console::push_console_error;
 use super::play_session::sync_play_session_state;
 use super::surface_sync::{sync_game_view_camera_status_surfaces, sync_profiler_surfaces};
 use super::viewport_surfaces::{
-    asset_preview_size_from_surfaces, game_view_size_from_surfaces,
-    sync_asset_preview_frame_surfaces, sync_game_view_frame_surfaces, sync_viewport_frame_surfaces,
-    viewport_size_from_surfaces,
+    surface_metrics, sync_asset_preview_frame_surfaces, sync_game_view_frame_surfaces,
+    sync_viewport_frame_surfaces,
 };
 use super::EDITOR_VIEWPORT_FRAME_INTERVAL_MS;
-use acacia_editor_host::game_view_metrics::ViewportSurfaceMetrics;
 use acacia_editor_host::render_coordinator::surfaces::VisibleSurfaceTick;
 use acacia_editor_host::render_coordinator::tick::{EditorFrameUpdate, EditorSurfaceMetrics};
 use acacia_editor_host::viewport_input::ViewportInput;
@@ -45,19 +43,6 @@ pub(super) fn start_viewport_timer(
                 let session = actions.session();
                 let floating_windows = actions.ui().floating_windows();
 
-                let scale = window.window().scale_factor();
-                let (world_w_log, world_h_log) =
-                    viewport_size_from_surfaces(&window, floating_windows);
-                let (asset_w_log, asset_h_log) =
-                    asset_preview_size_from_surfaces(&window, floating_windows);
-                let (play_w_log, play_h_log) =
-                    game_view_size_from_surfaces(&window, floating_windows);
-                let world_surface =
-                    ViewportSurfaceMetrics::from_logical(world_w_log, world_h_log, scale);
-                let asset_surface =
-                    ViewportSurfaceMetrics::from_logical(asset_w_log, asset_h_log, scale);
-                let play_surface =
-                    ViewportSurfaceMetrics::from_logical(play_w_log, play_h_log, scale);
                 let EditorFrameUpdate {
                     surfaces,
                     play_state,
@@ -67,10 +52,21 @@ pub(super) fn start_viewport_timer(
                     &dock.borrow(),
                     &input.borrow(),
                     EditorSurfaceMetrics {
-                        world: world_surface,
-                        asset_preview: asset_surface,
-                        game_view: play_surface,
-                        scale,
+                        world: surface_metrics(
+                            &window,
+                            floating_windows,
+                            acacia_editor::panels::VIEWPORT,
+                        ),
+                        asset_preview: surface_metrics(
+                            &window,
+                            floating_windows,
+                            acacia_editor::panels::ASSET_PREVIEW,
+                        ),
+                        game_view: surface_metrics(
+                            &window,
+                            floating_windows,
+                            acacia_editor::panels::GAME_VIEW,
+                        ),
                     },
                     Instant::now(),
                 );

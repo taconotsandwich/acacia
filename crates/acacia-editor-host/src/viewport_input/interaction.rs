@@ -6,6 +6,7 @@ use acacia_editor::state::ConsoleEntry;
 pub struct ViewportPointer<'a> {
     pub button: &'a str,
     pub pressed: bool,
+    pub cancelled: bool,
     pub alt: bool,
     pub additive: bool,
     pub position: [f32; 2],
@@ -19,6 +20,9 @@ impl ViewportInput {
         render: &RenderCoordinator,
         event: ViewportPointer<'_>,
     ) -> Option<EditorCommandResult> {
+        if event.cancelled {
+            return self.cancel_interaction(session, render);
+        }
         let [x, y] = event.position;
         let [bx, by] = event.buffer_position;
         if event.pressed {
@@ -51,6 +55,24 @@ impl ViewportInput {
                 )
             })
         }
+    }
+
+    pub fn cancel_interaction(
+        &mut self,
+        session: &mut EditorSession,
+        render: &RenderCoordinator,
+    ) -> Option<EditorCommandResult> {
+        let start = self.cancel_drag();
+        render.end_gizmo_drag();
+        render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+        start.map(|(id, transform)| {
+            session.set_node_transform_preview(
+                &id,
+                transform.position,
+                transform.rotation,
+                transform.scale,
+            )
+        })
     }
 
     pub fn move_pointer(

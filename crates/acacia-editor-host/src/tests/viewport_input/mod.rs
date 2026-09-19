@@ -2,6 +2,27 @@ use super::*;
 mod play;
 
 #[test]
+fn cancelled_camera_drag_does_not_retain_fly_keys_for_the_next_drag() {
+    let mut input = ViewportInput::default();
+    input.begin_camera_drag("right", false);
+    input.key("w", true);
+    assert_ne!(input.fly_dir(), Vec3::ZERO);
+    assert!(input.cancel_drag().is_none());
+    input.begin_camera_drag("right", false);
+    assert_eq!(input.fly_dir(), Vec3::ZERO);
+    assert_eq!(input.camera_motion(50.0, 80.0), None);
+}
+
+#[test]
+fn inactive_game_events_do_not_latch_controls_for_later_play() {
+    let mut input = ViewportInput::default();
+    let mut session = crate::test_play_backend::session(Default::default());
+    input.forward_game_key(&mut session, "w", true);
+    input.forward_game_pointer(&mut session, [2.0, 4.0], Some(("left", "down")));
+    assert_eq!(input.release_game_input(), None);
+}
+
+#[test]
 fn fly_keys_and_tool_shortcuts_follow_the_camera_drag_mode() {
     let mut input = ViewportInput::default();
     assert_eq!(

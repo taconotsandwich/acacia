@@ -31,6 +31,7 @@ pub(super) fn wire_input(surface: ActionSurface<'_>, context: &ActionContext) {
                 crate::InputContext::Text => InputContext::Text,
                 crate::InputContext::Graph => InputContext::Graph,
                 crate::InputContext::Game => InputContext::Game,
+                crate::InputContext::Viewport => InputContext::Viewport,
                 _ => InputContext::Control,
             };
             let claim = context.services().claim_input(owner.clone(), kind);
@@ -88,6 +89,10 @@ pub(super) fn wire_input(surface: ActionSurface<'_>, context: &ActionContext) {
 }
 
 pub(in crate::app) fn sync_input(window: &MainWindow, context: &ActionContext) {
+    let hints = context.services().take_input_refresh();
+    if !hints.is_empty() {
+        super::super::apply_refresh(window, context, &hints);
+    }
     let focus = context.services().input_focus().borrow();
     let set = |bridge: EditorBridge<'_>, owner: &DockWindow| {
         bridge.set_text_input_focused(focus.text_focused());
