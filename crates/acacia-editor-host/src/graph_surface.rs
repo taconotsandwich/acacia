@@ -22,6 +22,12 @@ pub struct GraphSurfaceState {
     view: RefCell<GraphView>,
     create_source: RefCell<Vec<GraphNodeCreateOption>>,
     last_origin: Cell<Option<(AssetId, [f32; 2])>>,
+    menus: RefCell<
+        Vec<(
+            acacia_editor::dock::controller::DockWindow,
+            menus::GraphMenus,
+        )>,
+    >,
 }
 
 impl Default for GraphSurfaceState {
@@ -37,6 +43,7 @@ impl GraphSurfaceState {
             view: RefCell::new(GraphView::default()),
             create_source: RefCell::new(Vec::new()),
             last_origin: Cell::new(None),
+            menus: RefCell::new(Vec::new()),
         }
     }
 
@@ -54,6 +61,7 @@ impl GraphSurfaceState {
 
     pub fn clear_document(&self) {
         self.clear_projection();
+        self.menus.borrow_mut().clear();
         self.create_source.borrow_mut().clear();
         self.last_origin.set(None);
         self.clear_pending_port();
@@ -176,7 +184,10 @@ impl GraphSurfaceState {
     }
 }
 
+pub mod commands;
 pub mod gesture;
+mod menus;
+pub use menus::{ContextAction, GraphMenuView};
 mod project;
 pub use project::{project_graph_snapshot, reconcile_graph_origin_shift, GraphPanel};
 
@@ -235,3 +246,7 @@ impl GraphSurfaceState {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/graph_menus.rs"]
+mod menu_tests;

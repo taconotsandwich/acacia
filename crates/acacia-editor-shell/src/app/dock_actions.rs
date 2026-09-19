@@ -113,6 +113,10 @@ fn apply_effects(
         super::surface_sync::clear_panel_drag(window, actions.ui().floating_windows());
     }
     for panel in effects.close_windows {
+        #[cfg(feature = "editor-package-acacia-graph")]
+        actions
+            .graph_surface()
+            .close_window_menus(&DockWindow::Floating(panel.clone()));
         actions.ui().floating_windows().remove_panel(&panel);
     }
     for (panel, open) in effects

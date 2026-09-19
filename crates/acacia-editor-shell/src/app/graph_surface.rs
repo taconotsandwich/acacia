@@ -7,7 +7,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use acacia_editor::graph_authoring::GraphEnumOption;
+use acacia_editor::dock::controller::DockWindow;
 use acacia_editor::session::EditorSession;
 use acacia_graph::PortDirection;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -41,6 +41,7 @@ pub(super) fn sync_graph_surface(
         &panel,
         state,
         clipboard_has_fragment,
+        &DockWindow::Main,
     );
     floating_windows.for_each(|floating| {
         sync_graph_target(
@@ -49,6 +50,7 @@ pub(super) fn sync_graph_surface(
             &panel,
             state,
             clipboard_has_fragment,
+            &DockWindow::Floating(floating.get_panel_id().to_string()),
         )
     });
 }
@@ -59,6 +61,7 @@ pub(super) fn sync_graph_target(
     panel: &Result<Option<GraphPanel>, String>,
     state: &GraphSurfaceState,
     clipboard_has_fragment: bool,
+    owner: &DockWindow,
 ) {
     match panel {
         Ok(Some(panel)) => push_graph_projection(bridge, graph, panel),
@@ -70,7 +73,7 @@ pub(super) fn sync_graph_target(
             );
         }
     }
-    refresh_graph_create_rows(state, graph);
+    project_menus(graph, &state.menu_view(owner));
     let view = state.view();
     graph.set_graph_snap_enabled(view.snap_enabled);
     graph.set_graph_minimap_visible(view.minimap_visible);
@@ -258,59 +261,39 @@ pub(super) fn graph_guide_rows(guides: &[GraphGuide]) -> ModelRc<GraphGuideRow> 
     )
 }
 
-/// Re-rank the cached create-option source against the popover's current filter
-/// and push the surviving rows, resetting the keyboard highlight to the first row.
-/// Shared by the snapshot sync and the transient `graph-create-filter-changed`
-/// handler so the popover's row model and the source list never drift. Pure
-/// re-projection: it reads only the application-owned source (never the session) and
-/// writes only the popover's row/highlight props, so the filter handler stays
-/// non-committing and never disturbs the pointer-capture invariant.
-pub(super) fn refresh_graph_create_rows(state: &GraphSurfaceState, graph: &GraphContract) {
-    let filter = graph.get_graph_create_filter();
-    let rows = state
-        .ranked_create_options(filter.as_str())
-        .into_iter()
-        .map(|option| GraphCreateRow {
-            kind: SharedString::from(option.kind.as_str()),
-            label: SharedString::from(option.label.as_str()),
-            category: SharedString::from(option.category.as_str()),
-        })
-        .collect::<Vec<_>>();
-    graph.set_graph_create_rows(vec_model(rows));
-    // A re-rank changes which row is first, so the highlight always returns to the
-    // top match; keyboard nav then walks down from a well-defined start.
-    graph.set_graph_create_highlight(0);
-}
-
-/// Fill the enum-dropdown popover props from a pure `graph_node_property_options`
-/// result and open it. `anchor` is the field's bottom-left in surface space (the
-/// popover converts it through pan/zoom, like the wire/guide overlays). Writes
-/// only transient per-window popover props -- no session borrow, no command, no
-/// reprojection -- so this stays non-committing; the option click commits later
-/// through the existing by-text setter. Transient state, so it is deliberately
-/// never mirrored to floating windows.
-pub(super) fn open_graph_enum_popover(
+pub(super) fn project_menus(
     graph: &GraphContract,
-    node: &str,
-    property: &str,
-    anchor: [f32; 2],
-    options: &[GraphEnumOption],
+    view: &acacia_editor_host::graph_surface::GraphMenuView,
 ) {
-    graph.set_graph_enum_field_node(SharedString::from(node));
-    graph.set_graph_enum_field_property(SharedString::from(property));
-    graph.set_graph_enum_field_x(anchor[0]);
-    graph.set_graph_enum_field_y(anchor[1]);
+    graph.set_graph_create_open(view.create_open);
+    graph.set_graph_create_x(view.create_anchor[0]);
+    graph.set_graph_create_y(view.create_anchor[1]);
+    graph.set_graph_create_filter(view.filter.as_str().into());
+    graph.set_graph_create_highlight(view.highlight as i32);
+    graph.set_graph_create_rows(vec_model(
+        view.rows
+            .iter()
+            .map(|option| GraphCreateRow {
+                kind: option.kind.as_str().into(),
+                label: option.label.as_str().into(),
+                category: option.category.as_str().into(),
+            })
+            .collect(),
+    ));
+    graph.set_graph_enum_field_open(view.enum_open);
+    graph.set_graph_enum_field_x(view.enum_anchor[0]);
+    graph.set_graph_enum_field_y(view.enum_anchor[1]);
+    graph.set_graph_enum_highlight(view.enum_highlight as i32);
     graph.set_graph_enum_field_rows(vec_model(
-        options
+        view.enum_options
             .iter()
             .map(|option| GraphEnumRow {
-                label: SharedString::from(option.label.as_str()),
-                value: SharedString::from(option.value.as_str()),
+                label: option.label.as_str().into(),
+                value: option.value.as_str().into(),
                 selected: option.selected,
             })
             .collect(),
     ));
-    graph.set_graph_enum_field_open(true);
 }
 
 fn vec_model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {

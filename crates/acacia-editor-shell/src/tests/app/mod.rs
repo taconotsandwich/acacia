@@ -180,8 +180,6 @@ mod game_view_input_mapping;
 mod graph_canvas;
 #[cfg(feature = "editor-package-acacia-graph")]
 mod graph_menus_and_minimap;
-#[cfg(feature = "editor-package-acacia-graph")]
-mod graph_popovers;
 mod icons_and_declarations;
 mod inspector_wiring;
 mod live_routes_and_surfaces;

@@ -1,0 +1,37 @@
+// Infinite modulo-offset dot field for one grid octave. Panning only shifts the
+// fixed field by a sub-cell offset, so the dot count depends solely on the
+// canvas size and the on-screen spacing and always stays bounded. Major dots
+// (every 4th world cell on either axis, anchored in world space so they hold
+// still while panning) use a slightly lighter shade to read as coarse
+// gridlines. Both shades are grid-only, deliberately darker than
+// Theme.soft-border (#202020), so they are not part of the theme token set.
+export component GridDots inherits Rectangle {
+    in property <length> pan-x;
+    in property <length> pan-y;
+    in property <length> spacing;
+
+    property <length> s: Math.max(1px, self.spacing);
+    property <float> col-origin: Math.floor(self.pan-x / self.s);
+    property <float> row-origin: Math.floor(self.pan-y / self.s);
+    property <length> ox: self.pan-x - self.col-origin * self.s;
+    property <length> oy: self.pan-y - self.row-origin * self.s;
+    property <int> cols: Math.ceil(self.width / self.s) + 2;
+    property <int> rows: Math.ceil(self.height / self.s) + 2;
+
+    for i in self.cols * self.rows: Rectangle {
+        property <float> cx: Math.mod(i, root.cols);
+        property <float> cy: Math.floor(i / root.cols);
+        // World cell index (screen index minus the panned-away whole cells);
+        // a multiple of 4 stays a multiple of 4 as the offset wraps, so majors
+        // are pinned to world space.
+        property <bool> major: Math.mod(self.cx - root.col-origin - 1, 4) == 0
+            || Math.mod(self.cy - root.row-origin - 1, 4) == 0;
+        x: root.ox - root.s + self.cx * root.s;
+        y: root.oy - root.s + self.cy * root.s;
+        width: 2px;
+        height: 2px;
+        border-radius: 1px;
+        background: self.major ? #1f1f1f : #141414;
+    }
+}
+

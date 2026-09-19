@@ -56,6 +56,9 @@ pub(super) fn initialize_floating_surface(floating: &FloatingPanelWindow, action
             &panel,
             state,
             session.has_graph_clipboard(),
+            &acacia_editor::dock::controller::DockWindow::Floating(
+                floating.get_panel_id().to_string(),
+            ),
         );
     }
     let frames = acacia_editor_host::render_coordinator::VIEWPORT_SETTLE_FRAME_REQUESTS;

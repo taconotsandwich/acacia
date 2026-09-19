@@ -1,3 +1,9 @@
+import { GraphToolbar } from "graph/toolbar.slint";
+import { GraphMinimap } from "graph/minimap.slint";
+import { GraphCreatePopover } from "graph/create.slint";
+import { GraphEnumPopover } from "graph/enum.slint";
+import { GraphNodeBody } from "graph/node.slint";
+import { GridDots } from "graph/grid.slint";
 import { FocusSession } from "../controls/focus_session.slint";
 import { Theme, GraphPortRow, GraphPropertyRow } from "../theme.slint";
 import { EditorBridge, InputContext } from "../bridge.slint";
@@ -6,55 +12,6 @@ import { GraphContract } from "graph_contract.slint";
 import { Icons } from "../icons.slint";
 import { FlatButton, FlatField, FlatSlider, MonoCheck, AlignedText, AlignedIcon, PanelEmptyState } from "../widgets.slint";
 import { TooltipBubble } from "../tooltip.slint";
-
-// Node body layout constants, mirrored one-for-one from the Rust projection's
-// `NODE_HEADER_HEIGHT` / `PROPERTY_ROW_HEIGHT` in graph_projection.rs. The native
-// header strip and the property rows lay out against exactly the geometry the
-// projection reserves (and the row y-coordinates already assume), so the two
-// sides cannot drift; `graph_layout_constants_mirror_the_rust_projection_consts`
-// pins the pixel values to the Rust consts. Every `* root.zoom` below turns a
-// surface-space constant into on-screen length, matching the node geometry.
-global GraphMetrics {
-    out property <length> node-header-height: 28px;
-    out property <length> property-row-height: 30px;
-}
-
-// Infinite modulo-offset dot field for one grid octave. Panning only shifts the
-// fixed field by a sub-cell offset, so the dot count depends solely on the
-// canvas size and the on-screen spacing and always stays bounded. Major dots
-// (every 4th world cell on either axis, anchored in world space so they hold
-// still while panning) use a slightly lighter shade to read as coarse
-// gridlines. Both shades are grid-only, deliberately darker than
-// Theme.soft-border (#202020), so they are not part of the theme token set.
-component GridDots inherits Rectangle {
-    in property <length> pan-x;
-    in property <length> pan-y;
-    in property <length> spacing;
-
-    property <length> s: Math.max(1px, self.spacing);
-    property <float> col-origin: Math.floor(self.pan-x / self.s);
-    property <float> row-origin: Math.floor(self.pan-y / self.s);
-    property <length> ox: self.pan-x - self.col-origin * self.s;
-    property <length> oy: self.pan-y - self.row-origin * self.s;
-    property <int> cols: Math.ceil(self.width / self.s) + 2;
-    property <int> rows: Math.ceil(self.height / self.s) + 2;
-
-    for i in self.cols * self.rows: Rectangle {
-        property <float> cx: Math.mod(i, root.cols);
-        property <float> cy: Math.floor(i / root.cols);
-        // World cell index (screen index minus the panned-away whole cells);
-        // a multiple of 4 stays a multiple of 4 as the offset wraps, so majors
-        // are pinned to world space.
-        property <bool> major: Math.mod(self.cx - root.col-origin - 1, 4) == 0
-            || Math.mod(self.cy - root.row-origin - 1, 4) == 0;
-        x: root.ox - root.s + self.cx * root.s;
-        y: root.oy - root.s + self.cy * root.s;
-        width: 2px;
-        height: 2px;
-        border-radius: 1px;
-        background: self.major ? #1f1f1f : #141414;
-    }
-}
 
 // Editor-only Graph authoring surface. Node bodies, ports, wires and property
 // controls are painted natively from the projected row models; Slint owns the
@@ -100,9 +57,9 @@ export component GraphPanel inherits Rectangle {
     property <length> marquee-max-x: root.marquee-min-x + GraphContract.graph-gesture.marquee-width * 1px;
     property <length> marquee-max-y: root.marquee-min-y + GraphContract.graph-gesture.marquee-height * 1px;
 
-    property <bool> create-open: false;
-    property <length> create-screen-x: root.width / 2;
-    property <length> create-screen-y: root.canvas-height / 2;
+    property <bool> create-open: GraphContract.graph-create-open;
+    property <length> create-screen-x: GraphContract.graph-create-x * 1px;
+    property <length> create-screen-y: GraphContract.graph-create-y * 1px;
 
     // Canvas-refocus pulse. The create/enum popovers live at the panel root, outside
     // the `canvas` subtree, so a Slint id declared inside the canvas (its key scope,
@@ -129,15 +86,7 @@ export component GraphPanel inherits Rectangle {
     }
 
     function open-create-at(sx: length, sy: length) {
-        root.create-screen-x = sx;
-        root.create-screen-y = sy;
-        // Open on a clean, unfiltered palette: clear the search text and re-rank the
-        // source into the full categorized list (the handler resets the highlight to
-        // the first row). The search field auto-focuses on init, so typing filters
-        // immediately.
-        GraphContract.graph-create-filter = "";
-        GraphContract.graph-create-filter-changed("");
-        root.create-open = true;
+        GraphContract.graph-open-create(sx / 1px, sy / 1px);
     }
 
     // Right-click-without-drag context menu. `sx`/`sy` are canvas-local pointer
@@ -153,23 +102,20 @@ export component GraphPanel inherits Rectangle {
     function open-context-menu(sx: length, sy: length, abs-x: length, abs-y: length) {
         root.menu-anchor-x = sx;
         root.menu-anchor-y = sy;
-        GraphContract.graph-hit-test(
+        let kind = GraphContract.graph-open-context(
             (sx - root.pan-x) / root.zoom / 1px,
             (sy - root.pan-y) / root.zoom / 1px);
-        if (GraphContract.graph-hover-kind == "node") {
-            GraphContract.graph-select-element("node", GraphContract.graph-hover-id, false);
+        if (kind == "node") {
             node-ctx.show({
                 x: abs-x - node-ctx.absolute-position.x,
                 y: abs-y - node-ctx.absolute-position.y,
             });
-        } else if (GraphContract.graph-hover-kind == "edge") {
-            GraphContract.graph-select-element("edge", GraphContract.graph-hover-id, false);
+        } else if (kind == "edge") {
             wire-ctx.show({
                 x: abs-x - wire-ctx.absolute-position.x,
                 y: abs-y - wire-ctx.absolute-position.y,
             });
-        } else if (GraphContract.graph-hover-kind == "port") {
-            GraphContract.graph-select-element("port", GraphContract.graph-hover-id, false);
+        } else if (kind == "port") {
             port-ctx.show({
                 x: abs-x - port-ctx.absolute-position.x,
                 y: abs-y - port-ctx.absolute-position.y,
@@ -185,150 +131,24 @@ export component GraphPanel inherits Rectangle {
     }
 
     function create-node(kind: string) {
-        if (kind == "") {
-            return;
-        }
-        GraphContract.graph-create-node(
-            kind,
-            (root.create-screen-x - root.pan-x) / root.zoom / 1px - GraphContract.graph-origin-x,
-            (root.create-screen-y - root.pan-y) / root.zoom / 1px - GraphContract.graph-origin-y);
-        root.create-open = false;
-        GraphContract.graph-create-filter = "";
-        // Closing destroys the search FlatField before its deferred `changed
-        // has-focus` blur can run, so the field's set-text-focus(false) +
-        // restore-root-focus() never fire and the shared text-input-focused gate
-        // latches true (menu accelerators die, canvas keys go dead). The pair
-        // re-homes the window root -- its `changed has-focus` clears the gate,
-        // exactly as the inspector's reference/component pickers do on close --
-        // THEN pulses the canvas refocus request so key focus returns to the canvas
-        // scope, keeping F/Space/Delete live instead of parking dead on the keyless
-        // window root (see `canvas-refocus-request`).
+        GraphContract.graph-create-node(kind);
         EditorActions.focus-window-root();
         root.canvas-refocus-request += 1;
     }
-
-    // Commit the highlighted palette entry (the Enter / implicit-accept path).
-    // When the filtered palette has rows, create the highlighted one; when the
-    // search text matches nothing but is non-empty, fall back to creating it
-    // verbatim as an exact descriptor kind -- the escape hatch for a kind not yet
-    // present in the graph (non-shader palettes list only kinds already in use).
-    // Either branch routes through the same create-node commit a row click uses.
     function create-highlighted() {
-        if (GraphContract.graph-create-rows.length > 0) {
-            root.create-node(GraphContract.graph-create-rows[
-                Math.clamp(GraphContract.graph-create-highlight, 0,
-                    GraphContract.graph-create-rows.length - 1)].kind);
-        } else if (GraphContract.graph-create-filter != "") {
-            root.create-node(GraphContract.graph-create-filter);
-        }
+        GraphContract.graph-create-highlighted();
+        EditorActions.focus-window-root();
+        root.canvas-refocus-request += 1;
     }
 
     background: Theme.window-bg;
     clip: true;
 
-    // Dense Acacia toolbar: flat monochrome controls, one-pixel separator, and
-    // no gradient or rounded card treatment.
-    Rectangle {
-        x: 0;
-        y: 0;
-        width: 100%;
-        height: root.toolbar-height;
-        background: Theme.header-bg;
-
-        HorizontalLayout {
-            x: Theme.content-inset;
-            y: (parent.height - Theme.field-height) / 2;
-            width: Math.max(0px, parent.width - Theme.content-inset * 2);
-            height: Theme.field-height;
-            spacing: Theme.spacing-tight;
-
-            FlatButton {
-                icon: Icons.plus;
-                text: "Node";
-                prominent: true;
-                enabled: GraphContract.graph-has-document;
-                tooltip: "Create a node at the view centre (Space)";
-                clicked => { root.open-create-at(root.width / 2, root.canvas-height / 2); }
-            }
-            FlatButton {
-                icon: Icons.trash;
-                destructive: true;
-                enabled: GraphContract.graph-has-document;
-                tooltip: "Delete selected graph elements";
-                clicked => { GraphContract.graph-delete-selection(); }
-            }
-            Rectangle { width: 1px; background: Theme.border; }
-            FlatButton {
-                icon: Icons.minus;
-                enabled: GraphContract.graph-has-document;
-                tooltip: "Zoom out";
-                clicked => { root.set-zoom-at(root.zoom / 1.2, root.width / 2, root.canvas-height / 2); }
-            }
-            Text {
-                width: 48px;
-                text: "\{Math.round(root.zoom * 100)}%";
-                color: Theme.dim-text;
-                font-size: Theme.font-body;
-                font-family: Theme.ui-font;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-            FlatButton {
-                icon: Icons.plus;
-                enabled: GraphContract.graph-has-document;
-                tooltip: "Zoom in";
-                clicked => { root.set-zoom-at(root.zoom * 1.2, root.width / 2, root.canvas-height / 2); }
-            }
-            FlatButton {
-                icon: Icons.scale;
-                text: "Frame";
-                enabled: GraphContract.graph-has-document;
-                tooltip: "Frame selection (F)";
-                clicked => { GraphContract.graph-frame-selection(); }
-            }
-            Rectangle { width: 1px; background: Theme.border; }
-            FlatButton {
-                icon: Icons.grid;
-                // The inherited `active` fill shows the toggle state at a glance;
-                // clicking flips the persistent snap flag that gates the drag
-                // preview's grid + alignment snapping.
-                active: GraphContract.graph-snap-enabled;
-                enabled: GraphContract.graph-has-document;
-                tooltip: "Snap to grid";
-                clicked => {
-                    GraphContract.graph-set-snap-enabled(!GraphContract.graph-snap-enabled);
-                }
-            }
-            FlatButton {
-                icon: Icons.map;
-                // Toggles the bottom-right minimap overlay. The inherited `active`
-                // fill mirrors the persistent (view-mirrored) visibility flag.
-                active: GraphContract.graph-minimap-visible;
-                enabled: GraphContract.graph-has-document;
-                tooltip: "Minimap";
-                clicked => {
-                    GraphContract.graph-set-minimap-visible(!GraphContract.graph-minimap-visible);
-                }
-            }
-            Rectangle { horizontal-stretch: 1; }
-            Text {
-                width: Math.min(260px, self.preferred-width);
-                text: GraphContract.graph-domain-label;
-                color: Theme.dim-text;
-                font-size: Theme.font-caption;
-                font-family: Theme.ui-font;
-                horizontal-alignment: right;
-                vertical-alignment: center;
-                overflow: elide;
-            }
-        }
-
-        Rectangle {
-            y: parent.height - 1px;
-            height: 1px;
-            width: 100%;
-            background: Theme.border;
-        }
+    GraphToolbar {
+        width: 100%; height: root.toolbar-height;
+        toolbar-height: root.toolbar-height; canvas-height: root.canvas-height; zoom: root.zoom;
+        open-create-at(x, y) => { root.open-create-at(x, y); }
+        set-zoom-at(value, x, y) => { root.set-zoom-at(value, x, y); }
     }
 
     canvas := Rectangle {
@@ -398,13 +218,13 @@ export component GraphPanel inherits Rectangle {
                 MenuItem {
                     title: "Copy";
                     activated => {
-                        EditorBridge.graph-copy();
+                        GraphContract.graph-context-command("copy");
                     }
                 }
                 MenuItem {
                     title: "Duplicate";
                     activated => {
-                        EditorBridge.graph-duplicate();
+                        GraphContract.graph-context-command("duplicate");
                     }
                 }
                 MenuSeparator { }
@@ -413,13 +233,13 @@ export component GraphPanel inherits Rectangle {
                     activated => {
                         // The node was selected before the menu opened, so this
                         // deletes exactly the right-clicked node.
-                        GraphContract.graph-delete-selection();
+                        GraphContract.graph-context-command("delete");
                     }
                 }
                 MenuItem {
                     title: "Disconnect All";
                     activated => {
-                        GraphContract.graph-node-disconnect-all(GraphContract.graph-hover-id);
+                        GraphContract.graph-context-command("disconnect");
                     }
                 }
             }
@@ -430,7 +250,7 @@ export component GraphPanel inherits Rectangle {
                 MenuItem {
                     title: "Delete Wire";
                     activated => {
-                        GraphContract.graph-disconnect-edge(GraphContract.graph-hover-id);
+                        GraphContract.graph-context-command("delete");
                     }
                 }
             }
@@ -441,7 +261,7 @@ export component GraphPanel inherits Rectangle {
                 MenuItem {
                     title: "Disconnect";
                     activated => {
-                        GraphContract.graph-port-disconnect(GraphContract.graph-hover-id);
+                        GraphContract.graph-context-command("disconnect");
                     }
                 }
             }
@@ -621,7 +441,7 @@ export component GraphPanel inherits Rectangle {
                         // open create popover handles Escape in its search field.
                         // Do not re-home window focus here: that would steal canvas
                         // focus and break F/Space/Delete after clearing a pending port.
-                        root.create-open = false;
+                        GraphContract.graph-close-create();
                         GraphContract.graph-clear-pending-port();
                         accept
                     } else {
@@ -685,455 +505,14 @@ export component GraphPanel inherits Rectangle {
             // agree. The body is the authoritative node visual; its ports and property
             // rows are its children (positioned node-relatively), so they follow the
             // body's live snapped position mid-drag without any per-row follow delta.
-            for node in GraphContract.graph-node-rows: Rectangle {
-                // While dragging, follow the snapped authored position published by
-                // the preview handler (surface = authored + origin). Off-drag it
-                // tracks the projected surface x/y. The snapped-authored fallback is
-                // reseeded to the raw drag each move, so with snapping off (or the
-                // preview callback unwired) this reduces to the old raw follow.
-                x: root.pan-x + (root.drag-node-id == node.id
-                    ? GraphContract.graph-gesture.node-x
-                    : node.x) * root.zoom * 1px;
-                y: root.pan-y + (root.drag-node-id == node.id
-                    ? GraphContract.graph-gesture.node-y
-                    : node.y) * root.zoom * 1px;
-                width: node.width * root.zoom * 1px;
-                height: node.height * root.zoom * 1px;
-                background: Theme.panel-bg;
-                border-width: node.selected || root.drag-node-id == node.id ? 2px : 1px;
-                border-color: node.selected || root.drag-node-id == node.id
-                    ? Theme.accent
-                    : Theme.border;
-                border-radius: Theme.panel-radius;
-                // Selection glow. Slint synthesises the drop shadow from this
-                // rectangle's geometry, so the selected node blooms a soft white
-                // halo around its body. The crisp 2px accent border above stays as
-                // the hard selection edge.
-                drop-shadow-color: node.selected ? #ffffff55 : transparent;
-                drop-shadow-blur: node.selected ? 10px : 0px;
-                drop-shadow-offset-x: 0px;
-                drop-shadow-offset-y: 0px;
-                animate drop-shadow-blur, drop-shadow-color {
-                    duration: 120ms;
-                    easing: ease-out;
-                }
-
-                Rectangle {
-                    x: 0;
-                    y: 0;
-                    width: 100%;
-                    height: Math.min(parent.height, GraphMetrics.node-header-height * root.zoom);
-                    background: Theme.header-bg;
-                    Rectangle {
-                        y: parent.height - 1px;
-                        width: 100%;
-                        height: 1px;
-                        background: Theme.border;
-                    }
-                    // Header done RIGHT: a single-line elided title with the kind as
-                    // a dim, right-aligned tail -- never wrapping, never overflowing
-                    // the node. The 0.62 / 0.38 split mirrors the create-popover rows
-                    // so the title always yields room to the kind tail (both elide).
-                    // Text scales with the canvas zoom, like the node geometry around
-                    // it.
-                    Text {
-                        x: 8px * root.zoom;
-                        width: Math.max(0px, (parent.width - 16px * root.zoom) * 0.62);
-                        height: 100%;
-                        text: node.title;
-                        color: Theme.text;
-                        font-size: Theme.font-body * root.zoom;
-                        font-family: Theme.ui-font;
-                        font-weight: 700;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                    Text {
-                        x: 8px * root.zoom + (parent.width - 16px * root.zoom) * 0.62;
-                        width: Math.max(0px, (parent.width - 16px * root.zoom) * 0.38);
-                        height: 100%;
-                        text: node.kind;
-                        color: Theme.dim-text;
-                        font-size: Theme.font-caption * root.zoom;
-                        font-family: Theme.ui-font;
-                        horizontal-alignment: right;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                }
-
-                drag := TouchArea {
-                    width: 100%; height: 100%;
-                    mouse-cursor: root.drag-node-id == node.id ? MouseCursor.grabbing : MouseCursor.grab;
-                    pointer-event(event) => {
-                        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-                            focus-scope.focus();
-                            GraphContract.graph-gesture = GraphContract.graph-pointer-begin(3, node.id,
-                                (self.absolute-position.x + self.mouse-x - nav.absolute-position.x) / 1px,
-                                (self.absolute-position.y + self.mouse-y - nav.absolute-position.y) / 1px,
-                                event.modifiers.control || event.modifiers.shift);
-                        } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
-                            GraphContract.graph-pointer-end(
-                                (self.absolute-position.x + self.mouse-x - nav.absolute-position.x) / 1px,
-                                (self.absolute-position.y + self.mouse-y - nav.absolute-position.y) / 1px,
-                                event.kind == PointerEventKind.cancel);
-                        }
-                    }
-                    moved => {
-                        if (self.pressed) { GraphContract.graph-gesture = GraphContract.graph-pointer-moved(
-                            (self.absolute-position.x + self.mouse-x - nav.absolute-position.x) / 1px,
-                            (self.absolute-position.y + self.mouse-y - nav.absolute-position.y) / 1px); }
-                    }
-                }
-
-                // Ports sit above node drag handles. Press-drag from a port to draw a
-                // wire and release on a compatible port to connect; a sub-threshold
-                // click still arms the legacy click-then-click flow. Declared after the
-                // drag TouchArea so ports paint above it and capture their own input;
-                // one iteration per row of THIS node's contiguous graph-port-rows slice.
-                for i in node.port-count: port-cell := Rectangle {
-                    property <GraphPortRow> port: GraphContract.graph-port-rows[node.port-start + i];
-                    // Mirror the hover so a `changed` handler can drop the dwell when
-                    // the pointer leaves; a bare `port-touch.has-hover` cannot host one.
-                    property <bool> port-hovered: port-touch.has-hover;
-                    // The source port of the live wire drag keeps an armed (accent)
-                    // look. Compatibility mirrors the service gate exactly (a different
-                    // node, the opposite direction, an identical data type), computed
-                    // Slint-side so no round-trip is needed; incompatible ports dim so
-                    // the valid targets pop.
-                    property <bool> wire-source: root.wire-drag-active && port.id == root.wire-from-port;
-                    property <bool> wire-compatible: root.wire-drag-active && GraphContract.graph-ports-compatible(root.wire-from-port, port.id);
-                    // True for the beat this port spends flashing after refusing an
-                    // incompatible drop (release path stamps root.wire-reject-port-id,
-                    // wire-reject-timer clears it).
-                    property <bool> wire-rejected: root.wire-reject-port-id == port.id;
-                    // Set true once the pointer has dwelt long enough to reveal the
-                    // type tooltip; reset the moment the hover ends.
-                    property <bool> tip-ready: false;
-                    changed port-hovered => {
-                        if (!self.port-hovered) {
-                            self.tip-ready = false;
-                        }
-                    }
-                    // Node-relative placement: the port is a child of the node body, so it
-                    // sits at its offset from the node top-left. Mid-drag the body follows
-                    // the live snapped position, so the port travels with it for free.
-                    x: (port.x - node.x) * root.zoom * 1px;
-                    y: (port.y - node.y) * root.zoom * 1px;
-                    width: Math.max(10px, port.width * root.zoom * 1px);
-                    height: Math.max(10px, port.height * root.zoom * 1px);
-                    // Circle whose visual state layers by priority: a pending arm (or
-                    // the live drag's source port) fills accent, else a connected port
-                    // fills its type tint, else it rests with the field-bg. The border
-                    // prefers the accent for hover/selected/drag-compatible over the tint.
-                    background: GraphContract.graph-pending-port-id == port.id || self.wire-source
-                        ? Theme.accent
-                        : port.connected
-                            ? port.tint
-                            : Theme.field-bg;
-                    // A rejected drop rings the port in the error token for a beat; it
-                    // outranks the hover/compat accent so the refusal reads at a glance.
-                    // The animate block below eases the ring in and back out, so the
-                    // flash is a brief pulse rather than a hard flip.
-                    border-width: self.wire-rejected ? 3px
-                        : port-touch.has-hover || self.wire-compatible ? 2px : 1.5px;
-                    border-color: self.wire-rejected ? Theme.error-text
-                        : port-touch.has-hover || port.selected
-                            || self.wire-compatible || self.wire-source
-                            ? Theme.accent : port.tint;
-                    border-radius: self.width / 2;
-                    // Dim ports that cannot receive the wire so the valid targets read
-                    // instantly; the source and every compatible port stay solid.
-                    opacity: root.wire-drag-active && !self.wire-compatible && !self.wire-source
-                        ? 0.4 : 1.0;
-                    animate background, border-color, border-width, opacity {
-                        duration: 90ms;
-                        easing: ease-out;
-                    }
-                    Text {
-                        x: port.direction == "input" ? 14px : -102px;
-                        y: -4px;
-                        width: 98px;
-                        height: 18px;
-                        text: port.label;
-                        color: Theme.dim-text;
-                        font-size: Theme.font-caption;
-                        font-family: Theme.ui-font;
-                        horizontal-alignment: port.direction == "input" ? left : right;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                    port-touch := TouchArea {
-                        mouse-cursor: MouseCursor.pointer;
-                        pointer-event(event) => {
-                            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-                                focus-scope.focus();
-                                GraphContract.graph-gesture = GraphContract.graph-pointer-begin(4, port.id,
-                                    (self.absolute-position.x + self.mouse-x - nav.absolute-position.x) / 1px,
-                                    (self.absolute-position.y + self.mouse-y - nav.absolute-position.y) / 1px, false);
-                            } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
-                                root.wire-reject-port-id = GraphContract.graph-pointer-end(
-                                    (self.absolute-position.x + self.mouse-x - nav.absolute-position.x) / 1px,
-                                    (self.absolute-position.y + self.mouse-y - nav.absolute-position.y) / 1px,
-                                    event.kind == PointerEventKind.cancel).rejected-port;
-                            }
-                        }
-                        moved => {
-                            if (self.pressed) { GraphContract.graph-gesture = GraphContract.graph-pointer-moved(
-                                (self.absolute-position.x + self.mouse-x - nav.absolute-position.x) / 1px,
-                                (self.absolute-position.y + self.mouse-y - nav.absolute-position.y) / 1px); }
-                        }
-                    }
-
-                    // Dwell before revealing the port's type so sweeping the pointer
-                    // across a dense port field never strobes tooltips. Stops the moment
-                    // the tip is shown or the hover ends.
-                    Timer {
-                        interval: 450ms;
-                        running: port-cell.port-hovered && !port-cell.tip-ready;
-                        triggered => { port-cell.tip-ready = true; }
-                    }
-                    // Reuses the shared editor tooltip bubble/layer (styling matches
-                    // every other tooltip); positioned above the port, offset so the
-                    // cursor never covers it. Label + type, e.g. "Albedo : Color".
-                    TooltipBubble {
-                        x: (parent.width - self.width) / 2;
-                        y: -self.height - 6px;
-                        text: port.label + " : " + port.type-label;
-                        shown: port-cell.tip-ready;
-                    }
-                }
-
-                // Native node property rows -- this node's body panel. Declared after
-                // the ports so the controls paint above both the ports and the full-node
-                // drag TouchArea, capturing their own clicks. One iteration per row of
-                // THIS node's contiguous graph-property-rows slice; each row still
-                // carries its own absolute surface geometry, placed node-relatively
-                // below. Every inner metric multiplies by zoom so the whole node body
-                // reads coherently across the 0.3x-3x range. Real kit widgets only
-                // (FlatField / FlatSlider / MonoCheck / AlignedText+chevron).
-                for i in node.prop-count: prop-row := Rectangle {
-                    property <GraphPropertyRow> prop: GraphContract.graph-property-rows[node.prop-start + i];
-                    // Node-relative placement, like the ports above: the row is a child
-                    // of the node body, so it rides the body's live snapped drag position.
-                    x: (prop.x - node.x) * root.zoom * 1px;
-                    y: (prop.y - node.y) * root.zoom * 1px;
-                    width: prop.width * root.zoom * 1px;
-                    height: GraphMetrics.property-row-height * root.zoom;
-
-                    // Control column geometry: the label spans the left 82 surface-px
-                    // and the control runs from 86px to the right edge; a color row's
-                    // channel fields lead with a 14px swatch + 4px gap. Everything
-                    // scales with the canvas zoom.
-                    property <length> ctl-left: 86px * root.zoom;
-                    property <length> ctl-width: Math.max(0px, self.width - self.ctl-left);
-                    property <length> ctl-height: 22px * root.zoom;
-                    property <length> ctl-y: (self.height - self.ctl-height) / 2;
-                    property <length> tile-gap: 2px * root.zoom;
-                    property <length> tiles-left: prop.is-color
-                        ? self.ctl-left + 18px * root.zoom
-                        : self.ctl-left;
-                    property <length> tiles-width: Math.max(0px, self.width - self.tiles-left);
-                    property <int> tile-count: prop.is-color ? 4 : Math.max(1, prop.component-count);
-                    property <length> tile-width:
-                        (self.tiles-width - (self.tile-count - 1) * self.tile-gap) / self.tile-count;
-
-                    // Row separator along the bottom edge.
-                    Rectangle {
-                        y: parent.height - 1px;
-                        width: 100%;
-                        height: 1px;
-                        background: Theme.soft-border;
-                    }
-
-                    // Label (left column), dim + elided, scaling with zoom.
-                    AlignedText {
-                        x: 0;
-                        width: prop-row.ctl-left - 4px * root.zoom;
-                        text: prop.label;
-                        color: Theme.dim-text;
-                        label-font-size: Theme.font-caption * root.zoom;
-                    }
-
-                    // Control by kind. Each control is interactive
-                    // (`graph-body-interactive`); its commit routes through the
-                    // by-text setters via graph-commit-property, and the FlatFields
-                    // carry the kit's commit-stamp so a reprojection-pushed value
-                    // re-seeds the field (the Inspector's discipline) and a blur never
-                    // commits stale text after a delegate is reused across rows.
-                    if prop.control-kind == "text": FlatField {
-                        x: prop-row.ctl-left;
-                        y: prop-row.ctl-y;
-                        width: prop-row.ctl-width;
-                        control-height: prop-row.ctl-height;
-                        text-size: Theme.font-caption * root.zoom;
-                        text: prop.value;
-                        commit-stamp: prop.node-id + "\n" + prop.property-id;
-                        interactive: root.graph-body-interactive;
-                        // Enter and blur-commit both fire `accepted`; Escape reverts
-                        // via the kit default. Scalar -> whole-value commit (-1).
-                        accepted(value) => {
-                            GraphContract.graph-commit-property(
-                                prop.node-id, prop.property-id, -1, value);
-                        }
-                    }
-                    if prop.control-kind == "slider": FlatSlider {
-                        x: prop-row.ctl-left;
-                        y: prop-row.ctl-y;
-                        width: prop-row.ctl-width;
-                        control-height: prop-row.ctl-height;
-                        minimum: 0;
-                        maximum: 1;
-                        value: prop.value.to-float();
-                        commit-stamp: prop.node-id + ":" + prop.property-id;
-                        interactive: root.graph-body-interactive;
-                        // One commit per gesture on release / inline edit. Format the
-                        // clamped value to fixed decimals so the f64 by-text parser
-                        // round-trips it. Whole-value commit (-1).
-                        edited(v) => {
-                            GraphContract.graph-commit-property(
-                                prop.node-id, prop.property-id, -1, v.to-fixed(6));
-                        }
-                    }
-                    if prop.control-kind == "bool": MonoCheck {
-                        x: prop-row.ctl-left;
-                        y: prop-row.ctl-y;
-                        control-height: prop-row.ctl-height;
-                        box-size: 16px * root.zoom;
-                        checked: prop.checked;
-                        interactive: root.graph-body-interactive;
-                        // The by-text bool parser accepts "true"/"false". Whole-value
-                        // commit (-1).
-                        toggled(value) => {
-                            GraphContract.graph-commit-property(
-                                prop.node-id, prop.property-id, -1, value ? "true" : "false");
-                        }
-                    }
-                    // Enum: a ComboField-STYLED button (composed from kit primitives)
-                    // -- the current label plus a chevron in a field box. Clicking it
-                    // opens the existing enum popover, which then commits through
-                    // graph-enum-field-select unchanged.
-                    if prop.control-kind == "enum": Rectangle {
-                        x: prop-row.ctl-left;
-                        y: prop-row.ctl-y;
-                        width: prop-row.ctl-width;
-                        height: prop-row.ctl-height;
-                        background: Theme.field-bg;
-                        border-width: 1px;
-                        border-color: Theme.border;
-                        border-radius: Theme.control-radius;
-                        HorizontalLayout {
-                            padding-left: 8px * root.zoom;
-                            padding-right: 6px * root.zoom;
-                            spacing: 6px * root.zoom;
-                            AlignedText {
-                                text: prop.value;
-                                color: Theme.text;
-                                label-font-size: Theme.font-caption * root.zoom;
-                                horizontal-stretch: 1;
-                            }
-                            AlignedIcon {
-                                source: Icons.chevron-down;
-                                tint: Theme.text;
-                                icon-size: Theme.icon-size-sm * root.zoom;
-                                y-nudge: Theme.baseline-nudge;
-                            }
-                        }
-                        // Anchor the dropdown at the button's bottom-left in SURFACE
-                        // coords (ctl-left 86, ctl-y 4 + ctl-height 22 = +26 below the
-                        // row top).
-                        if root.graph-body-interactive: TouchArea {
-                            mouse-cursor: MouseCursor.pointer;
-                            clicked => {
-                                GraphContract.graph-open-enum(
-                                    prop.node-id,
-                                    prop.property-id,
-                                    prop.x + 86,
-                                    prop.y + 26);
-                            }
-                        }
-                    }
-                    // Color rows lead with a display-only swatch (14x18 surface-px,
-                    // tinted by the row swatch).
-                    if prop.is-color: Rectangle {
-                        x: prop-row.ctl-left;
-                        y: (prop-row.height - 18px * root.zoom) / 2;
-                        width: 14px * root.zoom;
-                        height: 18px * root.zoom;
-                        background: prop.swatch;
-                        border-width: 1px;
-                        border-color: Theme.loud-border;
-                        border-radius: Theme.control-radius;
-                    }
-                    // Vector / color channel fields, tiled across the control column
-                    // with 2px gaps; each is gated on the row's component count so a
-                    // 2/3/4-component row reuses the same block.
-                    if (prop.control-kind == "vector" || prop.control-kind == "color")
-                        && prop.component-count >= 1: FlatField {
-                        x: prop-row.tiles-left;
-                        y: prop-row.ctl-y;
-                        width: prop-row.tile-width;
-                        control-height: prop-row.ctl-height;
-                        text-size: Theme.font-caption * root.zoom;
-                        alignment: center;
-                        text: prop.value-x;
-                        commit-stamp: prop.node-id + "\n" + prop.property-id;
-                        interactive: root.graph-body-interactive;
-                        // Per-channel commit: component index 0.
-                        accepted(value) => {
-                            GraphContract.graph-commit-property(
-                                prop.node-id, prop.property-id, 0, value);
-                        }
-                    }
-                    if (prop.control-kind == "vector" || prop.control-kind == "color")
-                        && prop.component-count >= 2: FlatField {
-                        x: prop-row.tiles-left + prop-row.tile-width + prop-row.tile-gap;
-                        y: prop-row.ctl-y;
-                        width: prop-row.tile-width;
-                        control-height: prop-row.ctl-height;
-                        text-size: Theme.font-caption * root.zoom;
-                        alignment: center;
-                        text: prop.value-y;
-                        commit-stamp: prop.node-id + "\n" + prop.property-id;
-                        interactive: root.graph-body-interactive;
-                        accepted(value) => {
-                            GraphContract.graph-commit-property(
-                                prop.node-id, prop.property-id, 1, value);
-                        }
-                    }
-                    if (prop.control-kind == "vector" || prop.control-kind == "color")
-                        && prop.component-count >= 3: FlatField {
-                        x: prop-row.tiles-left + 2 * (prop-row.tile-width + prop-row.tile-gap);
-                        y: prop-row.ctl-y;
-                        width: prop-row.tile-width;
-                        control-height: prop-row.ctl-height;
-                        text-size: Theme.font-caption * root.zoom;
-                        alignment: center;
-                        text: prop.value-z;
-                        commit-stamp: prop.node-id + "\n" + prop.property-id;
-                        interactive: root.graph-body-interactive;
-                        accepted(value) => {
-                            GraphContract.graph-commit-property(
-                                prop.node-id, prop.property-id, 2, value);
-                        }
-                    }
-                    if (prop.control-kind == "vector" || prop.control-kind == "color")
-                        && prop.component-count >= 4: FlatField {
-                        x: prop-row.tiles-left + 3 * (prop-row.tile-width + prop-row.tile-gap);
-                        y: prop-row.ctl-y;
-                        width: prop-row.tile-width;
-                        control-height: prop-row.ctl-height;
-                        text-size: Theme.font-caption * root.zoom;
-                        alignment: center;
-                        text: prop.value-w;
-                        commit-stamp: prop.node-id + "\n" + prop.property-id;
-                        interactive: root.graph-body-interactive;
-                        accepted(value) => {
-                            GraphContract.graph-commit-property(
-                                prop.node-id, prop.property-id, 3, value);
-                        }
-                    }
-                }
+            for node in GraphContract.graph-node-rows: GraphNodeBody {
+                node: node; pan-x: root.pan-x; pan-y: root.pan-y; zoom: root.zoom;
+                drag-node-id: root.drag-node-id; graph-body-interactive: root.graph-body-interactive;
+                wire-drag-active: root.wire-drag-active; wire-from-port: root.wire-from-port;
+                wire-reject-port-id <=> root.wire-reject-port-id;
+                focus-canvas => { focus-scope.focus(); }
+                canvas-x => { nav.absolute-position.x }
+                canvas-y => { nav.absolute-position.y }
             }
 
             // Alignment guides, drawn only while a node drag is snapping. Each row
@@ -1184,96 +563,10 @@ export component GraphPanel inherits Rectangle {
             // minimap_fit_region / minimap_transform helpers in graph_projection.rs.
             // Declared last so its TouchArea sits atop the other overlays, but only
             // within its own 160x108 bounds -- it never steals gestures elsewhere.
-            if GraphContract.graph-minimap-visible: minimap := Rectangle {
-                width: 160px;
-                height: 108px;
-                x: parent.width - self.width - 12px;
-                y: parent.height - self.height - 12px;
-                background: Theme.panel-bg;
-                border-width: 1px;
-                border-color: Theme.border;
-                border-radius: Theme.panel-radius;
-                clip: true;
-
-                // Inner draw box (panel minus a uniform padding).
-                property <length> pad: 6px;
-                property <length> box-w: self.width - 2 * self.pad;
-                property <length> box-h: self.height - 2 * self.pad;
-
-                // Visible canvas mapped back into SURFACE space: origin = -pan/zoom,
-                // size = px/zoom.
-                property <float> vp-x: -root.pan-x / root.zoom / 1px;
-                property <float> vp-y: -root.pan-y / root.zoom / 1px;
-                property <float> vp-w: EditorBridge.graph-px-width / root.zoom / 1px;
-                property <float> vp-h: EditorBridge.graph-px-height / root.zoom / 1px;
-
-                // Framed region: content bounds unioned with the viewport, or the
-                // viewport alone when the graph is empty (zero-size content
-                // sentinel). Mirrors minimap_fit_region.
-                property <bool> has-content: GraphContract.graph-content-width > 0
-                    && GraphContract.graph-content-height > 0;
-                property <float> region-x: self.has-content
-                    ? Math.min(GraphContract.graph-content-x, self.vp-x) : self.vp-x;
-                property <float> region-y: self.has-content
-                    ? Math.min(GraphContract.graph-content-y, self.vp-y) : self.vp-y;
-                property <float> region-r: self.has-content
-                    ? Math.max(GraphContract.graph-content-x + GraphContract.graph-content-width,
-                        self.vp-x + self.vp-w)
-                    : self.vp-x + self.vp-w;
-                property <float> region-b: self.has-content
-                    ? Math.max(GraphContract.graph-content-y + GraphContract.graph-content-height,
-                        self.vp-y + self.vp-h)
-                    : self.vp-y + self.vp-h;
-                property <float> region-w: Math.max(0.0001, self.region-r - self.region-x);
-                property <float> region-h: Math.max(0.0001, self.region-b - self.region-y);
-
-                // Uniform, aspect-preserving fit centered in the box. Mirrors
-                // minimap_transform: fit-scale = min(box/region) minimap-px per
-                // surface unit; off = box-relative centering (plus the padding).
-                property <length> fit-scale: Math.min(self.box-w / self.region-w,
-                    self.box-h / self.region-h);
-                property <length> off-x: self.pad + (self.box-w - self.region-w * self.fit-scale) / 2;
-                property <length> off-y: self.pad + (self.box-h - self.region-h * self.fit-scale) / 2;
-
-                // Node blips: soft-border gray at rest, white accent when selected.
-                for node in GraphContract.graph-node-rows: Rectangle {
-                    x: minimap.off-x + (node.x - minimap.region-x) * minimap.fit-scale;
-                    y: minimap.off-y + (node.y - minimap.region-y) * minimap.fit-scale;
-                    width: Math.max(2px, node.width * minimap.fit-scale);
-                    height: Math.max(2px, node.height * minimap.fit-scale);
-                    background: node.selected ? Theme.accent : Theme.soft-border;
-                    border-width: node.selected ? 0px : 1px;
-                    border-color: Theme.loud-border;
-                }
-
-                // Viewport indicator: the visible surface rect, 1px #505050 stroked.
-                Rectangle {
-                    x: minimap.off-x + (minimap.vp-x - minimap.region-x) * minimap.fit-scale;
-                    y: minimap.off-y + (minimap.vp-y - minimap.region-y) * minimap.fit-scale;
-                    width: minimap.vp-w * minimap.fit-scale;
-                    height: minimap.vp-h * minimap.fit-scale;
-                    background: transparent;
-                    border-width: 1px;
-                    border-color: #505050;
-                }
-
-                TouchArea {
-                    width: 100%; height: 100%; mouse-cursor: MouseCursor.pointer;
-                    property <float> surface-x: minimap.region-x + (self.mouse-x - minimap.off-x) / minimap.fit-scale;
-                    property <float> surface-y: minimap.region-y + (self.mouse-y - minimap.off-y) / minimap.fit-scale;
-                    pointer-event(event) => {
-                        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-                            focus-scope.focus();
-                            GraphContract.graph-gesture = GraphContract.graph-minimap-begin(self.surface-x, self.surface-y,
-                                EditorBridge.graph-px-width / 1px, EditorBridge.graph-px-height / 1px);
-                        } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
-                            GraphContract.graph-pointer-end(self.surface-x, self.surface-y, event.kind == PointerEventKind.cancel);
-                        }
-                    }
-                    moved => {
-                        if (self.pressed) { GraphContract.graph-gesture = GraphContract.graph-pointer-moved(self.surface-x, self.surface-y); }
-                    }
-                }
+            if GraphContract.graph-minimap-visible: GraphMinimap {
+                x: parent.width - self.width - 12px; y: parent.height - self.height - 12px;
+                pan-x: root.pan-x; pan-y: root.pan-y; zoom: root.zoom;
+                focus-canvas => { focus-scope.focus(); }
             }
         }
 
@@ -1322,313 +615,17 @@ export component GraphPanel inherits Rectangle {
         }
     }
 
-    // Searchable in-panel creation palette. The top field is a live search box
-    // (auto-focused on open); domain packages populate the ranked rows below. The
-    // exact-kind fallback survives as the `+` button and the empty-result Enter
-    // path, so a custom descriptor not yet in the graph can still be created and the
-    // shell never hard-codes Shader Graph node kinds. The list stays flat -- the
-    // category shows as a dim per-row suffix, not a header -- so filtering only
-    // reorders and prunes it.
-    if root.create-open: Rectangle {
-        width: 100%;
-        height: 100%;
-        // Full-panel scrim: a click anywhere outside the popover closes it without
-        // creating anything (the popover and its rows sit above and absorb their own clicks).
-        TouchArea {
-            width: 100%;
-            height: 100%;
-            // Click-outside close. The popover's create-nav FocusScope holds keyboard
-            // focus on its search field while open; tearing it down leaves window focus
-            // parked on nothing (canvas F/Space/Delete keys die until the next click). The
-            // pair re-homes the window root as the scrim closes (mirroring the popover's
-            // other closes), THEN returns key focus to the canvas scope so F/Space/Delete
-            // stay live -- the user clicked ON the canvas, so it should be key-live at
-            // once. Clearing the pending port matches the canvas Escape close site.
-            clicked => {
-                root.create-open = false;
-                GraphContract.graph-clear-pending-port();
-                EditorActions.focus-window-root();
-                root.canvas-refocus-request += 1;
-            }
-        }
-        Rectangle {
-            x: Math.clamp(root.create-screen-x, 8px, Math.max(8px, root.width - self.width - 8px));
-            y: Math.clamp(root.toolbar-height + root.create-screen-y, root.toolbar-height + 8px,
-                Math.max(root.toolbar-height + 8px, root.height - self.height - root.status-height - 8px));
-            width: 300px;
-            height: Math.min(360px, 76px + GraphContract.graph-create-rows.length * Theme.row-height);
-            background: Theme.popup-bg;
-            border-width: 1px;
-            border-color: Theme.loud-border;
-            border-radius: Theme.panel-radius;
-            clip: true;
-
-            // Absorb clicks on the popover chrome (padding, gaps between rows) so they do
-            // not fall through to the scrim and close the popover.
-            TouchArea {
-                width: 100%;
-                height: 100%;
-            }
-
-            // The popover's key scope. The search TextInput keeps keyboard focus for
-            // typing, but a single-line TextInput still *accepts* Up/Down (it treats them
-            // as caret line-moves), so they never bubble back up to a plain key-pressed
-            // handler here. We intercept them one phase earlier: capture-key-pressed runs
-            // on this ancestor scope BEFORE the focused TextInput sees the key, so Up/Down
-            // walk the highlighted row (clamped, no wrap -- there is no other list-nav in
-            // the editor to mirror, so the plan's clamp default applies) while every other
-            // key is rejected straight through to the field. Enter (create) and Escape
-            // (close) fall through to the field's accepted/cancelled callbacks below.
-            create-nav := FocusScope {
-                width: 100%;
-                height: 100%;
-                capture-key-pressed(event) => {
-                    if (event.text == Key.DownArrow) {
-                        GraphContract.graph-create-highlight = Math.min(
-                            GraphContract.graph-create-highlight + 1,
-                            Math.max(0, GraphContract.graph-create-rows.length - 1));
-                        return accept;
-                    } else if (event.text == Key.UpArrow) {
-                        GraphContract.graph-create-highlight =
-                            Math.max(0, GraphContract.graph-create-highlight - 1);
-                        return accept;
-                    }
-                    return reject;
-                }
-
-                search-field := FlatField {
-                    x: 8px;
-                    y: 8px;
-                    width: parent.width - 52px;
-                    height: Theme.field-height;
-                    text: GraphContract.graph-create-filter;
-                    placeholder: "Search or type a node kind";
-                    // Live filter: `edited` already drives the ranked list, so clicking
-                    // away must not fire a commit.
-                    commit-on-blur: false;
-                    // The popover is re-instantiated each time create-open flips true, so
-                    // init runs on every open -- forward focus here or the first
-                    // keystrokes land on the parked canvas scope and are dropped.
-                    init => {
-                        // Park the window root first (inspector picker precedent): if an
-                        // earlier surface left the text-input-focused gate latched,
-                        // capturing the root here re-arms a clean focus chain before this
-                        // field grabs focus, so a stale latch cannot survive the open.
-                        EditorActions.focus-window-root();
-                        self.focus();
-                    }
-                    edited(value) => {
-                        GraphContract.graph-create-filter = value;
-                        GraphContract.graph-create-filter-changed(value);
-                    }
-                    // Enter commits the highlighted entry (or the exact typed kind when
-                    // nothing matches) through the shared create-node path.
-                    accepted(value) => {
-                        root.create-highlighted();
-                    }
-                    // Escape abandons the popover without creating anything. Closing
-                    // tears this field down before its deferred blur restores focus, so
-                    // the pair re-homes the window root here too (clears the latched
-                    // text-input-focused gate), matching create-node's close, THEN returns
-                    // key focus to the canvas scope so F/Space/Delete stay live after the
-                    // close instead of parking dead on the keyless window root.
-                    cancelled => {
-                        root.create-open = false;
-                        EditorActions.focus-window-root();
-                        root.canvas-refocus-request += 1;
-                    }
-                }
-                FlatButton {
-                    x: parent.width - 38px;
-                    y: 8px;
-                    width: 30px;
-                    icon: Icons.plus;
-                    prominent: true;
-                    enabled: GraphContract.graph-create-filter != "";
-                    tooltip: "Create exact descriptor kind";
-                    clicked => { root.create-node(GraphContract.graph-create-filter); }
-                }
-                Rectangle {
-                    x: 8px;
-                    y: 42px;
-                    width: parent.width - 16px;
-                    height: 1px;
-                    background: Theme.border;
-                }
-                for option[index] in GraphContract.graph-create-rows: Rectangle {
-                    x: 8px;
-                    y: 44px + index * Theme.row-height;
-                    width: parent.width - 16px;
-                    height: Theme.row-height;
-                    // The highlighted row (keyboard nav or hover) carries the panel's
-                    // hover fill; a press deepens to the selection fill. Hover writes the
-                    // shared highlight so the mouse and keyboard share one cursor.
-                    background: option-touch.pressed
-                        ? Theme.selection-bg
-                        : (index == GraphContract.graph-create-highlight ? Theme.hover-bg : transparent);
-                    Text {
-                        x: 4px;
-                        width: parent.width * 0.62;
-                        height: 100%;
-                        text: option.label;
-                        color: Theme.text;
-                        font-size: Theme.font-body;
-                        font-family: Theme.ui-font;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                    Text {
-                        x: parent.width * 0.62;
-                        width: parent.width * 0.38 - 4px;
-                        height: 100%;
-                        text: option.category;
-                        color: Theme.dim-text;
-                        font-size: Theme.font-caption;
-                        font-family: Theme.ui-font;
-                        horizontal-alignment: right;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                    option-touch := TouchArea {
-                        mouse-cursor: MouseCursor.pointer;
-                        clicked => { root.create-node(option.kind); }
-                        // Mouse hover moves the shared highlight onto this row.
-                        changed has-hover => {
-                            if (self.has-hover) {
-                                GraphContract.graph-create-highlight = index;
-                            }
-                        }
-                    }
-                }
-            }
-        }
+    if root.create-open: GraphCreatePopover {
+        width: 100%; height: 100%; toolbar-height: root.toolbar-height; status-height: root.status-height;
+        create-screen-x: root.create-screen-x; create-screen-y: root.create-screen-y;
+        create-node(kind) => { root.create-node(kind); }
+        create-highlighted => { root.create-highlighted(); }
+        refocus => { root.canvas-refocus-request += 1; }
     }
-
-    // Enum-value dropdown. A native node-body enum button opens this popover via
-    // the graph-open-enum handler, anchored at the field's on-screen position
-    // (field surface rect -> panel via pan/zoom). Styled like the create
-    // popover/context menus: panel fill, a one-pixel loud border, 11px mono rows,
-    // and a white accent on the current value. Clicking a row commits through
-    // graph-enum-field-select (the existing by-text setter) and closes; Escape or a
-    // click outside closes without committing.
-    if GraphContract.graph-enum-field-open: Rectangle {
-        width: 100%;
-        height: 100%;
-        // Full-panel scrim: a click anywhere outside the popover closes it without
-        // committing (the popover and its rows sit above and absorb their own clicks).
-        TouchArea {
-            width: 100%;
-            height: 100%;
-            // Click-outside close. The popover's enum-nav FocusScope holds keyboard
-            // focus while open; tearing it down leaves window focus parked on nothing
-            // (canvas F/Space/Delete keys die until the next click). The pair re-homes the
-            // window root as the scrim closes (mirroring the create popover's closes), THEN
-            // returns key focus to the canvas scope so F/Space/Delete stay live -- the user
-            // clicked ON the canvas, so it should be key-live at once.
-            clicked => {
-                GraphContract.graph-enum-field-open = false;
-                EditorActions.focus-window-root();
-                root.canvas-refocus-request += 1;
-            }
-        }
-        Rectangle {
-            property <length> anchor-x: root.pan-x + GraphContract.graph-enum-field-x * root.zoom * 1px;
-            property <length> anchor-y: root.toolbar-height + root.pan-y
-                + GraphContract.graph-enum-field-y * root.zoom * 1px;
-            x: Math.clamp(self.anchor-x, 8px, Math.max(8px, root.width - self.width - 8px));
-            y: Math.clamp(self.anchor-y, root.toolbar-height + 8px,
-                Math.max(root.toolbar-height + 8px, root.height - self.height - root.status-height - 8px));
-            width: 200px;
-            height: Math.min(320px, 8px + GraphContract.graph-enum-field-rows.length * Theme.row-height);
-            background: Theme.popup-bg;
-            border-width: 1px;
-            border-color: Theme.loud-border;
-            border-radius: Theme.panel-radius;
-            clip: true;
-
-            // Absorb clicks on the popover chrome (padding between rows) so they do
-            // not fall through to the scrim and close the popover.
-            TouchArea {
-                width: 100%;
-                height: 100%;
-            }
-
-            enum-nav := FocusScope {
-                property <int> highlight: 0;
-                width: 100%;
-                height: 100%;
-                // The popover is re-instantiated on every open, so init runs each
-                // time -- take focus or the arrow/Enter/Escape keys land on the parked
-                // canvas scope. There is no TextInput here, so a plain key-pressed (not
-                // capture) suffices for list nav (clamped, no wrap).
-                init => {
-                    self.focus();
-                }
-                key-pressed(event) => {
-                    if (event.text == Key.DownArrow) {
-                        self.highlight = Math.min(self.highlight + 1,
-                            Math.max(0, GraphContract.graph-enum-field-rows.length - 1));
-                        return accept;
-                    } else if (event.text == Key.UpArrow) {
-                        self.highlight = Math.max(0, self.highlight - 1);
-                        return accept;
-                    } else if (event.text == Key.Return) {
-                        if (GraphContract.graph-enum-field-rows.length > 0) {
-                            GraphContract.graph-enum-field-select(
-                                GraphContract.graph-enum-field-rows[
-                                    Math.clamp(self.highlight, 0,
-                                        GraphContract.graph-enum-field-rows.length - 1)].value);
-                        }
-                        return accept;
-                    } else if (event.text == Key.Escape) {
-                        GraphContract.graph-enum-field-open = false;
-                        // enum-nav (the popover's focus holder) is torn down on close, so
-                        // the pair re-homes the window root -- or focus is left parked on
-                        // nothing and the canvas keys go dead until the next click -- THEN
-                        // returns key focus to the canvas scope so F/Space/Delete stay live
-                        // after the close instead of parking dead on the keyless root.
-                        EditorActions.focus-window-root();
-                        root.canvas-refocus-request += 1;
-                        return accept;
-                    }
-                    return reject;
-                }
-
-                for option[index] in GraphContract.graph-enum-field-rows: Rectangle {
-                    x: 4px;
-                    y: 4px + index * Theme.row-height;
-                    width: parent.width - 8px;
-                    height: Theme.row-height;
-                    // Keyboard/hover highlight carries the panel's hover fill; a press
-                    // deepens to the selection fill. Hover writes the shared highlight
-                    // so mouse and keyboard share one cursor.
-                    background: enum-option-touch.pressed
-                        ? Theme.selection-bg
-                        : (index == enum-nav.highlight ? Theme.hover-bg : transparent);
-                    Text {
-                        x: 6px;
-                        width: parent.width - 12px;
-                        height: 100%;
-                        text: option.label;
-                        // The current value is the white accent; the rest are ordinary text.
-                        color: option.selected ? Theme.accent : Theme.text;
-                        font-size: Theme.font-body;
-                        font-family: Theme.ui-font;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                    enum-option-touch := TouchArea {
-                        mouse-cursor: MouseCursor.pointer;
-                        clicked => { GraphContract.graph-enum-field-select(option.value); }
-                        changed has-hover => {
-                            if (self.has-hover) {
-                                enum-nav.highlight = index;
-                            }
-                        }
-                    }
-                }
-            }
-        }
+    if GraphContract.graph-enum-field-open: GraphEnumPopover {
+        width: 100%; height: 100%; toolbar-height: root.toolbar-height; status-height: root.status-height;
+        pan-x: root.pan-x; pan-y: root.pan-y; zoom: root.zoom;
+        refocus => { root.canvas-refocus-request += 1; }
     }
 
     // Clears the drag-to-connect rejection flash. Driven purely by the property:

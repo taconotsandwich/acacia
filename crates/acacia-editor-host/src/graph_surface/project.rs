@@ -24,6 +24,7 @@ impl GraphSurfaceState {
             self.clear_document();
             return Ok(None);
         };
+        self.reconcile_menus(session);
         let pending = self.view.borrow().pending_port.clone();
         if self
             .last_origin

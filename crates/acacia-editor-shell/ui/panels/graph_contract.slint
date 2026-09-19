@@ -59,17 +59,19 @@ export global GraphContract {
     // `graph-create-highlight` is the keyboard/hover-highlighted row index into
     // the already filtered rows. Ranking is performed in Rust. Both are
     // transient per-window state and are deliberately not mirrored.
-    in-out property <string> graph-create-filter;
-    in-out property <int> graph-create-highlight;
+    in property <bool> graph-create-open;
+    in property <float> graph-create-x;
+    in property <float> graph-create-y;
+    in property <string> graph-create-filter;
+    in property <int> graph-create-highlight;
 
     // --- Enum-value popover ---
     // The anchor is in surface space. All of this state is transient per-window
     // state and is deliberately not mirrored to floating windows.
-    in-out property <bool> graph-enum-field-open;
-    in-out property <string> graph-enum-field-node;
-    in-out property <string> graph-enum-field-property;
-    in-out property <float> graph-enum-field-x;
-    in-out property <float> graph-enum-field-y;
+    in property <bool> graph-enum-field-open;
+    in property <int> graph-enum-highlight;
+    in property <float> graph-enum-field-x;
+    in property <float> graph-enum-field-y;
     in property <[GraphEnumRow]> graph-enum-field-rows;
 
     in property <string> graph-pending-port-id;
@@ -111,12 +113,18 @@ export global GraphContract {
     // and notes -- the same set a marquee over the whole canvas would pick.
     callback graph-select-all();
     callback graph-delete-selection();
-    callback graph-create-node(string, float, float);
+    callback graph-open-context(float, float) -> string;
+    callback graph-context-command(string);
+    callback graph-open-create(float, float);
+    callback graph-close-create();
+    callback graph-create-node(string);
+    callback graph-create-highlighted();
+    callback graph-create-highlight-changed(int);
+    callback graph-close-enum();
+    callback graph-enum-highlight-changed(int);
+    callback graph-enum-accept();
     callback graph-create-filter-changed(string);
     callback graph-enum-field-select(string /* value */);
-    callback graph-disconnect-edge(string);
-    callback graph-node-disconnect-all(string /* node id */);
-    callback graph-port-disconnect(string /* port id */);
     callback graph-hit-test(float /* surface x */, float /* surface y */);
     callback graph-set-viewport(float, float, float);
     callback graph-frame-selection();

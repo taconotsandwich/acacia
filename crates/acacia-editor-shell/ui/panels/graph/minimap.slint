@@ -1,0 +1,102 @@
+import { Theme, GraphNodeRow, GraphPortRow, GraphPropertyRow } from "../../theme.slint";
+import { EditorBridge } from "../../bridge.slint";
+import { EditorActions } from "../../editor_actions.slint";
+import { GraphContract } from "../graph_contract.slint";
+import { Icons } from "../../icons.slint";
+import { FlatButton, FlatField, FlatSlider, MonoCheck, AlignedText, AlignedIcon, PanelEmptyState } from "../../widgets.slint";
+import { TooltipBubble } from "../../tooltip.slint";
+
+export component GraphMinimap inherits Rectangle {
+    in property <length> pan-x;
+    in property <length> pan-y;
+    in property <float> zoom;
+    callback focus-canvas();
+
+width: 160px;
+height: 108px;
+background: Theme.panel-bg;
+border-width: 1px;
+border-color: Theme.border;
+border-radius: Theme.panel-radius;
+clip: true;
+
+// Inner draw box (panel minus a uniform padding).
+property <length> pad: 6px;
+property <length> box-w: self.width - 2 * self.pad;
+property <length> box-h: self.height - 2 * self.pad;
+
+// Visible canvas mapped back into SURFACE space: origin = -pan/zoom,
+// size = px/zoom.
+property <float> vp-x: -root.pan-x / root.zoom / 1px;
+property <float> vp-y: -root.pan-y / root.zoom / 1px;
+property <float> vp-w: EditorBridge.graph-px-width / root.zoom / 1px;
+property <float> vp-h: EditorBridge.graph-px-height / root.zoom / 1px;
+
+// Framed region: content bounds unioned with the viewport, or the
+// viewport alone when the graph is empty (zero-size content
+// sentinel). Mirrors minimap_fit_region.
+property <bool> has-content: GraphContract.graph-content-width > 0
+    && GraphContract.graph-content-height > 0;
+property <float> region-x: self.has-content
+    ? Math.min(GraphContract.graph-content-x, self.vp-x) : self.vp-x;
+property <float> region-y: self.has-content
+    ? Math.min(GraphContract.graph-content-y, self.vp-y) : self.vp-y;
+property <float> region-r: self.has-content
+    ? Math.max(GraphContract.graph-content-x + GraphContract.graph-content-width,
+        self.vp-x + self.vp-w)
+    : self.vp-x + self.vp-w;
+property <float> region-b: self.has-content
+    ? Math.max(GraphContract.graph-content-y + GraphContract.graph-content-height,
+        self.vp-y + self.vp-h)
+    : self.vp-y + self.vp-h;
+property <float> region-w: Math.max(0.0001, self.region-r - self.region-x);
+property <float> region-h: Math.max(0.0001, self.region-b - self.region-y);
+
+// Uniform, aspect-preserving fit centered in the box. Mirrors
+// minimap_transform: fit-scale = min(box/region) minimap-px per
+// surface unit; off = box-relative centering (plus the padding).
+property <length> fit-scale: Math.min(self.box-w / self.region-w,
+    self.box-h / self.region-h);
+property <length> off-x: self.pad + (self.box-w - self.region-w * self.fit-scale) / 2;
+property <length> off-y: self.pad + (self.box-h - self.region-h * self.fit-scale) / 2;
+
+// Node blips: soft-border gray at rest, white accent when selected.
+for node in GraphContract.graph-node-rows: Rectangle {
+    x: root.off-x + (node.x - root.region-x) * root.fit-scale;
+    y: root.off-y + (node.y - root.region-y) * root.fit-scale;
+    width: Math.max(2px, node.width * root.fit-scale);
+    height: Math.max(2px, node.height * root.fit-scale);
+    background: node.selected ? Theme.accent : Theme.soft-border;
+    border-width: node.selected ? 0px : 1px;
+    border-color: Theme.loud-border;
+}
+
+// Viewport indicator: the visible surface rect, 1px #505050 stroked.
+Rectangle {
+    x: root.off-x + (root.vp-x - root.region-x) * root.fit-scale;
+    y: root.off-y + (root.vp-y - root.region-y) * root.fit-scale;
+    width: root.vp-w * root.fit-scale;
+    height: root.vp-h * root.fit-scale;
+    background: transparent;
+    border-width: 1px;
+    border-color: #505050;
+}
+
+TouchArea {
+    width: 100%; height: 100%; mouse-cursor: MouseCursor.pointer;
+    property <float> surface-x: root.region-x + (self.mouse-x - root.off-x) / root.fit-scale;
+    property <float> surface-y: root.region-y + (self.mouse-y - root.off-y) / root.fit-scale;
+    pointer-event(event) => {
+        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+            root.focus-canvas();
+            GraphContract.graph-gesture = GraphContract.graph-minimap-begin(self.surface-x, self.surface-y,
+                EditorBridge.graph-px-width / 1px, EditorBridge.graph-px-height / 1px);
+        } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+            GraphContract.graph-pointer-end(self.surface-x, self.surface-y, event.kind == PointerEventKind.cancel);
+        }
+    }
+    moved => {
+        if (self.pressed) { GraphContract.graph-gesture = GraphContract.graph-pointer-moved(self.surface-x, self.surface-y); }
+    }
+}
+}
