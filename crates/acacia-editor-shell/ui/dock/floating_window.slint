@@ -1,4 +1,5 @@
 import { PanelPointer } from "panel_pointer.slint";
+import { Palette } from "std-widgets.slint";
 import { WorldHierarchyContract } from "../panels/world_hierarchy_contract.slint";
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
@@ -8,6 +9,7 @@ import { FlatButton } from "../widgets.slint";
 import { Tooltips, TooltipBubble, TooltipLayer } from "../tooltip.slint";
 import { PanelBody } from "panel_body.slint";
 export component FloatingPanelWindow inherits Window {
+    init => { Palette.color-scheme = ColorScheme.dark; }
     in property <string> panel-id;
     in property <bool> panel-known;
     in property <string> panel-title;

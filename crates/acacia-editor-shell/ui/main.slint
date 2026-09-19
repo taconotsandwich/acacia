@@ -1,4 +1,5 @@
 import "../../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf";
+import { Palette } from "std-widgets.slint";
 import { Theme, HierarchyRow, AssetRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "theme.slint";
 import { Icons, Icon } from "icons.slint";
 import { EditorBridge, InputContext, EditCommandState, EditCommands } from "bridge.slint";
@@ -38,6 +39,7 @@ import { EditorWorkspace } from "editor_workspace.slint";
 export { HierarchyRow, AssetRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow, NodeCreateMenuEntry, ManagedMenuEntry, ToastEntry, TemplatePresetRow, EditorBridge, InputContext, EditCommandState, EditCommands, EditorActions, WorldHierarchyContract, AssetStructureContract, InspectorContract, AssetsContract, AssetPreviewContract, LogContract, DebuggerContract, ProfilerContract, TasksContract, ViewportContract, GameViewContract, TimelineContract, AnimationContract, GraphContract, GraphPointerPreview, GraphPointerEnd, BuildContract, ControlLogic, Tooltips, FloatingPanelWindow }
 
 export component MainWindow inherits Window {
+    init => { Palette.color-scheme = ColorScheme.dark; }
     // `project-name` already carries a trailing " *" while the project is
     // dirty (see dock/sinks/status.rs::project_label) -- binding it into the
     // title surfaces that unsaved-changes marker cross-platform (finding E16),
