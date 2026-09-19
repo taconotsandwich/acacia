@@ -6,7 +6,7 @@ use acacia_editor::presentation::assets::selected_asset_fields;
 
 pub(super) fn set_project(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let bridge = surfaces.bridge();
-    bridge.set_project_name(project_label(snapshot));
+    bridge.set_project_name(acacia_editor::presentation::selection::project_label(snapshot).into());
     set_data_asset_types(surfaces, snapshot);
 }
 
@@ -42,13 +42,9 @@ pub(super) fn set_viewport_status(surfaces: &PanelSurfaces, snapshot: &EditorPan
 pub(super) fn set_selection(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let bridge = surfaces.bridge();
     bridge.set_has_selection(!snapshot.selected_node_id.is_empty());
-    let create_target_dimension = snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id == snapshot.selected_node_id)
-        .map(|node| node.dimension().as_serialized_key())
-        .unwrap_or("");
-    bridge.set_create_target_dimension(SharedString::from(create_target_dimension));
+    bridge.set_create_target_dimension(
+        acacia_editor::presentation::selection::create_target_dimension(snapshot).into(),
+    );
 }
 
 /// Mirror whether an asset is currently selected and expose its name. Drives the
@@ -64,14 +60,4 @@ pub(super) fn set_asset_selection(surfaces: &PanelSurfaces, snapshot: &EditorPan
     bridge.set_selected_asset_path(SharedString::from(fields.path.as_str()));
     bridge.set_selected_asset_state(SharedString::from(fields.state.as_str()));
     bridge.set_selected_asset_labels(SharedString::from(fields.labels.as_str()));
-}
-
-/// Project name decorated with a dirty marker so the chrome reflects unsaved
-/// edits without a dedicated property.
-fn project_label(snapshot: &EditorPanelSnapshot) -> SharedString {
-    if snapshot.is_project_dirty {
-        SharedString::from(format!("{} *", snapshot.project_name))
-    } else {
-        SharedString::from(snapshot.project_name.as_str())
-    }
 }

@@ -1,4 +1,6 @@
+mod array;
 mod panel;
+pub use array::ArrayActions;
 mod target;
 pub use panel::InspectorPanel;
 pub use target::InspectorTarget;

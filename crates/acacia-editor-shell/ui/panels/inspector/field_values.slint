@@ -1,3 +1,4 @@
+import { ControlLogic, ArrayActions } from "../../logic.slint";
 import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, DisclosureChevron, RowIconButton } from "../../widgets.slint";
@@ -11,6 +12,7 @@ import { RowStructureButton } from "ui_rows.slint";
 
 export component FieldValueEditors inherits Rectangle {
     in property <InspectorRow> item;
+    property <ArrayActions> array-actions: ControlLogic.array-actions(root.item.array-index, root.item.fixed-size, root.row-editable, root.item.value);
     in property <bool> row-editable;
     in property <length> value-x;
     in property <length> control-y;
@@ -106,7 +108,7 @@ export component FieldValueEditors inherits Rectangle {
             x: 0;
             width: Math.max(0px, parent.width - root.structure-button-size - 6px);
             height: 100%;
-            text: root.item.value + (root.item.value == "1" ? " element" : " elements");
+            text: root.array-actions.count-label;
             content-color: Theme.dim-text;
             text-size: Theme.font-body;
         }
@@ -142,7 +144,7 @@ export component FieldValueEditors inherits Rectangle {
             height: parent.height;
             icon: Icons.chevron-up;
             tooltip: "Move up";
-            enabled: root.row-editable && root.item.array-index > 0;
+            enabled: root.array-actions.move-up;
             clicked => {
                 InspectorContract.edit-array(root.row-stamp, "move-up", root.item.array-index);
             }

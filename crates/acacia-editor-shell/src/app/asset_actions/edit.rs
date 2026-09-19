@@ -4,8 +4,8 @@ use slint::ComponentHandle;
 use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
 use super::super::console::{push_console_entry_synced, push_console_info};
-use super::super::project_paths::selected_asset_paths;
 use super::super::ActionContext;
+use acacia_editor_host::file_selection::selected_asset_paths;
 
 pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
@@ -55,7 +55,8 @@ pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let Some((relative, absolute)) = selected_asset_paths(context.session()) else {
+            let Some((relative, absolute)) = selected_asset_paths(&context.session().borrow())
+            else {
                 return;
             };
             match opener::open(&absolute) {
@@ -83,7 +84,8 @@ pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let Some((relative, absolute)) = selected_asset_paths(context.session()) else {
+            let Some((relative, absolute)) = selected_asset_paths(&context.session().borrow())
+            else {
                 return;
             };
             match opener::reveal(&absolute) {

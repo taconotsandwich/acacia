@@ -18,6 +18,24 @@ pub struct BuildPanel {
     pub error: String,
 }
 
+pub struct BuildActions {
+    pub configure: bool,
+    pub build: bool,
+    pub run: bool,
+}
+
+impl BuildActions {
+    pub fn new(has_targets: bool, run_supported: bool, building: bool, playing: bool) -> Self {
+        let configure = !building && !playing;
+        let build = configure && has_targets;
+        Self {
+            configure,
+            build,
+            run: build && run_supported,
+        }
+    }
+}
+
 impl BuildPanel {
     pub fn from_snapshot(snapshot: &EditorPanelSnapshot) -> Self {
         let view = &snapshot.presentation.build;

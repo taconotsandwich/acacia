@@ -20,6 +20,25 @@ mod value;
 pub(crate) fn wire_controls_logic(surface: ActionSurface<'_>) {
     commands::wire_commands(surface);
     let logic = surface.global::<crate::ControlLogic>();
+    logic.on_build_actions(|targets, run, building, playing| {
+        let actions =
+            acacia_editor::presentation::build::BuildActions::new(targets, run, building, playing);
+        crate::BuildActions {
+            configure: actions.configure,
+            build: actions.build,
+            run: actions.run,
+        }
+    });
+    logic.on_array_actions(|index, fixed, editable, value| {
+        let actions = acacia_editor::presentation::inspector::ArrayActions::new(
+            index, fixed, editable, &value,
+        );
+        crate::ArrayActions {
+            structure: actions.structure,
+            move_up: actions.move_up,
+            count_label: actions.count_label.into(),
+        }
+    });
     logic.on_field_edit(field::transition);
     logic.on_pointer_gesture(pointer::transition);
     logic.on_preview_interaction(preview::transition);

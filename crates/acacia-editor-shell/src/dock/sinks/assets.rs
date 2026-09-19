@@ -1,12 +1,11 @@
 use super::{vec_model, PanelSurfaces};
 use crate::{AssetRow, FolderRow};
 use acacia_editor::asset_tree;
-use acacia_editor::authoring_source::is_image_path;
 use acacia_editor::presentation::assets::{
     asset_icon, asset_state_label, child_folder_nodes, filtered_assets_in_folder, folder_row,
 };
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
-use acacia_editor_host::thumbnails::{is_video_asset, ThumbnailCache};
+use acacia_editor_host::thumbnails::ThumbnailCache;
 use slint::SharedString;
 
 /// Build the grid model for the assets in the current browser folder, honoring
@@ -73,9 +72,7 @@ pub(super) fn asset_row(
     thumbs: &ThumbnailCache<slint::Image>,
     project_path: &str,
 ) -> AssetRow {
-    let has_thumbnail = is_image_path(&asset.path)
-        || is_video_asset(&asset.kind, &asset.path)
-        || thumbs.has_render(&asset.id, &asset.import_action_sha256);
+    let has_thumbnail = thumbs.has_thumbnail(asset);
     AssetRow {
         id: SharedString::from(asset.id.as_str()),
         name: SharedString::from(asset.name.as_str()),

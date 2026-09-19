@@ -46,7 +46,12 @@ export struct PreviewState { identity: string, scale: float, pan-x: float, pan-y
 export struct PreviewContext { identity: string, width: float, height: float, image-width: float, image-height: float, selectable: bool }
 export struct PreviewResult { state: PreviewState, pick: bool, x: float, y: float }
 
+export struct BuildActions { configure: bool, build: bool, run: bool }
+export struct ArrayActions { structure: bool, move-up: bool, count-label: string }
+
 export global ControlLogic {
+    pure callback build-actions(bool, bool, bool, bool) -> BuildActions;
+    pure callback array-actions(int, bool, bool, string) -> ArrayActions;
     pure callback preview-interaction(PreviewState, PreviewEvent, PreviewContext, float, float, float) -> PreviewResult;
     pure callback pointer-gesture(PointerGestureState, PointerGestureEvent, string, float, float, bool, bool) -> PointerGestureResult;
     pure callback field-edit(FieldEditState, FieldEditEvent, FieldEditContext) -> FieldEditResult;

@@ -39,6 +39,11 @@ pub struct ThumbnailCache<I: Clone> {
 }
 
 impl<I: Clone> ThumbnailCache<I> {
+    pub fn has_thumbnail(&self, asset: &acacia_editor::state::AssetEntry) -> bool {
+        acacia_editor::authoring_source::is_image_path(&asset.path)
+            || is_video_asset(&asset.kind, &asset.path)
+            || self.has_render(&asset.id, &asset.import_action_sha256)
+    }
     pub fn new(image_from_rgba: fn(RgbaImage) -> I) -> Self {
         Self {
             image_from_rgba,

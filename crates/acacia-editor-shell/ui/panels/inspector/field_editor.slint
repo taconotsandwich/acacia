@@ -1,3 +1,4 @@
+import { ControlLogic } from "../../logic.slint";
 import { EditorActions } from "../../editor_actions.slint";
 import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
@@ -61,7 +62,7 @@ export component FieldEditorRow inherits Rectangle {
     // Fixed-size slots (e.g. the 32 layer-name slots) keep their indexed value
     // widget but no structure strip: their slot count is structural, so
     // reordering or deleting a slot is meaningless.
-    property <bool> array-element-row: root.item.array-index >= 0 && !root.item.fixed-size;
+    property <bool> array-element-row: ControlLogic.array-actions(root.item.array-index, root.item.fixed-size, root.item.editable, root.item.value).structure;
     property <length> structure-button-size: 22px;
     property <length> structure-button-gap: 2px;
     property <length> structure-strip-width:
@@ -78,7 +79,7 @@ export component FieldEditorRow inherits Rectangle {
     property <length> vec3-cell-width: Math.max(0px, (root.value-width - 4px) / 3);
     property <length> vec4-cell-width: Math.max(0px, (root.value-width - 6px) / 4);
     property <length> rgba-cell-width: Math.max(0px, (root.value-width - 24px) / 4);
-    property <bool> row-editable: root.item.editable && !(root.target-type == "node" && EditorBridge.inspector-selection-count > 1);
+    property <bool> row-editable: root.item.editable;
     // Live identity of the value this row edits. The text/channel fields
     // capture it at typing time and drop a blur commit whose identity changed
     // under them: row delegates are reused in place across an inspector

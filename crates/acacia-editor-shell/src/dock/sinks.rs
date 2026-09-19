@@ -44,8 +44,6 @@ use acacia_editor::session::EditorRefreshHint;
 #[cfg(test)]
 use acacia_editor::state::AssetEntry;
 use acacia_editor::state::EditorPanelSnapshot;
-#[cfg(test)]
-use acacia_profiler::{FrameDetail, FrameSummary};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 #[cfg(test)]
@@ -75,10 +73,6 @@ use hierarchy::set_world_hierarchy;
 use inspector::set_inspector;
 use preview::{set_asset_preview_context, set_viewport_context};
 pub use profiler::sync_profiler;
-#[cfg(test)]
-use profiler::{
-    frame_summary_rows, gpu_pass_rows, phase_rows, profiler_status, span_rows, system_rows,
-};
 use status::{
     set_asset_selection, set_data_asset_types, set_history, set_project, set_selection,
     set_viewport_status,

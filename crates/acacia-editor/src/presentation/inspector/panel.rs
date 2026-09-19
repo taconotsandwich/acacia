@@ -118,6 +118,8 @@ impl InspectorPanel {
         .expect("inspector target identity contains only serializable values");
         panel.rows.push(blank_inspector_row("inspector-actions"));
         for row in &mut panel.rows {
+            row.editable &=
+                !(panel.target.target_type == "node" && snapshot.inspector_selection_count > 1);
             row.stamp = serde_json::to_string(&(
                 &snapshot.project_path,
                 &snapshot.world_document_path,

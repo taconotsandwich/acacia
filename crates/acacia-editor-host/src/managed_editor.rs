@@ -188,3 +188,5 @@ fn required_file_for_invoke(path: PathBuf) -> Result<PathBuf, ManagedEditorInvok
 #[cfg(test)]
 #[path = "tests/managed_editor/mod.rs"]
 mod tests;
+
+pub mod presentation;

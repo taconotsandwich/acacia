@@ -1,3 +1,4 @@
+import { ControlLogic, BuildActions } from "../logic.slint";
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
@@ -5,6 +6,7 @@ import { ComboField, FlatButton, PanelScopeHeader, ChoiceChip } from "../widgets
 import { BuildContract } from "build_contract.slint";
 
 export component BuildPanel inherits Rectangle {
+    property <BuildActions> actions: ControlLogic.build-actions(BuildContract.build-targets.length > 0, BuildContract.build-run-supported, EditorBridge.is-building, EditorBridge.is-playing);
     background: Theme.panel-bg;
 
     PanelScopeHeader {
@@ -37,9 +39,7 @@ export component BuildPanel inherits Rectangle {
             x: Theme.content-inset;
             y: Theme.content-inset + Theme.field-height;
             width: Math.max(0px, parent.width - Theme.content-inset * 2);
-            enabled: BuildContract.build-targets.length > 0
-                && !EditorBridge.is-building
-                && !EditorBridge.is-playing;
+            enabled: root.actions.build;
             options: BuildContract.build-targets;
             selected-index: BuildContract.build-target-index;
             current-value: BuildContract.build-targets.length > 0
@@ -74,7 +74,7 @@ export component BuildPanel inherits Rectangle {
                 label: "Dev";
                 detail: "Debug, fast iteration";
                 active: !BuildContract.build-release-mode;
-                enabled: !EditorBridge.is-building && !EditorBridge.is-playing;
+                enabled: root.actions.configure;
                 clicked => {
                     BuildContract.set-build-release(false);
                 }
@@ -84,7 +84,7 @@ export component BuildPanel inherits Rectangle {
                 label: "Release";
                 detail: "Optimized shipping build";
                 active: BuildContract.build-release-mode;
-                enabled: !EditorBridge.is-building && !EditorBridge.is-playing;
+                enabled: root.actions.configure;
                 clicked => {
                     BuildContract.set-build-release(true);
                 }
@@ -142,10 +142,7 @@ export component BuildPanel inherits Rectangle {
                 text: "Build & Run";
                 icon: Icons.rocket-launch;
                 prominent: true;
-                enabled: BuildContract.build-run-supported
-                    && BuildContract.build-targets.length > 0
-                    && !EditorBridge.is-building
-                    && !EditorBridge.is-playing;
+                enabled: root.actions.run;
                 tooltip: BuildContract.build-run-supported
                     ? "Build and launch the selected target"
                     : "Build & Run is unavailable for this target";
@@ -157,9 +154,7 @@ export component BuildPanel inherits Rectangle {
                 text: "Build";
                 icon: Icons.wrench-screwdriver;
                 tooltip: "Build for the selected target without launching";
-                enabled: BuildContract.build-targets.length > 0
-                    && !EditorBridge.is-building
-                    && !EditorBridge.is-playing;
+                enabled: root.actions.build;
                 clicked => {
                     BuildContract.start-build(false);
                 }

@@ -1,3 +1,5 @@
+use crate::state::EditorPanelSnapshot;
+
 /// Resolve a click on `clicked` into the next multi-selection set:
 /// - shift (`range`): the contiguous run between the anchor and the clicked row
 ///   in the current visible order;
@@ -89,4 +91,23 @@ pub fn reparent_mark_status(selected_name: &str) -> String {
     } else {
         format!("Marked: {selected_name}")
     }
+}
+
+/// Project name decorated with a dirty marker so the chrome reflects unsaved
+/// edits without a dedicated property.
+pub fn project_label(snapshot: &EditorPanelSnapshot) -> String {
+    if snapshot.is_project_dirty {
+        String::from(format!("{} *", snapshot.project_name))
+    } else {
+        String::from(snapshot.project_name.as_str())
+    }
+}
+
+pub fn create_target_dimension(snapshot: &EditorPanelSnapshot) -> &'static str {
+    snapshot
+        .nodes
+        .iter()
+        .find(|node| node.id == snapshot.selected_node_id)
+        .map(|node| node.dimension().as_serialized_key())
+        .unwrap_or("")
 }
