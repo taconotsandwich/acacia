@@ -10,8 +10,9 @@ pub(super) fn normalize_script_name(value: &str) -> Result<String, EditorStateEr
         return Err(EditorStateError::InvalidScriptName(value.to_string()));
     }
 
-    for part in value.split('.') {
-        if !is_csharp_identifier(part) {
+    let separator = if value.contains("::") { "::" } else { "." };
+    for part in value.split(separator) {
+        if !is_script_identifier(part) {
             return Err(EditorStateError::InvalidScriptName(value.to_string()));
         }
     }
@@ -25,7 +26,7 @@ pub(super) fn attached_script_key(node: &Node, script_name: &str) -> Option<Stri
         .then(|| script_name.to_string())
 }
 
-fn is_csharp_identifier(value: &str) -> bool {
+fn is_script_identifier(value: &str) -> bool {
     let mut chars = value.chars();
     let Some(first) = chars.next() else {
         return false;

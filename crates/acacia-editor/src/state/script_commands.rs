@@ -24,7 +24,7 @@ impl EditorState {
         self.attach_script_to_node(&node_id, script_name)
     }
 
-    /// Attach a compiled C# script by its manifest full name to a specific node,
+    /// Attach a compiled script by its manifest full name to a specific node,
     /// mirroring [`Self::attach_component_to_node`]. The serialized node script
     /// key is the same full name the runtime factory registers.
     pub fn attach_script_to_node(
@@ -189,17 +189,17 @@ impl EditorState {
     }
 
     fn resolve_script_behavior_name(&self, script_name: &str) -> Result<String, EditorStateError> {
-        if let Some(reason) = &self.script_behavior_discovery_error {
-            return Err(EditorStateError::ScriptBehaviorDiscoveryUnavailable(
-                reason.clone(),
-            ));
-        }
         if let Some(behavior) = self
             .script_behaviors
             .iter()
             .find(|behavior| behavior.full_name == script_name)
         {
             return Ok(behavior.full_name.clone());
+        }
+        if let Some(reason) = &self.script_behavior_discovery_error {
+            return Err(EditorStateError::ScriptBehaviorDiscoveryUnavailable(
+                reason.clone(),
+            ));
         }
 
         Err(EditorStateError::MissingScriptBehavior(

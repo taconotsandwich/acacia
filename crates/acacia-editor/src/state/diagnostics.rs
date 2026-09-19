@@ -39,7 +39,13 @@ pub fn editor_diagnostics_for_nodes(
     }
 
     if let Some(reason) = script_behavior_discovery_error {
-        if nodes.iter().any(|node| !node.scripts.is_empty()) {
+        if nodes.iter().any(|node| {
+            node.scripts.keys().any(|script| {
+                !script_behaviors
+                    .iter()
+                    .any(|behavior| &behavior.full_name == script)
+            })
+        }) {
             diagnostics.push(EditorDiagnostic::script_manifest_unavailable(reason));
         }
         return diagnostics;

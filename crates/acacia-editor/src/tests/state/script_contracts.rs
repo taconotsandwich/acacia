@@ -43,12 +43,18 @@ fn attach_script_rejects_invalid_names() {
     )]);
     state.select_node(&node_id);
 
-    let result = state.attach_script_to_selected_node("bad/name");
-
-    assert!(matches!(
-        result,
-        Err(EditorStateError::InvalidScriptName(_))
-    ));
+    for name in [
+        "bad/name",
+        "game:Spinner",
+        "game:::Spinner",
+        "game::",
+        "game.Game::Spinner",
+    ] {
+        assert!(matches!(
+            state.attach_script_to_selected_node(name),
+            Err(EditorStateError::InvalidScriptName(_))
+        ));
+    }
 }
 
 #[test]
@@ -178,6 +184,35 @@ fn native_behavior_install_keeps_managed_behaviors() {
         behavior_names(&state),
         vec!["Game.Mover", "my_game::Rotator"]
     );
+}
+
+#[test]
+fn native_behavior_refresh_resolves_scripts_while_managed_discovery_is_unavailable() {
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    let node_id = Uuid::new_v4().to_string();
+    state.set_nodes(vec![Node::new(node_id.clone(), "Player")]);
+    state.set_script_behavior_manifest(Vec::new(), Some("missing C# manifest".to_string()));
+    state.set_native_script_behaviors(vec![script_behavior("my_game::Spinner")]);
+
+    state
+        .attach_script_to_node(&node_id, "my_game::Spinner")
+        .unwrap();
+    assert!(state.to_node_file().unwrap().nodes[0]
+        .scripts
+        .contains_key("my_game::Spinner"));
+    assert!(state.snapshot().diagnostics.is_empty());
+    assert!(matches!(
+        state.attach_script_to_node(&node_id, "Game.Mover"),
+        Err(EditorStateError::ScriptBehaviorDiscoveryUnavailable(_))
+    ));
+
+    state.set_native_script_behaviors(Vec::new());
+    assert!(state
+        .snapshot()
+        .diagnostics
+        .iter()
+        .any(|diagnostic| { diagnostic.code == EditorDiagnosticCode::ScriptManifestUnavailable }));
 }
 
 #[test]
