@@ -1,5 +1,3 @@
-use acacia_console::CommandResult;
-use acacia_editor::state::ConsoleEntry;
 use slint::ComponentHandle;
 
 use crate::LogContract;
@@ -64,24 +62,7 @@ pub(super) fn wire_console_actions(surface: ActionSurface<'_>, context: &ActionC
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let input = input.trim().to_string();
-            if input.is_empty() {
-                return;
-            }
-            let result = context.render().execute_viewport_command(&input);
-            {
-                let mut session = context.session().borrow_mut();
-                session.push_console_entry(ConsoleEntry::info(format!("> {input}"), "command"));
-                match result {
-                    CommandResult::Ok(Some(msg)) => {
-                        session.push_console_entry(ConsoleEntry::info(msg, "command"))
-                    }
-                    CommandResult::Ok(None) => {}
-                    CommandResult::Error(err) => {
-                        session.push_console_entry(ConsoleEntry::error(err, "command"))
-                    }
-                }
-            }
+            context.services().submit_console_command(&input);
             sync_console(&window, context.session(), context.ui().floating_windows());
         }
     });
