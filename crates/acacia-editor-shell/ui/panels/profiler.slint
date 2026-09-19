@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { FlatButton, PanelScopeHeader } from "../widgets.slint";
-import { ListView } from "std-widgets.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
 import { ProfilerContract } from "profiler_contract.slint";
 
 // Profiler panel: a controls strip (Profiling/Live toggles + Export Trace +
@@ -135,116 +135,61 @@ export component ProfilerPanel inherits Rectangle {
     // Selected-frame detail: phases, systems, spans, GPU. Concretely sized off
     // root (see the component note), so each column's ListView gets a real
     // stretch height.
-    HorizontalLayout {
+    detail-scroll := ScrollView {
         x: 0;
         y: root.detail-top;
         width: root.width;
         height: Math.max(0px, root.height - root.detail-top);
-        padding: 2px;
-        spacing: Theme.spacing-tight;
+        // Floating panels may be narrower than the four readable columns.
+        // Preserve their widths and make every column reachable by scrolling.
+        viewport-width: Math.max(self.visible-width, 620px + 3 * Theme.spacing-tight + 4px);
+        viewport-height: self.visible-height;
+        HorizontalLayout {
+            width: detail-scroll.viewport-width;
+            height: detail-scroll.viewport-height;
+            padding: 2px;
+            spacing: Theme.spacing-tight;
 
-        // Phases (fixed 7) with proportional bars.
-        VerticalLayout {
-            width: 220px;
-            Text {
-                text: "Phases";
-                color: Theme.dim-text;
-                font-size: Theme.font-body;
-                font-family: Theme.ui-font;
-                font-weight: 700;
-                height: Theme.row-height;
-                vertical-alignment: center;
-                x: Theme.spacing-tight;
-            }
-            phase-list := ListView {
-                vertical-stretch: 1;
-                for row in ProfilerContract.phase-rows: Rectangle {
-                    width: parent.width;
+            // Phases (fixed 7) with proportional bars.
+            VerticalLayout {
+                width: 220px;
+                Text {
+                    text: "Phases";
+                    color: Theme.dim-text;
+                    font-size: Theme.font-body;
+                    font-family: Theme.ui-font;
+                    font-weight: 700;
                     height: Theme.row-height;
-                    HorizontalLayout {
-                        padding-left: 4px;
-                        padding-right: 4px;
-                        spacing: Theme.spacing-norm;
-                        Text {
-                            text: row.name;
-                            color: Theme.text;
-                            font-size: Theme.font-body;
-                            font-family: Theme.ui-font;
-                            vertical-alignment: center;
-                            width: 84px;
-                            overflow: elide;
-                        }
-                        Rectangle {
-                            horizontal-stretch: 1;
+                    vertical-alignment: center;
+                    x: Theme.spacing-tight;
+                }
+                phase-list := ListView {
+                    vertical-stretch: 1;
+                    for row in ProfilerContract.phase-rows: Rectangle {
+                        width: parent.width;
+                        height: Theme.row-height;
+                        HorizontalLayout {
+                            padding-left: 4px;
+                            padding-right: 4px;
+                            spacing: Theme.spacing-norm;
+                            Text {
+                                text: row.name;
+                                color: Theme.text;
+                                font-size: Theme.font-body;
+                                font-family: Theme.ui-font;
+                                vertical-alignment: center;
+                                width: 84px;
+                                overflow: elide;
+                            }
                             Rectangle {
-                                x: 0;
-                                width: parent.width * row.frac;
-                                height: 10px;
-                                y: (parent.height - self.height) / 2;
-                                background: Theme.accent;
-                            }
-                        }
-                        Text {
-                            text: row.ms-text;
-                            color: Theme.dim-text;
-                            font-size: Theme.font-body;
-                            font-family: Theme.ui-font;
-                            vertical-alignment: center;
-                            width: 56px;
-                            horizontal-alignment: right;
-                        }
-                    }
-                }
-            }
-        }
-
-        // Systems (scrollable), longest-first. The widest stretch share:
-        // system names are long Rust paths and this is the column the
-        // panel exists for; Spans/GPU shrink to their floors first. The
-        // stretch lives on a plain Rectangle because a layout element
-        // derives its stretch from its children and ignores an explicit
-        // factor.
-        Rectangle {
-            horizontal-stretch: 3;
-            min-width: 160px;
-            VerticalLayout {
-                Text {
-                    text: "Systems";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-body;
-                    font-family: Theme.ui-font;
-                    font-weight: 700;
-                    height: Theme.row-height;
-                    vertical-alignment: center;
-                    x: Theme.spacing-tight;
-                }
-                system-list := ListView {
-                    vertical-stretch: 1;
-                    for row in ProfilerContract.system-rows: Rectangle {
-                        width: parent.width;
-                        height: Theme.row-height;
-                        HorizontalLayout {
-                            padding-left: 4px;
-                            padding-right: 4px;
-                            spacing: Theme.spacing-norm;
-                            Text {
-                                text: row.name;
-                                color: Theme.text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
                                 horizontal-stretch: 1;
-                                overflow: elide;
-                            }
-                            Text {
-                                // Widest phase names ("EarlyUpdate",
-                                // "FixedUpdate") are 11 mono chars = 73px.
-                                text: row.phase;
-                                color: Theme.dim-text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                width: 76px;
+                                Rectangle {
+                                    x: 0;
+                                    width: parent.width * row.frac;
+                                    height: 10px;
+                                    y: (parent.height - self.height) / 2;
+                                    background: Theme.accent;
+                                }
                             }
                             Text {
                                 text: row.ms-text;
@@ -259,125 +204,188 @@ export component ProfilerPanel inherits Rectangle {
                     }
                 }
             }
-        }
 
-        // Custom spans (scrollable), indented by depth.
-        Rectangle {
-            horizontal-stretch: 1;
-            min-width: 120px;
-            VerticalLayout {
-                Text {
-                    text: "Spans";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-body;
-                    font-family: Theme.ui-font;
-                    font-weight: 700;
-                    height: Theme.row-height;
-                    vertical-alignment: center;
-                    x: Theme.spacing-tight;
-                }
-                span-list := ListView {
-                    vertical-stretch: 1;
-                    for row in ProfilerContract.span-rows: Rectangle {
-                        width: parent.width;
+            // Systems (scrollable), longest-first. The widest stretch share:
+            // system names are long Rust paths and this is the column the
+            // panel exists for; Spans/GPU shrink to their floors first. The
+            // stretch lives on a plain Rectangle because a layout element
+            // derives its stretch from its children and ignores an explicit
+            // factor.
+            Rectangle {
+                horizontal-stretch: 3;
+                min-width: 160px;
+                VerticalLayout {
+                    Text {
+                        text: "Systems";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        font-weight: 700;
                         height: Theme.row-height;
-                        HorizontalLayout {
-                            padding-left: 4px + row.depth * Theme.indent-step;
-                            padding-right: 4px;
-                            spacing: Theme.spacing-norm;
-                            Text {
-                                text: row.name;
-                                color: Theme.text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
-                                overflow: elide;
-                            }
-                            Text {
-                                text: row.ms-text;
-                                color: Theme.dim-text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                width: 56px;
-                                horizontal-alignment: right;
+                        vertical-alignment: center;
+                        x: Theme.spacing-tight;
+                    }
+                    system-list := ListView {
+                        vertical-stretch: 1;
+                        for row in ProfilerContract.system-rows: Rectangle {
+                            width: parent.width;
+                            height: Theme.row-height;
+                            HorizontalLayout {
+                                padding-left: 4px;
+                                padding-right: 4px;
+                                spacing: Theme.spacing-norm;
+                                Text {
+                                    text: row.name;
+                                    color: Theme.text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    // Widest phase names ("EarlyUpdate",
+                                    // "FixedUpdate") are 11 mono chars = 73px.
+                                    text: row.phase;
+                                    color: Theme.dim-text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    width: 76px;
+                                }
+                                Text {
+                                    text: row.ms-text;
+                                    color: Theme.dim-text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    width: 56px;
+                                    horizontal-alignment: right;
+                                }
                             }
                         }
                     }
-                }
-                Text {
-                    text: ProfilerContract.span-rows.length == 0 ? "No spans recorded" : "";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-caption;
-                    font-family: Theme.ui-font;
-                    height: ProfilerContract.span-rows.length == 0 ? Theme.row-height : 0px;
-                    vertical-alignment: center;
-                    // Share the rows' left inset; elide keeps the caption from
-                    // inflating the now-stretchy column's minimum width.
-                    x: Theme.spacing-tight;
-                    overflow: elide;
                 }
             }
-        }
 
-        // GPU passes (scrollable); empty until the render path emits
-        // GpuPassTiming.
-        Rectangle {
-            horizontal-stretch: 1;
-            min-width: 120px;
-            VerticalLayout {
-                Text {
-                    text: "GPU";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-body;
-                    font-family: Theme.ui-font;
-                    font-weight: 700;
-                    height: Theme.row-height;
-                    vertical-alignment: center;
-                    x: Theme.spacing-tight;
-                }
-                gpu-pass-list := ListView {
-                    vertical-stretch: 1;
-                    for row in ProfilerContract.gpu-pass-rows: Rectangle {
-                        width: parent.width;
+            // Custom spans (scrollable), indented by depth.
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 120px;
+                VerticalLayout {
+                    Text {
+                        text: "Spans";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        font-weight: 700;
                         height: Theme.row-height;
-                        HorizontalLayout {
-                            padding-left: 4px;
-                            padding-right: 4px;
-                            spacing: Theme.spacing-norm;
-                            Text {
-                                text: row.name;
-                                color: Theme.text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
-                                overflow: elide;
-                            }
-                            Text {
-                                text: row.ms-text;
-                                color: Theme.dim-text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                width: 56px;
-                                horizontal-alignment: right;
+                        vertical-alignment: center;
+                        x: Theme.spacing-tight;
+                    }
+                    span-list := ListView {
+                        vertical-stretch: 1;
+                        for row in ProfilerContract.span-rows: Rectangle {
+                            width: parent.width;
+                            height: Theme.row-height;
+                            HorizontalLayout {
+                                padding-left: 4px + row.depth * Theme.indent-step;
+                                padding-right: 4px;
+                                spacing: Theme.spacing-norm;
+                                Text {
+                                    text: row.name;
+                                    color: Theme.text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: row.ms-text;
+                                    color: Theme.dim-text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    width: 56px;
+                                    horizontal-alignment: right;
+                                }
                             }
                         }
                     }
+                    Text {
+                        text: ProfilerContract.span-rows.length == 0 ? "No spans recorded" : "";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-caption;
+                        font-family: Theme.ui-font;
+                        height: ProfilerContract.span-rows.length == 0 ? Theme.row-height : 0px;
+                        vertical-alignment: center;
+                        // Share the rows' left inset; elide keeps the caption from
+                        // inflating the now-stretchy column's minimum width.
+                        x: Theme.spacing-tight;
+                        overflow: elide;
+                    }
                 }
-                Text {
-                    text: ProfilerContract.gpu-pass-rows.length == 0 ? "No GPU timing captured" : "";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-caption;
-                    font-family: Theme.ui-font;
-                    height: ProfilerContract.gpu-pass-rows.length == 0 ? Theme.row-height : 0px;
-                    vertical-alignment: center;
-                    // Share the rows' left inset; elide keeps the caption from
-                    // inflating the now-stretchy column's minimum width.
-                    x: Theme.spacing-tight;
-                    overflow: elide;
+            }
+
+            // GPU passes (scrollable); empty until the render path emits
+            // GpuPassTiming.
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 120px;
+                VerticalLayout {
+                    Text {
+                        text: "GPU";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        font-weight: 700;
+                        height: Theme.row-height;
+                        vertical-alignment: center;
+                        x: Theme.spacing-tight;
+                    }
+                    gpu-pass-list := ListView {
+                        vertical-stretch: 1;
+                        for row in ProfilerContract.gpu-pass-rows: Rectangle {
+                            width: parent.width;
+                            height: Theme.row-height;
+                            HorizontalLayout {
+                                padding-left: 4px;
+                                padding-right: 4px;
+                                spacing: Theme.spacing-norm;
+                                Text {
+                                    text: row.name;
+                                    color: Theme.text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: row.ms-text;
+                                    color: Theme.dim-text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    width: 56px;
+                                    horizontal-alignment: right;
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        text: ProfilerContract.gpu-pass-rows.length == 0 ? "No GPU timing captured" : "";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-caption;
+                        font-family: Theme.ui-font;
+                        height: ProfilerContract.gpu-pass-rows.length == 0 ? Theme.row-height : 0px;
+                        vertical-alignment: center;
+                        // Share the rows' left inset; elide keeps the caption from
+                        // inflating the now-stretchy column's minimum width.
+                        x: Theme.spacing-tight;
+                        overflow: elide;
+                    }
                 }
             }
         }
