@@ -5,7 +5,7 @@ import { EditorActions } from "editor_actions.slint";
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { EditorBridge } from "bridge.slint";
-import { ControlLogic } from "logic.slint";
+import { ControlLogic, ValueEditEvent, ValueEditState } from "logic.slint";
 import { TooltipBubble } from "tooltip.slint";
 import { AlignedIcon, AlignedText, IconTextRow, PanelScopeHeader, PanelEmptyState, FlatButton, ToolButton, ChoiceChip } from "primitives.slint";
 import { ListView } from "std-widgets.slint";
@@ -428,30 +428,36 @@ export component FlatSlider inherits Rectangle {
     // `edited` stays the single commit for every consumer.
     callback moved(float);
 
-    // True from pointer-down to release; `preview` carries the live scrub value so
-    // the fill/knob can track the pointer without committing.
-    property <bool> dragging: false;
-    property <float> preview: root.value;
-    // While true the inline FlatField is mounted in place of the slider.
-    property <bool> editing: false;
+    in property <string> commit-stamp;
+    property <ValueEditState> edit-state;
+    property <bool> dragging: root.edit-state.dragging;
+    property <bool> editing: root.edit-state.editing;
+    property <float> display-value: root.dragging ? root.edit-state.preview : root.value;
 
-    property <float> display-value: root.dragging ? root.preview : root.value;
+    function dispatch(event: ValueEditEvent, value: float, text: string) {
+        let result = ControlLogic.value-edit(root.edit-state, event, {
+            value: root.value, minimum: root.minimum, maximum: root.maximum,
+            target: root.commit-stamp,
+        }, value, text);
+        root.edit-state = result.state;
+        if (result.moved) { root.moved(result.preview); }
+        if (result.commit) { root.edited(result.value); }
+    }
+
+    changed enabled => {
+        if (!root.enabled) { root.dispatch(ValueEditEvent.cancel, 0, ""); }
+    }
+    changed interactive => {
+        if (!root.interactive) { root.dispatch(ValueEditEvent.cancel, 0, ""); }
+    }
+    changed commit-stamp => { root.dispatch(ValueEditEvent.cancel, 0, ""); }
+
     property <float> fraction: ControlLogic.fraction(root.minimum, root.maximum, root.display-value);
 
     property <length> knob-size: 12px;
     property <length> travel: root.width - root.knob-size;
 
     height: root.control-height;
-
-    // One keyboard nudge: resolve the stepped value through the shared Rust step
-    // map and commit it through the SAME single-commit path as a drag release, but
-    // only when the value actually changes (an out-of-range op, or a value already
-    // pinned at the bound, resolves to a no-op and never fires a spurious rebuild).
-    function step(op: int) {
-        if (ControlLogic.step-value(root.value, root.minimum, root.maximum, op) != root.value) {
-            root.edited(ControlLogic.step-value(root.value, root.minimum, root.maximum, op));
-        }
-    }
 
     // Groove: an inset dark track spanning the knob's centre travel.
     Rectangle {
@@ -505,27 +511,27 @@ export component FlatSlider inherits Rectangle {
         // editor's global shortcuts (F2/Delete/Escape, menu accelerators) survive.
         key-pressed(event) => {
             if (event.text == Key.UpArrow || event.text == Key.RightArrow) {
-                root.step(0);
+                root.dispatch(ValueEditEvent.increment, 0, "");
                 return accept;
             }
             if (event.text == Key.DownArrow || event.text == Key.LeftArrow) {
-                root.step(1);
+                root.dispatch(ValueEditEvent.decrement, 0, "");
                 return accept;
             }
             if (event.text == Key.PageUp) {
-                root.step(2);
+                root.dispatch(ValueEditEvent.page-increment, 0, "");
                 return accept;
             }
             if (event.text == Key.PageDown) {
-                root.step(3);
+                root.dispatch(ValueEditEvent.page-decrement, 0, "");
                 return accept;
             }
             if (event.text == Key.Home) {
-                root.step(4);
+                root.dispatch(ValueEditEvent.home, 0, "");
                 return accept;
             }
             if (event.text == Key.End) {
-                root.step(5);
+                root.dispatch(ValueEditEvent.end, 0, "");
                 return accept;
             }
             return reject;
@@ -537,55 +543,26 @@ export component FlatSlider inherits Rectangle {
         // non-interactive so the slider never intercepts a canvas gesture.
         enabled: root.enabled && !root.editing && root.interactive;
         mouse-cursor: self.enabled ? MouseCursor.ew-resize : MouseCursor.default;
-        // Scrub: stream the LOCAL preview only -- never edited() here. Committing
-        // mid-drag would rebuild the consumer's rows and destroy this capture. The
-        // clamped preview is ALSO streamed through `moved` so opt-in consumers (the
-        // assets thumb-zoom slider) reflow live; `moved` never commits, and edited()
-        // stays the single commit for every consumer.
         moved => {
-            if (self.pressed) {
-                root.preview = ControlLogic.value-from-pointer(self.mouse-x, 0px, root.width, root.knob-size, root.minimum, root.maximum);
-                root.moved(clamp(root.preview, root.minimum, root.maximum));
-            }
+            root.dispatch(ValueEditEvent.move,
+                ControlLogic.value-from-pointer(self.mouse-x, 0px, root.width,
+                    root.knob-size, root.minimum, root.maximum), "");
         }
         pointer-event(event) => {
-            // Arm the gesture and seed the preview at the pressed position (this is
-            // also the start of a jump-to-position click). Non-committing.
-            if (event.button == PointerEventButton.left
-                && event.kind == PointerEventKind.down) {
-                // Click-to-focus: a primary press claims keyboard focus so the
-                // arrow/page/home/end keys step the value. A double-click's first
-                // press focuses here; `double-clicked` then swaps to the inline
-                // field, which grabs focus itself (blurring this scope).
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
                 key-focus.focus();
-                root.dragging = true;
-                root.preview = ControlLogic.value-from-pointer(self.mouse-x, 0px, root.width, root.knob-size, root.minimum, root.maximum);
-                root.moved(clamp(root.preview, root.minimum, root.maximum));
+                root.dispatch(ValueEditEvent.begin,
+                    ControlLogic.value-from-pointer(self.mouse-x, 0px, root.width,
+                        root.knob-size, root.minimum, root.maximum), "");
             }
-            // Grab lost mid-scrub (window deactivation delivers `cancel`, not `up`):
-            // abort the gesture WITHOUT committing, so a half-scrub is discarded and
-            // `dragging` never latches on.
             if (event.kind == PointerEventKind.cancel) {
-                root.dragging = false;
+                root.dispatch(ValueEditEvent.cancel, 0, "");
             }
-            // Release: commit the gesture exactly once. Gated on an actual change so
-            // a same-position double-click resolves to the unchanged value and does
-            // not commit (which would rebuild the rows before the editor opens).
-            if (event.button == PointerEventButton.left
-                && event.kind == PointerEventKind.up) {
-                if (root.dragging) {
-                    root.dragging = false;
-                    if (root.preview != root.value) {
-                        root.edited(clamp(root.preview, root.minimum, root.maximum));
-                    }
-                }
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                root.dispatch(ValueEditEvent.release, 0, "");
             }
         }
-        // Exact numeric entry: swap to the inline field (its `init` focuses it).
-        double-clicked => {
-            root.dragging = false;
-            root.editing = true;
-        }
+        double-clicked => { root.dispatch(ValueEditEvent.open-input, 0, ""); }
     }
 
     // Inline editor: mounted only while editing, so its focus latch is set on open
@@ -599,21 +576,9 @@ export component FlatSlider inherits Rectangle {
         init => {
             self.focus();
         }
-        // Enter (or click-away commit) parses, clamps, and commits once; a parse
-        // failure is a no-op that reverts to the slider.
-        accepted(value) => {
-            if (value.is-float()) {
-                root.edited(clamp(value.to-float(), root.minimum, root.maximum));
-            }
-            root.editing = false;
-        }
-        // Escape: FlatField already cleared its own focus (dropping the latch).
-        cancelled => {
-            root.editing = false;
-        }
-        // Click-away: FlatField already blurred + restored root focus.
-        edit-finished => {
-            root.editing = false;
-        }
+        commit-stamp: root.commit-stamp;
+        accepted(value) => { root.dispatch(ValueEditEvent.submit, 0, value); }
+        cancelled => { root.dispatch(ValueEditEvent.close-input, 0, ""); }
+        edit-finished => { root.dispatch(ValueEditEvent.close-input, 0, ""); }
     }
 }

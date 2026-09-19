@@ -28,8 +28,13 @@ export struct FieldEditResult {
     replace: bool,
     text: string,
 }
+export enum ValueEditEvent { begin, move, release, cancel, open-input, submit, close-input, increment, decrement, page-increment, page-decrement, home, end }
+export struct ValueEditState { dragging: bool, editing: bool, preview: float, original: float, target: string }
+export struct ValueEditContext { value: float, minimum: float, maximum: float, target: string }
+export struct ValueEditResult { state: ValueEditState, moved: bool, preview: float, commit: bool, value: float }
 export global ControlLogic {
     pure callback field-edit(FieldEditState, FieldEditEvent, FieldEditContext) -> FieldEditResult;
+    pure callback value-edit(ValueEditState, ValueEditEvent, ValueEditContext, float, string) -> ValueEditResult;
     pure callback tree-drop-target(int, length, length, int) -> TreeDropTarget;
     // Slider fill fraction of a value across its range, clamped to 0..1.
     pure callback fraction(float, float, float) -> float;                          // min, max, value -> 0..1

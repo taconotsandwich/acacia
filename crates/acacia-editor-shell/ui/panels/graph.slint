@@ -985,6 +985,7 @@ export component GraphPanel inherits Rectangle {
                         minimum: 0;
                         maximum: 1;
                         value: prop.value.to-float();
+                        commit-stamp: prop.node-id + ":" + prop.property-id;
                         interactive: root.graph-body-interactive;
                         // One commit per gesture on release / inline edit. Format the
                         // clamped value to fixed decimals so the f64 by-text parser

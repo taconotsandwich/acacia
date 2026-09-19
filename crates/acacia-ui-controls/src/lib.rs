@@ -11,6 +11,7 @@ pub mod radio;
 mod range;
 mod scrub;
 mod slider;
+pub mod value_edit;
 
 pub use format::{format_canonical, format_display, parse_value};
 pub use progress::{progress_display, ProgressDisplay};

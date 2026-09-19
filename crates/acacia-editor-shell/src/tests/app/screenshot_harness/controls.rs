@@ -38,3 +38,34 @@ fn generated_field_control_rejects_a_replacement_target() {
     assert!(rejected.replace);
     assert_eq!(rejected.text.as_str(), "new selection");
 }
+
+#[test]
+fn generated_value_control_rolls_back_a_cancelled_preview() {
+    let ui = controls_window();
+    let logic = ui.global::<crate::ControlLogic>();
+    let value_context = crate::ValueEditContext {
+        value: 0.5,
+        minimum: 0.0,
+        maximum: 1.0,
+        target: "opacity".into(),
+    };
+    let started = logic.invoke_value_edit(
+        Default::default(),
+        crate::ValueEditEvent::Begin,
+        value_context.clone(),
+        0.8,
+        "".into(),
+    );
+    assert!(started.moved);
+    assert_eq!(started.preview, 0.8);
+    let cancelled = logic.invoke_value_edit(
+        started.state,
+        crate::ValueEditEvent::Cancel,
+        value_context,
+        0.0,
+        "".into(),
+    );
+    assert!(cancelled.moved);
+    assert_eq!(cancelled.preview, 0.5);
+    assert!(!cancelled.commit);
+}
