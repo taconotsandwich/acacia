@@ -2,6 +2,8 @@ use slint::SharedString;
 
 use super::action_surface::ActionSurface;
 
+mod field;
+
 /// Wire the `ControlLogic` Slint global to the headless widget math in
 /// `acacia-ui-controls`, so the editor's native controls map pointers and format
 /// values through the same implementation as the runtime UI kit.
@@ -12,6 +14,7 @@ use super::action_surface::ActionSurface;
 /// unwired would silently return `0.0` from every query.
 pub(crate) fn wire_controls_logic(surface: ActionSurface<'_>) {
     let logic = surface.global::<crate::ControlLogic>();
+    logic.on_field_edit(field::transition);
 
     // 1:1 pass-throughs: the callback parameter order matches the function's, so
     // the function reference is the whole handler.

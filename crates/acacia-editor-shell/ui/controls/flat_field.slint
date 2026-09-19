@@ -1,3 +1,5 @@
+import { FieldSession } from "field_session.slint";
+import { FieldEditEvent } from "../logic.slint";
 import { TooltipBubble } from "../tooltip.slint";
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
@@ -44,26 +46,7 @@ export component FlatField inherits Rectangle {
     // unchanged). Inspector/filter fields that do not wire it are unaffected.
     callback edit-finished();
 
-    // Set while the user has typed since the field gained focus (or since the
-    // last commit). Blur only commits dirty fields: a focused field's text can
-    // also diverge from the bound value when the backend changes underneath it
-    // (undo, external edit), and committing that stale text would silently
-    // reapply what the user just undid.
-    property <bool> user-edited: false;
-
-    // Identity of the value this field commits to, bound by the caller (for
-    // inspector fields: target id + field key). The blur commit only fires
-    // while the live binding still matches the copy captured at typing time.
-    // `changed has-focus` runs deferred in the event loop, so when the
-    // inspector target swaps under a focused field (the row delegates are
-    // reused in place across a selection change), the blur callback sees the
-    // NEW target in every live property and would commit the old target's
-    // text into the new target's field. Callers that leave it unbound keep
-    // plain blur-commit semantics ("" always matches).
     in property <string> commit-stamp;
-    property <string> typed-stamp;
-    property <string> last-emitted-edit-text;
-    property <string> last-emitted-edit-stamp;
 
     // True when this field's last commit was rejected by the backend (an
     // inspector row's commit-stamp matches the shared error stamp reported by
@@ -119,90 +102,14 @@ export component FlatField inherits Rectangle {
                 // keep the free-text field so a leading minus is typeable, and
                 // rely on the backend commit to reject a stray decimal.
                 input-type: root.integer ? InputType.number : InputType.text;
-                accepted => {
-                    if (root.user-edited && root.typed-stamp != root.commit-stamp) {
-                        self.text = root.text;
-                        root.user-edited = false;
-                        return;
-                    }
-                    root.user-edited = false;
-                    root.last-emitted-edit-text = self.text;
-                    root.last-emitted-edit-stamp = root.commit-stamp;
-                    root.accepted(self.text);
-                    if (root.clear-on-accept) {
-                        self.text = "";
-                    } else if (root.has-error) {
-                        // The commit above ran synchronously and rejected this
-                        // text (has-error now reads the fresh bridge stamp).
-                        // Revert immediately instead of waiting for blur, so
-                        // invalid text cannot linger past Enter.
-                        self.text = root.text;
-                    }
-                }
-                edited => {
-                    if (self.text != root.last-emitted-edit-text
-                        || root.commit-stamp != root.last-emitted-edit-stamp) {
-                        root.user-edited = true;
-                        // Capture the commit identity synchronously with the
-                        // keystroke, before any selection change can retarget
-                        // this field's bindings.
-                        root.typed-stamp = root.commit-stamp;
-                        root.last-emitted-edit-text = self.text;
-                        root.last-emitted-edit-stamp = root.commit-stamp;
-                        root.edited(self.text);
-                    }
-                }
-                changed text => {
-                    if (self.has-focus
-                        && self.text != root.text
-                        && (self.text != root.last-emitted-edit-text
-                            || root.commit-stamp != root.last-emitted-edit-stamp)) {
-                        root.user-edited = true;
-                        root.typed-stamp = root.commit-stamp;
-                        root.last-emitted-edit-text = self.text;
-                        root.last-emitted-edit-stamp = root.commit-stamp;
-                        root.edited(self.text);
-                    }
-                }
-                // Commit on blur: clicking away commits a pending user edit,
-                // but only an edit the user actually typed. Text merely
-                // differing from the bound value is not enough — the backend
-                // can change the value under a focused field (undo, external
-                // edit), and a blur must not re-commit that stale text.
+                accepted => { edit-session.dispatch(FieldEditEvent.accept); }
+                edited => { edit-session.dispatch(FieldEditEvent.edit); }
+                changed text => { edit-session.dispatch(FieldEditEvent.change); }
                 changed has-focus => {
-                    if (self.has-focus) {
-                        root.user-edited = false;
-                        root.last-emitted-edit-text = self.text;
-                        root.last-emitted-edit-stamp = root.commit-stamp;
-                        // Gate the global undo/redo/delete/escape shortcuts so the
-                        // field keeps its keys while it is being edited. Routed
-                        // through set-text-focus so every window's menu bar gates.
-                        EditorBridge.set-text-focus(true);
-                    } else {
-                        if (root.commit-on-blur) {
-                            if (root.user-edited
-                                && root.typed-stamp == root.commit-stamp
-                                && self.text != root.text) {
-                                root.accepted(self.text);
-                                if (root.has-error) {
-                                    // Same rejected-commit revert as the Enter
-                                    // path: a blur-triggered commit can fail
-                                    // too, and must not leave invalid text
-                                    // showing once focus has left the field.
-                                    self.text = root.text;
-                                }
-                            } else {
-                                self.text = root.text;
-                            }
-                        }
-                        root.user-edited = false;
-                        // Hand keyboard focus back to the root scope; clear-focus()
-                        // (the Escape path) leaves window focus on nothing, so the
-                        // shortcuts would otherwise go dead until the next click.
-                        EditorBridge.set-text-focus(false);
+                    edit-session.dispatch(self.has-focus ? FieldEditEvent.focus : FieldEditEvent.blur);
+                    EditorBridge.set-text-focus(self.has-focus);
+                    if (!self.has-focus) {
                         EditorActions.restore-root-focus();
-                        // After any commit-on-blur commit, let inline-rename callers
-                        // tear down their edit mode (the click-away cancel/commit).
                         root.edit-finished();
                     }
                 }
@@ -210,7 +117,7 @@ export component FlatField inherits Rectangle {
                 // focus. TextInput does not consume Escape, so handle it here.
                 key-pressed(event) => {
                     if (event.text == Key.Escape) {
-                        self.text = root.text;
+                        edit-session.dispatch(FieldEditEvent.cancel);
                         root.cancelled();
                         self.clear-focus();
                         return accept;
@@ -246,6 +153,18 @@ export component FlatField inherits Rectangle {
                 overflow: elide;
             }
         }
+    }
+
+    edit-session := FieldSession {
+        draft <=> input.text;
+        bound: root.text;
+        target: root.commit-stamp;
+        focused: input.has-focus;
+        commit-on-blur: root.commit-on-blur;
+        clear-on-accept: root.clear-on-accept;
+        rejected: root.has-error;
+        edited(text) => { root.edited(text); }
+        accepted(text) => { root.accepted(text); }
     }
 
     TooltipBubble {

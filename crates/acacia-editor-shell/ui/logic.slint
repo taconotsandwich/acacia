@@ -5,8 +5,31 @@
 // The Rust wiring lives in `src/app/controls_logic.rs` and runs once per window
 // instance (main + each floating panel), like the asset drag-payload helpers.
 export struct TreeDropTarget { index: int, zone: int }
-
+export enum FieldEditEvent { focus, edit, change, accept, blur, cancel, accepted, rejected }
+export struct FieldEditState {
+    dirty: bool,
+    target: string,
+    observed-text: string,
+    observed-target: string,
+}
+export struct FieldEditContext {
+    text: string,
+    bound: string,
+    target: string,
+    focused: bool,
+    commit-on-blur: bool,
+    clear-on-accept: bool,
+    rejected: bool,
+}
+export struct FieldEditResult {
+    state: FieldEditState,
+    edited: bool,
+    commit: bool,
+    replace: bool,
+    text: string,
+}
 export global ControlLogic {
+    pure callback field-edit(FieldEditState, FieldEditEvent, FieldEditContext) -> FieldEditResult;
     pure callback tree-drop-target(int, length, length, int) -> TreeDropTarget;
     // Slider fill fraction of a value across its range, clamped to 0..1.
     pure callback fraction(float, float, float) -> float;                          // min, max, value -> 0..1

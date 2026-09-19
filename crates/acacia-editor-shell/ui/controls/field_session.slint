@@ -1,0 +1,43 @@
+import { ControlLogic, FieldEditEvent, FieldEditState } from "../logic.slint";
+
+// Native event/effect adapter. Identity, dirty state and commit decisions live
+// in acacia-ui-controls; the caller owns the TextInput and its focus.
+export component FieldSession inherits Rectangle {
+    width: 0px;
+    height: 0px;
+    in-out property <string> draft;
+    in property <string> bound;
+    in property <string> target;
+    in property <bool> focused;
+    in property <bool> commit-on-blur: true;
+    in property <bool> clear-on-accept;
+    in property <bool> rejected;
+    property <FieldEditState> state;
+    callback edited(string);
+    callback accepted(string);
+
+    public function dispatch(event: FieldEditEvent) {
+        let result = ControlLogic.field-edit(root.state, event, {
+            text: root.draft, bound: root.bound, target: root.target,
+            focused: root.focused, commit-on-blur: root.commit-on-blur,
+            clear-on-accept: root.clear-on-accept, rejected: root.rejected,
+        });
+        root.state = result.state;
+        if (result.replace) { root.draft = result.text; }
+        if (result.edited) { root.edited(root.draft); }
+        if (result.commit) {
+            root.accepted(root.draft);
+            // The command runs synchronously; read its normalization/error
+            // before applying the native input replacement.
+            let settled = ControlLogic.field-edit(root.state,
+                event == FieldEditEvent.accept ? FieldEditEvent.accepted
+                    : (root.rejected ? FieldEditEvent.rejected : FieldEditEvent.focus), {
+                text: root.draft, bound: root.bound, target: root.target,
+                focused: root.focused, commit-on-blur: root.commit-on-blur,
+                clear-on-accept: root.clear-on-accept, rejected: root.rejected,
+            });
+            root.state = settled.state;
+            if (settled.replace) { root.draft = settled.text; }
+        }
+    }
+}

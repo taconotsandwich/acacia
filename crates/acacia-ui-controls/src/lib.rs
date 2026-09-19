@@ -4,6 +4,7 @@
 //! geometry, so both front-ends map pointers, edit text and format values
 //! through one implementation.
 
+pub mod field;
 mod format;
 mod progress;
 pub mod radio;

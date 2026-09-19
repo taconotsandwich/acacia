@@ -48,5 +48,6 @@ fn model<T: Clone + 'static>(items: Vec<T>) -> slint::ModelRc<T> {
 
 mod build;
 mod callback;
+mod controls;
 mod editor;
 mod fixture;
