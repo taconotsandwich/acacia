@@ -14,6 +14,7 @@ include!("imports_script_rename.rs");
 include!("authoring_a.rs");
 include!("authoring_b.rs");
 include!("timeline.rs");
+include!("timeline_import_history.rs");
 include!("rendering.rs");
 include!("components.rs");
 include!("import_settings.rs");

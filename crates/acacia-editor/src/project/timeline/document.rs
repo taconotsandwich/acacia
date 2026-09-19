@@ -14,8 +14,8 @@ use super::super::paths::{
 };
 use super::super::{
     asset_entries_from_store, begin_journaled_asset_write, committed_generation,
-    resolve_asset_source_file, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
-    EditorProjectError,
+    import_project_file, resolve_asset_source_file, AssetFileRewrite, AssetFilesystemOperation,
+    AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
 };
 
 pub(in crate::project) struct TimelineFieldEdit<'a> {
@@ -94,6 +94,12 @@ pub(in crate::project) fn set_project_timeline_field_journaled(
 
     write_project_file_atomically(&source_file, &after_bytes)?;
     drop(write);
+    // Capture the generation for these bytes before a watcher can replay the write.
+    // Keep failed source edits undoable, as with other authored data assets.
+    if let Err(error) = import_project_file(service, &source_file, ProjectImportOptions::new(true))
+    {
+        state.report_warn(format!("Timeline import failed: {error}"), "assets");
+    }
     let store = ProjectImportStore::open(&project_dir)?;
     let after_generation_sha256 = committed_generation(&store)?;
     let transaction_id = state.record_asset_filesystem_edit(
@@ -286,6 +292,10 @@ pub(super) fn edit_timeline_document_journaled(
 
     write_project_file_atomically(&source_file, &after_bytes)?;
     drop(write);
+    if let Err(error) = import_project_file(service, &source_file, ProjectImportOptions::new(true))
+    {
+        state.report_warn(format!("Timeline import failed: {error}"), "assets");
+    }
     let store = ProjectImportStore::open(&project_dir)?;
     let after_generation_sha256 = committed_generation(&store)?;
     let transaction_id = state.record_asset_filesystem_edit(
