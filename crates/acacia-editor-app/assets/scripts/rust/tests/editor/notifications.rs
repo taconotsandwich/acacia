@@ -80,3 +80,81 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn rejected_edits_show_a_toast_without_resizing_the_workspace() {
+    let (mut app, thread, entity) = fixture();
+    thread
+        .handle()
+        .with_session(|session| {
+            session.new_world(None);
+            session.create_node();
+        })
+        .unwrap();
+    settle(&mut app);
+    let before = asset_browser::rect(&app, entity, "dock-area", None);
+    let field = position_source(&app, &thread, entity);
+    type_field(&mut app, entity, &field, "invalid");
+    submit_field(&mut app, entity, field);
+    let after = asset_browser::rect(&app, entity, "dock-area", None);
+    assert_eq!(
+        [after.x, after.y, after.width.get(), after.height.get()],
+        [before.x, before.y, before.width.get(), before.height.get()],
+    );
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let notifications = acacia_ui::presentation_collection(
+            document,
+            acacia_ui_api::UiCollectionId::from_name("notifications"),
+        )
+        .unwrap();
+        assert_eq!(notifications.len(), 1);
+        let toast = document
+            .collection_item_handle(
+                document.element_handle("notifications").unwrap(),
+                &notifications[0].key,
+                "notification",
+            )
+            .unwrap();
+        assert!(acacia_ui::presentation_text(document, toast)
+            .unwrap()
+            .contains("invalid"));
+        let selected = document.element_handle("status-selection").unwrap();
+        assert_eq!(
+            acacia_ui::presentation_text(document, selected).unwrap(),
+            thread.handle().read().snapshot.selected_node_name
+        );
+        let context = document.element_handle("status-context").unwrap();
+        assert!(acacia_ui::presentation_text(document, context)
+            .unwrap()
+            .starts_with("World | Selected node: "));
+    }
+    thread
+        .handle()
+        .command(|session| session.clear_selection())
+        .unwrap();
+    settle(&mut app);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        assert_eq!(
+            acacia_ui::presentation_text(
+                document,
+                document.element_handle("status-selection").unwrap()
+            )
+            .unwrap(),
+            ""
+        );
+        assert_eq!(
+            acacia_ui::presentation_text(
+                document,
+                document.element_handle("status-context").unwrap()
+            )
+            .unwrap(),
+            "World | No selection"
+        );
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

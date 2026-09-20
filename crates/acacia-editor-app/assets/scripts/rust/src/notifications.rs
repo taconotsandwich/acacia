@@ -1,4 +1,6 @@
-use acacia_editor_host::notifications::{EditorNotification, NotificationQueue, AUTO_DISMISS};
+use acacia_editor_host::notifications::{
+    EditorNotification, NotificationKind, NotificationQueue, AUTO_DISMISS,
+};
 use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId};
 
@@ -9,6 +11,18 @@ pub struct Notifications {
 }
 
 impl Notifications {
+    pub fn report(&mut self, now: f64, result: Result<(), String>) {
+        if let Err(message) = result {
+            self.update(
+                now,
+                vec![EditorNotification {
+                    kind: NotificationKind::Error,
+                    message,
+                }],
+            );
+        }
+    }
+
     pub fn update(&mut self, now: f64, incoming: Vec<EditorNotification>) -> bool {
         let mut changed = false;
         for notification in incoming {

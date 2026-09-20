@@ -70,7 +70,7 @@ impl Fields {
                 .iter()
                 .take(end)
                 .skip(first.saturating_sub(3))
-                .filter(|row| row.editor_kind == "rgba")
+                .filter(|row| matches!(row.editor_kind.as_str(), "rgba" | "ui-style-color"))
             {
                 visible.push(*row);
                 self.swatches.request(
@@ -133,7 +133,15 @@ fn field_row(row: &InspectorRow, feedback: &FieldFeedback) -> UiCollectionRow {
         .text("axis-y", if kind == "rgba" { "G" } else { "Y" })
         .text("axis-z", if kind == "rgba" { "B" } else { "Z" })
         .text("axis-w", if kind == "rgba" { "A" } else { "W" })
-        .flag("color", kind == "rgba")
+        .flag("color", matches!(kind, "rgba" | "ui-style-color"))
+        .text(
+            "swatch-class",
+            if kind == "ui-style-color" {
+                "css-color"
+            } else {
+                ""
+            },
+        )
         .text("value", &row.value)
         .text(
             "section-title",

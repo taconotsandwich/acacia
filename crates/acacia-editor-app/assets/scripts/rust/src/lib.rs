@@ -67,7 +67,6 @@ pub struct EditorShell {
     document: Option<(UiDocumentInstanceId, u32)>,
     version: u64,
     last_action: u64,
-    error: String,
     elements: elements::Elements,
     workflow: EditorWorkflow,
     collections: acacia_ui::script::UiCollectionRows,
@@ -199,7 +198,7 @@ impl Update for EditorShell {
                 continue;
             }
             if let Some(result) = authoring::execute(&action, &session) {
-                self.error = result.err().unwrap_or_default();
+                self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
@@ -236,7 +235,7 @@ impl Update for EditorShell {
                 &session,
                 metrics,
             ) {
-                self.error = result.err().unwrap_or_default();
+                self.notifications.report(cx.elapsed(), result);
                 changed = true;
             }
         }
@@ -253,7 +252,7 @@ impl Update for EditorShell {
                 self.tree_drag.cancel(&session);
                 self.asset_drag.cancel();
                 self.assets.cancel(&session);
-                self.error = result.err().unwrap_or_default();
+                self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
@@ -264,7 +263,7 @@ impl Update for EditorShell {
                         .handle(event, &snapshot, &self.elements, &session)
                 })
             {
-                self.error = result.err().unwrap_or_default();
+                self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
@@ -282,12 +281,12 @@ impl Update for EditorShell {
             if let Some(result) =
                 viewport_result.or_else(|| viewport::toolbar::handle(event, &session))
             {
-                self.error = result.err().unwrap_or_default();
+                self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
             if let Some(result) = self.asset_context_event(event, cx, &session) {
-                self.error = result.err().unwrap_or_default();
+                self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
@@ -323,7 +322,7 @@ impl Update for EditorShell {
             }
             if let Some(UiActionPayloadData::Command(command)) = event.payload() {
                 if let Some(result) = self.command(command.action, cx, &session, metrics) {
-                    self.error = result.err().unwrap_or_default();
+                    self.notifications.report(cx.elapsed(), result);
                     changed = true;
                     continue;
                 }
@@ -338,7 +337,7 @@ impl Update for EditorShell {
                 if self.hierarchy.take_component_picker() {
                     self.inspector.open_components();
                 }
-                self.error = result.err().unwrap_or_default();
+                self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
@@ -346,7 +345,7 @@ impl Update for EditorShell {
                 .resource_mut::<EditorPlatform>()
                 .and_then(|mut platform| self.profiler.handle(event, &session, &mut platform))
             {
-                self.error = result.err().unwrap_or_default();
+                self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
@@ -368,7 +367,7 @@ impl Update for EditorShell {
                         )
                     })
             {
-                self.error = result.err().unwrap_or_default();
+                self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
@@ -379,7 +378,7 @@ impl Update for EditorShell {
                         .handle(event, &snapshot, &self.elements, &session)
                 })
             {
-                self.error = result.err().unwrap_or_default();
+                self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
@@ -391,17 +390,17 @@ impl Update for EditorShell {
                 .or_else(|| asset_structure::handle(event, &session))
                 .or_else(|| self.asset_preview.handle(event, &session))
             {
-                self.error = result.err().unwrap_or_default();
+                self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
             if let Some(result) = self.activity.handle(event, &session) {
-                self.error = result.err().unwrap_or_default();
+                self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
             if let Some(result) = self.inspector.handle(event, &session) {
-                self.error = result.err().unwrap_or_default();
+                self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
@@ -507,7 +506,7 @@ impl Update for EditorShell {
         for element in found {
             commands.declare_access(element);
         }
-        presentation::publish(&mut commands, document, &snapshot.snapshot, &self.error);
+        presentation::publish(&mut commands, document, &snapshot.snapshot);
         viewport::toolbar::publish(&mut commands, document, &snapshot.snapshot, viewport_view);
         self.menus.publish(
             &mut commands,

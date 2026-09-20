@@ -58,10 +58,17 @@ fn assert_swatch(app: &App, entity: acacia_core::Entity, row: &InspectorRow) {
         [color.red, color.green, color.blue, color.alpha].map(|c| f32::from(c) / 255.0)
     );
     let rect = acacia_ui::presentation_element_rect(&app.world, document, swatch).unwrap();
-    assert_eq!([rect.width.get(), rect.height.get()], [14.0, 14.0]);
-    for (index, axis) in ["R", "G", "B", "A"].into_iter().enumerate() {
-        let label = element(app, entity, row, &format!("field-axis-{index}"));
-        assert_eq!(acacia_ui::presentation_text(document, label).unwrap(), axis);
+    let size = if row.editor_kind == "ui-style-color" {
+        16.0
+    } else {
+        14.0
+    };
+    assert_eq!([rect.width.get(), rect.height.get()], [size, size]);
+    if row.editor_kind == "rgba" {
+        for (index, axis) in ["R", "G", "B", "A"].into_iter().enumerate() {
+            let label = element(app, entity, row, &format!("field-axis-{index}"));
+            assert_eq!(acacia_ui::presentation_text(document, label).unwrap(), axis);
+        }
     }
 }
 
@@ -251,6 +258,66 @@ fn read_only_inspector_values_remain_focusable_without_accepting_typing() {
             row.value
         );
     }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn css_color_fields_keep_the_swatch_in_sync_with_source_edits_and_undo() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    thread
+        .handle()
+        .with_session(|session| {
+            let structure = AssetStructurePanel::from_snapshot(&session.snapshot());
+            let selected = structure
+                .rows
+                .iter()
+                .find(|row| !row.id.is_empty())
+                .unwrap();
+            assert!(session
+                .select_asset_structure_row(&selected.id)
+                .is_success());
+        })
+        .unwrap();
+    settle(&mut app);
+    let rows = panel(&thread).rows;
+    let index = rows
+        .iter()
+        .position(|row| row.editor_kind == "ui-style-color" && row.field_key == "background-color")
+        .unwrap();
+    let row = rows[index].clone();
+    scroll(&mut app, entity, index as f32 * 26.0);
+    assert_swatch(&app, entity, &row);
+    let source = {
+        let field = element(&app, entity, &row, "field-value");
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let swatch = element(&app, entity, &row, "field-swatch");
+        let swatch_rect =
+            acacia_ui::presentation_element_rect(&app.world, document, swatch).unwrap();
+        let field_rect = acacia_ui::presentation_element_rect(&app.world, document, field).unwrap();
+        assert!((field_rect.x - swatch_rect.x - 24.0).abs() < 0.1);
+        acacia_ui::UiActionSource::new(document, document.resolve(field).unwrap())
+    };
+    type_field(&mut app, entity, &source, "#12345680");
+    submit_field(&mut app, entity, source);
+    settle(&mut app);
+    let edited = panel(&thread)
+        .rows
+        .into_iter()
+        .find(|field| field.field_key == row.field_key && field.component == row.component)
+        .unwrap();
+    assert_eq!(edited.value, "#12345680");
+    assert_swatch(&app, entity, &edited);
+    thread.handle().command(|session| session.undo()).unwrap();
+    settle(&mut app);
+    let restored = panel(&thread)
+        .rows
+        .into_iter()
+        .find(|field| field.field_key == row.field_key && field.component == row.component)
+        .unwrap();
+    assert_eq!(restored.value, row.value);
+    assert_swatch(&app, entity, &restored);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
