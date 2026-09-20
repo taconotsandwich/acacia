@@ -30,7 +30,7 @@ pub(super) fn capture(window: &MinimalSoftwareWindow, name: &str) {
         "width": WIDTH,
         "height": HEIGHT,
         "scale_factor": 1,
-        "font": acacia_editor_theme::UI_FONT,
+        "font": acacia_editor::theme::UI_FONT,
         "review": "manual",
     });
     std::fs::write(
