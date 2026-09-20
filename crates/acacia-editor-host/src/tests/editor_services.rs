@@ -72,10 +72,10 @@ fn console_and_profiler_actions_publish_results_into_the_shared_session() {
         .console_entries
         .iter()
         .any(|entry| entry.message == "> command-that-does-not-exist"));
-    services.select_profiler_frame(42);
+    services.select_profiler_frame(u64::MAX - 1);
     assert_eq!(
         services.session().borrow().presentation().profiler.selected,
-        Some(42)
+        Some(u64::MAX - 1)
     );
     assert!(
         !services

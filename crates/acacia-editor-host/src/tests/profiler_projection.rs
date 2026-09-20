@@ -79,6 +79,20 @@ fn frame_summary_rows_normalize_mark_budget_and_selection() {
 }
 
 #[test]
+fn frame_selection_preserves_the_full_capture_identity() {
+    let frame = u64::MAX - 1;
+    let rows = frame_summary_rows(
+        &[FrameSummary {
+            frame_number: frame,
+            total_us: 10.0,
+        }],
+        Some(frame),
+    );
+    assert_eq!(rows[0].frame, frame);
+    assert!(rows[0].selected);
+}
+
+#[test]
 fn phase_rows_cover_seven_phases_with_longest_full_bar() {
     let rows = phase_rows(&detail());
     assert_eq!(rows.len(), 7);

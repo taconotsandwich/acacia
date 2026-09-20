@@ -24,7 +24,7 @@ export global ProfilerContract {
     in property <bool> profiler-follow-live: true;
 
     // --- Actions ---
-    callback select-frame(int);
+    callback select-frame(string);
     callback toggle-profiling(bool);
     callback toggle-follow-live(bool);
     callback export-trace();

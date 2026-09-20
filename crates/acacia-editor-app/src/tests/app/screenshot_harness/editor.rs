@@ -319,7 +319,7 @@ fn render_editor_screenshot() {
     profiler.set_frame_summary_rows(model(
         (0..64)
             .map(|i| FrameSummaryRow {
-                frame: 4064 + i,
+                frame: (4064 + i).to_string().into(),
                 height_frac: 0.30 + 0.55 * (((i * 7) % 13) as f32 / 13.0),
                 over_budget: (i % 11) == 0,
                 selected: i == 56,

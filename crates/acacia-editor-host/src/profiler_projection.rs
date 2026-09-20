@@ -3,7 +3,7 @@ const FRAME_BUDGET_US: f64 = 16_600.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct FrameSummaryRow {
-    pub frame: i32,
+    pub frame: u64,
     pub height_frac: f32,
     pub over_budget: bool,
     pub selected: bool,
@@ -57,7 +57,7 @@ pub fn frame_summary_rows(
     summaries
         .iter()
         .map(|s| FrameSummaryRow {
-            frame: s.frame_number as i32,
+            frame: s.frame_number,
             height_frac: (s.total_us / max_us).clamp(0.0, 1.0) as f32,
             over_budget: s.total_us > FRAME_BUDGET_US,
             selected: selected == Some(s.frame_number),

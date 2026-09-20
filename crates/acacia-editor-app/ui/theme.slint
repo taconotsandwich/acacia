@@ -217,7 +217,7 @@ export struct ReferenceOptionRow {
 // are normalized 0..1 bar lengths; `ms-text` is preformatted for display.
 export struct FrameSummaryRow {
     // Frame number, echoed back on click via select-frame.
-    frame: int,
+    frame: string,
     // Bar height as a fraction of the tallest frame in the window (0..1).
     height-frac: float,
     // True when the frame exceeds the 16.6 ms budget (colors the bar red).

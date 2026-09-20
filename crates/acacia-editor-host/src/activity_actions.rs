@@ -27,12 +27,12 @@ impl EditorServices {
         }
     }
 
-    pub fn select_profiler_frame(&self, frame: i32) {
+    pub fn select_profiler_frame(&self, frame: u64) {
         self.session()
             .borrow_mut()
             .presentation_mut()
             .profiler
-            .select_frame(frame.max(0) as u64);
+            .select_frame(frame);
     }
 
     pub fn follow_live_profiler(&self, enabled: bool) {

@@ -57,7 +57,7 @@ pub fn sync_profiler(
 impl From<acacia_editor_host::profiler_projection::FrameSummaryRow> for FrameSummaryRow {
     fn from(row: acacia_editor_host::profiler_projection::FrameSummaryRow) -> Self {
         Self {
-            frame: row.frame,
+            frame: row.frame.to_string().into(),
             height_frac: row.height_frac,
             over_budget: row.over_budget,
             selected: row.selected,

@@ -108,6 +108,31 @@ fn visible_live_profiler_drives_frames_after_request_budget_is_empty() {
 }
 
 #[test]
+fn paused_profiler_refreshes_selection_without_advancing_the_renderer() {
+    let render = render();
+    let mut session = session(Backend::default());
+    let mut dock = DockState::new();
+    dock.select_panel(ASSET_PREVIEW);
+    dock.open_or_select_panel(PROFILER);
+    session.presentation_mut().profiler.enabled = false;
+    session
+        .presentation_mut()
+        .profiler
+        .select_frame(u64::MAX - 1);
+    let input = ViewportInput::default();
+    for _ in 0..8 {
+        render.tick_visible(&mut session, &dock, &input, metrics(), Instant::now());
+    }
+    let update = render.tick_visible(&mut session, &dock, &input, metrics(), Instant::now());
+    assert!(!update.surfaces.renderer_advanced);
+    let profiler = update
+        .profiler
+        .expect("paused capture still publishes its selected detail");
+    assert!(!profiler.enabled && !profiler.follow_live);
+    render.shutdown();
+}
+
+#[test]
 fn game_view_profile_is_shared_session_state_and_drives_render_size() {
     let render = render();
     let mut session = session(Backend::default());

@@ -9,7 +9,9 @@ pub(super) fn wire_profiler_actions(surface: ActionSurface<'_>, context: &Action
     profiler.on_select_frame({
         let context = context.clone();
         move |frame| {
-            context.services().select_profiler_frame(frame);
+            if let Ok(frame) = frame.parse::<u64>() {
+                context.services().select_profiler_frame(frame);
+            }
         }
     });
 

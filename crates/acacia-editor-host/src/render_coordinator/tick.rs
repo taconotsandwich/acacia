@@ -124,19 +124,18 @@ impl RenderCoordinator {
             },
         });
         surfaces.play_error = surfaces.play_error.or(step_error);
-        let profiler = (profiler_visible && (profiler_drives_render || surfaces.renderer_advanced))
-            .then(|| {
-                let view = &session.presentation().profiler;
-                ProfilerPanelUpdate {
-                    snapshot: self.profiler_snapshot(if view.follow_live {
-                        None
-                    } else {
-                        view.selected
-                    }),
-                    follow_live: view.follow_live,
-                    enabled: view.enabled,
-                }
-            });
+        let profiler = profiler_visible.then(|| {
+            let view = &session.presentation().profiler;
+            ProfilerPanelUpdate {
+                snapshot: self.profiler_snapshot(if view.follow_live {
+                    None
+                } else {
+                    view.selected
+                }),
+                follow_live: view.follow_live,
+                enabled: view.enabled,
+            }
+        });
         EditorFrameUpdate {
             surfaces,
             play_state,
