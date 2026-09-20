@@ -2,6 +2,14 @@ use acacia_editor_protocol::{routes::api, EditorHostRequest, EditorHostValue};
 use acacia_ui::script::{arena_slice, arena_str, UiActionEvent};
 use acacia_ui_api::{UiActionId, UiActionSelection};
 
+pub fn result(result: acacia_editor::session::EditorCommandResult) -> Result<(), String> {
+    if result.is_success() {
+        Ok(())
+    } else {
+        Err(result.message)
+    }
+}
+
 pub fn request(action: UiActionId) -> Option<EditorHostRequest> {
     [
         ("save", api::EDITOR_APPLICATION_SAVE_CURRENT_WORLD),

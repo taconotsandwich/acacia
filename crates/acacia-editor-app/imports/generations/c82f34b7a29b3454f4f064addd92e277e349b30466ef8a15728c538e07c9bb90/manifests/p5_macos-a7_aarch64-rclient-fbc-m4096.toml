@@ -16,7 +16,7 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "723d3960-7658-4f47-abdb-033d2b745123"
 source_key = "project://assets/scripts/rust/Cargo.toml"
-content_sha256 = "45cf07af59ce424b06618229b040a6089d12865439d7404321e33c2c90b8e18c"
+content_sha256 = "09b0aba9ea5ec5684352d19f9d985e9a4a40b187214f71757bd75642f080999c"
 
 [records.action.settings]
 
@@ -40,7 +40,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "723d3960-7658-4f47-abdb-033d2b745123"
 type_name = "acacia.loader.text"
-object_sha256 = "45cf07af59ce424b06618229b040a6089d12865439d7404321e33c2c90b8e18c"
+object_sha256 = "09b0aba9ea5ec5684352d19f9d985e9a4a40b187214f71757bd75642f080999c"
 
 [[records]]
 
@@ -51,7 +51,7 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 source_key = "project://assets/ui/editor.html"
-content_sha256 = "a0ef98231fab61b9ea56f4a3a316bb4e0cf989f6e5094bda0c3ca300e0ead737"
+content_sha256 = "7cf498f35b86923f191bb8353b0a9c2405165792180cc95793fed592d2a6614f"
 
 [records.action.settings]
 
@@ -75,7 +75,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "6c0b5783512de5febfd1fc289a8217c310a81cb510cecc56cd9c3592dc25e095"
+object_sha256 = "474561f8bb55a8aa9fc5e7f41ad743435a096911561e5a74f334ecc9e7616cbe"
 
 [[records]]
 

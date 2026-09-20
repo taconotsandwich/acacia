@@ -228,3 +228,223 @@ fn asynchronous_rebuild_prompt_updates_without_a_session_mutation() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+fn settle(app: &mut App) {
+    for _ in 0..4 {
+        app.update();
+    }
+}
+
+fn position_source(
+    app: &App,
+    thread: &SessionThread,
+    entity: acacia_core::Entity,
+) -> acacia_ui::UiActionSource {
+    let snapshot = thread.handle().read();
+    let structure =
+        acacia_editor::presentation::asset_structure::AssetStructurePanel::from_snapshot(
+            &snapshot.snapshot,
+        );
+    let panel = acacia_editor::presentation::inspector::InspectorPanel::from_snapshot(
+        &snapshot.snapshot,
+        &structure,
+    );
+    let row = panel
+        .rows
+        .iter()
+        .find(|row| row.field_key == "position")
+        .unwrap_or_else(|| panic!("position field missing: {:?}", panel.rows));
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let view = document.element_handle("inspector-fields").unwrap();
+    let field = document
+        .collection_item_handle(
+            view,
+            &acacia_ui::UiSelectionKey::Text(row.stamp.clone()),
+            "field-channel-0",
+        )
+        .unwrap();
+    acacia_ui::UiActionSource::new(document, document.resolve(field).unwrap())
+}
+
+fn type_field(
+    app: &mut App,
+    entity: acacia_core::Entity,
+    source: &acacia_ui::UiActionSource,
+    value: &str,
+) {
+    let store = app.world.resource_mut::<UiDocumentStore>();
+    acacia_ui::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
+        .unwrap();
+    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    stream.begin_frame();
+    let value = stream.push_text(value).unwrap();
+    assert!(stream.push(
+        entity,
+        source.clone(),
+        0,
+        acacia_ui_api::UiActionKind::TextChanged,
+        acacia_ui_api::UiActionModifiers::EMPTY,
+        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Text(value))
+    ));
+    settle(app);
+}
+
+fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui::UiActionSource) {
+    finish_field(app, entity, source, acacia_ui_api::UiActionKind::Submit);
+}
+
+fn finish_field(
+    app: &mut App,
+    entity: acacia_core::Entity,
+    source: acacia_ui::UiActionSource,
+    kind: acacia_ui_api::UiActionKind,
+) {
+    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    stream.begin_frame();
+    assert!(stream.push(
+        entity,
+        source,
+        0,
+        kind,
+        acacia_ui_api::UiActionModifiers::EMPTY,
+        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
+            acacia_ui_api::UiActionCommand {
+                action: acacia_ui_api::UiActionId::from_name("submit"),
+                argument: acacia_ui_api::UiOptionValue::none()
+            }
+        ))
+    ));
+    settle(app);
+}
+
+#[test]
+fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
+    let (mut app, thread, entity) = fixture();
+    assert!(thread
+        .handle()
+        .command(|session| session.new_world(None))
+        .unwrap()
+        .is_success());
+    assert!(thread
+        .handle()
+        .command(|session| session.create_node())
+        .unwrap()
+        .is_success());
+    settle(&mut app);
+    let before = thread
+        .handle()
+        .read()
+        .snapshot
+        .selected_node_position
+        .clone();
+    let source = position_source(&app, &thread, entity);
+    type_field(&mut app, entity, &source, "12.5");
+    assert_eq!(
+        thread.handle().read().snapshot.selected_node_position,
+        before,
+        "typing must not create partial edits"
+    );
+    submit_field(&mut app, entity, source);
+    let after = thread
+        .handle()
+        .read()
+        .snapshot
+        .selected_node_position
+        .clone();
+    assert_ne!(after, before);
+    assert!(after.contains("12.5"), "{after}");
+    let source = position_source(&app, &thread, entity);
+    let displayed = acacia_ui::presentation_text(
+        app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
+        source.element,
+    )
+    .unwrap();
+    type_field(&mut app, entity, &source, "not a number");
+    submit_field(&mut app, entity, source.clone());
+    assert_eq!(
+        acacia_ui::presentation_text(
+            app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
+            source.element
+        )
+        .unwrap(),
+        displayed
+    );
+    type_field(&mut app, entity, &source, "99");
+    finish_field(
+        &mut app,
+        entity,
+        source.clone(),
+        acacia_ui_api::UiActionKind::Cancel,
+    );
+    assert_eq!(
+        thread.handle().read().snapshot.selected_node_position,
+        after
+    );
+    assert_eq!(
+        acacia_ui::presentation_text(
+            app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
+            source.element
+        )
+        .unwrap(),
+        displayed
+    );
+    let snapshot = thread.handle().read();
+    assert_eq!(snapshot.snapshot.selected_node_position, after);
+    assert!(!snapshot
+        .snapshot
+        .presentation
+        .inspector
+        .field_feedback
+        .message
+        .is_empty());
+    thread.handle().command(|session| session.undo()).unwrap();
+    assert_eq!(
+        thread.handle().read().snapshot.selected_node_position,
+        before,
+        "one undo must restore the entire field edit"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn inspector_draft_cannot_edit_a_new_selection() {
+    let (mut app, thread, entity) = fixture();
+    thread
+        .handle()
+        .command(|session| session.new_world(None))
+        .unwrap();
+    thread
+        .handle()
+        .command(|session| session.create_node())
+        .unwrap();
+    settle(&mut app);
+    let original_node = thread.handle().read().snapshot.selected_node_id.clone();
+    let source = position_source(&app, &thread, entity);
+    type_field(&mut app, entity, &source, "77");
+    thread
+        .handle()
+        .command(|session| session.create_node())
+        .unwrap();
+    settle(&mut app);
+    let selected = thread.handle().read();
+    assert_ne!(selected.snapshot.selected_node_id, original_node);
+    let before = selected.snapshot.selected_node_position.clone();
+    submit_field(&mut app, entity, source);
+    assert_eq!(
+        thread.handle().read().snapshot.selected_node_position,
+        before
+    );
+    assert!(!thread
+        .handle()
+        .read()
+        .snapshot
+        .presentation
+        .inspector
+        .field_feedback
+        .message
+        .is_empty());
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

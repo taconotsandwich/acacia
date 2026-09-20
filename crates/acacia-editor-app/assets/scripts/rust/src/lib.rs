@@ -6,7 +6,10 @@ use surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
 use workflow::EditorWorkflow;
 
 mod actions;
+mod browser;
+mod collections;
 mod elements;
+mod inspector;
 mod presentation;
 pub mod surfaces;
 pub mod workflow;
@@ -24,6 +27,8 @@ pub struct EditorShell {
     error: String,
     elements: elements::Elements,
     workflow: EditorWorkflow,
+    collections: collections::Collections,
+    inspector: inspector::Inspector,
 }
 
 impl Update for EditorShell {
@@ -69,6 +74,16 @@ impl Update for EditorShell {
                 continue;
             }
             self.last_action = event.sequence();
+            if let Some(result) = browser::handle(event, &session) {
+                self.error = result.err().unwrap_or_default();
+                changed = true;
+                continue;
+            }
+            if let Some(result) = self.inspector.handle(event, &session) {
+                self.error = result.err().unwrap_or_default();
+                changed = true;
+                continue;
+            }
             if let (Some(UiActionPayloadData::Command(command)), Some(metrics)) =
                 (event.payload(), metrics)
             {
@@ -128,11 +143,28 @@ impl Update for EditorShell {
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
             return;
         };
+        if self.document != Some((document, generation)) || !found.is_empty() {
+            self.collections.clear();
+        }
         self.elements.mount(document, generation, &mut commands);
         for element in found {
             commands.declare_access(element);
         }
         presentation::publish(&mut commands, document, &snapshot.snapshot, &self.error);
+        browser::publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &self.elements,
+            &mut self.collections,
+        );
+        self.inspector.publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &mut self.collections,
+            &self.elements,
+        );
         presentation::publish_workflow(&mut commands, document, &workflow);
         self.workflow = workflow;
         self.document = Some((document, generation));

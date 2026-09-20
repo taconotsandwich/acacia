@@ -12,6 +12,7 @@ acacia-editor-protocol = { path = "../../../../acacia-editor-protocol" }
 acacia-script-rs = { path = "../../../../acacia-script-rs" }
 acacia-ui = { path = "../../../../acacia-ui" }
 acacia-ui-api = { path = "../../../../acacia-ui-api" }
+acacia-ui-controls = { path = "../../../../acacia-ui-controls" }
 
 [dev-dependencies]
 acacia-app = { path = "../../../../acacia-app" }

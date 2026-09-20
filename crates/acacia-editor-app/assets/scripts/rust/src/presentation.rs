@@ -1,9 +1,29 @@
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_ui::script::UiPresentationCommands;
-use acacia_ui_api::{
-    UiBindingId, UiCollectionFieldId, UiCollectionFieldValue, UiCollectionId, UiDocumentInstanceId,
-    UiValue,
-};
+use acacia_ui_api::{UiBindingId, UiDocumentInstanceId, UiValue};
+
+pub fn text(
+    commands: &mut UiPresentationCommands,
+    document: UiDocumentInstanceId,
+    name: &str,
+    text: &str,
+) {
+    let value = commands.text_value(text);
+    commands.set_binding(document, UiBindingId::from_name(name), value);
+}
+
+pub fn flag(
+    commands: &mut UiPresentationCommands,
+    document: UiDocumentInstanceId,
+    name: &str,
+    value: bool,
+) {
+    commands.set_binding(
+        document,
+        UiBindingId::from_name(name),
+        UiValue::boolean(value),
+    );
+}
 
 pub fn publish(
     commands: &mut UiPresentationCommands,
@@ -35,22 +55,6 @@ pub fn publish(
             UiValue::boolean(value),
         );
     }
-    let rows: Vec<_> = snapshot
-        .nodes
-        .iter()
-        .map(|node| {
-            let key = commands.text_key(&node.id);
-            let name = commands.text_value(&node.name);
-            commands.record(
-                key,
-                &[UiCollectionFieldValue {
-                    field: UiCollectionFieldId::from_name("name"),
-                    value: name,
-                }],
-            )
-        })
-        .collect();
-    commands.replace_collection(document, UiCollectionId::from_name("nodes"), &rows);
 }
 
 pub fn publish_workflow(

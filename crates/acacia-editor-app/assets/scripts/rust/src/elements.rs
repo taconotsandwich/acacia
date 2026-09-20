@@ -47,8 +47,10 @@ impl Elements {
         self.resolved.clear();
         for name in [
             "hierarchy",
+            "folders",
+            "assets",
+            "field-options",
             "project-name",
-            "selected-node",
             "world-surface",
             "world-overlay",
         ] {

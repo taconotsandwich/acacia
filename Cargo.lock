@@ -1046,6 +1046,7 @@ dependencies = [
  "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",
+ "acacia-ui-controls",
  "acacia-window",
 ]
 
