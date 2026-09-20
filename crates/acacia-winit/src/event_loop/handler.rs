@@ -459,6 +459,12 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             AcaciaEvent::Redraw => self.redraw(event_loop),
             #[cfg(target_os = "ios")]
             AcaciaEvent::IosSceneChanged => self.sync_ios_scene(event_loop),
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+            AcaciaEvent::Clipboard(id, result) => {
+                if self.windows.contains_key(&id) {
+                    self.push_window_event(id, WindowEventKind::Clipboard(result));
+                }
+            }
             #[cfg(not(target_arch = "wasm32"))]
             AcaciaEvent::SurfaceReady(id) => {
                 if let Some(work) = self.surface_work.get_mut(&id) {
@@ -549,6 +555,8 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+        self.clipboard.take();
         self.app.shutdown();
 
         #[cfg(target_arch = "wasm32")]

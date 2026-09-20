@@ -390,18 +390,11 @@ impl AcaciaApp {
                     self.update_window_state(id, |state| state.ime_candidate_area = area);
                     self.apply_text_capture(id);
                 }
-                // No platform clipboard is wired to the window backend yet.
-                // Refuse the exchange explicitly so the window that asked
-                // resolves it instead of waiting for an answer forever.
-                WindowCommand::ReadClipboardText { id, request }
-                | WindowCommand::WriteClipboardText { id, request, .. } => {
-                    self.push_window_event(
-                        id,
-                        WindowEventKind::Clipboard(WindowClipboardResult {
-                            request,
-                            outcome: WindowClipboardOutcome::Unavailable,
-                        }),
-                    );
+                WindowCommand::ReadClipboardText { id, request } => {
+                    self.exchange_clipboard(id, request, None);
+                }
+                WindowCommand::WriteClipboardText { id, request, text } => {
+                    self.exchange_clipboard(id, request, Some(text));
                 }
                 WindowCommand::RequestClose { id } => {
                     self.update_window_state(id, |state| state.close_requested = true);

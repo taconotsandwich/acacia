@@ -12,6 +12,8 @@ impl AcaciaApp {
             scene_state: ios_scene::SceneState::default(),
             #[cfg(target_os = "ios")]
             scene_key_window: None,
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+            clipboard: None,
             windows: BTreeMap::new(),
             native_window_ids: HashMap::new(),
             surfaces: BTreeMap::new(),

@@ -83,6 +83,8 @@ enum AcaciaEvent {
     Redraw,
     #[cfg(target_os = "ios")]
     IosSceneChanged,
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    Clipboard(AcaciaWindowId, WindowClipboardResult),
     #[cfg(not(target_arch = "wasm32"))]
     SurfaceReady(AcaciaWindowId),
     /// A platform accessibility client woke up, or asked something of a window.
@@ -100,6 +102,7 @@ impl From<AccessKitEvent> for AcaciaEvent {
 mod frame_timing;
 mod surface_work;
 use surface_work::SurfaceWork;
+mod clipboard;
 mod input;
 #[cfg(any(target_os = "ios", test))]
 mod ios_scene;
@@ -225,6 +228,8 @@ struct AcaciaApp {
     scene_state: ios_scene::SceneState,
     #[cfg(target_os = "ios")]
     scene_key_window: Option<AcaciaWindowId>,
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    clipboard: Option<clipboard::DesktopClipboard>,
     windows: BTreeMap<AcaciaWindowId, Arc<Window>>,
     native_window_ids: HashMap<WinitWindowId, AcaciaWindowId>,
     surfaces: BTreeMap<AcaciaWindowId, Surface>,
