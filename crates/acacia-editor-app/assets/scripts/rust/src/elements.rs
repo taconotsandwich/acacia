@@ -51,6 +51,8 @@ impl Elements {
             "assets",
             "field-options",
             "project-name",
+            "logs",
+            "console-command",
             "world-surface",
             "world-overlay",
             "dock-area",

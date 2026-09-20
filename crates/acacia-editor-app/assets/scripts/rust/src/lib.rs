@@ -7,6 +7,7 @@ use surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
 use workflow::EditorWorkflow;
 
 mod actions;
+mod activity;
 mod browser;
 mod collections;
 pub mod dock;
@@ -32,6 +33,7 @@ pub struct EditorShell {
     collections: collections::Collections,
     inspector: inspector::Inspector,
     dock: dock::view::DockView,
+    activity: activity::Activity,
 }
 
 impl Update for EditorShell {
@@ -87,7 +89,9 @@ impl Update for EditorShell {
             surfaces.targets.retain(|target| target.canvas != canvas);
             surfaces.targets.extend(targets);
         }
-        let mut changed = false;
+        let mut changed = cx
+            .resource::<UiPresentationSnapshot>()
+            .is_some_and(|snapshot| self.activity.observe(&snapshot, &self.elements));
         let metrics = cx
             .resource::<EditorSurfaces>()
             .map(|surfaces| surfaces.metrics);
@@ -106,6 +110,11 @@ impl Update for EditorShell {
                 continue;
             }
             if let Some(result) = browser::handle(event, &session) {
+                self.error = result.err().unwrap_or_default();
+                changed = true;
+                continue;
+            }
+            if let Some(result) = self.activity.handle(event, &session) {
                 self.error = result.err().unwrap_or_default();
                 changed = true;
                 continue;
@@ -198,6 +207,13 @@ impl Update for EditorShell {
             &self.elements,
         );
         presentation::publish_workflow(&mut commands, document, &workflow);
+        self.activity.publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &mut self.collections,
+            &self.elements,
+        );
         if let Some(frame) = &dock_frame {
             self.dock.publish(
                 &mut commands,

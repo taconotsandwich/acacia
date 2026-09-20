@@ -1,0 +1,156 @@
+use super::*;
+use acacia_editor::state::ConsoleEntry;
+use acacia_ui::script::UiPresentationCommands;
+use acacia_ui_api::{UiActionKind, UiActionPayload, UiActionPayloadData, UiCollectionId, UiValue};
+
+fn show(app: &mut App, panel: &str) {
+    let dock = app
+        .world
+        .resource_mut::<acacia_editor_ui::dock::EditorDock>();
+    let frame = dock.frames.get_mut(&0).unwrap();
+    let leaf = frame
+        .leaves
+        .iter_mut()
+        .find(|leaf| leaf.tabs.iter().any(|tab| tab.panel_id == panel))
+        .unwrap();
+    leaf.selected_panel = panel.to_owned();
+    settle(app);
+}
+
+fn source(app: &App, canvas: acacia_core::Entity, id: &str) -> acacia_ui::UiActionSource {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(canvas).unwrap();
+    acacia_ui::UiActionSource::new(
+        document,
+        document
+            .resolve(document.element_handle(id).unwrap())
+            .unwrap(),
+    )
+}
+
+fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<acacia_ui::UiCollectionRecord> {
+    let store = app.world.resource::<UiDocumentStore>();
+    acacia_ui::presentation_collection(store.get(canvas).unwrap(), UiCollectionId::from_name(name))
+        .unwrap()
+}
+
+fn scroll(app: &App, canvas: acacia_core::Entity) -> (f32, f32) {
+    let element = source(app, canvas, "logs").element;
+    let snapshot = app
+        .world
+        .resource::<acacia_ui::script::UiPresentationSnapshot>();
+    let record = snapshot.element(element).unwrap();
+    (record.scroll_y, record.scroll_extent_y.get())
+}
+
+#[test]
+fn log_follow_preserves_reader_position_and_console_drafts() {
+    let (mut app, thread, canvas) = fixture();
+    show(&mut app, "log");
+    thread
+        .handle()
+        .with_session(|session| {
+            session.clear_console();
+            for index in 0..80 {
+                session.push_console_entry(ConsoleEntry::info(format!("Entry {index}"), "test"));
+            }
+        })
+        .unwrap();
+    settle(&mut app);
+    settle(&mut app);
+    assert_eq!(rows(&app, canvas, "logs").len(), 80);
+    let (position, extent) = scroll(&app, canvas);
+    assert!(extent > 0.0);
+    assert_eq!(position, extent);
+    let input = source(&app, canvas, "console-command");
+    app.world
+        .resource_mut::<UiPresentationCommands>()
+        .focus(input.element);
+    settle(&mut app);
+    type_field(&mut app, canvas, &input, "help");
+    let logs = source(&app, canvas, "logs");
+    app.world
+        .resource_mut::<UiPresentationCommands>()
+        .set_scroll_offset(logs.element, [0.0, 100.0]);
+    settle(&mut app);
+    thread
+        .handle()
+        .with_session(|session| session.push_console_entry(ConsoleEntry::info("New entry", "test")))
+        .unwrap();
+    settle(&mut app);
+    settle(&mut app);
+    assert_eq!(scroll(&app, canvas).0, 100.0);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(canvas).unwrap();
+    assert_eq!(
+        acacia_ui::presentation_text(document, input.element).unwrap(),
+        "help"
+    );
+    assert_eq!(
+        document.focused_node,
+        Some(document.resolve(input.element).unwrap())
+    );
+    drop(store);
+    finish_field(&mut app, canvas, input.clone(), UiActionKind::Cancel);
+    assert_eq!(
+        acacia_ui::presentation_text(
+            app.world.resource::<UiDocumentStore>().get(canvas).unwrap(),
+            input.element
+        )
+        .unwrap(),
+        ""
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
+    let (mut app, thread, canvas) = fixture();
+    let running = thread
+        .handle()
+        .with_session(|session| {
+            session.clear_console();
+            session.push_console_entry(ConsoleEntry::info("Info message", "test"));
+            session.push_console_entry(ConsoleEntry::error("Failure details", "runtime"));
+            let running = session.enqueue_job(
+                acacia_editor::session::EditorJobKind::BuildScripts,
+                "Building",
+            );
+            session.start_job(running);
+            session.update_job_progress(running, 40, "Compiling");
+            let completed = session.enqueue_job(
+                acacia_editor::session::EditorJobKind::ImportAssets,
+                "Import",
+            );
+            session.start_job(completed);
+            session.complete_job(completed, "Imported");
+            running
+        })
+        .unwrap();
+    settle(&mut app);
+    assert_eq!(rows(&app, canvas, "tasks").len(), 2);
+    assert_eq!(rows(&app, canvas, "debugger").len(), 3);
+    show(&mut app, "log");
+    let toggle = source(&app, canvas, "log-info");
+    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    stream.begin_frame();
+    assert!(stream.push(
+        canvas,
+        toggle,
+        0,
+        UiActionKind::ValueChanged,
+        acacia_ui_api::UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Value(UiValue::boolean(false)))
+    ));
+    settle(&mut app);
+    assert_eq!(rows(&app, canvas, "logs").len(), 1);
+    assert!(!thread.handle().read().snapshot.log_panel.options.show_info);
+    show(&mut app, "tasks");
+    let clear = source(&app, canvas, "tasks-clear");
+    finish_field(&mut app, canvas, clear, UiActionKind::Command);
+    assert_eq!(rows(&app, canvas, "tasks").len(), 1);
+    assert_eq!(thread.handle().read().snapshot.jobs[0].id, running);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

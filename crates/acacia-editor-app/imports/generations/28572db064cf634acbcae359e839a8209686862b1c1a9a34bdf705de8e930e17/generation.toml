@@ -2,6 +2,17 @@ schema = 1
 registry_sha256 = "3e0cba6fbe761f54c03ef0bb169d0e0498cd05231273cdc0f4732b5a7dbcd2b7"
 
 [[manifests]]
+target_key = "p5_linux-a6_x86_64-rclient-fbc-m4096"
+manifest_sha256 = "a2c5cae22af44edc6e384ff0caf82ccf0667bb0136bad14bad351737d0875169"
+
+[manifests.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[[manifests]]
 target_key = "p5_macos-a7_aarch64-rclient-fbc-m4096"
 manifest_sha256 = "cdc7413edb9d89611488c0e7455f635c6e9f26b1f3c4cc568a39362e8b5879b2"
 

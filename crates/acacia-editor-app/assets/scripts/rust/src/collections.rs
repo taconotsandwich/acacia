@@ -10,6 +10,7 @@ use acacia_ui_api::{
 enum Value {
     Text(String),
     Bool(bool),
+    Number(f64),
 }
 
 #[derive(Clone, PartialEq)]
@@ -40,6 +41,11 @@ impl Row {
 
     pub fn flag(mut self, name: &'static str, value: bool) -> Self {
         self.fields.push((name, Value::Bool(value)));
+        self
+    }
+
+    pub fn number(mut self, name: &'static str, value: f64) -> Self {
+        self.fields.push((name, Value::Number(value)));
         self
     }
 }
@@ -73,6 +79,7 @@ impl Collections {
                         value: match value {
                             Value::Text(text) => commands.text_value(text),
                             Value::Bool(value) => UiValue::boolean(*value),
+                            Value::Number(value) => UiValue::number(*value),
                         },
                     })
                     .collect();

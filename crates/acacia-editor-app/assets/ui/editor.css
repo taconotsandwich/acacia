@@ -1,3 +1,4 @@
+* { box-sizing: border-box; }
 body {
     width: 100%;
     height: 100%;
@@ -75,3 +76,37 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .dock-splitter.vertical { cursor: col-resize; }
 .dock-splitter.horizontal { cursor: row-resize; }
 #dock-drop { position: absolute; pointer-events: none; background-color: #44668866; border-width: 1px; border-color: #7799bb; }
+
+#asset-filter { width: 180px; flex-shrink: 0; }
+.activity-toolbar, .activity-footer, .panel-scope { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; background-color: #111111; padding: 0 8px; gap: 4px; }
+.activity-toolbar toggle { flex-shrink: 0; }
+#console-command { flex-grow: 1; min-width: 80px; }
+#logs, #tasks, #debugger { flex-grow: 1; min-height: 0; }
+.log-row, .task-row, .debugger-row, .debugger-columns, .log-detail-heading { display: flex; flex-direction: row; align-items: center; gap: 8px; height: 24px; padding: 0 8px; overflow: hidden; }
+.log-row:hover { background-color: #181818; }
+.log-row:selected { background-color: #2b2b2b; }
+.log-row.Error, .debugger-row.Error .debugger-signal { color: #ff6b6b; }
+.log-row.Warn { color: #ffbb66; }
+.log-level { width: 56px; flex-shrink: 0; }
+.log-summary { flex-grow: 1; min-width: 0; overflow: hidden; }
+.log-source { width: 140px; flex-shrink: 0; color: #9a9a9a; text-align: right; overflow: hidden; }
+.log-detail { height: 33%; min-height: 96px; max-height: 240px; flex-shrink: 0; background-color: #111111; border-top-width: 1px; border-color: #343434; padding: 4px 8px; overflow: auto; }
+.log-detail-heading { height: 48px; align-items: flex-start; padding: 0; }
+.log-detail-message { color: #9a9a9a; white-space: pre-wrap; }
+.panel-scope { height: 24px; justify-content: space-between; }
+.panel-scope label:last-child { color: #9a9a9a; }
+.empty-state { flex-grow: 1; text-align: center; align-content: center; color: #9a9a9a; }
+.activity-footer { justify-content: flex-end; border-top-width: 1px; border-color: #343434; }
+.task-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 4px; background-color: #9a9a9a; }
+.task-row.running .task-dot { background-color: #eeeeee; }
+.task-row.failed .task-dot { background-color: #ff6b6b; }
+.task-row.failed .task-label { color: #ff6b6b; }
+.task-label { width: 120px; flex-shrink: 0; overflow: hidden; }
+.task-progress { width: 60px; height: 4px; flex-shrink: 0; border-radius: 2px; background-color: #181818; color: #eeeeee; }
+.task-message { flex-grow: 1; min-width: 0; overflow: hidden; color: #9a9a9a; }
+.debugger-columns { flex-shrink: 0; font-weight: 700; color: #9a9a9a; border-bottom-width: 1px; border-color: #343434; }
+.debugger-scope { width: 96px; flex-shrink: 0; color: #9a9a9a; }
+.debugger-signal { width: 160px; flex-shrink: 0; overflow: hidden; }
+.debugger-state { width: 140px; flex-shrink: 0; overflow: hidden; }
+.debugger-row .debugger-state { height: 20px; padding: 2px 6px; background-color: #111111; border-width: 1px; border-color: #222222; }
+.debugger-detail { flex-grow: 1; min-width: 0; overflow: hidden; color: #9a9a9a; }

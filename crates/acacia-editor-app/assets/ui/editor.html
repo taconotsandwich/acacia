@@ -50,6 +50,30 @@
       <label class="asset-kind" data-bind-text="$item.kind"></label>
     </div>
   </ui-template>
+  <ui-template name="log-row">
+    <div class="log-row" data-item-key="$key" data-bind-class="$item.class">
+      <label class="log-level" data-bind-text="$item.level"></label>
+      <label class="log-summary" data-bind-text="$item.summary"></label>
+      <label class="log-source" data-bind-text="$item.source"></label>
+    </div>
+  </ui-template>
+  <ui-template name="task-row">
+    <div class="task-row" data-item-key="$key" data-bind-class="$item.class">
+      <div class="task-dot"></div>
+      <label class="task-label" data-bind-text="$item.label"></label>
+      <progress class="task-progress" min="0" max="100" data-bind-value="$item.progress"></progress>
+      <label class="task-message" data-bind-text="$item.message"></label>
+      <button id="task-cancel" data-action="task-cancel" data-bind-visible="$item.running" title="Cancel task">Cancel</button>
+    </div>
+  </ui-template>
+  <ui-template name="debugger-row">
+    <div class="debugger-row" data-item-key="$key" data-bind-class="$item.class">
+      <label class="debugger-scope" data-bind-text="$item.scope"></label>
+      <label class="debugger-signal" data-bind-text="$item.label"></label>
+      <label class="debugger-state" data-bind-text="$item.value"></label>
+      <label class="debugger-detail" data-bind-text="$item.detail"></label>
+    </div>
+  </ui-template>
   <ui-template name="dock-tab">
     <div id="dock-tab" class="dock-tab" data-item-key="$key" data-bind-class="$item.class" data-action="dock-select" tabindex="0">
       <label data-bind-text="$item.title"></label>
@@ -112,6 +136,40 @@
         <list-view id="inspector-fields" data-items="inspector-fields" data-item-template="inspector-row" item-height="26" overscan="3"></list-view>
         <label class="error" data-bind-text="inspector-error"></label>
         <button id="inspector-add" data-action="inspector-add" data-bind-visible="inspector-can-add">Add Component</button>
+      </div>
+      <div id="log-panel" class="panel">
+        <div class="activity-toolbar">
+          <button id="log-clear" data-action="log-clear" title="Clear log">Clear</button>
+          <button id="log-help" data-action="log-help" title="List available commands">Help</button>
+          <label>Levels</label>
+          <toggle id="log-info" data-bind-checked="log-info">Info</toggle>
+          <toggle id="log-warn" data-bind-checked="log-warn">Warn</toggle>
+          <toggle id="log-error" data-bind-checked="log-error">Error</toggle>
+          <toggle id="log-collapse" data-bind-checked="log-collapse">Collapse</toggle>
+          <input id="console-command" placeholder="command (e.g. help, spawn-empty)">
+        </div>
+        <list-view id="logs" data-items="logs" data-item-template="log-row" selection-mode="single" item-height="24" overscan="3"></list-view>
+        <div class="log-detail">
+          <div class="log-detail-heading">
+            <label class="log-level" data-bind-text="log-selected-level"></label>
+            <label class="log-summary" data-bind-text="log-selected-summary"></label>
+            <label class="log-source" data-bind-text="log-selected-source"></label>
+          </div>
+          <label class="log-detail-message" data-bind-text="log-selected-detail"></label>
+        </div>
+      </div>
+      <div id="tasks-panel" class="panel">
+        <div class="panel-scope"><label>Tasks</label><label>Imports, builds, and saves</label></div>
+        <label class="empty-state" data-bind-visible="no-tasks">No queued tasks</label>
+        <list-view id="tasks" data-items="tasks" data-item-template="task-row" item-height="24" overscan="3" data-bind-visible="has-tasks"></list-view>
+        <div class="activity-footer" data-bind-visible="has-tasks">
+          <button id="tasks-clear" data-action="tasks-clear" title="Remove completed, failed, and cancelled tasks">Clear finished</button>
+        </div>
+      </div>
+      <div id="debugger-panel" class="panel">
+        <div class="panel-scope"><label>Debugger</label><label data-bind-text="debugger-session"></label></div>
+        <div class="debugger-columns"><label class="debugger-scope">Scope</label><label class="debugger-signal">Signal</label><label class="debugger-state">State</label><label class="debugger-detail">Detail</label></div>
+        <list-view id="debugger" data-items="debugger" data-item-template="debugger-row" item-height="24" overscan="3"></list-view>
       </div>
       <div id="dock-tabs" class="dock-layer" data-items="dock-tabs" data-item-template="dock-tab"></div>
       <div id="dock-splitters" class="dock-layer" data-items="dock-splitters" data-item-template="dock-splitter"></div>
