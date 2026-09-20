@@ -11,13 +11,9 @@ pub enum AssetCreation<'a> {
     Material,
     PrimitiveMesh(&'a str),
     SelectedNode,
-    #[cfg(feature = "editor-package-acacia-graph")]
     ShaderGraph,
-    #[cfg(feature = "editor-package-acacia-ui")]
     UiDocument,
-    #[cfg(feature = "editor-package-acacia-animation3d")]
     AnimationClip,
-    #[cfg(feature = "editor-package-acacia-timeline")]
     Timeline,
 }
 
@@ -52,13 +48,9 @@ impl EditorSession {
                 }
                 ("node-assets", node_name.as_str())
             }
-            #[cfg(feature = "editor-package-acacia-graph")]
             AssetCreation::ShaderGraph => ("graphs", "ShaderGraph"),
-            #[cfg(feature = "editor-package-acacia-ui")]
             AssetCreation::UiDocument => ("ui", "UIDocument"),
-            #[cfg(feature = "editor-package-acacia-animation3d")]
             AssetCreation::AnimationClip => ("animations", "AnimationClip"),
-            #[cfg(feature = "editor-package-acacia-timeline")]
             AssetCreation::Timeline => ("timelines", "Timeline"),
         };
         let name_folder = if matches!(request, AssetCreation::Script) {
@@ -68,6 +60,43 @@ impl EditorSession {
         };
         let name = unique_asset_stem(&snapshot.assets, name_folder, base);
         let (result, asset_id) = match request {
+            #[cfg(not(feature = "editor-package-acacia-graph"))]
+            AssetCreation::ShaderGraph => {
+                return EditorCommandResult::failed(
+                    "This editor build does not include acacia-graph.",
+                    "assets",
+                    super::EditorCommandErrorKind::State,
+                    Vec::new(),
+                )
+            }
+            #[cfg(not(feature = "editor-package-acacia-ui"))]
+            AssetCreation::UiDocument => {
+                return EditorCommandResult::failed(
+                    "This editor build does not include acacia-ui.",
+                    "assets",
+                    super::EditorCommandErrorKind::State,
+                    Vec::new(),
+                )
+            }
+            #[cfg(not(feature = "editor-package-acacia-animation3d"))]
+            AssetCreation::AnimationClip => {
+                return EditorCommandResult::failed(
+                    "This editor build does not include acacia-animation3d.",
+                    "assets",
+                    super::EditorCommandErrorKind::State,
+                    Vec::new(),
+                )
+            }
+            #[cfg(not(feature = "editor-package-acacia-timeline"))]
+            AssetCreation::Timeline => {
+                return EditorCommandResult::failed(
+                    "This editor build does not include acacia-timeline.",
+                    "assets",
+                    super::EditorCommandErrorKind::State,
+                    Vec::new(),
+                )
+            }
+
             AssetCreation::Data(type_name) => self.create_data_asset(type_name, &name),
             AssetCreation::Material => self.create_material(&name, [1.0, 1.0, 1.0, 1.0]),
             AssetCreation::PrimitiveMesh(shape) => self.create_primitive_mesh(shape, &name),

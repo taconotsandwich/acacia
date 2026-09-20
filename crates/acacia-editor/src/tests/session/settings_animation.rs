@@ -62,6 +62,7 @@ fn session_set_project_setting_noop_when_value_unchanged() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 fn session_animation_clip2d_timing_edit_rewrites_asset_and_refreshes_surfaces() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");

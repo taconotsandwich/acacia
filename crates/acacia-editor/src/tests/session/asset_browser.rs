@@ -58,3 +58,39 @@ fn create_folder_gesture_uses_the_active_browser_folder() {
     assert!(folder.starts_with("textures/"));
     assert!(project.join("assets").join(folder).is_dir());
 }
+
+#[test]
+fn unavailable_asset_packages_leave_the_browser_and_assets_unchanged() {
+    let mut session = EditorSession::new();
+    session.set_asset_browser_folder("textures");
+    let before = session.snapshot();
+    let requests = [
+        (
+            cfg!(feature = "editor-package-acacia-graph"),
+            AssetCreation::ShaderGraph,
+        ),
+        (
+            cfg!(feature = "editor-package-acacia-ui"),
+            AssetCreation::UiDocument,
+        ),
+        (
+            cfg!(feature = "editor-package-acacia-animation3d"),
+            AssetCreation::AnimationClip,
+        ),
+        (
+            cfg!(feature = "editor-package-acacia-timeline"),
+            AssetCreation::Timeline,
+        ),
+    ];
+    for (_, request) in requests.into_iter().filter(|(available, _)| !available) {
+        let result = session.create_and_select_asset(request);
+        assert!(!result.is_success(), "{result:?}");
+        assert!(result
+            .message
+            .contains("This editor build does not include"));
+        let after = session.snapshot();
+        assert_eq!(after.assets, before.assets);
+        assert_eq!(after.selected_asset_id, before.selected_asset_id);
+        assert_eq!(after.asset_browser_folder, before.asset_browser_folder);
+    }
+}

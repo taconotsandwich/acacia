@@ -20,7 +20,9 @@ include!("components.rs");
 include!("import_settings.rs");
 include!("aseprite_import.rs");
 include!("lifecycle.rs");
+#[cfg(feature = "editor-package-acacia-ui")]
 include!("ui_document_css.rs");
+#[cfg(feature = "editor-package-acacia-ui")]
 include!("ui_document_composition.rs");
 include!("project_root.rs");
 include!("managed_sdk.rs");

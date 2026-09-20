@@ -125,6 +125,7 @@ fn edit_node_asset_node_field_rejects_noncanonical_registry_type() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-ui")]
 fn edit_ui_document_element_field_journaled_rewrites_markup() {
     let temp = tempfile::tempdir().unwrap();
     write_ui_test_project_manifest(temp.path());
@@ -168,6 +169,7 @@ fn edit_ui_document_element_field_journaled_rewrites_markup() {
 /// keep every byte outside their own splice identical.
 const UI_ELEMENT_FIXTURE: &str = "<!doctype html>\n<!-- hud authoring fixture -->\n<html>\n  <head>\n    <style>\n      #panel-root { padding: 12px; }\n      .row { display: flex; }\n    </style>\n  </head>\n  <body>\n    <panel data-acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\">\n      <label data-acacia-id=\"title\" class=\"row\">Title</label>\n      <button data-acacia-id=\"start\">Start</button>\n      <button data-acacia-id=\"quit\">Quit</button>\n    </panel>\n  </body>\n</html>\n";
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn project_with_ui_fixture() -> (
     tempfile::TempDir,
     EditorState,
@@ -196,6 +198,7 @@ fn project_with_ui_fixture() -> (
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-ui")]
 fn move_ui_document_element_journaled_reorders_and_restores_exact_bytes() {
     let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
     let before = std::fs::read(&file).unwrap();
@@ -226,6 +229,7 @@ fn move_ui_document_element_journaled_reorders_and_restores_exact_bytes() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-ui")]
 fn move_ui_document_element_into_own_subtree_is_rejected() {
     let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
     let before = std::fs::read(&file).unwrap();
@@ -245,6 +249,7 @@ fn move_ui_document_element_into_own_subtree_is_rejected() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-ui")]
 fn delete_ui_document_element_journaled_removes_only_its_line() {
     let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
     let before = std::fs::read_to_string(&file).unwrap();
@@ -264,6 +269,7 @@ fn delete_ui_document_element_journaled_removes_only_its_line() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-ui")]
 fn duplicate_ui_document_element_journaled_inserts_copy_with_fresh_id() {
     let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
     let before = std::fs::read_to_string(&file).unwrap();
@@ -289,6 +295,7 @@ fn duplicate_ui_document_element_journaled_inserts_copy_with_fresh_id() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-ui")]
 fn rename_ui_document_element_id_journaled_touches_only_the_id_attribute() {
     let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
     let before = std::fs::read_to_string(&file).unwrap();
@@ -315,6 +322,7 @@ fn rename_ui_document_element_id_journaled_touches_only_the_id_attribute() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-ui")]
 fn rename_ui_document_element_id_journaled_removes_id_on_empty_value() {
     let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
 
