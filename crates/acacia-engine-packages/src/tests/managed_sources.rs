@@ -120,3 +120,44 @@ fn workspace_managed_rules_match_catalog_and_sources() {
         );
     }
 }
+
+#[test]
+fn networking_sources_are_selected_only_with_the_networking_package() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let catalog = ManagedSourceCatalog::load(root).unwrap();
+    let engine = catalog
+        .projects
+        .iter()
+        .find(|project| project.project == PROJECTS[0])
+        .unwrap();
+    let networking = engine
+        .all_files()
+        .into_iter()
+        .filter(|file| {
+            file.starts_with("Networking/")
+                || matches!(
+                    file.as_str(),
+                    "NativeMethodsNet.cs" | "NetworkingAttributes.cs"
+                )
+        })
+        .collect::<BTreeSet<_>>();
+    assert!(!networking.is_empty());
+
+    let mut packages = crate::resolve_engine_packages(["acacia-ui"])
+        .unwrap()
+        .enabled()
+        .iter()
+        .cloned()
+        .collect::<BTreeSet<_>>();
+    let without_networking = engine.selected_files(&packages);
+    assert!(without_networking.is_disjoint(&networking));
+
+    packages.insert("acacia-networking".into());
+    let with_networking = engine.selected_files(&packages);
+    assert!(networking.is_subset(&with_networking));
+    assert!(without_networking.is_subset(&with_networking));
+}

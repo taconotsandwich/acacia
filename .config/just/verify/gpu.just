@@ -249,6 +249,14 @@ gpu-acacia-gpu-library:
 gpu-animation-morph-target:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-animation3d --features runtime-render,acacia-loader/authoring --lib systems::tests::static_morph_override_replaces_and_destroys_previous_gpu_buffer -- --exact
 
+# material texture instance ownership and reload contract
+[group("gpu"), group("mac")]
+[metadata("id=gpu.material-texture-lifetime", "timeout=300", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-material-texture-lifetime:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib draw::material_bind_groups::tests::texture_lifetime::material_slots_keep_distinct_instances_of_the_same_texture_alive -- --exact
+
 # photometric light upload contract
 [group("gpu"), group("general")]
 [metadata("id=gpu.material-light-upload", "timeout=300", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

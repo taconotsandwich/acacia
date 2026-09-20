@@ -24,3 +24,13 @@ gpu-software-wgpu-timestamps:
 [env("LP_NUM_THREADS", "0")]
 gpu-software-downlevel-storage-buffer-contract:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu-test-support --test integration four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five -- --exact --nocapture
+
+# material texture instance ownership and reload contract
+[group("gpu-software"), group("linux")]
+[metadata("id=gpu-software.material-texture-lifetime", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "software")]
+[env("LP_NUM_THREADS", "0")]
+gpu-software-material-texture-lifetime:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib draw::material_bind_groups::tests::texture_lifetime::material_slots_keep_distinct_instances_of_the_same_texture_alive -- --exact
+

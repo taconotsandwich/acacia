@@ -84,7 +84,7 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-editor-app/src/tests/app/graph_menus_and_minimap.rs", "app::tests::graph_menus_and_minimap::graph_minimap_content_bounds_pushed_on_sync_and_mirrored"),
     ("crates/acacia-editor-app/src/tests/app/graph_menus_and_minimap.rs", "app::tests::graph_menus_and_minimap::graph_minimap_navigation_commits_viewport_only_on_release"),
     ("crates/acacia-editor-app/src/tests/app/graph_menus_and_minimap.rs", "app::tests::graph_menus_and_minimap::graph_minimap_toggle_uses_map_heroicon"),
-    ("crates/acacia-editor-app/src/tests/app/graph_origin.rs", "app::tests::graph_origin::graph_layout_constants_mirror_the_rust_projection_consts"),
+    ("crates/acacia-editor-app/src/tests/app/graph_metrics.rs", "app::tests::graph_metrics::graph_layout_constants_mirror_the_rust_projection_consts"),
     ("crates/acacia-editor-app/src/tests/app/graph_popovers.rs", "app::tests::graph_popovers::graph_create_search_filters_transiently_and_creates_through_the_existing_path"),
     ("crates/acacia-editor-app/src/tests/app/graph_popovers.rs", "app::tests::graph_popovers::graph_native_nav_selects_group_note_edge_only_on_release"),
     ("crates/acacia-editor-app/src/tests/app/graph_popovers.rs", "app::tests::graph_popovers::graph_open_enum_handler_queries_options_and_opens_popover"),
