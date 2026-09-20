@@ -6,7 +6,9 @@ use acacia_loader::{BinaryCatalog, Catalog};
 use acacia_project::manifest::{BuildReleaseSection, PackCompression};
 
 use super::authoring_registry::{authoring_components, AuthoringComponents};
-use super::content_group_assets::{editor_only_graph_view_asset_ids, ImportOutputIndex};
+use super::content_group_assets::{
+    editor_only_graph_view_asset_ids, validate_ui_payload, ImportOutputIndex,
+};
 use super::content_group_format::{
     write_staged_group, GroupAsset, StagedGroup, STORED_GROUP_SUFFIX,
 };
@@ -161,6 +163,7 @@ that name. Rename the group"
                 ))
             })?;
             let type_name = entry.type_name().to_owned();
+            validate_ui_payload(entry.path(), &type_name, &imported)?;
             let key = entry.key();
             let Some(data) = project_shaders.packed_data(*asset_id, &type_name, imported)? else {
                 assigned.insert(*asset_id);
@@ -205,6 +208,7 @@ that name. Rename the group"
         }
         if let Some(imported) = output_index.read(entry.id())? {
             let type_name = entry.type_name().to_owned();
+            validate_ui_payload(entry.path(), &type_name, &imported)?;
             let key = entry.key();
             let Some(data) = project_shaders.packed_data(entry.id(), &type_name, imported)? else {
                 continue;

@@ -7,6 +7,19 @@ use acacia_ui_core::CompiledUiDocument;
 
 use crate::error::BuildError as CliError;
 
+pub(super) fn validate_ui_payload(
+    path: &str,
+    type_name: &str,
+    bytes: &[u8],
+) -> Result<(), CliError> {
+    if type_name == "acacia.uicore.compileduidocument" {
+        CompiledUiDocument::from_bytes(bytes).map_err(|error| CliError::Other(format!(
+            "UI document '{path}' is incompatible with this runtime: {error}. Rebuild acacia-import-worker with this engine checkout and import the project again."
+        )))?;
+    }
+    Ok(())
+}
+
 /// Return every editor-only Graph node-view asset and the project-local CSS
 /// files linked by those views. These IDs are source-side editor presentation,
 /// never runtime UI, so content-group packing must omit them even when a broad
