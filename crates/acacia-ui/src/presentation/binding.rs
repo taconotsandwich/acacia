@@ -213,7 +213,9 @@ pub(crate) fn writable(
                 || crate::systems::controls::progress::is_progress(state.view(), element)
         }
         CompiledBindingTarget::Checked => control.is_some_and(ControlKind::is_two_state),
-        CompiledBindingTarget::ReadOnly => control == Some(ControlKind::TextInput),
+        CompiledBindingTarget::ReadOnly | CompiledBindingTarget::DigitsOnly => {
+            control == Some(ControlKind::TextInput)
+        }
         CompiledBindingTarget::Expanded => matches!(
             state.view().node(element).tag.as_str(),
             "foldout" | "split-view"
@@ -300,6 +302,12 @@ pub(crate) fn drive(
                 element,
                 "readonly",
                 if *read_only { "true" } else { "false" },
+            ),
+        (CompiledBindingTarget::DigitsOnly, UiBindingValue::Boolean(digits_only)) => state
+            .set_value_at(
+                element,
+                "digits-only",
+                if *digits_only { "true" } else { "false" },
             ),
         (CompiledBindingTarget::SelectedIndex, UiBindingValue::Integer(index)) => state
             .set_selection_at(

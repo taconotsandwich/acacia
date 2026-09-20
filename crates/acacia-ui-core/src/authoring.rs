@@ -146,6 +146,7 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "label",
     "disabled",
     "readonly",
+    "digits-only",
     "placeholder",
     "min",
     "max",

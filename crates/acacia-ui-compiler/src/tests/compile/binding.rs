@@ -152,10 +152,13 @@ fn a_slot_carries_the_kind_its_target_and_element_decide() {
     for markup in [
         "<input data-bind-readonly='locked'>",
         "<textarea data-bind-readonly='locked'></textarea>",
+        "<input data-bind-digits-only='digits'>",
+        "<textarea data-bind-digits-only='digits'></textarea>",
     ] {
         assert_eq!(kind(markup), CompiledBindingKind::Boolean);
     }
     assert!(body("<button data-bind-readonly='locked'></button>").is_err());
+    assert!(body("<button data-bind-digits-only='digits'></button>").is_err());
     assert_eq!(
         kind(r#"<label data-bind-text="a">0</label>"#),
         CompiledBindingKind::Text

@@ -13,6 +13,7 @@ pub use variant::{mask_text, masked_offset, numeric_draft, unmasked_offset};
 
 pub use clipboard::{
     accepted_paste, apply_clipboard_action, ClipboardAction, ClipboardEdit, TextFieldPolicy,
+    TextInputFilter,
 };
 pub use field::{HistoryStep, TextComposition, TextFieldChange, TextFieldOp, TextFieldState};
 pub use history::{TextEditHistory, TextEditKind, TextEditSnapshot, TEXT_UNDO_DEPTH};
@@ -155,7 +156,7 @@ pub fn apply_text_edit(
         selection = TextSelection::collapsed(range.start + committed.len());
     }
 
-    if policy.numeric && !numeric_draft(&text) {
+    if !policy.filter.accepts(&text) {
         original
     } else {
         (text, selection)

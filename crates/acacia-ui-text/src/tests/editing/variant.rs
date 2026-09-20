@@ -1,6 +1,49 @@
 use super::*;
 
 #[test]
+fn digit_only_fields_reject_whole_invalid_edits_and_keep_the_selection() {
+    let policy = TextFieldPolicy {
+        filter: TextInputFilter::Digits,
+        ..TextFieldPolicy::default()
+    };
+    let mut field = TextFieldState::default();
+    field.apply("42", policy, TextFieldOp::SelectAll);
+    for text in ["-1", "+1", "1.5", "2e3", "12px", "１２", "١٢"] {
+        for op in [
+            TextFieldOp::Commit(text),
+            TextFieldOp::Clipboard(ClipboardAction::Paste(text)),
+        ] {
+            assert_eq!(field.apply("42", policy, op).value, None, "{text}");
+            assert_eq!(field.selection().range(), 0..2);
+        }
+    }
+    let composition = TextComposition::new("１２", None);
+    field.apply("42", policy, TextFieldOp::Compose(Some(&composition)));
+    assert!(field.is_composing());
+    let rejected = field.apply("42", policy, TextFieldOp::Commit("１２"));
+    assert_eq!(rejected.value, None);
+    assert!(!field.is_composing());
+    assert_eq!(field.selection().range(), 0..2);
+    let accepted = field.apply("42", policy, TextFieldOp::Commit("18446744073709551615"));
+    assert_eq!(accepted.value.as_deref(), Some("18446744073709551615"));
+    assert_eq!(
+        field
+            .apply(
+                accepted.value.as_deref().unwrap(),
+                policy,
+                TextFieldOp::History(HistoryStep::Back)
+            )
+            .value
+            .as_deref(),
+        Some("42")
+    );
+    field.apply("42", policy, TextFieldOp::SelectAll);
+    let removed = field.apply("42", policy, TextFieldOp::Clipboard(ClipboardAction::Cut));
+    assert_eq!(removed.value.as_deref(), Some(""));
+    assert_eq!(removed.copied.as_deref(), Some("42"));
+}
+
+#[test]
 fn numeric_drafts_accept_partial_exponents_but_refuse_junk_and_nonfinite_numbers() {
     for text in ["", "-", "+.", "2.", "2e", "2e-", "-2.5e+3"] {
         assert!(numeric_draft(text), "{text}");
@@ -11,7 +54,7 @@ fn numeric_drafts_accept_partial_exponents_but_refuse_junk_and_nonfinite_numbers
     let mut field = TextFieldState::default();
     field.seat_after("12");
     let policy = TextFieldPolicy {
-        numeric: true,
+        filter: TextInputFilter::Decimal,
         ..TextFieldPolicy::default()
     };
     assert_eq!(

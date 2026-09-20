@@ -1,8 +1,8 @@
 schema = 6
 
 [target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -21,8 +21,8 @@ content_sha256 = "6174a9ad915719721873b1d1b215a293a4311713db2fcbb377e178b9d171ce
 [records.action.settings]
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -56,8 +56,8 @@ content_sha256 = "2ae5700cf740cb917e4d52a4006712f583be63295866721169effdf5bd02bf
 [records.action.settings]
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -86,13 +86,13 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 source_key = "project://assets/ui/editor.html"
-content_sha256 = "4060fdb11d090def5d3041575c41aa656d2f7d7d5e45a7d3691c0307062cf0fb"
+content_sha256 = "56664e656bcf95be9a5eec5772cd3db93317e2126c4b13951f5d97d59002f190"
 
 [records.action.settings]
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -110,7 +110,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "46dfff0fc0e8a7cc66715d2c379f79ee6f3cf12446d412b4d6b44fd35f4cb8df"
+object_sha256 = "0187de4bde51cea724b7f43254c196dfab668aa478ade217aef566aaafbebc30"
 
 [[records]]
 
@@ -172,8 +172,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -253,8 +253,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -334,8 +334,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -415,8 +415,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -496,8 +496,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -577,8 +577,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -658,8 +658,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -739,8 +739,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -820,8 +820,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -901,8 +901,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -982,8 +982,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -1063,8 +1063,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -1144,8 +1144,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -1225,8 +1225,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -1306,8 +1306,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -1387,8 +1387,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -1468,8 +1468,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -1549,8 +1549,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -1630,8 +1630,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -1711,8 +1711,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -1792,8 +1792,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -1873,8 +1873,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -1954,8 +1954,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -2035,8 +2035,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -2116,8 +2116,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -2197,8 +2197,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -2278,8 +2278,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -2359,8 +2359,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -2440,8 +2440,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -2521,8 +2521,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -2602,8 +2602,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -2683,8 +2683,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -2764,8 +2764,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -2845,8 +2845,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -2926,8 +2926,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -3007,8 +3007,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -3088,8 +3088,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -3169,8 +3169,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -3250,8 +3250,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -3331,8 +3331,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -3412,8 +3412,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -3493,8 +3493,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -3574,8 +3574,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -3655,8 +3655,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -3736,8 +3736,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -3817,8 +3817,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -3898,8 +3898,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -3979,8 +3979,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -4060,8 +4060,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -4141,8 +4141,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -4222,8 +4222,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -4303,8 +4303,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -4384,8 +4384,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -4465,8 +4465,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -4546,8 +4546,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -4627,8 +4627,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -4662,8 +4662,8 @@ content_sha256 = "013a5bd8b4f4729000b3267023a698e47397fe1556c3deef80ce9e4f6270f4
 [records.action.settings]
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
+platform = "linux"
+architecture = "x86_64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096

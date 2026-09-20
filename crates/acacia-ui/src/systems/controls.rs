@@ -32,7 +32,7 @@ use acacia_ui_layout::{DirtyFlags, LayoutResult};
 use acacia_ui_paint::UiRectInstance;
 use acacia_ui_style::{Appearance, Color, ComputedStyle, TextAlign};
 use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
-use acacia_ui_text::{TextFieldPolicy, TextFieldState, TextSelection};
+use acacia_ui_text::{TextFieldPolicy, TextFieldState, TextInputFilter, TextSelection};
 
 use crate::geometry_cache::NodeGeometry;
 use crate::mounted::{MountedDom, MountedUiInstance};
@@ -127,7 +127,13 @@ pub(crate) fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFiel
             || matches!(view.value(idx, "readonly"), Some(value) if value != "false"),
         secret: field_variant::is_password(view, idx),
         multiline: field_variant::is_multiline(view, idx),
-        numeric: field_variant::is_numeric(view, idx),
+        filter: if matches!(view.value(idx, "digits-only"), Some(value) if value != "false") {
+            TextInputFilter::Digits
+        } else if field_variant::is_numeric(view, idx) {
+            TextInputFilter::Decimal
+        } else {
+            TextInputFilter::Unrestricted
+        },
     }
 }
 

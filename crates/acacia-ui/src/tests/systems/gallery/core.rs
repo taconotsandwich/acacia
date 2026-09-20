@@ -76,6 +76,7 @@ pub(super) fn controls() {
     password_concealment_keeps_source_caret_and_semantic_value_separate();
     search_clears_by_escape_or_its_derived_button_and_undo_restores_text();
     a_read_only_field_copies_but_neither_cuts_nor_takes_typing();
+    digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change();
     textarea_enter_edits_and_control_enter_submits_the_multiline_value();
     empty_input_paints_its_placeholder_without_entering_the_document();
     native_button_click_still_dispatches_click_event();
@@ -237,6 +238,7 @@ pub(super) fn bindings() {
     );
     select_options::select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys();
     read_only_binding_preserves_copy_and_applies_to_pending_paste();
+    digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change();
 }
 
 pub(super) fn widgets() {

@@ -17,8 +17,31 @@ pub struct TextFieldPolicy {
     pub secret: bool,
     /// Preserve line breaks and navigate between lines.
     pub multiline: bool,
-    /// Accept only finite decimal numbers and incomplete numeric drafts.
-    pub numeric: bool,
+    /// Which drafts may replace the value through typing, IME or clipboard input.
+    pub filter: TextInputFilter,
+}
+
+/// Character restrictions applied to a complete proposed text draft.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TextInputFilter {
+    /// Accept ordinary text.
+    #[default]
+    Unrestricted,
+    /// Accept finite decimal numbers and incomplete numeric drafts.
+    Decimal,
+    /// Accept ASCII digits, including an empty draft while editing.
+    Digits,
+}
+
+impl TextInputFilter {
+    /// Whether the entire draft is allowed. A rejected edit changes nothing.
+    pub fn accepts(self, text: &str) -> bool {
+        match self {
+            Self::Unrestricted => true,
+            Self::Decimal => super::numeric_draft(text),
+            Self::Digits => text.bytes().all(|byte| byte.is_ascii_digit()),
+        }
+    }
 }
 
 /// One clipboard exchange asked of a field.
@@ -69,7 +92,7 @@ pub fn apply_clipboard_action(
             };
             let mut edited = text.to_owned();
             edited.replace_range(range.clone(), "");
-            if policy.numeric && !super::numeric_draft(&edited) {
+            if !policy.filter.accepts(&edited) {
                 return ClipboardEdit::default();
             }
             ClipboardEdit {
@@ -84,7 +107,7 @@ pub fn apply_clipboard_action(
             }
             let mut edited = text.to_owned();
             edited.replace_range(range.clone(), &accepted);
-            if policy.numeric && !super::numeric_draft(&edited) {
+            if !policy.filter.accepts(&edited) {
                 return ClipboardEdit::default();
             }
             ClipboardEdit {

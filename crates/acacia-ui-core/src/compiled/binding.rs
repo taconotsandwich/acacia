@@ -37,11 +37,13 @@ pub enum CompiledBindingTarget {
     Class,
     /// Whether a text field accepts edits while retaining focus and selection.
     ReadOnly,
+    /// Whether a text field restricts its draft to ASCII digits.
+    DigitsOnly,
 }
 
 impl CompiledBindingTarget {
     /// Every target, in declaration order.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Text,
         Self::Value,
         Self::Checked,
@@ -54,6 +56,7 @@ impl CompiledBindingTarget {
         Self::Image,
         Self::Class,
         Self::ReadOnly,
+        Self::DigitsOnly,
     ];
 
     /// The authored attribute that declares this target.
@@ -71,6 +74,7 @@ impl CompiledBindingTarget {
             Self::Image => "data-bind-image",
             Self::Class => "data-bind-class",
             Self::ReadOnly => "data-bind-readonly",
+            Self::DigitsOnly => "data-bind-digits-only",
         }
     }
 
@@ -106,7 +110,7 @@ impl CompiledBindingTarget {
         match self {
             Self::Text | Self::Class => Some(CompiledBindingKind::Text),
             Self::Visible | Self::Enabled => Some(CompiledBindingKind::Boolean),
-            Self::ReadOnly => {
+            Self::ReadOnly | Self::DigitsOnly => {
                 matches!(element.tag, "input" | "textarea").then_some(CompiledBindingKind::Boolean)
             }
             Self::Value => match element.tag {

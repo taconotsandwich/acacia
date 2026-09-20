@@ -3,7 +3,7 @@ use super::*;
 /// A field that refuses nothing.
 const OPEN: TextFieldPolicy = TextFieldPolicy {
     multiline: false,
-    numeric: false,
+    filter: TextInputFilter::Unrestricted,
     read_only: false,
     secret: false,
 };

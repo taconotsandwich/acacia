@@ -65,6 +65,7 @@ entry 1d646f87-8884-598f-9ffe-6faf8b7ce35c shorthand transition acacia-ui-style.
 entry 1da5570b-756b-5cff-87ee-29524a7a13b2 property line-height acacia-ui-style.property.line-height coverage=ui_style_cascade
 entry 1e3923d7-0ddb-5175-be7b-f96208e7d7e0 property text-decoration-line acacia-ui-style.property.text-decoration-line coverage=ui_style_cascade
 entry 1ea9f5bf-a967-5595-9b99-64884bb98ca5 element head acacia-ui-core.element.head coverage=ui_document_structure
+entry 1edeafc0-bc1e-556b-a838-ff7107c80758 attribute data-bind-digits-only acacia-ui-core.attribute.data-bind-digits-only coverage=ui_bindings
 entry 1fcc959b-7025-53aa-810e-8439de2cb3bd shorthand gap acacia-ui-style.shorthand.gap coverage=ui_style_cascade
 entry 1fdfd500-2c19-567a-a6df-7f18599285c9 property grid-row acacia-ui-style.property.grid-row coverage=ui_style_cascade
 entry 21a2211d-33ff-5fb3-8792-f14ba11f73e1 attribute min acacia-ui-core.attribute.min coverage=ui_controls
@@ -205,6 +206,7 @@ entry 7bfba762-db2f-5f33-a34c-caab9fe55ebd keyword solid acacia-ui-style.keyword
 entry 7c18e3eb-4e4c-5cc0-9e19-a7e052293e7b property filter acacia-ui-style.property.filter coverage=ui_style_cascade
 entry 7c516e44-85b7-586e-a88e-19cec4add057 element table-cell acacia-ui-core.element.table-cell coverage=ui_collections
 entry 7d857327-67da-529f-83db-83952682721d element em acacia-ui-core.element.em coverage=ui_document_text
+entry 7d8a85bb-d968-5cf8-9ba4-71865a93a304 attribute digits-only acacia-ui-core.attribute.digits-only coverage=ui_controls
 entry 7e154f62-d88d-5645-be7f-2b0d7f214783 property align-items acacia-ui-style.property.align-items coverage=ui_style_cascade
 entry 7e758fbf-4d5f-54b3-9beb-4f5efd461162 element foldout acacia-ui-core.element.foldout coverage=ui_controls
 entry 7f3301e2-4adc-530a-860d-96f82e3c3384 element strong acacia-ui-core.element.strong coverage=ui_document_text

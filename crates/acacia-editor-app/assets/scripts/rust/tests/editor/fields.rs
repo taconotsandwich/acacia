@@ -9,6 +9,116 @@ fn panel(thread: &SessionThread) -> InspectorPanel {
     InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
 }
 
+#[test]
+fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
+    use acacia_api_desc::{
+        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
+    };
+    let thread = SessionThread::spawn(|| {
+        let (_, mut session) = empty_editor().unwrap();
+        let mut descriptor = acacia_api_desc::component_descriptor!(
+            DescriptorKey::new("acacia.test.Counters").unwrap(),
+            "Counters",
+            "Counters",
+            ComponentCategory::Custom("test".into()),
+            ComponentClassification::authoring(),
+            ComponentDimension::Any,
+        );
+        for (key, ty) in [("unsigned", FieldType::U64), ("signed", FieldType::I64)] {
+            descriptor
+                .fields
+                .push(acacia_api_desc::field_descriptor!(key, key, ty));
+        }
+        let mut manifest = acacia_api_manifest::DescriptorManifest::new();
+        manifest.components.push(descriptor);
+        session.set_component_manifest(manifest);
+        assert!(session.new_world(None).is_success());
+        assert!(session.create_node().is_success());
+        let node = session.snapshot().selected_node_id;
+        assert!(session
+            .attach_component_to_node(&node, "Counters")
+            .is_success());
+        session
+    })
+    .unwrap();
+    let (mut app, thread, entity) = fixture_from(thread);
+    for (key, draft, digits) in [("unsigned", "17", true), ("signed", "-17", false)] {
+        let rows = panel(&thread).rows;
+        let index = rows.iter().position(|row| row.field_key == key).unwrap();
+        let row = rows[index].clone();
+        scroll(&mut app, entity, index as f32 * 26.0);
+        let field = element(&app, entity, &row, "field-value");
+        let point = {
+            let store = app.world.resource::<UiDocumentStore>();
+            let document = store.get(entity).unwrap();
+            assert_eq!(
+                document.value_at(document.resolve(field).unwrap(), "digits-only"),
+                Some(if digits { "true" } else { "false" })
+            );
+            let rect = acacia_ui::presentation_element_rect(&app.world, document, field).unwrap();
+            [
+                rect.x + rect.width.get() / 2.0,
+                rect.y + rect.height.get() / 2.0,
+            ]
+        };
+        click_at(&mut app, point);
+        viewport::keys(&mut app, &[("End", true), ("End", false)]);
+        viewport::keys(
+            &mut app,
+            &[
+                ("LeftShift", true),
+                ("Home", true),
+                ("Home", false),
+                ("LeftShift", false),
+            ],
+        );
+        let type_text = |app: &mut App, text: &str| {
+            let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+            frames.begin_frame();
+            frames.ingest(&acacia_window::WindowEvent {
+                id: PRIMARY_WINDOW_ID,
+                kind: acacia_window::WindowEventKind::Text(
+                    acacia_window::WindowTextEvent::Committed(text.into()),
+                ),
+            });
+            app.update();
+            app.world
+                .resource_mut::<acacia_window::WindowInputFrames>()
+                .begin_frame();
+            settle(app);
+        };
+        if digits {
+            type_text(&mut app, "-2.5");
+            let store = app.world.resource::<UiDocumentStore>();
+            assert_eq!(
+                acacia_ui::presentation_text(store.get(entity).unwrap(), field).unwrap(),
+                row.value
+            );
+        }
+        type_text(&mut app, draft);
+        viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
+        let edited = panel(&thread)
+            .rows
+            .into_iter()
+            .find(|row| row.field_key == key)
+            .unwrap();
+        assert_eq!(edited.value, draft);
+        thread.handle().command(|session| session.undo()).unwrap();
+        settle(&mut app);
+        assert_eq!(
+            panel(&thread)
+                .rows
+                .into_iter()
+                .find(|field| field.field_key == key)
+                .unwrap()
+                .value,
+            row.value
+        );
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 fn element(
     app: &App,
     entity: acacia_core::Entity,
