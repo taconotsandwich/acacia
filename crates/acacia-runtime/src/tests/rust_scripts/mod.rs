@@ -35,6 +35,7 @@ mod exit;
 mod faults;
 mod fixtures;
 mod registry;
+mod resources;
 mod shutdown;
 mod ui;
 #[cfg(feature = "acacia-ui")]

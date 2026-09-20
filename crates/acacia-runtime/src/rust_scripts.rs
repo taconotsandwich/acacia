@@ -196,7 +196,12 @@ mod wiring {
         // canonical name and calls the host's accessor. The same table gates
         // declared access below, so a declaration and the runtime reach cannot
         // disagree.
-        registry.set_resource_access(build_resource_access_registry());
+        registry.set_resource_access(
+            app.world
+                .get_resource::<super::ApplicationScriptResources>()
+                .map(|resources| resources.0.clone())
+                .unwrap_or_else(build_resource_access_registry),
+        );
 
         // The same seam for event streams, which the world keys by `TypeId` too:
         // the reader a script polls with is instantiated here, in the host, so a
@@ -507,7 +512,44 @@ pub(crate) use wiring::{
 
 pub struct NativeScriptHost;
 
+struct ApplicationScriptResources(acacia_script_rs::ResourceAccessRegistry);
+impl acacia_ecs::Resource for ApplicationScriptResources {}
+
 impl NativeScriptHost {
+    /// Expose an application service to scripts in this app. Call before
+    /// `wire`, normally from a linked application plugin. Inserting the service
+    /// value remains the application's responsibility.
+    pub fn expose_resource<R: acacia_ecs::Resource>(
+        app: &mut acacia_app::App,
+    ) -> Result<(), String> {
+        if Self::data_registry(app).is_some() {
+            return Err(
+                "script resources must be exposed before native scripts are wired".to_owned(),
+            );
+        }
+        if app
+            .world
+            .get_resource::<ApplicationScriptResources>()
+            .is_none()
+        {
+            app.add_resource(ApplicationScriptResources(
+                wiring::build_resource_access_registry(),
+            ));
+        }
+        let resources = &mut app.world.resource_mut::<ApplicationScriptResources>().0;
+        let name = acacia_script_rs::resource_name::<R>();
+        if let Some(existing) = resources.resolve(name) {
+            if existing.type_id() != std::any::TypeId::of::<R>() {
+                return Err(format!(
+                    "script resource '{name}' already exposes a different host type"
+                ));
+            }
+            return Ok(());
+        }
+        resources.register::<R>();
+        Ok(())
+    }
+
     /// Wire this binary's linked-in Rust scripts and data types into `app`.
     pub fn wire(app: &mut acacia_app::App) -> Result<(), String> {
         wire_native_rust_scripts(app)

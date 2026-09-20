@@ -125,6 +125,21 @@ pub(crate) fn boot_project(
         return;
     }
     crate::plugins::base::start_audio_output(app, &config);
+    let info = AppBootInfo {
+        data_dir: data_dir.to_owned(),
+        startup_world: config.startup_world.clone(),
+        startup_node_bin: config.startup_node_bin.clone(),
+        engine_identity: config.engine_identity.clone(),
+        engine_packages: config.engine_packages.clone(),
+    };
+    #[cfg(feature = "application")]
+    if let Err(error) = crate::application::install(app, &info) {
+        StartupFailure::record(
+            app,
+            format!("failed to install application services: {error}"),
+        );
+        return;
+    }
     #[cfg(feature = "scripting")]
     {
         if let Err(err) = load_managed_scripts(app, data_dir) {
@@ -190,13 +205,6 @@ pub(crate) fn boot_project(
         return;
     }
     if let Some(prepare) = before_script_attach {
-        let info = AppBootInfo {
-            data_dir: data_dir.to_owned(),
-            startup_world: config.startup_world.clone(),
-            startup_node_bin: config.startup_node_bin.clone(),
-            engine_identity: config.engine_identity.clone(),
-            engine_packages: config.engine_packages.clone(),
-        };
         if let Err(error) = prepare(app, &info) {
             StartupFailure::record(app, format!("failed to prepare application: {error}"));
             return;

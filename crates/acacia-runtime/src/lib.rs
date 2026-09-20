@@ -20,6 +20,8 @@ include!("../../../bindings/output/ffi_retain.rs");
 
 #[cfg(target_os = "android")]
 pub mod android;
+#[cfg(all(not(target_arch = "wasm32"), feature = "application"))]
+pub mod application;
 mod asset_data;
 mod boot;
 mod config;
