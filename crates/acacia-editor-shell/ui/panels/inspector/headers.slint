@@ -294,6 +294,29 @@ export component InspectorHeader inherits Rectangle {
 export component SectionHeader inherits Rectangle {
     in property <InspectorRow> item;
     in property <string> target-type;
+    property <string> fold-key;
+    property <string> fold-target;
+
+    function request-fold() {
+        root.fold-key = root.item.field-key;
+        root.fold-target = InspectorContract.inspector-target-stamp;
+        EditorActions.focus-window-root();
+        fold-after-blur.start();
+    }
+
+    // Slint delivers changed has-focus after the pointer callback. Let the
+    // field commit its draft before the fold removes its delegate.
+    fold-after-blur := Timer {
+        interval: 0ms;
+        running: false;
+        triggered => {
+            self.stop();
+            if (root.fold-key == root.item.field-key
+                && root.fold-target == InspectorContract.inspector-target-stamp) {
+                InspectorContract.toggle-section-fold(root.item.field-key);
+            }
+        }
+    }
 
     property <bool> node-target: root.target-type == "node";
     property <bool> asset-target: root.target-type == "asset";
@@ -347,9 +370,7 @@ export component SectionHeader inherits Rectangle {
         expanded: !root.item.collapsed;
         tooltip: root.item.collapsed ? "Expand section" : "Collapse section";
         toggled => {
-            // Commit and release a focused field before folding destroys it.
-            EditorActions.focus-window-root();
-            InspectorContract.toggle-section-fold(root.item.field-key);
+            root.request-fold();
         }
     }
 
@@ -475,8 +496,7 @@ export component SectionHeader inherits Rectangle {
         mouse-cursor: MouseCursor.pointer;
         pointer-event(event) => {
             if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
-                EditorActions.focus-window-root();
-                InspectorContract.toggle-section-fold(root.item.field-key);
+                root.request-fold();
             } else if (root.node-target
                 && root.item.is-removable
                 && !root.multi-node-target

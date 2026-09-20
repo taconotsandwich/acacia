@@ -74,14 +74,9 @@ fn component_actions_use_native_context_menu() {
         "both the visible button and the right-click branch must show comp-ctx"
     );
 
-    // The section title TouchArea toggles fold on left click for every
-    // section. The right-click menu branch is still gated on the same
+    // The right-click menu branch is still gated on the same
     // condition the old button used (node-target, is-removable, not
     // multi-node-selection).
-    assert!(
-        inspector_src.contains("InspectorContract.toggle-section-fold(root.item.field-key);"),
-        "the section title TouchArea must toggle inspector section fold state"
-    );
     for token in [
         "root.node-target",
         "root.item.is-removable",
@@ -91,24 +86,6 @@ fn component_actions_use_native_context_menu() {
         assert!(
             inspector_src.contains(token),
             "the right-click branch must keep `{token}`"
-        );
-    }
-
-    let touch_pos = inspector_src
-        .find("TouchArea {\n        x: root.title-x;")
-        .expect("SectionHeader title TouchArea must start at title-x");
-    let branch_pos = inspector_src[touch_pos..]
-        .find("event.button == PointerEventButton.right")
-        .expect("SectionHeader title TouchArea must contain the right-click branch");
-    let title_left_branch = &inspector_src[touch_pos..touch_pos + branch_pos];
-    for token in [
-        "event.button == PointerEventButton.left",
-        "event.kind == PointerEventKind.up",
-        "InspectorContract.toggle-section-fold(root.item.field-key);",
-    ] {
-        assert!(
-            title_left_branch.contains(token),
-            "the title TouchArea left-click branch must contain `{token}`"
         );
     }
 

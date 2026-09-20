@@ -176,10 +176,16 @@ fn folding_a_focused_inspector_field_keeps_window_shortcuts_available() {
     };
     let panel = floating.global::<InspectorContract>();
     let folds = Rc::new(Cell::new(0));
+    let commits = Rc::new(RefCell::new(Vec::new()));
+    panel.on_edit_field({
+        let commits = commits.clone();
+        move |_, value| commits.borrow_mut().push(value.to_string())
+    });
     panel.on_toggle_section_fold({
         let weak = floating.as_weak();
         let header = header.clone();
         let folds = folds.clone();
+        let commits = commits.clone();
         move |_| {
             let floating = weak.unwrap();
             assert!(
@@ -188,6 +194,8 @@ fn folding_a_focused_inspector_field_keeps_window_shortcuts_available() {
                     .get_text_input_focused(),
                 "folding must release the field before its delegate is destroyed"
             );
+            assert_eq!(commits.borrow().len(), folds.get() + 1);
+            assert_eq!(commits.borrow().last().map(String::as_str), Some("23"));
             floating
                 .global::<InspectorContract>()
                 .set_inspector_rows(model(vec![header.clone()]));
@@ -226,6 +234,10 @@ fn folding_a_focused_inspector_field_keeps_window_shortcuts_available() {
             bridge.get_text_input_focused(),
             "numeric field must own focus"
         );
+        key(floating.window(), "a".into(), true, false);
+        key(floating.window(), "2".into(), false, false);
+        key(floating.window(), "3".into(), false, false);
+        slint::platform::update_timers_and_animations();
         click(header_x, 63.0);
         assert_eq!(folds.get(), index + 1);
         key(floating.window(), "s".into(), true, false);
