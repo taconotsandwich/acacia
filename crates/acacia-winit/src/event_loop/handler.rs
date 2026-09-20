@@ -139,6 +139,18 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             adapter.process_event(native, &event);
         }
 
+        if matches!(
+            event,
+            WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }
+        ) {
+            let origin = self
+                .windows
+                .get(&id)
+                .and_then(|window| window.inner_position().ok())
+                .map(|point| [point.x, point.y]);
+            self.update_window_state(id, |state| state.desktop_origin = origin);
+        }
+
         match event {
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
                 let work = self.surface_work.entry(id).or_default();

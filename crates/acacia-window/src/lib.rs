@@ -5,6 +5,7 @@ use acacia_ecs::Resource;
 
 mod accessibility;
 mod clipboard;
+mod coordinates;
 mod cursor;
 mod input;
 mod text;
@@ -231,6 +232,9 @@ pub struct WindowState {
     pub width: u32,
     pub height: u32,
     pub scale_factor: f64,
+    /// Content-area origin in desktop physical pixels, when the compositor
+    /// exposes global coordinates. Wayland generally leaves this unavailable.
+    pub desktop_origin: Option<[i32; 2]>,
     pub focused: bool,
     pub minimized: bool,
     /// Seconds the oldest outstanding render request has waited for a frame
@@ -274,6 +278,7 @@ impl Default for WindowState {
             width: 1920,
             height: 1080,
             scale_factor: 1.0,
+            desktop_origin: None,
             focused: true,
             minimized: false,
             presentation_wait_seconds: 0.0,
@@ -309,6 +314,7 @@ impl WindowState {
             width: descriptor.width,
             height: descriptor.height,
             scale_factor: 1.0,
+            desktop_origin: None,
             focused: true,
             minimized: false,
             presentation_wait_seconds: 0.0,

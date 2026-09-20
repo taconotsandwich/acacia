@@ -187,11 +187,13 @@ impl AcaciaApp {
             .map(|metrics| metrics.scale_factor)
             .unwrap_or_else(|| window.scale_factor());
         self.native_window_ids.insert(window.id(), id);
+        let desktop_origin = window.inner_position().ok().map(|point| [point.x, point.y]);
         self.windows.insert(id, window);
         self.update_window_state(id, |state| {
             state.width = size.width.max(1);
             state.height = size.height.max(1);
             state.scale_factor = scale_factor;
+            state.desktop_origin = desktop_origin;
             state.title = descriptor.title.clone();
             state.fullscreen = descriptor.fullscreen;
             state.resizable = descriptor.resizable;
