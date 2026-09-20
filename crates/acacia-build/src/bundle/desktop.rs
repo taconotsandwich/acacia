@@ -227,7 +227,8 @@ pub fn bundle_linux(
         stage_native_libraries(project_dir, bundle, platform, bundle_dir, &mut destinations)?;
         stage_resources(project_dir, bundle, platform, bundle_dir, &mut destinations)?;
 
-        let script = format!("#!/bin/sh\ncd \"$(dirname \"$0\")\"\n./{}\n", app_name);
+        let executable_name = app_name.replace('\'', "'\\''");
+        let script = format!("#!/bin/sh\ncd -- \"$(dirname -- \"$0\")\" || exit\nexec './{executable_name}' \"$@\"\n");
         std::fs::write(&script_path, script)?;
 
         #[cfg(unix)]
