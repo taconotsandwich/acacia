@@ -91,7 +91,7 @@ pub(super) fn inject_source_generator_targets_with_extra_compile(
     let generator_dll = workspace_root().join(
         "target/dotnet/bin/Acacia.SourceGenerator/Release/netstandard2.0/Acacia.SourceGenerator.dll",
     );
-    let source_generator_global_properties_to_remove = "BaseOutputPath;BaseIntermediateOutputPath;AcaciaGameAssembly;AcaciaEntryAssembly;AcaciaEnginePackageDefines;AcaciaMetadataAssemblyList;DirectoryBuildPropsPath;DirectoryBuildTargetsPath";
+    let source_generator_global_properties_to_remove = "BaseOutputPath;BaseIntermediateOutputPath;AcaciaGameAssembly;AcaciaEntryAssembly;AcaciaEnginePackageDefines;AcaciaMetadataAssemblyList;DirectoryBuildPropsPath;DirectoryBuildTargetsPath;RuntimeIdentifier;RuntimeIdentifiers;PlatformTarget;SelfContained;PublishSelfContained;PublishReadyToRun;PublishReadyToRunComposite;PublishAot;PublishTrimmed;AcaciaSelfContainedPublish";
     // The browser exports source references `GeneratedRuntimeBootstrap`, which the
     // Acacia source generator emits ONLY into the entry assembly. `dotnet publish
     // <entry>` transitively builds referenced library csprojs with `AcaciaBrowser`
@@ -274,7 +274,10 @@ pub(super) fn inject_source_generator_targets_with_extra_compile(
          loaded alongside the prebuilt DLL. The game props path and output roots
          are global properties on the entry build, so remove them from this
          external analyzer project too. Otherwise it imports the game build
-         customizations, analyzes itself, and shares the game's obj tree. -->
+         customizations, analyzes itself, and shares the game's obj tree.
+         Remove target RID and publish properties as well: this analyzer runs
+         in the build host's compiler, even when the game targets another OS
+         or architecture. -->
     <Analyzer Remove="@(Analyzer-&gt;WithMetadataValue('Filename','Acacia.SourceGenerator'))" />
   </ItemGroup>
   <!-- Add the analyzer reference after NuGet's recursive entry restore has
