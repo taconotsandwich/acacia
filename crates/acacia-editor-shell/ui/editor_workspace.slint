@@ -1,4 +1,4 @@
-import { WorldHierarchyContract } from "panels/world_hierarchy_contract.slint";
+import { EditorShortcutScope } from "shortcut_scope.slint";
 import { Theme } from "theme.slint";
 import { Icons, Icon } from "icons.slint";
 import { EditorBridge } from "bridge.slint";
@@ -7,72 +7,7 @@ import { DockLeaf, SplitHandle } from "dock/region.slint";
 import { NewProjectDialog } from "new_project_dialog.slint";
 import { ScriptRebuildDialog } from "script_rebuild_dialog.slint";
 
-    // Global editor shortcuts with no native menu equivalent (F2, Delete/Backspace,
-    // Escape). The Cmd-letter editor shortcuts moved to the native MenuBar above.
-    // Slint dispatches keys root-to-focused-item along the focused chain, calling
-    // capture-key-pressed on each ancestor FocusScope (and on the scope itself
-    // when it holds focus), so wrapping the whole window here intercepts shortcuts
-    // before any focused child sees them. Unmatched keys fall through to `reject`
-    // so the viewport's WASD/QE/F camera keys and Game View input still work; the
-    // gates mirror the toolbar `usable` semantics, and the text-input-focused gate
-    // keeps delete/escape out of the way while a field is being edited.
-export component EditorWorkspace inherits FocusScope {
-        init => {
-            self.focus();
-        }
-        changed has-focus => {
-            // Whenever the root scope owns focus, no text field can, so clear the
-            // gate across every window's menu bar. (Fields set it true on gain and
-            // restore-root-focus on blur.)
-            if (self.has-focus) {
-                EditorBridge.root-focused();
-            }
-        }
-        capture-key-pressed(event) => {
-            // Cmd+S/Cmd+Z/Cmd+Shift+Z/Cmd+Y/Cmd+D/Cmd+B are now native menu-bar key
-            // equivalents (File > Save World, Edit > Undo/Redo/Duplicate, File > Build
-            // Scripts). Native key equivalents fire before Slint focus dispatch, so a
-            // FocusScope handler here would double-fire them; the menu items carry the
-            // gating (and the `!text-input-focused` enable that lets the key fall
-            // through to a focused TextInput's own undo/redo). Cmd+Y's redo alias is
-            // dropped with the move (the menu binds Cmd+Shift+Z only). The remaining
-            // shortcuts below have no native equivalent and stay here.
-            // F2: begin an inline rename of the selected hierarchy node. Gated to
-            // exactly the inspector's rename condition (a single renameable node
-            // is the active selection), and never while a text field is focused or
-            // during play. The hierarchy row whose id matches renaming-node-id
-            // swaps its label for a focused FlatField.
-            if (!event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
-                && event.text == Key.F2) {
-                if (EditorBridge.commands.rename) {
-                    WorldHierarchyContract.begin-node-rename(EditorBridge.selected-node-id);
-                    return accept;
-                }
-                return reject;
-            }
-            // Delete / Backspace: delete the selection.
-            if (!event.modifiers.control && !event.modifiers.alt
-                && (event.text == Key.Delete || event.text == Key.Backspace)) {
-                if (EditorBridge.commands.delete) {
-                    EditorActions.delete-node();
-                    return accept;
-                }
-                return reject;
-            }
-            // Escape: clear the selection.
-            if (!event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
-                && event.text == Key.Escape) {
-                if (EditorBridge.commands.clear-selection) {
-                    EditorActions.clear-selection();
-                    return accept;
-                }
-                return reject;
-            }
-            // Everything else (viewport WASD/QE/F, Game View input, typing) passes
-            // through to the focused child.
-            return reject;
-        }
-
+export component EditorWorkspace inherits EditorShortcutScope {
     VerticalLayout {
         width: 100%;
         height: 100%;

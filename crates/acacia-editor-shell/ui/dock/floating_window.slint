@@ -1,3 +1,4 @@
+import { EditorShortcutScope } from "../shortcut_scope.slint";
 import { PanelPointer } from "panel_pointer.slint";
 import { Palette } from "std-widgets.slint";
 import { WorldHierarchyContract } from "../panels/world_hierarchy_contract.slint";
@@ -25,12 +26,8 @@ export component FloatingPanelWindow inherits Window {
     default-font-family: Theme.ui-font;
     background: Theme.window-bg;
 
-    // Mirror MainWindow's give-root-focus: return keyboard focus to this
-    // window's own root scope. Popup search fields call EditorBridge
-    // .focus-window-root() (wired locally to this) before show() so a popup
-    // closed by ANY path restores focus here, clearing text-input-focused and
-    // unwedging the floating window's focus chain. KEEP THIS BLOCK IN SYNC WITH
-    // ui/main.slint's give-root-focus / root-scope recovery.
+    // Popup fields restore focus to this window's shared shortcut scope, which
+    // releases the text-input claim just as it does in the main workspace.
     public function give-root-focus() {
         root-scope.focus();
     }
@@ -43,9 +40,9 @@ export component FloatingPanelWindow inherits Window {
     // a verbatim duplicate of the canonical block in ui/main.slint's MainWindow.
     // Everything is EditorBridge-driven (a global), so the two copies are identical.
     // Gated to macOS (`floating-menu-bar-enabled`, set once from Rust via
-    // `cfg!(target_os = "macos")`): elsewhere every window already shares one native
-    // menu bar, so an unconditional second copy per float just duplicated File/Edit/
-    // Node/Assets/Window/Managed with no per-OS need for it (finding E26).
+    // `cfg!(target_os = "macos")`): other platforms keep the menu in the main
+    // window. Their detached panels use EditorShortcutScope for accelerators
+    // without adding another visible menu bar.
     // KEEP THIS BLOCK IN SYNC WITH ui/main.slint.
     if EditorBridge.floating-menu-bar-enabled: MenuBar {
         Menu {
@@ -489,25 +486,12 @@ export component FloatingPanelWindow inherits Window {
         }
     }
 
-    // Root focus scope, mirroring MainWindow: holds keyboard focus when no field
-    // is being edited so give-root-focus has a target, and clears the global
-    // text-input-focused gate whenever it (re)gains focus — including when a
-    // popup search field closes and Slint restores focus here.
-    root-scope := FocusScope {
+    root-scope := EditorShortcutScope {
+        native-menu: EditorBridge.floating-menu-bar-enabled;
         x: 0;
         y: 0;
         width: 100%;
         height: 100%;
-        init => {
-            self.focus();
-        }
-        changed has-focus => {
-            // When the root scope owns focus, no text field can, so clear the
-            // gate across every window's menu bar.
-            if (self.has-focus) {
-                EditorBridge.root-focused();
-            }
-        }
 
         // Absolute geometry, mirroring DockLeaf: PanelBody sizes its panel children
         // off its own rect, so it must get a concrete size. Inside a VerticalLayout a

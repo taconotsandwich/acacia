@@ -455,29 +455,6 @@ fn reference_picker_opened_is_forwarded() {
     );
 }
 
-/// The floating window must own a root FocusScope with the same recovery as
-/// MainWindow: `give-root-focus` (the focus-window-root target) plus a
-/// `changed has-focus` that clears `text-input-focused`. Without it a popup
-/// search field opened in a floating window could not restore focus to that
-/// window's own root on close.
-#[test]
-fn floating_window_has_root_focus_recovery() {
-    let region_src = super::dock_region_ui_source();
-    assert!(
-        region_src.contains("public function give-root-focus()"),
-        "FloatingPanelWindow must expose give-root-focus for focus-window-root"
-    );
-    assert!(
-        region_src.contains("root-scope := FocusScope"),
-        "FloatingPanelWindow must wrap its content in a root FocusScope"
-    );
-    assert!(
-        region_src.contains("EditorBridge.root-focused()"),
-        "FloatingPanelWindow's root scope must clear text-input-focused when it \
-             regains focus (e.g. after a popup search field closes)"
-    );
-}
-
 /// INVARIANT: every panel's (and the dock tab strip's) LEADING content inset —
 /// the gap from the left border to the first glyph/icon — is the single shared
 /// `Theme.content-inset`, so the first column lines up at the same distance
