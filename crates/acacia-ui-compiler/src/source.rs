@@ -4,7 +4,11 @@
 //! tags, attributes, text, and the line each came from - with no runtime state
 //! attached, so the same tree serves compilation, diagnostics, and the editor.
 
+mod composition;
+pub(crate) mod resources;
 mod sink;
+
+pub use composition::load_ui_source;
 
 use std::fmt;
 
@@ -15,9 +19,20 @@ use crate::source::sink::parse_source;
 pub struct UiSourceDocument {
     nodes: Vec<UiSourceNode>,
     root: u32,
+    documents: Vec<String>,
+    pub(crate) imports_resolved: bool,
 }
 
 impl UiSourceDocument {
+    /// Source files in this composition; index zero is the entry document.
+    pub fn documents(&self) -> &[String] {
+        &self.documents
+    }
+
+    pub fn document(&self, index: u32) -> Option<&str> {
+        self.documents.get(index as usize).map(String::as_str)
+    }
+
     /// Every node, in document order.
     pub fn nodes(&self) -> &[UiSourceNode] {
         &self.nodes
@@ -35,7 +50,9 @@ impl UiSourceDocument {
 
     /// The `<body>` element, or the document element when the markup has none.
     pub fn body(&self) -> u32 {
-        self.element_by_tag("body").unwrap_or(self.root)
+        self.elements_by_tag("body")
+            .find(|index| self.node(*index).is_some_and(|node| node.document == 0))
+            .unwrap_or(self.root)
     }
 
     /// The first element with tag `tag`, in document order.
@@ -101,6 +118,8 @@ impl UiSourceDocument {
 /// against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct UiSourceRange {
+    /// Index into the source composition's document table.
+    pub document: u32,
     /// The first line covered.
     pub start: u32,
     /// The last line covered, never before `start`.
@@ -111,6 +130,7 @@ impl UiSourceRange {
     /// The range covering `line` alone.
     pub const fn line(line: u32) -> Self {
         Self {
+            document: 0,
             start: line,
             end: line,
         }
@@ -120,9 +140,15 @@ impl UiSourceRange {
     /// arrive out of order.
     pub const fn new(start: u32, end: u32) -> Self {
         Self {
+            document: 0,
             start,
             end: if end > start { end } else { start },
         }
+    }
+
+    pub const fn in_document(mut self, document: u32) -> Self {
+        self.document = document;
+        self
     }
 
     /// Whether this range covers one line.
@@ -148,6 +174,8 @@ impl fmt::Display for UiSourceRange {
 /// One node of an authored document.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UiSourceNode {
+    /// Index of the file this node was authored in.
+    pub document: u32,
     /// The node's parent, or `None` for the document element.
     pub parent: Option<u32>,
     /// The node's children, in source order.
@@ -164,7 +192,7 @@ pub struct UiSourceNode {
 impl UiSourceNode {
     /// The authored lines this node covers.
     pub fn range(&self) -> UiSourceRange {
-        UiSourceRange::new(self.line, self.end_line)
+        UiSourceRange::new(self.line, self.end_line).in_document(self.document)
     }
 
     /// This node's element, or `None` when it is text.
@@ -215,7 +243,12 @@ impl UiSourceElement {
 /// Parse `markup` into its authored source tree.
 pub fn parse_ui_source(markup: &str) -> UiSourceDocument {
     let (nodes, root) = parse_source(markup);
-    UiSourceDocument { nodes, root }
+    UiSourceDocument {
+        nodes,
+        root,
+        documents: vec![String::new()],
+        imports_resolved: false,
+    }
 }
 
 #[cfg(test)]

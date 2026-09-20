@@ -46,7 +46,7 @@ pub use node::{
     CompiledNodeKind,
 };
 pub use package::{CompiledPackageElement, CompiledPackageRequirement};
-pub use source::CompiledSource;
+pub use source::{CompiledSource, CompiledSourceLocation};
 pub use strings::{CompiledStringId, CompiledStrings, CompiledStringsBuilder};
 pub use style::{CompiledDeclaration, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule};
 pub use text::{writable_text_slot, CompiledTextSlot};
@@ -55,7 +55,7 @@ pub use text::{writable_text_slot, CompiledTextSlot};
 ///
 /// Bytes written by a different version are rejected: a compiled document is
 /// build output, and a stale one is rebuilt rather than interpreted.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 13;
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 14;
 
 /// The tables a compiled document is made of.
 ///

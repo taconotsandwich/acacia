@@ -39,6 +39,7 @@ impl SourceSink {
 
 fn element_node(tag: &str, line: u32) -> UiSourceNode {
     UiSourceNode {
+        document: 0,
         parent: None,
         children: Vec::new(),
         line,
@@ -56,6 +57,7 @@ fn element_node(tag: &str, line: u32) -> UiSourceNode {
 /// lines began as many lines earlier as it holds newlines.
 fn text_node(text: String, line: u32) -> UiSourceNode {
     UiSourceNode {
+        document: 0,
         parent: None,
         children: Vec::new(),
         line: line.saturating_sub(newlines(&text)),

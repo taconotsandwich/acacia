@@ -39,6 +39,6 @@ pub struct CompiledComponentInstance {
     /// The instance this one was expanded inside, or `None` when the use site
     /// was written at document scope.
     pub parent: Option<CompiledInstanceId>,
-    /// The line the `<ui-use>` that made this instance was authored on.
-    pub line: u32,
+    /// The file and line of the `<ui-use>` that made this instance.
+    pub source: super::source::CompiledSourceLocation,
 }

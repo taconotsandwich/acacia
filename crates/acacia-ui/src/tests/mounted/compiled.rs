@@ -151,7 +151,10 @@ fn fixture() -> Fixture {
         manifest_digest: digest(),
         source: CompiledSource {
             document,
-            lines: vec![1, 1, 1],
+            locations: vec![
+                acacia_ui_core::compiled::CompiledSourceLocation { document, line: 1 };
+                3
+            ],
         },
         strings: strings.finish(),
     };

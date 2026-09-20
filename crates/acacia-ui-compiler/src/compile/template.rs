@@ -175,9 +175,10 @@ impl DocumentBuilder<'_> {
     /// The authored lines a compiled node covers, falling back to `whole` for
     /// a node the source table does not reach.
     fn range_of(&self, node: CompiledNodeId, whole: UiSourceRange) -> UiSourceRange {
-        self.lines
+        self.source_ranges
             .get(node.index() as usize)
-            .map_or(whole, |line| UiSourceRange::line(*line))
+            .copied()
+            .unwrap_or(whole)
     }
 
     /// Record the collection `element` projects, when it projects one.

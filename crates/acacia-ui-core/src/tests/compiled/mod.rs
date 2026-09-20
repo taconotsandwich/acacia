@@ -91,7 +91,7 @@ fn document_parts(components: &[&str]) -> (CompiledUiDocumentParts, Vec<Compiled
         manifest_digest: digest(),
         source: CompiledSource {
             document,
-            lines: vec![1, 1, 1],
+            locations: vec![crate::compiled::CompiledSourceLocation { document, line: 1 }; 3],
         },
         strings: strings.finish(),
     };
@@ -136,7 +136,7 @@ fn a_document_with_no_nodes_is_not_a_document() {
     parts.nodes.clear();
     parts.local_ids.clear();
     parts.text_slots.clear();
-    parts.source.lines.clear();
+    parts.source.locations.clear();
 
     assert_eq!(error(parts), CompiledUiDocumentError::EmptyDocument);
 }
@@ -314,11 +314,14 @@ fn a_text_slot_names_a_text_child_of_its_element() {
 #[test]
 fn every_node_carries_its_provenance() {
     let mut parts = parts();
-    parts.source.lines.pop();
+    parts.source.locations.pop();
 
     assert_eq!(
         error(parts),
-        CompiledUiDocumentError::SourceLineCountMismatch { nodes: 3, lines: 2 }
+        CompiledUiDocumentError::SourceLocationCountMismatch {
+            nodes: 3,
+            locations: 2
+        }
     );
 }
 
@@ -381,12 +384,18 @@ fn nested_instances() -> CompiledUiDocumentParts {
         CompiledComponentInstance {
             component: outer,
             parent: None,
-            line: 3,
+            source: crate::compiled::CompiledSourceLocation {
+                document: parts.source.document,
+                line: 3,
+            },
         },
         CompiledComponentInstance {
             component: inner,
             parent: Some(CompiledInstanceId::new(0)),
-            line: 4,
+            source: crate::compiled::CompiledSourceLocation {
+                document: parts.source.document,
+                line: 4,
+            },
         },
     ];
     parts.nodes[1].instance = Some(CompiledInstanceId::new(1));

@@ -10,6 +10,8 @@ use crate::source::UiSourceRange;
 /// One reason a document does not compile.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UiCompileError {
+    /// The originating file, when the diagnostic is attached to a source.
+    pub document: Option<String>,
     /// The authored lines the problem covers: the element it is about, from
     /// its opening tag through its closing one, so a reader is pointed at the
     /// whole of what was rejected rather than at where it started.
@@ -26,7 +28,16 @@ impl UiCompileError {
 
     /// A problem covering `range`.
     pub fn over(range: UiSourceRange, kind: UiCompileErrorKind) -> Self {
-        Self { range, kind }
+        Self {
+            document: None,
+            range,
+            kind,
+        }
+    }
+
+    pub fn in_document(mut self, document: impl Into<String>) -> Self {
+        self.document = Some(document.into());
+        self
     }
 
     /// The first authored line the problem is on, or zero when it belongs to
@@ -38,6 +49,9 @@ impl UiCompileError {
 
 impl fmt::Display for UiCompileError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(document) = &self.document {
+            write!(f, "{document}: ")?;
+        }
         if self.range.is_document() {
             return write!(f, "{}", self.kind);
         }
@@ -48,6 +62,8 @@ impl fmt::Display for UiCompileError {
 /// Every way an authored document can be wrong.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum UiCompileErrorKind {
+    #[error("cannot compose UI source: {reason}")]
+    InvalidSourceImport { reason: String },
     #[error("virtual collection requires one positive finite row height or estimate, and nonnegative integer overscan")]
     InvalidListLayout,
     #[error("invalid table: {reason}")]

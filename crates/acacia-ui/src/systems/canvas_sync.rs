@@ -508,7 +508,14 @@ fn resolve_document_css_keys(
     let mut seen = HashSet::new();
     let mut keys = Vec::new();
     for href in doc.stylesheet_links() {
-        let key = resolve_css_href(base, href);
+        let Some(key) = resolve_css_href(base, href) else {
+            tracing::warn!(
+                document = base,
+                href,
+                "UI stylesheet link escapes its asset root"
+            );
+            continue;
+        };
         if seen.insert(key.clone()) {
             keys.push(key);
         }
@@ -520,14 +527,36 @@ fn resolve_document_css_keys(
 /// key. Hrefs that are already absolute (`assets://`, `project://`, or a
 /// leading `/`) are used as-is; otherwise the href is joined onto the
 /// directory portion of the document key.
-pub(super) fn resolve_css_href(document_key: &str, href: &str) -> String {
-    if href.starts_with("assets://") || href.starts_with("project://") || href.starts_with('/') {
-        return href.trim_start_matches('/').to_string();
+pub(super) fn resolve_css_href(document_key: &str, href: &str) -> Option<String> {
+    if href.contains("://") || href.starts_with('/') {
+        return Some(href.trim_start_matches('/').to_string());
     }
     // Drop any `#fragment` and keep only the directory of the document key.
     let base_path = document_key.split('#').next().unwrap_or(document_key);
-    match base_path.rsplit_once('/') {
-        Some((dir, _)) => format!("{dir}/{href}"),
-        None => href.to_string(),
+    let (scheme, path) = base_path.split_once("://").unwrap_or(("", base_path));
+    let mut parts = path.rsplit_once('/').map_or(Vec::new(), |(dir, _)| {
+        dir.split('/')
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+    });
+    let minimum_depth =
+        usize::from(matches!(scheme, "project" | "package") || parts.first() == Some(&"assets"));
+    for part in href.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                if parts.len() <= minimum_depth {
+                    return None;
+                }
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
     }
+    let path = parts.join("/");
+    Some(if scheme.is_empty() {
+        path
+    } else {
+        format!("{scheme}://{path}")
+    })
 }

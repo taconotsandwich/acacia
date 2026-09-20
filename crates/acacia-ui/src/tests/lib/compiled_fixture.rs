@@ -111,7 +111,13 @@ pub(crate) fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUiDocum
             .digest(),
         source: CompiledSource {
             document: source,
-            lines: vec![1; dom.nodes.len()],
+            locations: vec![
+                acacia_ui_core::compiled::CompiledSourceLocation {
+                    document: source,
+                    line: 1
+                };
+                dom.nodes.len()
+            ],
         },
     })
     .expect("fixture tables validate")

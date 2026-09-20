@@ -17,12 +17,12 @@ impl DocumentBuilder<'_> {
     /// stylesheet.
     pub(crate) fn compile_styles(&mut self, source: &UiSourceDocument) {
         for index in source.elements_by_tag("style").collect::<Vec<_>>() {
-            let line = source.node(index).map_or(0, |node| node.line);
+            let range = source.range(index).unwrap_or_default();
             let Some(css) = source.direct_text(index) else {
                 continue;
             };
             let (stylesheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
-            self.report_css(&diagnostics, line);
+            self.report_css(&diagnostics, range);
             for rule in &stylesheet.rules {
                 for selector in &rule.selectors {
                     let order = self.rules.len() as u32;
@@ -50,8 +50,22 @@ impl DocumentBuilder<'_> {
                 });
             }
         }
-        for href in source.stylesheet_links() {
-            let href = self.strings.intern(href);
+        for index in source.elements_by_tag("link") {
+            if !source
+                .attribute(index, "rel")
+                .is_some_and(|rel| rel.eq_ignore_ascii_case("stylesheet"))
+            {
+                continue;
+            }
+            let Some(href) = source
+                .attribute(index, "href")
+                .map(str::trim)
+                .filter(|href| !href.is_empty())
+            else {
+                continue;
+            };
+            let href = self.resource_href(href, source.range(index).unwrap_or_default());
+            let href = self.strings.intern(&href);
             self.links.push(href);
         }
     }
@@ -75,15 +89,28 @@ impl DocumentBuilder<'_> {
     }
 
     /// Report what the style parser dropped, on the authored line it was on.
-    fn report_css(&mut self, diagnostics: &[CssDiagnostic], block_line: u32) {
+    fn report_css(&mut self, diagnostics: &[CssDiagnostic], block: UiSourceRange) {
         for diagnostic in diagnostics {
-            let line = block_line.saturating_add(diagnostic.location.line.saturating_sub(1));
+            let line = block
+                .start
+                .saturating_add(diagnostic.location.line.saturating_sub(1));
             self.error(
-                UiSourceRange::line(line),
+                UiSourceRange::line(line).in_document(block.document),
                 UiCompileErrorKind::DroppedCss {
                     diagnostic: diagnostic.clone(),
                 },
             );
         }
+    }
+
+    pub(crate) fn resource_href(&self, href: &str, range: UiSourceRange) -> String {
+        if range.document == 0 {
+            return href.to_owned();
+        }
+        crate::source::resources::rebase_href(
+            std::path::Path::new(&self.documents[0]),
+            std::path::Path::new(&self.documents[range.document as usize]),
+            href,
+        )
     }
 }

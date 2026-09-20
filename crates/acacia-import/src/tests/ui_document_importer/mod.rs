@@ -104,3 +104,59 @@ fn declares_html_extension() {
     let importer = UIDocumentImporter;
     assert_eq!(importer.metadata().extensions, &["html"]);
 }
+
+#[test]
+fn component_sources_are_declared_inputs_and_reimported_into_the_document() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let source = root.join("main.html");
+    let component = root.join("badge.html");
+    fs::write(
+        &source,
+        "<link rel=ui-component href=badge.html><ui-use component=badge></ui-use>",
+    )
+    .unwrap();
+    let write_component = |text: &str| {
+        fs::write(
+            &component,
+            format!("<ui-component name=badge><span>{text}</span></ui-component>"),
+        )
+        .unwrap()
+    };
+    write_component("before");
+    let key = acacia_asset::AssetKey::project("assets/main.html").unwrap();
+    let asset = key.deterministic_id();
+    let request = acacia_asset::ImportAnalyzeRequest::new(
+        asset,
+        key.clone(),
+        source.to_string_lossy(),
+        root.to_string_lossy(),
+        acacia_asset::ImporterSettings::empty(),
+        acacia_asset::ImportTarget::default(),
+        [(key, asset)].into_iter().collect(),
+    )
+    .unwrap();
+    let analysis = UIDocumentImporter.analyze(&request).unwrap();
+    assert_eq!(analysis.source_inputs(), [component.clone()]);
+    analysis.validate_for(&request).unwrap();
+    let context = make_ctx(&root.join("cache"), &source);
+    let imported_text = || {
+        let result = UIDocumentImporter.execute(&context, &mut ()).unwrap();
+        let document =
+            CompiledUiDocument::from_bytes(&fs::read(&result.outputs[0].output_path).unwrap())
+                .unwrap();
+        document
+            .nodes()
+            .iter()
+            .filter_map(|node| match node.kind {
+                acacia_ui_core::compiled::CompiledNodeKind::Text(text) => {
+                    Some(document.string(text).to_owned())
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(imported_text(), ["before"]);
+    write_component("after");
+    assert_eq!(imported_text(), ["after"]);
+}

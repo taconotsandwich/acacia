@@ -35,7 +35,7 @@ fn identities(compiled: &CompiledUiDocument) -> Vec<(Vec<(&str, u32)>, &str)> {
                 .iter()
                 .map(|instance| {
                     let instance = compiled.instance(*instance).expect("the instance resolves");
-                    (compiled.string(instance.component), instance.line)
+                    (compiled.string(instance.component), instance.source.line)
                 })
                 .collect();
             (path, compiled.string(local_id.name))

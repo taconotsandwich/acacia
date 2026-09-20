@@ -308,7 +308,7 @@ fn the_editor_and_the_import_write_the_same_bytes() {
     assert_eq!(opened.local_ids(), shipped.local_ids());
     assert_eq!(opened.bindings(), shipped.bindings());
     assert_eq!(opened.packages(), shipped.packages());
-    assert_eq!(opened.source().lines, shipped.source().lines);
+    assert_eq!(opened.source().locations, shipped.source().locations);
 }
 
 #[test]

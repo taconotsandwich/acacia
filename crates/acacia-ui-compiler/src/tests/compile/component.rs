@@ -436,7 +436,7 @@ fn an_expanded_node_keeps_the_line_its_body_was_authored_on() {
     );
     let instance = document.instance_path(span)[0];
     assert_eq!(
-        document.instance(instance).unwrap().line,
+        document.instance(instance).unwrap().source.line,
         6,
         "the instance remembers the use site"
     );
