@@ -1,0 +1,241 @@
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
+
+use acacia_core::Resource;
+use acacia_launcher::{
+    presentation::{LauncherController, ProjectOpen, ProjectRemoval},
+    EditorStartup, SystemTrash,
+};
+
+#[derive(Clone, Copy)]
+pub enum FolderTarget {
+    Root,
+    External,
+}
+
+pub struct LauncherState {
+    pub controller: LauncherController,
+    pub templates: Vec<(String, String)>,
+    pub status: String,
+    pub project_root_input: String,
+    pub external_path: String,
+    pub project_name: String,
+    pub create_error: String,
+    pub revision: u64,
+    pub folder_request: Option<FolderTarget>,
+    pub folder_open: bool,
+    completion: Arc<Mutex<Vec<EditorStartup>>>,
+}
+impl Resource for LauncherState {}
+
+impl LauncherState {
+    pub fn new(mut controller: LauncherController, templates: Vec<(String, String)>) -> Self {
+        controller.refresh();
+        let project_root_input = controller.project_root().display().to_string();
+        Self {
+            controller,
+            templates,
+            project_root_input,
+            status: "Ready".into(),
+            external_path: String::new(),
+            project_name: String::new(),
+            create_error: String::new(),
+            revision: 1,
+            folder_request: None,
+            folder_open: false,
+            completion: Arc::new(Mutex::new(Vec::new())),
+        }
+    }
+
+    pub fn poll(&mut self) {
+        let completed = std::mem::take(&mut *self.completion.lock().unwrap());
+        for result in completed {
+            self.status = match result {
+                EditorStartup::Ready => "Opened project in editor".into(),
+                EditorStartup::Failed(reason) => format!("Open failed: {reason}"),
+                EditorStartup::TimedOut => {
+                    "Editor has not confirmed the project opened; check the editor log".into()
+                }
+            };
+            self.revision += 1;
+        }
+    }
+
+    pub fn select(&mut self, key: &str) {
+        if let Some(index) = self
+            .controller
+            .projects()
+            .iter()
+            .position(|project| project.path.to_string_lossy() == key)
+        {
+            self.controller.select(index as i32);
+            self.revision += 1;
+        }
+    }
+
+    pub fn command(&mut self, command: &str, key: Option<&str>) {
+        self.revision += 1;
+        match command {
+            "refresh" => {
+                self.controller.refresh();
+                self.status = "Projects refreshed".into();
+            }
+            "new-project" => {
+                self.project_name.clear();
+                self.create_error.clear();
+                self.project_root_input = self.controller.project_root().display().to_string();
+                self.status = match self.controller.start_create() {
+                    Ok(()) => "Choose packages for a new project".into(),
+                    Err(error) => format!("Default template failed to load: {error}"),
+                };
+            }
+            "cancel-create" => {
+                self.controller.cancel_create();
+                self.create_error.clear();
+                self.status = "Create canceled".into();
+            }
+            "template" => {
+                if let Some(key) = key {
+                    self.status = match self.controller.apply_template(key) {
+                        Ok(()) => format!("Applied {key} template"),
+                        Err(error) => format!("Template failed: {error}"),
+                    };
+                }
+            }
+            "package" => {
+                if let Some(key) = key {
+                    if let Some(row) = self
+                        .controller
+                        .wizard()
+                        .rows()
+                        .iter()
+                        .find(|row| row.id == key)
+                    {
+                        let enabled = !row.requested;
+                        self.status = if self.controller.toggle_package(key, enabled) {
+                            format!("{} {key}", if enabled { "Selected" } else { "Removed" })
+                        } else {
+                            "Package cannot be changed".into()
+                        };
+                    }
+                }
+            }
+            "apply-root" => self.apply_root(PathBuf::from(&self.project_root_input)),
+            "browse-root" => self.request_folder(FolderTarget::Root),
+            "browse-external" => self.request_folder(FolderTarget::External),
+            "add-existing" => {
+                self.status = match self.controller.register(PathBuf::from(&self.external_path)) {
+                    Ok(project) => {
+                        self.external_path.clear();
+                        format!("Added {}", project.name)
+                    }
+                    Err(error) => format!("Add external failed: {error}"),
+                };
+            }
+            "create-project" => match self.controller.create(&self.project_name) {
+                Ok(project) => {
+                    self.project_name.clear();
+                    self.create_error.clear();
+                    self.status = format!("Created {}", project.name);
+                }
+                Err(error) => {
+                    self.create_error = format!("Create failed: {error}");
+                    self.status = self.create_error.clone();
+                }
+            },
+            "open-editor" => {
+                let completion = self.completion.clone();
+                self.status = match self
+                    .controller
+                    .open(self.controller.selected_index(), move |result| {
+                        completion.lock().unwrap().push(result)
+                    }) {
+                    Ok(ProjectOpen::Opening) => "Opening project in editor...".into(),
+                    Ok(ProjectOpen::AlreadyOpen(pid)) => {
+                        format!("Already open in editor (pid {pid})")
+                    }
+                    Err(error) => format!("Open failed: {error}"),
+                };
+            }
+            "reveal" => {
+                self.status = match self.controller.reveal(self.controller.selected_index()) {
+                    Ok(()) => "Revealed project".into(),
+                    Err(error) => format!("Reveal failed: {error}"),
+                }
+            }
+            "delete-project" => {
+                self.controller
+                    .request_removal(self.controller.selected_index());
+                if let Some(project) = self.controller.pending_removal() {
+                    use acacia_launcher::presentation::{
+                        delete_prompt, movable_to_trash, removable_from_list,
+                    };
+                    self.status = delete_prompt(
+                        removable_from_list(project.external, project.missing),
+                        movable_to_trash(project.missing),
+                    )
+                    .into();
+                }
+            }
+            "cancel-delete" => {
+                self.controller.cancel_removal();
+                self.status = "Delete canceled".into();
+            }
+            "trash-project" | "unregister-project" => {
+                let trash = command == "trash-project";
+                self.status = match self.controller.remove_pending(
+                    if trash {
+                        ProjectRemoval::Trash
+                    } else {
+                        ProjectRemoval::Unregister
+                    },
+                    &SystemTrash,
+                ) {
+                    Ok(()) => if trash {
+                        "Moved project to Trash"
+                    } else {
+                        "Removed project from list"
+                    }
+                    .into(),
+                    Err(error) => format!("Remove failed: {error}"),
+                };
+            }
+            _ => {}
+        }
+    }
+
+    fn request_folder(&mut self, target: FolderTarget) {
+        if !self.folder_open {
+            self.folder_request = Some(target);
+            self.folder_open = true;
+        }
+    }
+
+    fn apply_root(&mut self, path: PathBuf) {
+        self.status = match self.controller.change_project_root(path) {
+            Ok(()) => {
+                self.project_root_input = self.controller.project_root().display().to_string();
+                "Project root updated".into()
+            }
+            Err(error) => format!("Project root failed: {error}"),
+        };
+    }
+
+    pub fn folder_result(&mut self, target: FolderTarget, path: Option<PathBuf>) {
+        self.folder_open = false;
+        self.revision += 1;
+        match (target, path) {
+            (FolderTarget::Root, Some(path)) => self.apply_root(path),
+            (FolderTarget::External, Some(path)) => {
+                self.external_path = path.display().to_string();
+                self.status = "External project path selected".into();
+            }
+            (FolderTarget::Root, None) => self.status = "Project root browse canceled".into(),
+            (FolderTarget::External, None) => {
+                self.status = "External project browse canceled".into()
+            }
+        }
+    }
+}

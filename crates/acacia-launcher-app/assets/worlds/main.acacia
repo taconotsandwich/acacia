@@ -1,0 +1,25 @@
+[node_file]
+id = "f63d1287-1085-4597-8efd-fa1d5ed21e2c"
+name = "main"
+format_version = 1
+
+[[node]]
+id = "e40d7cf2-35d9-48fa-9110-2f391bf5ae1a"
+name = "Launcher"
+dimension = "general"
+
+[node.components.UICanvas]
+Document = "b3ccb0d5-62fb-45f7-b8ca-6bc05e9fa09a"
+RenderMode = "ScreenSpaceOverlay"
+ScaleMode = "ConstantPixelSize"
+TargetWindow = 0
+SortOrder = 0
+ReferenceResolution = [1120.0, 720.0]
+ScreenMatchMode = "MatchWidthOrHeight"
+MatchWidthOrHeight = 0.5
+PixelsPerUnit = 100.0
+WorldSize = [1.0, 1.0]
+DepthTest = false
+FaceCamera = false
+
+[node.scripts."acacia_launcher_ui::LauncherShell"]

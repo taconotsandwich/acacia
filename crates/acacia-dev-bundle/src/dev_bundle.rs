@@ -230,14 +230,32 @@ fn build_bundle_with_options(
     let import_worker_bin = profile_dir.join(binary_name("acacia-import-worker"));
     remove_alternate_macos_stage(&root, &app_dir, target, headed)?;
     let staged = if headed {
-        let editor = project::build_editor(&root, options.release, &plan.cargo_features)?;
+        let editor_options = acacia_build::build::BuildOptions {
+            native_plugin_features: [(
+                "editor-app".to_owned(),
+                acacia_project::native_plugin_features::NativePluginFeatures {
+                    default_features: false,
+                    features: plan.cargo_features.clone(),
+                },
+            )]
+            .into(),
+            ..Default::default()
+        };
+        let editor =
+            project::build_application(&root, "acacia-editor", options.release, editor_options)?;
+        let launcher = project::build_application(
+            &root,
+            "acacia-launcher",
+            options.release,
+            Default::default(),
+        )?;
         acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;
         let play_child_bin = profile_dir.join(binary_name("acacia-play-child"));
-        let launcher_bin = profile_dir.join(binary_name("acacia-launcher-app"));
         let stage = AcaciaBundleStage {
             identity: &engine_identity,
             root: &root,
-            launcher_bin: &launcher_bin,
+            launcher_bin: &launcher.executable,
+            launcher_payload: &launcher.payload,
             editor_bin: &editor.executable,
             editor_payload: &editor.payload,
             play_child_bin: &play_child_bin,
@@ -260,7 +278,11 @@ fn build_bundle_with_options(
                 sign_dev_binaries(
                     &root,
                     &[
-                        (launcher_bin.as_path(), "dev.acacia"),
+                        (&app_dir.join("Contents/MacOS/acacia"), "dev.acacia"),
+                        (
+                            &app_dir.join("Contents/MacOS/acacia-launcher-app"),
+                            "dev.acacia",
+                        ),
                         (
                             &macos_editor_helper_executable_path(&app_dir),
                             "dev.acacia.editor",

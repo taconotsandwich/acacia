@@ -10,10 +10,6 @@ use super::process::run_prepared_status;
 
 pub(super) fn bundle_cargo_args(release: bool, artifacts: &[BundleArtifact]) -> Vec<String> {
     let mut args = vec!["build".to_string()];
-    if artifacts.contains(&BundleArtifact::Launcher) {
-        args.push("-p".to_string());
-        args.push("acacia-launcher-app".to_string());
-    }
     if artifacts.contains(&BundleArtifact::Cli) {
         args.push("-p".to_string());
         args.push("acacia-cli".to_string());

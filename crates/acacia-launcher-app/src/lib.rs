@@ -1,0 +1,35 @@
+extern crate acacia_launcher_ui;
+
+use acacia_app::App;
+use acacia_launcher::{presentation::LauncherController, LauncherStore};
+use acacia_launcher_ui::state::LauncherState;
+use acacia_runtime::{
+    application::{ApplicationPlugin, APPLICATION_PLUGINS},
+    AppBootInfo, NativeScriptHost,
+};
+
+mod native_dialogs;
+
+#[acacia_runtime::application::linkme::distributed_slice(APPLICATION_PLUGINS)]
+#[linkme(crate = acacia_runtime::application::linkme)]
+static LAUNCHER: ApplicationPlugin = ApplicationPlugin {
+    name: "acacia-launcher",
+    install,
+};
+
+fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
+    let store = LauncherStore::discover().map_err(|error| error.to_string())?;
+    let config = store.load_config().map_err(|error| error.to_string())?;
+    let manifest =
+        acacia_launcher::current_editor_package_manifest().map_err(|error| error.to_string())?;
+    let templates = acacia_launcher::template_presets().map_err(|error| error.to_string())?;
+    app.add_resource(LauncherState::new(
+        LauncherController::new(store, config, manifest),
+        templates,
+    ));
+    app.world
+        .resource_mut::<acacia_window::WindowCommands>()
+        .set_title("Acacia Launcher");
+    native_dialogs::install(app);
+    NativeScriptHost::expose_resource::<LauncherState>(app)
+}

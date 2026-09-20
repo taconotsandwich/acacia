@@ -187,7 +187,7 @@ fn cli_only_artifacts_support_building_and_running_project_tests() {
 }
 
 #[test]
-fn headed_artifacts_build_launcher_and_tools_before_authored_editor() {
+fn headed_artifacts_build_tools_before_authored_applications() {
     assert_eq!(
         bundle_cargo_args(
             true,
@@ -201,8 +201,6 @@ fn headed_artifacts_build_launcher_and_tools_before_authored_editor() {
         ),
         vec![
             "build",
-            "-p",
-            "acacia-launcher-app",
             "-p",
             "acacia-cli",
             "--no-default-features",
@@ -257,6 +255,7 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
             editor_payload: &crate::dev_bundle::project::fixture_payload(root),
+            launcher_payload: &crate::dev_bundle::project::fixture_payload(root),
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
@@ -270,14 +269,12 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
     let macos_dir = app_dir.join("Contents/MacOS");
     let entry = macos_dir.join("acacia");
 
-    // The entry is the staged launcher binary (a real Mach-O reached via
-    // symlink), not a written script file.
+    // Both applications own their installed executables and packed assets.
     let entry_meta = std::fs::symlink_metadata(&entry).unwrap();
     assert!(
-        entry_meta.file_type().is_symlink(),
+        entry_meta.file_type().is_file(),
         "the app entry must be staged as the launcher binary, not written as a script"
     );
-    assert_eq!(std::fs::read_link(&entry).unwrap(), launcher_bin);
     let entry_bytes = std::fs::read(&entry).unwrap();
     assert_eq!(entry_bytes, b"LAUNCHER-MACHO");
     assert!(
@@ -301,8 +298,8 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
 
     // The launcher alias and full CLI remain siblings of the outer entry.
     assert_eq!(
-        std::fs::read_link(macos_dir.join("acacia-launcher-app")).unwrap(),
-        launcher_bin
+        std::fs::read(macos_dir.join("acacia-launcher-app")).unwrap(),
+        b"LAUNCHER-MACHO"
     );
     assert!(
         !macos_dir.join("acacia-editor-app").exists(),
@@ -370,6 +367,7 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
             editor_payload: &crate::dev_bundle::project::fixture_payload(root),
+            launcher_payload: &crate::dev_bundle::project::fixture_payload(root),
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
@@ -386,8 +384,8 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
         cli_bin
     );
     assert_eq!(
-        std::fs::read_link(staged_bin.join("acacia-launcher-app")).unwrap(),
-        launcher_bin
+        std::fs::read(staged_bin.join("acacia-launcher-app")).unwrap(),
+        b"LAUNCHER"
     );
     assert_eq!(
         std::fs::read(staged_bin.join("acacia-editor-app")).unwrap(),
@@ -476,6 +474,7 @@ fn full_profile_macos_bundle_always_stages_the_full_cli() {
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
             editor_payload: &crate::dev_bundle::project::fixture_payload(root),
+            launcher_payload: &crate::dev_bundle::project::fixture_payload(root),
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
@@ -530,6 +529,7 @@ fn full_profile_linux_bundle_always_stages_the_full_cli() {
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
             editor_payload: &crate::dev_bundle::project::fixture_payload(root),
+            launcher_payload: &crate::dev_bundle::project::fixture_payload(root),
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,

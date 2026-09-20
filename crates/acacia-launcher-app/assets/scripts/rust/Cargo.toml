@@ -1,0 +1,22 @@
+[package]
+name = "acacia-launcher-ui"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+acacia-launcher = { path = "../../../../acacia-launcher" }
+acacia-core = { path = "../../../../acacia-core" }
+acacia-script-rs = { path = "../../../../acacia-script-rs" }
+acacia-ui = { path = "../../../../acacia-ui" }
+acacia-ui-api = { path = "../../../../acacia-ui-api" }
+
+[dev-dependencies]
+acacia-app = { path = "../../../../acacia-app" }
+acacia-input = { path = "../../../../acacia-input" }
+acacia-loader = { path = "../../../../acacia-loader" }
+acacia-runtime = { path = "../../../../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }
+acacia-scripting-core = { path = "../../../../acacia-scripting-core" }
+acacia-ui-compiler = { path = "../../../../acacia-ui-compiler" }
+acacia-window = { path = "../../../../acacia-window" }
+tempfile = { workspace = true }

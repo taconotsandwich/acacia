@@ -4,33 +4,21 @@ use acacia_build::{
     build::{build_project, BuildOptions, ImportRole},
     platform::{BuildProfile, TargetPlatform},
 };
-use acacia_project::native_plugin_features::NativePluginFeatures;
-
-pub(super) struct BuiltEditor {
+pub(super) struct BuiltApplication {
     pub executable: PathBuf,
     pub payload: PathBuf,
 }
 
-pub(super) fn build_editor(
+pub(super) fn build_application(
     root: &Path,
+    name: &str,
     release: bool,
-    features: &[String],
-) -> Result<BuiltEditor, String> {
+    options: BuildOptions,
+) -> Result<BuiltApplication, String> {
     let target =
-        TargetPlatform::detect_native_host().ok_or("editor projects require a desktop host")?;
-    let options = BuildOptions {
-        native_plugin_features: [(
-            "editor-app".to_owned(),
-            NativePluginFeatures {
-                default_features: false,
-                features: features.to_vec(),
-            },
-        )]
-        .into(),
-        ..Default::default()
-    };
+        TargetPlatform::detect_native_host().ok_or("tool applications require a desktop host")?;
     let output = build_project(
-        &root.join("crates/acacia-editor-app"),
+        &root.join(format!("crates/{name}-app")),
         if release {
             BuildProfile::Release
         } else {
@@ -42,16 +30,16 @@ pub(super) fn build_editor(
     )
     .map_err(|error| error.to_string())?;
     let (executable, payload) = if target == TargetPlatform::MacOS {
-        let contents = output.join("acacia-editor.app/Contents");
+        let contents = output.join(format!("{name}.app/Contents"));
         (
-            contents.join("MacOS/acacia-editor"),
+            contents.join("MacOS").join(name),
             contents.join("Resources"),
         )
     } else {
-        let bundle = output.join("acacia-editor");
-        (bundle.join("acacia-editor"), bundle)
+        let bundle = output.join(name);
+        (bundle.join(name), bundle)
     };
-    Ok(BuiltEditor {
+    Ok(BuiltApplication {
         executable,
         payload,
     })
@@ -66,7 +54,7 @@ pub(super) fn validate_payload(payload: &Path) -> Result<(), String> {
         let path = payload.join(required);
         if !path.is_file() {
             return Err(format!(
-                "missing authored editor application asset: {}",
+                "missing authored application asset: {}",
                 path.display()
             ));
         }

@@ -1448,11 +1448,33 @@ dependencies = [
 name = "acacia-launcher-app"
 version = "0.1.0"
 dependencies = [
- "acacia-editor-theme",
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
  "acacia-launcher",
+ "acacia-launcher-ui",
+ "acacia-runtime",
+ "acacia-window",
  "rfd",
- "slint",
- "slint-build",
+ "tempfile",
+]
+
+[[package]]
+name = "acacia-launcher-ui"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-core",
+ "acacia-input",
+ "acacia-launcher",
+ "acacia-loader",
+ "acacia-runtime",
+ "acacia-script-rs",
+ "acacia-scripting-core",
+ "acacia-ui",
+ "acacia-ui-api",
+ "acacia-ui-compiler",
+ "acacia-window",
  "tempfile",
 ]
 

@@ -78,6 +78,7 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
             editor_payload: &crate::dev_bundle::project::fixture_payload(root),
+            launcher_payload: &crate::dev_bundle::project::fixture_payload(root),
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
@@ -87,13 +88,12 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
         },
     )
     .unwrap();
-    // The staged entry is a symlink, the invariant the packaging step must
-    // resolve.
+    // Authored applications keep their installed executable beside their assets.
     assert!(
         std::fs::symlink_metadata(app_dir.join("Contents/MacOS/acacia"))
             .unwrap()
             .file_type()
-            .is_symlink()
+            .is_file()
     );
 
     let options = MacosPackageOptions {

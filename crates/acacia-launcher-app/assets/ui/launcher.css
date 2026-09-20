@@ -1,0 +1,49 @@
+* { box-sizing: border-box; }
+body { width: 100%; height: 100%; margin: 0; background-color: #050505; color: #eeeeee; font-family: "JetBrains Mono"; font-size: 11px; }
+#launcher { display: flex; flex-direction: column; width: 100%; height: 100%; }
+.toolbar, .panel-header, .status, .row, .form-row, .delete-banner { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.toolbar, .panel-header { height: 26px; flex-shrink: 0; background-color: #111111; border-bottom-width: 1px; border-color: #343434; padding: 0 8px; }
+.status { height: 20px; flex-shrink: 0; background-color: #080808; border-top-width: 1px; border-color: #343434; color: #9a9a9a; padding: 0 8px; }
+.stretch { flex-grow: 1; min-width: 0; }
+.right { text-align: right; }
+.title { font-size: 12px; font-weight: 700; }
+.caption { font-size: 10px; color: #9a9a9a; }
+.dim { color: #9a9a9a; }
+label { min-width: 0; overflow: hidden; white-space: nowrap; }
+button { height: 24px; flex-shrink: 0; padding: 3px 8px; background-color: #ffffff0a; color: #eeeeee; border-width: 0; border-radius: 2px; font-size: 12px; cursor: pointer; }
+button:hover { background-color: #181818; }
+button:active, button.selected { background-color: #2b2b2b; }
+button:focus { border-width: 1px; border-color: #505050; }
+button:disabled { color: #9a9a9a; cursor: default; }
+.prominent { background-color: #2b2b2b; }
+.destructive { color: #ff6b6b; }
+.workspace { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; }
+.sidebar { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; background-color: #0a0a0a; border-right-width: 1px; border-color: #343434; }
+#projects { flex-grow: 1; min-height: 0; }
+.project-card { display: flex; flex-direction: column; width: 100%; height: 48px; padding: 4px 8px 4px 16px; gap: 2px; text-align: left; border-radius: 0; border-bottom-width: 1px; border-bottom-color: #202020; border-left-width: 3px; border-left-color: #ffffff; background-color: #0a0a0a; pointer-events: box-only; }
+.project-card.invalid { border-left-color: #e8b339; }
+.project-card-name { font-size: 12px; font-weight: 700; }
+.project-card .dim { font-size: 11px; }
+.empty-projects { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px; }
+.empty-projects label { width: 100%; text-align: center; }
+.details { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; background-color: #0a0a0a; }
+.browse, .create { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
+.detail-body { height: 86px; flex-shrink: 0; padding: 8px; background-color: #050505; color: #9a9a9a; white-space: pre-wrap; border-bottom-width: 1px; border-color: #202020; }
+.form-row { align-items: flex-end; padding: 8px; height: 50px; flex-shrink: 0; }
+.field { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; gap: 4px; }
+.field label { font-weight: 700; }
+input { height: 22px; min-width: 0; background-color: #0c0c0c; color: #eeeeee; border-width: 1px; border-color: #343434; border-radius: 2px; padding: 2px 8px; font-size: 12px; }
+input:focus { border-color: #505050; }
+.create-fields { height: 73px; flex-shrink: 0; background-color: #050505; border-bottom-width: 1px; border-color: #343434; }
+.create-caption { height: 18px; padding: 0 8px; }
+#templates { flex-shrink: 0; }
+.template-chip { height: 22px; font-size: 11px; }
+#packages { flex-grow: 1; min-height: 0; overflow-y: auto; }
+.package-card { display: flex; flex-direction: row; align-items: center; height: 48px; padding: 4px 8px 4px 16px; gap: 6px; border-bottom-width: 1px; border-bottom-color: #202020; border-left-width: 3px; border-left-color: #202020; }
+.package-card.header { height: 20px; background-color: #111111; border-left-width: 0; }
+.package-card.requested { border-left-color: #ffffff; }
+.package-card.enabled { border-left-color: #505050; }
+.package-labels { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.package-name { font-size: 12px; font-weight: 700; }
+.package-card.header .package-name { font-size: 10px; color: #9a9a9a; }
+.delete-banner { height: 42px; flex-shrink: 0; padding: 0 8px; background-color: #ff6b6b0f; border-bottom-width: 1px; border-color: #ff6b6b57; }
