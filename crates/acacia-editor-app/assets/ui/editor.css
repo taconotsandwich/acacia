@@ -44,9 +44,9 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .asset-row { display: flex; flex-direction: row; height: 24px; padding: 3px 8px; }
 .asset-row:hover { background-color: #181818; }
 .asset-row:selected { background-color: #2b2b2b; }
-.asset-name { flex-grow: 1; }
-.asset-kind { width: 100px; color: #9a9a9a; }
-.asset-state { width: 70px; color: #9a9a9a; }
+.asset-name { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+.asset-kind { width: 100px; flex-shrink: 0; color: #9a9a9a; overflow: hidden; white-space: nowrap; }
+.asset-state { width: 70px; flex-shrink: 0; color: #9a9a9a; overflow: hidden; white-space: nowrap; }
 
 .inspector-heading, .inspector-target, .inspector-field, .inspector-section, .field-channels, .field-array-actions { display: flex; flex-direction: row; }
 .inspector-heading { height: 24px; background-color: #111111; }

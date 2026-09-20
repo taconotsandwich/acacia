@@ -51,7 +51,7 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
 source_key = "project://assets/ui/editor.css"
-content_sha256 = "fd555602f28484cb7c40b34ff0c31038107e0717bc8648e780f623de31f8856e"
+content_sha256 = "a369945074a85e7c3404f10cd865f1e0da03ced97f49efe1da279780d101aa65"
 
 [records.action.settings]
 
@@ -75,7 +75,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
 type_name = "acacia.uicore.cascadingstylesheets"
-object_sha256 = "fd555602f28484cb7c40b34ff0c31038107e0717bc8648e780f623de31f8856e"
+object_sha256 = "a369945074a85e7c3404f10cd865f1e0da03ced97f49efe1da279780d101aa65"
 
 [[records]]
 
