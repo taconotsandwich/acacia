@@ -1,6 +1,7 @@
 [project]
 name = "acacia-editor"
 version = "0.1.0"
+kind = "tool"
 
 [engine]
 version = "0.1.0"

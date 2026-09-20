@@ -5,7 +5,7 @@ use std::{
     process::Command,
 };
 
-use acacia_project::manifest::BuildHostKind;
+use acacia_project::manifest::{BuildHostKind, ProjectKind};
 use camino::{Utf8Path, Utf8PathBuf};
 use cargo_metadata::{Metadata, PackageId, Resolve};
 
@@ -72,7 +72,12 @@ pub(super) fn validate_generated_host_graph(
     package_id(&metadata, host_manifest_path, "acacia-runtime-host")?;
     let mut graph = release_graph_from_cargo_tree(ctx, host_manifest_path, ctx.rust_target())?;
     graph.resolved_packages = resolved_packages(&metadata)?;
-    validate_release_graph(&graph, ctx.target, ctx.host_kind())?;
+    validate_release_graph(
+        &graph,
+        ctx.target,
+        ctx.host_kind(),
+        ctx.manifest.project.kind,
+    )?;
     Ok(())
 }
 
@@ -263,7 +268,19 @@ fn validate_release_graph(
     graph: &ReleaseGraph,
     target: TargetPlatform,
     host_kind: BuildHostKind,
+    project_kind: ProjectKind,
 ) -> Result<(), CliError> {
+    if project_kind == ProjectKind::Tool
+        && (host_kind.is_no_std()
+            || !matches!(
+                target,
+                TargetPlatform::MacOS | TargetPlatform::Linux | TargetPlatform::Windows
+            ))
+    {
+        return Err(CliError::Other(
+            "tool projects require a desktop std host".to_owned(),
+        ));
+    }
     if host_kind.is_no_std() {
         validate_no_std_graph(graph, target)?;
     }
@@ -277,6 +294,9 @@ fn validate_release_graph(
             .is_some_and(|features| features.contains("dotnet"));
 
     for (package_name, features) in &graph.packages {
+        if project_kind == ProjectKind::Tool {
+            continue;
+        }
         if let Some(reason) = forbidden_release_package(package_name) {
             return release_graph_error(&format!("{reason} package '{package_name}'"));
         }

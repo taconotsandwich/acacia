@@ -190,6 +190,18 @@ pub struct ProjectSection {
 
     #[serde(default = "default_version")]
     pub version: String,
+
+    /// Runtime projects exclude authoring dependencies; tools explicitly host them.
+    #[serde(default)]
+    pub kind: ProjectKind,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ProjectKind {
+    #[default]
+    Runtime,
+    Tool,
 }
 
 impl Default for ProjectSection {
@@ -197,6 +209,7 @@ impl Default for ProjectSection {
         Self {
             name: default_project_name(),
             version: default_version(),
+            kind: ProjectKind::Runtime,
         }
     }
 }
