@@ -71,7 +71,7 @@ pub fn publish(
                     .presentation
                     .asset_structure
                     .collapsed
-                    .contains(&row.id),
+                    .contains(&row_key(index, &row.id)),
             );
         }
         let key = (!panel.selected_id.is_empty()).then(|| commands.text_key(&panel.selected_id));
@@ -103,9 +103,6 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
                 return None;
             };
             let id = event.item_text_key()?.to_owned();
-            if id.starts_with("unidentified:") {
-                return Some(Ok(()));
-            }
             session.with_session(move |session| {
                 let collapsed = &mut session.presentation_mut().asset_structure.collapsed;
                 if expanded.get() {

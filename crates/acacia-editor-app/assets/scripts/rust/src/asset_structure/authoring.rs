@@ -78,6 +78,12 @@ impl Authoring {
         if id == "structure-rename-input" {
             let snapshot = session.read().snapshot;
             let rename = RenameSession::ui_element(&snapshot, &snapshot.selected_asset_id).cloned();
+            if rename
+                .as_ref()
+                .is_some_and(|rename| event.item_text_key() != Some(rename.target.as_str()))
+            {
+                return Some(Ok(()));
+            }
             match event.kind() {
                 UiActionKind::TextChanged => {
                     let rename = rename?;
@@ -175,6 +181,7 @@ impl Authoring {
             target.project == snapshot.project_path
                 && target.asset == panel.asset_id
                 && panel.authorable
+                && !snapshot.play_session_state.is_active()
         });
         presentation::flag(commands, document, "structure-can-insert", valid);
         presentation::flag(

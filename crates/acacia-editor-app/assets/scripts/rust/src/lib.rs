@@ -28,6 +28,7 @@ mod presentation;
 pub mod profiler;
 mod projects;
 pub mod surfaces;
+mod tree_drag;
 mod viewport;
 pub mod workflow;
 
@@ -71,6 +72,7 @@ pub struct EditorShell {
     viewport: viewport::Viewport,
     asset_preview: asset_preview::AssetPreview,
     structure_authoring: asset_structure::authoring::Authoring,
+    tree_drag: tree_drag::TreeDrag,
 }
 
 impl Update for EditorShell {
@@ -156,6 +158,14 @@ impl Update for EditorShell {
         changed |= cx
             .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.asset_preview.observe(&snapshot, &self.elements));
+        if let (Some(snapshot), Some(frames)) = (
+            cx.resource::<UiPresentationSnapshot>(),
+            cx.resource::<WindowInputFrames>(),
+        ) {
+            changed |= self
+                .tree_drag
+                .observe(&snapshot, &frames, &self.elements, &session);
+        }
         let incoming = if dock_bounds.is_some_and(|(window, _)| window == 0) {
             cx.resource_mut::<EditorPlatform>()
                 .map(|mut platform| std::mem::take(&mut platform.notifications))
@@ -252,6 +262,7 @@ impl Update for EditorShell {
             if let Some(result) = self.modal_event(event, cx, &session, metrics) {
                 self.viewport.release(&session);
                 self.asset_preview.cancel();
+                self.tree_drag.cancel(&session);
                 self.error = result.err().unwrap_or_default();
                 changed = true;
                 continue;
@@ -341,6 +352,17 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
+            if let Some(result) = cx
+                .resource::<UiPresentationSnapshot>()
+                .and_then(|snapshot| {
+                    self.tree_drag
+                        .handle(event, &snapshot, &self.elements, &session)
+                })
+            {
+                self.error = result.err().unwrap_or_default();
+                changed = true;
+                continue;
+            }
             if let Some(result) = browser::handle(event, &session)
                 .or_else(|| asset_structure::handle(event, &session))
                 .or_else(|| self.asset_preview.handle(event, &session))
@@ -370,6 +392,7 @@ impl Update for EditorShell {
         if modal_open {
             self.viewport.release(&session);
             self.asset_preview.cancel();
+            changed |= self.tree_drag.cancel(&session);
         } else if let (Some(frames), Some(snapshot)) = (
             cx.resource::<WindowInputFrames>(),
             cx.resource::<UiPresentationSnapshot>(),
@@ -485,6 +508,8 @@ impl Update for EditorShell {
             &snapshot.snapshot,
             &self.elements,
         );
+        self.tree_drag
+            .publish(&mut commands, document, &self.elements);
         self.asset_preview
             .publish(&mut commands, document, &snapshot.snapshot, &self.elements);
         self.inspector.publish(
@@ -530,6 +555,7 @@ impl Update for EditorShell {
 impl acacia_script_rs::OnDisable for EditorShell {
     fn on_disable(&mut self, cx: &mut ScriptCtx) {
         if let Some(session) = cx.resource::<SessionHandle>() {
+            self.tree_drag.cancel(&session);
             self.viewport.release(&session);
         }
     }

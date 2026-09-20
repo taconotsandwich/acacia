@@ -598,3 +598,6 @@ mod ui_documents;
 
 #[path = "editor/structure_editing.rs"]
 mod structure_editing;
+
+#[path = "editor/tree_drag.rs"]
+mod tree_drag;

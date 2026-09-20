@@ -52,6 +52,7 @@ impl Elements {
             "asset-structure",
             "structure-menu",
             "structure-add-menu",
+            "tree-drop",
             "asset-preview-input",
             "asset-preview-surface",
             "asset-preview-overlay",
