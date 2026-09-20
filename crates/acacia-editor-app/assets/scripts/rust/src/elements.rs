@@ -5,7 +5,7 @@ use acacia_ui_api::{UiCommandId, UiCommandResultValueData, UiDocumentInstanceId,
 
 #[derive(Clone, Default)]
 pub struct Elements {
-    document: Option<UiDocumentInstanceId>,
+    document: Option<(UiDocumentInstanceId, u32)>,
     pending: Vec<(&'static str, UiCommandId)>,
     resolved: BTreeMap<&'static str, UiElementId>,
 }
@@ -30,12 +30,20 @@ impl Elements {
         found
     }
 
-    pub fn mount(&mut self, document: UiDocumentInstanceId, commands: &mut UiPresentationCommands) {
-        if self.document == Some(document) {
+    pub fn mount(
+        &mut self,
+        document: UiDocumentInstanceId,
+        generation: u32,
+        commands: &mut UiPresentationCommands,
+    ) {
+        if self.document == Some((document, generation)) {
             return;
         }
-        self.document = Some(document);
+        self.document = Some((document, generation));
         self.pending.clear();
+        for element in self.resolved.values() {
+            commands.release_access(*element);
+        }
         self.resolved.clear();
         for name in [
             "hierarchy",

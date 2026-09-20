@@ -20,6 +20,8 @@ pub struct UiDocumentSnapshot {
     pub canvas: Entity,
     /// Identity of the mounted instance.
     pub document_instance: UiDocumentInstanceId,
+    /// Mount generation; changes when a reload invalidates element handles.
+    pub generation: u32,
     /// Element holding keyboard focus, when one does.
     pub focused: UiOptionElementId,
     /// One record per declared element, in declaration order.

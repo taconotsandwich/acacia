@@ -48,6 +48,7 @@ pub(super) fn project(
             UiDocumentSnapshot {
                 canvas,
                 document_instance: state.document_instance(),
+                generation: state.generation(),
                 focused: state
                     .focused_node
                     .map_or_else(UiOptionElementId::none, |node| {

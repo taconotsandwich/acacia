@@ -18,7 +18,7 @@ pub mod workflow;
 ))]
 #[derive(Default, Clone)]
 pub struct EditorShell {
-    document: Option<UiDocumentInstanceId>,
+    document: Option<(UiDocumentInstanceId, u32)>,
     version: u64,
     last_action: u64,
     error: String,
@@ -107,14 +107,16 @@ impl Update for EditorShell {
                     .documents()
                     .iter()
                     .find(|document| document.canvas == canvas)
-                    .map(|document| document.document_instance)
+                    .map(|document| (document.document_instance, document.generation))
             });
-        let Some(document) = document else { return };
+        let Some((document, generation)) = document else {
+            return;
+        };
         let workflow = cx
             .resource::<EditorWorkflow>()
             .map(|workflow| workflow.clone())
             .unwrap_or_default();
-        if self.document == Some(document)
+        if self.document == Some((document, generation))
             && self.version == session.version()
             && !changed
             && found.is_empty()
@@ -126,14 +128,14 @@ impl Update for EditorShell {
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
             return;
         };
-        self.elements.mount(document, &mut commands);
+        self.elements.mount(document, generation, &mut commands);
         for element in found {
             commands.declare_access(element);
         }
         presentation::publish(&mut commands, document, &snapshot.snapshot, &self.error);
         presentation::publish_workflow(&mut commands, document, &workflow);
         self.workflow = workflow;
-        self.document = Some(document);
+        self.document = Some((document, generation));
         self.version = snapshot.version;
     }
 }
