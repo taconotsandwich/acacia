@@ -3,9 +3,9 @@ use acacia_editor::session::EditorJobId;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::{SessionHandle, SESSION_THREAD_CLOSED};
 use acacia_ui::script::{arena_slice, arena_str, UiActionEvent, UiPresentationCommands};
+use acacia_ui::script::{UiCollectionRow, UiCollectionRows};
 use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiValueData};
 
-use crate::collections::{Collections, Row};
 use crate::elements::Elements;
 use crate::presentation::{flag, text};
 
@@ -139,7 +139,7 @@ impl Activity {
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
-        collections: &mut Collections,
+        collections: &mut UiCollectionRows,
         elements: &Elements,
     ) {
         let panel = &snapshot.log_panel;
@@ -161,7 +161,7 @@ impl Activity {
                 .rows
                 .iter()
                 .map(|row| {
-                    Row::new(row.index.to_string())
+                    UiCollectionRow::new(row.index.to_string())
                         .text("level", &row.level)
                         .text("summary", &row.summary)
                         .text("source", &row.source)
@@ -226,7 +226,7 @@ impl Activity {
             tasks
                 .into_iter()
                 .map(|row| {
-                    Row::new(row.id.to_string())
+                    UiCollectionRow::new(row.id.to_string())
                         .text("label", row.label)
                         .text("class", row.status)
                         .number(
@@ -250,7 +250,7 @@ impl Activity {
                 .into_iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    Row::new(index.to_string())
+                    UiCollectionRow::new(index.to_string())
                         .text("scope", row.section)
                         .text("label", row.label)
                         .text("value", row.value)

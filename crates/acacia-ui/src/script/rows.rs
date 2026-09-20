@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_ui::script::UiPresentationCommands;
+use super::UiPresentationCommands;
 use acacia_ui_api::{
     UiCollectionFieldId, UiCollectionFieldValue, UiCollectionId, UiDocumentInstanceId,
     UiOptionCollectionKey, UiValue,
@@ -14,13 +14,13 @@ enum Value {
 }
 
 #[derive(Clone, PartialEq)]
-pub struct Row {
+pub struct UiCollectionRow {
     key: String,
     parent: Option<String>,
     fields: Vec<(&'static str, Value)>,
 }
 
-impl Row {
+impl UiCollectionRow {
     pub fn new(key: impl Into<String>) -> Self {
         Self {
             key: key.into(),
@@ -51,9 +51,9 @@ impl Row {
 }
 
 #[derive(Clone, Default)]
-pub struct Collections(BTreeMap<&'static str, Vec<Row>>);
+pub struct UiCollectionRows(BTreeMap<&'static str, Vec<UiCollectionRow>>);
 
-impl Collections {
+impl UiCollectionRows {
     pub fn clear(&mut self) {
         self.0.clear();
     }
@@ -63,7 +63,7 @@ impl Collections {
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         name: &'static str,
-        rows: Vec<Row>,
+        rows: Vec<UiCollectionRow>,
     ) -> bool {
         if self.0.get(name) == Some(&rows) {
             return false;

@@ -1,3 +1,4 @@
+use acacia_ui::script::{UiCollectionRow, UiCollectionRows};
 use std::collections::HashSet;
 
 use acacia_editor::{
@@ -11,7 +12,6 @@ use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId};
 
 use crate::{
     actions,
-    collections::{Collections, Row},
     presentation::{flag, text},
 };
 
@@ -98,7 +98,7 @@ pub(super) fn publish(
     commands: &mut UiPresentationCommands,
     document: UiDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
-    collections: &mut Collections,
+    collections: &mut UiCollectionRows,
 ) {
     flag(commands, document, "picker-open", picker.is_some());
     let Some(picker) = picker else { return };
@@ -116,7 +116,7 @@ pub(super) fn publish(
         .options(snapshot)
         .into_iter()
         .map(|option| {
-            Row::new(format!("{}\n{}", option.kind, option.value))
+            UiCollectionRow::new(format!("{}\n{}", option.kind, option.value))
                 .text("name", option.label)
                 .text("kind", option.kind)
         })

@@ -1,3 +1,4 @@
+use acacia_ui::script::{UiCollectionRow, UiCollectionRows};
 use std::{collections::BTreeMap, sync::Arc};
 
 use acacia_core::Resource;
@@ -13,7 +14,6 @@ use acacia_ui_api::{
 
 use crate::{
     collection_elements::CollectionElements,
-    collections::{Collections, Row},
     elements::Elements,
     platform::{EditorPlatform, PlatformRequest},
     presentation::{flag, text},
@@ -96,7 +96,7 @@ impl Profiler {
         data: &EditorProfiler,
         view: &acacia_editor::presentation::ProfilerView,
         elements: &Elements,
-        collections: &mut Collections,
+        collections: &mut UiCollectionRows,
     ) {
         if self.document != Some((document, generation)) {
             self.items.clear(commands);
@@ -128,7 +128,7 @@ impl Profiler {
                 .map(|bar| {
                     let key = bar.frame.to_string();
                     geometry.insert(format!("frame:{key}"), ("height", 50.0 * bar.height_frac));
-                    Row::new(key).text(
+                    UiCollectionRow::new(key).text(
                         "class",
                         if bar.selected {
                             "selected"
@@ -162,7 +162,7 @@ impl Profiler {
             phases
                 .into_iter()
                 .map(|row| {
-                    Row::new(&row.name)
+                    UiCollectionRow::new(&row.name)
                         .text("name", row.name)
                         .text("duration", row.ms_text)
                         .number("progress", f64::from(row.frac))
@@ -178,7 +178,7 @@ impl Profiler {
                 .into_iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    Row::new(index.to_string())
+                    UiCollectionRow::new(index.to_string())
                         .text("name", row.name)
                         .text("scope", row.phase)
                         .text("duration", row.ms_text)
@@ -202,7 +202,7 @@ impl Profiler {
                             4.0 + row.depth.max(0) as f32 * acacia_editor_theme::INDENT_STEP,
                         ),
                     );
-                    Row::new(index.to_string())
+                    UiCollectionRow::new(index.to_string())
                         .text("name", &row.name)
                         .text("duration", &row.ms_text)
                 })
@@ -230,7 +230,7 @@ impl Profiler {
             gpu.into_iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    Row::new(index.to_string())
+                    UiCollectionRow::new(index.to_string())
                         .text("name", row.name)
                         .text("duration", row.ms_text)
                 })

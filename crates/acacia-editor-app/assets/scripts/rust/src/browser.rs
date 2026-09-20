@@ -1,3 +1,4 @@
+use acacia_ui::script::{UiCollectionRow, UiCollectionRows};
 use std::collections::HashSet;
 
 use acacia_editor::{
@@ -9,18 +10,14 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{arena_slice, arena_str, UiActionEvent, UiPresentationCommands};
 use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiValueData};
 
-use crate::{
-    collections::{Collections, Row},
-    elements::Elements,
-    presentation,
-};
+use crate::{elements::Elements, presentation};
 
 pub fn publish(
     commands: &mut UiPresentationCommands,
     document: UiDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
     elements: &Elements,
-    collections: &mut Collections,
+    collections: &mut UiCollectionRows,
 ) {
     let hierarchy = &snapshot.presentation.hierarchy;
     let nodes = hierarchy::flatten_hierarchy(
@@ -43,7 +40,7 @@ pub fn publish(
             } else {
                 None
             };
-            Row::new(&row.id)
+            UiCollectionRow::new(&row.id)
                 .parent(parent)
                 .text("name", &row.name)
                 .text("icon", &row.icon_token)
@@ -92,7 +89,7 @@ pub fn publish(
     let rows = folders
         .iter()
         .map(|folder| {
-            Row::new(&folder.path)
+            UiCollectionRow::new(&folder.path)
                 .parent(
                     (!folder.path.is_empty())
                         .then(|| asset_tree::asset_parent_folder(&folder.path)),
@@ -126,7 +123,7 @@ pub fn publish(
     let rows = assets
         .into_iter()
         .map(|asset| {
-            Row::new(&asset.id)
+            UiCollectionRow::new(&asset.id)
                 .text("name", &asset.name)
                 .text("kind", &asset.kind)
                 .text("path", &asset.path)

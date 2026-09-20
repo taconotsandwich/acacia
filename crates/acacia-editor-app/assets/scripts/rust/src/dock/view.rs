@@ -1,3 +1,4 @@
+use acacia_ui::script::{UiCollectionRow, UiCollectionRows};
 use std::collections::BTreeMap;
 
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
@@ -8,10 +9,7 @@ use acacia_ui_api::{
 use acacia_ui_controls::pointer::{Effect, Event, PointerGesture, Policy};
 
 use super::{DockAction, DockFrame, DockRequest, EditorDock};
-use crate::{
-    collections::{Collections, Row},
-    elements::Elements,
-};
+use crate::elements::Elements;
 
 #[derive(Clone, Default)]
 pub struct DockView {
@@ -155,7 +153,7 @@ impl DockView {
         generation: u32,
         frame: &DockFrame,
         elements: &Elements,
-        collections: &mut Collections,
+        collections: &mut UiCollectionRows,
     ) {
         let remounted = self.document != Some((document, generation));
         if remounted {
@@ -176,7 +174,7 @@ impl DockView {
                 .min((leaf.w / leaf.tabs.len().max(1) as f32).max(56.0));
             for (index, tab) in leaf.tabs.iter().enumerate() {
                 tabs.push(
-                    Row::new(&tab.panel_id)
+                    UiCollectionRow::new(&tab.panel_id)
                         .text(
                             "title",
                             if width < 88.0 {
@@ -222,7 +220,7 @@ impl DockView {
                         splitter.rect.h,
                     ],
                 );
-                Row::new(index.to_string()).text(
+                UiCollectionRow::new(index.to_string()).text(
                     "class",
                     if splitter.vertical {
                         "vertical"

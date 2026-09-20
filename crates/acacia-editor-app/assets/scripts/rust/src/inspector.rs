@@ -8,13 +8,13 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui::script::{UiCollectionRow, UiCollectionRows};
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiValueData,
 };
 
 use crate::{
     actions,
-    collections::{Collections, Row},
     presentation::{flag, text},
 };
 use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
@@ -85,7 +85,7 @@ impl Inspector {
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
-        collections: &mut Collections,
+        collections: &mut UiCollectionRows,
         elements: &crate::elements::Elements,
     ) {
         let structure = AssetStructurePanel::from_snapshot(snapshot);
@@ -374,7 +374,7 @@ fn commit(session: &SessionHandle, draft: Draft) -> Result<(), String> {
         .unwrap_or_else(|| Err("Editor session has stopped.".to_owned()))
 }
 
-fn field_row(row: &InspectorRow) -> Row {
+fn field_row(row: &InspectorRow) -> UiCollectionRow {
     let kind = row.editor_kind.as_str();
     let channels = match kind {
         "vec2" => 2,
@@ -386,7 +386,7 @@ fn field_row(row: &InspectorRow) -> Row {
     let array = kind == "array-header";
     let toggle = matches!(kind, "bool" | "toggle");
     let picker = matches!(kind, "enum" | "asset" | "node" | "flags");
-    Row::new(&row.stamp)
+    UiCollectionRow::new(&row.stamp)
         .text("name", &row.name)
         .text("value", &row.value)
         .text(

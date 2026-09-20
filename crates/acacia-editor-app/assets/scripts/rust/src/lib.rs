@@ -12,7 +12,6 @@ mod actions;
 mod activity;
 mod browser;
 mod collection_elements;
-mod collections;
 pub mod dock;
 mod elements;
 mod inspector;
@@ -41,7 +40,7 @@ pub struct EditorShell {
     error: String,
     elements: elements::Elements,
     workflow: EditorWorkflow,
-    collections: collections::Collections,
+    collections: acacia_ui::script::UiCollectionRows,
     inspector: inspector::Inspector,
     dock: dock::view::DockView,
     activity: activity::Activity,
