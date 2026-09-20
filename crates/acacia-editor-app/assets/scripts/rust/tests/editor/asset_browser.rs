@@ -36,6 +36,19 @@ fn click_item(app: &mut App, entity: acacia_core::Entity, key: &str) {
 #[test]
 fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        assert!(
+            acacia_ui::presentation_tree_expanded(
+                document,
+                document.element_handle("folders").unwrap(),
+                &acacia_ui::UiSelectionKey::Text(String::new()),
+            )
+            .unwrap(),
+            "the folder tree must expose its children on first mount"
+        );
+    }
     let snapshot = thread.handle().read().snapshot;
     let asset = snapshot
         .assets
@@ -59,7 +72,21 @@ fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
         let field = document.element_handle("asset-filter").unwrap();
         acacia_ui::UiActionSource::new(document, document.resolve(field).unwrap())
     };
-    type_field(&mut app, entity, &input, "no-matching-asset");
+    let point = menus::point(&app, entity, "asset-filter", None);
+    click_at(&mut app, point);
+    app.world
+        .resource_mut::<acacia_window::WindowInputFrames>()
+        .ingest(&acacia_window::WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
+                "no-matching-asset".into(),
+            )),
+        });
+    app.update();
+    app.world
+        .resource_mut::<acacia_window::WindowInputFrames>()
+        .begin_frame();
+    settle(&mut app);
     assert_eq!(thread.handle().read().snapshot.selected_asset_id, asset.id);
     {
         let store = app.world.resource::<UiDocumentStore>();
@@ -97,6 +124,11 @@ fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
         thread.handle().read().snapshot.selected_asset_id
     );
     let slider = rect(&app, entity, "asset-zoom", None);
+    let panel = rect(&app, entity, "assets-panel", None);
+    assert!(
+        slider.y + slider.height.get() <= panel.y + panel.height.get() + 1.0,
+        "the asset footer must remain inside its dock panel: {slider:?}, {panel:?}"
+    );
     let y = slider.y + slider.height.get() / 2.0;
     pointer_frame(&mut app, [slider.x + 10.0, y], true);
     pointer_frame(&mut app, [slider.x - 10.0, y], true);
@@ -133,5 +165,57 @@ fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
     settle(&mut app);
     assert_eq!(rect(&app, entity, "folders", None).width.get(), 120.0);
     app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn thumbnail_targets_follow_filtering_panel_visibility_and_document_reload() {
+    use acacia_editor_ui::thumbnails::EditorThumbnails;
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    let selected = thread.handle().read().snapshot.selected_asset_id.clone();
+    let first = app
+        .world
+        .resource::<EditorThumbnails>()
+        .targets
+        .iter()
+        .find(|target| target.asset == selected)
+        .unwrap()
+        .clone();
+    thread
+        .handle()
+        .with_session(|session| {
+            session.presentation_mut().assets.filter = "no-matching-asset".into();
+        })
+        .unwrap();
+    settle(&mut app);
+    assert!(app.world.resource::<EditorThumbnails>().targets.is_empty());
+    thread
+        .handle()
+        .with_session(|session| session.presentation_mut().assets.filter.clear())
+        .unwrap();
+    settle(&mut app);
+    settle(&mut app);
+    assert!(!app.world.resource::<EditorThumbnails>().targets.is_empty());
+    asset_preview::show(&mut app, "assets", "log");
+    assert!(app.world.resource::<EditorThumbnails>().targets.is_empty());
+    asset_preview::show(&mut app, "log", "assets");
+    let handle = app
+        .world
+        .get_component::<UICanvas>(entity)
+        .unwrap()
+        .document
+        .clone();
+    assert!(handle.reload_with(load_document(include_str!("../../../../ui/editor.html"))));
+    app.world
+        .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
+    settle(&mut app);
+    settle(&mut app);
+    {
+        let targets = &app.world.resource::<EditorThumbnails>().targets;
+        assert!(targets.iter().any(|target| target.asset == selected));
+        assert!(targets.iter().all(|target| target.image != first.image));
+    }
+    app.shutdown().unwrap();
+    assert!(app.world.resource::<EditorThumbnails>().targets.is_empty());
     thread.stop().unwrap();
 }

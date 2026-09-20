@@ -45,13 +45,16 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .asset-browser { flex-grow: 1; min-height: 0; }
 #folders { min-width: 120px; max-width: 400px; }
 .folder-count { color: #9a9a9a; padding-right: 8px; }
-#asset-content { display: flex; flex-direction: column; min-width: 0; }
+#asset-content { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 #asset-scroll { flex-grow: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 #assets { display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
 .asset-entry { display: flex; flex-direction: column; align-items: center; width: 88px; height: 90px; flex-shrink: 0; padding: 6px; gap: 4px; border-width: 1px; border-color: transparent; border-radius: 3px; pointer-events: box-only; }
 .asset-entry.selected { background-color: #2b2b2b; border-color: #eeeeee; }
 .asset-entry .asset-name { width: 100%; height: 18px; flex-grow: 0; text-align: center; }
-.asset-thumbnail { display: flex; align-items: center; justify-content: center; width: 100%; height: 56px; flex-shrink: 0; }
+.asset-thumbnail { display: flex; position: relative; align-items: center; justify-content: center; width: 100%; height: 56px; flex-shrink: 0; }
+.asset-thumbnail-image { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; visibility: hidden; }
+.asset-thumbnail.has-thumbnail .asset-thumbnail-image { visibility: visible; }
+.asset-thumbnail.has-thumbnail .asset-icon { visibility: hidden; }
 .asset-icon { width: 40px; height: 40px; background-size: contain; background-repeat: no-repeat; background-position: center; opacity: 0.7; }
 .asset-list { flex-direction: column; flex-wrap: nowrap; }
 .asset-list .asset-entry { flex-direction: row; width: 100%; height: 20px; padding: 0 8px; gap: 6px; border-radius: 0; }
@@ -181,16 +184,16 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .project-templates { flex-wrap: wrap; }
 .project-template.selected { background-color: #2b2b2b; border-width: 1px; border-color: #eeeeee; }
 
-.asset-icon.folder { background-image: url(icons/folder.png); }
-.asset-icon.circle-stack { background-image: url(icons/circle-stack.png); }
-.asset-icon.photo { background-image: url(icons/photo.png); }
-.asset-icon.cube { background-image: url(icons/cube.png); }
-.asset-icon.musical-note { background-image: url(icons/musical-note.png); }
-.asset-icon.film { background-image: url(icons/film.png); }
-.asset-icon.video-camera { background-image: url(icons/video-camera.png); }
-.asset-icon.swatch { background-image: url(icons/swatch.png); }
-.asset-icon.globe-alt { background-image: url(icons/globe-alt.png); }
-.asset-icon.document-text { background-image: url(icons/document-text.png); }
-.asset-icon.map { background-image: url(icons/map.png); }
-.asset-icon.rectangle-group { background-image: url(icons/rectangle-group.png); }
-.asset-icon.document { background-image: url(icons/document.png); }
+.asset-icon.folder { background-image: url(project://assets/ui/icons/folder.png); }
+.asset-icon.circle-stack { background-image: url(project://assets/ui/icons/circle-stack.png); }
+.asset-icon.photo { background-image: url(project://assets/ui/icons/photo.png); }
+.asset-icon.cube { background-image: url(project://assets/ui/icons/cube.png); }
+.asset-icon.musical-note { background-image: url(project://assets/ui/icons/musical-note.png); }
+.asset-icon.film { background-image: url(project://assets/ui/icons/film.png); }
+.asset-icon.video-camera { background-image: url(project://assets/ui/icons/video-camera.png); }
+.asset-icon.swatch { background-image: url(project://assets/ui/icons/swatch.png); }
+.asset-icon.globe-alt { background-image: url(project://assets/ui/icons/globe-alt.png); }
+.asset-icon.document-text { background-image: url(project://assets/ui/icons/document-text.png); }
+.asset-icon.map { background-image: url(project://assets/ui/icons/map.png); }
+.asset-icon.rectangle-group { background-image: url(project://assets/ui/icons/rectangle-group.png); }
+.asset-icon.document { background-image: url(project://assets/ui/icons/document.png); }

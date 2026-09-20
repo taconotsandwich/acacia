@@ -7,6 +7,7 @@ use acacia_runtime::application::{ApplicationPlugin, APPLICATION_PLUGINS};
 use acacia_runtime::{AppBootInfo, NativeScriptHost};
 
 mod arguments;
+mod asset_images;
 mod chrome;
 mod control;
 mod native_dialogs;
@@ -67,11 +68,14 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     app.add_resource(acacia_editor_ui::authoring::EditorAuthoring::default());
     NativeScriptHost::expose_resource::<acacia_editor_ui::authoring::EditorAuthoring>(app)?;
     app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
+    app.add_resource(acacia_editor_ui::thumbnails::EditorThumbnails::default());
     app.add_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
     app.add_resource(acacia_editor_ui::profiler::EditorProfiler::default());
     native_windows::install(app);
     native_dialogs::install(app);
     surfaces::install(app);
+    asset_images::install(app);
+    NativeScriptHost::expose_resource::<acacia_editor_ui::thumbnails::EditorThumbnails>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::dock::EditorDock>(app)?;
     NativeScriptHost::expose_resource::<SessionHandle>(app)?;
     NativeScriptHost::expose_resource::<acacia_window::WindowMenus>(app)?;

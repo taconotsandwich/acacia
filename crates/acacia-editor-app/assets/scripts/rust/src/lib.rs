@@ -7,6 +7,7 @@ use dock::EditorDock;
 use platform::EditorPlatform;
 use profiler::EditorProfiler;
 use surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
+use thumbnails::EditorThumbnails;
 use workflow::EditorWorkflow;
 
 mod actions;
@@ -32,6 +33,7 @@ mod projects;
 mod rename;
 mod shell_commands;
 pub mod surfaces;
+pub mod thumbnails;
 mod tree_drag;
 mod viewport;
 pub mod workflow;
@@ -51,6 +53,7 @@ pub mod workflow;
         EditorWorkflow,
         EditorDock,
         EditorPlatform,
+        EditorThumbnails,
         WindowMenus
     ),
     event_read(UiActionEvent)
@@ -159,6 +162,21 @@ impl Update for EditorShell {
         if let Some(mut surfaces) = cx.resource_mut::<EditorSurfaces>() {
             surfaces.targets.retain(|target| target.canvas != canvas);
             surfaces.targets.extend(targets);
+        }
+        let targets = cx
+            .resource::<UiPresentationSnapshot>()
+            .map(|snapshot| {
+                self.assets.thumbnails(
+                    canvas,
+                    &snapshot,
+                    &self.elements,
+                    &session.read().snapshot.project_path,
+                )
+            })
+            .unwrap_or_default();
+        if let Some(mut thumbnails) = cx.resource_mut::<thumbnails::EditorThumbnails>() {
+            thumbnails.targets.retain(|target| target.canvas != canvas);
+            thumbnails.targets.extend(targets);
         }
         let mut changed = cx
             .resource::<UiPresentationSnapshot>()
@@ -597,6 +615,13 @@ impl Update for EditorShell {
 
 impl acacia_script_rs::OnDisable for EditorShell {
     fn on_disable(&mut self, cx: &mut ScriptCtx) {
+        let canvas = cx.entity();
+        if let Some(mut thumbnails) = cx.resource_mut::<EditorThumbnails>() {
+            thumbnails.targets.retain(|target| target.canvas != canvas);
+        }
+        if let Some(mut surfaces) = cx.resource_mut::<EditorSurfaces>() {
+            surfaces.targets.retain(|target| target.canvas != canvas);
+        }
         if let Some(session) = cx.resource::<SessionHandle>() {
             self.tree_drag.cancel(&session);
             self.viewport.release(&session);

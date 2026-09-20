@@ -59,6 +59,7 @@ mod package_recovery;
 mod publication;
 mod services;
 mod slow_command;
+mod thumbnails;
 
 /// The handle's whole reason to exist: it can be moved to, and shared with,
 /// other threads while mutations remain serialized on the session thread.

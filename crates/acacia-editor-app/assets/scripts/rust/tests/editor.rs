@@ -119,6 +119,9 @@ fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Enti
     app.add_resource(ui_dock);
     NativeScriptHost::expose_resource::<acacia_editor_ui::dock::EditorDock>(&mut app).unwrap();
     app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
+    app.add_resource(acacia_editor_ui::thumbnails::EditorThumbnails::default());
+    NativeScriptHost::expose_resource::<acacia_editor_ui::thumbnails::EditorThumbnails>(&mut app)
+        .unwrap();
     app.add_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
     app.add_resource(acacia_editor_ui::platform::EditorPlatform::default());
     app.add_resource(acacia_editor_ui::profiler::EditorProfiler::default());

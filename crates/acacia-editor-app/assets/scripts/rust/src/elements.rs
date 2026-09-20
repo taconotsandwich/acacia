@@ -50,6 +50,7 @@ impl Elements {
             "folders",
             "assets",
             "asset-split",
+            "asset-scroll",
             "asset-structure",
             "structure-menu",
             "structure-add-menu",

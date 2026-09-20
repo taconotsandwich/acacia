@@ -15,6 +15,7 @@ use crate::{collection_elements::CollectionElements, elements::Elements, present
 pub struct AssetBrowser {
     document: Option<(UiDocumentInstanceId, u32)>,
     items: CollectionElements,
+    folder_tree: Option<UiElementId>,
     width: f32,
     folder_width: f32,
 }
@@ -24,6 +25,7 @@ impl Default for AssetBrowser {
         Self {
             document: None,
             items: CollectionElements::default(),
+            folder_tree: None,
             width: 0.0,
             folder_width: 150.0,
         }
@@ -31,6 +33,46 @@ impl Default for AssetBrowser {
 }
 
 impl AssetBrowser {
+    pub fn thumbnails(
+        &self,
+        canvas: acacia_core::Entity,
+        snapshot: &UiPresentationSnapshot,
+        elements: &Elements,
+        project: &str,
+    ) -> Vec<crate::thumbnails::ThumbnailTarget> {
+        let Some(view) = elements
+            .get("asset-scroll")
+            .and_then(|id| snapshot.element(id))
+        else {
+            return Vec::new();
+        };
+        let Some(clip) = view.rect.get().filter(|_| view.visible.get()) else {
+            return Vec::new();
+        };
+        self.items
+            .iter()
+            .filter_map(|(slot, image)| {
+                let asset = slot.strip_prefix("image:asset:")?;
+                let container = self.items.get(&format!("preview:asset:{asset}"))?;
+                let record = snapshot.element(container)?;
+                let rect = record.rect.get().filter(|_| record.visible.get())?;
+                (rect.width.get() > 0.0
+                    && rect.height.get() > 0.0
+                    && rect.x < clip.x + clip.width.get()
+                    && rect.x + rect.width.get() > clip.x
+                    && rect.y < clip.y + clip.height.get()
+                    && rect.y + rect.height.get() > clip.y)
+                    .then(|| crate::thumbnails::ThumbnailTarget {
+                        canvas,
+                        image,
+                        container,
+                        project: project.into(),
+                        asset: asset.into(),
+                    })
+            })
+            .collect()
+    }
+
     pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
         self.items.poll(snapshot)
     }
@@ -181,11 +223,12 @@ impl AssetBrowser {
                 .collect(),
         );
         if let Some(tree) = elements.get("folders") {
-            if changed {
-                for folder in &folders {
+            if changed || self.folder_tree != Some(tree) {
+                for folder in folders.iter().filter(|folder| folder.has_children) {
                     let key = commands.text_key(&folder.path);
                     commands.try_set_tree_expanded(tree, key, true);
                 }
+                self.folder_tree = Some(tree);
             }
             let key = commands.text_key(&snapshot.asset_browser_folder);
             commands.set_selected_key(tree, Some(key));
@@ -230,7 +273,11 @@ impl AssetBrowser {
         if let Some(content) = elements.get("assets") {
             commands.set_class(content, "asset-list", view.is_list());
             for key in &keys {
-                for (slot, local) in [("tile", "asset-entry"), ("preview", "asset-thumbnail")] {
+                for (slot, local) in [
+                    ("tile", "asset-entry"),
+                    ("preview", "asset-thumbnail"),
+                    ("image", "asset-thumbnail-image"),
+                ] {
                     self.items.request(
                         commands,
                         content,
@@ -248,6 +295,9 @@ impl AssetBrowser {
             };
             if !keys.iter().any(|known| known == key) {
                 return false;
+            }
+            if kind == "image" {
+                return true;
             }
             let preview = acacia_editor_theme::ASSET_TILE_PREVIEW * view.zoom();
             let (width, height) = if kind == "tile" {

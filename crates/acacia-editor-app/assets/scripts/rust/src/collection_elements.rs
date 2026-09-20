@@ -9,6 +9,16 @@ pub struct CollectionElements {
 }
 
 impl CollectionElements {
+    pub fn get(&self, slot: &str) -> Option<UiElementId> {
+        self.resolved.get(slot).copied()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&str, UiElementId)> {
+        self.resolved
+            .iter()
+            .map(|(slot, element)| (slot.as_str(), *element))
+    }
+
     pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
         let mut found = Vec::new();
         self.pending.retain(|(key, command)| {
