@@ -160,6 +160,64 @@ fn a_change_nobody_read_is_kept_for_whoever_reads_next() {
 }
 
 #[test]
+fn unread_updates_publish_each_node_once_with_its_latest_children() {
+    let mut exchange = WindowAccessibility::default();
+    let mut root = node(1, WindowAccessibilityRole::Window);
+    root.children = vec![WindowAccessibilityNodeId(2)];
+    let child = node(2, WindowAccessibilityRole::Button);
+    exchange.publish(PRIMARY_WINDOW_ID, tree(vec![root.clone(), child.clone()]));
+    exchange.resend(PRIMARY_WINDOW_ID);
+    root.name = Some("resized window".into());
+    exchange.publish(PRIMARY_WINDOW_ID, tree(vec![root.clone(), child.clone()]));
+
+    let update = exchange.take_update(PRIMARY_WINDOW_ID).unwrap();
+    assert_eq!(update.changed, vec![root, child]);
+    assert!(update.removed.is_empty());
+}
+
+#[test]
+fn unread_reparenting_and_removal_only_publish_the_final_tree() {
+    let mut exchange = WindowAccessibility::default();
+    let mut root = node(1, WindowAccessibilityRole::Window);
+    root.children = vec![WindowAccessibilityNodeId(2), WindowAccessibilityNodeId(3)];
+    let mut group = node(2, WindowAccessibilityRole::Group);
+    let child = node(3, WindowAccessibilityRole::Button);
+    exchange.publish(
+        PRIMARY_WINDOW_ID,
+        tree(vec![root.clone(), group.clone(), child.clone()]),
+    );
+    exchange.take_update(PRIMARY_WINDOW_ID);
+
+    root.children.pop();
+    group.children.push(child.id);
+    exchange.publish(
+        PRIMARY_WINDOW_ID,
+        tree(vec![root.clone(), group.clone(), child.clone()]),
+    );
+    group.children.clear();
+    exchange.publish(PRIMARY_WINDOW_ID, tree(vec![root.clone(), group.clone()]));
+    let update = exchange.take_update(PRIMARY_WINDOW_ID).unwrap();
+    assert_eq!(update.changed, vec![root.clone(), group.clone()]);
+    assert_eq!(update.removed, vec![child.id]);
+
+    group.children.push(child.id);
+    exchange.publish(
+        PRIMARY_WINDOW_ID,
+        tree(vec![root.clone(), group.clone(), child.clone()]),
+    );
+    group.children.clear();
+    exchange.publish(PRIMARY_WINDOW_ID, tree(vec![root.clone(), group.clone()]));
+    group.children.push(child.id);
+    exchange.publish(
+        PRIMARY_WINDOW_ID,
+        tree(vec![root, group.clone(), child.clone()]),
+    );
+    let update = exchange.take_update(PRIMARY_WINDOW_ID).unwrap();
+    assert_eq!(update.changed, vec![group, child]);
+    assert!(update.removed.is_empty());
+}
+
+#[test]
 fn each_window_keeps_its_own_meaning() {
     let second = WindowId(1);
     let mut exchange = WindowAccessibility::default();
