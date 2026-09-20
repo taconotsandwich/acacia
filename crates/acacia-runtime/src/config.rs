@@ -133,28 +133,6 @@ impl Default for RuntimeConfig {
 }
 
 impl RuntimeConfig {
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn default_3d() -> Self {
-        Self {
-            engine_packages: vec![
-                "acacia-core".to_string(),
-                "acacia-input".to_string(),
-                "acacia-rendering".to_string(),
-                "acacia-window".to_string(),
-                "acacia-rendering3d".to_string(),
-                "acacia-post".to_string(),
-                "acacia-ui".to_string(),
-                "acacia-physics3d".to_string(),
-                "acacia-audio".to_string(),
-                "acacia-animation3d".to_string(),
-                "acacia-tweening".to_string(),
-                "acacia-cameras".to_string(),
-                "acacia-persistence".to_string(),
-            ],
-            ..Self::default()
-        }
-    }
-
     pub(crate) fn has_package(&self, id: &str) -> bool {
         self.engine_packages.iter().any(|package| package == id)
     }

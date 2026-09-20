@@ -433,7 +433,7 @@ fn render_host_main_rs(
 }
 
 const WINDOWED_MAIN: &str = "fn main() {\n\
-     \x20   match acacia_runtime::run_native() {\n\
+     \x20   match acacia_runtime::run_native(acacia_runtime::AppBoot::default()) {\n\
      \x20       Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),\n\
      \x20       Ok(_) => {}\n\
      \x20       Err(err) => {\n\

@@ -20,8 +20,11 @@ use crate::{
     RuntimeConfig,
 };
 
-pub(crate) fn load_project(app: &mut App) -> Option<(std::path::PathBuf, RuntimeConfig)> {
-    load_discovered_project(app, discover_data_dir())
+pub(crate) fn load_project(
+    app: &mut App,
+    data_dir: Option<std::path::PathBuf>,
+) -> Option<(std::path::PathBuf, RuntimeConfig)> {
+    load_discovered_project(app, data_dir.or_else(discover_data_dir))
 }
 
 fn load_discovered_project(
@@ -61,17 +64,16 @@ fn load_project_from_data_dir(
 }
 
 #[cfg(feature = "project-tests")]
-use crate::{PlayerBootInfo, TestAppMode, TestAppOptions};
+use crate::{TestAppMode, TestAppOptions};
 
-#[cfg(feature = "project-tests")]
-pub(crate) type PlayerBootHook<'a> =
-    Box<dyn FnOnce(&mut App, &PlayerBootInfo) -> Result<(), String> + 'a>;
+use crate::boot::AppBootHook;
+use crate::AppBootInfo;
 
 pub(crate) fn boot_project(
     app: &mut App,
     data_dir: &std::path::Path,
     config: RuntimeConfig,
-    #[cfg(feature = "project-tests")] before_script_attach: Option<PlayerBootHook<'_>>,
+    before_script_attach: Option<AppBootHook<'_>>,
     #[cfg(feature = "project-tests")] options: Option<&TestAppOptions>,
 ) {
     acacia_engine_identity::report_runtime(&config.engine_identity);
@@ -187,9 +189,8 @@ pub(crate) fn boot_project(
         StartupFailure::record(app, format!("failed to load startup world: {err}"));
         return;
     }
-    #[cfg(feature = "project-tests")]
     if let Some(prepare) = before_script_attach {
-        let info = PlayerBootInfo {
+        let info = AppBootInfo {
             data_dir: data_dir.to_owned(),
             startup_world: config.startup_world.clone(),
             startup_node_bin: config.startup_node_bin.clone(),
@@ -197,7 +198,7 @@ pub(crate) fn boot_project(
             engine_packages: config.engine_packages.clone(),
         };
         if let Err(error) = prepare(app, &info) {
-            StartupFailure::record(app, format!("failed to prepare Player test: {error}"));
+            StartupFailure::record(app, format!("failed to prepare application: {error}"));
             return;
         }
     }
@@ -309,7 +310,6 @@ pub(crate) fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Pa
         app,
         &data_dir,
         config,
-        #[cfg(feature = "project-tests")]
         None,
         #[cfg(feature = "project-tests")]
         None,

@@ -16,7 +16,7 @@ fn main() {
     feature = "internal-window"
 ))]
 fn main() {
-    match acacia_runtime::run_native() {
+    match acacia_runtime::run_native(acacia_runtime::AppBoot::default()) {
         Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),
         Ok(_) => {}
         Err(err) => {

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use acacia_ecs::{IncludeInactive, Name, World};
-use acacia_runtime::PlayerBootInfo;
+use acacia_runtime::AppBootInfo;
 use acacia_script_rs::NodeRef;
 use acacia_test::{FailureKind, TestDescriptor, TestFailure, TestOptions, TestPresentation};
 
@@ -47,7 +47,7 @@ pub(crate) fn aliases(world: &World) -> BTreeMap<String, NodeRef> {
 }
 
 pub(crate) fn preflight(
-    info: &PlayerBootInfo,
+    info: &AppBootInfo,
     options: &TestOptions,
     managed: bool,
 ) -> Result<(), TestFailure> {

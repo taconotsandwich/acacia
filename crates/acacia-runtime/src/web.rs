@@ -199,7 +199,7 @@ async fn build_web_app(
 
         #[cfg(feature = "project-tests")]
         if let Some(boot) = test_boot {
-            let info = crate::PlayerBootInfo {
+            let info = crate::AppBootInfo {
                 data_dir: boot.data_dir,
                 startup_world: config.startup_world.clone(),
                 startup_node_bin: config.startup_node_bin.clone(),

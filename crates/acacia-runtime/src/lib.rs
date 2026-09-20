@@ -1,10 +1,6 @@
 use acacia_app::App;
-#[cfg(not(feature = "server"))]
-use acacia_app::DefaultPlugins;
 #[cfg(all(test, any(feature = "acacia-rendering2d", feature = "acacia-video")))]
 use acacia_app::MinimalPlugins;
-#[cfg(feature = "server")]
-use acacia_app::ServerPlugins;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_app::{AppExit, ShutdownFailure};
 use acacia_ecs::Resource;
@@ -25,6 +21,7 @@ include!("../../../bindings/output/ffi_retain.rs");
 #[cfg(target_os = "android")]
 pub mod android;
 mod asset_data;
+mod boot;
 mod config;
 #[cfg(feature = "scripting")]
 mod coreclr_host;
@@ -76,12 +73,17 @@ mod pending_scripts;
 #[cfg(feature = "acacia-persistence")]
 mod persistence;
 mod plugins;
+#[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))]
+pub use boot::build_test_app;
+pub use boot::AppBootInfo;
+#[cfg(not(target_arch = "wasm32"))]
+pub use boot::{build_app, AppBoot};
 #[cfg(not(target_arch = "wasm32"))]
 mod project_boot;
 #[cfg(feature = "project-tests")]
 mod test_boot;
 #[cfg(feature = "project-tests")]
-pub use test_boot::{PlayerBootInfo, SoftwareAdapterPolicy, TestAppMode, TestAppOptions};
+pub use test_boot::{SoftwareAdapterPolicy, TestAppMode, TestAppOptions};
 mod project_time;
 #[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
 mod server_loop;
@@ -319,81 +321,6 @@ fn route_pending_scripts(world: &mut acacia_ecs::World) -> Result<(), PendingScr
         .map_err(PendingScriptRoutingError::Unroutable)
 }
 
-pub fn build_app() -> App {
-    assemble_app(
-        #[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))]
-        None,
-        #[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))]
-        None,
-    )
-}
-
-#[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))]
-pub fn build_test_app(
-    options: TestAppOptions,
-    before_script_attach: impl FnOnce(&mut App, &PlayerBootInfo) -> Result<(), String>,
-) -> Result<App, AppPreparationError> {
-    prepare_app_for_execution(assemble_app(
-        Some(Box::new(before_script_attach)),
-        Some(&options),
-    ))
-}
-
-fn assemble_app(
-    #[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))]
-    before_script_attach: Option<project_boot::PlayerBootHook<'_>>,
-    #[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))] options: Option<
-        &TestAppOptions,
-    >,
-) -> App {
-    #[cfg(feature = "scripting")]
-    retain_managed_pinvoke_exports();
-    let mut app = App::new();
-    #[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))]
-    if options.is_some_and(|options| !options.user_root.is_absolute()) {
-        StartupFailure::record(&mut app, "Player test user directory must be absolute");
-        return app;
-    }
-    #[cfg(not(feature = "server"))]
-    app.add_plugins(DefaultPlugins);
-    #[cfg(feature = "server")]
-    app.add_plugins(ServerPlugins);
-    #[cfg(feature = "server")]
-    world_boot::install_server_node_load_policy(&mut app);
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        if let Some((data_dir, config)) = project_boot::load_project(&mut app) {
-            #[cfg(feature = "project-tests")]
-            let config = {
-                let mut config = config;
-                if let Some(policy) = options.and_then(|options| options.software_adapter) {
-                    config.graphics.software_adapter = policy;
-                }
-                config
-            };
-            // Resolve packages before assembling render plugins so a 2D-only
-            // project can skip the 3D material pipelines entirely.
-            // Those pipelines bind up to 6 descriptor sets, exceeding the
-            // `maxBoundDescriptorSets` minimum of 4 that mobile Vulkan -- and
-            // the Android emulator's SwiftShader device -- enforce. Mirrors
-            // the 2D-only branch of `build_web_app`.
-            plugins::add_platform_plugins_for_config(&mut app, &config);
-            project_boot::boot_project(
-                &mut app,
-                &data_dir,
-                config,
-                #[cfg(feature = "project-tests")]
-                before_script_attach,
-                #[cfg(feature = "project-tests")]
-                options,
-            );
-        }
-    }
-    #[cfg(target_arch = "wasm32")]
-    add_platform_plugins(&mut app);
-    app
-}
-
 #[cfg(not(target_arch = "wasm32"))]
 fn prepare_app_for_execution(mut app: App) -> Result<App, AppPreparationError> {
     let failure = app
@@ -466,14 +393,16 @@ fn run_headless_app_once(app: App) -> Result<i32, ShutdownFailure> {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run_headless_once() -> Result<i32, HeadlessRunError> {
-    let app = prepare_app_for_execution(build_app()).map_err(HeadlessRunError::from)?;
+    let app = build_app(AppBoot::default()).map_err(HeadlessRunError::from)?;
     run_headless_app_once(app).map_err(HeadlessRunError::Shutdown)
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
 pub fn run_server() -> Result<i32, String> {
     init_logging();
-    let report = server_loop::run(build_app()).map_err(|error| error.to_string())?;
+    let report =
+        server_loop::run(build_app(AppBoot::default()).map_err(|error| error.to_string())?)
+            .map_err(|error| error.to_string())?;
     tracing::info!(
         ticks = report.ticks,
         dropped_ticks = report.dropped_ticks,
@@ -481,13 +410,6 @@ pub fn run_server() -> Result<i32, String> {
         "dedicated server stopped"
     );
     Ok(report.exit_code)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn add_platform_plugins(app: &mut App) {
-    let config = RuntimeConfig::default_3d();
-    plugins::add_platform_plugins_for_config(app, &config);
-    plugins::base::start_audio_output(app, &config);
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
@@ -518,9 +440,9 @@ impl From<AppPreparationError> for NativeRunError {
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
-pub fn run_native() -> Result<i32, NativeRunError> {
+pub fn run_native(boot: AppBoot<'_>) -> Result<i32, NativeRunError> {
     init_logging();
-    let app = prepare_app_for_execution(build_app()).map_err(NativeRunError::from)?;
+    let app = build_app(boot).map_err(NativeRunError::from)?;
     let exit = app.world.resource::<AppExit>().clone();
     acacia_winit::run_winit(app).map_err(NativeRunError::Winit)?;
     Ok(exit.exit_code().unwrap_or(0))
@@ -546,7 +468,7 @@ pub extern "C" fn acacia_runtime_entry() -> i32 {
 ))]
 #[no_mangle]
 pub extern "C" fn acacia_runtime_run_native() -> i32 {
-    match run_native() {
+    match run_native(AppBoot::default()) {
         Ok(exit_code) => exit_code,
         Err(error) => {
             tracing::error!("acacia runtime failed: {error}");
@@ -561,10 +483,10 @@ fn android_main(android_app: acacia_winit::AndroidApp) {
     init_logging();
     android::prepare_temp_dir(&android_app);
     // Extract APK-bundled assets to internal storage and point
-    // `ACACIA_DATA_DIR` at them before `build_app()` boots the project, since
+    // `ACACIA_DATA_DIR` at them before `build_app` boots the project, since
     // boot reads asset data and managed scripts from that directory.
     android::prepare_assets(&android_app);
-    let app = match prepare_app_for_execution(build_app()) {
+    let app = match build_app(AppBoot::default()) {
         Ok(app) => app,
         Err(error) => {
             tracing::error!("acacia runtime failed: {error}");

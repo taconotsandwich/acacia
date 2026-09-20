@@ -163,7 +163,7 @@ fn windowed_main_calls_run_native() {
         TargetPlatform::MacOS,
     );
     assert!(rs.contains("extern crate project_plugin_0;"));
-    assert!(rs.contains("run_native()"));
+    assert!(rs.contains("run_native(acacia_runtime::AppBoot::default())"));
     assert!(!rs.contains("run_headless_once()"));
     assert!(!rs.contains("_ACACIA_EMBEDDED_PLUGIN_ANCHORS"));
 }
@@ -177,7 +177,7 @@ fn headless_main_calls_run_headless_once() {
         TargetPlatform::MacOS,
     );
     assert!(rs.contains("run_headless_once()"));
-    assert!(!rs.contains("run_native()"));
+    assert!(!rs.contains("run_native("));
 }
 
 #[test]
@@ -190,7 +190,7 @@ fn server_main_runs_the_dedicated_server_loop() {
     );
     assert!(rs.contains("run_server()"));
     assert!(!rs.contains("run_headless_once()"));
-    assert!(!rs.contains("run_native()"));
+    assert!(!rs.contains("run_native("));
 }
 
 #[test]

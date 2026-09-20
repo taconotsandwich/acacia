@@ -25,7 +25,7 @@ fn ambiguous_names_do_not_hide_stable_node_aliases() {
 
 #[test]
 fn packaged_fixture_and_capability_preflight_rejects_unsupported_cases() {
-    let info = acacia_runtime::PlayerBootInfo {
+    let info = acacia_runtime::AppBootInfo {
         data_dir: "data".into(),
         startup_world: Some("assets/start.acacia".into()),
         startup_node_bin: None,
