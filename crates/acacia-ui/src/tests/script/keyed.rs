@@ -33,3 +33,68 @@ fn script_keyed_focus_materializes_a_template_target_and_returns_its_handle() {
     );
     assert!(state.collections.projection(0).unwrap().items.len() < 12);
 }
+
+#[test]
+fn keyed_focus_observes_visibility_changed_earlier_in_the_command_batch() {
+    let markup = r#"<html><head><style>list-view { width: 200px; height: 100px; }</style><ui-template name="row"><div data-item-key="$key"><input id="edit" data-bind-visible="$item.editing"></div></ui-template></head><body><list-view id="list" data-items="rows" data-item-template="row" item-height="20"></list-view></body></html>"#;
+    let (mut world, canvas) = world(markup);
+    let list = element(&world, canvas, "list");
+    let instance = collection_instance(&world, canvas);
+    let write = |commands: &mut UiPresentationCommands, editing| {
+        let record = commands.record(
+            UiCollectionKey::integer(1),
+            &[acacia_ui_api::UiCollectionFieldValue {
+                field: acacia_ui_api::UiCollectionFieldId::from_name("editing"),
+                value: UiValue::boolean(editing),
+            }],
+        );
+        commands.replace_collection(
+            instance,
+            acacia_ui_api::UiCollectionId::from_name("rows"),
+            &[record],
+        )
+    };
+    queue(&mut world, |commands| write(commands, false));
+    frame(&mut world);
+    let focus = queue(&mut world, |commands| {
+        write(commands, true);
+        commands.try_focus_collection_item(list, UiCollectionKey::integer(1), "edit")
+    });
+    frame(&mut world);
+    let edit = collection_element(&world, canvas, 1, "edit");
+    assert_eq!(
+        served(&world, focus),
+        UiCommandResultValueData::Element(edit)
+    );
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    assert_eq!(state.focused_node, Some(state.resolve(edit).unwrap()));
+}
+
+#[test]
+fn focus_observes_visibility_writes_without_bypassing_authored_display() {
+    let (mut world, canvas) = world(
+        r#"<html><body><input id="edit" data-bind-visible="editing"><input id="hidden" style="display: none" data-bind-visible="editing"></body></html>"#,
+    );
+    let edit = element(&world, canvas, "edit");
+    let hidden = element(&world, canvas, "hidden");
+    queue(&mut world, |commands| {
+        commands.set_visible(edit, false);
+        commands.set_visible(hidden, false);
+    });
+    frame(&mut world);
+    let (focus, refused_focus) = queue(&mut world, |commands| {
+        commands.set_visible(edit, true);
+        commands.set_visible(hidden, true);
+        (commands.focus(edit), commands.focus(hidden))
+    });
+    frame(&mut world);
+    served(&world, focus);
+    assert_eq!(
+        refused(&world, refused_focus),
+        UiCommandError::PropertyNotWritable
+    );
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    assert_eq!(state.focused_node, Some(state.resolve(edit).unwrap()));
+}

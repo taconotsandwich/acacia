@@ -223,11 +223,20 @@ pub(crate) fn media_for_canvas(
     }
 }
 
+pub(crate) fn settle_pending_styles(state: &mut MountedUiInstance) {
+    resolve_styles_for_canvas(
+        state,
+        state.last_style_environment.unwrap_or_default(),
+        state.last_style_time_secs,
+    );
+}
+
 pub(crate) fn resolve_styles_for_canvas(
     state: &mut MountedUiInstance,
     media: MediaEnvironment,
     time_secs: f64,
 ) {
+    state.last_style_time_secs = time_secs;
     if state.last_style_environment != Some(media) {
         let previous = state.last_style_environment.replace(media);
         restyle_surface_readers(state, previous, media);

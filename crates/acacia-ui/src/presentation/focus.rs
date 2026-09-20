@@ -33,6 +33,7 @@ pub fn try_presentation_focus(
     element: UiElementId,
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
+    crate::systems::style::settle_pending_styles(state);
     // The nearest element that can hold focus at or above the one named, which
     // is the same one a press there would focus, and nothing where there is
     // none: a plain element, a disabled control, one inside a hidden subtree.
@@ -71,6 +72,7 @@ pub fn move_presentation_focus(
     canvas: Entity,
     direction: UiFocusDirection,
 ) -> Option<UiElementId> {
+    crate::systems::style::settle_pending_styles(state);
     let previous = state
         .focused_node
         .map(|node| UiActionSource::new(state, node));

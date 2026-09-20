@@ -224,6 +224,7 @@ pub struct MountedUiInstance {
     /// drawn on a different one reads its viewport-relative lengths and its
     /// authored media conditions again.
     pub last_style_environment: Option<acacia_ui_style::MediaEnvironment>,
+    pub(crate) last_style_time_secs: f64,
     pub render_mode: crate::canvas::RenderMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
     pub target_window: acacia_window::WindowId,
@@ -358,6 +359,7 @@ impl MountedUiInstance {
             needs_full_rebuild: true,
             last_layout_size: None,
             last_style_environment: None,
+            last_style_time_secs: 0.0,
             render_mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,

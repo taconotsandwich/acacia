@@ -177,6 +177,10 @@ impl MountedUiInstance {
         if local >= item.length {
             return Err(UiCommandError::UnknownElement);
         }
-        Ok(item.root + local)
+        let target = item.root + local;
+        // A preceding collection write can reveal an inline control whose
+        // cached display is still hidden. Focus must read those writes too.
+        crate::systems::style::settle_pending_styles(self);
+        Ok(target)
     }
 }
