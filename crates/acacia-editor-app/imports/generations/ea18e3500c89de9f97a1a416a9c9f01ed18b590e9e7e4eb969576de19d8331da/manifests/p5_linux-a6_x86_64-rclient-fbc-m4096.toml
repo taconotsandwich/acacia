@@ -51,7 +51,7 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
 source_key = "project://assets/ui/editor.css"
-content_sha256 = "a1d713d9b8aa0c535baeebac71f1f0d9901289487a5efc1f9fd1b672062c99d0"
+content_sha256 = "e6a63d8c8897fc281c305a7e55faf93dafeb3f39029fda1a6635cff861794f2d"
 
 [records.action.settings]
 
@@ -75,7 +75,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
 type_name = "acacia.uicore.cascadingstylesheets"
-object_sha256 = "a1d713d9b8aa0c535baeebac71f1f0d9901289487a5efc1f9fd1b672062c99d0"
+object_sha256 = "e6a63d8c8897fc281c305a7e55faf93dafeb3f39029fda1a6635cff861794f2d"
 
 [[records]]
 
@@ -86,7 +86,7 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 source_key = "project://assets/ui/editor.html"
-content_sha256 = "ca7d75180dc2263d435f58bee8d73f62b1d99db5af0548c8db2f2ed45408df28"
+content_sha256 = "01c9ed9cf59b9d68a8bb8db0ca050bfd06808d5e16951dd0f90242ca949baa1e"
 
 [records.action.settings]
 
@@ -110,7 +110,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "329813210f3da3f42370cef7fce4e616e597d5e647c127725a8684fa811ba5cc"
+object_sha256 = "cfdc8ec5da0febd47c464e1db901646f3517d0c9cfd96b238a5ec4df69c1bd73"
 
 [[records]]
 

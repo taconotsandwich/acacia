@@ -475,6 +475,7 @@ impl Update for EditorShell {
             return;
         };
         if self.document != Some((document, generation)) {
+            self.inspector = inspector::Inspector::default();
             self.collections.clear();
             self.menus = menus::Menus::default();
             self.rename = rename::Rename::default();

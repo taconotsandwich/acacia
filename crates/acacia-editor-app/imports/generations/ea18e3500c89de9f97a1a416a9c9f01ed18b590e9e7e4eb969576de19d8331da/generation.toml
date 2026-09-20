@@ -3,7 +3,7 @@ registry_sha256 = "a2e25e734e04188b4fd75a9ea7753c9c8b84b6a55eaddb8514aa3d657f823
 
 [[manifests]]
 target_key = "p5_linux-a6_x86_64-rclient-fbc-m4096"
-manifest_sha256 = "0702fda2073f7f5bea5cd7ae296f9a191af745c1ef047d4ebb1d18fbb4137712"
+manifest_sha256 = "99136ec6adc9c0e799c32402aa8f26b846c9b7432cc357a2ea3917fa3094c431"
 
 [manifests.target]
 platform = "linux"
@@ -14,7 +14,7 @@ max_texture_size = 4096
 
 [[manifests]]
 target_key = "p5_linux-a6_x86_64-reditor-foriginal-m4096"
-manifest_sha256 = "899f782f21a029b1550ab6afc351a81bb93f3b753024ce7a7eed9ba1e7db81ae"
+manifest_sha256 = "a849fede379497b7b6cb0475379e618a30f2580406fcf0df82c0c1e98483881d"
 
 [manifests.target]
 platform = "linux"
@@ -25,7 +25,7 @@ max_texture_size = 4096
 
 [[manifests]]
 target_key = "p5_macos-a7_aarch64-rclient-fbc-m4096"
-manifest_sha256 = "0c44765f921229d23f6cf47655392751fe69feb70bedd9d47ba4d71167a44789"
+manifest_sha256 = "2e71d3bf53e3cb7061cfec37d472190f8a8a27059b4864b689180bb31594dade"
 
 [manifests.target]
 platform = "macos"
@@ -36,7 +36,7 @@ max_texture_size = 4096
 
 [[manifests]]
 target_key = "p5_macos-a7_aarch64-reditor-foriginal-m4096"
-manifest_sha256 = "ae63ce6629e5854356859a72fbc801697981577f4422b18d2438ad52c0baa9c3"
+manifest_sha256 = "f8876fb58356989bfe118cc13a88f1b8c2cb5857bf6f494a1bb83068f1a1f3ed"
 
 [manifests.target]
 platform = "macos"

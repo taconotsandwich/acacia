@@ -63,10 +63,12 @@
     </div>
   </ui-template>
   <ui-template name="field-option">
-    <div class="asset-row" data-item-key="$key">
-      <label class="asset-name" data-bind-text="$item.name"></label>
-      <label class="asset-kind" data-bind-text="$item.kind"></label>
-    </div>
+    <button id="field-option" class="picker-option" data-bind-class="$item.class" data-action="picker-select" data-item-key="$key">
+      <label class="picker-mark" data-bind-text="$item.mark"></label>
+      <label class="picker-name" data-bind-text="$item.name"></label>
+      <label class="picker-path" data-bind-text="$item.path"></label>
+      <label class="picker-kind" data-bind-text="$item.kind"></label>
+    </button>
   </ui-template>
   <ui-template name="log-row">
     <div class="log-row" data-item-key="$key" data-bind-class="$item.class">
@@ -321,14 +323,14 @@
     <label class="error" data-bind-visible="has-error" data-bind-text="error"></label>
     <label data-bind-visible="main-window" class="status" data-bind-text="status"></label>
     <div id="notifications" data-items="notifications" data-item-template="notification" data-bind-visible="main-window"></div>
-    <div class="modal-backdrop" data-bind-visible="picker-open">
-      <div class="dialog field-picker-dialog" focus-scope="modal">
-        <label class="panel-title" data-bind-text="picker-title"></label>
-        <input id="picker-filter" type="search" placeholder="Search" data-bind-value="picker-filter">
-        <list-view id="field-options" data-items="field-options" data-item-template="field-option" selection-mode="single" item-height="24" overscan="3"></list-view>
-        <button id="picker-cancel" data-action="picker-cancel" data-shortcut="Escape">Cancel</button>
-      </div>
-    </div>
+    <context-menu id="field-picker-popup" class="field-picker-dialog" data-bind-class="picker-class" popup-placement="bottom">
+      <label class="panel-title" data-bind-text="picker-title"></label>
+      <input id="picker-filter" type="search" placeholder="Search" data-bind-value="picker-filter">
+      <list-view id="field-options" data-items="field-options" data-item-template="field-option" selection-mode="single" estimated-item-height="24" overscan="3"></list-view>
+      <label data-bind-visible="picker-empty" data-bind-text="picker-empty-message"></label>
+      <button id="picker-build" data-action="build-scripts" data-bind-visible="picker-can-build">Build Scripts</button>
+      <button id="picker-cancel" data-action="picker-cancel" data-shortcut="Escape">Cancel</button>
+    </context-menu>
     <div class="modal-backdrop" data-bind-visible="new-project-open">
       <div class="dialog new-project-dialog" focus-scope="modal">
         <label class="panel-title">New Project</label>

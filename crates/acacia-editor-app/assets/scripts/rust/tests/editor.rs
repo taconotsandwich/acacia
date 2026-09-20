@@ -620,3 +620,6 @@ mod asset_drag;
 
 #[path = "editor/hierarchy.rs"]
 mod hierarchy;
+
+#[path = "editor/pickers.rs"]
+mod pickers;

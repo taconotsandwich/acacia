@@ -51,6 +51,14 @@ impl EditorShell {
                 return Some(Ok(()));
             }
         }
+        if self.inspector.take_picker_build(event, session) {
+            return self.command(
+                acacia_ui_api::UiActionId::from_name("build-scripts"),
+                cx,
+                session,
+                metrics,
+            );
+        }
         self.inspector
             .picker_open()
             .then(|| self.inspector.handle(event, session).unwrap_or(Ok(())))

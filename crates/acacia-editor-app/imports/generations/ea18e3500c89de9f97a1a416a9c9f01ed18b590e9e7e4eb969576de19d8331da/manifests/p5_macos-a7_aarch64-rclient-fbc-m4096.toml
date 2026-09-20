@@ -3,8 +3,8 @@ schema = 6
 [target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [[records]]
@@ -23,8 +23,8 @@ content_sha256 = "ebe98e478903978f46d8c366df2b85addc17cba754b5fb2160abe20a03ae3f
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -51,15 +51,15 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
 source_key = "project://assets/ui/editor.css"
-content_sha256 = "a1d713d9b8aa0c535baeebac71f1f0d9901289487a5efc1f9fd1b672062c99d0"
+content_sha256 = "e6a63d8c8897fc281c305a7e55faf93dafeb3f39029fda1a6635cff861794f2d"
 
 [records.action.settings]
 
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -75,7 +75,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
 type_name = "acacia.uicore.cascadingstylesheets"
-object_sha256 = "a1d713d9b8aa0c535baeebac71f1f0d9901289487a5efc1f9fd1b672062c99d0"
+object_sha256 = "e6a63d8c8897fc281c305a7e55faf93dafeb3f39029fda1a6635cff861794f2d"
 
 [[records]]
 
@@ -86,15 +86,15 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 source_key = "project://assets/ui/editor.html"
-content_sha256 = "ca7d75180dc2263d435f58bee8d73f62b1d99db5af0548c8db2f2ed45408df28"
+content_sha256 = "01c9ed9cf59b9d68a8bb8db0ca050bfd06808d5e16951dd0f90242ca949baa1e"
 
 [records.action.settings]
 
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -110,7 +110,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "329813210f3da3f42370cef7fce4e616e597d5e647c127725a8684fa811ba5cc"
+object_sha256 = "cfdc8ec5da0febd47c464e1db901646f3517d0c9cfd96b238a5ec4df69c1bd73"
 
 [[records]]
 
@@ -174,8 +174,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -191,7 +191,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "41f0b85a-2132-4fdc-bd77-31828819cf62"
 type_name = "acacia.image.texture"
-object_sha256 = "cdc113e56ccda3c5fe870bd2047ce7cfec643ed1869163399c85cae595edf278"
+object_sha256 = "a68d6c393be4be1902283d37320af6e0d53d22afa1005cb889de2824f2ef814e"
 
 [[records]]
 
@@ -255,8 +255,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -272,7 +272,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "442cb18a-3760-433d-8a72-8c73bc17f067"
 type_name = "acacia.image.texture"
-object_sha256 = "4899a43e74b256d7a8bb85a615715ba300d372c1968fb2240953172fe5e1aec6"
+object_sha256 = "fd62f7cb7db52d08249d43bfead9da69ceb95b782d025a8d92c42d13320226c5"
 
 [[records]]
 
@@ -336,8 +336,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -353,7 +353,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "1531d361-9565-49d3-911e-35457fb67d74"
 type_name = "acacia.image.texture"
-object_sha256 = "7ae1a49a012a08cd52bfbfa3bf55ad68daeaf01b79bda085d3b576b38b7f2027"
+object_sha256 = "2ce3f087ed66cc53422704631a0a85ea8a1fcc6a4f58e29b3380c0d078a2d93d"
 
 [[records]]
 
@@ -417,8 +417,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -434,7 +434,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "ef3b3ea0-2aed-4f5c-88ee-cf89bd065470"
 type_name = "acacia.image.texture"
-object_sha256 = "b38cc307dc21ca15a2ee9fde766164c9d89cef41ef9a01745a6eb941bff1b358"
+object_sha256 = "b80cbf80c78ab0ebaeaf0922ee1737d617d76b69e7793c693c2c83fcdd174e11"
 
 [[records]]
 
@@ -498,8 +498,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -515,7 +515,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "237bc76b-2439-4c95-b7ad-93f87a2a7a49"
 type_name = "acacia.image.texture"
-object_sha256 = "fc9fd80ad9ab1c070e4b38b06a5597e76c1bb11a407fc3a742b92258d94ca122"
+object_sha256 = "23867b03be82c2fa404fa234e36082c6e71f9ba7646ee61a84718d0235447263"
 
 [[records]]
 
@@ -579,8 +579,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -596,7 +596,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "997c4e66-dc61-4957-b431-9beb89e4da12"
 type_name = "acacia.image.texture"
-object_sha256 = "bea3340e972772c47c2f6f16928ea732ee76c15b9c4d6a0214c072e340f55785"
+object_sha256 = "8fcb0558ce68085b7aeeea454d96bdf393170544438995c21584ba5e38a3b9ce"
 
 [[records]]
 
@@ -660,8 +660,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -677,7 +677,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "2a14ff0f-cd16-4681-8a24-35df96b5ba40"
 type_name = "acacia.image.texture"
-object_sha256 = "e55beecb2203aad999cfb98f2bc930a4056031fbdc426bca4dc627fd0d701ae7"
+object_sha256 = "bb92cb301d377d7bb94936bb6b1b94020963c7bc69ec4eeddb6f8c41e2a8712c"
 
 [[records]]
 
@@ -741,8 +741,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -758,7 +758,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "e6aab39c-0ee4-45c0-99de-ba3e921b5716"
 type_name = "acacia.image.texture"
-object_sha256 = "68254d3b1d252fbe1098d8092c5328ecdaa023d8cda9f32ec8fe391e5d7388fe"
+object_sha256 = "1b1aa211e5a4a80eb0178343cf8a7177d4e717b05a18b18a31eb148934c7df82"
 
 [[records]]
 
@@ -822,8 +822,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -839,7 +839,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "4c8fa2ce-b386-47b5-bad8-a0a248674215"
 type_name = "acacia.image.texture"
-object_sha256 = "3bc55670677f2752d01bae2da64a1de708978ee11c05e5a08765b119037ed8f3"
+object_sha256 = "f48a1f57aba60edf7a8cb7885deb6e61be41634b59ab45739401f89d9daad123"
 
 [[records]]
 
@@ -903,8 +903,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -920,7 +920,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "8bd5ad0b-f4b5-4d1f-96b6-e437632c0f88"
 type_name = "acacia.image.texture"
-object_sha256 = "292657bce9e1dfe472f58f67ad0011feb2236f841de09bbaafb4e6d76b825d05"
+object_sha256 = "10308257f3c9ef51aaa19725475b547bb6d8deb13442e1c25f46a608095f0ea6"
 
 [[records]]
 
@@ -984,8 +984,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -1001,7 +1001,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "da0cb5fa-521e-4e1e-b1d1-4b956e8797f6"
 type_name = "acacia.image.texture"
-object_sha256 = "9f26dc85e4d63fe48ab6d15b79f973bd9dd87128cc410b220f8570e919252532"
+object_sha256 = "bbbd422b0d93dfd7cf468b63c7d9cf841cd27053c08e8602c19131a594511d76"
 
 [[records]]
 
@@ -1065,8 +1065,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -1082,7 +1082,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "d0889323-91e7-48ca-bb33-40af532e4be2"
 type_name = "acacia.image.texture"
-object_sha256 = "fae30a1cd1b31c18471c2fc4c8f6981ea1247b76abe54aa12bd1648693bd7cbb"
+object_sha256 = "682dd3b2511d0808730e84f06c7033231da213d579f34da830c05d1a0bfc800e"
 
 [[records]]
 
@@ -1146,8 +1146,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -1163,7 +1163,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "891ffdc8-a628-4659-85db-5ef29b63c7bd"
 type_name = "acacia.image.texture"
-object_sha256 = "fc33db3ab52f001f29811a29e90b25d9b862369dfbf1d71a0195cad07a255ec5"
+object_sha256 = "e73dc02d61fb8cbdf8d5f32435af8f596d85e3ca15e30cec4edc17d0b8ee397b"
 
 [[records]]
 
@@ -1227,8 +1227,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -1244,7 +1244,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "3463a653-d035-481d-9f2b-2161d55827ed"
 type_name = "acacia.image.texture"
-object_sha256 = "c4dc637cb8d7c84a3c79f455f9deced1ee1a6711a9b3451290611afaeae46a69"
+object_sha256 = "cba6eb9b4d16ee2c6170a9d1a39f2e0b1af7fec9bc690b29bab0478c7755aaba"
 
 [[records]]
 
@@ -1308,8 +1308,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -1325,7 +1325,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "c9951a84-446d-4618-afc9-ebedade928e8"
 type_name = "acacia.image.texture"
-object_sha256 = "dcb3886bcc42965dfbc23fac1c67f43d3b5a0ff9ae6a552a94c9b99986196f59"
+object_sha256 = "f8bc4859ee06da10973270b18770445861f86663716e3271f9280429d60aabd5"
 
 [[records]]
 
@@ -1389,8 +1389,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -1406,7 +1406,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "d2bf5fe0-1488-42ce-8b1e-0fc6a0f9f7a2"
 type_name = "acacia.image.texture"
-object_sha256 = "5d129b413228d098264a18f615b882fa29f915a81aab114ee7d0c61f919d147e"
+object_sha256 = "a057c0cfa1d9e386c5265ae81327c7eb1a7ef6e67817a7fc0f017b6c97379328"
 
 [[records]]
 
@@ -1470,8 +1470,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -1487,7 +1487,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "694e8e92-aa19-4d2d-9eb6-ece048f2d242"
 type_name = "acacia.image.texture"
-object_sha256 = "e28fd4b6eef30941320111007a14d85912c9988c4f1ada5dd780bd362c6eeffa"
+object_sha256 = "9f33a9a6ba78cb42a4fd09529699312475199e41ea76b00685a3f3f6ab0ff403"
 
 [[records]]
 
@@ -1551,8 +1551,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -1568,7 +1568,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "3e1b5b4b-a769-44ed-8c34-445dab524042"
 type_name = "acacia.image.texture"
-object_sha256 = "96ec6232f2ad2124448b748ebcbd07f797b6afad22ef0483f2520d9dd9ae4bda"
+object_sha256 = "1a75b6039129388903ca451ed054d0e018ac9bbadd85ccd87e7f7df5f6a96c44"
 
 [[records]]
 
@@ -1632,8 +1632,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -1649,7 +1649,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "3bdb2e0a-7e10-4bff-a0f9-82ef721b70ac"
 type_name = "acacia.image.texture"
-object_sha256 = "80ba30ec7d636ee83e13e966060e21ec41de9b631781164fc696c6dc0160aecb"
+object_sha256 = "33d4c3846f13cbc81ae89cc06ba41927074f26641d4392271f99353f04675ec0"
 
 [[records]]
 
@@ -1713,8 +1713,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -1730,7 +1730,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "c7717dc0-985d-43dd-ae1f-016f23be1def"
 type_name = "acacia.image.texture"
-object_sha256 = "3998c9475f4bd28c97d9bea2ea07d98acba99e14cde60281fcca98e8f93df40e"
+object_sha256 = "00d054a471fd1d8e81bd552bff79d0cd3bfb2bd3aec4e19aab262da83d91e722"
 
 [[records]]
 
@@ -1794,8 +1794,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -1811,7 +1811,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "67976144-eca2-4096-8cfa-882a46c8d8d4"
 type_name = "acacia.image.texture"
-object_sha256 = "27f62bcdaba83717ef4372bfea5b907d764f23152f97dd481d8a5dc230791ff2"
+object_sha256 = "19f7aa1ccd52a63a281b49ff8d5de5b90bc3639b4feba1d071abf4cbc6bbafdc"
 
 [[records]]
 
@@ -1875,8 +1875,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -1892,7 +1892,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "a010fda3-0f67-443f-8293-464b877ea00d"
 type_name = "acacia.image.texture"
-object_sha256 = "3bc54b440d7eeaa9f6b6199927c3872b131b429fdb2325046b8a22a89bf57ca5"
+object_sha256 = "5e6373ac121807e76fcf3971e1dd9198fee00f8de299f39e770d9660cd0ed731"
 
 [[records]]
 
@@ -1956,8 +1956,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -1973,7 +1973,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "bc0330ca-f410-4b53-a941-545d51a15f78"
 type_name = "acacia.image.texture"
-object_sha256 = "fe53f594c94d008ea1f9967805051ef6a4c597e2726964c7dacb1ea6a083887f"
+object_sha256 = "e93bb5e3d4de4bf459247f8c80ec70d79906af01d75c4a198a95d2023baa2a12"
 
 [[records]]
 
@@ -2037,8 +2037,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -2054,7 +2054,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "33cc1ebc-a75d-4760-9cae-93ce60510dd0"
 type_name = "acacia.image.texture"
-object_sha256 = "f2dd5c1bfcedd237738ae8a982d8034c7da19aa05f097d29395827b66860a6df"
+object_sha256 = "0427baa99d3eab759dc503051e5bc4b8fb9b29990f2dafbde79053ed154ba88a"
 
 [[records]]
 
@@ -2118,8 +2118,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -2135,7 +2135,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "04e8a74b-3e10-4413-8e3b-9149ecef7e45"
 type_name = "acacia.image.texture"
-object_sha256 = "cc474842fdc2dbdd1ebb9277b84eb9e256c57681bfde7c1ac1ca71e97ff17061"
+object_sha256 = "17c1779bf37ae303987f723366d0a63118bdceb97930d186bba30627b9dd33d3"
 
 [[records]]
 
@@ -2199,8 +2199,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -2216,7 +2216,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "fc97e426-ff09-432d-9b27-872b8b8f5a95"
 type_name = "acacia.image.texture"
-object_sha256 = "d842accf770e1e4b2b1e43186287aab85c9455ac3cf271f6fe04a815eaef66df"
+object_sha256 = "195648db9c154bfea889cde22ff2dc59a5203560c779592f2ab5e289b7630f71"
 
 [[records]]
 
@@ -2280,8 +2280,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -2297,7 +2297,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "fc619c93-0115-4507-9cab-510cd8ac34ed"
 type_name = "acacia.image.texture"
-object_sha256 = "435dbb552f5a559ba3fa174317c096f2a28bd0d081ec8a39d594ebf146e4e6df"
+object_sha256 = "b731b07f12cda82c3724ffd6dd0a222af11a8d798b5155125b54cc6988a078a3"
 
 [[records]]
 
@@ -2361,8 +2361,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -2378,7 +2378,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "e7676b47-54db-40b3-afdd-8494e57103a0"
 type_name = "acacia.image.texture"
-object_sha256 = "efe2888f764de09b50d2d2ba3c83d43a18f9ee2dd3e09ddc5820888be280a3c5"
+object_sha256 = "43ce61d06ac2117618fc05f402c17ea84a62630fc10a87536174d7845be4ca7b"
 
 [[records]]
 
@@ -2442,8 +2442,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -2459,7 +2459,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "54c7d14e-b4fa-4abb-a3e4-bce36c1427d0"
 type_name = "acacia.image.texture"
-object_sha256 = "243ebc7ecec21d3db710852fd9f7cf65974b7b58a318009cac73ef7502bb50cf"
+object_sha256 = "47b8f6a7b895a820ceaad02ee817a5b514dfa48974e4560ef09595122e9a2a4f"
 
 [[records]]
 
@@ -2523,8 +2523,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -2540,7 +2540,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "b0961509-3980-47bb-ad4e-66cb1720ade5"
 type_name = "acacia.image.texture"
-object_sha256 = "e9915d5b70af7bfbf0a7712645c322bf727dc70aaab7df883f3188b5298488a0"
+object_sha256 = "d633f5972585f76c2e06caa23dc0be9dcc76ece1ca113c089f261ccdf1e1a9c6"
 
 [[records]]
 
@@ -2604,8 +2604,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -2621,7 +2621,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "81605366-6925-4ed6-add5-6b8c3bc7cc16"
 type_name = "acacia.image.texture"
-object_sha256 = "738dbb1c9e9a784b8d372440557d209f596189d91f476a628ae5c1a5ad5e388c"
+object_sha256 = "a140361c6be101b4535737e39ea3b8421564a61320960caaa5e62428b864287f"
 
 [[records]]
 
@@ -2685,8 +2685,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -2702,7 +2702,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "28d49f65-ca98-4d95-8831-efb50a3e14b6"
 type_name = "acacia.image.texture"
-object_sha256 = "a09c13530d97a6e403bbb8314b501f0311ff04a90d464c6b0fa1b749210b59c3"
+object_sha256 = "1e77130487345cca6525cb5cdab5f7f275d7252cc058237d40de504b2cf17e56"
 
 [[records]]
 
@@ -2766,8 +2766,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -2783,7 +2783,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "6031c9f2-e248-4a16-be3c-bb5a3626ac78"
 type_name = "acacia.image.texture"
-object_sha256 = "3f7d242ff1e41fbd91510a0667115345d18cc671d3c857c51b1ed1bf0978656d"
+object_sha256 = "5885ab9e398aecb46a8f4d123ba34ee7bd10a5fea2880c9b19d13cf309f4e3df"
 
 [[records]]
 
@@ -2847,8 +2847,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -2864,7 +2864,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "29e31926-fa4c-457a-a2a5-67ae0b0e8a8e"
 type_name = "acacia.image.texture"
-object_sha256 = "cb0dc6cbcc91418ef6f407f37307999b781bffb04c7128f77e2d5b11f809dae7"
+object_sha256 = "4830b4371184e360427ad989edb63fdd7df2fbf37621a932442917ae67c927db"
 
 [[records]]
 
@@ -2928,8 +2928,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -2945,7 +2945,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "52b57025-92cb-45a4-92d2-ea54d7ac28b3"
 type_name = "acacia.image.texture"
-object_sha256 = "8190856f0cce7124ceb278ad0bbf4dec0c64768ea416abb2d7563ebbe9e3572e"
+object_sha256 = "aa08c93409cca488393475262fcd8c0ce7bde1538f6d6a823cfb692359e461b7"
 
 [[records]]
 
@@ -3009,8 +3009,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -3026,7 +3026,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "04ececfc-da35-4296-a634-59c356f22dbb"
 type_name = "acacia.image.texture"
-object_sha256 = "72057ec0e8e6fa2637c439c93a1d216796a668a2ad5c798e6bbec54ebab16f84"
+object_sha256 = "9367d11ea8567fad2d27f91071e29653c3c3a5eb2dc6122d1dec67dab50d5833"
 
 [[records]]
 
@@ -3090,8 +3090,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -3107,7 +3107,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "6a355fa4-aeb0-4fd3-aac7-1043f6433a74"
 type_name = "acacia.image.texture"
-object_sha256 = "e82f7a7f428095065848bf0bc3b85a0eec5be141eff3bc761742f2f075578c12"
+object_sha256 = "51ee132edb0891880f27adc57c7e6936724ee6562dbd30f5ef2c820c993a3201"
 
 [[records]]
 
@@ -3171,8 +3171,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -3188,7 +3188,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "b749fd67-5a8b-40cc-89a5-92d6167acdda"
 type_name = "acacia.image.texture"
-object_sha256 = "7b166d2c59e60839751a55953960990554ab63f518be97b354e95dfcfa2d4454"
+object_sha256 = "11302de43b5e9a787b59e9a93cbf86edd70d054622aa9ccdbab31dc5581f2cdb"
 
 [[records]]
 
@@ -3252,8 +3252,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -3269,7 +3269,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "6b0ca844-0566-449e-ac0f-01cc3c686a26"
 type_name = "acacia.image.texture"
-object_sha256 = "7066ef2e7ca54eec786226cce20f57d3630cc5b9c9f55c5e8deb5ca0b51117ed"
+object_sha256 = "af2dcfa038b6e2c18af8161af2779c5d2e5dbc036e9f85ba751c77be8b455d9a"
 
 [[records]]
 
@@ -3333,8 +3333,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -3350,7 +3350,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "cab86323-965f-483a-80ea-c3ff902231fa"
 type_name = "acacia.image.texture"
-object_sha256 = "5e37836ff6c30063f7811637c6f14751ef2c07229ab72cbf87b9bfacecff3fa3"
+object_sha256 = "40e7d75623f7a25279bcc6d9d902b5b5726139fa564a47a33e7ca8a4ea258146"
 
 [[records]]
 
@@ -3414,8 +3414,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -3431,7 +3431,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "02954621-4c87-4f70-b5e4-4cf9e19e10f7"
 type_name = "acacia.image.texture"
-object_sha256 = "0ee5ba3f7e093e348bc5448e2f30babd15f534d55878fe802dd4fe2a31a9a496"
+object_sha256 = "049006309102ddfdc085eb5bb5a8e39c49dfe507e9dbe165fbddc8ba97c12e67"
 
 [[records]]
 
@@ -3495,8 +3495,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -3512,7 +3512,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "f4b397dd-7c6e-4a75-8cb4-c8f9c1c3c34b"
 type_name = "acacia.image.texture"
-object_sha256 = "a5d3fd883f7610e068fbf394576b275c3cd251b74f8c8d4ce51d40f8d26aa4c6"
+object_sha256 = "d71e16fc41a2f2b9632fbf914971da4e5641113a940463fc1f5a14c0be850440"
 
 [[records]]
 
@@ -3576,8 +3576,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -3593,7 +3593,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "e6d42783-ffc5-4bb5-8444-ce28ed46a948"
 type_name = "acacia.image.texture"
-object_sha256 = "0945e0d7445fe970484bc5558769b0891f35dab282f72aca5f4d938649b2c578"
+object_sha256 = "0a470a5c281d1cfa94a2d9059d8848d15f53faa75a7e401dcea57763348dc13b"
 
 [[records]]
 
@@ -3657,8 +3657,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -3674,7 +3674,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "79904a0e-3523-42a5-ac1f-3e8399b6a41d"
 type_name = "acacia.image.texture"
-object_sha256 = "4087a2a516a7abc59069dd4522216b9d34d9fdd9c2a60c595db074703366d27b"
+object_sha256 = "32d10e01cad9ca9eb301ed92b1ac397b5bb22e9cf103590e93ce6f87c57f5b66"
 
 [[records]]
 
@@ -3738,8 +3738,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -3755,7 +3755,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "2d8ebc78-29f1-40b3-a62b-b0f528e52b34"
 type_name = "acacia.image.texture"
-object_sha256 = "80fc329a95f6c0a8d857976bce397a48092a8b9143d50a8b406613304b1cbe6e"
+object_sha256 = "5e1e5518b97800143fd58219bae56174936aef47bac6ec1d7edb847a303ac399"
 
 [[records]]
 
@@ -3819,8 +3819,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -3836,7 +3836,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "6f7a524b-33cb-4c05-97f6-afc79c30986b"
 type_name = "acacia.image.texture"
-object_sha256 = "16ce551d7f89819e174c503f1f0e77d6cb149616a26b2eeceaa34a245b19c127"
+object_sha256 = "ca2f33991b12a7d821f085b64648fc8f92cc5c3a2440c233390bf9ba8c43b181"
 
 [[records]]
 
@@ -3900,8 +3900,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -3917,7 +3917,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "4a7508d8-1fb0-4a56-b821-a625a9b82e36"
 type_name = "acacia.image.texture"
-object_sha256 = "54875787998e3fdbc9d9347d11b6639b7e5371e39bee06a464bea678c8542b3b"
+object_sha256 = "594be05a0806b3f788a997305f6ab42f8e49b9c6c86183ac225331c673d4cc73"
 
 [[records]]
 
@@ -3981,8 +3981,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -3998,7 +3998,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "1261a77f-6081-43aa-b8f8-40fd31c07c6c"
 type_name = "acacia.image.texture"
-object_sha256 = "7fa32f2517838ada674cd2927d066e4805115ab3f9da017b8964cab00184282c"
+object_sha256 = "f7ff460aa245c41f2513607d59fcd899211ba4d5648a2e6776be3d64696000a1"
 
 [[records]]
 
@@ -4062,8 +4062,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -4079,7 +4079,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "4f0e5c30-1d9d-43ce-b3cc-d9908b194678"
 type_name = "acacia.image.texture"
-object_sha256 = "24d165dcd3b7790618d429c77031e74af7bbbfa4a37d567e70638ec663d36d74"
+object_sha256 = "a2841ba80bcc8ff77facb26f3f88bfdf95c2a687b69cd44285a1e5ef2c852500"
 
 [[records]]
 
@@ -4143,8 +4143,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -4160,7 +4160,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "79d95c38-a2bd-4af7-88bf-1c9f9dd8982f"
 type_name = "acacia.image.texture"
-object_sha256 = "766b508be1e2e4788ed29df70a24e0f9d6ba6cbf5f4856ba7979d5fe577704b2"
+object_sha256 = "974a641c0d105bb4d6f78d9b31065977a674a260e1678f0283f51dc438debf92"
 
 [[records]]
 
@@ -4224,8 +4224,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -4241,7 +4241,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "bff99d7a-c921-4437-bf89-d20a2b797d00"
 type_name = "acacia.image.texture"
-object_sha256 = "8c0d8dba841cfc8e06c6f12fd9a582747a3ec75be3b1faf93b0a568102e2d649"
+object_sha256 = "765ab5589b21eba8e1119945723f69703ac6ed8a1d9d15a4cff203627588d91f"
 
 [[records]]
 
@@ -4305,8 +4305,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -4322,7 +4322,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "d81fa5b1-7d0e-4bf5-8302-0db30c77af86"
 type_name = "acacia.image.texture"
-object_sha256 = "9581ce3834932d32c3bfa96caca5dcce1c4ae152af71b9d23d84beedc34424eb"
+object_sha256 = "d38fe9cc113b3df966f89198655c6155f1d27433ed8b4d9027d941dbe5ffbb44"
 
 [[records]]
 
@@ -4386,8 +4386,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -4403,7 +4403,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "842ea34e-d98b-4923-afcf-c0538afc3d9f"
 type_name = "acacia.image.texture"
-object_sha256 = "5dd4d1c60614eb3a46dae89991e646e4a27c982d68ff4dc89b06a18240e54c18"
+object_sha256 = "e8564d1c2238a52d7aaa3cb69398d4ddb168477dc6aeeccec0c356d854e02189"
 
 [[records]]
 
@@ -4467,8 +4467,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -4484,7 +4484,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "37a4fc43-399c-4f23-bb8a-19f898fe8fd8"
 type_name = "acacia.image.texture"
-object_sha256 = "a2b0bd871db4a7ca103061c0c7f2960b341416a27541eb324813b260deb4813c"
+object_sha256 = "566726138f7fd36040067470ab65cf7c72df87363d52aaca707924f71f0f4f59"
 
 [[records]]
 
@@ -4548,8 +4548,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -4565,7 +4565,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "a817c9f5-db4f-465c-9b8d-5eb6115db230"
 type_name = "acacia.image.texture"
-object_sha256 = "e7868f00e518b6baf9b311cdc3d1820fc6dd45e09c1ceec52d28da83153a59ad"
+object_sha256 = "dc49a57ab09db67bcd2994ad9fd361e3182a687994aeed6c2d56a0d6e5455ae5"
 
 [[records]]
 
@@ -4629,8 +4629,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -4646,7 +4646,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "cf86158d-9449-4e0a-98da-45be82de7722"
 type_name = "acacia.image.texture"
-object_sha256 = "8850dca8b43b84a0b6c1fa5bd8df2e71dcedf8c348f122cb94ce7834b8656736"
+object_sha256 = "5e62b5d156d7feb9e489b17d511d6af891fd484aaccf87513aaba8a4971fdfe4"
 
 [[records]]
 
@@ -4664,8 +4664,8 @@ content_sha256 = "013a5bd8b4f4729000b3267023a698e47397fe1556c3deef80ce9e4f6270f4
 [records.action.target]
 platform = "macos"
 architecture = "aarch64"
-role = "editor"
-texture_format = "original"
+role = "client"
+texture_format = "bc"
 max_texture_size = 4096
 
 [records.action.importer]

@@ -74,6 +74,7 @@ pub struct Inspector {
     panel: Option<InspectorPanel>,
     draft: Option<(UiElementId, Draft)>,
     picker: Option<picker::Picker>,
+    picker_popup: Option<UiElementId>,
     replacements: Vec<(UiElementId, String)>,
     reset_picker: bool,
     clear_focus: Option<u64>,
@@ -84,10 +85,25 @@ impl Inspector {
         self.picker.is_some()
     }
 
+    pub fn take_picker_build(&mut self, event: &UiActionEvent, session: &SessionHandle) -> bool {
+        if event.authored_id() == "picker-build"
+            && event.kind() == UiActionKind::Command
+            && self
+                .picker
+                .as_ref()
+                .is_some_and(|picker| picker.can_build(&session.read().snapshot))
+        {
+            self.picker = None;
+            true
+        } else {
+            false
+        }
+    }
+
     pub fn open_components(&mut self) {
         if let Some(panel) = &self.panel {
             if panel.target.target_type == "node" {
-                self.picker = Some(picker::Picker::components(panel.target.stamp.clone()));
+                self.picker = Some(picker::Picker::components(panel.target.stamp.clone(), None));
                 self.reset_picker = true;
             }
         }
@@ -102,6 +118,13 @@ impl Inspector {
     ) {
         let structure = AssetStructurePanel::from_snapshot(snapshot);
         let panel = InspectorPanel::from_snapshot(snapshot, &structure);
+        if self
+            .picker
+            .as_ref()
+            .is_some_and(|picker| !picker.matches(snapshot))
+        {
+            self.picker = None;
+        }
         for (name, value) in [
             ("inspector-name", panel.target.name.as_str()),
             ("inspector-source", panel.target.source.as_str()),
@@ -131,13 +154,19 @@ impl Inspector {
         ] {
             flag(commands, document, name, value);
         }
-        let rows = panel
-            .rows
-            .iter()
-            .filter(|row| row.editor_kind != "inspector-actions")
-            .map(field_row)
-            .collect();
-        collections.publish(commands, document, "inspector-fields", rows);
+        // A field's stamp changes after an edit. Keep the controls that opened
+        // a picker mounted until it closes, so a flags edit cannot recycle its
+        // anchor and dismiss the popup. The picker reads each fresh snapshot;
+        // the field projection catches up as soon as the choice session ends.
+        if self.picker.is_none() {
+            let rows = panel
+                .rows
+                .iter()
+                .filter(|row| row.editor_kind != "inspector-actions")
+                .map(field_row)
+                .collect();
+            collections.publish(commands, document, "inspector-fields", rows);
+        }
         picker::publish(
             self.picker.as_ref(),
             commands,
@@ -145,11 +174,25 @@ impl Inspector {
             snapshot,
             collections,
         );
-        if self.reset_picker {
-            if let Some(view) = elements.get("field-options") {
-                commands.set_selected_keys(view, &[]);
-                self.reset_picker = false;
+        if let Some(picker) = &self.picker {
+            if let Some(popup) = elements.get("field-picker-popup") {
+                if self.reset_picker || self.picker_popup != Some(popup) {
+                    commands.open_popup(
+                        popup,
+                        picker.anchor.or_else(|| elements.get("inspector-add")),
+                    );
+                    if let Some(view) = elements.get("field-options") {
+                        commands.set_selected_keys(view, &[]);
+                    }
+                    if let Some(filter) = elements.get("picker-filter") {
+                        commands.focus(filter);
+                    }
+                    self.picker_popup = Some(popup);
+                    self.reset_picker = false;
+                }
             }
+        } else if let Some(popup) = self.picker_popup.take() {
+            commands.close_popup(popup);
         }
         for (element, value) in self.replacements.drain(..) {
             commands.declare_access(element);
@@ -284,6 +327,9 @@ impl Inspector {
         };
         if id == "inspector-add" {
             self.open_components();
+            if let Some(picker) = &mut self.picker {
+                picker.anchor = Some(event.source());
+            }
             return Some(Ok(()));
         }
         let row = self
@@ -295,7 +341,11 @@ impl Inspector {
             .clone();
         match id {
             "field-picker" => {
-                self.picker = Some(picker::Picker::field(row));
+                self.picker = Some(picker::Picker::field(
+                    row,
+                    self.panel.as_ref()?.target.stamp.clone(),
+                    event.source(),
+                ));
                 self.reset_picker = true;
                 Some(Ok(()))
             }
@@ -413,8 +463,11 @@ fn field_row(row: &InspectorRow) -> UiCollectionRow {
     let prepare = kind == "ui-authoring-action-row";
     let ui_element = kind == "ui-element";
     let array = kind == "array-header";
-    let toggle = matches!(kind, "bool" | "toggle");
-    let picker = matches!(kind, "enum" | "asset" | "node" | "flags");
+    let toggle = matches!(kind, "bool" | "toggle" | "node-asset-bool");
+    let picker = matches!(
+        kind,
+        "enum" | "asset" | "node" | "flags" | "reference-type" | "ui-style-enum"
+    );
     UiCollectionRow::new(&row.stamp)
         .text("name", &row.name)
         .text("value", &row.value)
