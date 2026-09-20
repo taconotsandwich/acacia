@@ -1,0 +1,227 @@
+import { Theme } from "../../acacia-editor-app/ui/theme.slint";
+import { FlatButton, FlatButtonChrome } from "../../acacia-editor-app/ui/primitives.slint";
+import { Icons } from "../../acacia-editor-app/ui/icons.slint";
+import { Tooltips, TooltipLayer } from "../../acacia-editor-app/ui/tooltip.slint";
+import { PackageRow, ProjectRow, TemplatePresetRow } from "models.slint";
+import { LauncherWorkspace } from "workspace.slint";
+
+export component AppWindow inherits Window {
+    title: "Acacia Launcher";
+    // `preferred-` (not fixed `width`/`height`) so min != max and the winit
+    // backend keeps the window resizable, matching MainWindow (finding N13:
+    // a fixed size drops the maximize control and leaves the 340px sidebar +
+    // detail pane unable to grow).
+    preferred-width: 1120px;
+    preferred-height: 720px;
+    min-width: 760px;
+    min-height: 480px;
+    background: Theme.window-bg;
+
+    in-out property <[ProjectRow]> projects;
+    in property <int> selected-index: -1;
+    in-out property <string> project-root;
+    in-out property <string> project-root-input;
+    in-out property <string> new-project-name;
+    in-out property <string> external-project-path;
+    in-out property <string> status-message;
+    in-out property <string> empty-projects-message: "Create a project or add an existing one.";
+    in-out property <bool> create-mode: false;
+    in-out property <string> create-error;
+    in property <string> new-project-preview;
+    // The New Project wizard's template buttons, seeded once at startup from
+    // `acacia_launcher_app::template_presets`.
+    in property <[TemplatePresetRow]> template-presets;
+    // The currently applied template preset's id, mirroring the editor's
+    // `new-project-template`. Rust sets it to `default_template_id` when the
+    // wizard opens (the packages it seeds) and to the applied preset id on each
+    // Apply, so the template chips can show which one is active.
+    in property <string> selected-template-id;
+    in-out property <[PackageRow]> create-package-rows;
+    in-out property <string> package-filter;
+    in property <string> selected-name;
+    in property <string> selected-path;
+    in property <string> selected-status;
+    in property <string> selected-details;
+    in property <bool> selected-valid;
+    in property <bool> has-selection: false;
+    in-out property <bool> confirm-delete: false;
+    in-out property <string> pending-delete-name;
+    // The two delete-banner actions offered for the selected project, computed
+    // in Rust from its `missing`/`external` flags. "Remove from List" appears
+    // for a missing folder (nothing to Trash) or an external project; "Move to
+    // Trash" appears only while the folder still exists on disk.
+    in-out property <bool> pending-delete-can-remove: false;
+    in-out property <bool> pending-delete-can-trash: false;
+
+    callback refresh();
+    callback start-create-project();
+    callback cancel-create-project();
+    callback apply-project-root(string);
+    callback browse-project-root();
+    callback create-project(string);
+    callback toggle-create-package(string, bool);
+    callback apply-template-preset(string);
+    callback filter-create-packages(string);
+    callback add-external-project(string);
+    callback browse-external-project();
+    callback open-selected(int);
+    callback reveal-selected(int);
+    callback request-delete-selected(int);
+    callback confirm-delete-selected();
+    callback confirm-unregister-selected();
+    callback cancel-delete();
+    callback select-project(int);
+    callback preview-project-name(string);
+
+    changed new-project-name => {
+        root.preview-project-name(root.new-project-name);
+    }
+    changed package-filter => {
+        root.filter-create-packages(root.package-filter);
+    }
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: Theme.toolbar-height;
+        background: Theme.header-bg;
+        Rectangle {
+            y: parent.height - 1px;
+            height: 1px;
+            background: Theme.border;
+        }
+        HorizontalLayout {
+            width: 100%;
+            height: 100%;
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
+            spacing: Theme.spacing-norm;
+            Text {
+                // The OS title bar already reads "Acacia Launcher"; repeating
+                // it here just to prefix "Local projects" told the user
+                // nothing new (L10). Keep the more informative half only.
+                text: "Local projects";
+                color: Theme.text;
+                font-size: Theme.font-label;
+                font-family: Theme.ui-font;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                background: transparent;
+            }
+            FlatButtonChrome {
+                text: "New Project";
+                icon: Icons.plus;
+                prominent: true;
+                clicked => {
+                    root.start-create-project();
+                }
+            }
+            FlatButton {
+                icon: Icons.refresh;
+                tooltip: "Refresh project list";
+                clicked => {
+                    root.refresh();
+                }
+            }
+        }
+    }
+
+    body := LauncherWorkspace {
+        x: 0px;
+        y: Theme.toolbar-height;
+        width: root.width;
+        height: Math.max(0px, root.height - Theme.toolbar-height - Theme.status-height);
+        projects <=> root.projects;
+        selected-index: root.selected-index;
+        project-root: root.project-root;
+        project-root-input <=> root.project-root-input;
+        new-project-name <=> root.new-project-name;
+        external-project-path <=> root.external-project-path;
+        empty-projects-message: root.empty-projects-message;
+        create-mode: root.create-mode;
+        create-error: root.create-error;
+        new-project-preview: root.new-project-preview;
+        template-presets: root.template-presets;
+        selected-template-id: root.selected-template-id;
+        create-package-rows <=> root.create-package-rows;
+        package-filter <=> root.package-filter;
+        selected-name: root.selected-name;
+        selected-path: root.selected-path;
+        selected-status: root.selected-status;
+        selected-details: root.selected-details;
+        selected-valid: root.selected-valid;
+        has-selection: root.has-selection;
+        confirm-delete: root.confirm-delete;
+        pending-delete-name: root.pending-delete-name;
+        pending-delete-can-remove: root.pending-delete-can-remove;
+        pending-delete-can-trash: root.pending-delete-can-trash;
+        start-create-project => { root.start-create-project(); }
+        cancel-create-project => { root.cancel-create-project(); }
+        apply-project-root(path) => { root.apply-project-root(path); }
+        browse-project-root => { root.browse-project-root(); }
+        create-project(name) => { root.create-project(name); }
+        toggle-create-package(index, enabled) => { root.toggle-create-package(index, enabled); }
+        apply-template-preset(id) => { root.apply-template-preset(id); }
+        add-external-project(path) => { root.add-external-project(path); }
+        browse-external-project => { root.browse-external-project(); }
+        open-selected(index) => { root.open-selected(index); }
+        reveal-selected(index) => { root.reveal-selected(index); }
+        request-delete-selected(index) => { root.request-delete-selected(index); }
+        confirm-delete-selected => { root.confirm-delete-selected(); }
+        confirm-unregister-selected => { root.confirm-unregister-selected(); }
+        cancel-delete => { root.cancel-delete(); }
+        select-project(index) => { root.select-project(index); }
+    }
+
+
+    Rectangle {
+        x: 0px;
+        y: root.height - Theme.status-height;
+        width: root.width;
+        height: Theme.status-height;
+        background: Theme.status-bg;
+        Rectangle {
+            y: 0px;
+            height: 1px;
+            background: Theme.border;
+        }
+        HorizontalLayout {
+            width: 100%;
+            height: 100%;
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
+            spacing: 12px;
+            Text {
+                text: root.status-message;
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            Text {
+                text: root.has-selection ? root.selected-name : "No selection";
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                overflow: elide;
+            }
+        }
+    }
+
+    // Window-root tooltip painter, declared LAST so it draws over every control.
+    // TooltipBubble reporters (embedded in FlatButton) publish text +
+    // window-coordinate position to the Tooltips globals; this paints there
+    // above all chrome. Mirrors the gate in acacia-editor-app/ui/main.slint.
+    if Tooltips.tooltip-text != "": TooltipLayer {
+        window-width: root.width;
+        window-height: root.height;
+    }
+}

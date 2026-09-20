@@ -60,8 +60,8 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
     let root = temp.path();
     let bin_dir = root.join("target/release");
     std::fs::create_dir_all(&bin_dir).unwrap();
-    let launcher_bin = compile_macho(&bin_dir, "acacia-launcher");
-    let editor_bin = compile_macho(&bin_dir, "acacia-editor-shell");
+    let launcher_bin = compile_macho(&bin_dir, "acacia-launcher-app");
+    let editor_bin = compile_macho(&bin_dir, "acacia-editor-app");
     let play_child_bin = compile_macho(&bin_dir, "acacia-play-child");
     let cli_bin = compile_macho(&bin_dir, "acacia");
     let import_worker_bin = compile_macho(&bin_dir, "acacia-import-worker");
@@ -105,8 +105,8 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
     let signed_app = root.join("target/dev-package/macos/acacia.app");
     for entry in [
         "Contents/MacOS/acacia",
-        "Contents/MacOS/acacia-launcher",
-        "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-shell",
+        "Contents/MacOS/acacia-launcher-app",
+        "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-app",
         "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-play-child",
         "Contents/MacOS/acacia-cli",
         "Contents/MacOS/acacia-import-worker",

@@ -26,7 +26,7 @@ isolation-editor-default-check:
 [group("feature-isolation"), group("unix-desktop")]
 [metadata("id=isolation.editor-shell-default-check", "timeout=600", "host=unix-desktop")]
 isolation-editor-shell-default-check:
-    cargo check --all-targets -p acacia-editor-shell
+    cargo check --all-targets -p acacia-editor-app
 
 # node scripting-off tests
 [group("feature-isolation"), group("general")]
@@ -134,7 +134,7 @@ isolation-editor-runtime-editor-only-lint:
 [group("feature-isolation"), group("unix-desktop")]
 [metadata("id=isolation.editor-shell-render-check", "timeout=900", "host=unix-desktop")]
 isolation-editor-shell-render-check:
-    cargo check -p acacia-editor-shell --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering
+    cargo check -p acacia-editor-app --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering
 
 # optional Tracy scope and timestamp clock tests
 [group("feature-isolation"), group("general")]

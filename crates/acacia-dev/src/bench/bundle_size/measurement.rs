@@ -383,7 +383,7 @@ fn validate_feature_tree(tree: &str) -> Result<(), String> {
         "acacia-script-cs v",
         "acacia-editor v",
         "acacia-editor-runtime v",
-        "acacia-editor-shell v",
+        "acacia-editor-app v",
         "slint v",
         "toml v",
         "toml_edit v",

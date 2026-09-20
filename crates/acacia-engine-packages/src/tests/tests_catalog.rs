@@ -236,7 +236,7 @@ fn editor_profile_artifacts_follow_resolved_packages() {
     assert!(editor_core_artifacts.contains(&BundleArtifact::Cli));
     assert!(editor_core_artifacts.contains(&BundleArtifact::ManagedEngine));
     assert!(editor_core_artifacts.contains(&BundleArtifact::ManagedEditor));
-    assert!(editor_core_artifacts.contains(&BundleArtifact::EditorShell));
+    assert!(editor_core_artifacts.contains(&BundleArtifact::EditorApp));
     assert!(editor_core_artifacts.contains(&BundleArtifact::Launcher));
 
     let two_d = resolve_editor_build_profile(&root, "2d").unwrap();
@@ -244,7 +244,7 @@ fn editor_profile_artifacts_follow_resolved_packages() {
     assert!(two_d_artifacts.contains(&BundleArtifact::Cli));
     assert!(two_d_artifacts.contains(&BundleArtifact::ManagedEngine));
     assert!(two_d_artifacts.contains(&BundleArtifact::ManagedEditor));
-    assert!(two_d_artifacts.contains(&BundleArtifact::EditorShell));
+    assert!(two_d_artifacts.contains(&BundleArtifact::EditorApp));
     assert!(two_d_artifacts.contains(&BundleArtifact::Launcher));
 }
 
@@ -374,7 +374,7 @@ fn editor_manifest_path_candidates_cover_app_and_plain_binary() {
         ]
     );
 
-    let binary = Path::new("/tmp/target/debug/acacia-editor-shell");
+    let binary = Path::new("/tmp/target/debug/acacia-editor-app");
     assert_eq!(
         editor_package_manifest_candidates_from_executable(binary),
         vec![PathBuf::from("/tmp/target/debug/editor-package-build.json")]

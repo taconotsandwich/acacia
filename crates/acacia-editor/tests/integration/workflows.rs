@@ -134,7 +134,7 @@ fn headless_component_manifest(project_root: &std::path::Path) -> DescriptorMani
     gain.default_value = Some(DescriptorValue::new(0.75));
     descriptor.fields.push(gain);
     // The real editor resolves the package-filtered builtin manifest for the
-    // opened project (acacia-editor-shell startup_host.rs); build on top of it
+    // opened project (acacia-editor-app startup_host.rs); build on top of it
     // so the components seeded by the default template resolve here too.
     let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
         .expect("fixture project manifest must load");

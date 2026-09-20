@@ -14,7 +14,7 @@ use super::{
 };
 
 pub(super) const BUNDLE_OWNER_FILE: &str = ".acacia-dev-bundle-owner";
-pub(super) const COMMANDS: [&str; 3] = ["acacia", "acacia-launcher", "acacia-editor-shell"];
+pub(super) const COMMANDS: [&str; 3] = ["acacia", "acacia-launcher-app", "acacia-editor-app"];
 const ACTIVE_SCHEMA_V1: u64 = 1;
 const RECEIPT_SCHEMA_V1: u64 = 1;
 

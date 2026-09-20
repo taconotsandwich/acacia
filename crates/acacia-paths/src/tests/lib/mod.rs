@@ -17,7 +17,7 @@ fn macos_contents_dir_recognizes_flat_app_executable() {
 #[test]
 fn outer_macos_contents_dir_recognizes_nested_helper_executable() {
     let executable = Path::new(
-        "/Applications/Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-shell",
+        "/Applications/Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-app",
     );
 
     assert_eq!(
@@ -31,7 +31,7 @@ fn outer_macos_contents_dir_recognizes_an_installed_bundle_root() {
     // An installed development bundle stages the same tree under a directory
     // named `payload`, which carries no `.app` extension.
     let executable = Path::new(
-        "/home/u/.local/share/acacia/dev-bundles/editor/payload/Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-shell",
+        "/home/u/.local/share/acacia/dev-bundles/editor/payload/Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-app",
     );
 
     assert_eq!(
@@ -57,7 +57,7 @@ fn macos_bundle_helpers_reject_non_bundle_executable() {
 #[test]
 fn bundled_macos_contents_dir_prefers_outer_bundle_and_falls_back_to_flat_bundle() {
     let helper_executable = Path::new(
-        "/Applications/Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-shell",
+        "/Applications/Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-app",
     );
     let flat_executable = Path::new("/X/Foo.app/Contents/MacOS/bin");
 

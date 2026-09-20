@@ -714,6 +714,63 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-editor-app"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-api-manifest",
+ "acacia-app",
+ "acacia-asset",
+ "acacia-binary",
+ "acacia-console",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor",
+ "acacia-editor-host",
+ "acacia-editor-manifest",
+ "acacia-editor-protocol",
+ "acacia-editor-runtime",
+ "acacia-editor-test-support",
+ "acacia-editor-theme",
+ "acacia-engine-packages",
+ "acacia-gizmos",
+ "acacia-gpu",
+ "acacia-gpu-test-support",
+ "acacia-graph",
+ "acacia-graph-view",
+ "acacia-import",
+ "acacia-light3d",
+ "acacia-mesh",
+ "acacia-module-files",
+ "acacia-node",
+ "acacia-paths",
+ "acacia-profiler",
+ "acacia-project",
+ "acacia-shader-aot",
+ "acacia-ui-compiler",
+ "acacia-ui-controls",
+ "acacia-video",
+ "glam 0.33.7",
+ "image",
+ "objc2 0.6.4",
+ "objc2-app-kit 0.3.2",
+ "opener",
+ "raw-window-handle",
+ "rfd",
+ "serde",
+ "serde_json",
+ "slint",
+ "slint-build",
+ "syn 2.0.118",
+ "tempfile",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+ "wgpu",
+]
+
+[[package]]
 name = "acacia-editor-cdylib"
 version = "0.1.0"
 dependencies = [
@@ -957,63 +1014,6 @@ dependencies = [
  "toml",
  "tracing",
  "uuid",
-]
-
-[[package]]
-name = "acacia-editor-shell"
-version = "0.1.0"
-dependencies = [
- "acacia-api-desc",
- "acacia-api-manifest",
- "acacia-app",
- "acacia-asset",
- "acacia-binary",
- "acacia-console",
- "acacia-core",
- "acacia-ecs",
- "acacia-editor",
- "acacia-editor-host",
- "acacia-editor-manifest",
- "acacia-editor-protocol",
- "acacia-editor-runtime",
- "acacia-editor-test-support",
- "acacia-editor-theme",
- "acacia-engine-packages",
- "acacia-gizmos",
- "acacia-gpu",
- "acacia-gpu-test-support",
- "acacia-graph",
- "acacia-graph-view",
- "acacia-import",
- "acacia-light3d",
- "acacia-mesh",
- "acacia-module-files",
- "acacia-node",
- "acacia-paths",
- "acacia-profiler",
- "acacia-project",
- "acacia-shader-aot",
- "acacia-ui-compiler",
- "acacia-ui-controls",
- "acacia-video",
- "glam 0.33.7",
- "image",
- "objc2 0.6.4",
- "objc2-app-kit 0.3.2",
- "opener",
- "raw-window-handle",
- "rfd",
- "serde",
- "serde_json",
- "slint",
- "slint-build",
- "syn 2.0.118",
- "tempfile",
- "toml",
- "tracing",
- "tracing-subscriber",
- "uuid",
- "wgpu",
 ]
 
 [[package]]
@@ -1393,7 +1393,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-launcher"
+name = "acacia-launcher-app"
 version = "0.1.0"
 dependencies = [
  "acacia-editor-protocol",

@@ -42,7 +42,7 @@ editor-cli-session: import-fixture-worker editor-play-child-fixture
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 [env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
 editor-declaration-reload: import-fixture-worker editor-play-child-fixture editor-managed-declarations
-    env -u CARGO_BUILD_TARGET -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-editor-shell --bin acacia-editor-shell --features import-worker-fixtures background_work::builds::tests::declaration_reload:: -- --ignored --test-threads=1
+    env -u CARGO_BUILD_TARGET -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-editor-app --bin acacia-editor-app --features import-worker-fixtures background_work::builds::tests::declaration_reload:: -- --ignored --test-threads=1
 
 # editor workflow tests
 [group("editor"), group("unix-desktop")]

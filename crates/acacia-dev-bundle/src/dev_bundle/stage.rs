@@ -14,7 +14,7 @@ pub fn macos_editor_helper_app_path(app_dir: &Path) -> PathBuf {
 }
 
 pub fn macos_editor_helper_executable_path(app_dir: &Path) -> PathBuf {
-    macos_editor_helper_app_path(app_dir).join("Contents/MacOS/acacia-editor-shell")
+    macos_editor_helper_app_path(app_dir).join("Contents/MacOS/acacia-editor-app")
 }
 
 fn stage_editor_package_manifest(resources_dir: &Path, manifest_path: &Path) -> Result<(), String> {
@@ -114,12 +114,12 @@ pub(super) fn stage_macos_acacia_bundle(
     // assigns it a distinct application identity and Dock tile. Launcher lookup
     // and the editor's managed runtime, samples, and package manifest resolution
     // recognise that helper prefix and resolve from the outer app's `Contents`.
-    // `acacia-launcher` stays as a sibling alias for parity with the Linux
-    // `bin/acacia-launcher` layout. `acacia-cli` is the bundled full CLI; the
+    // `acacia-launcher-app` stays as a sibling alias for parity with the Linux
+    // `bin/acacia-launcher-app` layout. `acacia-cli` is the bundled full CLI; the
     // launcher is the sole front door, so no `acacia-editor` dispatcher binary
     // is staged.
     symlink_file_replace(launcher_bin, &macos_dir.join("acacia"))?;
-    symlink_file_replace(launcher_bin, &macos_dir.join("acacia-launcher"))?;
+    symlink_file_replace(launcher_bin, &macos_dir.join("acacia-launcher-app"))?;
     symlink_file_replace(editor_bin, &macos_editor_helper_executable_path(app_dir))?;
     symlink_file_replace(
         play_child_bin,
@@ -195,11 +195,11 @@ pub(super) fn stage_linux_acacia_bundle(
         .map_err(|err| format!("create {}: {err}", bin_dir.display()))?;
     std::fs::create_dir_all(&resources_dir)
         .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
-    // `bin/acacia` is the real CLI and `bin/acacia-launcher` the sole front
+    // `bin/acacia` is the real CLI and `bin/acacia-launcher-app` the sole front
     // door; the editor shell is spawned by the launcher. No `acacia-editor`
     // dispatcher binary is staged.
-    symlink_file_replace(launcher_bin, &bin_dir.join("acacia-launcher"))?;
-    symlink_file_replace(editor_bin, &bin_dir.join("acacia-editor-shell"))?;
+    symlink_file_replace(launcher_bin, &bin_dir.join("acacia-launcher-app"))?;
+    symlink_file_replace(editor_bin, &bin_dir.join("acacia-editor-app"))?;
     symlink_file_replace(
         play_child_bin,
         &bin_dir.join(binary_name("acacia-play-child")),
@@ -313,7 +313,7 @@ fn editor_bundle_info_plist() -> String {
 	<key>CFBundleDisplayName</key>
 	<string>Acacia Editor</string>
 	<key>CFBundleExecutable</key>
-	<string>acacia-editor-shell</string>
+	<string>acacia-editor-app</string>
 	<key>CFBundleIdentifier</key>
 	<string>dev.acacia.editor</string>
 	<key>CFBundleName</key>

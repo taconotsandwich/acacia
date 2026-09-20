@@ -1,5 +1,5 @@
 //! Headless widget math shared by the runtime UI kit (`acacia-ui`) and the
-//! Slint editor (`acacia-editor-shell`): the pure control and edit reducers and
+//! Slint editor (`acacia-editor-app`): the pure control and edit reducers and
 //! the state they operate on. No engine types beyond the text crate's edit
 //! geometry, so both front-ends map pointers, edit text and format values
 //! through one implementation.

@@ -151,7 +151,7 @@ impl Layout {
 
     pub(super) fn desktop_contents(&self) -> Option<String> {
         self.desktop.as_ref().map(|_| {
-            let executable = self.payload.join("bin/acacia-launcher");
+            let executable = self.payload.join("bin/acacia-launcher-app");
             let quoted = executable.to_string_lossy()
                 .replace('\\', "\\\\")
                 .replace('"', "\\\"")

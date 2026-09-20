@@ -86,8 +86,8 @@ members = [
     "crates/acacia-editor-mcp",
     "crates/acacia-editor-runtime",
     "crates/acacia-editor-host",
-    "crates/acacia-editor-shell",
-    "crates/acacia-launcher",
+    "crates/acacia-editor-app",
+    "crates/acacia-launcher-app",
     "crates/acacia-dev",
     "crates/acacia-module-files",
     "crates/acacia-dev-bundle",
@@ -245,7 +245,7 @@ ignore = "=0.4.33"
 libc = { version = "=0.2.189", default-features = false }
 tracing = { version = "=0.1.44", features = ["release_max_level_info"] }
 # No env-filter here: the RUST_LOG matcher drags regex-automata/regex-syntax
-# into every consumer. Crates that want it opt in (acacia-editor-shell's edge,
+# into every consumer. Crates that want it opt in (acacia-editor-app's edge,
 # acacia-runtime's `env-filter` feature); release game builds leave it off.
 tracing-subscriber = { version = "=0.3.23" }
 glob = "=0.3.4"

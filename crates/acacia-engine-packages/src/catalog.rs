@@ -24,7 +24,7 @@ pub enum BundleArtifact {
     Cli,
     ManagedEngine,
     ManagedEditor,
-    EditorShell,
+    EditorApp,
     Launcher,
 }
 
@@ -34,7 +34,7 @@ impl BundleArtifact {
             Self::Cli => "cli",
             Self::ManagedEngine => "managed-engine",
             Self::ManagedEditor => "managed-editor",
-            Self::EditorShell => "editor-shell",
+            Self::EditorApp => "editor-app",
             Self::Launcher => "launcher",
         }
     }
@@ -65,7 +65,7 @@ pub struct EnginePackageSpec {
     pub editor_features: &'static [&'static str],
     pub editor_manifest_features: &'static [&'static str],
     pub editor_runtime_features: &'static [&'static str],
-    pub editor_shell_features: &'static [&'static str],
+    pub editor_app_features: &'static [&'static str],
     /// Features projected into the `acacia` facade crate — the Rust-library
     /// distribution surface for games. Explicit and opt-in like
     /// `server_runtime_features`: the facade never inherits presentation
@@ -79,7 +79,7 @@ pub struct EnginePackageSpec {
     pub editor_feature_entries: &'static [&'static str],
     pub editor_manifest_feature_entries: &'static [&'static str],
     pub editor_runtime_feature_entries: &'static [&'static str],
-    pub editor_shell_feature_entries: &'static [&'static str],
+    pub editor_app_feature_entries: &'static [&'static str],
     pub facade_feature_entries: &'static [&'static str],
 }
 
@@ -126,7 +126,7 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     editor_runtime_features: Vec<String>,
     #[serde(default)]
-    editor_shell_features: Vec<String>,
+    editor_app_features: Vec<String>,
     #[serde(default)]
     facade_features: Vec<String>,
     #[serde(default)]
@@ -144,7 +144,7 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     editor_runtime_feature_entries: Vec<String>,
     #[serde(default)]
-    editor_shell_feature_entries: Vec<String>,
+    editor_app_feature_entries: Vec<String>,
     #[serde(default)]
     facade_feature_entries: Vec<String>,
 }
@@ -174,8 +174,8 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     inherit_features(raw.editor_manifest_features, &editor_features);
                 let editor_runtime_features =
                     inherit_features(raw.editor_runtime_features, &editor_features);
-                let editor_shell_features =
-                    inherit_features(raw.editor_shell_features, &editor_features);
+                let editor_app_features =
+                    inherit_features(raw.editor_app_features, &editor_features);
                 EnginePackageSpec {
                     id: leak_string(raw.id),
                     display_name: leak_string(raw.display_name),
@@ -194,7 +194,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     editor_features: leak_string_slice(editor_features),
                     editor_manifest_features: leak_string_slice(editor_manifest_features),
                     editor_runtime_features: leak_string_slice(editor_runtime_features),
-                    editor_shell_features: leak_string_slice(editor_shell_features),
+                    editor_app_features: leak_string_slice(editor_app_features),
                     facade_features: leak_string_slice(raw.facade_features),
                     runtime_feature_entries: leak_string_slice(raw.runtime_feature_entries),
                     import_feature_entries: leak_string_slice(raw.import_feature_entries),
@@ -209,8 +209,8 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     editor_runtime_feature_entries: leak_string_slice(
                         raw.editor_runtime_feature_entries,
                     ),
-                    editor_shell_feature_entries: leak_string_slice(
-                        raw.editor_shell_feature_entries,
+                    editor_app_feature_entries: leak_string_slice(
+                        raw.editor_app_feature_entries,
                     ),
                     facade_feature_entries: leak_string_slice(raw.facade_feature_entries),
                 }
@@ -335,7 +335,7 @@ fn parse_bundle_artifact(value: &str) -> BundleArtifact {
         "cli" => BundleArtifact::Cli,
         "managed-engine" => BundleArtifact::ManagedEngine,
         "managed-editor" => BundleArtifact::ManagedEditor,
-        "editor-shell" => BundleArtifact::EditorShell,
+        "editor-app" => BundleArtifact::EditorApp,
         "launcher" => BundleArtifact::Launcher,
         other => panic!("unknown bundle artifact {other}"),
     }
@@ -421,7 +421,7 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
             feed_hash(&mut hash, feature);
         }
         feed_hash(&mut hash, "|");
-        for feature in spec.editor_shell_features {
+        for feature in spec.editor_app_features {
             feed_hash(&mut hash, feature);
         }
         feed_hash(&mut hash, "|");
@@ -457,7 +457,7 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "|");
-        for entry in spec.editor_shell_feature_entries {
+        for entry in spec.editor_app_feature_entries {
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "|");

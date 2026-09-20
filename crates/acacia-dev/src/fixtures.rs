@@ -27,10 +27,10 @@ pub(crate) const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli
 
 #[cfg(windows)]
 pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
-    "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-shell.exe";
+    "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-app.exe";
 #[cfg(not(windows))]
 pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
-    "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-shell";
+    "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-app";
 
 const PLAY_CHILD_FIXTURE: &str = "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
 
@@ -80,14 +80,14 @@ pub(crate) const EDITOR_UI_DRIVER: Fixture = Fixture {
     args: &[
         "build",
         "-p",
-        "acacia-editor-shell",
+        "acacia-editor-app",
         "--bin",
-        "acacia-editor-shell",
+        "acacia-editor-app",
         "--no-default-features",
         "--features",
         "acceptance-hierarchy-driver",
     ],
-    executable: binary("acceptance editor UI driver", &["acacia-editor-shell"]),
+    executable: binary("acceptance editor UI driver", &["acacia-editor-app"]),
     published: ACCEPTANCE_EDITOR_UI_DRIVER,
 };
 pub(crate) const TEST_WORKER: Fixture = Fixture {

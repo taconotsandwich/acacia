@@ -19,7 +19,7 @@ fn activation_switches_commands_atomically_between_slots() {
     let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
     let first = layout.slot(&BundleId::parse("first").unwrap());
     let second = layout.slot(&BundleId::parse("second").unwrap());
-    let first_stage = stage(&temp.path().join("first"), &["acacia", "acacia-launcher"]);
+    let first_stage = stage(&temp.path().join("first"), &["acacia", "acacia-launcher-app"]);
     let second_stage = stage(&temp.path().join("second"), &["acacia"]);
     install_bundle_slot(
         &first_stage,
@@ -43,7 +43,7 @@ fn activation_switches_commands_atomically_between_slots() {
         fs::read_link(layout.bin_dir.join("acacia")).unwrap(),
         first.payload_dir.join("bin/acacia")
     );
-    assert!(layout.bin_dir.join("acacia-launcher").exists());
+    assert!(layout.bin_dir.join("acacia-launcher-app").exists());
     assert!(activate_bundle(&layout, &second.id, InstallPlatform::Ubuntu).unwrap());
 
     assert_eq!(read_active(&layout).unwrap(), Some(second.id.clone()));
@@ -51,7 +51,7 @@ fn activation_switches_commands_atomically_between_slots() {
         fs::read_link(layout.bin_dir.join("acacia")).unwrap(),
         second.payload_dir.join("bin/acacia")
     );
-    assert!(!layout.bin_dir.join("acacia-launcher").exists());
+    assert!(!layout.bin_dir.join("acacia-launcher-app").exists());
     assert!(!activate_bundle(&layout, &second.id, InstallPlatform::Ubuntu).unwrap());
 }
 

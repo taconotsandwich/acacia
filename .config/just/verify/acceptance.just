@@ -9,7 +9,7 @@ acceptance-fixture-acacia-cli:
 [group("acceptance"), group("unix-desktop")]
 [metadata("id=acceptance.fixture-editor-ui-driver", "timeout=1800", "host=unix-desktop")]
 acceptance-fixture-editor-ui-driver:
-    rm -f target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-shell
+    rm -f target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-app
     cargo run -p acacia-dev -- fixture editor-ui-driver
 
 # acceptance libtest worker fixture
@@ -71,7 +71,7 @@ acceptance-automated-network-scenarios:
 [env("ACACIA_ACCEPTANCE_EVIDENCE", justfile_directory() / "target/acacia-dev/evidence/acceptance-editor.ndjson")]
 [env("ACACIA_ACCEPTANCE_ACACIA_PATH", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
-[env("ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH", justfile_directory() / "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-shell")]
+[env("ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH", justfile_directory() / "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-app")]
 acceptance-automated-editor-scenarios: import-fixture-worker acceptance-fixture-acacia-cli acceptance-fixture-editor-ui-driver
     rm -f target/acacia-dev/evidence/acceptance-editor.ndjson
     env -u CARGO_BUILD_TARGET -u ACACIA_ACCEPTANCE_TARGET cargo test -p acacia-acceptance --test acceptance

@@ -12,7 +12,7 @@ pub enum CargoFeatureContext {
     Editor,
     EditorManifest,
     EditorRuntime,
-    EditorShell,
+    EditorApp,
     /// The `acacia` facade crate: the Rust-library distribution surface for
     /// games. Transposes the runtime projection without the C# scripting host.
     Facade,
@@ -35,7 +35,7 @@ pub fn server_runtime_cargo_features_for_package(id: &str) -> &'static [&'static
 }
 
 pub fn editor_cargo_features_for_package(id: &str) -> &'static [&'static str] {
-    cargo_features_for_package(CargoFeatureContext::EditorShell, id)
+    cargo_features_for_package(CargoFeatureContext::EditorApp, id)
 }
 
 pub fn cargo_features_for_package(
@@ -51,7 +51,7 @@ pub fn cargo_features_for_package(
             CargoFeatureContext::Editor => spec.editor_features,
             CargoFeatureContext::EditorManifest => spec.editor_manifest_features,
             CargoFeatureContext::EditorRuntime => spec.editor_runtime_features,
-            CargoFeatureContext::EditorShell => spec.editor_shell_features,
+            CargoFeatureContext::EditorApp => spec.editor_app_features,
             CargoFeatureContext::Facade => spec.facade_features,
         })
         .unwrap_or(&[])
@@ -70,7 +70,7 @@ pub fn cargo_feature_entries_for_package(
             CargoFeatureContext::Editor => spec.editor_feature_entries,
             CargoFeatureContext::EditorManifest => spec.editor_manifest_feature_entries,
             CargoFeatureContext::EditorRuntime => spec.editor_runtime_feature_entries,
-            CargoFeatureContext::EditorShell => spec.editor_shell_feature_entries,
+            CargoFeatureContext::EditorApp => spec.editor_app_feature_entries,
             CargoFeatureContext::Facade => spec.facade_feature_entries,
         })
         .unwrap_or(&[])
@@ -99,7 +99,7 @@ pub fn generated_default_cargo_features_for_context(
         | CargoFeatureContext::Editor
         | CargoFeatureContext::EditorManifest
         | CargoFeatureContext::EditorRuntime
-        | CargoFeatureContext::EditorShell => Some(
+        | CargoFeatureContext::EditorApp => Some(
             generated_cargo_features_for_context(context)
                 .into_iter()
                 .map(|feature| feature.name)
@@ -161,7 +161,7 @@ fn dedupe_preserving_order(values: Vec<String>) -> Vec<String> {
 }
 
 pub fn editor_cargo_features_for_packages(packages: &ResolvedEnginePackages) -> Vec<String> {
-    cargo_features_for_packages(CargoFeatureContext::EditorShell, packages)
+    cargo_features_for_packages(CargoFeatureContext::EditorApp, packages)
 }
 
 pub fn bundle_artifacts_for_packages(packages: &ResolvedEnginePackages) -> Vec<BundleArtifact> {

@@ -56,11 +56,11 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-editor-runtime build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
-        package: "acacia-editor-shell",
+        package: "acacia-editor-app",
         target: "build-script-build",
         target_kind: "custom-build",
         target_class: "custom-build",
-        rationale: "acacia-editor-shell build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+        rationale: "acacia-editor-app build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
         package: "acacia-engine-identity",
@@ -77,11 +77,11 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-graph-view-ui build script compiles the embedded HTML and CSS into graph-view.uic during Cargo package builds; it has no independent target selector and is excluded from target-level test coverage.",
     },
     ExclusionRow {
-        package: "acacia-launcher",
+        package: "acacia-launcher-app",
         target: "build-script-build",
         target_kind: "custom-build",
         target_class: "custom-build",
-        rationale: "acacia-launcher build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+        rationale: "acacia-launcher-app build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
         package: "acacia-light2d",
@@ -234,11 +234,11 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-ecs benchmark `transform_scale` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
-        package: "acacia-editor-shell",
+        package: "acacia-editor-app",
         target: "normal_close",
         target_kind: "test",
         target_class: "integration-test",
-        rationale: "acacia-editor-shell test `normal_close` is excluded until its opt-in graphical-session probe has required-capability evidence instead of returning success without execution.",
+        rationale: "acacia-editor-app test `normal_close` is excluded until its opt-in graphical-session probe has required-capability evidence instead of returning success without execution.",
     },
     ExclusionRow {
         package: "acacia-gpu",

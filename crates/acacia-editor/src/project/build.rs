@@ -89,7 +89,7 @@ pub fn player_build_args(project_dir: &str, options: &PlayerBuildOptions) -> Vec
 /// Build a runnable player (game) for the open project by invoking the existing
 /// `acacia build` pipeline as a subprocess — the same way [`build_project_scripts`]
 /// shells out to `dotnet`. The host process is not itself the CLI — the shipped
-/// editor is `acacia-editor-shell` — so the CLI is located with the same
+/// editor is `acacia-editor-app` — so the CLI is located with the same
 /// bundle-aware lookup File > Build uses. Returns the last line of the build's log
 /// (which carries `build output: <dir>`), or the captured failure output.
 pub fn build_project_player(

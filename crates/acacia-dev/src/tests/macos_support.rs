@@ -142,7 +142,7 @@ fn launch_macos_editor_app(
     socket: &Path,
     artifact_dir: &Path,
 ) -> MacAppGuard {
-    let log_path = artifact_dir.join("acacia-editor-shell.log");
+    let log_path = artifact_dir.join("acacia-editor-app.log");
     let log = std::fs::File::create(&log_path).expect("create editor shell log");
     let stderr = log.try_clone().expect("clone editor shell log");
     let home = std::env::temp_dir().join(format!("acacia-ui-home-{}", std::process::id()));
@@ -165,15 +165,15 @@ fn launch_macos_editor_app(
     // The launcher is the bundle's front door and the only thing that spawns the
     // editor shell (with ACACIA_EDITOR_PROJECT); this harness targets the editor's
     // native window, so it mirrors that spawn against the staged bundle's sibling
-    // acacia-editor-shell symlink -- which also keeps current_exe-relative lookups
+    // acacia-editor-app symlink -- which also keeps current_exe-relative lookups
     // (bundled dotnet, editor package) resolving inside the .app.
-    let editor_shell = app_dir.join("Contents/MacOS/acacia-editor-shell");
-    let mut command = Command::new(&editor_shell);
+    let editor_app = app_dir.join("Contents/MacOS/acacia-editor-app");
+    let mut command = Command::new(&editor_app);
     command
         .current_dir(root)
         .env("HOME", &home)
         .env("ACACIA_EDITOR_PROJECT", project)
-        .env("ACACIA_EDITOR_SHELL_SERVE", socket)
+        .env("ACACIA_EDITOR_APP_SERVE", socket)
         .stdout(Stdio::from(log))
         .stderr(Stdio::from(stderr));
     if std::env::var_os("ACACIA_EDITOR_DOTNET_DIR").is_none() {

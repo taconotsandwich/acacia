@@ -19,7 +19,7 @@ pub(super) fn install(
     let launcher = if layout.platform.is_macos() {
         "Contents/MacOS/acacia"
     } else {
-        "bin/acacia-launcher"
+        "bin/acacia-launcher-app"
     };
     if !source.join(launcher).is_file() {
         return Err(format!(

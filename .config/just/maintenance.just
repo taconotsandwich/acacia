@@ -274,18 +274,18 @@ warnings-editor:
         -p acacia-editor-host \
         -p acacia-editor-mcp \
         -p acacia-editor-runtime \
-        -p acacia-editor-shell \
+        -p acacia-editor-app \
         -p acacia-editor-theme \
-        -p acacia-launcher \
+        -p acacia-launcher-app \
         -p acacia-play-child \
         --all-targets --locked \
         --features acacia-editor-runtime/editor-package-acacia-rendering \
         --features acacia-editor-runtime/editor-package-acacia-video \
-        --features acacia-editor-shell/editor-package-acacia-editor \
-        --features acacia-editor-shell/editor-package-acacia-rendering \
-        --features acacia-editor-shell/editor-package-acacia-rendering2d \
-        --features acacia-editor-shell/editor-package-acacia-rendering3d \
-        --features acacia-editor-shell/editor-package-acacia-ui \
+        --features acacia-editor-app/editor-package-acacia-editor \
+        --features acacia-editor-app/editor-package-acacia-rendering \
+        --features acacia-editor-app/editor-package-acacia-rendering2d \
+        --features acacia-editor-app/editor-package-acacia-rendering3d \
+        --features acacia-editor-app/editor-package-acacia-ui \
         --features acacia-editor/editor-package-acacia-animation3d \
         --features acacia-editor/editor-package-acacia-navigation3d \
         --features acacia-editor/editor-package-acacia-rendering3d \

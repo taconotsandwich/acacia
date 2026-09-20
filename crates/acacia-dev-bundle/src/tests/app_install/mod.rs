@@ -16,7 +16,7 @@ fn stage(root: &Path, platform: TargetPlatform, bytes: &[u8]) -> PathBuf {
     let executable = source.join(if platform.is_macos() {
         "Contents/MacOS/acacia"
     } else {
-        "bin/acacia-launcher"
+        "bin/acacia-launcher-app"
     });
     fs::create_dir_all(executable.parent().unwrap()).unwrap();
     fs::write(&executable, bytes).unwrap();
@@ -90,16 +90,16 @@ fn install_replace_and_uninstall_preserve_dev_slots_and_command_links() {
     let _lock = layout.lock().unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     assert_eq!(
-        fs::read(layout.payload.join("bin/acacia-launcher")).unwrap(),
+        fs::read(layout.payload.join("bin/acacia-launcher-app")).unwrap(),
         b"first release"
     );
     assert!(fs::read_to_string(layout.desktop.as_ref().unwrap())
         .unwrap()
-        .contains("normal prefix/share/acacia/application/bin/acacia-launcher\""));
-    fs::write(source.join("bin/acacia-launcher"), "replacement release").unwrap();
+        .contains("normal prefix/share/acacia/application/bin/acacia-launcher-app\""));
+    fs::write(source.join("bin/acacia-launcher-app"), "replacement release").unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     assert_eq!(
-        fs::read(layout.payload.join("bin/acacia-launcher")).unwrap(),
+        fs::read(layout.payload.join("bin/acacia-launcher-app")).unwrap(),
         b"replacement release"
     );
     assert!(transaction::uninstall(&layout).unwrap());
@@ -226,5 +226,5 @@ fn desktop_entries_escape_reserved_characters_in_the_install_path() {
         entry.contains(r#"quote\\"cash\\$back\\\\tick\\`percent%%"#),
         "{entry}"
     );
-    assert!(entry.contains("/bin/acacia-launcher\"\n"));
+    assert!(entry.contains("/bin/acacia-launcher-app\"\n"));
 }

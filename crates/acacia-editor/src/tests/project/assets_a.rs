@@ -55,7 +55,7 @@ fn player_build_spawns_the_resolved_cli_not_the_running_exe() {
     );
     assert!(
         !build_src.contains("std::env::current_exe()"),
-        "spawning current_exe re-launches acacia-editor-shell in every shipped layout"
+        "spawning current_exe re-launches acacia-editor-app in every shipped layout"
     );
 }
 

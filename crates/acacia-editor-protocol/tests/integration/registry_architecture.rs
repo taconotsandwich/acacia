@@ -5,7 +5,7 @@ use acacia_editor_protocol::routes::route_ids;
 const RUST_PRODUCTION_ROOTS: &[&str] = &[
     "crates/acacia-editor/src",
     "crates/acacia-editor-host/src",
-    "crates/acacia-editor-shell/src",
+    "crates/acacia-editor-app/src",
     "crates/acacia-editor-mcp/src",
     "crates/acacia-editor-cli/src",
     "crates/acacia-editor-protocol/src",

@@ -29,7 +29,7 @@ const IMPORT_WORKER_OWNERS: &[&str] = &[
     "acacia-build",
     "acacia-editor-cli",
     "acacia-editor-host",
-    "acacia-editor-shell",
+    "acacia-editor-app",
     "acacia-import",
 ];
 const SIBLING_IMPORT_WORKER_OWNERS: &[&str] = &["acacia-build"];

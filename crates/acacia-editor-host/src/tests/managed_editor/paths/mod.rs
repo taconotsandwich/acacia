@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn accepts_editor_dir_with_exact_managed_engine_identity() {
     let temp = tempfile::tempdir().expect("create editor dotnet fixture");
-    write_editor_shell_files(temp.path());
+    write_editor_app_files(temp.path());
     std::fs::write(
         temp.path().join("Acacia.Engine.dll"),
         managed_engine_test_fixture::editor_managed_engine_fixture(),
@@ -16,7 +16,7 @@ fn accepts_editor_dir_with_exact_managed_engine_identity() {
 #[test]
 fn rejects_editor_dir_with_plausible_non_editor_engine() {
     let temp = tempfile::tempdir().expect("create poisoned dotnet fixture");
-    write_editor_shell_files(temp.path());
+    write_editor_app_files(temp.path());
     std::fs::write(
         temp.path().join("Acacia.Engine.dll"),
         managed_engine_test_fixture::managed_pe_fixture(
@@ -32,7 +32,7 @@ fn rejects_editor_dir_with_plausible_non_editor_engine() {
 #[test]
 fn rejects_marker_text_disguised_as_managed_engine() {
     let temp = tempfile::tempdir().expect("create fake dotnet fixture");
-    write_editor_shell_files(temp.path());
+    write_editor_app_files(temp.path());
     std::fs::write(
         temp.path().join("Acacia.Engine.dll"),
         b"MZ PE BSJB Acacia.Engine ReloadBridge",
@@ -42,7 +42,7 @@ fn rejects_marker_text_disguised_as_managed_engine() {
     assert!(!is_editor_dotnet_dir(temp.path()));
 }
 
-fn write_editor_shell_files(path: &Path) {
+fn write_editor_app_files(path: &Path) {
     std::fs::write(path.join("Acacia.Editor.dll"), b"editor")
         .expect("write editor assembly marker");
     std::fs::write(path.join("Acacia.Editor.runtimeconfig.json"), b"{}")

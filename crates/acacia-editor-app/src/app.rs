@@ -1,0 +1,147 @@
+#[cfg(test)]
+use std::path::Path;
+
+#[cfg(test)]
+use acacia_editor::session::EditorSession;
+#[cfg(test)]
+use acacia_editor::state::AssetEntry;
+#[cfg(test)]
+use slint::{ComponentHandle, Model};
+
+#[cfg(test)]
+use crate::*;
+#[cfg(test)]
+use acacia_editor::dock::controller::DockState;
+
+#[cfg(feature = "acceptance-hierarchy-driver")]
+pub(crate) mod acceptance_hierarchy_driver;
+mod action_context;
+mod action_registry;
+mod action_surface;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+mod animation_actions;
+mod app_state;
+mod application;
+mod asset_actions;
+mod asset_create_actions;
+#[cfg(all(
+    feature = "editor-package-acacia-ui",
+    feature = "editor-package-acacia-rendering3d"
+))]
+mod asset_preview_input;
+mod asset_structure_actions;
+mod background_work;
+mod build_actions;
+mod command_helpers;
+mod console;
+mod console_actions;
+mod controls_logic;
+mod dock_actions;
+mod dock_floating;
+mod floating_windows;
+mod game_view;
+mod game_view_input;
+mod gpu_context;
+#[cfg(feature = "editor-package-acacia-graph")]
+mod graph_actions;
+#[cfg(feature = "editor-package-acacia-graph")]
+mod graph_gestures;
+#[cfg(feature = "editor-package-acacia-graph")]
+mod graph_surface;
+mod inspector_actions;
+mod inspector_component_actions;
+mod inspector_reference_actions;
+#[cfg(feature = "editor-package-acacia-ui")]
+mod inspector_ui_actions;
+mod live_control;
+mod live_endpoint;
+mod managed_declarations;
+mod play_actions;
+mod play_session;
+mod profiler_actions;
+mod project_actions;
+mod project_capabilities;
+mod recent_projects;
+mod refresh;
+mod render_timer;
+mod shell_actions;
+mod smoke_checks;
+mod smoke_mode;
+mod startup_host;
+mod startup_report;
+mod surface_projection;
+mod surface_sync;
+mod template_presets;
+#[cfg(feature = "editor-package-acacia-timeline")]
+mod timeline_actions;
+mod toast;
+mod ui_resources;
+mod viewport_context;
+mod viewport_input;
+mod viewport_preview;
+mod viewport_reflect;
+mod viewport_startup;
+mod viewport_surfaces;
+mod wheel_scroll;
+mod window_lifecycle;
+mod world_actions;
+mod world_lifecycle;
+
+use self::action_context::ActionContext;
+use self::app_state::*;
+use self::application::EditorApplication;
+#[cfg(test)]
+use self::managed_declarations::{managed_menu_entries, node_create_menu_entries};
+#[cfg(test)]
+use acacia_editor_host::game_view_metrics::{
+    game_view_profile, game_view_profile_labels, panel_point_to_buffer_px, RenderBufferMetrics,
+};
+#[cfg(test)]
+use acacia_editor_host::game_view_metrics::{
+    game_view_render_metrics, game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
+};
+
+use self::refresh::apply_refresh;
+use self::startup_report::report_startup;
+#[cfg(test)]
+use self::template_presets::template_preset_rows;
+#[cfg(test)]
+use acacia_editor_host::file_selection::save_world_filename as save_world_as_filename_seed;
+use acacia_editor_host::render_coordinator::{
+    RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
+};
+
+#[cfg(test)]
+use acacia_editor_host::project_init::project_settings_categories;
+#[cfg(test)]
+use acacia_editor_host::project_packages::missing_editor_packages_for_project;
+
+pub fn main() -> Result<(), Box<dyn std::error::Error>> {
+    use acacia_editor_protocol::startup::{StartupReport, StartupStatus};
+    let mut startup = StartupReport::default();
+    let result =
+        EditorApplication::new(&mut startup).and_then(|application| application.run(&mut startup));
+    if let Err(error) = &result {
+        report_startup(&mut startup, StartupStatus::Failed(error.to_string()));
+    }
+    result
+}
+
+#[cfg(test)]
+#[path = "tests/app/mod.rs"]
+mod tests;
+
+/// Headless visual-review harness: renders the full editor chrome through Slint's
+/// software renderer and writes a PNG, so the Material-on-Unity restyle can be
+/// eyeballed without a display server. Ignored by default because it installs the
+/// process-global Slint platform; run it explicitly:
+///   cargo test -p acacia-editor-app -- --ignored --test-threads=1 render_editor_screenshot
+#[cfg(test)]
+#[path = "tests/app/screenshot_harness/mod.rs"]
+mod screenshot_harness;
+
+#[cfg(test)]
+use acacia_editor::project_capabilities::{
+    editor_package_capabilities_for_project, render_authoring_capabilities_for_project,
+    EditorPackageCapabilities,
+};

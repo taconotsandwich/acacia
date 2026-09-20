@@ -14,13 +14,13 @@ pub(super) fn bundle_cargo_args(
     artifacts: &[BundleArtifact],
 ) -> Vec<String> {
     let mut args = vec!["build".to_string()];
-    if artifacts.contains(&BundleArtifact::EditorShell) {
+    if artifacts.contains(&BundleArtifact::EditorApp) {
         args.push("-p".to_string());
-        args.push("acacia-editor-shell".to_string());
+        args.push("acacia-editor-app".to_string());
     }
     if artifacts.contains(&BundleArtifact::Launcher) {
         args.push("-p".to_string());
-        args.push("acacia-launcher".to_string());
+        args.push("acacia-launcher-app".to_string());
     }
     if artifacts.contains(&BundleArtifact::Cli) {
         args.push("-p".to_string());
@@ -31,11 +31,11 @@ pub(super) fn bundle_cargo_args(
         args.push("--release".to_string());
     }
     let mut features = Vec::new();
-    if artifacts.contains(&BundleArtifact::EditorShell) {
+    if artifacts.contains(&BundleArtifact::EditorApp) {
         features.extend(
             cargo_features
                 .iter()
-                .map(|feature| format!("acacia-editor-shell/{feature}")),
+                .map(|feature| format!("acacia-editor-app/{feature}")),
         );
     }
     if artifacts.contains(&BundleArtifact::Cli) {
@@ -63,7 +63,7 @@ pub(super) fn build_bundle_bins(
 ) -> Result<(), String> {
     let args = bundle_cargo_args(release, cargo_features, artifacts);
     run_engine_cargo(root, &args, identity)?;
-    if artifacts.contains(&BundleArtifact::EditorShell) {
+    if artifacts.contains(&BundleArtifact::EditorApp) {
         // The child's native-play feature must not be unified into the editor
         // runtime linked by the shell.
         let mut child_args = vec![
@@ -119,7 +119,7 @@ pub(super) fn import_worker_cargo_args(release: bool, import_features: &[String]
 }
 
 fn requires_import_worker(artifacts: &[BundleArtifact]) -> bool {
-    artifacts.contains(&BundleArtifact::Cli) || artifacts.contains(&BundleArtifact::EditorShell)
+    artifacts.contains(&BundleArtifact::Cli) || artifacts.contains(&BundleArtifact::EditorApp)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -138,7 +138,7 @@ impl CliBundleFeatures {
 }
 
 fn cli_features_for_artifacts(artifacts: &[BundleArtifact]) -> CliBundleFeatures {
-    if artifacts.contains(&BundleArtifact::EditorShell)
+    if artifacts.contains(&BundleArtifact::EditorApp)
         || artifacts.contains(&BundleArtifact::Launcher)
         || artifacts.contains(&BundleArtifact::ManagedEditor)
     {

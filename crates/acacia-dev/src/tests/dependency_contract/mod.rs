@@ -13,7 +13,7 @@ const SCRIPT_RUNTIME: &str = "acacia-script-rs";
 
 /// The editor products whose closures the contract covers: the shell is the
 /// editor the user runs, the CLI the headless one.
-const EDITOR_PRODUCTS: [&str; 2] = ["acacia-editor-shell", "acacia-editor-cli"];
+const EDITOR_PRODUCTS: [&str; 2] = ["acacia-editor-app", "acacia-editor-cli"];
 
 /// The image that is meant to link the script runtime, used as this test's
 /// positive control.

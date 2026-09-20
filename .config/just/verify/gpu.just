@@ -319,7 +319,7 @@ gpu-scripting-ffi-readback:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-shell-viewport-model:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --test integration --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui -- --skip reload_world_preserves_editor_camera --skip reload_world_does_not_accumulate_entities --skip play_overlay::resize_changes_readback_dimensions --skip play_overlay::execute_command_runs_builtins_on_preview_world
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --test integration --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui -- --skip reload_world_preserves_editor_camera --skip reload_world_does_not_accumulate_entities --skip play_overlay::resize_changes_readback_dimensions --skip play_overlay::execute_command_runs_builtins_on_preview_world
 
 # host viewport model tests
 [group("gpu"), group("gpu-shell"), group("unix-desktop")]
@@ -339,4 +339,4 @@ gpu-host-viewport-model: import-fixture-worker
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-shell-viewport-presentation:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --bin acacia-editor-shell --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui viewport::presentation_tests:: --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --bin acacia-editor-app --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui viewport::presentation_tests:: --

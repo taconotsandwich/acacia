@@ -186,7 +186,7 @@ fn build_bundle_with_options(
 
     if options.clean {
         remove_dir_if_exists(&app_dir)?;
-        remove_dir_if_exists(&root.join("target/dev-app/acacia-launcher.app"))?;
+        remove_dir_if_exists(&root.join("target/dev-app/acacia-launcher-app.app"))?;
         for target in [
             TargetPlatform::Fedora,
             TargetPlatform::MacOs,
@@ -229,9 +229,9 @@ fn build_bundle_with_options(
     let import_worker_bin = profile_dir.join(binary_name("acacia-import-worker"));
     remove_alternate_macos_stage(&root, &app_dir, target, headed)?;
     let staged = if headed {
-        let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
+        let editor_bin = profile_dir.join(binary_name("acacia-editor-app"));
         let play_child_bin = profile_dir.join(binary_name("acacia-play-child"));
-        let launcher_bin = profile_dir.join(binary_name("acacia-launcher"));
+        let launcher_bin = profile_dir.join(binary_name("acacia-launcher-app"));
         let stage = AcaciaBundleStage {
             identity: &engine_identity,
             root: &root,
@@ -380,23 +380,23 @@ fn requires_dotnet(artifacts: &[BundleArtifact]) -> bool {
 }
 
 fn requires_headed_app(artifacts: &[BundleArtifact]) -> bool {
-    artifacts.contains(&BundleArtifact::EditorShell)
+    artifacts.contains(&BundleArtifact::EditorApp)
         || artifacts.contains(&BundleArtifact::Launcher)
 }
 
 fn cargo_packages_for_artifacts(artifacts: &[BundleArtifact]) -> Vec<&'static str> {
     let mut packages = Vec::new();
-    if artifacts.contains(&BundleArtifact::EditorShell) {
-        packages.push("acacia-editor-shell");
+    if artifacts.contains(&BundleArtifact::EditorApp) {
+        packages.push("acacia-editor-app");
         packages.push("acacia-play-child");
     }
     if artifacts.contains(&BundleArtifact::Launcher) {
-        packages.push("acacia-launcher");
+        packages.push("acacia-launcher-app");
     }
     if artifacts.contains(&BundleArtifact::Cli) {
         packages.push("acacia-cli");
     }
-    if artifacts.contains(&BundleArtifact::Cli) || artifacts.contains(&BundleArtifact::EditorShell)
+    if artifacts.contains(&BundleArtifact::Cli) || artifacts.contains(&BundleArtifact::EditorApp)
     {
         packages.push("acacia-import");
     }

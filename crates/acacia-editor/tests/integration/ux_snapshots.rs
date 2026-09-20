@@ -60,7 +60,7 @@ fn test_host(root: &Path) -> SnapshotEditor {
             root.join("recents.toml"),
         )),
     };
-    // Mirror the shell's startup wiring (acacia-editor-shell startup_host.rs):
+    // Mirror the shell's startup wiring (acacia-editor-app startup_host.rs):
     // validation and the inspector consult the package-filtered builtin
     // manifest, so the fixture must resolve component descriptors the same way
     // the real editor does or seeded components phantom-warn as undescribed.

@@ -99,7 +99,7 @@ fn upgrading_active_slot_keeps_it_active_and_updates_commands() {
     crate::dev_install::activation::activate_bundle(&layout, &slot.id, InstallPlatform::Ubuntu)
         .unwrap();
     let update = stage(&temp.path().join("update"), b"new");
-    fs::write(update.join("bin/acacia-launcher"), b"launcher").unwrap();
+    fs::write(update.join("bin/acacia-launcher-app"), b"launcher").unwrap();
 
     install_bundle_slot(&update, "full", InstallPlatform::Ubuntu, &layout, &slot).unwrap();
 
@@ -109,8 +109,8 @@ fn upgrading_active_slot_keeps_it_active_and_updates_commands() {
         b"new"
     );
     assert_eq!(
-        fs::read_link(layout.bin_dir.join("acacia-launcher")).unwrap(),
-        slot.payload_dir.join("bin/acacia-launcher")
+        fs::read_link(layout.bin_dir.join("acacia-launcher-app")).unwrap(),
+        slot.payload_dir.join("bin/acacia-launcher-app")
     );
 }
 

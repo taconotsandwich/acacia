@@ -74,5 +74,5 @@ pub fn missing_editor_packages_for_project(
 }
 
 #[cfg(test)]
-#[path = "../tests/app/startup_packages/mod.rs"]
+#[path = "tests/project_packages/mod.rs"]
 mod tests;

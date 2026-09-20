@@ -12,8 +12,8 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
     let root = temp.path();
     let bin_dir = root.join("target/release");
     std::fs::create_dir_all(&bin_dir).unwrap();
-    let launcher_bin = bin_dir.join("acacia-launcher");
-    let editor_bin = bin_dir.join("acacia-editor-shell");
+    let launcher_bin = bin_dir.join("acacia-launcher-app");
+    let editor_bin = bin_dir.join("acacia-editor-app");
     let play_child_bin = bin_dir.join("acacia-play-child");
     let cli_bin = bin_dir.join("acacia");
     let import_worker_bin = bin_dir.join("acacia-import-worker");
@@ -61,7 +61,7 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
     let helper_executable = macos_editor_helper_executable_path(&app_dir);
     assert_eq!(
         helper_executable,
-        helper_app.join("Contents/MacOS/acacia-editor-shell")
+        helper_app.join("Contents/MacOS/acacia-editor-app")
     );
     assert_eq!(std::fs::read_link(&helper_executable).unwrap(), editor_bin);
     assert_eq!(
@@ -76,7 +76,7 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
     let plist = std::fs::read_to_string(helper_app.join("Contents/Info.plist")).unwrap();
     assert_plist_string(&plist, "CFBundleIdentifier", "dev.acacia.editor");
     assert_plist_string(&plist, "CFBundleName", "Acacia Editor");
-    assert_plist_string(&plist, "CFBundleExecutable", "acacia-editor-shell");
+    assert_plist_string(&plist, "CFBundleExecutable", "acacia-editor-app");
 }
 
 #[cfg(unix)]
@@ -135,7 +135,7 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
     let stale_resources = bundle_dir.join("resources");
     std::fs::create_dir_all(&stale_bin).unwrap();
     std::fs::create_dir_all(&stale_resources).unwrap();
-    for stale in ["acacia-launcher", "acacia-editor-shell", "acacia-editor"] {
+    for stale in ["acacia-launcher-app", "acacia-editor-app", "acacia-editor"] {
         std::fs::write(stale_bin.join(stale), b"STALE-HEADED-ARTIFACT").unwrap();
     }
     std::fs::write(
@@ -176,7 +176,7 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
         import_worker_bin
     );
 
-    for absent in ["acacia-launcher", "acacia-editor-shell", "acacia-editor"] {
+    for absent in ["acacia-launcher-app", "acacia-editor-app", "acacia-editor"] {
         assert!(
             !staged_bin.join(absent).exists(),
             "the headless bundle must not stage the `{absent}` artifact"

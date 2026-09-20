@@ -6,7 +6,7 @@ fn main() {
 #[cfg(feature = "editor-package-acacia-rendering")]
 fn bake_editor_shader_library() {
     let enabled_packages = acacia_engine_packages::packages_enabled_by_cargo_features(
-        acacia_engine_packages::CargoFeatureContext::EditorShell,
+        acacia_engine_packages::CargoFeatureContext::EditorApp,
     );
     let registries = acacia_shader_aot::player_shader_registries(&enabled_packages);
     let library = acacia_shader_aot::build_shader_library(

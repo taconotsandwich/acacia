@@ -194,7 +194,7 @@ fast-runtime-plugin-dylib-scripts:
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 [env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
 fast-editor-shell-tests: import-fixture-worker editor-play-child-fixture editor-managed-declarations
-    env -u CARGO_BUILD_TARGET -u ACACIA_ENGINE_DIR cargo test -p acacia-editor-shell --bin acacia-editor-shell --features import-worker-fixtures -- --skip viewport::presentation_tests:: --skip app::background_work::model_thumbnails::tests::gpu_tests:: --test-threads=1
+    env -u CARGO_BUILD_TARGET -u ACACIA_ENGINE_DIR cargo test -p acacia-editor-app --bin acacia-editor-app --features import-worker-fixtures -- --skip viewport::presentation_tests:: --skip app::background_work::model_thumbnails::tests::gpu_tests:: --test-threads=1
 
 # MCP protocol tests
 [group("fast"), group("unix-desktop")]
