@@ -46,7 +46,7 @@ pub use property::registry::{
     UiInterpolation, UiPropertyDescriptor, UiPropertyParseError,
 };
 pub use property::{
-    AlignContent, AlignItems, BackgroundBox, BackgroundImage, BackgroundPosition,
+    AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition,
     BackgroundPositionAxis, BackgroundRepeat, BackgroundRepeatStyle, BackgroundSize,
     BackgroundSizeValue, BorderImage, BorderImageSliceValue, BorderImageWidthValue, BoxShadow,
     BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners, CssProperty, CubicBezier,

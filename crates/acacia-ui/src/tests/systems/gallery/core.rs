@@ -63,6 +63,10 @@ pub(super) fn accessibility() {
 }
 
 pub(super) fn controls() {
+    authored_control_appearance_keeps_toggle_input_and_checked_children();
+    authored_control_appearance_keeps_slider_drag_and_keys_inside_its_content_track();
+    authored_control_appearance_preserves_text_caret_and_selection();
+    restoring_native_appearance_repaints_control_decoration();
     native_toggle_click_flips_checked_state();
     native_disabled_toggle_ignores_click();
     native_slider_click_on_track_sets_value();

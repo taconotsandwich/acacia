@@ -185,6 +185,14 @@ macro_rules! rows_box_and_stacking {
             inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
+        17, "appearance", Appearance -> appearance,
+            grammar keywords!(CssProperty::Appearance {
+                "auto" => Appearance::Auto,
+                "none" => Appearance::None,
+            }),
+            initial "auto",
+            kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
         }
     };
 }

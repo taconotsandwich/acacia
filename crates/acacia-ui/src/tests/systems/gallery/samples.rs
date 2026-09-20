@@ -4,6 +4,7 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("position", "absolute"),
     ("visibility", "hidden"),
     ("pointer-events", "none"),
+    ("appearance", "none"),
     ("cursor", "pointer"),
     ("z-index", "3"),
     ("overflow-x", "hidden"),

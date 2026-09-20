@@ -3,16 +3,16 @@ use std::sync::Arc;
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
-    AlignContent, AlignItems, BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundRepeat,
-    BackgroundSize, BorderImage, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent,
-    ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection,
-    FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering, IterationCount,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode, ObjectFit,
-    OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlayState, PlaybackDirection,
-    PointerEvents, Position, ScrollbarVisibility, Sides, TextAlign, TextDecorationLine,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
-    TimingFunction, TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect, Visibility,
-    WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition,
+    BackgroundRepeat, BackgroundSize, BorderImage, BoxShadow, BoxSizing, ClipPath, Color,
+    ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList,
+    FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering,
+    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode,
+    ObjectFit, OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlayState,
+    PlaybackDirection, PointerEvents, Position, ScrollbarVisibility, Sides, TextAlign,
+    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
+    TextTransform, TimingFunction, TouchAction, TrackBreadth, TrackComponent, TrackSize,
+    UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -111,6 +111,9 @@ pub struct ComputedStyle {
     /// down the tree, so a box inside one that lets nothing through is out of
     /// reach whatever it says for itself.
     pub pointer_events: PointerEvents,
+    /// CSS `appearance`: whether native controls paint their default parts.
+    /// Not inherited, so an authored container does not restyle nested controls.
+    pub appearance: Appearance,
     /// CSS `user-select`. Inherited, so refusing selection over a panel
     /// refuses it over everything the panel holds, and the element the pointer
     /// pressed states the whole answer.
@@ -341,6 +344,7 @@ impl Default for ComputedStyle {
             container_type: ContainerType::Normal,
             container_name: None,
             pointer_events: PointerEvents::Auto,
+            appearance: Appearance::Auto,
             user_select: UserSelect::Auto,
             visibility: Visibility::Visible,
             cursor: Cursor::Auto,

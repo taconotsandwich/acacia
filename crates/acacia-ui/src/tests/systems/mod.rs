@@ -27,6 +27,7 @@ include!("paint_and_css.rs");
 include!("mounted_style.rs");
 include!("presentation_states.rs");
 include!("native_controls.rs");
+include!("control_appearance.rs");
 include!("radio_progress.rs");
 include!("select.rs");
 include!("semantics.rs");

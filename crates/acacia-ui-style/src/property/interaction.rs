@@ -9,6 +9,14 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Whether a control paints its built-in decoration. `None` leaves its box
+/// and authored children visible, and preserves input, focus and semantics.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Appearance {
+    Auto,
+    None,
+}
+
 /// Which of a box and its descendants the pointer may hit.
 ///
 /// The four values are one policy, not two independent switches: a box states

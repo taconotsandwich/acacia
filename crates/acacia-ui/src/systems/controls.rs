@@ -30,7 +30,7 @@ pub(crate) mod split;
 
 use acacia_ui_layout::{DirtyFlags, LayoutResult};
 use acacia_ui_paint::UiRectInstance;
-use acacia_ui_style::{Color, ComputedStyle, TextAlign};
+use acacia_ui_style::{Appearance, Color, ComputedStyle, TextAlign};
 use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
 use acacia_ui_text::{TextFieldPolicy, TextFieldState, TextSelection};
 
@@ -272,6 +272,12 @@ pub(super) fn append_control_parts(
     opacity: f32,
 ) {
     let style = view.style(idx);
+    let kind = control_kind(view, idx);
+    // Authored controls supply their own artwork. Text editing still paints
+    // the selection, composition and caret that make its input state visible.
+    if style.appearance == Appearance::None && kind != Some(ControlKind::TextInput) {
+        return;
+    }
     if let Some(ascending) = view.nodes[idx as usize].table_sort {
         let color = paint_color(
             [style.color.r, style.color.g, style.color.b, style.color.a],
@@ -317,7 +323,9 @@ pub(super) fn append_control_parts(
             ));
         }
     }
-    if let Some(clear) = field_variant::search_clear_rect(view, idx, layout) {
+    if let Some(clear) = field_variant::search_clear_rect(view, idx, layout)
+        .filter(|_| style.appearance == Appearance::Auto)
+    {
         let color = paint_color(
             [style.color.r, style.color.g, style.color.b, style.color.a],
             opacity,
@@ -336,7 +344,7 @@ pub(super) fn append_control_parts(
             }
         }
     }
-    match control_kind(view, idx) {
+    match kind {
         Some(ControlKind::Select) => select::append_parts(geo, view, idx, layout, opacity),
         Some(kind) if kind.is_two_state() && view.is_checked(idx) => {
             let inset = (layout.width.min(layout.height) * 0.3).max(0.0);
@@ -353,6 +361,7 @@ pub(super) fn append_control_parts(
             }
         }
         Some(ControlKind::Slider) => {
+            let layout = text_layout;
             let fraction = slider_fraction(view, idx);
             let fill_width = layout.width * fraction;
             if fill_width > 0.0 && layout.height > 0.0 {
