@@ -135,11 +135,19 @@ impl RenderPipeline {
         self.features.insert(to, entry);
     }
 
-    /// Check that every feature's requires() slots are satisfied by earlier
-    /// features' produces() slots.
+    /// Check feature dependencies against the standard imported frame target
+    /// and the outputs of earlier features.
     pub fn validate(&self) -> Result<(), Vec<PipelineValidationError>> {
+        self.validate_for_output(crate::FRAME_TARGET_GRAPH_OUTPUT)
+    }
+
+    /// Validate against the actual color target imported by the frame driver.
+    pub fn validate_for_output(&self, output: &str) -> Result<(), Vec<PipelineValidationError>> {
         let mut seen_ids: Vec<&'static str> = Vec::new();
-        let mut available: Vec<PipelineSlot> = vec![PipelineSlot::Buffer("light_buffer".into())];
+        let mut available = vec![
+            PipelineSlot::Buffer("light_buffer".into()),
+            PipelineSlot::Color(output.into()),
+        ];
         let mut errors = Vec::new();
 
         for entry in &self.features {

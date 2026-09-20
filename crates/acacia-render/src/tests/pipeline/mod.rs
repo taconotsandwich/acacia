@@ -104,6 +104,19 @@ fn external_light_buffer_is_available_to_pipeline_validation() {
 }
 
 #[test]
+fn validation_uses_the_selected_frame_output() {
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(test_feature(
+        "overlay",
+        vec![PipelineSlot::Color("preview".into())],
+        vec![],
+    ));
+    assert!(pipeline.validate_for_output("preview").is_ok());
+    assert!(pipeline.validate().is_err());
+    assert!(pipeline.validate_for_output("another_target").is_err());
+}
+
+#[test]
 fn duplicate_feature_id_fails_validation() {
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(test_feature("opaque", vec![], vec![]));

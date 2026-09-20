@@ -154,7 +154,10 @@ pub fn drive_render_pipeline(
         .map(|settings| *settings)
         .unwrap_or_default();
 
-    if let Err(errors) = world.resource::<RenderPipeline>().validate() {
+    if let Err(errors) = world
+        .resource::<RenderPipeline>()
+        .validate_for_output(frame_target.output_resource())
+    {
         for error in errors {
             tracing::error!("render pipeline validation failed: {error}");
         }

@@ -86,6 +86,21 @@ fn a_world_without_a_pipeline_still_accepts_the_overlay_call() {
 }
 
 #[test]
+fn a_ui_only_pipeline_accepts_the_imported_frame_target() {
+    let mut world = World::new();
+    world.insert_resource(RenderPipeline::new());
+    insert_ui_features(&mut world, FRAME_TARGET_GRAPH_OUTPUT);
+    let pipeline = world.resource::<RenderPipeline>();
+    assert_eq!(
+        feature_ids(&pipeline),
+        vec!["acacia::ui_world_space", "acacia::ui_overlay"]
+    );
+    pipeline
+        .validate()
+        .expect("the frame driver imports the output before UI renders");
+}
+
+#[test]
 fn a_collected_viewport_is_sanitized_on_the_way_in() {
     let unusable = CameraViewport {
         x: f32::NAN,
