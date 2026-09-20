@@ -59,6 +59,7 @@ fn coreclr_declarations(
         serde_json::to_string(plugin_paths).map_err(ManagedEditorLoadError::PluginListEncode)?;
 
     let host = shared_managed_editor_host(&runtime_config)?;
+    super::live_host::bind(host.runtime(), &editor_dll)?;
     let load = resolve_callback::<LoadStartupDeclarationsFn>(
         host.runtime(),
         &editor_dll,

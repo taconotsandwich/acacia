@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::hash::Hash;
 use std::sync::OnceLock;
 
+mod live_lifecycle;
 mod managed_reload;
 mod recovery;
 

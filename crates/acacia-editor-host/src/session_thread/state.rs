@@ -45,7 +45,7 @@ impl SessionState {
         }
     }
 
-    pub fn services(&self) -> Option<&EditorServices> {
+    pub fn services(&self) -> Option<&std::rc::Rc<EditorServices>> {
         match self {
             Self::Session(_) => None,
             Self::Live { services, .. } => Some(services),
@@ -79,6 +79,14 @@ impl SessionState {
             Self::Live {
                 services, metrics, ..
             } => services.dispatch(&EditorHost, metrics.get(), &request),
+        }
+    }
+}
+
+impl Drop for SessionState {
+    fn drop(&mut self) {
+        if let Some(services) = self.services() {
+            services.shutdown_with_host();
         }
     }
 }

@@ -21,8 +21,8 @@ use std::path::PathBuf;
 use crate::viewport_contract::ViewportRenderer;
 use crate::FloatingPanelWindow;
 use acacia_editor::dock::controller::DockState;
-use acacia_editor_host::managed_editor::load_project_editor_declarations;
-use acacia_editor_host::render_coordinator::{RenderCoordinator, VisibleRenderers};
+use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
+use acacia_editor_host::render_coordinator::VisibleRenderers;
 
 const PLUGIN: &str = include_str!("declaration_plugin.rs");
 static RELOAD_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -78,7 +78,7 @@ fn project() -> tempfile::TempDir {
 fn run_build(
     work: &mut BuildService,
     tick: BuildSurfaces<'_>,
-    render: &RenderCoordinator,
+    services: &Rc<EditorServices>,
     kind: BuildFixture,
 ) -> EditorJobStatus {
     let start = match kind {
@@ -95,11 +95,8 @@ fn run_build(
             std::time::Instant::now() < deadline,
             "build worker did not settle"
         );
-        let update = work.poll(
-            &mut tick.session.borrow_mut(),
-            render,
-            &mut tick.managed_editor.borrow_mut(),
-        );
+        let mut update = work.poll(&mut tick.session.borrow_mut(), services.render());
+        update.complete_extensions(services);
         super::present(update, work.is_building(), BuildSurfaces { ..tick });
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
@@ -184,13 +181,12 @@ fn assert_surfaces(
 
 struct Shell {
     work: BuildService,
-    render: RenderCoordinator,
+    services: Rc<EditorServices>,
     window: MainWindow,
     floating: FloatingPanelWindow,
     session: Rc<RefCell<EditorSession>>,
     declarations: Rc<RefCell<ManagedEditorDeclarations>>,
     floating_windows: FloatingWindows,
-    play: PlayPresentation,
     thumbnails: ThumbnailCache<slint::Image>,
     toasts: ToastQueue,
 }
@@ -207,35 +203,40 @@ impl Shell {
                 display_name: "Independent registration".into(),
                 priority: 20,
             });
-        let declarations = Rc::new(RefCell::new(
-            load_project_editor_declarations(project, None).unwrap(),
-        ));
-        let render = RenderCoordinator::new(
-            VisibleRenderers {
-                viewport: ViewportRenderer::new(1, 1),
-                asset_preview: ViewportRenderer::new(1, 1),
-                game_view: ViewportRenderer::new(1, 1),
-            },
-            0,
+        let declarations = Rc::default();
+        let (_, logs) = acacia_console::LogCollector::channel();
+        let services = Rc::new(
+            EditorServices::new(EditorServiceInputs {
+                session: session.clone(),
+                managed_editor: declarations,
+                dock: DockState::new(),
+                renderers: VisibleRenderers {
+                    viewport: ViewportRenderer::new(1, 1),
+                    asset_preview: ViewportRenderer::new(1, 1),
+                    game_view: ViewportRenderer::new(1, 1),
+                },
+                thumbnail_renderer: ViewportRenderer::new(1, 1),
+                logs,
+            })
+            .unwrap(),
         );
+        services.initialize_extensions(true).unwrap();
+        let declarations = services.managed_editor().clone();
         slint::platform::set_platform(Box::new(SoftwarePlatform)).unwrap();
         let window = MainWindow::new().unwrap();
         let floating = FloatingPanelWindow::new().unwrap();
         let floating_windows = FloatingWindows::new();
         floating_windows.retain_window(floating.clone_strong());
-        let dock = Rc::new(RefCell::new(DockState::new()));
-        let play = PlayPresentation::new(&session, &render, &dock);
         let thumbnails = crate::thumbnails::create_thumbnail_cache();
         let toasts = ToastQueue::new();
         Self {
             work: BuildService::new(),
-            render,
+            services,
             window,
             floating,
             session,
             declarations,
             floating_windows,
-            play,
             thumbnails,
             toasts,
         }
@@ -247,13 +248,13 @@ impl Shell {
             BuildSurfaces {
                 window: &self.window,
                 session: &self.session,
-                play_presentation: &self.play,
+                play_presentation: self.services.play_presentation(),
                 managed_editor: &self.declarations,
                 floating_windows: &self.floating_windows,
                 thumbnails: &self.thumbnails,
                 toasts: &self.toasts,
             },
-            &self.render,
+            &self.services,
             kind,
         )
     }
@@ -266,6 +267,7 @@ impl Shell {
 impl Drop for Shell {
     fn drop(&mut self) {
         self.work.shutdown();
+        self.services.shutdown_with_host();
         self.floating_windows.release_all_windows();
         let _ = self.window.hide();
     }

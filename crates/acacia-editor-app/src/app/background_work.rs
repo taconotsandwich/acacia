@@ -17,6 +17,7 @@ mod builds;
 use builds::BuildSurfaces;
 
 pub(super) struct BackgroundWorkTick<'a> {
+    pub(super) services: &'a Rc<acacia_editor_host::editor_services::EditorServices>,
     pub(super) window: &'a MainWindow,
     pub(super) session: &'a Rc<RefCell<EditorSession>>,
     pub(super) render: &'a RenderCoordinator,
@@ -80,13 +81,13 @@ pub(super) fn sync_hints(
 }
 
 pub(super) fn tick(background: &BackgroundWorkCoordinator, tick: BackgroundWorkTick<'_>) {
-    let update = background.tick(
+    let mut update = background.tick(
         &mut tick.session.borrow_mut(),
         tick.render,
-        &mut tick.managed_editor.borrow_mut(),
         tick.ui.thumbnails(),
         Instant::now(),
     );
+    update.builds.complete_extensions(tick.services);
     builds::present(
         update.builds,
         update.is_building,

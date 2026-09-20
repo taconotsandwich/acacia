@@ -50,9 +50,10 @@ fn successful_script_completion_reports_warning_and_play_once_but_cancelled_comp
             })
             .unwrap();
         let render = render();
-        let mut declarations = ManagedEditorDeclarations::default();
-        let update = service.poll(&mut session, &render, &mut declarations);
+        let update = service.poll(&mut session, &render);
         assert_eq!(update.enter_play, !cancelled);
+        assert_eq!(update.extension_reload.is_some(), !cancelled);
+        assert!(update.declarations.is_none());
         assert_eq!(
             update.warnings,
             if cancelled {
@@ -70,8 +71,9 @@ fn successful_script_completion_reports_warning_and_play_once_but_cancelled_comp
             })
         );
         assert!(!service.is_building());
-        let next = service.poll(&mut session, &render, &mut declarations);
+        let next = service.poll(&mut session, &render);
         assert!(!next.enter_play);
+        assert!(next.extension_reload.is_none());
         assert!(next.warnings.is_empty());
     }
 }

@@ -15,10 +15,13 @@ fn broken_project_extensions_leave_builtin_node_creation_available() {
     std::fs::create_dir_all(&images).unwrap();
     write(&images.join("current.json"), "invalid previous publication");
 
-    let mut prepared = crate::startup::prepare_editor(project.path(), false).unwrap();
+    let prepared = crate::startup::prepare_editor(project.path(), false).unwrap();
     assert!(prepared.failure.is_none());
-    assert!(prepared
-        .session
+    let services = crate::startup::tests::services_for_session(prepared.session);
+    services.initialize_extensions(false).unwrap();
+    assert!(services
+        .session()
+        .borrow()
         .snapshot()
         .console_entries
         .iter()
@@ -27,17 +30,24 @@ fn broken_project_extensions_leave_builtin_node_creation_available() {
                 .message
                 .contains("Project editor extensions are unavailable")
         }));
-    assert!(prepared
-        .declarations
+    assert!(services
+        .managed_editor()
+        .borrow()
         .node_creations
         .iter()
         .any(|node| { node.id == "acacia.create.general" }));
-    assert!(prepared.session.new_world(None).is_success());
+    assert!(services.session().borrow_mut().new_world(None).is_success());
     let result = create_node_from_declaration(
-        &mut prepared.session,
-        &prepared.declarations,
+        &mut services.session().borrow_mut(),
+        &services.managed_editor().borrow(),
         "acacia.create.general",
     );
     assert!(result.is_success(), "{}", result.message);
-    assert!(!prepared.session.snapshot().selected_node_id.is_empty());
+    assert!(!services
+        .session()
+        .borrow()
+        .snapshot()
+        .selected_node_id
+        .is_empty());
+    services.shutdown_with_host();
 }

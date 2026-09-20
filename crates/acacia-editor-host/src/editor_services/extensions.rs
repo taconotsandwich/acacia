@@ -1,0 +1,117 @@
+use super::*;
+use crate::managed_editor::{
+    apply_startup_inspector_editors, load_builtin_editor_declarations,
+    load_project_editor_declarations, ManagedEditorLoadError,
+};
+
+impl EditorServices {
+    fn extension_scope(self: &Rc<Self>) -> crate::managed_editor::live_host::HostScope {
+        crate::managed_editor::live_host::HostScope::enter(
+            self,
+            Rc::new(Cell::new(
+                crate::render_coordinator::tick::EditorSurfaceMetrics {
+                    world: None,
+                    asset_preview: None,
+                    game_view: None,
+                },
+            )),
+        )
+    }
+
+    /// Activate plugins only after their live host exists, without holding a
+    /// session borrow across callbacks into user code.
+    pub fn initialize_extensions(self: &Rc<Self>, strict: bool) -> Result<(), String> {
+        let _host = self.extension_scope();
+        let loaded = match self.project_root() {
+            Some(project) => load_project_editor_declarations(&project, None),
+            None => load_builtin_editor_declarations(),
+        };
+        let declarations = match loaded {
+            Ok(declarations) => declarations,
+            Err(error) if strict => return Err(error.to_string()),
+            Err(error) => {
+                self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
+                    format!("Project editor extensions are unavailable: {error}. Rebuild the project's scripts or plugins to load its editor extensions."),
+                    "scripting",
+                ));
+                match load_builtin_editor_declarations() {
+                    Ok(declarations) => declarations,
+                    Err(error) => {
+                        self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
+                            format!("Built-in editor declarations are unavailable: {error}. Repair the editor installation to restore its authoring menus."),
+                            "editor",
+                        ));
+                        crate::startup::initialize_dock(
+                            &mut self.session.borrow_mut(),
+                            &mut self.dock.borrow_mut(),
+                        );
+                        self.session.borrow_mut().publish_snapshot();
+                        return Ok(());
+                    }
+                }
+            }
+        };
+        self.install_extensions(declarations)?;
+        crate::startup::initialize_dock(
+            &mut self.session.borrow_mut(),
+            &mut self.dock.borrow_mut(),
+        );
+        Ok(())
+    }
+
+    pub fn reload_extensions(
+        self: &Rc<Self>,
+        assembly: Option<&std::path::Path>,
+    ) -> Result<acacia_api_manifest::DescriptorManifest, ManagedEditorLoadError> {
+        let manifest = match self.session.borrow().component_manifest().cloned() {
+            Some(manifest) => manifest,
+            None => acacia_editor_manifest::build_builtin_manifest()
+                .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?,
+        };
+        let project = self
+            .project_root()
+            .ok_or_else(|| ManagedEditorLoadError::Project("No project is open".into()))?;
+        let _host = self.extension_scope();
+        let declarations = load_project_editor_declarations(&project, assembly)?;
+        self.install_extensions(declarations)
+            .map_err(ManagedEditorLoadError::Project)?;
+        Ok(manifest)
+    }
+
+    fn install_extensions(&self, declarations: ManagedEditorDeclarations) -> Result<(), String> {
+        self.extensions_active.set(true);
+        let result = apply_startup_inspector_editors(&mut self.session.borrow_mut(), &declarations);
+        if !result.is_success() {
+            return Err(result.message);
+        }
+        self.dock.borrow_mut().set_managed_panels(
+            crate::managed_editor::presentation::managed_window_panels(&declarations),
+        );
+        *self.managed_editor.borrow_mut() = declarations;
+        self.session.borrow_mut().publish_snapshot();
+        Ok(())
+    }
+
+    pub fn shutdown_with_host(self: &Rc<Self>) {
+        let _host = self.extension_scope();
+        self.shutdown();
+    }
+
+    pub(super) fn shutdown_extensions(&self) {
+        if !self.extensions_active.replace(false) {
+            return;
+        }
+        #[cfg(all(
+            feature = "editor-package-acacia-rendering",
+            feature = "editor-package-acacia-ui"
+        ))]
+        if let Err(error) = crate::managed_editor::shutdown_startup_session() {
+            self.session
+                .borrow_mut()
+                .push_console_entry(ConsoleEntry::error(
+                    format!("Editor extension shutdown failed: {error}"),
+                    "editor extensions",
+                ));
+        }
+    }
+}

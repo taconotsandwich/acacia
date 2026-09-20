@@ -1,6 +1,6 @@
 use super::*;
-use crate::managed_editor::{reload_project_editor_declarations, ManagedEditorDeclarations};
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
+use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BuildFollowUp {
@@ -17,15 +17,15 @@ pub struct BuildUpdate {
     pub declarations: Option<acacia_api_manifest::DescriptorManifest>,
     pub warnings: Vec<String>,
     pub enter_play: bool,
+    pub extension_reload: Option<EditorExtensionReload>,
+}
+
+pub struct EditorExtensionReload {
+    pub assembly: Option<PathBuf>,
 }
 
 impl BuildService {
-    pub fn poll(
-        &mut self,
-        session: &mut EditorSession,
-        render: &RenderCoordinator,
-        declarations: &mut ManagedEditorDeclarations,
-    ) -> BuildUpdate {
+    pub fn poll(&mut self, session: &mut EditorSession, render: &RenderCoordinator) -> BuildUpdate {
         let completions = self.poll_completions(session);
         let mut update = BuildUpdate {
             refresh_hints: completions.refresh_hints,
@@ -52,7 +52,9 @@ impl BuildService {
                     update.extend_hints(&result.refresh_hints);
                     if result.is_success() {
                         session.complete_job(job_id, result.message);
-                        update.reload_declarations(session, declarations, Some(&assembly));
+                        update.extension_reload = Some(EditorExtensionReload {
+                            assembly: Some(assembly),
+                        });
                         update.warnings.extend(warning);
                         true
                     } else {
@@ -65,7 +67,7 @@ impl BuildService {
                     }
                 }
                 BuildEvent::NativePluginsBuilt { .. } => {
-                    update.reload_declarations(session, declarations, None);
+                    update.extension_reload = Some(EditorExtensionReload { assembly: None });
                     let project = session.project_path().to_owned();
                     update.extend_hints(&crate::script_build::refresh_native_scripts(
                         session,
@@ -130,22 +132,26 @@ impl BuildUpdate {
         }
     }
 
-    fn reload_declarations(
+    pub fn complete_extensions(
         &mut self,
-        session: &mut EditorSession,
-        declarations: &mut ManagedEditorDeclarations,
-        assembly: Option<&Path>,
+        services: &std::rc::Rc<crate::editor_services::EditorServices>,
     ) {
-        match reload_project_editor_declarations(session, declarations, assembly) {
+        let Some(reload) = self.extension_reload.take() else {
+            return;
+        };
+        match services.reload_extensions(reload.assembly.as_deref()) {
             Ok(manifest) => {
                 self.declarations = Some(manifest);
                 self.extend_hints(&[EditorRefreshHint::Inspector]);
             }
             Err(error) => {
-                session.push_console_entry(ConsoleEntry::warn(
-                    format!("Reloading editor plugins after script rebuild failed: {error}"),
-                    "editor extensions",
-                ));
+                services
+                    .session()
+                    .borrow_mut()
+                    .push_console_entry(ConsoleEntry::warn(
+                        format!("Reloading editor plugins after script rebuild failed: {error}"),
+                        "editor extensions",
+                    ));
                 self.extend_hints(&[EditorRefreshHint::Console]);
             }
         }

@@ -38,10 +38,10 @@ impl SessionState {
         let mut background = services.background().tick(
             &mut services.session().borrow_mut(),
             services.render(),
-            &mut services.managed_editor().borrow_mut(),
             thumbnails,
             now,
         );
+        background.builds.complete_extensions(services);
         let surface = crate::game_view_metrics::game_view_surface_metrics(
             next.game_view,
             next.world,

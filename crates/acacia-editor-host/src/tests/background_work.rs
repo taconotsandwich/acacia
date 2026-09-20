@@ -21,7 +21,6 @@ fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
         0,
     );
     let thumbnails = ThumbnailCache::new(|image| image);
-    let mut managed = ManagedEditorDeclarations::default();
     for id in 0..300 {
         sender.send(LogEntry {
             id,
@@ -36,7 +35,7 @@ fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
         });
     }
     let now = Instant::now();
-    let first = background.tick(&mut session, &render, &mut managed, &thumbnails, now);
+    let first = background.tick(&mut session, &render, &thumbnails, now);
     assert!(first.refresh_hints.contains(&EditorRefreshHint::Console));
     assert_eq!(
         session
@@ -47,7 +46,7 @@ fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
             .count(),
         256
     );
-    background.tick(&mut session, &render, &mut managed, &thumbnails, now);
+    background.tick(&mut session, &render, &thumbnails, now);
     assert_eq!(
         session
             .snapshot()
@@ -57,7 +56,7 @@ fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
             .count(),
         300
     );
-    let idle = background.tick(&mut session, &render, &mut managed, &thumbnails, now);
+    let idle = background.tick(&mut session, &render, &thumbnails, now);
     assert!(idle.refresh_hints.is_empty());
     background.shutdown();
     background.shutdown();
@@ -66,7 +65,7 @@ fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
     assert!(!start.result.is_success());
     assert!(!start.worker_started);
     assert!(session.jobs().is_empty());
-    let closed = background.tick(&mut session, &render, &mut managed, &thumbnails, now);
+    let closed = background.tick(&mut session, &render, &thumbnails, now);
     assert!(!closed.builds.enter_play);
     assert!(closed.refresh_hints.is_empty());
 }

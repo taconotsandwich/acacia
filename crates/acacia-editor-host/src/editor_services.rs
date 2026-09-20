@@ -19,6 +19,8 @@ use crate::render_coordinator::{
 use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_input::ViewportInput;
 
+mod extensions;
+
 /// The frontend supplies its renderer contexts and panel composition. Services
 /// own the shared editor session and the workers that operate on it.
 pub struct EditorServiceInputs {
@@ -44,6 +46,7 @@ pub struct EditorServices {
     input_refresh: RefCell<Vec<acacia_editor::session::EditorRefreshHint>>,
     #[cfg(feature = "editor-package-acacia-graph")]
     graph_surface: crate::graph_surface::GraphSurfaceState,
+    extensions_active: Cell<bool>,
     shut_down: Cell<bool>,
 }
 
@@ -79,6 +82,7 @@ impl EditorServices {
             input_refresh: RefCell::default(),
             #[cfg(feature = "editor-package-acacia-graph")]
             graph_surface: crate::graph_surface::GraphSurfaceState::new(),
+            extensions_active: Cell::new(false),
             shut_down: Cell::new(false),
         })
     }
@@ -208,6 +212,7 @@ impl EditorServices {
         if self.shut_down.replace(true) {
             return;
         }
+        self.shutdown_extensions();
         self.play_presentation.cancel_build_check();
         self.background.shutdown();
         let mut session = self.session.borrow_mut();

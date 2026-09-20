@@ -170,7 +170,7 @@ impl SessionHandle {
     /// Execute a frontend operation with services confined to their owning thread.
     pub fn with_services<T, F>(&self, job: F) -> Option<T>
     where
-        F: FnOnce(&EditorServices) -> T + Send + 'static,
+        F: FnOnce(&std::rc::Rc<EditorServices>) -> T + Send + 'static,
         T: Send + 'static,
     {
         let (produced, values) = mpsc::channel();

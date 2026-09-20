@@ -5,7 +5,7 @@ use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
     model_thumbnails::THUMBNAIL_RENDER_SIZE,
     render_coordinator::VisibleRenderers,
-    startup::{create_dock, initialize_dock, prepare_editor, renderers::initialize_renderers},
+    startup::{create_dock, prepare_editor, renderers::initialize_renderers},
     viewport_contract::ViewportRenderer,
 };
 
@@ -38,16 +38,10 @@ pub fn create(
     };
     let mut thumbnail_renderer = renderer(THUMBNAIL_RENDER_SIZE, THUMBNAIL_RENDER_SIZE);
     initialize_renderers(&mut session, &mut renderers, &mut thumbnail_renderer);
-    let mut dock = create_dock();
-    dock.set_managed_panels(
-        acacia_editor_host::managed_editor::presentation::managed_window_panels(
-            &prepared.declarations,
-        ),
-    );
-    initialize_dock(&mut session, &mut dock);
+    let dock = create_dock();
     EditorServices::new(EditorServiceInputs {
         session: Rc::new(RefCell::new(session)),
-        managed_editor: Rc::new(RefCell::new(prepared.declarations)),
+        managed_editor: Rc::default(),
         dock,
         renderers,
         thumbnail_renderer,

@@ -165,6 +165,7 @@ pub(super) fn start_viewport_timer(
                 super::background_work::tick(
                     actions.background(),
                     BackgroundWorkTick {
+                        services: actions.services(),
                         window: &window,
                         session,
                         render,

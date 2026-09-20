@@ -8,7 +8,6 @@ fn recovery_has_no_project_declarations_or_project_worker() {
     assert!(prepared.failure.as_ref().unwrap().contains("missing"));
     assert!(prepared.session.project_path().is_empty());
     assert!(!prepared.session.has_world());
-    assert!(prepared.declarations.inspector_editors.is_empty());
     assert!(crate::import_watcher::build_import_watcher(&prepared.session).is_none());
     let mut dock = acacia_editor::dock::controller::DockState::new();
     initialize_dock(&mut prepared.session, &mut dock);
@@ -34,7 +33,6 @@ fn malformed_project_recovers_without_loading_its_extensions() {
     let prepared = prepare_editor(project.path(), false).unwrap();
     assert!(prepared.failure.is_some());
     assert!(prepared.session.project_path().is_empty());
-    assert!(prepared.declarations.windows.is_empty());
 }
 
 #[test]
@@ -65,10 +63,16 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
 
     let prepared = prepare_editor(project.path(), false).unwrap();
     assert!(prepared.failure.is_none());
-    assert_eq!(Path::new(prepared.session.project_path()), project.path());
-    assert!(prepared.declarations.windows.is_empty());
-    assert!(prepared
-        .session
+    assert_eq!(
+        Path::new(prepared.session.project_path()),
+        project.path().canonicalize().unwrap()
+    );
+    let services = services_for_session(prepared.session);
+    services.initialize_extensions(false).unwrap();
+    assert!(services.managed_editor().borrow().windows.is_empty());
+    assert!(services
+        .session()
+        .borrow()
         .snapshot()
         .console_entries
         .iter()
@@ -78,5 +82,33 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
                 .contains("Project editor extensions are unavailable")
                 && entry.message.contains("Rebuild")
         }));
-    assert!(prepare_editor(project.path(), true).is_err());
+    services.shutdown_with_host();
+    let services = services_for_session(prepare_editor(project.path(), true).unwrap().session);
+    assert!(services.initialize_extensions(true).is_err());
+}
+
+pub(crate) fn services_for_session(
+    session: EditorSession,
+) -> std::rc::Rc<crate::editor_services::EditorServices> {
+    use crate::{
+        editor_services::{EditorServiceInputs, EditorServices},
+        render_coordinator::VisibleRenderers,
+        viewport_contract::ViewportRenderer,
+    };
+    let (_, logs) = acacia_console::LogCollector::channel();
+    std::rc::Rc::new(
+        EditorServices::new(EditorServiceInputs {
+            session: std::rc::Rc::new(std::cell::RefCell::new(session)),
+            managed_editor: Default::default(),
+            dock: acacia_editor::dock::controller::DockState::new(),
+            renderers: VisibleRenderers {
+                viewport: ViewportRenderer::new(1, 1),
+                asset_preview: ViewportRenderer::new(1, 1),
+                game_view: ViewportRenderer::new(1, 1),
+            },
+            thumbnail_renderer: ViewportRenderer::new(1, 1),
+            logs,
+        })
+        .unwrap(),
+    )
 }

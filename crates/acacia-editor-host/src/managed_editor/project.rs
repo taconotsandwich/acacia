@@ -82,21 +82,3 @@ pub fn load_project_editor_declarations(
     let managed = None;
     super::load_project_startup_declarations(project_root, managed, assembly.as_deref())
 }
-
-/// Load everything before replacing the active declarations and registrations.
-pub fn reload_project_editor_declarations(
-    session: &mut acacia_editor::session::EditorSession,
-    current: &mut ManagedEditorDeclarations,
-    script_assembly_path: Option<&Path>,
-) -> Result<acacia_api_manifest::DescriptorManifest, ManagedEditorLoadError> {
-    let manifest = match session.component_manifest().cloned() {
-        Some(manifest) => manifest,
-        None => acacia_editor_manifest::build_builtin_manifest()
-            .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?,
-    };
-    let declarations =
-        load_project_editor_declarations(Path::new(session.project_path()), script_assembly_path)?;
-    apply_startup_inspector_editors(session, &declarations);
-    *current = declarations;
-    Ok(manifest)
-}

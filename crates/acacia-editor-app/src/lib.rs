@@ -50,6 +50,10 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     let thread =
         SessionThread::spawn_services(move || services::create(&project, receiver, &startup))
             .map_err(|error| error.to_string())?;
+    thread
+        .handle()
+        .with_services(|services| services.initialize_extensions(false))
+        .ok_or("Editor session stopped during extension startup")??;
     app.add_resource(thread.handle());
     app.add_resource(thread);
     app.add_shutdown_hook("editor session", |world| {

@@ -13,7 +13,6 @@ use acacia_engine_packages::PlatformBuildTargetSpec;
 use crate::builds::{BuildFollowUp, BuildService, BuildUpdate, ScriptBuildStart};
 use crate::import_watcher::{build_import_watcher, ImportWatcher, ImportedAssetActionTracker};
 use crate::logs::LogService;
-use crate::managed_editor::ManagedEditorDeclarations;
 use crate::model_thumbnails::ModelThumbnails;
 use crate::project_window::ProjectWindowCoordinator;
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
@@ -182,7 +181,6 @@ impl BackgroundWorkCoordinator {
         &self,
         session: &mut EditorSession,
         render: &RenderCoordinator,
-        managed_editor: &mut ManagedEditorDeclarations,
         thumbnails: &ThumbnailCache<I>,
         now: Instant,
     ) -> BackgroundWorkUpdate {
@@ -194,7 +192,7 @@ impl BackgroundWorkCoordinator {
         if state.logs.drain_into(session, 256) > 0 {
             update.refresh_hints.push(EditorRefreshHint::Console);
         }
-        update.builds = state.builds.poll(session, render, managed_editor);
+        update.builds = state.builds.poll(session, render);
         update.is_building = state.builds.is_building();
         let imports = state
             .import_watcher

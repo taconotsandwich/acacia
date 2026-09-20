@@ -2,10 +2,6 @@ use std::path::Path;
 
 use acacia_editor::{host::EditorHost, session::EditorSession, state::ConsoleEntry};
 
-use crate::managed_editor::{
-    apply_startup_inspector_editors, load_builtin_editor_declarations,
-    load_project_editor_declarations, ManagedEditorDeclarations,
-};
 use crate::project_init::{empty_editor, open_project};
 use crate::project_packages::validate_startup_editor_package_support;
 
@@ -15,18 +11,17 @@ pub mod renderers;
 pub struct PreparedEditor {
     pub host: EditorHost,
     pub session: EditorSession,
-    pub declarations: ManagedEditorDeclarations,
     pub failure: Option<String>,
 }
 
 /// Prepare the project before starting project-bound workers or creating windows.
-/// An unavailable extension set leaves a valid project open for rebuilding.
-/// Project-open failures recover with an empty session; strict startup fails on either.
+/// Project-open failures recover with an empty session unless strict startup is requested.
+/// Extensions activate only after the live services have been constructed.
 pub fn prepare_editor(
     project: &Path,
     strict: bool,
 ) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
-    match prepare_project(project, strict) {
+    match prepare_project(project) {
         Ok(editor) => Ok(editor),
         Err(error) if strict => Err(error),
         Err(error) => {
@@ -36,41 +31,18 @@ pub fn prepare_editor(
                 format!("Startup project failed to load: {failure}"),
                 "project",
             ));
-            let declarations = recovery_declarations(&mut session);
             Ok(PreparedEditor {
                 host,
                 session,
-                declarations,
                 failure: Some(failure),
             })
         }
     }
 }
 
-fn prepare_project(
-    project: &Path,
-    strict: bool,
-) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
+fn prepare_project(project: &Path) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
     validate_startup_editor_package_support(project).map_err(std::io::Error::other)?;
     let (host, mut session) = open_project(project)?;
-    let declarations = match load_project_editor_declarations(
-        Path::new(session.project_path()),
-        None,
-    ) {
-        Ok(declarations) => declarations,
-        Err(error) if strict => return Err(error.into()),
-        Err(error) => {
-            session.push_console_entry(ConsoleEntry::error(
-                format!("Project editor extensions are unavailable: {error}. Rebuild the project's scripts or plugins to load its editor extensions."),
-                "scripting",
-            ));
-            recovery_declarations(&mut session)
-        }
-    };
-    let applied = apply_startup_inspector_editors(&mut session, &declarations);
-    if !applied.is_success() {
-        return Err(std::io::Error::other(applied.message).into());
-    }
     if let Err(error) = session.register_existing_project(Path::new(session.project_path())) {
         session.push_console_entry(ConsoleEntry::warn(
             format!("Could not register startup project in recents: {error}"),
@@ -80,22 +52,8 @@ fn prepare_project(
     Ok(PreparedEditor {
         host,
         session,
-        declarations,
         failure: None,
     })
-}
-
-fn recovery_declarations(session: &mut EditorSession) -> ManagedEditorDeclarations {
-    match load_builtin_editor_declarations() {
-        Ok(declarations) => declarations,
-        Err(error) => {
-            session.push_console_entry(ConsoleEntry::error(
-                format!("Built-in editor declarations are unavailable: {error}. Repair the editor installation to restore its authoring menus."),
-                "editor",
-            ));
-            ManagedEditorDeclarations::default()
-        }
-    }
 }
 
 pub fn initial_panel_availability(
@@ -141,4 +99,4 @@ pub fn initialize_dock(
 
 #[cfg(test)]
 #[path = "tests/startup.rs"]
-mod tests;
+pub(crate) mod tests;

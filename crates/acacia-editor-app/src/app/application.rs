@@ -21,9 +21,6 @@ use super::app_state::{INITIAL_DOCK_H, INITIAL_DOCK_W};
 use super::gpu_context::EditorGpuContext;
 use super::live_control::LiveDispatcher;
 use super::live_endpoint::LiveEndpoint;
-use super::managed_declarations::{
-    managed_menu_entries, managed_window_panels, node_create_menu_entries,
-};
 use super::play_session::sync_play_session_state;
 use super::project_capabilities::sync_package_capabilities_for_project;
 use super::recent_projects::refresh_recent_project_rows;
@@ -41,10 +38,11 @@ use super::window_lifecycle::request_startup_maximize;
 use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
 use acacia_editor_protocol::startup::{StartupReport, StartupStatus};
 
-use acacia_editor_host::startup::{initialize_dock, prepare_editor};
+use acacia_editor_host::startup::prepare_editor;
 
 enum ApplicationState {
     Smoke {
+        services: Rc<EditorServices>,
         session: Rc<RefCell<EditorSession>>,
         managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
         snapshot: Box<EditorPanelSnapshot>,
@@ -100,28 +98,51 @@ impl EditorApplication {
         }
         let host = prepared.host;
         let session = Rc::new(RefCell::new(prepared.session));
-        let managed_editor = Rc::new(RefCell::new(prepared.declarations));
-        let snapshot = session.borrow().snapshot();
-        let project_root = (!snapshot.project_path.is_empty())
-            .then(|| std::path::PathBuf::from(&snapshot.project_path));
-
+        let managed_editor = Rc::new(RefCell::new(
+            crate::managed_editor::ManagedEditorDeclarations::default(),
+        ));
         let window = MainWindow::new()?;
         window.window().set_maximized(true);
-        {
-            let bridge = window.global::<EditorBridge>();
-            let viewport = window.global::<ViewportContract>();
-            let manifest = session.borrow().component_manifest().cloned();
-            let manifest = match manifest {
-                Some(manifest) => manifest,
-                None => build_builtin_manifest()?,
-            };
-            let declarations = managed_editor.borrow();
-            bridge.set_node_create_menu_entries(node_create_menu_entries(&declarations, &manifest));
-            bridge.set_managed_menu_items(managed_menu_entries(&declarations));
-            drop(declarations);
-            sync_package_capabilities_for_project(&bridge, &viewport, project_root.as_deref());
-        }
         let ui = UiResources::new();
+        let renderers = create_startup_renderers(
+            &window,
+            &session,
+            ui.floating_windows(),
+            gpu_context.as_ref(),
+        );
+        let (visible_renderers, thumbnail_renderer) = renderers;
+        let dock_state = acacia_editor_host::startup::create_dock();
+        let services = EditorServices::new(EditorServiceInputs {
+            session: session.clone(),
+            managed_editor: managed_editor.clone(),
+            dock: dock_state,
+            renderers: visible_renderers,
+            thumbnail_renderer,
+            logs: log_rx,
+        })
+        .map_err(std::io::Error::other)?;
+        let services = Rc::new(services);
+        services
+            .initialize_extensions(smoke_mode)
+            .map_err(std::io::Error::other)?;
+        let snapshot = session.borrow().snapshot();
+        let manifest = session
+            .borrow()
+            .component_manifest()
+            .cloned()
+            .map(Ok)
+            .unwrap_or_else(build_builtin_manifest)?;
+        super::managed_declarations::sync_editor_declarations(
+            &window,
+            &managed_editor.borrow(),
+            ui.floating_windows(),
+            &manifest,
+        );
+        sync_package_capabilities_for_project(
+            &window.global::<EditorBridge>(),
+            &window.global::<ViewportContract>(),
+            services.project_root().as_deref(),
+        );
         sync_all_surfaces(&window, &snapshot, ui.floating_windows(), ui.thumbnails());
         if smoke_mode {
             #[cfg(feature = "editor-package-acacia-graph")]
@@ -136,6 +157,7 @@ impl EditorApplication {
                 window: Some(window),
                 gpu_context,
                 state: Some(ApplicationState::Smoke {
+                    services,
                     session,
                     managed_editor,
                     snapshot: Box::new(snapshot),
@@ -146,25 +168,6 @@ impl EditorApplication {
             });
         }
 
-        let renderers = create_startup_renderers(
-            &window,
-            &session,
-            ui.floating_windows(),
-            gpu_context.as_ref(),
-        );
-        let (visible_renderers, thumbnail_renderer) = renderers;
-        let mut dock_state = acacia_editor_host::startup::create_dock();
-        dock_state.set_managed_panels(managed_window_panels(&managed_editor.borrow()));
-        initialize_dock(&mut session.borrow_mut(), &mut dock_state);
-        let services = EditorServices::new(EditorServiceInputs {
-            session,
-            managed_editor,
-            dock: dock_state,
-            renderers: visible_renderers,
-            thumbnail_renderer,
-            logs: log_rx,
-        })
-        .map_err(std::io::Error::other)?;
         let actions = ActionContext::compose(ActionState { services, ui });
         sync_play_session_state(
             &window,
@@ -181,12 +184,6 @@ impl EditorApplication {
 
         {
             let bridge = window.global::<EditorBridge>();
-            let viewport = window.global::<ViewportContract>();
-            sync_package_capabilities_for_project(
-                &bridge,
-                &viewport,
-                actions.project_root().as_deref(),
-            );
             seed_new_project_template_presets(&bridge);
         }
         wire_actions(ActionSurface::main(&window), &actions);
@@ -247,6 +244,7 @@ impl EditorApplication {
             managed_editor,
             snapshot,
             ui,
+            ..
         }) = self.state.as_ref()
         else {
             unreachable!("smoke runner requires smoke state");
@@ -320,18 +318,20 @@ impl EditorApplication {
                 } => {
                     drop(live_dispatcher);
                     actions.ui().floating_windows().release_all_windows();
-                    actions.services().shutdown();
+                    actions.services().shutdown_with_host();
                     actions.ui().thumbnails().clear_all();
                     actions.ui().toasts().clear();
                     drop(actions);
                 }
                 ApplicationState::Smoke {
+                    services,
                     session,
                     managed_editor,
                     snapshot,
                     ui,
                 } => {
                     ui.floating_windows().release_all_windows();
+                    services.shutdown_with_host();
                     ui.thumbnails().clear_all();
                     ui.toasts().clear();
                     drop((session, managed_editor, snapshot, ui));

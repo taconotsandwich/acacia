@@ -18,7 +18,7 @@ use acacia_editor_host::viewport_input::ViewportInput;
 pub(super) struct ActionContext(Rc<ActionState>);
 
 pub(super) struct ActionState {
-    pub(super) services: acacia_editor_host::editor_services::EditorServices,
+    pub(super) services: Rc<acacia_editor_host::editor_services::EditorServices>,
     pub(super) ui: UiResources,
 }
 
@@ -65,7 +65,7 @@ impl ActionContext {
         self.0.services.managed_editor()
     }
 
-    pub(super) fn services(&self) -> &acacia_editor_host::editor_services::EditorServices {
+    pub(super) fn services(&self) -> &Rc<acacia_editor_host::editor_services::EditorServices> {
         &self.0.services
     }
 

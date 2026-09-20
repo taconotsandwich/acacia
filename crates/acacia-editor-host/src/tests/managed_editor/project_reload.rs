@@ -184,7 +184,7 @@ fn failed_project_reload_preserves_the_active_document_and_registrations() {
         "ready",
     );
     let mut session = acacia_editor::session::EditorSession::from_state(state);
-    let mut current = rust_fixture::declarations();
+    let current = rust_fixture::declarations();
     apply_startup_inspector_editors(&mut session, &current);
     let before = current.clone();
     let inspectors = session.inspector_editors();
@@ -192,7 +192,9 @@ fn failed_project_reload_preserves_the_active_document_and_registrations() {
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("current.json"), "invalid publication").unwrap();
 
-    assert!(reload_project_editor_declarations(&mut session, &mut current, None).is_err());
-    assert_eq!(current, before);
-    assert_eq!(session.inspector_editors(), inspectors);
+    let services = crate::startup::tests::services_for_session(session);
+    *services.managed_editor().borrow_mut() = current;
+    assert!(services.reload_extensions(None).is_err());
+    assert_eq!(*services.managed_editor().borrow(), before);
+    assert_eq!(services.session().borrow().inspector_editors(), inspectors);
 }
