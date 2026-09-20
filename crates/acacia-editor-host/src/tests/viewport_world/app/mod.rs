@@ -4,6 +4,16 @@ use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
 
 #[test]
+fn an_unavailable_gpu_preserves_the_headless_authoring_world() {
+    let mut app = build_editor_viewport_app_with_gpu(None);
+    assert!(app.world.get_resource::<GpuDevice>().is_none());
+    assert!(app.world.get_resource::<NodeComponentRegistry>().is_some());
+    assert!(app.world.get_resource::<RenderPipeline>().is_some());
+    app.update();
+    assert!(app.world.get_resource::<GpuDevice>().is_none());
+}
+
+#[test]
 fn editor_viewport_pipeline_routing_is_split_from_app_bootstrap() {
     let app_src = include_str!("../../../viewport_world/app.rs");
     let pipeline_src = include_str!("../../../viewport_world/pipeline.rs");
