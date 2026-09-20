@@ -134,3 +134,14 @@ fn search_clears_by_escape_or_its_derived_button_and_undo_restores_text() {
     assert_eq!(action_count(&world, cursor, UiActionKind::TextChanged), 3);
     assert_eq!(action_count(&world, cursor, UiActionKind::Command), 0);
 }
+
+#[test]
+fn escape_cancels_an_authored_field_without_submitting_or_clearing_its_draft() {
+    let doc = variant_document(r#"<input id="f" data-action="edit">"#);
+    let (mut world, entity, input) = field_holding(&doc, "draft");
+    let cursor = world.resource::<UiActionStream>().next_cursor();
+    tap_keys(&mut world, &[], &["Escape"]);
+    assert_eq!(field_text(&world, entity, input), "draft");
+    assert_eq!(action_count(&world, cursor, UiActionKind::Cancel), 1);
+    assert_eq!(action_count(&world, cursor, UiActionKind::Submit), 0);
+}

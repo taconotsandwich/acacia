@@ -95,6 +95,21 @@ pub(super) fn keyboard(
                 modifiers,
             );
             escape_consumed = state.direct_text_content(focused) != before;
+        } else if key(keyboard, "Escape") {
+            push_ui_action(
+                stream.as_deref_mut(),
+                canvas,
+                UiActionSource::new(state, focused),
+                window,
+                UiActionKind::Cancel,
+                modifiers,
+                UiActionPayloadData::Command(UiActionCommand {
+                    action: crate::action_id_for_node(state.dom(), focused)
+                        .unwrap_or(acacia_ui_api::UiActionId::ZERO),
+                    argument: UiOptionValue::none(),
+                }),
+            );
+            escape_consumed = true;
         }
         if key(keyboard, "Enter") {
             let multiline = field_variant::is_multiline(state.view(), focused);
