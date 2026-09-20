@@ -44,7 +44,8 @@ pub fn try_presentation_collection_focus(
         crate::systems::UiFocusModality::Programmatic,
     );
     let next = crate::UiActionSource::new(state, target);
-    if previous.map(|source| source.element) != Some(next.element) {
+    let element = next.element;
+    if previous.as_ref().map(|source| source.element) != Some(element) {
         crate::systems::push_focus_change(
             stream,
             canvas,
@@ -54,5 +55,5 @@ pub fn try_presentation_collection_focus(
             Some(next),
         );
     }
-    Ok(next.element)
+    Ok(element)
 }

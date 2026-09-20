@@ -272,10 +272,12 @@ pub(crate) fn push_focus_change(
     // Each side names the other by the handle the instance already minted for
     // it, so the pair is consistent without asking anything else who that node
     // is.
-    let related = |source: Option<UiActionSource>| match source {
+    let related = |source: Option<&UiActionSource>| match source {
         Some(source) => UiOptionElementId::some(source.element),
         None => UiOptionElementId::none(),
     };
+    let previous_element = related(previous.as_ref());
+    let next_element = related(next.as_ref());
     if let Some(previous) = previous {
         push_ui_action(
             stream.as_deref_mut(),
@@ -284,7 +286,7 @@ pub(crate) fn push_focus_change(
             window,
             UiActionKind::Blur,
             modifiers,
-            UiActionPayloadData::Focus(related(next)),
+            UiActionPayloadData::Focus(next_element),
         );
     }
     if let Some(next) = next {
@@ -295,7 +297,7 @@ pub(crate) fn push_focus_change(
             window,
             UiActionKind::Focus,
             modifiers,
-            UiActionPayloadData::Focus(related(previous)),
+            UiActionPayloadData::Focus(previous_element),
         );
     }
 }

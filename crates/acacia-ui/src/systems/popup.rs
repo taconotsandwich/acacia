@@ -174,6 +174,7 @@ pub(crate) fn open_as(
         return false;
     }
     let source = UiActionSource::new(state, node);
+    let element = source.element;
     push_ui_action(
         stream,
         canvas,
@@ -182,7 +183,7 @@ pub(crate) fn open_as(
         UiActionKind::PopupOpened,
         modifiers,
         UiActionPayloadData::PopupOpened(UiActionPopupOpened {
-            popup: source.element,
+            popup: element,
             reason: opening.reason,
         }),
     );
@@ -220,7 +221,7 @@ pub(crate) fn close(
         push_ui_action(
             stream.as_deref_mut(),
             canvas,
-            *source,
+            source.clone(),
             window,
             UiActionKind::PopupClosed,
             modifiers,

@@ -183,7 +183,8 @@ fn authored_editor_mounts_and_tracks_the_session() {
         entity,
         acacia_ui::UiActionSource {
             node: 0,
-            element: undo
+            element: undo,
+            ..Default::default()
         },
         0,
         acacia_ui_api::UiActionKind::Command,

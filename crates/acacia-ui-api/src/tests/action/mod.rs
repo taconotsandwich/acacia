@@ -87,7 +87,7 @@ fn an_action_round_trips_with_its_declared_payload() {
     let action = event(UiActionKind::Click, payload).expect("the payload should be accepted");
     let bytes = encoded(&action);
     assert_eq!(UiActionEvent::abi_read(&bytes), Ok(action));
-    assert_eq!(<UiActionEvent as AbiType>::ABI_SIZE, 168);
+    assert_eq!(<UiActionEvent as AbiType>::ABI_SIZE, 232);
 }
 
 #[test]

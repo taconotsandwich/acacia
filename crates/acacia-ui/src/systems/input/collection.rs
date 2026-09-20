@@ -182,7 +182,7 @@ pub(super) fn jump(
     };
     reduce::seat_focus(state, Some(target), UiFocusModality::Keyboard);
     let next = UiActionSource::new(state, target);
-    if previous.map(|source| source.element) != Some(next.element) {
+    if previous.as_ref().map(|source| source.element) != Some(next.element) {
         publish::push_focus_change(
             stream.as_deref_mut(),
             canvas,

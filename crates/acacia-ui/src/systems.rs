@@ -287,10 +287,26 @@ pub(super) fn push_ui_action(
 
 impl UiActionSource {
     /// The source `node` of `instance` is.
-    pub(super) fn new(instance: &crate::mounted::MountedUiInstance, node: u32) -> Self {
+    pub fn new(instance: &crate::mounted::MountedUiInstance, node: u32) -> Self {
+        let authored = &instance.dom.nodes[node as usize];
+        let collection = instance.projected_item(node).and_then(|(view, item)| {
+            let projection = instance.collections.projection(view)?;
+            let root = projection.items[item].root;
+            Some((
+                instance.identify(instance.collection_views[view].element),
+                instance.nodes[root as usize].item_key.clone()?,
+            ))
+        });
         Self {
             node,
             element: instance.identify(node),
+            authored_id: authored
+                .local_id
+                .as_ref()
+                .or(authored.id.as_ref())
+                .cloned()
+                .unwrap_or_default(),
+            collection,
         }
     }
 }

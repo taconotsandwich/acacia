@@ -69,6 +69,15 @@ impl UiActionStream {
                 }
                 events.push(UiActionEvent {
                     payload: rewrite_payload(record.event.payload, &frame.arena, &mut writer)?,
+                    authored_id: rewrite_str(record.event.authored_id, &frame.arena, &mut writer)?,
+                    collection_key: match record.event.collection_key.get() {
+                        Some(key) => acacia_ui_api::UiOptionCollectionKey::some(rewrite_key(
+                            key,
+                            &frame.arena,
+                            &mut writer,
+                        )?),
+                        None => acacia_ui_api::UiOptionCollectionKey::none(),
+                    },
                     ..record.event
                 });
             }

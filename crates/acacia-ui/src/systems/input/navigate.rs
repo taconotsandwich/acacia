@@ -147,7 +147,7 @@ pub(super) fn apply(
         return false;
     };
     reduce::seat_focus(state, Some(target), UiFocusModality::Keyboard);
-    if previous_source.map(|source| source.element) == Some(state.identify(target)) {
+    if previous_source.as_ref().map(|source| source.element) == Some(state.identify(target)) {
         return false;
     }
     push_focus_change(

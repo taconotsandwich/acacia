@@ -7,7 +7,7 @@
 # Offsets, sizes, and alignments are read back from the compiler, so this
 # file changes whenever the bytes on the wire change.
 
-schema_version 2
+schema_version 3
 types 158
 
 primitive u8 size=1 align=1 lifetime=inline
@@ -634,7 +634,7 @@ enum UiActionKind size=4 align=4 repr=u32 lifetime=inline
   variant PopupOpened = 34
   variant PopupClosed = 35
 
-record UiActionEvent size=168 align=8 lifetime=arena
+record UiActionEvent size=232 align=8 lifetime=arena
   field frame: u64 offset=0 size=8 align=8 lifetime=inline
   field sequence: u64 offset=8 size=8 align=8 lifetime=inline
   field window: u64 offset=16 size=8 align=8 lifetime=inline
@@ -642,6 +642,9 @@ record UiActionEvent size=168 align=8 lifetime=arena
   field kind: UiActionKind offset=40 size=4 align=4 lifetime=inline
   field modifiers: UiActionModifiers offset=44 size=4 align=4 lifetime=inline
   field payload: UiActionPayload offset=48 size=120 align=8 lifetime=arena
+  field authored_id: UiStringRef offset=168 size=8 align=4 lifetime=arena
+  field collection_view: UiOptionElementId offset=176 size=24 align=8 lifetime=inline
+  field collection_key: UiOptionCollectionKey offset=200 size=32 align=8 lifetime=arena
 
 record UiActionCursorOverrun size=16 align=8 lifetime=inline
   field oldest_available: UiActionCursor offset=0 size=8 align=8 lifetime=inline

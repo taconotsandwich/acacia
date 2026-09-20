@@ -26,6 +26,24 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
             ),
             Ok(expanded)
         );
+        let bytes = world
+            .resource::<crate::UiActionStream>()
+            .read(acacia_ui_api::UiActionCursor::new(0), Some(entity))
+            .unwrap();
+        let message = acacia_ui_api::UiMessage::parse(&bytes).unwrap();
+        let batch = message.root::<acacia_ui_api::UiActionBatch>().unwrap();
+        let actions = message.list(batch.events).unwrap();
+        let action = actions
+            .iter()
+            .rev()
+            .find(|action| action.kind == acacia_ui_api::UiActionKind::ValueChanged)
+            .unwrap();
+        assert_eq!(action.collection_view.get(), state.element_handle("tree"));
+        assert_eq!(
+            action.collection_key.get(),
+            Some(acacia_ui_api::UiCollectionKey::integer(1))
+        );
+        assert_eq!(message.string(action.authored_id).unwrap(), "row");
     }
 }
 use acacia_ui_api::{UiCollectionId, UiCommandError};

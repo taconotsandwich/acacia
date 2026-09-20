@@ -78,7 +78,8 @@ pub fn move_presentation_focus(
         .unwrap_or_else(|| focus_step(state, direction))?;
     seat_focus(state, Some(target), UiFocusModality::Programmatic);
     let next = UiActionSource::new(state, target);
-    if previous.map(|source| source.element) == Some(next.element) {
+    let element = next.element;
+    if previous.as_ref().map(|source| source.element) == Some(element) {
         return None;
     }
     push_focus_change(
@@ -89,7 +90,7 @@ pub fn move_presentation_focus(
         previous,
         Some(next),
     );
-    Some(next.element)
+    Some(element)
 }
 
 /// Seat focus and publish the blur/focus pair the move produced.

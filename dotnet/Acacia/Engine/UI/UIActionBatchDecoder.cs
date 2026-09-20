@@ -22,7 +22,7 @@ internal static partial class UiWire
     private const int MessageAlign = 8;
     private const int HeaderBytes = 32;
     private const int BatchBytes = 56;
-    private const int EventBytes = 168;
+    private const int EventBytes = UiAbi.UiActionEvent.Size;
     private const int ElementIdBytes = 16;
     private const int PointerFactsBytes = 40;
     private const int ValueBytes = 32;
@@ -155,6 +155,15 @@ internal static partial class UiWire
         UiActionPayload payload = ReadPayload(message, envelope, record.Slice(48, 120), kind);
         if (IsStillPan(kind) && payload is UiActionPayload.Pan pan && pan.Facts.Delta != Vector2.Zero)
             throw Malformed($"a {kind} action reports movement of its own");
+        UiElementId? view = ReadOptionalElementId(record.Slice(UiAbi.UiActionEvent.collection_view, UiAbi.UiOptionElementId.Size));
+        ReadOnlySpan<byte> keyOption = record.Slice(UiAbi.UiActionEvent.collection_key, UiAbi.UiOptionCollectionKey.Size);
+        UiCollectionKey? key = null;
+        if (ReadPresence(keyOption, "collection key"))
+            key = ReadCollectionKey(message, envelope, keyOption.Slice(8, CollectionKeyBytes));
+        else
+            RequireZero(keyOption.Slice(8, CollectionKeyBytes), "absent collection key");
+        if ((view is null) != (key is null))
+            throw Malformed("an action's collection view and key must both be present or absent");
         return new UiActionEvent(
             ReadU64(record, 0),
             ReadU64(record, 8),
@@ -162,7 +171,10 @@ internal static partial class UiWire
             ReadElementId(record.Slice(24, ElementIdBytes)),
             kind,
             modifiers,
-            payload);
+            payload,
+            ReadText(message, envelope, record.Slice(UiAbi.UiActionEvent.authored_id, UiAbi.UiStringRef.Size)),
+            view,
+            key);
     }
 
     private static bool IsStillPan(UiActionKind kind) =>

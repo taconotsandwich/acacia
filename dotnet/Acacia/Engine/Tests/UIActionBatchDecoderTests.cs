@@ -15,7 +15,7 @@ public class UIActionBatchDecoderTests
 {
     private const int HeaderBytes = 32;
     private const int BatchBytes = 56;
-    private const int EventBytes = 168;
+    private const int EventBytes = 232;
     private const int ArenaStart = HeaderBytes + BatchBytes;
 
     [Fact]
@@ -67,6 +67,28 @@ public class UIActionBatchDecoderTests
         UiActionPayload.Value payload = Assert.IsType<UiActionPayload.Value>(batch.Events[0].Payload);
         UiValue.Number number = Assert.IsType<UiValue.Number>(payload.Data);
         Assert.Equal(0.75, number.Value);
+    }
+
+    [Fact]
+    public void CollectionActionsRetainTheirAuthoredControlAndRow()
+    {
+        byte[] context = Encoding.UTF8.GetBytes("field-valueoriginal-row");
+        byte[] action = ActionRecord(2, 5, UiActionKind.Mounted, UiActionPayloadKind.Mount, data => WriteU32(data, 0, 1));
+        WriteU32(action, 168, ArenaStart + EventBytes);
+        WriteU32(action, 172, 11);
+        WriteU32(action, 176, 1);
+        WriteU64(action, 184, 42);
+        WriteU32(action, 192, 3);
+        WriteU32(action, 200, 1);
+        WriteU32(action, 208, 1);
+        WriteU32(action, 224, ArenaStart + EventBytes + 11);
+        WriteU32(action, 228, 12);
+        UiActionEvent decoded = UiActionBatch.Decode(Message(5, 6, new[] { action }, context)).Events[0];
+        Assert.Equal("field-value", decoded.AuthoredId);
+        Assert.Equal(new UiElementId(42, 3), decoded.CollectionView);
+        Assert.Equal(new UiCollectionKey(UiCollectionKeyKind.Text, 0, "original-row"), decoded.CollectionKey);
+        WriteU32(action, 228, 4096);
+        Assert.Throws<InvalidDataException>(() => UiActionBatch.Decode(Message(5, 6, new[] { action }, context)));
     }
 
     [Fact]
@@ -159,7 +181,7 @@ public class UIActionBatchDecoderTests
         Assert.Throws<InvalidDataException>(() => UiActionBatch.Decode(message));
     }
 
-    /// <summary>One 168-byte action record addressed to element 3, generation 1.</summary>
+    /// <summary>One action record addressed to element 3, generation 1.</summary>
     private static byte[] ActionRecord(
         ulong frame,
         ulong sequence,

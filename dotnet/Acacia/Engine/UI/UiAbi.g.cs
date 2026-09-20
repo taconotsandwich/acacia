@@ -2,7 +2,7 @@
 namespace Acacia.Engine.UI;
 internal static class UiAbi
 {
-    internal const uint Schema = 2;
+    internal const uint Schema = 3;
     internal static class UiStringRef
     {
         internal const int Size = 8;
@@ -913,7 +913,7 @@ internal static class UiAbi
     }
     internal static class UiActionEvent
     {
-        internal const int Size = 168;
+        internal const int Size = 232;
         internal const int Align = 8;
         internal const int @frame = 0;
         internal const int @sequence = 8;
@@ -922,6 +922,9 @@ internal static class UiAbi
         internal const int @kind = 40;
         internal const int @modifiers = 44;
         internal const int @payload = 48;
+        internal const int @authored_id = 168;
+        internal const int @collection_view = 176;
+        internal const int @collection_key = 200;
     }
     internal static class UiActionCursorOverrun
     {
