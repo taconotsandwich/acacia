@@ -124,24 +124,23 @@ impl Inspector {
         {
             self.picker = None;
         }
+        let feedback = &snapshot.presentation.inspector.field_feedback;
+        let field_error = if panel.rows.iter().any(|row| row.stamp == feedback.stamp) {
+            feedback.message.as_str()
+        } else {
+            ""
+        };
         for (name, value) in [
             ("inspector-name", panel.target.name.as_str()),
             ("inspector-source", panel.target.source.as_str()),
-            (
-                "inspector-error",
-                snapshot
-                    .presentation
-                    .inspector
-                    .field_feedback
-                    .message
-                    .as_str(),
-            ),
+            ("inspector-error", field_error),
         ] {
             text(commands, document, name, value);
         }
         for (name, value) in [
             ("inspector-has-selection", panel.target.has_selection),
-            ("inspector-can-rename", panel.target.can_rename),
+            ("inspector-has-error", !field_error.is_empty()),
+            ("inspector-name-readonly", !panel.target.can_rename),
             ("inspector-enabled-visible", panel.target.has_enabled_toggle),
             ("inspector-enabled", panel.target.enabled),
             ("inspector-locked", snapshot.inspector_locked),

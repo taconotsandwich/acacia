@@ -144,6 +144,7 @@ fn field_row(row: &InspectorRow, feedback: &FieldFeedback) -> UiCollectionRow {
         .text("z", &row.value_z)
         .text("w", &row.value_w)
         .flag("editable", row.editable)
+        .flag("readonly", !row.editable)
         .flag("section", section)
         .flag("field", !section)
         .flag(

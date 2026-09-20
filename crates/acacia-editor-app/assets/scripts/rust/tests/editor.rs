@@ -524,6 +524,16 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
         before,
         "one undo must restore the entire field edit"
     );
+    settle(&mut app);
+    assert_eq!(
+        acacia_ui::presentation_binding(
+            app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
+            acacia_ui_api::UiBindingId::from_name("inspector-error"),
+        )
+        .unwrap(),
+        Some(acacia_ui::UiBindingValue::Text(String::new())),
+        "undo must hide feedback for the rejected value's obsolete edit stamp"
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

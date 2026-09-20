@@ -194,3 +194,63 @@ fn vector_axes_and_invalid_border_follow_the_edited_row() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn read_only_inspector_values_remain_focusable_without_accepting_typing() {
+    let (mut app, thread, entity) = fixture();
+    thread
+        .handle()
+        .with_session(|session| {
+            session.new_world(None);
+            session.create_node();
+            session.set_inspector_debug(true);
+        })
+        .unwrap();
+    settle(&mut app);
+    let row = panel(&thread)
+        .rows
+        .into_iter()
+        .find(|row| row.group == "Node" && row.name == "Id")
+        .unwrap();
+    let field = element(&app, entity, &row, "field-value");
+    let point = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let node = document.resolve(field).unwrap();
+        assert!(!document.view().is_disabled(node));
+        assert_eq!(document.view().value(node, "readonly"), Some("true"));
+        let rect = acacia_ui::presentation_element_rect(&app.world, document, field).unwrap();
+        [
+            rect.x + rect.width.get() / 2.0,
+            rect.y + rect.height.get() / 2.0,
+        ]
+    };
+    click_at(&mut app, point);
+    app.world
+        .resource_mut::<acacia_window::WindowInputFrames>()
+        .ingest(&acacia_window::WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
+                "ignored".into(),
+            )),
+        });
+    app.update();
+    app.world
+        .resource_mut::<acacia_window::WindowInputFrames>()
+        .begin_frame();
+    settle(&mut app);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        assert_eq!(
+            document.focused_node,
+            Some(document.resolve(field).unwrap())
+        );
+        assert_eq!(
+            acacia_ui::presentation_text(document, field).unwrap(),
+            row.value
+        );
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
