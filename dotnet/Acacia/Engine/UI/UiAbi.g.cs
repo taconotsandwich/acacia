@@ -2,7 +2,7 @@
 namespace Acacia.Engine.UI;
 internal static class UiAbi
 {
-    internal const uint Schema = 3;
+    internal const uint Schema = 4;
     internal static class UiStringRef
     {
         internal const int Size = 8;
@@ -1118,6 +1118,15 @@ internal static class UiAbi
         internal const int @block = 24;
         internal const int @inline = 28;
     }
+    internal static class UiCommandScrollOffset
+    {
+        internal const int Size = 32;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @element = 8;
+        internal const int @x = 24;
+        internal const int @y = 28;
+    }
     internal static class UiCommandPopupAnchor
     {
         internal const int Size = 48;
@@ -1250,6 +1259,7 @@ internal static class UiAbi
         internal const uint TryGetTreeExpanded = 39;
         internal const uint TrySetTreeExpanded = 40;
         internal const uint TryFocusCollectionItem = 41;
+        internal const uint TrySetScrollOffset = 42;
     }
     internal static class UiPresentationCommand
     {
@@ -1298,6 +1308,7 @@ internal static class UiAbi
         internal const uint TryGetTreeExpanded = 39;
         internal const uint TrySetTreeExpanded = 40;
         internal const uint TryFocusCollectionItem = 41;
+        internal const uint TrySetScrollOffset = 42;
     }
     internal static class UiCommandError
     {

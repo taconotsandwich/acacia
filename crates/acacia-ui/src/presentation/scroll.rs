@@ -20,6 +20,32 @@ use crate::systems::push_scroll;
 use crate::MountedUiInstance;
 use crate::UiActionSource;
 
+/// Set a container's offset, clamped to its scrollable extent, without changing focus.
+pub fn try_presentation_set_scroll_offset(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionStream>,
+    canvas: Entity,
+    element: UiElementId,
+    offset: [f32; 2],
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    if !offset.iter().all(|value| value.is_finite()) {
+        return Err(UiCommandError::WrongValueKind);
+    }
+    let Some(delta) = crate::systems::scroll::scroll_to(state, node, offset) else {
+        return Ok(false);
+    };
+    push_scroll(
+        stream,
+        canvas,
+        UiActionSource::new(state, node),
+        state.target_window,
+        UiActionModifiers::EMPTY,
+        delta,
+    );
+    Ok(true)
+}
+
 /// Scroll every box between `element` and the root until it is shown, with
 /// `block` deciding where it rests down the page and `inline` across it.
 ///

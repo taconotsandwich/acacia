@@ -236,6 +236,19 @@ fn apply_one(
             args.changes,
             arena,
         ),
+        Command::TrySetScrollOffset(args) => {
+            let canvas = owner(store, args.element)?;
+            let state = store
+                .get_mut(canvas)
+                .ok_or(UiCommandError::UnknownElement)?;
+            changed(crate::presentation::try_presentation_set_scroll_offset(
+                state,
+                stream,
+                canvas,
+                args.element,
+                [args.x, args.y],
+            ))
+        }
         Command::TryScrollIntoView(args) => {
             let canvas = owner(store, args.element)?;
             let state = store

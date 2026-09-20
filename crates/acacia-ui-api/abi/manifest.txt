@@ -7,8 +7,8 @@
 # Offsets, sizes, and alignments are read back from the compiler, so this
 # file changes whenever the bytes on the wire change.
 
-schema_version 3
-types 158
+schema_version 4
+types 159
 
 primitive u8 size=1 align=1 lifetime=inline
 
@@ -765,6 +765,12 @@ record UiCommandTargetScroll size=32 align=8 lifetime=inline
   field block: UiScrollAlignment offset=24 size=4 align=4 lifetime=inline
   field inline: UiScrollAlignment offset=28 size=4 align=4 lifetime=inline
 
+record UiCommandScrollOffset size=32 align=8 lifetime=inline
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
+  field x: f32 offset=24 size=4 align=4 constraint=finite lifetime=inline
+  field y: f32 offset=28 size=4 align=4 constraint=finite lifetime=inline
+
 record UiCommandPopupAnchor size=48 align=8 lifetime=inline
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
   field popup: UiElementId offset=8 size=16 align=8 lifetime=inline
@@ -864,6 +870,7 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TryGetTreeExpanded = 39
   variant TrySetTreeExpanded = 40
   variant TryFocusCollectionItem = 41
+  variant TrySetScrollOffset = 42
 
 union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
   variant TryGetText = 0 payload=UiCommandTarget
@@ -908,6 +915,7 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant TryGetTreeExpanded = 39 payload=UiCommandTreeKey
   variant TrySetTreeExpanded = 40 payload=UiCommandTreeKeyFlag
   variant TryFocusCollectionItem = 41 payload=UiCommandCollectionFocus
+  variant TrySetScrollOffset = 42 payload=UiCommandScrollOffset
 
 enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownElement = 0

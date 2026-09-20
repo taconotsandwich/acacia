@@ -190,6 +190,16 @@ crate::abi_record! {
 }
 
 crate::abi_record! {
+    /// A scroll container's requested offset in logical pixels.
+    pub struct UiCommandScrollOffset {
+        pub command: UiCommandId,
+        pub element: UiElementId,
+        pub x: f32,
+        pub y: f32,
+    }
+}
+
+crate::abi_record! {
     /// A command scrolling its target into view.
     pub struct UiCommandTargetScroll {
         /// Identity of this command.
@@ -380,6 +390,7 @@ crate::abi_union! {
             TrySetTreeExpanded = 40 (arguments: UiCommandTreeKeyFlag),
             /// Materialize and focus a keyed record local element.
             TryFocusCollectionItem = 41 (arguments: UiCommandCollectionFocus),
+            TrySetScrollOffset = 42 (arguments: UiCommandScrollOffset),
         }
     }
 }
@@ -418,6 +429,7 @@ const _: () = {
     assert!(starts_with_command(UiCommandWindow::ABI_FIELDS));
     assert!(starts_with_command(UiCommandWindowDirection::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetScroll::ABI_FIELDS));
+    assert!(starts_with_command(UiCommandScrollOffset::ABI_FIELDS));
     assert!(starts_with_command(UiCommandPopupAnchor::ABI_FIELDS));
     assert!(starts_with_command(UiCommandBindingValue::ABI_FIELDS));
     assert!(starts_with_command(UiCommandBinding::ABI_FIELDS));
