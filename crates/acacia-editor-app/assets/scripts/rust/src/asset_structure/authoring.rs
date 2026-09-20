@@ -1,9 +1,5 @@
 use acacia_editor::{
-    presentation::{
-        asset_structure::AssetStructurePanel,
-        rename::{RenameKind, RenameSession},
-    },
-    state::EditorPanelSnapshot,
+    presentation::asset_structure::AssetStructurePanel, state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
@@ -21,8 +17,6 @@ struct Target {
 #[derive(Clone, Default)]
 pub struct Authoring {
     target: Option<Target>,
-    focus_rename: bool,
-    draft: Option<(RenameSession, String)>,
 }
 
 impl Authoring {
@@ -75,46 +69,6 @@ impl Authoring {
             }
             return Some(Ok(()));
         }
-        if id == "structure-rename-input" {
-            let snapshot = session.read().snapshot;
-            let rename = RenameSession::ui_element(&snapshot, &snapshot.selected_asset_id).cloned();
-            if rename
-                .as_ref()
-                .is_some_and(|rename| event.item_text_key() != Some(rename.target.as_str()))
-            {
-                return Some(Ok(()));
-            }
-            match event.kind() {
-                UiActionKind::TextChanged => {
-                    let rename = rename?;
-                    self.draft = Some((rename, event.text()?.to_owned()));
-                }
-                UiActionKind::Submit | UiActionKind::Blur => {
-                    let Some(rename) = rename else {
-                        self.draft = None;
-                        return Some(Ok(()));
-                    };
-                    let text = self
-                        .draft
-                        .take()
-                        .filter(|(edit, _)| edit == &rename)
-                        .map_or_else(|| rename.text.clone(), |(_, text)| text);
-                    return Some(actions::result(session.command(move |session| {
-                        session.finish_ui_element_rename(&rename.document, &rename.target, &text)
-                    })?));
-                }
-                UiActionKind::Cancel => {
-                    self.draft = None;
-                    if let Some(rename) = rename {
-                        session.with_session(move |session| {
-                            session.cancel_rename(RenameKind::UiElement, &rename.target)
-                        })?;
-                    }
-                }
-                _ => return None,
-            }
-            return Some(Ok(()));
-        }
         if !matches!(event.payload(), Some(UiActionPayloadData::Command(_))) {
             return None;
         }
@@ -149,8 +103,6 @@ impl Authoring {
                 }
                 result
             })?;
-            self.focus_rename = result.is_success();
-            self.draft = None;
             return Some(actions::result(result));
         }
         let duplicate = id == "structure-duplicate";
@@ -174,7 +126,6 @@ impl Authoring {
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
-        elements: &Elements,
     ) {
         let panel = AssetStructurePanel::from_snapshot(snapshot);
         let valid = self.target.as_ref().is_some_and(|target| {
@@ -194,15 +145,5 @@ impl Authoring {
                     .as_ref()
                     .is_some_and(|target| !target.element.is_empty()),
         );
-        if self.focus_rename {
-            if let (Some(rename), Some(tree)) = (
-                RenameSession::ui_element(snapshot, &panel.asset_id),
-                elements.get("asset-structure"),
-            ) {
-                let key = commands.text_key(&rename.target);
-                commands.try_focus_collection_item(tree, key, "structure-rename-input");
-                self.focus_rename = false;
-            }
-        }
     }
 }

@@ -10,44 +10,7 @@ pub fn menu(
 ) -> WindowMenu {
     let editing = !snapshot.play_session_state.is_active();
     let world = snapshot.can_save_world && editing;
-    let mut create = vec![
-        item(
-            "node-parent",
-            &if snapshot.selected_node_name.is_empty() {
-                "Top level (no selection)".into()
-            } else {
-                format!("Into: {}", snapshot.selected_node_name)
-            },
-            false,
-            None,
-            true,
-        ),
-        Entry::Separator,
-    ];
-    create.extend(
-        authoring
-            .declarations
-            .nodes
-            .iter()
-            .map(|node| item(&format!("node:{}", node.id), &node.title, world, None, true)),
-    );
-    if capabilities.can_create_primitive_mesh {
-        create.push(Entry::Separator);
-        for (shape, label) in [
-            ("cube", "Cube"),
-            ("sphere", "Sphere"),
-            ("plane", "Plane"),
-            ("capsule", "Capsule"),
-        ] {
-            create.push(item(
-                &format!("primitive-node:{shape}"),
-                label,
-                world,
-                None,
-                true,
-            ));
-        }
-    }
+    let create = create_entries(snapshot, capabilities, authoring);
     WindowMenu::new(
         "menu-node",
         "Node",
@@ -71,4 +34,57 @@ pub fn menu(
             ),
         ],
     )
+}
+
+pub(crate) fn create_entries(
+    snapshot: &EditorPanelSnapshot,
+    capabilities: EditorPackageCapabilities,
+    authoring: &EditorAuthoring,
+) -> Vec<Entry> {
+    let world = snapshot.can_save_world && !snapshot.play_session_state.is_active();
+    let dimension = acacia_editor::presentation::selection::create_target_dimension(snapshot);
+    let mut create = vec![
+        item(
+            "node-parent",
+            &if snapshot.selected_node_name.is_empty() {
+                "Top level (no selection)".into()
+            } else {
+                format!("Into: {}", snapshot.selected_node_name)
+            },
+            false,
+            None,
+            true,
+        ),
+        Entry::Separator,
+    ];
+    create.extend(authoring.declarations.nodes.iter().map(|node| {
+        item(
+            &format!("node:{}", node.id),
+            &node.title,
+            world
+                && (dimension.is_empty()
+                    || node.dimension == "general"
+                    || node.dimension == dimension),
+            None,
+            true,
+        )
+    }));
+    if capabilities.can_create_primitive_mesh {
+        create.push(Entry::Separator);
+        for (shape, label) in [
+            ("cube", "Cube"),
+            ("sphere", "Sphere"),
+            ("plane", "Plane"),
+            ("capsule", "Capsule"),
+        ] {
+            create.push(item(
+                &format!("primitive-node:{shape}"),
+                label,
+                world && (dimension.is_empty() || dimension == "3d"),
+                None,
+                true,
+            ));
+        }
+    }
+    create
 }

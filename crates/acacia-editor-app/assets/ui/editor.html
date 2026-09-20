@@ -6,12 +6,19 @@
   </ui-template>
   <ui-template name="node-row">
     <div id="hierarchy-row" class="node-row" data-bind-class="$item.class" data-item-key="$key">
-      <label data-bind-text="$item.name"></label>
+      <label data-bind-visible="$item.label-visible" data-bind-text="$item.name"></label>
+      <input id="hierarchy-rename-input" class="structure-rename" data-bind-visible="$item.renaming" data-bind-value="$item.rename-text">
       <label class="row-issue" data-bind-text="$item.issues"></label>
     </div>
   </ui-template>
   <ui-template name="folder-row">
     <div class="node-row" data-item-key="$key"><label data-bind-text="$item.name"></label></div>
+  </ui-template>
+  <ui-template name="hierarchy-preset">
+    <div data-item-key="$key">
+      <button id="hierarchy-preset" class="menu-command" data-action="hierarchy-preset" data-bind-text="$item.name" data-bind-enabled="$item.enabled" data-bind-visible="$item.item"></button>
+      <div class="menu-separator" data-bind-visible="$item.separator"></div>
+    </div>
   </ui-template>
   <ui-template name="structure-row">
     <div id="structure-row" class="node-row" data-bind-class="$item.class" data-item-key="$key">
@@ -167,6 +174,7 @@
       <div id="hierarchy-panel" class="panel">
         <label class="panel-title">Hierarchy</label>
         <input id="hierarchy-filter" type="search" placeholder="Search hierarchy" data-bind-value="hierarchy-filter">
+        <label class="asset-caption" data-bind-visible="hierarchy-has-mark" data-bind-text="hierarchy-mark"></label>
         <tree-view id="hierarchy" data-items="nodes" data-item-template="node-row"
                    selection-mode="multiple" item-height="20" overscan="3"></tree-view>
       </div>
@@ -374,6 +382,19 @@
     <button id="structure-insert-slider" class="menu-command" data-action="structure-insert-slider">Slider</button>
     <button id="structure-insert-video" class="menu-command" data-action="structure-insert-video">Video</button>
   </context-menu>
+  <context-menu id="hierarchy-menu" class="editor-menu" context-menu-for="hierarchy">
+    <button id="hierarchy-create" class="menu-command" data-action="hierarchy-create" data-bind-enabled="hierarchy-can-create">Create Child Node &gt;</button>
+    <button id="hierarchy-component" class="menu-command" data-action="hierarchy-component" data-bind-enabled="hierarchy-can-add-component">Add Component…</button>
+    <div class="menu-separator"></div>
+    <button id="hierarchy-rename" class="menu-command" data-action="hierarchy-rename" data-bind-enabled="hierarchy-can-rename">Rename</button>
+    <button id="hierarchy-duplicate" class="menu-command" data-action="hierarchy-duplicate" data-bind-enabled="hierarchy-can-edit">Duplicate</button>
+    <button id="hierarchy-save-asset" class="menu-command" data-action="hierarchy-save-asset" data-bind-enabled="hierarchy-can-edit-single">Save as Node Asset</button>
+    <button id="hierarchy-mark" class="menu-command" data-action="hierarchy-mark" data-bind-enabled="hierarchy-can-edit-single">Mark for Reparent (or drag a row)</button>
+    <button id="hierarchy-reparent" class="menu-command" data-action="hierarchy-reparent" data-bind-enabled="hierarchy-can-reparent" data-bind-text="hierarchy-reparent-label"></button>
+    <div class="menu-separator"></div>
+    <button id="hierarchy-delete" class="menu-command" data-action="hierarchy-delete" data-bind-enabled="hierarchy-can-edit">Delete</button>
+  </context-menu>
+  <context-menu id="hierarchy-create-menu" class="editor-menu" popup-placement="right" data-items="hierarchy-create" data-item-template="hierarchy-preset"></context-menu>
   <div id="tree-drop" data-bind-visible="tree-drop-visible"></div>
 </body>
 </html>

@@ -6,7 +6,7 @@ use crate::{elements::Elements, presentation};
 
 mod assets;
 pub mod model;
-mod nodes;
+pub(crate) mod nodes;
 
 #[derive(Clone, Default)]
 pub struct Menus {

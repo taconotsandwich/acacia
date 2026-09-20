@@ -3,7 +3,7 @@ registry_sha256 = "3e0cba6fbe761f54c03ef0bb169d0e0498cd05231273cdc0f4732b5a7dbcd
 
 [[manifests]]
 target_key = "p5_linux-a6_x86_64-rclient-fbc-m4096"
-manifest_sha256 = "3568fb4e2b1829c096ad67e7d9042a218884406041f834e8e8e036a9346fc46b"
+manifest_sha256 = "a4838bafc5f4c9571c51680e040ac46b1d5b6d3127c665ee460bb922f42c8a39"
 
 [manifests.target]
 platform = "linux"
@@ -25,7 +25,7 @@ max_texture_size = 4096
 
 [[manifests]]
 target_key = "p5_macos-a7_aarch64-rclient-fbc-m4096"
-manifest_sha256 = "e10cb84f81852bcfbde6fa8a486fe6c60862837c235edd9dcaf62fa4a8d64b80"
+manifest_sha256 = "9f7039bc95601f39c7cc72607b8cbe0828636182f797ba44ee65b0979108f7bd"
 
 [manifests.target]
 platform = "macos"

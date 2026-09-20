@@ -20,6 +20,7 @@ pub fn publish(
     collections: &mut UiCollectionRows,
 ) {
     let hierarchy = &snapshot.presentation.hierarchy;
+    let rename = acacia_editor::presentation::rename::RenameSession::world(snapshot);
     let nodes = hierarchy_rows(snapshot);
     let records = nodes
         .iter()
@@ -36,6 +37,17 @@ pub fn publish(
             UiCollectionRow::new(&row.id)
                 .parent(parent)
                 .text("name", &row.name)
+                .flag(
+                    "label-visible",
+                    !rename.is_some_and(|edit| edit.target == row.id),
+                )
+                .flag("renaming", rename.is_some_and(|edit| edit.target == row.id))
+                .text(
+                    "rename-text",
+                    rename
+                        .filter(|edit| edit.target == row.id)
+                        .map_or("", |edit| edit.text.as_str()),
+                )
                 .text(
                     "issues",
                     if row.issue_count > 0 {

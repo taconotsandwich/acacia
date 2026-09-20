@@ -5,7 +5,7 @@ use acacia_editor_host::managed_editor::{
 use acacia_editor_ui::authoring::EditorAuthoring;
 use acacia_window::WindowMenus;
 
-fn install_node(app: &mut App, thread: &SessionThread) {
+pub(super) fn install_node(app: &mut App, thread: &SessionThread) {
     let declarations =
         thread
             .handle()

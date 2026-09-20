@@ -1,0 +1,89 @@
+use acacia_editor::{
+    presentation::rename::{RenameKind, RenameSession},
+    state::EditorPanelSnapshot,
+};
+use acacia_editor_host::session_thread::SessionHandle;
+use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_api::UiActionKind;
+
+use crate::{actions, elements::Elements};
+
+#[derive(Clone, Default)]
+pub struct Rename {
+    active: Option<RenameSession>,
+    draft: Option<String>,
+}
+
+impl Rename {
+    pub fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        if !matches!(
+            event.authored_id(),
+            "hierarchy-rename-input" | "structure-rename-input"
+        ) {
+            return None;
+        }
+        let edit = self.active.clone()?;
+        let snapshot = session.read().snapshot;
+        if current(&snapshot) != Some(&edit) || event.item_text_key() != Some(edit.target.as_str())
+        {
+            return Some(Ok(()));
+        }
+        match event.kind() {
+            UiActionKind::TextChanged => self.draft = Some(event.text()?.to_owned()),
+            UiActionKind::Submit | UiActionKind::Blur => {
+                let text = self.draft.take().unwrap_or_else(|| edit.text.clone());
+                return Some(actions::result(session.command(
+                    move |session| match edit.kind {
+                        RenameKind::Node => session.finish_node_rename(&edit.target, &text),
+                        RenameKind::UiElement => {
+                            session.finish_ui_element_rename(&edit.document, &edit.target, &text)
+                        }
+                    },
+                )?));
+            }
+            UiActionKind::Cancel => {
+                self.draft = None;
+                session
+                    .with_session(move |session| session.cancel_rename(edit.kind, &edit.target))?;
+            }
+            _ => return None,
+        }
+        Some(Ok(()))
+    }
+
+    pub fn publish(
+        &mut self,
+        commands: &mut UiPresentationCommands,
+        snapshot: &EditorPanelSnapshot,
+        elements: &Elements,
+    ) {
+        let edit = current(snapshot);
+        if self.active.as_ref() == edit {
+            return;
+        }
+        self.draft = None;
+        let Some(edit) = edit else {
+            self.active = None;
+            return;
+        };
+        let (tree, input) = match edit.kind {
+            RenameKind::Node => ("hierarchy", "hierarchy-rename-input"),
+            RenameKind::UiElement => ("asset-structure", "structure-rename-input"),
+        };
+        let Some(tree) = elements.get(tree) else {
+            return;
+        };
+        self.active = Some(edit.clone());
+        let key = commands.text_key(&edit.target);
+        commands.try_focus_collection_item(tree, key, input);
+    }
+}
+
+fn current(snapshot: &EditorPanelSnapshot) -> Option<&RenameSession> {
+    RenameSession::world(snapshot)
+        .or_else(|| RenameSession::ui_element(snapshot, &snapshot.selected_asset_id))
+}

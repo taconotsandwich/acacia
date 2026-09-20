@@ -601,3 +601,6 @@ mod structure_editing;
 
 #[path = "editor/tree_drag.rs"]
 mod tree_drag;
+
+#[path = "editor/hierarchy.rs"]
+mod hierarchy;

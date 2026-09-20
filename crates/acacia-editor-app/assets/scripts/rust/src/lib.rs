@@ -19,6 +19,7 @@ mod browser;
 mod collection_elements;
 pub mod dock;
 mod elements;
+mod hierarchy;
 mod inspector;
 mod menus;
 mod modal;
@@ -27,6 +28,8 @@ pub mod platform;
 mod presentation;
 pub mod profiler;
 mod projects;
+mod rename;
+mod shell_commands;
 pub mod surfaces;
 mod tree_drag;
 mod viewport;
@@ -73,6 +76,8 @@ pub struct EditorShell {
     asset_preview: asset_preview::AssetPreview,
     structure_authoring: asset_structure::authoring::Authoring,
     tree_drag: tree_drag::TreeDrag,
+    rename: rename::Rename,
+    hierarchy: hierarchy::Hierarchy,
 }
 
 impl Update for EditorShell {
@@ -322,6 +327,20 @@ impl Update for EditorShell {
                     continue;
                 }
             }
+            if let Some(result) =
+                cx.resource_mut::<UiPresentationCommands>()
+                    .and_then(|mut commands| {
+                        self.hierarchy
+                            .handle(event, &session, &self.elements, &mut commands)
+                    })
+            {
+                if self.hierarchy.take_component_picker() {
+                    self.inspector.open_components();
+                }
+                self.error = result.err().unwrap_or_default();
+                changed = true;
+                continue;
+            }
             if let Some(result) = cx
                 .resource_mut::<EditorPlatform>()
                 .and_then(|mut platform| self.profiler.handle(event, &session, &mut platform))
@@ -363,7 +382,10 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some(result) = browser::handle(event, &session)
+            if let Some(result) = self
+                .rename
+                .handle(event, &session)
+                .or_else(|| browser::handle(event, &session))
                 .or_else(|| asset_structure::handle(event, &session))
                 .or_else(|| self.asset_preview.handle(event, &session))
             {
@@ -467,6 +489,7 @@ impl Update for EditorShell {
         if self.document != Some((document, generation)) {
             self.collections.clear();
             self.menus = menus::Menus::default();
+            self.rename = rename::Rename::default();
         }
         if let Some(window) = window {
             self.projects
@@ -502,11 +525,16 @@ impl Update for EditorShell {
             &self.elements,
             &mut self.collections,
         );
-        self.structure_authoring.publish(
+        self.structure_authoring
+            .publish(&mut commands, document, &snapshot.snapshot);
+        self.rename
+            .publish(&mut commands, &snapshot.snapshot, &self.elements);
+        self.hierarchy.publish(
             &mut commands,
             document,
             &snapshot.snapshot,
-            &self.elements,
+            &self.authoring,
+            &mut self.collections,
         );
         self.tree_drag
             .publish(&mut commands, document, &self.elements);
@@ -558,59 +586,5 @@ impl acacia_script_rs::OnDisable for EditorShell {
             self.tree_drag.cancel(&session);
             self.viewport.release(&session);
         }
-    }
-}
-
-impl EditorShell {
-    fn command(
-        &mut self,
-        action: acacia_ui_api::UiActionId,
-        cx: &mut ScriptCtx,
-        session: &SessionHandle,
-        metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
-    ) -> Option<Result<(), String>> {
-        let window = cx
-            .resource::<UiPresentationSnapshot>()
-            .and_then(|snapshot| {
-                snapshot
-                    .element(self.elements.get("dock-area")?)?
-                    .rect
-                    .get()
-                    .map(|rect| rect.window)
-            })
-            .unwrap_or(0);
-        if cx
-            .resource_mut::<EditorPlatform>()
-            .is_some_and(|mut platform| {
-                projects::Projects::command(action, window, &mut platform, session)
-            })
-        {
-            return Some(Ok(()));
-        }
-        if cx
-            .resource::<EditorPlatform>()
-            .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
-        {
-            return Some(Ok(()));
-        }
-        if action == acacia_ui_api::UiActionId::from_name("add-component") {
-            self.inspector.open_components();
-            return Some(Ok(()));
-        }
-        if cx
-            .resource_mut::<EditorPlatform>()
-            .is_some_and(|mut platform| platform.command(action))
-        {
-            return Some(Ok(()));
-        }
-        if let Some(metrics) = metrics {
-            if let Some(result) = cx
-                .resource_mut::<EditorWorkflow>()
-                .and_then(|mut workflow| workflow.dispatch(action, session, metrics))
-            {
-                return Some(result);
-            }
-        }
-        actions::execute(action, session)
     }
 }
