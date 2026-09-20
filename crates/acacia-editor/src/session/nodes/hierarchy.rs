@@ -179,12 +179,13 @@ impl EditorSession {
         &mut self,
         base_name: &str,
         mesh_asset_id: &str,
+        parent: crate::state::NewNodeParent<'_>,
     ) -> (EditorCommandResult, Option<String>) {
-        match self
-            .workspace
-            .state
-            .create_mesh_node_for_existing_asset(base_name, mesh_asset_id)
-        {
+        match self.workspace.state.create_mesh_node_for_existing_asset(
+            base_name,
+            mesh_asset_id,
+            parent,
+        ) {
             Ok(node_id) => self.mesh_node_created_result(base_name, node_id),
             Err(err) => self.mesh_node_failed_result(err),
         }

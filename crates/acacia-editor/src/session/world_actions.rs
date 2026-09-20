@@ -88,9 +88,16 @@ impl EditorSession {
                 asset_id,
                 base_name,
             } => match target {
-                WorldAssetTarget::Hierarchy { .. } => {
-                    self.create_mesh_node_for_existing_asset(&base_name, &asset_id)
-                        .0
+                WorldAssetTarget::Hierarchy { parent } => {
+                    self.create_mesh_node_for_existing_asset(
+                        &base_name,
+                        &asset_id,
+                        parent.map_or(
+                            crate::state::NewNodeParent::TopLevel,
+                            crate::state::NewNodeParent::Under,
+                        ),
+                    )
+                    .0
                 }
                 WorldAssetTarget::Viewport { position } => {
                     self.create_mesh_node_for_existing_asset_at(&base_name, &asset_id, position)

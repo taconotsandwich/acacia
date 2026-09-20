@@ -19,6 +19,30 @@ pub enum NewNodeParent<'a> {
     SelectionOrTopLevel,
 }
 
+impl super::EditorState {
+    pub(super) fn resolve_new_node_parent(
+        &mut self,
+        parent: NewNodeParent<'_>,
+    ) -> Result<Option<String>, super::EditorStateError> {
+        let result = match parent {
+            NewNodeParent::Under(id) if !id.is_empty() => {
+                if self.nodes.iter().any(|node| node.id == id) {
+                    Ok(Some(id.to_owned()))
+                } else {
+                    Err(super::EditorStateError::InvalidParentNodeId(id.to_owned()))
+                }
+            }
+            NewNodeParent::Under(_) | NewNodeParent::TopLevel => Ok(None),
+            NewNodeParent::SelectionOrTopLevel => self.parent_for_new_node(),
+        };
+        if let Err(error) = &result {
+            self.console_entries
+                .push(super::ConsoleEntry::warn(error.to_string(), "world nodes"));
+        }
+        result
+    }
+}
+
 /// How a dimension-edge violation should be framed for the user. The structural
 /// rule itself is one source (`validate_dimension_edge_kinds`); only the
 /// message prefix differs between moving an existing node and placing a new one.

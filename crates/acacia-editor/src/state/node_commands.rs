@@ -56,30 +56,7 @@ impl EditorState {
         }
 
         let mut after_nodes = self.nodes.clone();
-        let parent_id = match parent {
-            NewNodeParent::Under(parent_id) if !parent_id.is_empty() => {
-                if !self.nodes.iter().any(|node| node.id == parent_id) {
-                    self.console_entries.push(ConsoleEntry::warn(
-                        format!("Parent node '{parent_id}' no longer exists."),
-                        "world nodes",
-                    ));
-                    return Err(EditorStateError::InvalidParentNodeId(parent_id.to_string()));
-                }
-                Some(parent_id.to_string())
-            }
-            // An explicit empty id is treated as "top level" (the same lenient
-            // coercion the wire layer relies on); a deterministic top-level
-            // request is the headless protocol's default.
-            NewNodeParent::Under(_) | NewNodeParent::TopLevel => None,
-            NewNodeParent::SelectionOrTopLevel => match self.parent_for_new_node() {
-                Ok(parent_id) => parent_id,
-                Err(err) => {
-                    self.console_entries
-                        .push(ConsoleEntry::warn(err.to_string(), "world nodes"));
-                    return Err(err);
-                }
-            },
-        };
+        let parent_id = self.resolve_new_node_parent(parent)?;
         let order = self.next_sibling_order(parent_id.as_deref());
         let node_id = Uuid::new_v4().to_string();
         let node_name = name
