@@ -30,7 +30,7 @@ fn task_rows_map_snapshot_jobs_with_status_and_progress() {
     assert_eq!(rows.len(), 2);
 
     let build = &rows[0];
-    assert_eq!(build.id, running.as_u64() as i32);
+    assert_eq!(build.id, running.as_u64());
     assert_eq!(build.label.as_str(), "Build Scripts");
     assert_eq!(build.status.as_str(), "running");
     assert_eq!(build.progress, 40);
@@ -171,4 +171,13 @@ fn published_log_selection_survives_new_entries_and_resolves_filtered_rows() {
     assert_eq!(first.selected.as_ref().unwrap().summary, "Second");
     session.clear_console();
     assert!(session.snapshot().log_panel.selected.is_none());
+}
+
+#[test]
+fn task_projection_preserves_large_job_identities() {
+    let mut session = crate::session::EditorSession::new();
+    session.enqueue_job(crate::session::EditorJobKind::BuildScripts, "Build Scripts");
+    let mut snapshot = session.snapshot();
+    snapshot.jobs[0].id = crate::session::EditorJobId::from_u64(u64::from(u32::MAX) + 42);
+    assert_eq!(task_rows(&snapshot)[0].id, snapshot.jobs[0].id.as_u64());
 }

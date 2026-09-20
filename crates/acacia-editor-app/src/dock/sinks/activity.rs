@@ -65,7 +65,7 @@ impl From<acacia_editor::presentation::activity::LogRow> for crate::LogRow {
 impl From<acacia_editor::presentation::activity::TaskRow> for crate::TaskRow {
     fn from(row: acacia_editor::presentation::activity::TaskRow) -> Self {
         Self {
-            id: row.id,
+            id: row.id.to_string().into(),
             label: row.label.into(),
             status: row.status.into(),
             progress: row.progress,

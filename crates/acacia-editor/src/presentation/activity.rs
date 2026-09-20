@@ -19,7 +19,7 @@ pub struct LogRow {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TaskRow {
-    pub id: i32,
+    pub id: u64,
     pub label: String,
     pub status: String,
     pub progress: i32,
@@ -89,7 +89,7 @@ pub fn task_rows(snapshot: &EditorPanelSnapshot) -> Vec<TaskRow> {
 fn task_row(job: &EditorJobSnapshot) -> TaskRow {
     let status = task_status_label(&job.status);
     TaskRow {
-        id: job.id.as_u64() as i32,
+        id: job.id.as_u64(),
         label: String::from(job.label.as_str()),
         status: String::from(status),
         progress: i32::from(job.progress_percent),

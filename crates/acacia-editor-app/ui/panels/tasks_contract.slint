@@ -12,6 +12,6 @@ import { TaskRow } from "../theme.slint";
 export global TasksContract {
     in property <[TaskRow]> task-rows;
 
-    callback cancel-job(int);
+    callback cancel-job(string);
     callback clear-finished-jobs();
 }

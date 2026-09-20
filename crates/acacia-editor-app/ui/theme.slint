@@ -87,7 +87,7 @@ export struct DebuggerRow {
 // "failed" / "cancelled"); `is-running`/`is-failed` are precomputed from it by
 // the sink layer so the row markup stays declarative. `progress` is 0..100.
 export struct TaskRow {
-    id: int,
+    id: string,
     label: string,
     status: string,
     progress: int,

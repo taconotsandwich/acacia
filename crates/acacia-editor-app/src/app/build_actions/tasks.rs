@@ -38,9 +38,10 @@ pub(super) fn wire_build_task_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
+            let Ok(id) = id.parse::<u64>() else { return };
             let hints = context.background().cancel_job(
                 &mut context.session().borrow_mut(),
-                EditorJobId::from_u64(id as u64),
+                EditorJobId::from_u64(id),
             );
             super::super::background_work::sync_hints(
                 &window,
