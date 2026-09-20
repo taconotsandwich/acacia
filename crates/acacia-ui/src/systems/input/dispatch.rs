@@ -1,4 +1,4 @@
-use acacia_ui_api::{UiActionPayloadData, UiPointerButton, UiPointerType};
+use acacia_ui_api::{UiActionPayloadData, UiPointerButton, UiPointerButtons, UiPointerType};
 
 use super::frame::{read_pointer_frames, RoutedFrame};
 use super::publish::{invoke, pointer_facts, push_focus_change, push_number_changed};
@@ -331,10 +331,10 @@ pub(super) fn route_window(
                 }
             }
 
-            // Native slider drag: while the pointer is held after pressing on (or
+            // Native slider drag: while the primary button is held after pressing on (or
             // within) a slider, track the pointer across the rail. Because a press
             // frame is also a held frame, this covers click-on-track too.
-            if pointer.any_held {
+            if pointer.buttons.contains(UiPointerButtons::PRIMARY) {
                 if let Some(pressed) = pressed_node {
                     if !is_within_disabled_control(state.view(), pressed) {
                         if let Some(slider) = nearest_interactive_control(state.view(), pressed)

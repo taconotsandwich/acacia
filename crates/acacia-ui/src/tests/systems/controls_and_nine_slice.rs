@@ -20,6 +20,36 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 }
 
 #[test]
+fn native_slider_secondary_buttons_do_not_change_the_value() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#s { width: 100px; height: 10px; }
+</style></head><body><slider id="s" value="0.5"></slider></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let slider = node_index(&world, entity, "#s");
+    for button in ["RightButton", "MiddleButton"] {
+        pointer_frame(&mut world, [75.0, 5.0], &[button]);
+        pointer_frame(&mut world, [95.0, 5.0], &[button]);
+        pointer_frame(&mut world, [95.0, 5.0], &[]);
+        assert_eq!(
+            canvas(&world, entity).value_at(slider, "value"),
+            Some("0.5")
+        );
+    }
+    pointer_frame(&mut world, [75.0, 5.0], &["LeftButton"]);
+    assert_eq!(
+        canvas(&world, entity).value_at(slider, "value"),
+        Some("0.75")
+    );
+    pointer_frame(&mut world, [75.0, 5.0], &["LeftButton", "RightButton"]);
+    pointer_frame(&mut world, [95.0, 5.0], &["RightButton"]);
+    assert_eq!(
+        canvas(&world, entity).value_at(slider, "value"),
+        Some("0.75")
+    );
+}
+
+#[test]
 fn native_slider_drag_clamps_to_range() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
