@@ -83,10 +83,6 @@ impl ViewportInput {
         buffer_position: [f32; 2],
     ) -> Option<EditorCommandResult> {
         let [bx, by] = buffer_position;
-        if session.play_session_state().is_active() {
-            let _ = session.send_play_pointer(bx, by, self.play_buttons());
-            return None;
-        }
         if self.drag_mode() == Some(DragMode::Gizmo) {
             let (transform, id) = render.update_gizmo_drag(bx as f64, by as f64);
             return transform.zip(id).map(|(transform, id)| {

@@ -2,6 +2,18 @@ use super::*;
 mod play;
 
 #[test]
+fn physical_controls_track_chords_and_release_without_generating_text() {
+    let mut input = ViewportInput::default();
+    assert_eq!(input.game_control("LeftCtrl", true), vec!["LeftCtrl"]);
+    assert_eq!(input.game_control("W", true), vec!["LeftCtrl", "W"]);
+    assert_eq!(input.game_control("W", true), vec!["LeftCtrl", "W"]);
+    assert_eq!(input.game_control("LeftCtrl", false), vec!["W"]);
+    assert_eq!(input.release_game_input(), Some([0.0, 0.0]));
+    assert!(input.game_control("W", false).is_empty());
+    assert_eq!(input.release_game_input(), None);
+}
+
+#[test]
 fn cancelled_camera_drag_does_not_retain_fly_keys_for_the_next_drag() {
     let mut input = ViewportInput::default();
     input.begin_camera_drag("right", false);

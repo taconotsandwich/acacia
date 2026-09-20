@@ -163,10 +163,29 @@
       </div>
         <div id="world-panel" class="panel">
           <label class="panel-title">World</label>
-          <div class="viewport">
+          <div class="viewport-toolbar">
+            <button id="viewport-tool-select" data-action="viewport-tool-select" data-bind-class="viewport-tool-select" data-bind-enabled="viewport-editable" title="Select (Q)">Select</button>
+            <button id="viewport-tool-move" data-action="viewport-tool-move" data-bind-class="viewport-tool-move" data-bind-enabled="viewport-editable" title="Move (W)">Move</button>
+            <button id="viewport-tool-rotate" data-action="viewport-tool-rotate" data-bind-class="viewport-tool-rotate" data-bind-enabled="viewport-editable" title="Rotate (E)">Rotate</button>
+            <button id="viewport-tool-scale" data-action="viewport-tool-scale" data-bind-class="viewport-tool-scale" data-bind-enabled="viewport-editable" title="Scale (R)">Scale</button>
+            <select id="viewport-mode" data-bind-selected-key="viewport-mode" title="World view mode"><option value="0">3D</option><option value="1">2D</option></select>
+            <toggle id="viewport-navigation" data-bind-checked="viewport-navigation">Navigation</toggle>
+            <button id="viewport-frame" data-action="frame-selected" title="Frame selected (F)">Frame</button>
+          </div>
+          <div id="world-input" class="viewport" tabindex="0" aria-label="World viewport">
             <img id="world-surface">
             <img id="world-overlay">
           </div>
+        </div>
+        <div id="game-panel" class="panel">
+          <div class="viewport-toolbar">
+            <label class="panel-title">Game View</label>
+            <select id="game-profile" data-bind-selected-key="game-profile" title="Game View resolution">
+              <option value="0">Free</option><option value="1">16:9</option><option value="2">4:3</option><option value="3">960 x 448</option>
+              <option value="4">Android Portrait</option><option value="5">Android Landscape</option><option value="6">iOS Portrait</option><option value="7">iOS Landscape</option>
+            </select>
+          </div>
+          <div id="game-input" class="viewport" tabindex="0" aria-label="Game View"><img id="game-surface"></div>
         </div>
         <div id="assets-panel" class="panel">
           <label class="panel-title">Assets</label>

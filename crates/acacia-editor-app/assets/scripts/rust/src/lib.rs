@@ -2,7 +2,7 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::{script, ScriptCtx, Update};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId};
-use acacia_window::{WindowMenus, Windows};
+use acacia_window::{WindowInputFrames, WindowMenus, Windows};
 use dock::EditorDock;
 use platform::EditorPlatform;
 use profiler::EditorProfiler;
@@ -26,6 +26,7 @@ mod presentation;
 pub mod profiler;
 mod projects;
 pub mod surfaces;
+mod viewport;
 pub mod workflow;
 
 #[script(access(
@@ -34,6 +35,7 @@ pub mod workflow;
         UiPresentationSnapshot,
         EditorProfiler,
         Windows,
+        WindowInputFrames,
         EditorAuthoring
     ),
     resource_write(
@@ -64,6 +66,7 @@ pub struct EditorShell {
     menu_text_focused: bool,
     projects: projects::Projects,
     authoring: EditorAuthoring,
+    viewport: viewport::Viewport,
 }
 
 impl Update for EditorShell {
@@ -103,8 +106,20 @@ impl Update for EditorShell {
                 SurfaceKind::ALL
                     .into_iter()
                     .filter_map(|(kind, name)| {
+                        if !dock_frame.as_ref().is_some_and(|frame| {
+                            frame
+                                .leaves
+                                .iter()
+                                .any(|leaf| leaf.selected_panel == kind.panel())
+                        }) {
+                            return None;
+                        }
                         let element = self.elements.get(name)?;
-                        let rect = snapshot.element(element)?.rect.get()?;
+                        let record = snapshot.element(element)?;
+                        if !record.visible.get() {
+                            return None;
+                        }
+                        let rect = record.rect.get()?;
                         Some(SurfaceTarget {
                             canvas,
                             element,
@@ -217,6 +232,25 @@ impl Update for EditorShell {
             }
             self.last_action = event.sequence();
             if let Some(result) = self.modal_event(event, cx, &session, metrics) {
+                self.viewport.release(&session);
+                self.error = result.err().unwrap_or_default();
+                changed = true;
+                continue;
+            }
+            let viewport_result = cx
+                .resource::<UiPresentationSnapshot>()
+                .and_then(|snapshot| {
+                    self.viewport.handle(
+                        event,
+                        dock_frame.as_ref().map(|frame| &frame.owner),
+                        &snapshot,
+                        &self.elements,
+                        &session,
+                    )
+                });
+            if let Some(result) =
+                viewport_result.or_else(|| viewport::toolbar::handle(event, &session))
+            {
                 self.error = result.err().unwrap_or_default();
                 changed = true;
                 continue;
@@ -306,6 +340,21 @@ impl Update for EditorShell {
                 changed = true;
             }
         }
+        let modal_open = cx
+            .resource::<EditorPlatform>()
+            .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+            || self.inspector.picker_open()
+            || cx
+                .resource::<EditorWorkflow>()
+                .is_some_and(|workflow| workflow.rebuild.is_some());
+        if modal_open {
+            self.viewport.release(&session);
+        } else if let (Some(frames), Some(snapshot)) = (
+            cx.resource::<WindowInputFrames>(),
+            cx.resource::<UiPresentationSnapshot>(),
+        ) {
+            self.viewport.keyboard(&frames, &snapshot, &session);
+        }
         let document = cx
             .resource::<UiPresentationSnapshot>()
             .and_then(|snapshot| {
@@ -364,6 +413,10 @@ impl Update for EditorShell {
         {
             menus.set(window, menu_model.clone());
         }
+        let viewport_view = cx
+            .resource::<EditorSurfaces>()
+            .map(|surfaces| surfaces.viewport_view)
+            .unwrap_or_default();
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
             return;
         };
@@ -380,6 +433,7 @@ impl Update for EditorShell {
             commands.declare_access(element);
         }
         presentation::publish(&mut commands, document, &snapshot.snapshot, &self.error);
+        viewport::toolbar::publish(&mut commands, document, &snapshot.snapshot, viewport_view);
         self.menus.publish(
             &mut commands,
             document,
@@ -434,6 +488,14 @@ impl Update for EditorShell {
         self.workflow = workflow;
         self.document = Some((document, generation));
         self.version = snapshot.version;
+    }
+}
+
+impl acacia_script_rs::OnDisable for EditorShell {
+    fn on_disable(&mut self, cx: &mut ScriptCtx) {
+        if let Some(session) = cx.resource::<SessionHandle>() {
+            self.viewport.release(&session);
+        }
     }
 }
 

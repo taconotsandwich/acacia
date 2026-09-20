@@ -187,20 +187,24 @@ impl ViewportInput {
 
     pub fn game_key(&mut self, text: &str, pressed: bool) -> GameKeyUpdate {
         let text_input = pressed.then(|| play::play_text_input(text)).flatten();
-        let keys = play::play_key_name(text).map(|key| {
-            if pressed {
-                if !self.play_keys.contains(&key) {
-                    self.play_keys.push(key);
-                }
-            } else {
-                self.play_keys.retain(|held| held != &key);
-            }
-            self.play_keys.clone()
-        });
+        let keys = play::play_key_name(text).map(|key| self.game_control(&key, pressed));
         GameKeyUpdate {
             text: text_input,
             keys,
         }
+    }
+
+    /// Physical control transitions and committed text arrive separately from
+    /// native windows. Updating a held key must never synthesize text input.
+    pub fn game_control(&mut self, control: &str, pressed: bool) -> Vec<String> {
+        if pressed {
+            if !self.play_keys.iter().any(|held| held == control) {
+                self.play_keys.push(control.to_owned());
+            }
+        } else {
+            self.play_keys.retain(|held| held != control);
+        }
+        self.play_keys.clone()
     }
 }
 

@@ -32,7 +32,11 @@ button:disabled { color: #9a9a9a; }
 
 
 .viewport { position: relative; flex-grow: 1; min-height: 0; }
-#world-surface, #world-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: fill; }
+#world-surface, #world-overlay, #game-surface { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.viewport-toolbar { display: flex; flex-direction: row; align-items: center; gap: 2px; min-height: 26px; flex-shrink: 0; }
+.viewport-toolbar button.selected { background-color: #404040; }
+.viewport-toolbar select { min-width: 52px; }
+.viewport:focus { border-width: 1px; border-color: #707070; }
 #world-overlay { pointer-events: none; }
 
 .asset-toolbar { display: flex; flex-direction: row; height: 26px; }

@@ -1,0 +1,133 @@
+use super::*;
+use acacia_editor_host::viewport_input::{active_tool_index, frame_selection, ViewportKeyAction};
+use acacia_window::{WindowId, WindowInputFrames};
+
+impl Viewport {
+    pub fn keyboard(
+        &mut self,
+        frames: &WindowInputFrames,
+        snapshot: &UiPresentationSnapshot,
+        session: &SessionHandle,
+    ) {
+        if self
+            .hovered
+            .is_some_and(|(_, _, element)| !is_live(snapshot, element))
+        {
+            self.hovered = None;
+        }
+        if let Some((View::World, window, _)) = self.hovered {
+            if let Some(frame) = frames
+                .get(WindowId(window))
+                .filter(|frame| frame.focused() && !frame.focus_lost())
+            {
+                let dy = frame.wheel()[1];
+                if dy != 0.0 {
+                    session.with_services(move |services| {
+                        services.render().zoom_viewport(dy);
+                        services.render().request_viewport(1);
+                    });
+                }
+            }
+        }
+        let Some(focus) = self.focus.clone() else {
+            return;
+        };
+        let alive = is_live(snapshot, focus.element);
+        let frame = frames.get(WindowId(focus.window));
+        let game_stopped =
+            focus.view == View::Game && !session.read().snapshot.play_session_state.is_active();
+        if !alive
+            || game_stopped
+            || frame.is_some_and(|frame| !frame.focused() || frame.focus_lost())
+        {
+            self.release(session);
+            return;
+        }
+        let Some(frame) = frame else {
+            return;
+        };
+        let keys = frame.key_transitions().to_vec();
+        let text = frame.committed_text().to_owned();
+        if keys.is_empty() && text.is_empty() {
+            return;
+        }
+        session.with_services(move |services| {
+            if !services
+                .input_focus()
+                .borrow()
+                .owns(&focus.owner, &focus.claim)
+            {
+                return;
+            }
+            if focus.view == View::Game {
+                let mut session = services.session().borrow_mut();
+                if !session.play_session_state().is_active() {
+                    return;
+                }
+                let mut input = services.viewport_input().borrow_mut();
+                for key in keys {
+                    let Some(control) = key.control_path.strip_prefix("Keyboard/") else {
+                        continue;
+                    };
+                    let held = input.game_control(control, key.pressed);
+                    let _ = session.send_play_input(&held);
+                }
+                if !text.is_empty() {
+                    let _ = session.send_play_text(&text);
+                }
+            } else {
+                for key in keys {
+                    if key.pressed
+                        && (key.modifiers.control || key.modifiers.meta || key.modifiers.alt)
+                    {
+                        continue;
+                    }
+                    let Some(name) = key.control_path.strip_prefix("Keyboard/") else {
+                        continue;
+                    };
+                    if name == "Escape" && key.pressed {
+                        let result = services.viewport_input().borrow_mut().cancel_interaction(
+                            &mut services.session().borrow_mut(),
+                            services.render(),
+                        );
+                        if let Some(result) = result {
+                            services.render().refresh_editor(
+                                &mut services.session().borrow_mut(),
+                                &result.refresh_hints,
+                            );
+                        }
+                        continue;
+                    }
+                    let action = services
+                        .viewport_input()
+                        .borrow_mut()
+                        .key(name, key.pressed);
+                    match action {
+                        ViewportKeyAction::Frame => {
+                            frame_selection(&mut services.session().borrow_mut(), services.render())
+                        }
+                        ViewportKeyAction::Tool(tool) => {
+                            if let Err(error) = toolbar::tool(services, active_tool_index(&tool)) {
+                                services.session().borrow_mut().push_console_entry(
+                                    acacia_editor::state::ConsoleEntry::error(error, "viewport"),
+                                );
+                            }
+                        }
+                        ViewportKeyAction::None => {}
+                    }
+                }
+            }
+        });
+    }
+}
+
+fn is_live(snapshot: &UiPresentationSnapshot, element: UiElementId) -> bool {
+    snapshot.element(element).is_some_and(|element| {
+        element.visible.get()
+            && element.enabled.get()
+            && element
+                .rect
+                .get()
+                .is_some_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
+    })
+}

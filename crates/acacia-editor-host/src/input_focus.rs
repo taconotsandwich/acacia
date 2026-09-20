@@ -81,6 +81,12 @@ impl InputFocus {
     pub fn unclaimed(&self) -> bool {
         self.owner.is_none()
     }
+
+    pub fn owns(&self, window: &DockWindow, claim: &str) -> bool {
+        self.owner
+            .as_ref()
+            .is_some_and(|owner| &owner.window == window && owner.claim == claim)
+    }
 }
 
 #[cfg(test)]

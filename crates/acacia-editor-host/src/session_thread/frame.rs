@@ -9,6 +9,7 @@ use crate::{
 use super::state::SessionState;
 
 pub struct SessionFrame {
+    pub viewport_view: (crate::viewport_contract::ViewportViewMode, bool),
     pub declarations: crate::managed_editor::presentation::EditorDeclarationSnapshot,
     pub render: EditorFrameUpdate,
     pub background: BackgroundWorkUpdate,
@@ -71,6 +72,7 @@ impl SessionState {
         }
         services.session().borrow_mut().publish_snapshot();
         Some(SessionFrame {
+            viewport_view: services.render().viewport_view_state(),
             declarations:
                 crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(
                     services,

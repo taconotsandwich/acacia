@@ -11,6 +11,14 @@ pub enum SurfaceKind {
 }
 
 impl SurfaceKind {
+    pub fn panel(self) -> &'static str {
+        match self {
+            Self::World | Self::WorldOverlay => "viewport",
+            Self::AssetPreview | Self::AssetOverlay => "asset-preview",
+            Self::GameView => "game-view",
+        }
+    }
+
     pub const ALL: [(Self, &'static str); 5] = [
         (Self::World, "world-surface"),
         (Self::WorldOverlay, "world-overlay"),
@@ -31,6 +39,7 @@ pub struct SurfaceTarget {
 
 pub struct EditorSurfaces {
     pub targets: Vec<SurfaceTarget>,
+    pub viewport_view: (i32, bool),
     pub metrics: acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics,
 }
 impl Resource for EditorSurfaces {}
@@ -39,6 +48,7 @@ impl Default for EditorSurfaces {
     fn default() -> Self {
         Self {
             targets: Vec::new(),
+            viewport_view: (0, false),
             metrics: acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics {
                 world: None,
                 asset_preview: None,

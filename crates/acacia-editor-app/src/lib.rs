@@ -75,5 +75,6 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     NativeScriptHost::expose_resource::<acacia_editor_ui::profiler::EditorProfiler>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::platform::EditorPlatform>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::surfaces::EditorSurfaces>(app)?;
+    NativeScriptHost::expose_resource::<acacia_window::WindowInputFrames>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::workflow::EditorWorkflow>(app)
 }

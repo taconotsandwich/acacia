@@ -91,6 +91,7 @@ fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Enti
     NativeScriptHost::expose_resource::<acacia_window::WindowMenus>(&mut app).unwrap();
     NativeScriptHost::expose_resource::<Windows>(&mut app).unwrap();
     app.add_resource(acacia_window::WindowInputFrames::default());
+    NativeScriptHost::expose_resource::<acacia_window::WindowInputFrames>(&mut app).unwrap();
     app.add_resource(acacia_input::InputResource::new());
     app.add_resource(thread.handle());
     app.add_resource(acacia_editor_ui::authoring::EditorAuthoring::default());
@@ -559,3 +560,6 @@ mod authoring;
 
 #[path = "editor/modal.rs"]
 mod modal;
+
+#[path = "editor/viewport.rs"]
+mod viewport;

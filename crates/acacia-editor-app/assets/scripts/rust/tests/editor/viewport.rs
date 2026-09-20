@@ -1,0 +1,188 @@
+use super::*;
+use acacia_editor::state::EditorTool;
+use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames};
+
+fn keys(app: &mut App, edges: &[(&str, bool)]) {
+    let frames = app.world.resource_mut::<WindowInputFrames>();
+    frames.begin_frame();
+    for (key, pressed) in edges {
+        frames.ingest(&WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: WindowEventKind::KeyboardInput {
+                control_path: format!("Keyboard/{key}"),
+                pressed: *pressed,
+            },
+        });
+    }
+    app.update();
+    app.world.resource_mut::<WindowInputFrames>().begin_frame();
+    settle(app);
+}
+
+#[test]
+fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
+    let (mut app, thread, entity) = service_fixture();
+    settle(&mut app);
+    let world = menus::point(&app, entity, "world-input", None);
+    click_at(&mut app, world);
+    keys(&mut app, &[("E", true), ("E", false)]);
+    assert_eq!(
+        thread.handle().read().snapshot.active_tool,
+        EditorTool::Rotate
+    );
+    let filter = menus::point(&app, entity, "hierarchy-filter", None);
+    click_at(&mut app, filter);
+    keys(&mut app, &[("R", true), ("R", false)]);
+    assert_eq!(
+        thread.handle().read().snapshot.active_tool,
+        EditorTool::Rotate
+    );
+    let scale = menus::point(&app, entity, "viewport-tool-scale", None);
+    click_at(&mut app, scale);
+    assert_eq!(
+        thread.handle().read().snapshot.active_tool,
+        EditorTool::Scale
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn a_camera_drag_releases_held_keys_when_a_modal_opens_or_focus_leaves() {
+    for modal in [false, true] {
+        let (mut app, thread, entity) = service_fixture();
+        settle(&mut app);
+        let world = menus::point(&app, entity, "world-input", None);
+        let frames = app.world.resource_mut::<WindowInputFrames>();
+        frames.begin_frame();
+        frames.drive_pointer(PRIMARY_WINDOW_ID, world, &["RightButton"]);
+        app.update();
+        keys(&mut app, &[("W", true)]);
+        assert!(thread
+            .handle()
+            .with_services(|services| services.viewport_input().borrow().fly_dir().z < 0.0)
+            .unwrap());
+        if modal {
+            app.world
+                .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
+                .dialog_open = true;
+        } else {
+            app.world
+                .resource_mut::<WindowInputFrames>()
+                .ingest(&WindowEvent {
+                    id: PRIMARY_WINDOW_ID,
+                    kind: WindowEventKind::Focused(false),
+                });
+        }
+        app.update();
+        assert!(thread
+            .handle()
+            .with_services(|services| {
+                services
+                    .viewport_input()
+                    .borrow()
+                    .fly_dir()
+                    .length_squared()
+                    == 0.0
+                    && services.viewport_input().borrow().drag_mode().is_none()
+                    && services.input_focus().borrow().unclaimed()
+            })
+            .unwrap());
+        app.shutdown().unwrap();
+        thread.stop().unwrap();
+    }
+}
+
+#[test]
+fn hidden_world_surfaces_release_input_and_game_profiles_update_the_session() {
+    let (mut app, thread, entity) = service_fixture();
+    settle(&mut app);
+    let world = menus::point(&app, entity, "world-input", None);
+    click_at(&mut app, world);
+    {
+        let frame = app
+            .world
+            .resource_mut::<acacia_editor_ui::dock::EditorDock>()
+            .frames
+            .get_mut(&0)
+            .unwrap();
+        for leaf in &mut frame.leaves {
+            if leaf.selected_panel == "viewport" {
+                leaf.selected_panel = "game-view".into();
+            }
+        }
+    }
+    settle(&mut app);
+    assert!(thread
+        .handle()
+        .with_services(|services| services.input_focus().borrow().unclaimed())
+        .unwrap());
+    let surface = app
+        .world
+        .resource::<acacia_editor_ui::surfaces::EditorSurfaces>();
+    assert!(!surface
+        .targets
+        .iter()
+        .any(|target| target.kind == acacia_editor_ui::surfaces::SurfaceKind::World));
+    assert!(surface
+        .targets
+        .iter()
+        .any(|target| target.kind == acacia_editor_ui::surfaces::SurfaceKind::GameView));
+    drop(surface);
+    let source = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        acacia_ui::UiActionSource::new(
+            document,
+            document
+                .resolve(document.element_handle("game-profile").unwrap())
+                .unwrap(),
+        )
+    };
+    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    stream.begin_frame();
+    assert!(stream.push(
+        entity,
+        source,
+        0,
+        acacia_ui_api::UiActionKind::SelectionChanged,
+        acacia_ui_api::UiActionModifiers::EMPTY,
+        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Selection(
+            acacia_ui_api::UiActionSelection {
+                selected_index: acacia_ui_api::UiOptionI64::some(3),
+                selected_keys: acacia_ui_api::UiSliceRef::EMPTY,
+            }
+        ))
+    ));
+    settle(&mut app);
+    assert_eq!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .presentation
+            .game_view
+            .profile_index,
+        3
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn destroying_the_authored_shell_releases_camera_input() {
+    let (mut app, thread, entity) = service_fixture();
+    settle(&mut app);
+    let world = menus::point(&app, entity, "world-input", None);
+    click_at(&mut app, world);
+    assert!(!thread
+        .handle()
+        .with_services(|services| services.input_focus().borrow().unclaimed())
+        .unwrap());
+    app.shutdown().unwrap();
+    assert!(thread
+        .handle()
+        .with_services(|services| services.input_focus().borrow().unclaimed())
+        .unwrap());
+    thread.stop().unwrap();
+}
