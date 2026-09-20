@@ -7,8 +7,8 @@ use super::*;
 
 #[test]
 fn cancellation_interrupts_an_outstanding_answer_wait() {
-    let child = write_child_script("cancel-hang", "#!/bin/sh\nread request\nexec sleep 30\n");
-    let mut backend = IpcPlayBackend::spawn_with_timeout(&child, Duration::from_secs(20)).unwrap();
+    let mut child = child_command("#!/bin/sh\nread request\nexec sleep 30\n");
+    let mut backend = IpcPlayBackend::spawn_command(&mut child, Duration::from_secs(20)).unwrap();
     let canceled = Arc::new(AtomicBool::new(false));
     backend.set_cancellation(Arc::clone(&canceled));
     let trigger = std::thread::spawn(move || {
@@ -22,16 +22,12 @@ fn cancellation_interrupts_an_outstanding_answer_wait() {
     assert!(start.elapsed() < Duration::from_secs(2));
     let status = backend.shutdown().unwrap().unwrap();
     assert!(!status.success());
-    std::fs::remove_dir_all(child.parent().unwrap()).unwrap();
 }
 
 #[test]
 fn deadline_terminates_descendants_that_hold_the_answer_pipe() {
-    let child = write_child_script(
-        "descendant-hang",
-        "#!/bin/sh\nsleep 30 &\nread request\nwait\n",
-    );
-    let backend = IpcPlayBackend::spawn_with_timeout(&child, Duration::from_millis(150)).unwrap();
+    let mut child = child_command("#!/bin/sh\nsleep 30 &\nread request\nwait\n");
+    let backend = IpcPlayBackend::spawn_command(&mut child, Duration::from_millis(150)).unwrap();
     let start = Instant::now();
     let failure = backend.snapshot().unwrap_err();
     assert!(
@@ -41,30 +37,25 @@ fn deadline_terminates_descendants_that_hold_the_answer_pipe() {
     assert!(!failure.to_string().contains("cleanup failed"), "{failure}");
     assert!(start.elapsed() < Duration::from_secs(2));
     assert!(!backend.shutdown().unwrap().unwrap().success());
-    std::fs::remove_dir_all(child.parent().unwrap()).unwrap();
 }
 
 #[test]
 fn a_blocked_request_write_is_bounded_by_the_same_deadline() {
-    let child = write_child_script("blocked-write", "#!/bin/sh\nexec sleep 30\n");
+    let mut child = child_command("#!/bin/sh\nexec sleep 30\n");
     let mut backend =
-        IpcPlayBackend::spawn_with_timeout(&child, Duration::from_millis(150)).unwrap();
+        IpcPlayBackend::spawn_command(&mut child, Duration::from_millis(150)).unwrap();
     let start = Instant::now();
     let failure = backend.send_text(&"x".repeat(1024 * 1024)).unwrap_err();
     assert!(failure.to_string().contains("did not answer"), "{failure}");
     assert!(!failure.to_string().contains("cleanup failed"), "{failure}");
     assert!(start.elapsed() < Duration::from_secs(2));
     backend.shutdown().unwrap();
-    std::fs::remove_dir_all(child.parent().unwrap()).unwrap();
 }
 
 #[test]
 fn a_crashed_child_cannot_leave_descendants_holding_the_answer_pipe() {
-    let child = write_child_script(
-        "crashed-descendant",
-        "#!/bin/sh\nsleep 30 &\nread request\nexit 7\n",
-    );
-    let backend = IpcPlayBackend::spawn_with_timeout(&child, Duration::from_secs(20)).unwrap();
+    let mut child = child_command("#!/bin/sh\nsleep 30 &\nread request\nexit 7\n");
+    let backend = IpcPlayBackend::spawn_command(&mut child, Duration::from_secs(20)).unwrap();
     let start = Instant::now();
     let failure = backend.snapshot().unwrap_err();
     assert!(
@@ -74,16 +65,12 @@ fn a_crashed_child_cannot_leave_descendants_holding_the_answer_pipe() {
     assert!(!failure.to_string().contains("cleanup failed"), "{failure}");
     assert!(start.elapsed() < Duration::from_secs(2));
     assert_eq!(backend.shutdown().unwrap().unwrap().code(), Some(7));
-    std::fs::remove_dir_all(child.parent().unwrap()).unwrap();
 }
 
 #[test]
 fn complete_malformed_response_retires_and_reaps_the_child_immediately() {
-    let child = write_child_script(
-        "malformed-alive",
-        "#!/bin/sh\nread request\nprintf 'garbage\\n'\nexec sleep 30\n",
-    );
-    let backend = IpcPlayBackend::spawn(&child).unwrap();
+    let mut child = child_command("#!/bin/sh\nread request\nprintf 'garbage\\n'\nexec sleep 30\n");
+    let backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT).unwrap();
     let failure = backend.snapshot().unwrap_err();
     assert!(
         failure.to_string().contains("not a response frame"),
@@ -94,7 +81,6 @@ fn complete_malformed_response_retires_and_reaps_the_child_immediately() {
         "{failure}"
     );
     assert!(!backend.shutdown().unwrap().unwrap().success());
-    std::fs::remove_dir_all(child.parent().unwrap()).unwrap();
 }
 
 fn answer_slowly(id: u64, request: &Request) -> Option<ResponseEnvelope> {
@@ -121,12 +107,11 @@ fn an_absolute_deadline_does_not_restart_between_requests() {
 
 #[test]
 fn abort_is_idempotent_and_preserves_the_reaped_exit_status() {
-    let child = write_child_script("abort-child", "#!/bin/sh\nexec sleep 30\n");
-    let mut backend = IpcPlayBackend::spawn(&child).unwrap();
+    let mut child = child_command("#!/bin/sh\nexec sleep 30\n");
+    let mut backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT).unwrap();
     backend.abort().unwrap();
     backend.abort().unwrap();
     assert!(!backend.shutdown().unwrap().unwrap().success());
-    std::fs::remove_dir_all(child.parent().unwrap()).unwrap();
 }
 
 #[test]

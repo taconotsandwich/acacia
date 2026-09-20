@@ -11,9 +11,9 @@
 #![cfg(unix)]
 
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::process::Command;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -435,24 +435,19 @@ fn an_answer_stream_that_ends_mid_call_fails_the_call() {
     assert_eq!(peer.conversation(), vec!["1 Step 1"]);
 }
 
-/// Write `script` as an executable file in a directory of its own and answer
-/// with its path. The caller removes the directory.
-fn write_child_script(name: &str, script: &str) -> PathBuf {
-    let directory =
-        std::env::temp_dir().join(format!("acacia-play-ipc-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&directory).expect("a scratch directory must be creatable");
-    let child = directory.join("play-child");
-    std::fs::write(&child, script).expect("a stand-in child must be writable");
-    std::fs::set_permissions(&child, std::fs::Permissions::from_mode(0o755))
-        .expect("a stand-in child must be executable");
-    child
+// Pass script text to the installed interpreter so concurrent process creation
+// cannot inherit a writable executable fixture and cause Linux ETXTBSY.
+fn child_command(script: &str) -> Command {
+    let mut command = Command::new("/bin/sh");
+    command.arg("-c").arg(script);
+    command
 }
 
 #[test]
 fn a_child_that_exits_before_answering_fails_the_call_with_its_status() {
-    let child = write_child_script("exit3", "#!/bin/sh\nexit 3\n");
-    let mut backend =
-        IpcPlayBackend::spawn(&child).expect("a child that exits at once still starts");
+    let mut child = child_command("#!/bin/sh\nexit 3\n");
+    let mut backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT)
+        .expect("a child that exits at once still starts");
 
     let error = backend
         .set_viewport_size(320, 240)
@@ -479,20 +474,17 @@ fn a_child_that_exits_before_answering_fails_the_call_with_its_status() {
             .is_some(),
         "the child must have been reaped"
     );
-    std::fs::remove_dir_all(child.parent().expect("the script has a directory")).ok();
 }
 
 #[test]
 fn a_child_that_answers_with_garbage_fails_the_call_with_a_decode_error() {
     // The child reads the request first, so the answer -- not a broken pipe --
     // is what fails the call.
-    let child = write_child_script(
-        "garbage",
-        "#!/bin/sh\nread request\nprintf garbage\nexit 7\n",
-    );
+    let mut child = child_command("#!/bin/sh\nread request\nprintf garbage\nexit 7\n");
     // `snapshot` observes through `&self`, so the proxy needs no mutable
     // binding here.
-    let backend = IpcPlayBackend::spawn(&child).expect("a stand-in child must spawn");
+    let backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT)
+        .expect("a stand-in child must spawn");
 
     let error = backend
         .snapshot()
@@ -514,7 +506,6 @@ fn a_child_that_answers_with_garbage_fails_the_call_with_a_decode_error() {
             .is_some(),
         "the child must have been reaped"
     );
-    std::fs::remove_dir_all(child.parent().expect("the script has a directory")).ok();
 }
 
 /// A child that takes a request and then says nothing must not hold the caller.
@@ -524,10 +515,10 @@ fn a_child_that_answers_with_garbage_fails_the_call_with_a_decode_error() {
 /// behind a proxy that will never read its pipe again.
 #[test]
 fn a_child_that_never_answers_is_killed_by_the_deadline() {
-    let child = write_child_script("hang", "#!/bin/sh\nread request\nexec sleep 30\n");
+    let mut child = child_command("#!/bin/sh\nread request\nexec sleep 30\n");
     // `snapshot` observes through `&self`, so both calls below need no mutable
     // binding.
-    let backend = IpcPlayBackend::spawn_with_timeout(&child, Duration::from_millis(200))
+    let backend = IpcPlayBackend::spawn_command(&mut child, Duration::from_millis(200))
         .expect("a stand-in child must spawn");
 
     let started = Instant::now();
@@ -565,7 +556,6 @@ fn a_child_that_never_answers_is_killed_by_the_deadline() {
         status.code().is_none(),
         "the hung child must have been killed rather than left to exit, got {status}"
     );
-    std::fs::remove_dir_all(child.parent().expect("the script has a directory")).ok();
 }
 
 #[test]

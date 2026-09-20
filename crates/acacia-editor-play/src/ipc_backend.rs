@@ -90,8 +90,14 @@ impl IpcPlayBackend {
     /// the call that found that out, not by whoever remembered to configure the
     /// proxy afterwards.
     pub fn spawn_with_timeout(child: &Path, timeout: Duration) -> Result<Self, PlayError> {
-        let mut command = Command::new(child);
-        let channel = LineChannel::spawn(&mut command, timeout).map_err(PlayError::backend)?;
+        Self::spawn_command(&mut Command::new(child), timeout)
+    }
+
+    pub(crate) fn spawn_command(
+        command: &mut Command,
+        timeout: Duration,
+    ) -> Result<Self, PlayError> {
+        let channel = LineChannel::spawn(command, timeout).map_err(PlayError::backend)?;
         Ok(Self {
             channel: RefCell::new(Channel::new(channel)),
         })
