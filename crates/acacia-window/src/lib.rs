@@ -27,8 +27,8 @@ pub use close::WindowCloseRequests;
 pub use commands::{WindowCommand, WindowCommands};
 pub use cursor::{pointer_grab, PointerCapabilities, PointerOperation, WindowCursorIcon};
 pub use input::{
-    WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyTransition,
-    WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
+    WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyModifiers,
+    WindowKeyTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
 };
 pub use menu::{WindowMenu, WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut};
 pub use text::{WindowCandidateArea, WindowComposition, WindowTextEvent};

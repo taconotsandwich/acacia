@@ -251,6 +251,7 @@ struct AcaciaApp {
     /// standing request survives focus loss, which withdraws the candidate
     /// window from the platform without forgetting where it belongs.
     candidate_areas: BTreeMap<AcaciaWindowId, WindowCandidateArea>,
+    keyboard_modifiers: BTreeMap<AcaciaWindowId, winit::keyboard::ModifiersState>,
     /// Each window's platform accessibility adapter. A window gets one before
     /// it is first shown, which is the only moment AccessKit accepts it, and
     /// only where the platform has an adapter to give.

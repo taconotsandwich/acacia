@@ -26,22 +26,20 @@ impl WindowShortcut {
     }
 
     pub fn matches(&self, input: &WindowInputFrame, macos: bool) -> bool {
-        let held = |a, b| input.is_key_held(a) || input.is_key_held(b);
-        let control = held("Keyboard/LeftCtrl", "Keyboard/RightCtrl");
-        let command = held("Keyboard/LeftSuper", "Keyboard/RightSuper");
-        let (primary, other) = if macos {
-            (command, control)
-        } else {
-            (control, command)
-        };
-        !other
-            && self.primary == primary
-            && self.shift == held("Keyboard/LeftShift", "Keyboard/RightShift")
-            && self.alt == held("Keyboard/LeftAlt", "Keyboard/RightAlt")
-            && input
-                .key_transitions()
-                .iter()
-                .any(|key| key.pressed && key.control_path == self.key)
+        input.key_transitions().iter().any(|edge| {
+            let modifiers = edge.modifiers;
+            let (primary, other) = if macos {
+                (modifiers.meta, modifiers.control)
+            } else {
+                (modifiers.control, modifiers.meta)
+            };
+            edge.pressed
+                && edge.control_path == self.key
+                && !other
+                && self.primary == primary
+                && self.shift == modifiers.shift
+                && self.alt == modifiers.alt
+        })
     }
 }
 
@@ -245,5 +243,26 @@ mod tests {
         );
         assert!(!menus.activate(WindowId(0), "world", false));
         assert!(menus.take_actions(WindowId(0)).is_empty());
+    }
+
+    #[test]
+    fn a_shortcut_uses_modifiers_at_its_key_edge_not_at_the_end_of_the_frame() {
+        let mut input = WindowInputFrame::new(WindowId(0));
+        for (key, pressed) in [
+            ("LeftCtrl", true),
+            ("S", true),
+            ("S", false),
+            ("LeftCtrl", false),
+        ] {
+            input.ingest(&WindowEventKind::KeyboardInput {
+                control_path: format!("Keyboard/{key}"),
+                pressed,
+            });
+        }
+        assert!(WindowShortcut::new("Keyboard/S", true, false).matches(&input, false));
+        assert!(!WindowShortcut::new("Keyboard/S", false, false).matches(&input, false));
+        assert!(!WindowShortcut::new("Keyboard/S", true, false).matches(&input, true));
+        input.begin_frame();
+        assert!(!WindowShortcut::new("Keyboard/S", true, false).matches(&input, false));
     }
 }

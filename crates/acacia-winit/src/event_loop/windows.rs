@@ -211,12 +211,17 @@ impl AcaciaApp {
     }
 
     fn remove_native_window(&mut self, id: AcaciaWindowId) {
-        if let Some(menus) = self.app.world.get_resource_mut::<acacia_window::WindowMenus>() {
+        if let Some(menus) = self
+            .app
+            .world
+            .get_resource_mut::<acacia_window::WindowMenus>()
+        {
             menus.remove(id);
         }
         self.surfaces.remove(&id);
         self.surface_work.remove(&id);
         self.candidate_areas.remove(&id);
+        self.keyboard_modifiers.remove(&id);
         // A window that is gone takes its meaning with it, so the ids it used
         // are not held against whatever window is opened next.
         #[cfg(feature = "accessibility")]

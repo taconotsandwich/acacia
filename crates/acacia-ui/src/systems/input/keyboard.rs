@@ -35,7 +35,7 @@ fn from_window(input: &WindowInputFrame, macos: bool) -> KeyboardFrame {
             .iter()
             .any(|press| Some(press.key.as_str()) == path.strip_prefix("Keyboard/"))
     };
-    let modifiers = modifiers(input);
+    let modifiers = action_modifiers(input.keyboard_modifiers());
     let key_modifiers = |key: &str| {
         chords
             .iter()
@@ -156,71 +156,35 @@ fn from_window(input: &WindowInputFrame, macos: bool) -> KeyboardFrame {
 /// Authored chords match the control names the backend reported to this
 /// window; names are independent of the gameplay control-path interner.
 fn chord_keys(input: &WindowInputFrame) -> Vec<KeyPress> {
-    let mut held = CHORD_MODIFIERS.map(|name| input.is_key_held(&format!("Keyboard/{name}")));
-    let modifier_index = |path: &str| {
-        CHORD_MODIFIERS
-            .iter()
-            .position(|name| Some(*name) == path.strip_prefix("Keyboard/"))
-    };
-    // Rewind the final held state, then replay edges to retain each chord's
-    // own modifiers even when the whole chord arrived between two frames.
-    for edge in input.key_transitions().iter().rev() {
-        if let Some(index) = modifier_index(&edge.control_path) {
-            held[index] = !edge.pressed;
-        }
-    }
-    let mut keys = Vec::new();
-    for edge in input.key_transitions() {
-        if let Some(index) = modifier_index(&edge.control_path) {
-            held[index] = edge.pressed;
-        } else if edge.pressed {
-            if let Some(key) = edge.control_path.strip_prefix("Keyboard/") {
-                let mut modifiers = UiActionModifiers::EMPTY;
-                for (pair, bit) in held.chunks_exact(2).zip([
-                    UiActionModifiers::SHIFT,
-                    UiActionModifiers::CONTROL,
-                    UiActionModifiers::ALT,
-                    UiActionModifiers::META,
-                ]) {
-                    if pair[0] || pair[1] {
-                        modifiers = modifiers.with(bit);
-                    }
-                }
-                keys.push(KeyPress {
-                    key: key.to_owned(),
-                    modifiers,
-                });
-            }
-        }
-    }
-    keys
+    // Each edge keeps the modifiers held when it arrived, so a chord released
+    // before the frame runs still names its own modifiers.
+    input
+        .key_transitions()
+        .iter()
+        .filter(|edge| edge.pressed)
+        .filter_map(|edge| {
+            let key = edge.control_path.strip_prefix("Keyboard/")?;
+            (!CHORD_MODIFIERS.contains(&key)).then(|| KeyPress {
+                key: key.to_owned(),
+                modifiers: action_modifiers(edge.modifiers),
+            })
+        })
+        .collect()
 }
 
 pub(super) fn modifiers(input: &WindowInputFrame) -> UiActionModifiers {
+    action_modifiers(input.modifiers())
+}
+
+fn action_modifiers(facts: acacia_window::WindowKeyModifiers) -> UiActionModifiers {
     let mut modifiers = UiActionModifiers::EMPTY;
-    for (left, right, bit) in [
-        (
-            "Keyboard/LeftShift",
-            "Keyboard/RightShift",
-            UiActionModifiers::SHIFT,
-        ),
-        (
-            "Keyboard/LeftCtrl",
-            "Keyboard/RightCtrl",
-            UiActionModifiers::CONTROL,
-        ),
-        (
-            "Keyboard/LeftAlt",
-            "Keyboard/RightAlt",
-            UiActionModifiers::ALT,
-        ),
-        (
-            "Keyboard/LeftSuper",
-            "Keyboard/RightSuper",
-            UiActionModifiers::META,
-        ),
+    for (active, bit) in [
+        (facts.shift, UiActionModifiers::SHIFT),
+        (facts.control, UiActionModifiers::CONTROL),
+        (facts.alt, UiActionModifiers::ALT),
+        (facts.meta, UiActionModifiers::META),
     ] {
-        if input.is_key_held(left) || input.is_key_held(right) {
+        if active {
             modifiers = modifiers.with(bit);
         }
     }

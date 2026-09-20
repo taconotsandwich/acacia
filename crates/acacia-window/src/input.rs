@@ -36,6 +36,17 @@ pub use pointer::{
 pub struct WindowKeyTransition {
     pub control_path: String,
     pub pressed: bool,
+    /// Modifiers when this edge occurred, including chords released before
+    /// the next frame is processed.
+    pub modifiers: WindowKeyModifiers,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct WindowKeyModifiers {
+    pub control: bool,
+    pub shift: bool,
+    pub alt: bool,
+    pub meta: bool,
 }
 
 /// One window's retained input facts for the current frame.
@@ -118,6 +129,39 @@ impl WindowInputFrame {
 
     pub fn keys_held(&self) -> impl Iterator<Item = &str> {
         self.keys_held.iter().map(String::as_str)
+    }
+
+    pub fn modifiers(&self) -> WindowKeyModifiers {
+        let held = |left, right| self.is_key_held(left) || self.is_key_held(right);
+        WindowKeyModifiers {
+            control: held("Keyboard/LeftCtrl", "Keyboard/RightCtrl"),
+            shift: held("Keyboard/LeftShift", "Keyboard/RightShift"),
+            alt: held("Keyboard/LeftAlt", "Keyboard/RightAlt"),
+            meta: held("Keyboard/LeftSuper", "Keyboard/RightSuper"),
+        }
+    }
+
+    /// Modifier context of the most recent pressed ordinary key. Pointer
+    /// consumers use `modifiers()` instead: released keys do not remain held.
+    pub fn keyboard_modifiers(&self) -> WindowKeyModifiers {
+        self.key_transitions
+            .iter()
+            .rev()
+            .find(|edge| {
+                edge.pressed
+                    && !matches!(
+                        edge.control_path.as_str(),
+                        "Keyboard/LeftCtrl"
+                            | "Keyboard/RightCtrl"
+                            | "Keyboard/LeftShift"
+                            | "Keyboard/RightShift"
+                            | "Keyboard/LeftAlt"
+                            | "Keyboard/RightAlt"
+                            | "Keyboard/LeftSuper"
+                            | "Keyboard/RightSuper"
+                    )
+            })
+            .map_or_else(|| self.modifiers(), |edge| edge.modifiers)
     }
 
     /// Text the platform committed to this window inside this frame.
@@ -226,6 +270,7 @@ impl WindowInputFrame {
         self.key_transitions.push(WindowKeyTransition {
             control_path: control_path.to_owned(),
             pressed,
+            modifiers: self.modifiers(),
         });
     }
 
@@ -236,6 +281,7 @@ impl WindowInputFrame {
             self.key_transitions.push(WindowKeyTransition {
                 control_path,
                 pressed: false,
+                modifiers: WindowKeyModifiers::default(),
             });
         }
         for pointer in self.pointers.values_mut() {

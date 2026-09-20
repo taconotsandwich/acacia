@@ -1,6 +1,38 @@
 use super::*;
 use acacia_window::WindowEventKind;
 
+#[test]
+fn released_chords_keep_their_modifiers_until_the_frame_is_consumed() {
+    for (macos, modifier) in [(false, "LeftCtrl"), (true, "LeftSuper")] {
+        for key in ["A", "C", "Z"] {
+            let mut input = WindowInputFrame::new(WindowId(2));
+            for (name, pressed) in [
+                (modifier, true),
+                (key, true),
+                (key, false),
+                (modifier, false),
+            ] {
+                input.ingest(&WindowEventKind::KeyboardInput {
+                    control_path: format!("Keyboard/{name}"),
+                    pressed,
+                });
+            }
+            assert_eq!(input.keys_held().count(), 0);
+            let frame = from_window(&input, macos);
+            match key {
+                "A" => assert!(frame.select_all),
+                "C" => assert_eq!(frame.clipboard, Some(ClipboardIntent::Copy)),
+                "Z" => assert!(matches!(frame.history, Some(HistoryStep::Back))),
+                _ => unreachable!(),
+            }
+            assert_eq!(modifiers(&input), UiActionModifiers::EMPTY);
+            input.begin_frame();
+            let next = from_window(&input, macos);
+            assert!(!next.select_all && next.clipboard.is_none() && next.history.is_none());
+        }
+    }
+}
+
 fn keys(names: &[&str], macos: bool) -> KeyboardFrame {
     let mut input = WindowInputFrame::new(WindowId(2));
     for name in names {
@@ -117,5 +149,5 @@ fn word_selection_keeps_shift_and_control_when_released_in_the_same_frame() {
     }
     let frame = from_window(&input, false);
     assert!(frame.edit_keys.word && frame.edit_keys.extend && frame.edit_keys.left);
-    assert_eq!(frame.modifiers, UiActionModifiers::EMPTY);
+    assert_eq!(modifiers(&input), UiActionModifiers::EMPTY);
 }

@@ -26,6 +26,7 @@ impl AcaciaApp {
             window_command_scratch: Vec::new(),
             window_event_scratch: Vec::new(),
             candidate_areas: BTreeMap::new(),
+            keyboard_modifiers: BTreeMap::new(),
             #[cfg(feature = "accessibility")]
             accessibility: BTreeMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -70,6 +71,7 @@ impl AcaciaApp {
             window_command_scratch: Vec::new(),
             window_event_scratch: Vec::new(),
             candidate_areas: BTreeMap::new(),
+            keyboard_modifiers: BTreeMap::new(),
             #[cfg(feature = "accessibility")]
             accessibility: BTreeMap::new(),
             canvas: Some(canvas),

@@ -291,6 +291,9 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     }
                     ios_scene::snapshot().window_focused(focused)
                 };
+                if !focused {
+                    self.keyboard_modifiers.remove(&id);
+                }
                 tracing::trace!(target: "acacia_winit::frame", ?id, focused, "window focus");
                 self.report_window_focus(id, focused);
             }
@@ -301,7 +304,17 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             WindowEvent::KeyboardInput { event, .. } => {
-                if event.state == ElementState::Pressed {
+                let modifiers = self
+                    .keyboard_modifiers
+                    .get(&id)
+                    .copied()
+                    .unwrap_or_default();
+                // Winit can include printable text for accelerator keys on
+                // Wayland. Keep command chords out of text fields; Ctrl+Alt
+                // remains available to layouts that produce text with AltGr.
+                let command =
+                    modifiers.super_key() || (modifiers.control_key() && !modifiers.alt_key());
+                if event.state == ElementState::Pressed && !command {
                     #[cfg(not(any(target_arch = "wasm32", target_os = "ios", target_os = "android")))]
                     let text = {
                         use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
@@ -327,6 +340,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                         self.request_web_redraw();
                     }
                 }
+            }
+
+            WindowEvent::ModifiersChanged(modifiers) => {
+                self.keyboard_modifiers.insert(id, modifiers.state());
             }
 
             // Composition belongs to the window the platform reported it for.
