@@ -43,6 +43,8 @@ Directory.Build.props
 # The backend-conformance fixture builds in place. Scope its build-output rule
 # because other build/ directories contain source code.
 crates/acacia-cli/tests/fixtures/backend-conformance/builds/
+crates/acacia-editor-app/builds/
+crates/acacia-launcher-app/builds/
 
 # Patch / merge artifacts
 *.rej
