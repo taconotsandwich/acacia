@@ -228,6 +228,13 @@ impl AcaciaApp {
     }
 
     fn remove_window_state(&mut self, id: AcaciaWindowId) {
+        if let Some(requests) = self
+            .app
+            .world
+            .get_resource_mut::<acacia_window::WindowCloseRequests>()
+        {
+            requests.forget(id);
+        }
         if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
             windows.remove(id);
         }

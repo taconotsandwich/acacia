@@ -5,6 +5,7 @@ use acacia_ecs::Resource;
 
 mod accessibility;
 mod clipboard;
+mod close;
 mod coordinates;
 mod cursor;
 mod input;
@@ -20,6 +21,7 @@ pub use accessibility::{
     WindowAccessibilityTree, WindowAccessibilityUpdate, WindowAccessibilityValue,
 };
 pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult};
+pub use close::WindowCloseRequests;
 pub use cursor::{pointer_grab, PointerCapabilities, PointerOperation, WindowCursorIcon};
 pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyTransition,

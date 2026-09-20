@@ -262,6 +262,17 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     ws.close_requested = true;
                 });
                 self.push_window_event(id, WindowEventKind::CloseRequested);
+                if self
+                    .app
+                    .world
+                    .get_resource_mut::<acacia_window::WindowCloseRequests>()
+                    .is_some_and(|requests| requests.request(id))
+                {
+                    if let Some(window) = self.windows.get(&id) {
+                        window.request_redraw();
+                    }
+                    return;
+                }
                 if id == PRIMARY_WINDOW_ID {
                     event_loop.exit();
                 } else {
