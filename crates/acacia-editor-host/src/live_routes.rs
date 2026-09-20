@@ -23,7 +23,7 @@ pub fn resolve_control_route(request: &EditorHostRequest) -> Result<ControlRoute
 
 mod capture;
 mod dispatch;
-pub use dispatch::{dispatch_line, LiveOutcome};
+pub use dispatch::{dispatch_line, dispatch_request, LiveOutcome, RequestOutcome};
 mod editor;
 mod game_view;
 pub use capture::{render_frame, LiveSurface};

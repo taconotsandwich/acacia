@@ -33,13 +33,16 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 
-use acacia_editor::host::EditorHost;
 use acacia_editor::protocol::refresh_hints;
 use acacia_editor::session::{EditorRefreshHint, EditorSession};
 use acacia_editor::state::{PublishedSnapshot, SnapshotHandle};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 
+use crate::editor_services::EditorServices;
 use crate::snapshot_queries::SnapshotQueryRouter;
+
+mod state;
+use state::SessionState;
 
 /// The message a mutating route answers with once the session thread is gone,
 /// whether it stopped on request or a route panicked and took it down.
@@ -55,6 +58,8 @@ pub enum SessionThreadError {
     Spawn(#[from] std::io::Error),
     #[error("the editor session thread panicked while constructing the session")]
     Construction,
+    #[error("the editor services could not be initialized: {0}")]
+    Initialization(String),
     #[error("the editor session thread panicked")]
     Panicked,
 }
@@ -81,7 +86,7 @@ impl SessionReply {
 
 enum SessionMessage {
     Run(
-        Box<dyn FnOnce(&mut EditorSession) -> EditorHostResponse + Send>,
+        Box<dyn FnOnce(&mut SessionState) -> EditorHostResponse + Send>,
         Sender<SessionReply>,
     ),
     Stop,
@@ -96,6 +101,8 @@ pub struct SessionHandle {
     queries: SnapshotQueryRouter,
     commands: Arc<Mutex<Sender<SessionMessage>>>,
 }
+
+impl acacia_core::Resource for SessionHandle {}
 
 impl SessionHandle {
     /// Answer `request`.
@@ -112,7 +119,7 @@ impl SessionHandle {
     pub fn dispatch_reply(&self, request: EditorHostRequest) -> SessionReply {
         match self.queries.dispatch(&request) {
             Some(response) => SessionReply::new(response),
-            None => self.run(move |session| EditorHost.dispatch(session, request)),
+            None => self.run_state(move |state| state.dispatch(request)),
         }
     }
 
@@ -141,6 +148,34 @@ impl SessionHandle {
         values.try_recv().ok()
     }
 
+    /// Execute a frontend operation with services confined to their owning thread.
+    pub fn with_services<T, F>(&self, job: F) -> Option<T>
+    where
+        F: FnOnce(&EditorServices) -> T + Send + 'static,
+        T: Send + 'static,
+    {
+        let (produced, values) = mpsc::channel();
+        self.run_state(move |state| {
+            if let Some(services) = state.services() {
+                let value = job(services);
+                services.session().borrow_mut().publish_snapshot();
+                let _ = produced.send(value);
+            }
+            EditorHostResponse::success(None)
+        });
+        values.try_recv().ok()
+    }
+
+    pub fn set_surface_metrics(
+        &self,
+        metrics: crate::render_coordinator::tick::EditorSurfaceMetrics,
+    ) {
+        self.run_state(move |state| {
+            state.set_metrics(metrics);
+            EditorHostResponse::success(None)
+        });
+    }
+
     /// The handle queries are answered from, for a caller that hydrates a
     /// viewport out of the snapshot or watches its version.
     pub fn snapshots(&self) -> &SnapshotHandle {
@@ -163,6 +198,13 @@ impl SessionHandle {
     pub(crate) fn run<F>(&self, job: F) -> SessionReply
     where
         F: FnOnce(&mut EditorSession) -> EditorHostResponse + Send + 'static,
+    {
+        self.run_state(move |state| state.with_session(job))
+    }
+
+    fn run_state<F>(&self, job: F) -> SessionReply
+    where
+        F: FnOnce(&mut SessionState) -> EditorHostResponse + Send + 'static,
     {
         let (reply, replies) = mpsc::channel();
         let queued = self
@@ -205,6 +247,8 @@ pub struct SessionThread {
     thread: Option<JoinHandle<()>>,
 }
 
+impl acacia_core::Resource for SessionThread {}
+
 impl SessionThread {
     /// Spawn the session thread and wait until `constructor` has built the
     /// session on it.
@@ -215,6 +259,21 @@ impl SessionThread {
     where
         F: FnOnce() -> EditorSession + Send + 'static,
     {
+        Self::spawn_state(move || Ok(SessionState::Session(constructor())))
+    }
+
+    /// Construct and drop all frontend-neutral services on the same thread.
+    pub fn spawn_services<F>(constructor: F) -> Result<Self, SessionThreadError>
+    where
+        F: FnOnce() -> Result<EditorServices, String> + Send + 'static,
+    {
+        Self::spawn_state(move || constructor().map(SessionState::live))
+    }
+
+    fn spawn_state<F>(constructor: F) -> Result<Self, SessionThreadError>
+    where
+        F: FnOnce() -> Result<SessionState, String> + Send + 'static,
+    {
         let (commands, messages) = mpsc::channel();
         let (ready, started) = mpsc::channel();
         let thread = std::thread::Builder::new()
@@ -224,6 +283,13 @@ impl SessionThread {
             // The only way the handshake fails is an unwind in `constructor`.
             let _ = thread.join();
             return Err(SessionThreadError::Construction);
+        };
+        let snapshots = match snapshots {
+            Ok(snapshots) => snapshots,
+            Err(error) => {
+                let _ = thread.join();
+                return Err(SessionThreadError::Initialization(error));
+            }
         };
         Ok(Self {
             handle: SessionHandle {
@@ -261,12 +327,24 @@ impl Drop for SessionThread {
 
 /// The session thread's whole life: build the session, publish the handle the
 /// spawner waits on, serve messages, drop the session here.
-fn serve<F>(constructor: F, ready: Sender<SnapshotHandle>, messages: Receiver<SessionMessage>)
-where
-    F: FnOnce() -> EditorSession,
+fn serve<F>(
+    constructor: F,
+    ready: Sender<Result<SnapshotHandle, String>>,
+    messages: Receiver<SessionMessage>,
+) where
+    F: FnOnce() -> Result<SessionState, String>,
 {
-    let mut session = constructor();
-    if ready.send(session.snapshot_handle()).is_err() {
+    let mut session = match constructor() {
+        Ok(session) => session,
+        Err(error) => {
+            let _ = ready.send(Err(error));
+            return;
+        }
+    };
+    if ready
+        .send(Ok(session.with_session(|session| session.snapshot_handle())))
+        .is_err()
+    {
         return;
     }
     while let Ok(message) = messages.recv() {

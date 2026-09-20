@@ -3,6 +3,7 @@ use std::sync::mpsc;
 use std::thread::ThreadId;
 use std::time::Duration;
 
+use acacia_editor::host::EditorHost;
 use acacia_editor::recent::LauncherService;
 use acacia_editor_protocol::routes::{api, RouteKind};
 use acacia_editor_protocol::EditorHostValue;
@@ -56,6 +57,7 @@ fn assert_send_sync_clone<T: Send + Sync + Clone>() {}
 mod declarations;
 mod package_recovery;
 mod publication;
+mod services;
 mod slow_command;
 
 /// The handle's whole reason to exist: it can be moved to, and shared with,

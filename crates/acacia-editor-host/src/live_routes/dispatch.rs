@@ -13,6 +13,11 @@ pub struct LiveOutcome {
     pub dock_changed: bool,
 }
 
+pub struct RequestOutcome {
+    pub response: EditorHostResponse,
+    pub dock_changed: bool,
+}
+
 /// Execute on the editor's owning thread. The frontend measures native
 /// surfaces and applies returned refresh/dock effects after all borrows end.
 pub fn dispatch_line(
@@ -21,31 +26,49 @@ pub fn dispatch_line(
     metrics: EditorSurfaceMetrics,
     line: &str,
 ) -> LiveOutcome {
-    let mut dock_changed = false;
-    let response = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let request = match acacia_editor_protocol::decode_request(line) {
-            Ok(request) => request,
-            Err(error) => {
-                return EditorHostResponse::error(
-                    EditorHostErrorKind::InvalidArguments,
-                    format!("Invalid editor host request JSON: {error}"),
-                )
-            }
-        };
-        match resolve_control_route(&request) {
-            Ok(ControlRoute::Live(arguments)) => {
-                dispatch_live(services, metrics, arguments, &mut dock_changed)
-            }
-            Ok(ControlRoute::Host(spec)) => dispatch_host(host, services, metrics, spec, &request),
-            Ok(ControlRoute::Missing) => EditorHost::missing_route(&request.api),
-            Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error),
-        }
-    }))
-    .unwrap_or_else(|_| {
-        EditorHostResponse::error(EditorHostErrorKind::State, "live editor request panicked")
-    });
+    let outcome = match acacia_editor_protocol::decode_request(line) {
+        Ok(request) => dispatch_request(host, services, metrics, &request),
+        Err(error) => RequestOutcome {
+            response: EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!("Invalid editor host request JSON: {error}"),
+            ),
+            dock_changed: false,
+        },
+    };
     LiveOutcome {
-        line: protocol::session_line_from_response(response),
+        line: protocol::session_line_from_response(outcome.response),
+        dock_changed: outcome.dock_changed,
+    }
+}
+
+pub fn dispatch_request(
+    host: &EditorHost,
+    services: &EditorServices,
+    metrics: EditorSurfaceMetrics,
+    request: &EditorHostRequest,
+) -> RequestOutcome {
+    let mut dock_changed = false;
+    let response =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+            || match resolve_control_route(request) {
+                Ok(ControlRoute::Live(arguments)) => {
+                    dispatch_live(services, metrics, arguments, &mut dock_changed)
+                }
+                Ok(ControlRoute::Host(spec)) => {
+                    dispatch_host(host, services, metrics, spec, request)
+                }
+                Ok(ControlRoute::Missing) => EditorHost::missing_route(&request.api),
+                Err(error) => {
+                    EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error)
+                }
+            },
+        ))
+        .unwrap_or_else(|_| {
+            EditorHostResponse::error(EditorHostErrorKind::State, "live editor request panicked")
+        });
+    RequestOutcome {
+        response,
         dock_changed,
     }
 }
