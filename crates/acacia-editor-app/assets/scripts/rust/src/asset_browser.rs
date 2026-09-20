@@ -181,6 +181,17 @@ impl AssetBrowser {
             UiBindingId::from_name("asset-zoom"),
             UiValue::number(f64::from(view.zoom())),
         );
+        let fraction = acacia_ui_controls::fraction_of_value(0.7, 2.0, view.zoom());
+        for (id, property) in [("asset-zoom-fill", "width"), ("asset-zoom-knob", "left")] {
+            if let Some(element) = elements.get(id) {
+                style(
+                    commands,
+                    element,
+                    property,
+                    UiLengthPercentage::percent(fraction * 100.0),
+                );
+            }
+        }
         if self.width > 6.0 {
             commands.set_binding(
                 document,

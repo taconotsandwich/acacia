@@ -1,6 +1,19 @@
 <html>
 <head><link rel="stylesheet" href="editor.css"></head>
 <body>
+  <ui-component name="flat-slider">
+    <ui-param name="id"></ui-param>
+    <ui-param name="binding"></ui-param>
+    <ui-param name="minimum" default="0"></ui-param>
+    <ui-param name="maximum" default="1"></ui-param>
+    <ui-param name="label"></ui-param>
+    <slider id="$id" class="flat-slider" min="$minimum" max="$maximum" data-bind-value="$binding" accessibility-label="$label">
+      <div class="slider-track">
+        <div id="$id-fill" class="slider-fill"></div>
+        <div id="$id-knob" class="slider-knob"></div>
+      </div>
+    </slider>
+  </ui-component>
   <ui-template name="notification">
     <button id="notification" class="notification" data-bind-class="$item.severity" data-item-key="$key" data-action="dismiss-notification" data-bind-text="$item.message"></button>
   </ui-template>
@@ -214,7 +227,7 @@
             <tree-view id="folders" data-items="folders" data-item-template="folder-row" selection-mode="single" item-height="20" overscan="3"></tree-view>
             <div id="asset-content">
               <div id="asset-scroll"><div id="assets" data-items="assets" data-item-template="asset-row"></div></div>
-              <div class="asset-footer"><label data-bind-text="asset-path"></label><slider id="asset-zoom" min="0.7" max="2" step="0.01" data-bind-value="asset-zoom" aria-label="Asset thumbnail size"></slider></div>
+              <div class="asset-footer"><label data-bind-text="asset-path"></label><ui-use component="flat-slider" id="asset-zoom" minimum="0.7" maximum="2" binding="asset-zoom" label="Asset thumbnail size"></ui-use></div>
             </div>
           </split-view>
         </div>

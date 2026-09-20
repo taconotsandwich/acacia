@@ -64,6 +64,8 @@ impl Elements {
             "asset-preview-input",
             "asset-preview-surface",
             "asset-preview-overlay",
+            "asset-zoom-fill",
+            "asset-zoom-knob",
             "field-options",
             "field-picker-popup",
             "picker-filter",
