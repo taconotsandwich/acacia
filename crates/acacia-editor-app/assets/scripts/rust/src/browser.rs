@@ -20,14 +20,7 @@ pub fn publish(
     collections: &mut UiCollectionRows,
 ) {
     let hierarchy = &snapshot.presentation.hierarchy;
-    let nodes = hierarchy::flatten_hierarchy(
-        &snapshot.nodes,
-        &snapshot.selected_node_id,
-        &HashSet::new(),
-        &snapshot.selected_node_ids.iter().cloned().collect(),
-        &hierarchy.filter,
-        &hierarchy::hierarchy_issue_summaries(&snapshot.diagnostics),
-    );
+    let nodes = hierarchy_rows(snapshot);
     let records = nodes
         .iter()
         .map(|row| {
@@ -65,6 +58,7 @@ pub fn publish(
         let selected: Vec<_> = snapshot
             .selected_node_ids
             .iter()
+            .filter(|id| nodes.iter().any(|row| &row.id == *id))
             .map(|id| commands.text_key(id))
             .collect();
         commands.set_selected_keys(tree, &selected);
@@ -111,7 +105,7 @@ pub fn publish(
             }
         }
         let key = commands.text_key(&snapshot.asset_browser_folder);
-        commands.set_selected_keys(tree, &[key]);
+        commands.set_selected_key(tree, Some(key));
     }
     let assets = assets::filtered_assets_in_folder(
         &snapshot.assets,
@@ -129,17 +123,39 @@ pub fn publish(
         .collect();
     collections.publish(commands, document, "assets", rows);
     if let Some(view) = elements.get("assets") {
-        let keys = if snapshot.selected_asset_id.is_empty() {
-            vec![]
-        } else {
-            vec![commands.text_key(&snapshot.selected_asset_id)]
-        };
-        commands.set_selected_keys(view, &keys);
+        let key = (!snapshot.selected_asset_id.is_empty())
+            .then(|| commands.text_key(&snapshot.selected_asset_id));
+        commands.set_selected_key(view, key);
     }
 }
 
 pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
     match (event.authored_id(), event.payload()?) {
+        ("hierarchy", UiActionPayloadData::Selection(selection)) => {
+            let keys = arena_slice(event.arena(), selection.selected_keys)?;
+            let selected: HashSet<_> = keys
+                .iter()
+                .filter_map(|key| arena_str(event.arena(), key.text))
+                .collect();
+            let snapshot = session.read();
+            let rows = hierarchy_rows(&snapshot.snapshot);
+            let projected: HashSet<_> = rows
+                .iter()
+                .filter(|row| row.selected)
+                .map(|row| row.id.as_str())
+                .collect();
+            // Collection reconciliation reports the filtered selection too.
+            // Copying it back would clear nodes hidden by the search field.
+            if selected == projected {
+                return Some(Ok(()));
+            }
+            let response = session.dispatch(crate::actions::select_nodes(event, selection));
+            return Some(if response.is_success() {
+                Ok(())
+            } else {
+                Err(response.message)
+            });
+        }
         ("hierarchy-filter", UiActionPayloadData::Text(text)) => {
             let text = arena_str(event.arena(), text)?.to_owned();
             session
@@ -167,6 +183,9 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
         ("folders", UiActionPayloadData::Selection(selection)) => {
             let keys = arena_slice(event.arena(), selection.selected_keys)?;
             let folder = arena_str(event.arena(), keys.first()?.text)?.to_owned();
+            if folder == session.read().snapshot.asset_browser_folder {
+                return Some(Ok(()));
+            }
             let result =
                 session.command(move |session| session.set_asset_browser_folder(&folder))?;
             return Some(crate::actions::result(result));
@@ -174,10 +193,24 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
         ("assets", UiActionPayloadData::Selection(selection)) => {
             let keys = arena_slice(event.arena(), selection.selected_keys)?;
             let id = arena_str(event.arena(), keys.first()?.text)?.to_owned();
+            if id == session.read().snapshot.selected_asset_id {
+                return Some(Ok(()));
+            }
             let result = session.command(move |session| session.select_asset(&id))?;
             return Some(crate::actions::result(result));
         }
         _ => return None,
     }
     Some(Ok(()))
+}
+
+fn hierarchy_rows(snapshot: &EditorPanelSnapshot) -> Vec<hierarchy::HierarchyRow> {
+    hierarchy::flatten_hierarchy(
+        &snapshot.nodes,
+        &snapshot.selected_node_id,
+        &HashSet::new(),
+        &snapshot.selected_node_ids.iter().cloned().collect(),
+        &snapshot.presentation.hierarchy.filter,
+        &hierarchy::hierarchy_issue_summaries(&snapshot.diagnostics),
+    )
 }

@@ -322,23 +322,6 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            let request = match event.payload() {
-                Some(UiActionPayloadData::Selection(selection))
-                    if Some(event.source()) == self.elements.get("hierarchy") =>
-                {
-                    Some(actions::select_nodes(event, selection))
-                }
-                _ => None,
-            };
-            if let Some(request) = request {
-                let response = session.dispatch(request);
-                self.error = if response.is_success() {
-                    String::new()
-                } else {
-                    response.message
-                };
-                changed = true;
-            }
         }
         let modal_open = cx
             .resource::<EditorPlatform>()
