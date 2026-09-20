@@ -5,7 +5,7 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
-pub const COPY_IMPORTER_ALGORITHM: &str = "verbatim-typed-fonts-css";
+pub const COPY_IMPORTER_ALGORITHM: &str = "verbatim-typed-fonts-and-stylesheets";
 
 pub struct CopyImporter;
 
@@ -66,6 +66,7 @@ impl Importer for CopyImporter {
             }
             #[cfg(feature = "acacia-ui")]
             "css" => {
+                fs::read_to_string(source)?;
                 <acacia_ui_core::CascadingStyleSheets as acacia_core::Asset>::TYPE_NAME.to_string()
             }
             #[cfg(feature = "acacia-ui")]
