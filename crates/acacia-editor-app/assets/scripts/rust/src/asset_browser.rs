@@ -8,6 +8,8 @@ use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiElementId,
     UiLengthPercentage, UiStyleValue, UiStyleValueData, UiValue, UiValueData,
 };
+use acacia_ui_controls::value_edit::{ValueContext, ValueEffect};
+use acacia_window::WindowInputFrames;
 
 use crate::{collection_elements::CollectionElements, elements::Elements, presentation};
 
@@ -18,6 +20,7 @@ pub struct AssetBrowser {
     folder_tree: Option<UiElementId>,
     width: f32,
     folder_width: f32,
+    zoom: crate::slider::Slider,
 }
 
 impl Default for AssetBrowser {
@@ -28,6 +31,7 @@ impl Default for AssetBrowser {
             folder_tree: None,
             width: 0.0,
             folder_width: 150.0,
+            zoom: crate::slider::Slider::new("asset-zoom"),
         }
     }
 }
@@ -77,22 +81,53 @@ impl AssetBrowser {
         self.items.poll(snapshot)
     }
 
-    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, elements: &Elements) -> bool {
+    pub fn observe(
+        &mut self,
+        snapshot: &UiPresentationSnapshot,
+        frames: &WindowInputFrames,
+        elements: &Elements,
+        session: &SessionHandle,
+    ) -> bool {
         let width = elements
             .get("asset-split")
             .and_then(|element| snapshot.element(element))
             .and_then(|element| element.rect.get())
             .map_or(0.0, |rect| rect.width.get());
-        let changed = self.width != width;
+        let mut changed = self.width != width;
         self.width = width;
+        if let Some(effect) = self.zoom.observe(
+            &zoom_context(&session.read().snapshot),
+            snapshot,
+            frames,
+            elements,
+        ) {
+            apply_zoom(effect, session);
+            changed = true;
+        }
         changed
+    }
+
+    pub fn cancel(&mut self, session: &SessionHandle) -> bool {
+        let Some(effect) = self.zoom.cancel(&zoom_context(&session.read().snapshot)) else {
+            return false;
+        };
+        apply_zoom(effect, session);
+        true
     }
 
     pub fn handle(
         &mut self,
         event: &UiActionEvent,
         session: &SessionHandle,
+        now: f64,
     ) -> Option<Result<(), String>> {
+        if let Some(effect) = self
+            .zoom
+            .handle(event, &zoom_context(&session.read().snapshot), now)
+        {
+            apply_zoom(effect, session);
+            return Some(Ok(()));
+        }
         match (event.authored_id(), event.kind(), event.payload()) {
             ("asset-entry", UiActionKind::Command, _) => {
                 let key = event.item_text_key()?.to_owned();
@@ -113,14 +148,6 @@ impl AssetBrowser {
             }
             ("asset-filter", UiActionKind::Cancel, _) => {
                 session.with_session(|session| session.presentation_mut().assets.filter.clear())?;
-            }
-            ("asset-zoom", UiActionKind::ValueChanged, Some(UiActionPayloadData::Value(value))) => {
-                let UiValueData::Number(value) = value.data().ok()? else {
-                    return None;
-                };
-                session.with_session(move |session| {
-                    session.presentation_mut().assets.set_zoom(value as f32)
-                })?;
             }
             (
                 "asset-split",
@@ -176,22 +203,8 @@ impl AssetBrowser {
                 }
             });
         presentation::text(commands, document, "asset-path", &path);
-        commands.set_binding(
-            document,
-            UiBindingId::from_name("asset-zoom"),
-            UiValue::number(f64::from(view.zoom())),
-        );
-        let fraction = acacia_ui_controls::fraction_of_value(0.7, 2.0, view.zoom());
-        for (id, property) in [("asset-zoom-fill", "width"), ("asset-zoom-knob", "left")] {
-            if let Some(element) = elements.get(id) {
-                style(
-                    commands,
-                    element,
-                    property,
-                    UiLengthPercentage::percent(fraction * 100.0),
-                );
-            }
-        }
+        self.zoom
+            .publish(commands, document, &zoom_context(snapshot), elements);
         if self.width > 6.0 {
             commands.set_binding(
                 document,
@@ -337,6 +350,21 @@ impl AssetBrowser {
             style(commands, element, "height", UiLengthPercentage::px(height));
             true
         });
+    }
+}
+
+fn zoom_context(snapshot: &EditorPanelSnapshot) -> ValueContext<'_> {
+    ValueContext {
+        value: snapshot.presentation.assets.zoom(),
+        minimum: 0.7,
+        maximum: 2.0,
+        target: &snapshot.project_path,
+    }
+}
+
+fn apply_zoom(effect: ValueEffect, session: &SessionHandle) {
+    if let Some(value) = effect.commit.or(effect.moved) {
+        session.with_session(move |session| session.presentation_mut().assets.set_zoom(value));
     }
 }
 

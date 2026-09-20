@@ -217,7 +217,8 @@ fn thumbnail_targets_follow_filtering_panel_visibility_and_document_reload() {
         .unwrap()
         .document
         .clone();
-    assert!(handle.reload_with(load_document(include_str!("../../../../ui/editor.html"))));
+    let markup = include_str!("../../../../ui/editor.html").replace("Save All", "Save Everything");
+    assert!(handle.reload_with(load_document(&markup)));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
     settle(&mut app);
@@ -229,5 +230,164 @@ fn thumbnail_targets_follow_filtering_panel_visibility_and_document_reload() {
     }
     app.shutdown().unwrap();
     assert!(app.world.resource::<EditorThumbnails>().targets.is_empty());
+    thread.stop().unwrap();
+}
+
+fn zoom(thread: &SessionThread) -> f32 {
+    thread.handle().read().snapshot.presentation.assets.zoom()
+}
+
+fn open_zoom_input(app: &mut App, entity: acacia_core::Entity) -> acacia_ui::UiActionSource {
+    let point = menus::point(app, entity, "asset-zoom", None);
+    click_at(app, point);
+    click_at(app, point);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let field = document.element_handle("asset-zoom-input").unwrap();
+    assert_eq!(
+        document.focused_node,
+        Some(document.resolve(field).unwrap())
+    );
+    assert_eq!(
+        acacia_ui::presentation_binding(
+            document,
+            acacia_ui_api::UiBindingId::from_name("asset-zoom-editing"),
+        )
+        .unwrap(),
+        Some(acacia_ui::UiBindingValue::Boolean(true)),
+    );
+    acacia_ui::UiActionSource::new(document, document.resolve(field).unwrap())
+}
+
+#[test]
+fn density_inline_edit_clamps_on_submit_and_blur_and_escape_discards_the_draft() {
+    let (mut app, thread, entity) = fixture();
+    let input = open_zoom_input(&mut app, entity);
+    let before = zoom(&thread);
+    type_field(&mut app, entity, &input, "9");
+    assert_eq!(
+        zoom(&thread),
+        before,
+        "typing must not reflow the asset tiles"
+    );
+    viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
+    settle(&mut app);
+    assert_eq!(zoom(&thread), 2.0);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        assert_eq!(
+            document.focused_node,
+            Some(
+                document
+                    .resolve(document.element_handle("asset-zoom").unwrap())
+                    .unwrap()
+            )
+        );
+    }
+    let input = open_zoom_input(&mut app, entity);
+    let before = zoom(&thread);
+    type_field(&mut app, entity, &input, "1.9");
+    viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
+    settle(&mut app);
+    assert_eq!(zoom(&thread), before);
+    let input = open_zoom_input(&mut app, entity);
+    type_field(&mut app, entity, &input, "0.1");
+    let point = menus::point(&app, entity, "asset-filter", None);
+    click_at(&mut app, point);
+    assert_eq!(
+        zoom(&thread),
+        0.7,
+        "leaving the field commits its clamped draft"
+    );
+    let input = open_zoom_input(&mut app, entity);
+    let before = zoom(&thread);
+    type_field(&mut app, entity, &input, "NaN");
+    viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
+    settle(&mut app);
+    assert_eq!(zoom(&thread), before);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn density_drag_cancellation_restores_live_preview_and_ignores_the_remaining_drag() {
+    let (mut app, thread, entity) = fixture();
+    let slider = rect(&app, entity, "asset-zoom", None);
+    let before = zoom(&thread);
+    let start = [slider.x + 20.0, slider.y + slider.height.get() / 2.0];
+    let end = [slider.x + slider.width.get() + 20.0, start[1]];
+    pointer_frame(&mut app, start, true);
+    pointer_frame(&mut app, end, true);
+    settle(&mut app);
+    assert_eq!(zoom(&thread), 2.0);
+    viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
+    settle(&mut app);
+    assert_eq!(zoom(&thread), before);
+    pointer_frame(&mut app, start, true);
+    settle(&mut app);
+    assert_eq!(
+        zoom(&thread),
+        before,
+        "a cancelled pointer cannot start a second edit while held"
+    );
+    pointer_frame(&mut app, start, false);
+    settle(&mut app);
+    assert_eq!(zoom(&thread), before);
+    pointer_frame(&mut app, start, true);
+    pointer_frame(&mut app, end, true);
+    settle(&mut app);
+    assert_eq!(zoom(&thread), 2.0);
+    app.world
+        .resource_mut::<acacia_window::WindowInputFrames>()
+        .ingest(&acacia_window::WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: acacia_window::WindowEventKind::Focused(false),
+        });
+    app.update();
+    settle(&mut app);
+    assert_eq!(zoom(&thread), before, "losing the window cancels the edit");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn hiding_or_reloading_the_asset_panel_discards_its_inline_draft() {
+    let (mut app, thread, entity) = fixture();
+    let input = open_zoom_input(&mut app, entity);
+    let before = zoom(&thread);
+    type_field(&mut app, entity, &input, "1.9");
+    asset_preview::show(&mut app, "assets", "log");
+    submit_field(&mut app, entity, input);
+    assert_eq!(zoom(&thread), before);
+    asset_preview::show(&mut app, "log", "assets");
+    let input = open_zoom_input(&mut app, entity);
+    let before = zoom(&thread);
+    type_field(&mut app, entity, &input, "1.9");
+    let handle = app
+        .world
+        .get_component::<UICanvas>(entity)
+        .unwrap()
+        .document
+        .clone();
+    let markup = include_str!("../../../../ui/editor.html").replace("Save All", "Save Everything");
+    assert!(handle.reload_with(load_document(&markup)));
+    app.world
+        .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
+    settle(&mut app);
+    settle(&mut app);
+    assert_eq!(zoom(&thread), before);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    assert_eq!(
+        acacia_ui::presentation_binding(
+            document,
+            acacia_ui_api::UiBindingId::from_name("asset-zoom-editing")
+        )
+        .unwrap(),
+        Some(acacia_ui::UiBindingValue::Boolean(false)),
+    );
+    drop(store);
+    app.shutdown().unwrap();
     thread.stop().unwrap();
 }

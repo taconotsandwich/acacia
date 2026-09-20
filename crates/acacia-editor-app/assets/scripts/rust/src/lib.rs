@@ -35,6 +35,7 @@ mod projects;
 mod rename;
 mod shell_commands;
 mod shell_surfaces;
+mod slider;
 pub mod surfaces;
 pub mod thumbnails;
 mod tree_drag;
@@ -127,12 +128,17 @@ impl Update for EditorShell {
         let mut changed = cx
             .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.activity.observe(&snapshot, &self.elements));
+        if dock_frame.as_ref().is_some_and(|frame| {
+            !frame
+                .leaves
+                .iter()
+                .any(|leaf| leaf.selected_panel == "assets")
+        }) {
+            changed |= self.assets.cancel(&session);
+        }
         changed |= cx
             .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.asset_preview.observe(&snapshot, &self.elements));
-        changed |= cx
-            .resource::<UiPresentationSnapshot>()
-            .is_some_and(|snapshot| self.assets.observe(&snapshot, &self.elements));
         changed |= cx
             .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.inspector.fields.observe(&snapshot, &self.elements));
@@ -140,6 +146,9 @@ impl Update for EditorShell {
             cx.resource::<UiPresentationSnapshot>(),
             cx.resource::<WindowInputFrames>(),
         ) {
+            changed |= self
+                .assets
+                .observe(&snapshot, &frames, &self.elements, &session);
             changed |= self
                 .tree_drag
                 .observe(&snapshot, &frames, &self.elements, &session);
@@ -243,6 +252,7 @@ impl Update for EditorShell {
                 self.asset_preview.cancel();
                 self.tree_drag.cancel(&session);
                 self.asset_drag.cancel();
+                self.assets.cancel(&session);
                 self.error = result.err().unwrap_or_default();
                 changed = true;
                 continue;
@@ -377,7 +387,7 @@ impl Update for EditorShell {
                 .rename
                 .handle(event, &session)
                 .or_else(|| browser::handle(event, &session))
-                .or_else(|| self.assets.handle(event, &session))
+                .or_else(|| self.assets.handle(event, &session, cx.elapsed()))
                 .or_else(|| asset_structure::handle(event, &session))
                 .or_else(|| self.asset_preview.handle(event, &session))
             {
@@ -407,6 +417,7 @@ impl Update for EditorShell {
             self.viewport.release(&session);
             self.asset_preview.cancel();
             changed |= self.tree_drag.cancel(&session);
+            changed |= self.assets.cancel(&session);
         } else if let (Some(frames), Some(snapshot)) = (
             cx.resource::<WindowInputFrames>(),
             cx.resource::<UiPresentationSnapshot>(),
@@ -425,6 +436,9 @@ impl Update for EditorShell {
         let Some((document, generation)) = document else {
             return;
         };
+        if self.document != Some((document, generation)) {
+            changed |= self.assets.cancel(&session);
+        }
         let workflow = cx
             .resource::<EditorWorkflow>()
             .map(|workflow| workflow.clone())
@@ -600,6 +614,7 @@ impl acacia_script_rs::OnDisable for EditorShell {
             surfaces.targets.retain(|target| target.canvas != canvas);
         }
         if let Some(session) = cx.resource::<SessionHandle>() {
+            self.assets.cancel(&session);
             self.tree_drag.cancel(&session);
             self.viewport.release(&session);
         }

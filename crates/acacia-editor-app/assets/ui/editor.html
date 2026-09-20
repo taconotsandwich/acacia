@@ -7,12 +7,15 @@
     <ui-param name="minimum" default="0"></ui-param>
     <ui-param name="maximum" default="1"></ui-param>
     <ui-param name="label"></ui-param>
-    <slider id="$id" class="flat-slider" min="$minimum" max="$maximum" data-bind-value="$binding" accessibility-label="$label">
-      <div class="slider-track">
-        <div id="$id-fill" class="slider-fill"></div>
-        <div id="$id-knob" class="slider-knob"></div>
-      </div>
-    </slider>
+    <div id="$id-host" class="slider-host">
+      <slider id="$id" class="flat-slider" min="$minimum" max="$maximum" data-bind-value="$binding" data-bind-visible="$id-sliding" accessibility-label="$label">
+        <div class="slider-track">
+          <div id="$id-fill" class="slider-fill"></div>
+          <div id="$id-knob" class="slider-knob"></div>
+        </div>
+      </slider>
+      <input id="$id-input" class="slider-input" data-bind-visible="$id-editing" data-bind-value="$id-draft" accessibility-label="$label">
+    </div>
   </ui-component>
   <ui-template name="notification">
     <button id="notification" class="notification" data-bind-class="$item.severity" data-item-key="$key" data-action="dismiss-notification" data-bind-text="$item.message"></button>
