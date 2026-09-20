@@ -89,9 +89,11 @@ impl AcaciaApp {
                 }
             }
             self.advance_window_input_frames();
+            self.route_menu_shortcuts();
         }
 
         self.process_window_commands(event_loop);
+        self.sync_native_menu();
         self.apply_cursor_state();
 
         // Simulation/input are independent of native drawable availability.

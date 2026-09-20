@@ -7,6 +7,8 @@ impl AcaciaApp {
         event_proxy: EventLoopProxy<AcaciaEvent>,
     ) -> Self {
         Self {
+            #[cfg(target_os = "macos")]
+            native_menu: menu::NativeMenu::new(event_proxy.clone()),
             app,
             #[cfg(target_os = "ios")]
             scene_state: ios_scene::SceneState::default(),

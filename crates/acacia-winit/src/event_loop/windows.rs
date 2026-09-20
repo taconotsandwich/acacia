@@ -211,6 +211,9 @@ impl AcaciaApp {
     }
 
     fn remove_native_window(&mut self, id: AcaciaWindowId) {
+        if let Some(menus) = self.app.world.get_resource_mut::<acacia_window::WindowMenus>() {
+            menus.remove(id);
+        }
         self.surfaces.remove(&id);
         self.surface_work.remove(&id);
         self.candidate_areas.remove(&id);

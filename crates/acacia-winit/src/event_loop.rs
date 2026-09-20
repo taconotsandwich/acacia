@@ -83,6 +83,8 @@ enum AcaciaEvent {
     Redraw,
     #[cfg(target_os = "ios")]
     IosSceneChanged,
+    #[cfg(target_os = "macos")]
+    Menu(muda::MenuEvent),
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     Clipboard(AcaciaWindowId, WindowClipboardResult),
     #[cfg(not(target_arch = "wasm32"))]
@@ -106,6 +108,7 @@ mod clipboard;
 mod input;
 #[cfg(any(target_os = "ios", test))]
 mod ios_scene;
+mod menu;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
@@ -228,6 +231,8 @@ struct AcaciaApp {
     scene_state: ios_scene::SceneState,
     #[cfg(target_os = "ios")]
     scene_key_window: Option<AcaciaWindowId>,
+    #[cfg(target_os = "macos")]
+    native_menu: menu::NativeMenu,
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     clipboard: Option<clipboard::DesktopClipboard>,
     windows: BTreeMap<AcaciaWindowId, Arc<Window>>,
