@@ -44,6 +44,32 @@ fn fixture() -> (App, SessionThread, acacia_core::Entity) {
     fixture_from(thread)
 }
 
+fn service_fixture() -> (App, SessionThread, acacia_core::Entity) {
+    use acacia_editor_host::{
+        editor_services::{EditorServiceInputs, EditorServices},
+        render_coordinator::VisibleRenderers,
+        viewport_contract::ViewportRenderer,
+    };
+    let thread = SessionThread::spawn_services(|| {
+        let (_, session) = empty_editor().map_err(|error| error.to_string())?;
+        let (_, logs) = acacia_console::LogCollector::channel();
+        EditorServices::new(EditorServiceInputs {
+            session: std::rc::Rc::new(std::cell::RefCell::new(session)),
+            managed_editor: Default::default(),
+            dock: acacia_editor::dock::controller::DockState::new(),
+            renderers: VisibleRenderers {
+                viewport: ViewportRenderer::new(1, 1),
+                asset_preview: ViewportRenderer::new(1, 1),
+                game_view: ViewportRenderer::new(1, 1),
+            },
+            thumbnail_renderer: ViewportRenderer::new(1, 1),
+            logs,
+        })
+    })
+    .unwrap();
+    fixture_from(thread)
+}
+
 fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Entity) {
     let loaded = load_document(include_str!("../../../ui/editor.html"));
     let id = acacia_core::AssetId::new();
@@ -67,6 +93,9 @@ fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Enti
     app.add_resource(acacia_window::WindowInputFrames::default());
     app.add_resource(acacia_input::InputResource::new());
     app.add_resource(thread.handle());
+    app.add_resource(acacia_editor_ui::authoring::EditorAuthoring::default());
+    NativeScriptHost::expose_resource::<acacia_editor_ui::authoring::EditorAuthoring>(&mut app)
+        .unwrap();
     let mut dock = acacia_editor::dock::controller::DockState::new();
     dock.set_area(1280.0, 674.0);
     dock.resolve();
@@ -524,3 +553,6 @@ mod menus;
 
 #[path = "editor/projects.rs"]
 mod projects;
+
+#[path = "editor/authoring.rs"]
+mod authoring;

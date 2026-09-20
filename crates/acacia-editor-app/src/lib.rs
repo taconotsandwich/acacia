@@ -50,6 +50,8 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     app.add_resource(thread.handle());
     app.add_resource(thread);
     chrome::install(app);
+    app.add_resource(acacia_editor_ui::authoring::EditorAuthoring::default());
+    NativeScriptHost::expose_resource::<acacia_editor_ui::authoring::EditorAuthoring>(app)?;
     app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
     app.add_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
     app.add_resource(acacia_editor_ui::profiler::EditorProfiler::default());

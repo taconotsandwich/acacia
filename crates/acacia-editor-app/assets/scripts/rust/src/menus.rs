@@ -4,7 +4,9 @@ use acacia_window::{WindowMenu, WindowMenuEntry};
 
 use crate::{elements::Elements, presentation};
 
+mod assets;
 pub mod model;
+mod nodes;
 
 #[derive(Clone, Default)]
 pub struct Menus {
@@ -85,10 +87,10 @@ impl Menus {
         let Some(key) = event.item_text_key() else {
             return false;
         };
-        if let Some(group) = key.strip_prefix("submenu:").and_then(|label| {
+        if let Some(group) = key.strip_prefix("submenu:").and_then(|id| {
             model::GROUPS
                 .iter()
-                .find(|(title, _)| *title == label)
+                .find(|(_, group)| *group == id)
                 .map(|(_, group)| *group)
         }) {
             if clicked || hovered {
@@ -130,7 +132,7 @@ impl Menus {
         presentation::flag(commands, document, "authored-menu-bar", !native);
         for (title, group) in model::GROUPS {
             presentation::text(commands, document, group, title);
-            let records = find(menus, title)
+            let records = find(menus, group)
                 .map(|menu| {
                     menu.entries
                         .iter()
@@ -145,14 +147,14 @@ impl Menus {
     }
 }
 
-fn find<'a>(menus: &'a [WindowMenu], title: &str) -> Option<&'a WindowMenu> {
+fn find<'a>(menus: &'a [WindowMenu], id: &str) -> Option<&'a WindowMenu> {
     for menu in menus {
-        if menu.label == title {
+        if menu.id == id {
             return Some(menu);
         }
         for entry in &menu.entries {
             if let WindowMenuEntry::Menu(child) = entry {
-                if let Some(found) = find(std::slice::from_ref(child), title) {
+                if let Some(found) = find(std::slice::from_ref(child), id) {
                     return Some(found);
                 }
             }
@@ -199,7 +201,7 @@ fn row(index: usize, entry: &WindowMenuEntry, text_focused: bool) -> UiCollectio
             )
         }
         WindowMenuEntry::Menu(menu) => (
-            format!("submenu:{}", menu.label),
+            format!("submenu:{}", menu.id),
             menu.label.as_str(),
             menu.enabled,
             false,

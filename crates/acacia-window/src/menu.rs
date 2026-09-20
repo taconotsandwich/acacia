@@ -92,14 +92,20 @@ pub enum WindowSystemMenuItem {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowMenu {
+    pub id: String,
     pub label: String,
     pub enabled: bool,
     pub entries: Vec<WindowMenuEntry>,
 }
 
 impl WindowMenu {
-    pub fn new(label: impl Into<String>, entries: Vec<WindowMenuEntry>) -> Self {
+    pub fn new(
+        id: impl Into<String>,
+        label: impl Into<String>,
+        entries: Vec<WindowMenuEntry>,
+    ) -> Self {
         Self {
+            id: id.into(),
             label: label.into(),
             enabled: true,
             entries,
@@ -216,7 +222,11 @@ mod tests {
         undo.allow_in_text = false;
         menus.set(
             WindowId(2),
-            vec![WindowMenu::new("Edit", vec![WindowMenuEntry::Item(undo)])],
+            vec![WindowMenu::new(
+                "edit",
+                "Edit",
+                vec![WindowMenuEntry::Item(undo)],
+            )],
         );
         let mut inputs = WindowInputFrames::default();
         for key in ["Keyboard/LeftCtrl", "Keyboard/Z"] {
@@ -241,6 +251,7 @@ mod tests {
     #[test]
     fn disabled_submenus_cannot_activate_their_children() {
         let mut menu = WindowMenu::new(
+            "new",
             "New",
             vec![WindowMenuEntry::Item(WindowMenuItem::new(
                 "world", "World", true,
@@ -250,7 +261,11 @@ mod tests {
         let mut menus = WindowMenus::default();
         menus.set(
             WindowId(0),
-            vec![WindowMenu::new("File", vec![WindowMenuEntry::Menu(menu)])],
+            vec![WindowMenu::new(
+                "file",
+                "File",
+                vec![WindowMenuEntry::Menu(menu)],
+            )],
         );
         assert!(!menus.activate(WindowId(0), "world", false));
         assert!(menus.take_actions(WindowId(0)).is_empty());

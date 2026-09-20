@@ -10,6 +10,8 @@ use surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
 use workflow::EditorWorkflow;
 
 mod actions;
+pub mod authoring;
+use authoring::EditorAuthoring;
 mod activity;
 mod browser;
 mod collection_elements;
@@ -26,7 +28,13 @@ pub mod surfaces;
 pub mod workflow;
 
 #[script(access(
-    resource_read(SessionHandle, UiPresentationSnapshot, EditorProfiler, Windows),
+    resource_read(
+        SessionHandle,
+        UiPresentationSnapshot,
+        EditorProfiler,
+        Windows,
+        EditorAuthoring
+    ),
     resource_write(
         UiPresentationCommands,
         EditorSurfaces,
@@ -54,6 +62,7 @@ pub struct EditorShell {
     menus: menus::Menus,
     menu_text_focused: bool,
     projects: projects::Projects,
+    authoring: EditorAuthoring,
 }
 
 impl Update for EditorShell {
@@ -124,6 +133,10 @@ impl Update for EditorShell {
         changed |= cx
             .resource::<EditorPlatform>()
             .is_some_and(|platform| self.projects.observe(&platform));
+        if let Some(authoring) = cx.resource::<EditorAuthoring>() {
+            changed |= self.authoring != *authoring;
+            self.authoring = authoring.clone();
+        }
         let metrics = cx
             .resource::<EditorSurfaces>()
             .map(|surfaces| surfaces.metrics);
@@ -143,6 +156,21 @@ impl Update for EditorShell {
             })
             .unwrap_or_default();
         for action in menu_actions {
+            if cx
+                .resource::<EditorPlatform>()
+                .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+                || self.inspector.picker_open()
+                || cx
+                    .resource::<EditorWorkflow>()
+                    .is_some_and(|workflow| workflow.rebuild.is_some())
+            {
+                continue;
+            }
+            if let Some(result) = authoring::execute(&action, &session) {
+                self.error = result.err().unwrap_or_default();
+                changed = true;
+                continue;
+            }
             if let Some(path) = action.strip_prefix("recent:") {
                 if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
                     if !platform.dialog_open && !platform.new_project.open {
@@ -303,8 +331,12 @@ impl Update for EditorShell {
             return;
         }
         let snapshot = session.read();
-        let mut menu_model =
-            menus::model::build(&snapshot.snapshot, &workflow, dock_frame.as_ref());
+        let mut menu_model = menus::model::build(
+            &snapshot.snapshot,
+            &workflow,
+            dock_frame.as_ref(),
+            &self.authoring,
+        );
         let native_menus = cx
             .resource::<acacia_window::WindowMenus>()
             .is_some_and(|menus| menus.native());
@@ -314,6 +346,8 @@ impl Update for EditorShell {
         if cx
             .resource::<EditorPlatform>()
             .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+            || self.inspector.picker_open()
+            || workflow.rebuild.is_some()
         {
             for menu in &mut menu_model {
                 menu.enabled = false;
@@ -327,12 +361,13 @@ impl Update for EditorShell {
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
             return;
         };
+        if self.document != Some((document, generation)) {
+            self.collections.clear();
+            self.menus = menus::Menus::default();
+        }
         if let Some(window) = window {
             self.projects
                 .publish(&mut commands, document, window.0, &mut self.collections);
-        }
-        if self.document != Some((document, generation)) {
-            self.collections.clear();
         }
         self.elements.mount(document, generation, &mut commands);
         for element in found {
@@ -426,6 +461,10 @@ impl EditorShell {
             .resource::<EditorPlatform>()
             .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
         {
+            return Some(Ok(()));
+        }
+        if action == acacia_ui_api::UiActionId::from_name("add-component") {
+            self.inspector.open_components();
             return Some(Ok(()));
         }
         if cx

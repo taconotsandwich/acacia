@@ -1,14 +1,19 @@
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem, WindowShortcut};
 
-use crate::{dock::DockFrame, workflow::EditorWorkflow};
+use crate::{authoring::EditorAuthoring, dock::DockFrame, workflow::EditorWorkflow};
 
-pub const GROUPS: [(&str, &str); 6] = [
+pub const GROUPS: [(&str, &str); 11] = [
     ("File", "menu-file"),
     ("New World", "menu-world"),
     ("Open Recent", "menu-recent"),
     ("Edit", "menu-edit"),
     ("Play", "menu-play"),
+    ("Node", "menu-node"),
+    ("Create", "menu-node-create"),
+    ("Assets", "menu-assets"),
+    ("Create", "menu-asset-create"),
+    ("New Data Asset", "menu-data-assets"),
     ("Window", "menu-window"),
 ];
 
@@ -16,7 +21,11 @@ pub fn build(
     snapshot: &EditorPanelSnapshot,
     workflow: &EditorWorkflow,
     dock: Option<&DockFrame>,
+    authoring: &EditorAuthoring,
 ) -> Vec<WindowMenu> {
+    let capabilities = acacia_editor::project_capabilities::editor_package_capabilities_for_project(
+        std::path::Path::new(&snapshot.project_path),
+    );
     let editing = !snapshot.play_session_state.is_active();
     let project = !snapshot.project_path.is_empty();
     let (_, world_2d, world_3d) =
@@ -51,9 +60,10 @@ pub fn build(
         true,
     ));
     let file = WindowMenu::new(
+        "menu-file",
         "File",
         vec![
-            Entry::Menu(WindowMenu::new("New World", worlds)),
+            Entry::Menu(WindowMenu::new("menu-world", "New World", worlds)),
             item(
                 "open-world",
                 "Open World…",
@@ -112,6 +122,7 @@ pub fn build(
     }
     .commands();
     let edit = WindowMenu::new(
+        "menu-edit",
         "Edit",
         vec![
             item(
@@ -137,6 +148,14 @@ pub fn build(
                 false,
             ),
             item("delete", "Delete", edits.delete, None, false),
+            Entry::Separator,
+            item(
+                "project-settings",
+                "Project Settings…",
+                project,
+                Some(("Comma", false)),
+                true,
+            ),
         ],
     );
     let mut pause = command(
@@ -148,6 +167,7 @@ pub fn build(
     );
     pause.checked = Some(snapshot.play_session_state.is_paused());
     let play = WindowMenu::new(
+        "menu-play",
         "Play",
         vec![
             item(
@@ -188,10 +208,17 @@ pub fn build(
         .collect();
     panels.push(Entry::Separator);
     panels.push(item("reset-layout", "Reset Layout", true, None, true));
-    vec![file, edit, play, WindowMenu::new("Window", panels)]
+    vec![
+        file,
+        edit,
+        play,
+        super::nodes::menu(snapshot, capabilities, authoring),
+        super::assets::menu(snapshot, capabilities),
+        WindowMenu::new("menu-window", "Window", panels),
+    ]
 }
 
-fn item(
+pub(super) fn item(
     id: &str,
     label: &str,
     enabled: bool,
@@ -218,6 +245,7 @@ fn command(
 pub fn application_menu() -> WindowMenu {
     use acacia_window::WindowSystemMenuItem as System;
     WindowMenu::new(
+        "menu-application",
         "Acacia",
         vec![
             Entry::System(System::About),
@@ -255,5 +283,5 @@ fn recent(snapshot: &EditorPanelSnapshot) -> Entry {
         None,
         true,
     ));
-    Entry::Menu(WindowMenu::new("Open Recent", entries))
+    Entry::Menu(WindowMenu::new("menu-recent", "Open Recent", entries))
 }

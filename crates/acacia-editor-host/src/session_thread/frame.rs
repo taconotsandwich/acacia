@@ -9,6 +9,7 @@ use crate::{
 use super::state::SessionState;
 
 pub struct SessionFrame {
+    pub declarations: crate::managed_editor::presentation::EditorDeclarationSnapshot,
     pub render: EditorFrameUpdate,
     pub background: BackgroundWorkUpdate,
     pub play_build: Result<PlayBuildProgress, String>,
@@ -70,6 +71,10 @@ impl SessionState {
         }
         services.session().borrow_mut().publish_snapshot();
         Some(SessionFrame {
+            declarations:
+                crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(
+                    services,
+                ),
             render,
             background,
             play_build,

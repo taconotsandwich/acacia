@@ -27,6 +27,7 @@ enum DialogKind {
     ProjectNotice,
     Trace(TraceExport),
     SaveWorld(FileSelection),
+    ImportAsset(FileSelection),
     SaveChanges,
     World,
 }
@@ -100,6 +101,26 @@ fn update(world: &mut World) {
                     session.with_services(move |services| services.export_trace(trace, &path));
                 }
                 (DialogKind::Trace(_), DialogResponse::File(None)) => {}
+                (DialogKind::ImportAsset(selection), DialogResponse::File(Some(path))) => {
+                    if let Some(result) =
+                        session.command(move |session| selection.finish(session, &path))
+                    {
+                        use acacia_editor_host::notifications::{
+                            EditorNotification, NotificationKind,
+                        };
+                        world.resource_mut::<EditorPlatform>().notifications.push(
+                            EditorNotification {
+                                kind: if result.is_success() {
+                                    NotificationKind::Info
+                                } else {
+                                    NotificationKind::Error
+                                },
+                                message: result.message,
+                            },
+                        );
+                    }
+                }
+                (DialogKind::ImportAsset(_), DialogResponse::File(None)) => {}
                 (DialogKind::SaveWorld(selection), DialogResponse::File(Some(path))) => {
                     if let Some(result) =
                         session.command(move |session| selection.finish(session, &path))
@@ -147,6 +168,27 @@ fn update(world: &mut World) {
             PlatformRequest::BrowseProjectLocation => Some(projects::browse(world)),
             PlatformRequest::CreateProject(draft) => projects::create(world, &session, draft),
             PlatformRequest::OpenRecentProject(path) => projects::recent(&session, path),
+            PlatformRequest::ImportAsset => session
+                .with_session(|session| FileSelection::import(session))
+                .flatten()
+                .map(|selection| {
+                    let directory = selection.directory.clone();
+                    let filename = selection.filename.clone();
+                    PendingDialog {
+                        kind: DialogKind::ImportAsset(selection),
+                        future: Box::pin(async move {
+                            DialogResponse::File(
+                                rfd::AsyncFileDialog::new()
+                                    .set_title("Import Asset")
+                                    .set_directory(directory)
+                                    .set_file_name(filename)
+                                    .pick_file()
+                                    .await
+                                    .map(|file| file.path().to_owned()),
+                            )
+                        }),
+                    }
+                }),
             PlatformRequest::SaveWorldAs => session
                 .with_session(|session| FileSelection::save_world(session))
                 .flatten()

@@ -74,6 +74,9 @@ fn tick(world: &mut World) {
     let session = world.resource::<SessionHandle>().clone();
     world.resource_mut::<EditorSurfaces>().metrics = metrics;
     if let Some(frame) = session.tick(metrics) {
+        world
+            .resource_mut::<acacia_editor_ui::authoring::EditorAuthoring>()
+            .declarations = frame.declarations;
         if let Some(profiler) = frame.render.profiler {
             world
                 .resource_mut::<acacia_editor_ui::profiler::EditorProfiler>()

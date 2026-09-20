@@ -46,6 +46,14 @@ pub fn execute(
                 .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
         );
     }
+    if action == UiActionId::from_name("project-settings") {
+        return Some(
+            session
+                .command(|session| session.select_project_settings())
+                .map(result)
+                .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
+        );
+    }
     let duplicate = action == UiActionId::from_name("duplicate");
     if !duplicate && action != UiActionId::from_name("delete") {
         return None;

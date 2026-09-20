@@ -67,6 +67,11 @@ impl Elements {
             "menu-edit",
             "menu-play",
             "menu-window",
+            "menu-node",
+            "menu-node-create",
+            "menu-assets",
+            "menu-asset-create",
+            "menu-data-assets",
         ]
         .into_iter()
         .chain(

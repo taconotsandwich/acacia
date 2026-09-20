@@ -61,7 +61,7 @@ fn file_menu_opens_and_exit_uses_the_native_document_workflow() {
 fn a_submenu_opens_beside_its_row_and_closes_with_its_owner() {
     let (mut app, thread, entity) = fixture();
     open(&mut app, entity, "menu-file");
-    let source = point(&app, entity, "menu-file", Some("submenu:New World"));
+    let source = point(&app, entity, "menu-file", Some("submenu:menu-world"));
     click_at(&mut app, source);
     {
         let store = app.world.resource::<UiDocumentStore>();

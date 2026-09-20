@@ -1,10 +1,6 @@
 use super::activity::{rows, show, source};
 use super::*;
-use acacia_editor_host::{
-    editor_services::{EditorServiceInputs, EditorServices},
-    render_coordinator::{tick::ProfilerPanelUpdate, VisibleRenderers},
-    viewport_contract::ViewportRenderer,
-};
+use acacia_editor_host::render_coordinator::tick::ProfilerPanelUpdate;
 use acacia_editor_ui::{
     platform::{EditorPlatform, PlatformRequest},
     profiler::EditorProfiler,
@@ -15,24 +11,7 @@ use acacia_profiler::{
 
 #[test]
 fn captured_frames_update_without_session_changes_and_keep_selection_identity() {
-    let thread = SessionThread::spawn_services(|| {
-        let (_, session) = empty_editor().map_err(|error| error.to_string())?;
-        let (_, logs) = acacia_console::LogCollector::channel();
-        EditorServices::new(EditorServiceInputs {
-            session: std::rc::Rc::new(std::cell::RefCell::new(session)),
-            managed_editor: Default::default(),
-            dock: acacia_editor::dock::controller::DockState::new(),
-            renderers: VisibleRenderers {
-                viewport: ViewportRenderer::new(1, 1),
-                asset_preview: ViewportRenderer::new(1, 1),
-                game_view: ViewportRenderer::new(1, 1),
-            },
-            thumbnail_renderer: ViewportRenderer::new(1, 1),
-            logs,
-        })
-    })
-    .unwrap();
-    let (mut app, thread, canvas) = fixture_from(thread);
+    let (mut app, thread, canvas) = service_fixture();
     show(&mut app, "profiler");
     let frame = u64::MAX - 1;
     let version = thread.handle().version();

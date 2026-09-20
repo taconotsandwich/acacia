@@ -3,6 +3,7 @@ use acacia_core::Resource;
 pub enum PlatformRequest {
     ExportTrace,
     SaveWorldAs,
+    ImportAsset,
     OpenProject,
     BrowseProjectLocation,
     CreateProject(acacia_editor_host::new_project::NewProjectDraft),
@@ -24,6 +25,12 @@ impl Resource for EditorPlatform {}
 
 impl EditorPlatform {
     pub fn command(&mut self, action: acacia_ui_api::UiActionId) -> bool {
+        if action == acacia_ui_api::UiActionId::from_name("import-asset") {
+            if !self.dialog_open {
+                self.requests.push(PlatformRequest::ImportAsset);
+            }
+            return true;
+        }
         if action == acacia_ui_api::UiActionId::from_name("open-project") {
             if !self.dialog_open {
                 self.requests.push(PlatformRequest::OpenProject);

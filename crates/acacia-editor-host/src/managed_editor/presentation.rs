@@ -1,11 +1,13 @@
 use super::ManagedEditorDeclarations;
 use acacia_editor::dock::controller::ManagedPanelDescriptor;
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NodeCreateMenuEntry {
     pub id: String,
     pub title: String,
     pub dimension: String,
 }
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ManagedMenuEntry {
     pub title: String,
     pub command_id: String,
@@ -127,5 +129,25 @@ fn managed_window_dock_defaults(area: &str) -> (acacia_editor::dock::registry::R
         "Center" => (acacia_editor::dock::registry::Region::Center, false),
         "Floating" => (acacia_editor::dock::registry::Region::Center, true),
         _ => unreachable!("managed editor declarations validate dock areas"),
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EditorDeclarationSnapshot {
+    pub nodes: Vec<NodeCreateMenuEntry>,
+    pub menus: Vec<ManagedMenuEntry>,
+}
+
+impl EditorDeclarationSnapshot {
+    pub fn from_services(services: &crate::editor_services::EditorServices) -> Self {
+        let session = services.session().borrow();
+        let declarations = services.managed_editor().borrow();
+        Self {
+            nodes: session
+                .component_manifest()
+                .map(|manifest| node_create_menu_entries(&declarations, manifest))
+                .unwrap_or_default(),
+            menus: managed_menu_entries(&declarations),
+        }
     }
 }

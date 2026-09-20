@@ -80,6 +80,18 @@ pub struct Inspector {
 }
 
 impl Inspector {
+    pub fn picker_open(&self) -> bool {
+        self.picker.is_some()
+    }
+
+    pub fn open_components(&mut self) {
+        if let Some(panel) = &self.panel {
+            if panel.target.target_type == "node" {
+                self.picker = Some(picker::Picker::components(panel.target.stamp.clone()));
+                self.reset_picker = true;
+            }
+        }
+    }
     pub fn publish(
         &mut self,
         commands: &mut UiPresentationCommands,
@@ -271,10 +283,7 @@ impl Inspector {
             return None;
         };
         if id == "inspector-add" {
-            self.picker = Some(picker::Picker::components(
-                self.panel.as_ref()?.target.stamp.clone(),
-            ));
-            self.reset_picker = true;
+            self.open_components();
             return Some(Ok(()));
         }
         let row = self
