@@ -13,3 +13,4 @@ startup_world = "assets/worlds/main.acacia"
 
 [native_plugins]
 editor-app = { path = ".", importers = false }
+editor-ui = { path = "assets/scripts/rust", importers = false }
