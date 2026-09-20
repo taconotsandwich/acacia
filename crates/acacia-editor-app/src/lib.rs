@@ -6,7 +6,9 @@ use acacia_editor_host::startup::paths;
 use acacia_runtime::application::{ApplicationPlugin, APPLICATION_PLUGINS};
 use acacia_runtime::{AppBootInfo, NativeScriptHost};
 
+mod arguments;
 mod chrome;
+mod control;
 mod native_dialogs;
 mod native_windows;
 mod services;
@@ -31,8 +33,9 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
 }
 
 fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), String> {
+    let arguments = arguments::EditorArguments::parse(std::env::args_os().skip(1))?;
     let project = paths::startup_project_path_from(
-        std::env::args_os().skip(1),
+        arguments.project,
         std::env::var_os("ACACIA_EDITOR_PROJECT"),
         || {
             paths::resolve_default_project_path_from_executable(
@@ -49,6 +52,13 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
             .map_err(|error| error.to_string())?;
     app.add_resource(thread.handle());
     app.add_resource(thread);
+    app.add_shutdown_hook("editor session", |world| {
+        if let Some(thread) = world.remove_resource::<SessionThread>() {
+            thread.stop().map_err(|error| error.to_string())?;
+        }
+        Ok(())
+    });
+    control::install(app, arguments.serve)?;
     chrome::install(app);
     app.add_resource(acacia_editor_ui::authoring::EditorAuthoring::default());
     NativeScriptHost::expose_resource::<acacia_editor_ui::authoring::EditorAuthoring>(app)?;

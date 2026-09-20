@@ -45,6 +45,7 @@ mod state;
 use state::SessionState;
 mod frame;
 pub use frame::SessionFrame;
+mod control;
 
 /// The message a mutating route answers with once the session thread is gone,
 /// whether it stopped on request or a route panicked and took it down.

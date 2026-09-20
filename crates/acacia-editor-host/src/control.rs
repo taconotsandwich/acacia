@@ -11,6 +11,7 @@
 //! handler.
 
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -54,20 +55,23 @@ fn write_response(writer: &mut UnixStream, reply: &[u8], stop: &AtomicBool) -> b
 pub struct ControlGuard {
     stop: Arc<AtomicBool>,
     socket_path: PathBuf,
+    socket_identity: (u64, u64),
     thread: Option<JoinHandle<()>>,
 }
 
 impl Drop for ControlGuard {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
-        // Unblock a listener parked in `accept()` with a throwaway self-connect;
-        // a connection sits in the backlog until the thread consumes it, so this
-        // is reliable even if the thread is momentarily busy serving a client.
-        let _ = UnixStream::connect(&self.socket_path);
         if let Some(thread) = self.thread.take() {
+            thread.thread().unpark();
             let _ = thread.join();
         }
-        let _ = std::fs::remove_file(&self.socket_path);
+        if std::fs::symlink_metadata(&self.socket_path).is_ok_and(|metadata| {
+            metadata.file_type().is_socket()
+                && (metadata.dev(), metadata.ino()) == self.socket_identity
+        }) {
+            let _ = std::fs::remove_file(&self.socket_path);
+        }
     }
 }
 
@@ -81,8 +85,11 @@ pub fn spawn<H>(socket_path: PathBuf, handler: H) -> std::io::Result<ControlGuar
 where
     H: Fn(&str, &AtomicBool) -> String + Send + 'static,
 {
-    let _ = std::fs::remove_file(&socket_path);
+    prepare_socket(&socket_path)?;
     let listener = UnixListener::bind(&socket_path)?;
+    listener.set_nonblocking(true)?;
+    let metadata = std::fs::symlink_metadata(&socket_path)?;
+    let socket_identity = (metadata.dev(), metadata.ino());
     let stop = Arc::new(AtomicBool::new(false));
     let thread = std::thread::Builder::new()
         .name("acacia-editor-control".to_string())
@@ -93,8 +100,33 @@ where
     Ok(ControlGuard {
         stop,
         socket_path,
+        socket_identity,
         thread: Some(thread),
     })
+}
+
+fn prepare_socket(path: &std::path::Path) -> std::io::Result<()> {
+    let metadata = match std::fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    if !metadata.file_type().is_socket() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "control endpoint path is not a socket",
+        ));
+    }
+    match UnixStream::connect(path) {
+        Ok(_) => Err(std::io::Error::new(
+            std::io::ErrorKind::AddrInUse,
+            "control endpoint is already running",
+        )),
+        Err(error) if error.kind() == std::io::ErrorKind::ConnectionRefused => {
+            std::fs::remove_file(path)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 /// Accept connections until stopped, handling canonical request lines
@@ -103,12 +135,16 @@ fn serve<H>(listener: UnixListener, stop: Arc<AtomicBool>, handler: H)
 where
     H: Fn(&str, &AtomicBool) -> String,
 {
-    for stream in listener.incoming() {
-        if stop.load(Ordering::SeqCst) {
-            break;
-        }
-        match stream {
-            Ok(stream) => handle_connection(stream, &stop, &handler),
+    while !stop.load(Ordering::SeqCst) {
+        match listener.accept() {
+            Ok((stream, _)) => {
+                if stream.set_nonblocking(false).is_ok() {
+                    handle_connection(stream, &stop, &handler);
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::park_timeout(POLL_INTERVAL);
+            }
             Err(_) => break,
         }
     }
