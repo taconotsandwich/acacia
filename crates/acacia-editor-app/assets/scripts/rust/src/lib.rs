@@ -16,6 +16,7 @@ use authoring::EditorAuthoring;
 mod activity;
 mod asset_actions;
 mod asset_browser;
+mod asset_drag;
 mod asset_preview;
 mod asset_structure;
 mod browser;
@@ -86,6 +87,7 @@ pub struct EditorShell {
     hierarchy: hierarchy::Hierarchy,
     assets: asset_browser::AssetBrowser,
     asset_actions: asset_actions::AssetActions,
+    asset_drag: asset_drag::AssetDrag,
 }
 
 impl Update for EditorShell {
@@ -137,6 +139,7 @@ impl Update for EditorShell {
             changed |= self
                 .tree_drag
                 .observe(&snapshot, &frames, &self.elements, &session);
+            changed |= self.asset_drag.observe(&snapshot, &frames, &session);
         }
         let incoming = if dock_bounds.is_some_and(|(window, _)| window == 0) {
             cx.resource_mut::<EditorPlatform>()
@@ -235,6 +238,18 @@ impl Update for EditorShell {
                 self.viewport.release(&session);
                 self.asset_preview.cancel();
                 self.tree_drag.cancel(&session);
+                self.asset_drag.cancel();
+                self.error = result.err().unwrap_or_default();
+                changed = true;
+                continue;
+            }
+            if let Some(result) = cx
+                .resource::<UiPresentationSnapshot>()
+                .and_then(|snapshot| {
+                    self.asset_drag
+                        .handle(event, &snapshot, &self.elements, &session)
+                })
+            {
                 self.error = result.err().unwrap_or_default();
                 changed = true;
                 continue;
@@ -514,6 +529,7 @@ impl Update for EditorShell {
             &snapshot.snapshot,
             &mut self.collections,
         );
+        self.asset_drag.publish(&mut commands);
         self.rename
             .publish(&mut commands, &snapshot.snapshot, &self.elements);
         self.hierarchy.publish(
@@ -569,6 +585,7 @@ impl Update for EditorShell {
 
 impl acacia_script_rs::OnDisable for EditorShell {
     fn on_disable(&mut self, cx: &mut ScriptCtx) {
+        self.asset_drag.cancel();
         let canvas = cx.entity();
         if let Some(mut thumbnails) = cx.resource_mut::<EditorThumbnails>() {
             thumbnails.targets.retain(|target| target.canvas != canvas);

@@ -1,0 +1,244 @@
+use acacia_editor::{
+    presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
+    session::{InspectorFieldEdit, WorldAssetTarget},
+    state::EditorPanelSnapshot,
+};
+use acacia_editor_host::{
+    game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle,
+};
+use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiElementId};
+use acacia_window::{WindowId, WindowInputFrames};
+
+use crate::{actions, elements::Elements};
+
+#[derive(Clone)]
+struct Capture {
+    project: String,
+    world: Option<String>,
+    asset: String,
+    path: String,
+    source: UiElementId,
+    window: u64,
+    inspector: InspectorPanel,
+}
+
+impl Capture {
+    fn matches(&self, snapshot: &EditorPanelSnapshot) -> bool {
+        self.project == snapshot.project_path
+            && self.world == snapshot.world_document_path
+            && !snapshot.play_session_state.is_active()
+            && snapshot
+                .assets
+                .iter()
+                .any(|asset| asset.id == self.asset && asset.path == self.path)
+    }
+
+    fn accepts(&self, event: &UiActionEvent) -> bool {
+        match event.authored_id() {
+            "hierarchy" | "hierarchy-row" | "world-input" => self.world.is_some(),
+            "field-picker" => self.inspector.rows.iter().any(|row| {
+                Some(row.stamp.as_str()) == event.item_text_key()
+                    && row.editable
+                    && row.editor_kind == "asset"
+            }),
+            _ => false,
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct AssetDrag {
+    capture: Option<Capture>,
+    hover: Option<UiElementId>,
+    styles: Vec<(UiElementId, bool)>,
+}
+
+impl AssetDrag {
+    fn hover(&mut self, next: Option<UiElementId>) {
+        if self.hover == next {
+            return;
+        }
+        if let Some(previous) = self.hover.take() {
+            self.styles.push((previous, false));
+        }
+        if let Some(next) = next {
+            self.styles.push((next, true));
+        }
+        self.hover = next;
+    }
+
+    pub fn cancel(&mut self) -> bool {
+        let active = self.capture.take().is_some();
+        self.hover(None);
+        active
+    }
+
+    pub fn observe(
+        &mut self,
+        snapshot: &UiPresentationSnapshot,
+        frames: &WindowInputFrames,
+        session: &SessionHandle,
+    ) -> bool {
+        let Some(capture) = &self.capture else {
+            return false;
+        };
+        let cancelled = frames.get(WindowId(capture.window)).is_none_or(|frame| {
+            !frame.focused()
+                || frame.focus_lost()
+                || frame
+                    .key_transitions()
+                    .iter()
+                    .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
+        });
+        if cancelled
+            || !capture.matches(&session.read().snapshot)
+            || snapshot
+                .element(capture.source)
+                .is_none_or(|element| !element.visible.get())
+        {
+            return self.cancel();
+        }
+        false
+    }
+
+    pub fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        snapshot: &UiPresentationSnapshot,
+        elements: &Elements,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        let UiActionPayloadData::Drag(drag) = event.payload()? else {
+            return None;
+        };
+        if event.kind() == UiActionKind::DragStart
+            && event.action.collection_view.get() == elements.get("assets")
+            && event.authored_id() == "asset-entry"
+        {
+            self.cancel();
+            let asset = event.item_text_key()?.strip_prefix("asset:")?;
+            let model = session.read().snapshot;
+            if model.play_session_state.is_active() {
+                return Some(Ok(()));
+            }
+            let entry = model.assets.iter().find(|entry| entry.id == asset)?;
+            self.capture = Some(Capture {
+                project: model.project_path.clone(),
+                world: model.world_document_path.clone(),
+                asset: entry.id.clone(),
+                path: entry.path.clone(),
+                source: drag.source,
+                window: event.window(),
+                inspector: InspectorPanel::from_snapshot(
+                    &model,
+                    &AssetStructurePanel::from_snapshot(&model),
+                ),
+            });
+            return Some(Ok(()));
+        }
+        let capture = self.capture.as_ref()?;
+        if capture.source != drag.source {
+            return None;
+        }
+        if !capture.matches(&session.read().snapshot) {
+            self.cancel();
+            return Some(Ok(()));
+        }
+        match event.kind() {
+            UiActionKind::DragEnter => {
+                self.hover(capture.accepts(event).then_some(event.source()));
+                Some(Ok(()))
+            }
+            UiActionKind::DragLeave => {
+                self.hover(None);
+                Some(Ok(()))
+            }
+            UiActionKind::DragEnd | UiActionKind::DragCancel => {
+                self.cancel();
+                Some(Ok(()))
+            }
+            UiActionKind::Drop => {
+                let accepted = capture.accepts(event);
+                let capture = self.capture.take().unwrap();
+                self.hover(None);
+                Some(if accepted {
+                    drop_asset(capture, event, snapshot, session)
+                } else {
+                    Ok(())
+                })
+            }
+            _ => Some(Ok(())),
+        }
+    }
+
+    pub fn publish(&mut self, commands: &mut UiPresentationCommands) {
+        for (element, enabled) in self.styles.drain(..) {
+            commands.set_class(element, "asset-drop-hover", enabled);
+        }
+    }
+}
+
+fn drop_asset(
+    capture: Capture,
+    event: &UiActionEvent,
+    snapshot: &UiPresentationSnapshot,
+    session: &SessionHandle,
+) -> Result<(), String> {
+    let result = match event.authored_id() {
+        "hierarchy" | "hierarchy-row" => {
+            let parent = event.item_text_key().map(str::to_owned);
+            session.command(move |session| {
+                session.drop_asset_into_world(
+                    &capture.asset,
+                    WorldAssetTarget::Hierarchy {
+                        parent: parent.as_deref(),
+                    },
+                )
+            })
+        }
+        "field-picker" => {
+            let stamp = event
+                .item_text_key()
+                .ok_or("The field is unavailable.")?
+                .to_owned();
+            session.command(move |session| {
+                session.edit_inspector_field(&stamp, InspectorFieldEdit::Value(&capture.asset))
+            })
+        }
+        "world-input" => {
+            let rect = snapshot
+                .element(event.source())
+                .and_then(|element| element.rect.get())
+                .ok_or("The viewport is unavailable.")?;
+            let Some(UiActionPayloadData::Drag(drag)) = event.payload() else {
+                return Err("The asset drag is unavailable.".into());
+            };
+            let point = [drag.facts.window_x - rect.x, drag.facts.window_y - rect.y];
+            let position = session
+                .with_services(move |services| {
+                    let render = services.render();
+                    let (width, height) = render.viewport_size();
+                    let (x, y) = panel_point_to_buffer_px(
+                        rect.width.get(),
+                        rect.height.get(),
+                        1.0,
+                        width,
+                        height,
+                        point[0],
+                        point[1],
+                    );
+                    render.viewport_drop_position(x, y)
+                })
+                .ok_or("Editor viewport services are unavailable.")?;
+            session.command(move |session| {
+                session
+                    .drop_asset_into_world(&capture.asset, WorldAssetTarget::Viewport { position })
+            })
+        }
+        _ => return Ok(()),
+    };
+    result
+        .map(actions::result)
+        .unwrap_or_else(|| Err("The editor session stopped.".into()))
+}

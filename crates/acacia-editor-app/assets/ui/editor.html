@@ -5,7 +5,7 @@
     <button id="notification" class="notification" data-bind-class="$item.severity" data-item-key="$key" data-action="dismiss-notification" data-bind-text="$item.message"></button>
   </ui-template>
   <ui-template name="node-row">
-    <div id="hierarchy-row" class="node-row" data-bind-class="$item.class" data-item-key="$key">
+    <div id="hierarchy-row" class="node-row" data-bind-class="$item.class" data-item-key="$key" data-drop="asset">
       <label data-bind-visible="$item.label-visible" data-bind-text="$item.name"></label>
       <input id="hierarchy-rename-input" class="structure-rename" data-bind-visible="$item.renaming" data-bind-value="$item.rename-text">
       <label class="row-issue" data-bind-text="$item.issues"></label>
@@ -28,7 +28,7 @@
     </div>
   </ui-template>
   <ui-template name="asset-row">
-    <button id="asset-entry" class="asset-entry" data-bind-class="$item.class" data-item-key="$key" data-action="select-asset-entry">
+    <button id="asset-entry" class="asset-entry" data-bind-class="$item.class" data-item-key="$key" data-action="select-asset-entry" data-drag="asset">
       <div id="asset-thumbnail" class="asset-thumbnail"><div class="asset-icon" data-bind-class="$item.icon"></div><img id="asset-thumbnail-image" class="asset-thumbnail-image"></div>
       <label class="asset-name" data-bind-text="$item.name"></label>
     </button>
@@ -45,7 +45,7 @@
         <button id="field-ui-element" class="field-value" data-action="ui-element" data-bind-visible="$item.ui-element" data-bind-enabled="$item.ui-selectable" data-bind-text="$item.value"></button>
         <input id="field-value" class="field-value" data-bind-visible="$item.scalar" data-bind-enabled="$item.editable" data-bind-value="$item.value">
         <toggle id="field-toggle" data-bind-visible="$item.toggle" data-bind-enabled="$item.editable" data-bind-checked="$item.checked"></toggle>
-        <button id="field-picker" class="field-value" data-action="inspector-pick" data-bind-visible="$item.picker" data-bind-enabled="$item.editable" data-bind-text="$item.value"></button>
+        <button id="field-picker" class="field-value" data-action="inspector-pick" data-bind-visible="$item.picker" data-bind-enabled="$item.editable" data-bind-text="$item.value" data-drop="asset"></button>
         <div class="field-channels" data-bind-visible="$item.vector">
           <input id="field-channel-0" data-bind-enabled="$item.editable" data-bind-value="$item.x">
           <input id="field-channel-1" data-bind-enabled="$item.editable" data-bind-value="$item.y">
@@ -174,7 +174,7 @@
         <label class="panel-title">Hierarchy</label>
         <input id="hierarchy-filter" type="search" placeholder="Search hierarchy" data-bind-value="hierarchy-filter">
         <label class="asset-caption" data-bind-visible="hierarchy-has-mark" data-bind-text="hierarchy-mark"></label>
-        <tree-view id="hierarchy" data-items="nodes" data-item-template="node-row"
+        <tree-view id="hierarchy" data-items="nodes" data-item-template="node-row" data-drop="asset"
                    selection-mode="multiple" item-height="20" overscan="3"></tree-view>
       </div>
         <div id="world-panel" class="panel">
@@ -188,7 +188,7 @@
             <toggle id="viewport-navigation" data-bind-checked="viewport-navigation">Navigation</toggle>
             <button id="viewport-frame" data-action="frame-selected" title="Frame selected (F)">Frame</button>
           </div>
-          <div id="world-input" class="viewport" tabindex="0" aria-label="World viewport">
+          <div id="world-input" class="viewport" tabindex="0" aria-label="World viewport" data-drop="asset">
             <img id="world-surface">
             <img id="world-overlay">
           </div>

@@ -45,13 +45,19 @@ fn fixture() -> (App, SessionThread, acacia_core::Entity) {
 }
 
 fn service_fixture() -> (App, SessionThread, acacia_core::Entity) {
+    let (_, session) = empty_editor().unwrap();
+    service_fixture_with(session)
+}
+
+fn service_fixture_with(
+    session: acacia_editor::session::EditorSession,
+) -> (App, SessionThread, acacia_core::Entity) {
     use acacia_editor_host::{
         editor_services::{EditorServiceInputs, EditorServices},
         render_coordinator::VisibleRenderers,
         viewport_contract::ViewportRenderer,
     };
-    let thread = SessionThread::spawn_services(|| {
-        let (_, session) = empty_editor().map_err(|error| error.to_string())?;
+    let thread = SessionThread::spawn_services(move || {
         let (_, logs) = acacia_console::LogCollector::channel();
         EditorServices::new(EditorServiceInputs {
             session: std::rc::Rc::new(std::cell::RefCell::new(session)),
@@ -608,6 +614,9 @@ mod structure_editing;
 
 #[path = "editor/tree_drag.rs"]
 mod tree_drag;
+
+#[path = "editor/asset_drag.rs"]
+mod asset_drag;
 
 #[path = "editor/hierarchy.rs"]
 mod hierarchy;

@@ -20,7 +20,7 @@ pub(super) fn project_fixture() -> (tempfile::TempDir, App, SessionThread, acaci
             .unwrap()
             .push("acacia-ui");
         std::fs::write(manifest_path, manifest.to_string()).unwrap();
-        let (mut session, _) = EditorSession::open_project(&root).unwrap();
+        let (_, mut session) = acacia_editor_host::project_init::open_project(&root).unwrap();
         let (result, path) = session.create_ui_document("Panel");
         assert!(result.is_success(), "{result:?}");
         let path = path.unwrap();
