@@ -52,8 +52,11 @@ fn fixture() -> (App, SessionThread, acacia_core::Entity) {
     app.add_resource(acacia_input::InputResource::new());
     app.add_resource(thread.handle());
     app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
+    app.add_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
     NativeScriptHost::expose_resource::<SessionHandle>(&mut app).unwrap();
     NativeScriptHost::expose_resource::<acacia_editor_ui::surfaces::EditorSurfaces>(&mut app)
+        .unwrap();
+    NativeScriptHost::expose_resource::<acacia_editor_ui::workflow::EditorWorkflow>(&mut app)
         .unwrap();
     NativeScriptHost::wire(&mut app).unwrap();
     PendingScriptFields::register(&mut app.world);
@@ -131,10 +134,35 @@ fn authored_editor_mounts_and_tracks_the_session() {
             }
         )),
     ));
-    drop(stream);
     app.update();
     app.update();
     assert_eq!(thread.handle().read().snapshot.active_tool.id(), "select");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn asynchronous_rebuild_prompt_updates_without_a_session_mutation() {
+    let (mut app, thread, entity) = fixture();
+    let version = thread.handle().version();
+    app.world
+        .resource_mut::<acacia_editor_ui::workflow::EditorWorkflow>()
+        .rebuild = Some((
+        "Rebuild Plugins".to_owned(),
+        "A Rust script changed.".to_owned(),
+    ));
+    app.update();
+    app.update();
+    assert_eq!(thread.handle().version(), version);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let title = document.element_handle("rebuild-title").unwrap();
+        assert_eq!(
+            acacia_ui::presentation_text(document, title).unwrap(),
+            "Rebuild Plugins"
+        );
+    }
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

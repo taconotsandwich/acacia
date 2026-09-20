@@ -44,6 +44,11 @@ pub fn create(
     let mut thumbnail_renderer = renderer(THUMBNAIL_RENDER_SIZE, THUMBNAIL_RENDER_SIZE);
     initialize_renderers(&mut session, &mut renderers, &mut thumbnail_renderer);
     let mut dock = create_dock();
+    dock.set_managed_panels(
+        acacia_editor_host::managed_editor::presentation::managed_window_panels(
+            &prepared.declarations,
+        ),
+    );
     initialize_dock(&mut session, &mut dock);
     EditorServices::new(EditorServiceInputs {
         session: Rc::new(RefCell::new(session)),

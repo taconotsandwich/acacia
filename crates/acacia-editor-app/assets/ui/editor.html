@@ -13,6 +13,10 @@
       <button data-action="save-all" data-bind-enabled="can-save">Save All</button>
       <button id="undo" data-action="undo" data-bind-enabled="can-undo">Undo</button>
       <button data-action="redo" data-bind-enabled="can-redo">Redo</button>
+      <button data-action="build-scripts" data-bind-enabled="can-build">Build Scripts</button>
+      <button data-action="play" data-bind-enabled="can-play">Play</button>
+      <button data-action="pause" data-bind-enabled="can-pause">Pause</button>
+      <button data-action="stop" data-bind-enabled="can-stop">Stop</button>
     </div>
     <div class="workspace">
       <div id="hierarchy-panel" class="panel">
@@ -39,6 +43,17 @@
     </div>
     <label class="error" data-bind-visible="has-error" data-bind-text="error"></label>
     <label class="status" data-bind-text="status"></label>
+    <div class="modal-backdrop" data-bind-visible="rebuild-open">
+      <div class="dialog">
+        <label id="rebuild-title" class="panel-title" data-bind-text="rebuild-title"></label>
+        <label class="dialog-message" data-bind-text="rebuild-reason"></label>
+        <div class="dialog-actions">
+          <button data-action="cancel-rebuild">Cancel</button>
+          <button data-action="play-anyway">Play Anyway</button>
+          <button data-action="rebuild">Build and Play</button>
+        </div>
+      </div>
+    </div>
   </div>
 </body>
 </html>

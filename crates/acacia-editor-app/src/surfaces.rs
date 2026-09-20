@@ -70,7 +70,15 @@ fn tick(world: &mut World) {
         game_view: measured(SurfaceKind::GameView),
     };
     let session = world.resource::<SessionHandle>().clone();
+    world.resource_mut::<EditorSurfaces>().metrics = metrics;
     if let Some(frame) = session.tick(metrics) {
+        let workflow = world.resource_mut::<acacia_editor_ui::workflow::EditorWorkflow>();
+        workflow.is_building = frame.background.is_building;
+        if let Ok(acacia_editor_host::play_presentation::PlayBuildProgress::Prompt(prompt)) =
+            frame.play_build
+        {
+            workflow.rebuild = Some((prompt.title.to_owned(), prompt.reason));
+        }
         let frames = world.resource_mut::<SurfaceFrames>();
         frames.receive(
             SurfaceKind::World,

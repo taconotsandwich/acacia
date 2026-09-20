@@ -29,8 +29,21 @@ pub struct SurfaceTarget {
     pub height: f32,
 }
 
-#[derive(Default)]
 pub struct EditorSurfaces {
     pub targets: Vec<SurfaceTarget>,
+    pub metrics: acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics,
 }
 impl Resource for EditorSurfaces {}
+
+impl Default for EditorSurfaces {
+    fn default() -> Self {
+        Self {
+            targets: Vec::new(),
+            metrics: acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics {
+                world: None,
+                asset_preview: None,
+                game_view: None,
+            },
+        }
+    }
+}

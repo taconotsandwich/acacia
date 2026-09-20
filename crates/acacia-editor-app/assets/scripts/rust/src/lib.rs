@@ -3,15 +3,17 @@ use acacia_script_rs::{script, ScriptCtx, Update};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId};
 use surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
+use workflow::EditorWorkflow;
 
 mod actions;
 mod elements;
 mod presentation;
 pub mod surfaces;
+pub mod workflow;
 
 #[script(access(
     resource_read(SessionHandle, UiPresentationSnapshot),
-    resource_write(UiPresentationCommands, EditorSurfaces),
+    resource_write(UiPresentationCommands, EditorSurfaces, EditorWorkflow),
     event_read(UiActionEvent)
 ))]
 #[derive(Default, Clone)]
@@ -21,6 +23,7 @@ pub struct EditorShell {
     last_action: u64,
     error: String,
     elements: elements::Elements,
+    workflow: EditorWorkflow,
 }
 
 impl Update for EditorShell {
@@ -57,11 +60,27 @@ impl Update for EditorShell {
             surfaces.targets.extend(targets);
         }
         let mut changed = false;
-        for event in &cx.events::<UiActionEvent>() {
+        let metrics = cx
+            .resource::<EditorSurfaces>()
+            .map(|surfaces| surfaces.metrics);
+        let events: Vec<_> = cx.events::<UiActionEvent>().iter().cloned().collect();
+        for event in &events {
             if event.canvas != canvas || event.sequence() <= self.last_action {
                 continue;
             }
             self.last_action = event.sequence();
+            if let (Some(UiActionPayloadData::Command(command)), Some(metrics)) =
+                (event.payload(), metrics)
+            {
+                if let Some(result) = cx
+                    .resource_mut::<EditorWorkflow>()
+                    .and_then(|mut workflow| workflow.dispatch(command.action, &session, metrics))
+                {
+                    self.error = result.err().unwrap_or_default();
+                    changed = true;
+                    continue;
+                }
+            }
             let request = match event.payload() {
                 Some(UiActionPayloadData::Command(command)) => actions::request(command.action),
                 Some(UiActionPayloadData::Selection(selection))
@@ -91,10 +110,15 @@ impl Update for EditorShell {
                     .map(|document| document.document_instance)
             });
         let Some(document) = document else { return };
+        let workflow = cx
+            .resource::<EditorWorkflow>()
+            .map(|workflow| workflow.clone())
+            .unwrap_or_default();
         if self.document == Some(document)
             && self.version == session.version()
             && !changed
             && found.is_empty()
+            && self.workflow == workflow
         {
             return;
         }
@@ -107,6 +131,8 @@ impl Update for EditorShell {
             commands.declare_access(element);
         }
         presentation::publish(&mut commands, document, &snapshot.snapshot, &self.error);
+        presentation::publish_workflow(&mut commands, document, &workflow);
+        self.workflow = workflow;
         self.document = Some(document);
         self.version = snapshot.version;
     }

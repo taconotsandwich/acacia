@@ -3,7 +3,7 @@ registry_sha256 = "781113533929ceec25684e380551322875936ecb73abd537b5e0482c7d177
 
 [[manifests]]
 target_key = "p5_macos-a7_aarch64-rclient-fbc-m4096"
-manifest_sha256 = "b9ea13a9d3f5d944455d2f9049cf90e749f54a2a547c034d37f9277e889ee6d6"
+manifest_sha256 = "92088946991b9ac0e2bf4dbfff2a684874bdd3aa112bc5964f59f2bd16d0fe9e"
 
 [manifests.target]
 platform = "macos"

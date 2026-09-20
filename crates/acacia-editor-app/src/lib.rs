@@ -47,7 +47,9 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
     app.add_resource(thread.handle());
     app.add_resource(thread);
     app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
+    app.add_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
     surfaces::install(app);
     NativeScriptHost::expose_resource::<SessionHandle>(app)?;
-    NativeScriptHost::expose_resource::<acacia_editor_ui::surfaces::EditorSurfaces>(app)
+    NativeScriptHost::expose_resource::<acacia_editor_ui::surfaces::EditorSurfaces>(app)?;
+    NativeScriptHost::expose_resource::<acacia_editor_ui::workflow::EditorWorkflow>(app)
 }

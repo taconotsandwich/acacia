@@ -28,3 +28,7 @@ button:disabled { color: #9a9a9a; }
 #inspector-panel { width: 360px; }
 .status { height: 20px; background-color: #080808; color: #9a9a9a; padding-left: 8px; }
 .error { color: #ff6b6b; padding: 4px 8px; }
+.modal-backdrop { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background-color: #00000099; }
+.dialog { width: 520px; display: flex; flex-direction: column; background-color: #0a0a0a; border-width: 1px; border-color: #343434; }
+.dialog-message { padding: 12px; }
+.dialog-actions { display: flex; flex-direction: row; justify-content: flex-end; padding: 8px; }
