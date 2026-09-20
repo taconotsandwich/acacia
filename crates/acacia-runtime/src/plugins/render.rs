@@ -19,13 +19,9 @@ pub(crate) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
     packages::add_post_plugins(app, config);
 }
 
-/// Install the 2D render pipeline used when a project skips the 3D material
-/// plugins. Creates the `RenderPipeline` resource (if absent) and drives it
-/// each frame from `Phase::Render`. Shared by the native and web 2D-only boot
-/// paths; must run before the `2D` plugin group so the sprite/tilemap render
-/// features have a `RenderPipeline` to register into.
-#[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
-pub(crate) fn add_2d_render_pipeline(app: &mut App) {
+/// Drive the core render pipeline for UI and 2D compositions without a 3D renderer.
+#[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
+pub(crate) fn add_core_render_pipeline(app: &mut App) {
     if app
         .world
         .get_resource::<acacia_render::RenderPipeline>()

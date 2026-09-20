@@ -167,7 +167,6 @@ fn runtime_2d_only_tail_targets_graph_output() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
-    plugins::render::add_2d_render_pipeline(&mut app);
     plugins::packages::apply_runtime_config(&mut app, &config);
     plugins::tail::add_2d_tail_plugins(&mut app, &config);
 
@@ -227,7 +226,7 @@ fn runtime_render_package_plugins_are_split_from_render_pipeline() {
         "runtime render entrypoint must delegate package render composition"
     );
     assert!(
-        render_src.contains("add_2d_render_pipeline"),
+        render_src.contains("add_core_render_pipeline"),
         "runtime render entrypoint must still own the shared 2D render pipeline helper"
     );
     for marker in [

@@ -20,7 +20,6 @@ fn add_2d_only_platform_plugins(app: &mut App, config: &RuntimeConfig) {
     if !add_gpu_plugin(app, config) {
         return;
     }
-    render::add_2d_render_pipeline(app);
     render::add_post_plugins(app, config);
     packages::apply_runtime_config(app, config);
     super::tail::add_2d_tail_plugins(app, config);

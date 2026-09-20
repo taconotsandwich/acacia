@@ -7,7 +7,12 @@ pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
 
     #[cfg(all(feature = "acacia-ui", not(feature = "server")))]
     if config.has_package("acacia-ui") {
-        app.add_plugin(acacia_ui::UiPlugin);
+        let target = if config.has_package("acacia-rendering3d") {
+            "ldr"
+        } else {
+            acacia_render::FRAME_TARGET_GRAPH_OUTPUT
+        };
+        app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(target));
     }
     // GraphView projects immutable baked graph assets through ordinary UI, so
     // its loader and projection system are installed only after UiPlugin has

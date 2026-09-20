@@ -120,7 +120,7 @@ async fn build_web_app(
     .await?;
     let (app, ()) = run_owned_web_boot(App::new(), |app| {
         app.add_plugins(DefaultPlugins);
-        // `add_2d_render_pipeline` / `add_2d_tail_plugins` only exist under
+        // `add_2d_tail_plugins` only exist under
         // `acacia-rendering2d`; folding the
         // feature check into the flag itself keeps a render2d-off web build (e.g. the
         // stock render3d scaffold) statically on the standard path below regardless
@@ -137,7 +137,6 @@ async fn build_web_app(
         if web_2d_only {
             #[cfg(feature = "acacia-rendering2d")]
             {
-                plugins::render::add_2d_render_pipeline(app);
                 plugins::render::add_post_plugins(app, &config);
             }
         } else {
