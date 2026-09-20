@@ -20,6 +20,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Attribute, "data-bind-checked"),
             (Attribute, "data-bind-class"),
             (Attribute, "data-bind-enabled"),
+            (Attribute, "data-bind-readonly"),
             (Attribute, "data-bind-image"),
             (Attribute, "data-bind-selected-index"),
             (Attribute, "data-bind-selected-key"),

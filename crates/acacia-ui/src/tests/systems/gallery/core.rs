@@ -172,7 +172,7 @@ pub(super) fn bindings() {
     let mut state = resolved(
         r#"<html><body>
 <label id="text" data-bind-text="text"></label>
-<input id="input" data-bind-value="input">
+<input id="input" data-bind-value="input" data-bind-readonly="readonly">
 <toggle id="toggle" data-bind-checked="checked" data-bind-enabled="enabled"></toggle>
 <div id="panel" data-bind-visible="visible" data-bind-class="class"></div>
 <img id="image" data-bind-image="image">
@@ -184,6 +184,7 @@ pub(super) fn bindings() {
     for (name, value) in [
         ("text", UiBindingValue::Text("Bound".into())),
         ("input", UiBindingValue::Text("Edited".into())),
+        ("readonly", UiBindingValue::Boolean(true)),
         ("checked", UiBindingValue::Boolean(true)),
         ("enabled", UiBindingValue::Boolean(false)),
         ("visible", UiBindingValue::Boolean(false)),
@@ -215,6 +216,7 @@ pub(super) fn bindings() {
         Some("Edited")
     );
     assert!(state.is_checked(node("toggle")));
+    assert_eq!(state.value_at(node("input"), "readonly"), Some("true"));
     assert!(state.is_disabled(node("toggle")));
     assert!(!state.is_visible_at(node("panel")));
     assert!(state
@@ -234,6 +236,7 @@ pub(super) fn bindings() {
         [UiSelectionKey::Integer(5)]
     );
     select_options::select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys();
+    read_only_binding_preserves_copy_and_applies_to_pending_paste();
 }
 
 pub(super) fn widgets() {

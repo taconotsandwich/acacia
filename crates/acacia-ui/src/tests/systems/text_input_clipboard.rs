@@ -292,6 +292,41 @@ fn a_read_only_field_copies_but_neither_cuts_nor_takes_typing() {
 }
 
 #[test]
+fn read_only_binding_preserves_copy_and_applies_to_pending_paste() {
+    let doc = READONLY_DOC.replace("readonly=\"true\"", "data-bind-readonly=\"locked\"");
+    let (mut world, entity, input) = seeded_field(&doc, "abcdef");
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["V"]);
+    let request = only_read(&world);
+    let bind = |world: &mut World, locked| {
+        crate::set_presentation_binding(
+            world
+                .resource_mut::<UiDocumentStore>()
+                .get_mut(entity)
+                .unwrap(),
+            acacia_ui_api::UiBindingId::from_name("locked"),
+            crate::UiBindingValue::Boolean(locked),
+        )
+        .unwrap();
+    };
+    bind(&mut world, true);
+    answer_clipboard(
+        &mut world,
+        request,
+        acacia_window::WindowClipboardOutcome::Text("replacement".into()),
+    );
+    assert_eq!(field_text(&world, entity, input), "abcdef");
+    select_all(&mut world);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["C"]);
+    assert_eq!(clipboard_writes(&world), vec!["abcdef"]);
+    type_frame(&mut world, IN_FIELD, "ignored");
+    assert_eq!(field_text(&world, entity, input), "abcdef");
+    assert_eq!(canvas(&world, entity).focused_node, Some(input));
+    bind(&mut world, false);
+    type_frame(&mut world, IN_FIELD, "changed");
+    assert_eq!(field_text(&world, entity, input), "changed");
+}
+
+#[test]
 fn a_password_field_never_hands_its_value_to_the_clipboard() {
     let (mut world, entity, input) = seeded_field(SECRET_DOC, "hunter2");
     select_all(&mut world);

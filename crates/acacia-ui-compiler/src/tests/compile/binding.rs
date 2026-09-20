@@ -149,6 +149,13 @@ fn each_expansion_binds_the_element_it_holds_through_one_slot() {
 
 #[test]
 fn a_slot_carries_the_kind_its_target_and_element_decide() {
+    for markup in [
+        "<input data-bind-readonly='locked'>",
+        "<textarea data-bind-readonly='locked'></textarea>",
+    ] {
+        assert_eq!(kind(markup), CompiledBindingKind::Boolean);
+    }
+    assert!(body("<button data-bind-readonly='locked'></button>").is_err());
     assert_eq!(
         kind(r#"<label data-bind-text="a">0</label>"#),
         CompiledBindingKind::Text
