@@ -12,6 +12,17 @@ importer_id = "copy"
 [assets.importer.settings]
 
 [[assets]]
+id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
+path = "assets/ui/editor.css"
+key = "project://assets/ui/editor.css"
+type_name = "acacia.uicore.cascadingstylesheets"
+
+[assets.importer]
+importer_id = "copy"
+
+[assets.importer.settings]
+
+[[assets]]
 id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 path = "assets/ui/editor.html"
 key = "project://assets/ui/editor.html"

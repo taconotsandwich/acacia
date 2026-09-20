@@ -29,7 +29,7 @@ mod splitters;
 /// Height (px) of a leaf's tab strip, mirroring `Theme.tab-height` in the UI. The
 /// solved leaf rect includes the strip; panel-tab drop zones are classified within
 /// the BODY below it (where a panel actually mounts), so the strip is subtracted.
-const TAB_STRIP_PX: f32 = 34.0;
+const TAB_STRIP_PX: f32 = acacia_editor_theme::TAB_HEIGHT;
 
 /// Live dock layout and persistence state, independent of native windows.
 pub struct DockState {

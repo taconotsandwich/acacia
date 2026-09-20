@@ -50,8 +50,16 @@
       <label class="asset-kind" data-bind-text="$item.kind"></label>
     </div>
   </ui-template>
+  <ui-template name="dock-tab">
+    <div id="dock-tab" class="dock-tab" data-item-key="$key" data-bind-class="$item.class" data-action="dock-select" tabindex="0">
+      <label data-bind-text="$item.title"></label>
+    </div>
+  </ui-template>
+  <ui-template name="dock-splitter">
+    <div id="dock-splitter" class="dock-splitter" data-bind-class="$item.class" data-item-key="$key"></div>
+  </ui-template>
   <div id="editor">
-    <div class="toolbar">
+    <div class="toolbar" data-bind-visible="main-window">
       <label id="project-name" class="project-name" data-bind-text="project-name"></label>
       <button data-action="save" data-bind-enabled="can-save">Save</button>
       <button data-action="save-all" data-bind-enabled="can-save">Save All</button>
@@ -62,14 +70,16 @@
       <button data-action="pause" data-bind-enabled="can-pause">Pause</button>
       <button data-action="stop" data-bind-enabled="can-stop">Stop</button>
     </div>
-    <div class="workspace">
+    <div class="toolbar" data-bind-visible="floating-window">
+      <button id="dock-redock" data-action="dock-redock">Dock panel</button>
+    </div>
+    <div id="dock-area" class="workspace">
       <div id="hierarchy-panel" class="panel">
         <label class="panel-title">Hierarchy</label>
         <input id="hierarchy-filter" type="search" placeholder="Search hierarchy" data-bind-value="hierarchy-filter">
         <tree-view id="hierarchy" data-items="nodes" data-item-template="node-row"
                    selection-mode="multiple" item-height="20" overscan="3"></tree-view>
       </div>
-      <div class="center">
         <div id="world-panel" class="panel">
           <label class="panel-title">World</label>
           <div class="viewport">
@@ -88,7 +98,6 @@
             <list-view id="assets" data-items="assets" data-item-template="asset-row" selection-mode="single" item-height="24" overscan="3"></list-view>
           </div>
         </div>
-      </div>
       <div id="inspector-panel" class="panel">
         <div class="inspector-heading">
           <label class="panel-title">Inspector</label>
@@ -104,9 +113,12 @@
         <label class="error" data-bind-text="inspector-error"></label>
         <button id="inspector-add" data-action="inspector-add" data-bind-visible="inspector-can-add">Add Component</button>
       </div>
+      <div id="dock-tabs" class="dock-layer" data-items="dock-tabs" data-item-template="dock-tab"></div>
+      <div id="dock-splitters" class="dock-layer" data-items="dock-splitters" data-item-template="dock-splitter"></div>
+      <div id="dock-drop"></div>
     </div>
     <label class="error" data-bind-visible="has-error" data-bind-text="error"></label>
-    <label class="status" data-bind-text="status"></label>
+    <label data-bind-visible="main-window" class="status" data-bind-text="status"></label>
     <div class="modal-backdrop" data-bind-visible="picker-open">
       <div class="dialog field-picker-dialog" focus-scope="modal">
         <label class="panel-title" data-bind-text="picker-title"></label>

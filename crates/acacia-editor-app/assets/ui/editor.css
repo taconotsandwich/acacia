@@ -1,4 +1,6 @@
 body {
+    width: 100%;
+    height: 100%;
     margin: 0;
     color: #eeeeee;
     background-color: #050505;
@@ -11,21 +13,21 @@ body {
 button { background-color: #111111; color: #eeeeee; padding: 4px 10px; border-width: 0; }
 button:hover { background-color: #181818; }
 button:disabled { color: #9a9a9a; }
-.workspace { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; }
-.panel { display: flex; flex-direction: column; background-color: #0a0a0a; border-width: 1px; border-color: #343434; }
+.workspace { position: relative; flex-grow: 1; min-height: 0; overflow: hidden; }
+.panel { position: absolute; display: flex; flex-direction: column; background-color: #0a0a0a; }
 .panel-title { height: 24px; padding: 5px 8px; background-color: #111111; }
-#hierarchy-panel { width: 240px; }
+
 #hierarchy { flex-grow: 1; }
 .node-row { display: flex; flex-direction: row; height: 20px; padding-left: 8px; }
 .row-issue { color: #ffbb66; margin-left: auto; }
 .node-row:hover { background-color: #181818; }
 .node-row:selected { background-color: #2b2b2b; }
-.center { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; }
-#world-panel { flex-grow: 1; }
+
+
 .viewport { position: relative; flex-grow: 1; min-height: 0; }
 #world-surface, #world-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: fill; }
 #world-overlay { pointer-events: none; }
-#assets-panel { height: 220px; }
+
 .asset-toolbar { display: flex; flex-direction: row; height: 26px; }
 .asset-toolbar label { flex-grow: 1; padding-left: 8px; }
 input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1px; border-color: #343434; padding: 2px 6px; }
@@ -38,7 +40,7 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .asset-name { flex-grow: 1; }
 .asset-kind { width: 100px; color: #9a9a9a; }
 .asset-state { width: 70px; color: #9a9a9a; }
-#inspector-panel { width: 360px; }
+
 .inspector-heading, .inspector-target, .inspector-field, .inspector-section, .field-channels, .field-array-actions { display: flex; flex-direction: row; }
 .inspector-heading { height: 24px; background-color: #111111; }
 .inspector-heading .panel-title { flex-grow: 1; }
@@ -63,3 +65,13 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .dialog { width: 520px; display: flex; flex-direction: column; background-color: #0a0a0a; border-width: 1px; border-color: #343434; }
 .dialog-message { padding: 12px; }
 .dialog-actions { display: flex; flex-direction: row; justify-content: flex-end; padding: 8px; }
+
+.dock-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.dock-tab { position: absolute; display: flex; flex-direction: row; align-items: center; background-color: #0a0a0a; color: #9a9a9a; font-weight: 600; pointer-events: auto; overflow: hidden; border-right-width: 1px; border-color: #343434; }
+.dock-tab.active { background-color: #111111; border-top-width: 2px; border-color: #ffffff; color: #eeeeee; }
+.dock-tab label { flex-grow: 1; padding-left: 8px; padding-right: 8px; }
+.dock-tab:hover { background-color: #181818; }
+.dock-splitter { position: absolute; pointer-events: auto; background-color: #050505; }
+.dock-splitter.vertical { cursor: col-resize; }
+.dock-splitter.horizontal { cursor: row-resize; }
+#dock-drop { position: absolute; pointer-events: none; background-color: #44668866; border-width: 1px; border-color: #7799bb; }

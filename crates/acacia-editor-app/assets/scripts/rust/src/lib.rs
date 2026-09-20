@@ -2,12 +2,14 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::{script, ScriptCtx, Update};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId};
+use dock::EditorDock;
 use surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
 use workflow::EditorWorkflow;
 
 mod actions;
 mod browser;
 mod collections;
+pub mod dock;
 mod elements;
 mod inspector;
 mod presentation;
@@ -16,7 +18,7 @@ pub mod workflow;
 
 #[script(access(
     resource_read(SessionHandle, UiPresentationSnapshot),
-    resource_write(UiPresentationCommands, EditorSurfaces, EditorWorkflow),
+    resource_write(UiPresentationCommands, EditorSurfaces, EditorWorkflow, EditorDock),
     event_read(UiActionEvent)
 ))]
 #[derive(Default, Clone)]
@@ -29,6 +31,7 @@ pub struct EditorShell {
     workflow: EditorWorkflow,
     collections: collections::Collections,
     inspector: inspector::Inspector,
+    dock: dock::view::DockView,
 }
 
 impl Update for EditorShell {
@@ -37,10 +40,30 @@ impl Update for EditorShell {
             return;
         };
         let canvas = cx.entity();
-        let found = cx
+        let mut found = cx
             .resource::<UiPresentationSnapshot>()
             .map(|snapshot| self.elements.poll(&snapshot))
             .unwrap_or_default();
+        if let Some(snapshot) = cx.resource::<UiPresentationSnapshot>() {
+            found.extend(self.dock.poll(&snapshot));
+        }
+        let dock_bounds = cx
+            .resource::<UiPresentationSnapshot>()
+            .and_then(|snapshot| {
+                let rect = snapshot
+                    .element(self.elements.get("dock-area")?)?
+                    .rect
+                    .get()?;
+                Some((
+                    rect.window,
+                    [rect.x, rect.y, rect.width.get(), rect.height.get()],
+                ))
+            });
+        let dock_frame = cx.resource_mut::<dock::EditorDock>().and_then(|mut dock| {
+            let (window, bounds) = dock_bounds?;
+            dock.bounds.insert(window, bounds);
+            dock.frames.get(&window).cloned()
+        });
         let targets: Vec<_> = cx
             .resource::<UiPresentationSnapshot>()
             .map(|snapshot| {
@@ -69,11 +92,19 @@ impl Update for EditorShell {
             .resource::<EditorSurfaces>()
             .map(|surfaces| surfaces.metrics);
         let events: Vec<_> = cx.events::<UiActionEvent>().iter().cloned().collect();
+        self.dock.begin_frame();
         for event in &events {
             if event.canvas != canvas || event.sequence() <= self.last_action {
                 continue;
             }
             self.last_action = event.sequence();
+            if cx
+                .resource_mut::<dock::EditorDock>()
+                .is_some_and(|mut dock| self.dock.handle(event, &mut dock))
+            {
+                changed = true;
+                continue;
+            }
             if let Some(result) = browser::handle(event, &session) {
                 self.error = result.err().unwrap_or_default();
                 changed = true;
@@ -136,6 +167,7 @@ impl Update for EditorShell {
             && !changed
             && found.is_empty()
             && self.workflow == workflow
+            && self.dock.matches(dock_frame.as_ref())
         {
             return;
         }
@@ -166,6 +198,16 @@ impl Update for EditorShell {
             &self.elements,
         );
         presentation::publish_workflow(&mut commands, document, &workflow);
+        if let Some(frame) = &dock_frame {
+            self.dock.publish(
+                &mut commands,
+                document,
+                generation,
+                frame,
+                &self.elements,
+                &mut self.collections,
+            );
+        }
         self.workflow = workflow;
         self.document = Some((document, generation));
         self.version = snapshot.version;

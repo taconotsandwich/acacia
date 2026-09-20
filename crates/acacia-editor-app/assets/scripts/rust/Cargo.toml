@@ -9,6 +9,7 @@ acacia-core = { path = "../../../../acacia-core" }
 acacia-editor = { path = "../../../../acacia-editor", default-features = false, features = ["editor-package-acacia-editor"] }
 acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"] }
 acacia-editor-protocol = { path = "../../../../acacia-editor-protocol" }
+acacia-editor-theme = { path = "../../../../acacia-editor-theme" }
 acacia-script-rs = { path = "../../../../acacia-script-rs" }
 acacia-ui = { path = "../../../../acacia-ui" }
 acacia-ui-api = { path = "../../../../acacia-ui-api" }

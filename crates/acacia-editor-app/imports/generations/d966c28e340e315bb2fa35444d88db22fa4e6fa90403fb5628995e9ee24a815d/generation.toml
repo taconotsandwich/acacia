@@ -1,9 +1,9 @@
 schema = 1
-registry_sha256 = "781113533929ceec25684e380551322875936ecb73abd537b5e0482c7d177ad4"
+registry_sha256 = "3e0cba6fbe761f54c03ef0bb169d0e0498cd05231273cdc0f4732b5a7dbcd2b7"
 
 [[manifests]]
 target_key = "p5_macos-a7_aarch64-rclient-fbc-m4096"
-manifest_sha256 = "1e9e5c66ed117c86b7860c2d54a02f4eb394532ec904438c219cfe4031bebc7c"
+manifest_sha256 = "cdc7413edb9d89611488c0e7455f635c6e9f26b1f3c4cc568a39362e8b5879b2"
 
 [manifests.target]
 platform = "macos"

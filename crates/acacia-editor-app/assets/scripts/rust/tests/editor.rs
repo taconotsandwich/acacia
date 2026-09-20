@@ -59,6 +59,27 @@ fn fixture() -> (App, SessionThread, acacia_core::Entity) {
     app.add_resource(WindowCommands::default());
     app.add_resource(acacia_input::InputResource::new());
     app.add_resource(thread.handle());
+    let mut dock = acacia_editor::dock::controller::DockState::new();
+    dock.set_area(1280.0, 674.0);
+    dock.resolve();
+    let mut ui_dock = acacia_editor_ui::dock::EditorDock::default();
+    ui_dock.frames.insert(
+        0,
+        acacia_editor_ui::dock::DockFrame {
+            owner: acacia_editor::dock::controller::DockWindow::Main,
+            leaves: dock
+                .layout()
+                .leaves
+                .iter()
+                .map(|leaf| dock.leaf(leaf))
+                .collect(),
+            splitters: dock.layout().splitters.clone(),
+            menu: dock.window_menu_entries(),
+            drop_rect: None,
+        },
+    );
+    app.add_resource(ui_dock);
+    NativeScriptHost::expose_resource::<acacia_editor_ui::dock::EditorDock>(&mut app).unwrap();
     app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
     app.add_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
     NativeScriptHost::expose_resource::<SessionHandle>(&mut app).unwrap();
@@ -448,3 +469,6 @@ fn inspector_draft_cannot_edit_a_new_selection() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[path = "editor/dock.rs"]
+mod dock;

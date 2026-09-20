@@ -1,0 +1,298 @@
+use std::collections::BTreeMap;
+
+use acacia_app::App;
+use acacia_core::{Entity, Resource};
+use acacia_ecs::{Phase, World};
+use acacia_editor::dock::controller::{DockLeaf, DockTab, DockWindow};
+use acacia_editor_host::{dock_windows::DockSnapshot, session_thread::SessionHandle};
+use acacia_editor_ui::dock::{DockFrame, EditorDock};
+use acacia_scripting_core::PendingScriptFields;
+use acacia_ui::{UICanvas, UiDocumentStore};
+use acacia_window::{WindowCommands, WindowDescriptor, WindowId, Windows, PRIMARY_WINDOW_ID};
+
+mod actions;
+
+struct FloatingWindow {
+    panel: String,
+    canvas: Entity,
+    confirmed: bool,
+}
+
+#[derive(Default)]
+struct DockWindows {
+    floating: BTreeMap<WindowId, FloatingWindow>,
+    previous: Option<DockSnapshot>,
+}
+impl Resource for DockWindows {}
+
+pub fn install(app: &mut App) {
+    app.add_resource(EditorDock::default());
+    app.add_resource(DockWindows::default());
+    app.add_exclusive_system(Phase::LateUpdate, sync);
+}
+
+fn sync(world: &mut World) {
+    let mut state = std::mem::take(world.resource_mut::<DockWindows>());
+    let handle = world.resource::<SessionHandle>().clone();
+    let requests = std::mem::take(&mut world.resource_mut::<EditorDock>().requests);
+    let bounds = world.resource::<EditorDock>().bounds.clone();
+    let windows = world.resource::<Windows>().states.clone();
+    let closed: Vec<_> = state
+        .floating
+        .iter()
+        .filter(|(id, _)| !windows.contains_key(id))
+        .map(|(id, floating)| (*id, floating.panel.clone(), floating.confirmed))
+        .collect();
+    for (id, _, _) in &closed {
+        if let Some(floating) = state.floating.remove(id) {
+            world.despawn(floating.canvas);
+        }
+        world.resource_mut::<EditorDock>().bounds.remove(&id.0);
+    }
+    for floating in state.floating.values_mut() {
+        floating.confirmed = true;
+    }
+    let owners: BTreeMap<_, _> = state
+        .floating
+        .iter()
+        .map(|(id, floating)| (id.0, DockWindow::Floating(floating.panel.clone())))
+        .chain([(0, DockWindow::Main)])
+        .collect();
+    let previous = state.previous.take();
+    let result = handle.with_services(move |services| {
+        let before = previous.unwrap_or_else(|| DockSnapshot::capture(&services.dock().borrow()));
+        let mut save = !closed.is_empty();
+        for (_, panel, confirmed) in closed {
+            let owner = DockWindow::Floating(panel.clone());
+            services.clear_window_input(&owner);
+            let mut dock = services.dock().borrow_mut();
+            dock.cancel_panel_drag(&owner);
+            if confirmed {
+                dock.close_floating_window(&panel);
+            } else {
+                let error = format!("Failed to create window for {}.", dock.title_for(&panel));
+                acacia_editor_host::dock_windows::complete_floating_window(
+                    &mut dock,
+                    &mut services.session().borrow_mut(),
+                    &panel,
+                    Err(error),
+                );
+            }
+        }
+        if let Some([x, y, width, height]) = bounds.get(&0).copied() {
+            let mut dock = services.dock().borrow_mut();
+            dock.set_area_origin(x, y);
+            dock.set_area(width, height);
+            dock.resolve();
+        }
+        for mut request in requests {
+            let Some(owner) = owners.get(&request.window) else {
+                continue;
+            };
+            actions::translate(&mut request.action, request.window, &windows);
+            save |= actions::apply(services, owner, request.action);
+        }
+        let effects = before.effects(&services.dock().borrow());
+        for owner in effects.reset_input {
+            services.clear_window_input(&owner);
+            services.dock().borrow_mut().cancel_panel_drag(&owner);
+        }
+        for (panel, open) in effects
+            .open_extensions
+            .into_iter()
+            .map(|panel| (panel, true))
+            .chain(
+                effects
+                    .close_extensions
+                    .into_iter()
+                    .map(|panel| (panel, false)),
+            )
+        {
+            let result = if open {
+                acacia_editor_host::managed_editor::open_window(&panel)
+            } else {
+                acacia_editor_host::managed_editor::close_window(&panel)
+            };
+            if let Err(error) = result {
+                services.session().borrow_mut().push_console_entry(
+                    acacia_editor::state::ConsoleEntry::error(
+                        format!("Managed window '{panel}': {error}"),
+                        "managed editor",
+                    ),
+                );
+            }
+        }
+        let mut dock = services.dock().borrow_mut();
+        dock.resolve();
+        if save {
+            if let Err(error) = dock.save() {
+                services.session().borrow_mut().push_console_entry(
+                    acacia_editor::state::ConsoleEntry::error(
+                        format!("Failed to save dock layout: {error}"),
+                        "dock",
+                    ),
+                );
+            }
+        }
+        let menu = dock.window_menu_entries();
+        let main = DockFrame {
+            owner: DockWindow::Main,
+            leaves: dock
+                .layout()
+                .leaves
+                .iter()
+                .map(|leaf| dock.leaf(leaf))
+                .collect(),
+            splitters: dock.layout().splitters.clone(),
+            menu: menu.clone(),
+            drop_rect: dock
+                .panel_drag()
+                .and_then(|drag| drag.target_rect)
+                .map(|mut rect| {
+                    let origin = dock.area_origin();
+                    rect[0] -= origin.0;
+                    rect[1] -= origin.1;
+                    rect
+                }),
+        };
+        let floating = dock
+            .floating_panels()
+            .into_iter()
+            .map(|panel| {
+                let title = dock.title_for(&panel);
+                (panel, title)
+            })
+            .collect::<Vec<_>>();
+        (DockSnapshot::capture(&dock), main, floating)
+    });
+    let Some((snapshot, main, floating)) = result else {
+        *world.resource_mut::<DockWindows>() = state;
+        return;
+    };
+    state.previous = Some(snapshot);
+    let removed: Vec<_> = state
+        .floating
+        .iter()
+        .filter(|(_, window)| !floating.iter().any(|(panel, _)| panel == &window.panel))
+        .map(|(id, _)| *id)
+        .collect();
+    for id in removed {
+        let window = state.floating.remove(&id).unwrap();
+        world.despawn(window.canvas);
+        world.resource_mut::<WindowCommands>().request_close_for(id);
+        world.resource_mut::<EditorDock>().bounds.remove(&id.0);
+    }
+    for (panel, title) in &floating {
+        if state.floating.values().any(|window| &window.panel == panel) {
+            continue;
+        }
+        if let Some((id, canvas)) = create_canvas_window(world, title) {
+            state.floating.insert(
+                id,
+                FloatingWindow {
+                    panel: panel.clone(),
+                    canvas,
+                    confirmed: false,
+                },
+            );
+        }
+    }
+    let mut frames = BTreeMap::from([(0, main.clone())]);
+    for (id, window) in &state.floating {
+        let Some(native) = world.resource::<Windows>().get(*id).cloned() else {
+            continue;
+        };
+        let rect = world
+            .resource::<EditorDock>()
+            .bounds
+            .get(&id.0)
+            .copied()
+            .unwrap_or([
+                0.0,
+                0.0,
+                native.width as f32 / native.scale_factor as f32,
+                native.height as f32 / native.scale_factor as f32,
+            ]);
+        let title = floating
+            .iter()
+            .find(|(panel, _)| panel == &window.panel)
+            .map(|(_, title)| title.clone())
+            .unwrap_or_default();
+        frames.insert(
+            id.0,
+            DockFrame {
+                owner: DockWindow::Floating(window.panel.clone()),
+                leaves: vec![DockLeaf {
+                    x: 0.0,
+                    y: 0.0,
+                    w: rect[2],
+                    h: rect[3],
+                    tabs: vec![DockTab {
+                        panel_id: window.panel.clone(),
+                        title: title.clone(),
+                        short_title: title,
+                        active: true,
+                    }],
+                    selected_panel: window.panel.clone(),
+                    selected_panel_known: acacia_editor::panels::descriptor(&window.panel)
+                        .is_some(),
+                    empty: false,
+                }],
+                splitters: vec![],
+                menu: main.menu.clone(),
+                drop_rect: None,
+            },
+        );
+    }
+    world.resource_mut::<EditorDock>().frames = frames;
+    *world.resource_mut::<DockWindows>() = state;
+}
+
+fn create_canvas_window(world: &mut World, title: &str) -> Option<(WindowId, Entity)> {
+    let document = world
+        .resource::<UiDocumentStore>()
+        .iter()
+        .find_map(|(entity, _)| {
+            let canvas = world.get_component::<UICanvas>(*entity)?;
+            (canvas.target_window == PRIMARY_WINDOW_ID).then(|| canvas.document.clone())
+        })?;
+    let descriptor = WindowDescriptor {
+        title: format!("{title} — Acacia"),
+        width: 900,
+        height: 600,
+        decorations: true,
+        ..Default::default()
+    };
+    let id = world.resource_mut::<Windows>().create(&descriptor);
+    world
+        .resource_mut::<WindowCommands>()
+        .create_for(id, descriptor);
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        UICanvas {
+            document,
+            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            target_window: id,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [900.0, 600.0],
+            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: false,
+            face_camera: false,
+        },
+    );
+    let mut fields = PendingScriptFields::default();
+    fields.insert_authored_fields_with_enabled(
+        "acacia_editor_ui::EditorShell".into(),
+        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        true,
+    );
+    world.add_component(entity, fields);
+    Some((id, entity))
+}

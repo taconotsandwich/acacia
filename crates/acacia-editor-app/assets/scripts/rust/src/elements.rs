@@ -53,7 +53,17 @@ impl Elements {
             "project-name",
             "world-surface",
             "world-overlay",
-        ] {
+            "dock-area",
+            "dock-tabs",
+            "dock-splitters",
+            "dock-drop",
+        ]
+        .into_iter()
+        .chain(
+            crate::dock::PANEL_ELEMENTS
+                .into_iter()
+                .map(|(_, element)| element),
+        ) {
             self.pending
                 .push((name, commands.find_element(document, name)));
         }

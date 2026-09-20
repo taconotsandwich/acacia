@@ -16,7 +16,7 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "723d3960-7658-4f47-abdb-033d2b745123"
 source_key = "project://assets/scripts/rust/Cargo.toml"
-content_sha256 = "09b0aba9ea5ec5684352d19f9d985e9a4a40b187214f71757bd75642f080999c"
+content_sha256 = "553ddd3ad249f3ec1927cce7622bd14d6de90f804dc9c5cdab58af01c8a81956"
 
 [records.action.settings]
 
@@ -29,8 +29,8 @@ max_texture_size = 4096
 
 [records.action.importer]
 importer_id = "copy"
-algorithm_version = "verbatim-typed-fonts"
-action_variant = "verbatim-typed-fonts"
+algorithm_version = "verbatim-typed-fonts-and-stylesheets"
+action_variant = "verbatim-typed-fonts-and-stylesheets"
 package_identity = "acacia-core"
 engine_identity = "0.1.0"
 
@@ -40,7 +40,42 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "723d3960-7658-4f47-abdb-033d2b745123"
 type_name = "acacia.loader.text"
-object_sha256 = "09b0aba9ea5ec5684352d19f9d985e9a4a40b187214f71757bd75642f080999c"
+object_sha256 = "553ddd3ad249f3ec1927cce7622bd14d6de90f804dc9c5cdab58af01c8a81956"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
+source_key = "project://assets/ui/editor.css"
+content_sha256 = "44c16dd8f81466c65d2360bb9a1ea2dd30fdc5f0f9e769c94ff85b2a44dfb506"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "macos"
+architecture = "aarch64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "copy"
+algorithm_version = "verbatim-typed-fonts-and-stylesheets"
+action_variant = "verbatim-typed-fonts-and-stylesheets"
+package_identity = "acacia-core"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
+type_name = "acacia.uicore.cascadingstylesheets"
+object_sha256 = "44c16dd8f81466c65d2360bb9a1ea2dd30fdc5f0f9e769c94ff85b2a44dfb506"
 
 [[records]]
 
@@ -51,7 +86,7 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 source_key = "project://assets/ui/editor.html"
-content_sha256 = "7cf498f35b86923f191bb8353b0a9c2405165792180cc95793fed592d2a6614f"
+content_sha256 = "7b4f1aad338b0c19902489dead48fbb4a6a2f5b36177a3667e78b334197e8f0a"
 
 [records.action.settings]
 
@@ -75,7 +110,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "474561f8bb55a8aa9fc5e7f41ad743435a096911561e5a74f334ecc9e7616cbe"
+object_sha256 = "b04dbe4e84dc6da77b5e35bec5b4ae66f70edb68c29655321dfe31eef1cbea7a"
 
 [[records]]
 

@@ -55,6 +55,8 @@ fn tick(world: &mut World) {
             ))
         })
         .collect();
+    world.resource_mut::<EditorSurfaces>().targets =
+        bindings.iter().map(|(target, _, _)| *target).collect();
     let measured = |kind| {
         bindings.iter().find_map(|(target, _, scale)| {
             (target.kind == kind)

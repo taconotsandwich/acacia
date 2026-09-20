@@ -6,6 +6,7 @@ use acacia_editor_host::startup::paths;
 use acacia_runtime::application::{ApplicationPlugin, APPLICATION_PLUGINS};
 use acacia_runtime::{AppBootInfo, NativeScriptHost};
 
+mod native_windows;
 mod services;
 mod surfaces;
 
@@ -36,7 +37,9 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
     app.add_resource(thread);
     app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
     app.add_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
+    native_windows::install(app);
     surfaces::install(app);
+    NativeScriptHost::expose_resource::<acacia_editor_ui::dock::EditorDock>(app)?;
     NativeScriptHost::expose_resource::<SessionHandle>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::surfaces::EditorSurfaces>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::workflow::EditorWorkflow>(app)
