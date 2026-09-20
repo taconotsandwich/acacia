@@ -347,6 +347,8 @@ export component SectionHeader inherits Rectangle {
         expanded: !root.item.collapsed;
         tooltip: root.item.collapsed ? "Expand section" : "Collapse section";
         toggled => {
+            // Commit and release a focused field before folding destroys it.
+            EditorActions.focus-window-root();
             InspectorContract.toggle-section-fold(root.item.field-key);
         }
     }
@@ -473,6 +475,7 @@ export component SectionHeader inherits Rectangle {
         mouse-cursor: MouseCursor.pointer;
         pointer-event(event) => {
             if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                EditorActions.focus-window-root();
                 InspectorContract.toggle-section-fold(root.item.field-key);
             } else if (root.node-target
                 && root.item.is-removable
