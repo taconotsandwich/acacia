@@ -5,14 +5,16 @@ impl AcaciaApp {
     pub(super) fn route_menu_shortcuts(&mut self) {
         #[cfg(not(target_os = "macos"))]
         {
-            let Some(inputs) = self.app.world.get_resource::<WindowInputFrames>() else {
-                return;
+            let inputs: Vec<_> = {
+                let Some(inputs) = self.app.world.get_resource::<WindowInputFrames>() else {
+                    return;
+                };
+                inputs
+                    .iter()
+                    .filter(|(_, input)| input.focused() && !input.key_transitions().is_empty())
+                    .map(|(id, input)| (input.clone(), self.window_text_input_enabled(id)))
+                    .collect()
             };
-            let inputs: Vec<_> = inputs
-                .iter()
-                .filter(|(_, input)| input.focused() && !input.key_transitions().is_empty())
-                .map(|(id, input)| (input.clone(), self.window_text_input_enabled(id)))
-                .collect();
             if let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>() {
                 for (input, text_focused) in inputs {
                     menus.route_shortcut(&input, text_focused, false);
