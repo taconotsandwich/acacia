@@ -1,6 +1,5 @@
 use super::{vec_model, PanelSurfaces};
 use acacia_editor::presentation::asset_structure::AssetStructurePanel;
-pub(super) use acacia_editor::presentation::assets::selected_asset;
 use acacia_editor::state::EditorPanelSnapshot;
 
 pub(super) fn set_asset_structure(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {

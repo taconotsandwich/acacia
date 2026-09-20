@@ -3,10 +3,11 @@ use slint::SharedString;
 
 use super::PanelSurfaces;
 
-use super::asset_structure::selected_asset;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_editor::authoring_source::is_ui_document_asset;
 use acacia_editor::presentation::asset_structure::AssetStructurePanel;
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_editor::presentation::assets::selected_asset;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_editor::presentation::preview::css_source_preview;
 use acacia_editor::presentation::preview::{asset_preview_context, world_viewport_context};

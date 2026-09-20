@@ -58,7 +58,7 @@ use crate::{
 };
 use acacia_editor_host::thumbnails::ThumbnailCache;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "editor-package-acacia-ui"))]
 use acacia_editor::presentation::preview::asset_has_preview;
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
 use acacia_editor::presentation::preview::css_source_preview;
