@@ -13,6 +13,7 @@ use crate::platform::ManagedHostMode;
 
 mod linux;
 mod macos;
+mod windows;
 #[cfg(test)]
 use macos::is_macho_magic;
 use macos::{build_info_plist, sign_macos_bundle};
@@ -131,8 +132,8 @@ pub fn bundle_windows(
             "windows",
             bundle_dir,
             &mut destinations,
-        )
-        .map(|_| ())
+        )?;
+        windows::stage_mingw_runtime(bundle_dir)
     })
 }
 

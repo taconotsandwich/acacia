@@ -198,7 +198,7 @@ fn configure_windows_runtime_build_env(
 ///
 /// The `.exe` spelling is not probed here: a Windows host gets it from
 /// `PATHEXT` inside the lookup, and no Unix host ships a suffixed cross tool.
-fn resolve_mingw_tool(name: &str) -> Result<PathBuf, CliError> {
+pub(crate) fn resolve_mingw_tool(name: &str) -> Result<PathBuf, CliError> {
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|paths| std::env::split_paths(&paths).collect())
         .unwrap_or_default();

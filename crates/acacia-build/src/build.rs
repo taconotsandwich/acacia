@@ -87,7 +87,7 @@ mod runtime_manifest;
 #[path = "build/runtime_stage.rs"]
 mod runtime_stage;
 #[path = "build/runtime_toolchain.rs"]
-mod runtime_toolchain;
+pub(crate) mod runtime_toolchain;
 #[path = "build/scripting_package.rs"]
 mod scripting_package;
 #[path = "build/shader_validation.rs"]
