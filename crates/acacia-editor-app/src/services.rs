@@ -22,18 +22,18 @@ pub fn install_logging(sender: acacia_console::LogCollectorSender) {
         .try_init();
 }
 
-pub fn create(
-    project: &Path,
-    logs: LogCollectorReceiver,
-    #[cfg(feature = "editor-package-acacia-rendering3d")] gpu: Option<acacia_gpu::GpuDevice>,
-) -> Result<EditorServices, String> {
+pub fn create(project: &Path, logs: LogCollectorReceiver) -> Result<EditorServices, String> {
     let prepared = prepare_editor(project, false).map_err(|error| error.to_string())?;
     let mut session = prepared.session;
+    // The viewport's baked shaders target wgpu. Its offscreen device stays
+    // separate from the application's native presentation device.
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    let gpu = acacia_editor_host::viewport_world::app::create_editor_gpu()
+        .map_err(|error| error.to_string())?;
     let renderer = |width, height| {
         #[cfg(feature = "editor-package-acacia-rendering3d")]
-        if let Some(gpu) = gpu.as_ref() {
-            return ViewportRenderer::new_with_gpu(width, height, gpu.clone());
-        }
+        return ViewportRenderer::new_with_gpu(width, height, gpu.clone());
+        #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
         ViewportRenderer::new(width, height)
     };
     let mut renderers = VisibleRenderers {

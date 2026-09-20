@@ -314,8 +314,22 @@ fn validate_release_graph(
     }
 
     let expected_backend = rhi_backend_package(target.graphics_backend());
+    if expected_backend != "acacia-rhi-wgpu"
+        && graph
+            .packages
+            .get("acacia-gpu")
+            .is_some_and(|features| features.contains("wgpu"))
+    {
+        return release_graph_error("feature 'acacia-gpu::wgpu' overriding the target backend");
+    }
     for package in RHI_BACKEND_PACKAGES {
-        if package != expected_backend && graph.packages.contains_key(package) {
+        // Authoring tools can open additional offscreen devices through explicit
+        // backend factories. The application's default device still uses the
+        // platform backend, enforced above and by its presence below.
+        if project_kind == ProjectKind::Runtime
+            && package != expected_backend
+            && graph.packages.contains_key(package)
+        {
             return release_graph_error(&format!(
                 "GPU backend '{package}' on a target that links '{expected_backend}'"
             ));

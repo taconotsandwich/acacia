@@ -30,20 +30,8 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
     );
     let (logs, receiver) = acacia_console::LogCollector::channel();
     services::install_logging(logs);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    let gpu = app
-        .world
-        .get_resource::<acacia_gpu::GpuDevice>()
-        .map(|gpu| gpu.clone());
-    let thread = SessionThread::spawn_services(move || {
-        services::create(
-            &project,
-            receiver,
-            #[cfg(feature = "editor-package-acacia-rendering3d")]
-            gpu,
-        )
-    })
-    .map_err(|error| error.to_string())?;
+    let thread = SessionThread::spawn_services(move || services::create(&project, receiver))
+        .map_err(|error| error.to_string())?;
     app.add_resource(thread.handle());
     app.add_resource(thread);
     app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());

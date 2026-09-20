@@ -148,6 +148,37 @@ fn project_kind_is_explicit_and_defaults_to_runtime() {
     .is_err());
 }
 
+#[test]
+fn tool_offscreen_backends_do_not_change_the_application_backend() {
+    let mut graph = graph_with_packages(&["acacia-gpu", "acacia-rhi-ash", "acacia-rhi-wgpu"]);
+    validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+        ProjectKind::Tool,
+    )
+    .unwrap();
+    assert!(validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+        ProjectKind::Runtime
+    )
+    .is_err());
+    graph
+        .packages
+        .get_mut("acacia-gpu")
+        .unwrap()
+        .insert("wgpu".into());
+    assert!(validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+        ProjectKind::Tool
+    )
+    .is_err());
+}
+
 fn assert_no_std_error(graph: &ReleaseGraph, target: TargetPlatform, finding: &str) {
     let error = validate_release_graph(graph, target, BuildHostKind::NoStd, ProjectKind::Runtime)
         .unwrap_err();
