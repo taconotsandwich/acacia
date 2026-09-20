@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 mod bootstrap;
 #[path = "managed_editor/declarations.rs"]
 mod declarations;
+pub(crate) mod live_host;
 mod node_creation;
 #[path = "managed_editor/paths.rs"]
 mod paths;
@@ -26,8 +27,9 @@ pub use declarations::{
 
 pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, DeclarationProducer};
 pub use project::{
-    apply_startup_inspector_editors, load_project_editor_declarations,
-    load_project_startup_declarations, reload_project_editor_declarations,
+    apply_startup_inspector_editors, load_builtin_editor_declarations,
+    load_project_editor_declarations, load_project_startup_declarations,
+    reload_project_editor_declarations,
 };
 pub use rust_producer::RustDeclarationProducer;
 
@@ -132,6 +134,7 @@ pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
         required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
     let editor_dll = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
     let host = shared_managed_editor_host(&runtime_config)?;
+    live_host::bind(host.runtime(), &editor_dll)?;
     let shutdown = resolve_callback::<StartupShutdownFn>(
         host.runtime(),
         &editor_dll,
@@ -150,6 +153,7 @@ fn invoke_startup_string(method: &str, value: &str) -> Result<(), ManagedEditorI
     let bytes_len =
         i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     let host = shared_managed_editor_host(&runtime_config)?;
+    live_host::bind(host.runtime(), &editor_dll)?;
     let invoke = resolve_callback::<StartupStringFn>(host.runtime(), &editor_dll, method)?;
     let rc = unsafe { invoke(bytes.as_ptr(), bytes_len) };
     if rc != 0 {

@@ -4,6 +4,20 @@ use super::{
     DeclarationProducer, ManagedEditorDeclarations, ManagedEditorLoadError, RustDeclarationProducer,
 };
 
+pub fn load_builtin_editor_declarations(
+) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+    #[cfg(all(
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-ui"
+    ))]
+    return super::bootstrap::coreclr_builtin_declarations();
+    #[cfg(not(all(
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-ui"
+    )))]
+    Ok(ManagedEditorDeclarations::default())
+}
+
 /// Load one complete startup set. Rust artifacts are validated before asking
 /// the managed host to reload, and callers install the result only on success.
 pub fn load_project_startup_declarations(

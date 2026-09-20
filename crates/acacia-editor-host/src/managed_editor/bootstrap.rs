@@ -38,15 +38,25 @@ pub(super) fn coreclr_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+    coreclr_declarations(&editor_plugin_paths(extra_plugin_assembly))
+}
+
+pub(super) fn coreclr_builtin_declarations(
+) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+    coreclr_declarations(&[])
+}
+
+fn coreclr_declarations(
+    plugin_paths: &[String],
+) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let _load = STARTUP_LOAD_GATE
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorLoadError::DotnetDirNotFound)?;
     let runtime_config = required_file(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
     let editor_dll = required_file(dotnet_dir.join("Acacia.Editor.dll"))?;
-    let plugin_paths = editor_plugin_paths(extra_plugin_assembly);
     let plugin_paths_json =
-        serde_json::to_string(&plugin_paths).map_err(ManagedEditorLoadError::PluginListEncode)?;
+        serde_json::to_string(plugin_paths).map_err(ManagedEditorLoadError::PluginListEncode)?;
 
     let host = shared_managed_editor_host(&runtime_config)?;
     let load = resolve_callback::<LoadStartupDeclarationsFn>(

@@ -3,7 +3,8 @@ use std::path::Path;
 use acacia_editor::{host::EditorHost, session::EditorSession, state::ConsoleEntry};
 
 use crate::managed_editor::{
-    apply_startup_inspector_editors, load_project_editor_declarations, ManagedEditorDeclarations,
+    apply_startup_inspector_editors, load_builtin_editor_declarations,
+    load_project_editor_declarations, ManagedEditorDeclarations,
 };
 use crate::project_init::{empty_editor, open_project};
 use crate::project_packages::validate_startup_editor_package_support;
@@ -35,10 +36,11 @@ pub fn prepare_editor(
                 format!("Startup project failed to load: {failure}"),
                 "project",
             ));
+            let declarations = recovery_declarations(&mut session);
             Ok(PreparedEditor {
                 host,
                 session,
-                declarations: ManagedEditorDeclarations::default(),
+                declarations,
                 failure: Some(failure),
             })
         }
@@ -62,7 +64,7 @@ fn prepare_project(
                 format!("Project editor extensions are unavailable: {error}. Rebuild the project's scripts or plugins to load its editor extensions."),
                 "scripting",
             ));
-            ManagedEditorDeclarations::default()
+            recovery_declarations(&mut session)
         }
     };
     let applied = apply_startup_inspector_editors(&mut session, &declarations);
@@ -81,6 +83,19 @@ fn prepare_project(
         declarations,
         failure: None,
     })
+}
+
+fn recovery_declarations(session: &mut EditorSession) -> ManagedEditorDeclarations {
+    match load_builtin_editor_declarations() {
+        Ok(declarations) => declarations,
+        Err(error) => {
+            session.push_console_entry(ConsoleEntry::error(
+                format!("Built-in editor declarations are unavailable: {error}. Repair the editor installation to restore its authoring menus."),
+                "editor",
+            ));
+            ManagedEditorDeclarations::default()
+        }
+    }
 }
 
 pub fn initial_panel_availability(

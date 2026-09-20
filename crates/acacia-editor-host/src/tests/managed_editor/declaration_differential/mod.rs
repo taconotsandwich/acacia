@@ -3,6 +3,7 @@ use std::hash::Hash;
 use std::sync::OnceLock;
 
 mod managed_reload;
+mod recovery;
 
 static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 

@@ -844,10 +844,12 @@ files = [
 requirements = [["acacia-rendering"], ["acacia-ui"]]
 files = [
   "Authoring.cs",
+  "CallbackEditorHostTransport.cs",
   "EditorAssets.cs",
   "EditorPlugin.cs",
   "EditorPluginBootstrap.cs",
   "EditorPluginLoadContext.cs",
+  "EditorPluginLiveHost.cs",
   "EditorPluginStartupSession.cs",
   "ManagedEditorDeclarations.Validation.cs",
   "ManagedEditorDeclarations.cs",

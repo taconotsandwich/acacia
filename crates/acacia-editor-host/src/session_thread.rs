@@ -387,6 +387,7 @@ fn serve<F>(
         };
         // A dropped reply channel means the caller gave up; the session keeps
         // the effect either way, exactly as an in-thread dispatch would.
+        let _managed_host = session.managed_scope();
         let _ = reply.send(SessionReply::new(job(&mut session)));
     }
     // Explicit, because it is the point: the session is destroyed on the thread

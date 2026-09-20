@@ -86,6 +86,33 @@ impl EditorServices {
     pub fn session(&self) -> &Rc<RefCell<EditorSession>> {
         &self.session
     }
+
+    pub fn dispatch(
+        &self,
+        host: &acacia_editor::host::EditorHost,
+        metrics: crate::render_coordinator::tick::EditorSurfaceMetrics,
+        request: &acacia_editor_protocol::EditorHostRequest,
+    ) -> acacia_editor_protocol::EditorHostResponse {
+        if self.session.try_borrow_mut().is_err() {
+            return acacia_editor_protocol::EditorHostResponse::error(
+                acacia_editor_protocol::EditorHostErrorKind::State,
+                "editor route dispatch cannot be reentered",
+            );
+        }
+        let mut response =
+            crate::live_routes::dispatch_request(host, self, metrics, request).response;
+        let hints = acacia_editor::protocol::refresh_hints(&response);
+        let refresh = self
+            .render
+            .refresh_editor(&mut self.session.borrow_mut(), &hints);
+        response.refresh_hints = refresh
+            .hints
+            .iter()
+            .map(|hint| format!("{hint:?}"))
+            .collect();
+        self.session.borrow_mut().publish_snapshot();
+        response
+    }
     pub fn project_root(&self) -> Option<PathBuf> {
         let session = self.session.borrow();
         (!session.project_path().is_empty()).then(|| PathBuf::from(session.project_path()))

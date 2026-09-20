@@ -7,8 +7,8 @@ use crate::render_coordinator::tick::EditorSurfaceMetrics;
 pub(super) enum SessionState {
     Session(EditorSession),
     Live {
-        services: Box<EditorServices>,
-        metrics: EditorSurfaceMetrics,
+        services: std::rc::Rc<EditorServices>,
+        metrics: std::rc::Rc<std::cell::Cell<EditorSurfaceMetrics>>,
         thumbnails: crate::thumbnails::ThumbnailCache<std::sync::Arc<image::RgbaImage>>,
     },
 }
@@ -16,12 +16,12 @@ pub(super) enum SessionState {
 impl SessionState {
     pub fn live(services: EditorServices) -> Self {
         Self::Live {
-            services: Box::new(services),
-            metrics: EditorSurfaceMetrics {
+            services: std::rc::Rc::new(services),
+            metrics: std::rc::Rc::new(std::cell::Cell::new(EditorSurfaceMetrics {
                 world: None,
                 asset_preview: None,
                 game_view: None,
-            },
+            })),
             thumbnails: crate::thumbnails::ThumbnailCache::new(std::sync::Arc::new),
         }
     }
@@ -30,6 +30,18 @@ impl SessionState {
         match self {
             Self::Session(session) => job(session),
             Self::Live { services, .. } => job(&mut services.session().borrow_mut()),
+        }
+    }
+
+    pub fn managed_scope(&self) -> Option<crate::managed_editor::live_host::HostScope> {
+        match self {
+            Self::Live {
+                services, metrics, ..
+            } => Some(crate::managed_editor::live_host::HostScope::enter(
+                services,
+                metrics.clone(),
+            )),
+            Self::Session(_) => None,
         }
     }
 
@@ -57,7 +69,7 @@ impl SessionState {
 
     pub fn set_metrics(&mut self, next: EditorSurfaceMetrics) {
         if let Self::Live { metrics, .. } = self {
-            *metrics = next;
+            metrics.set(next);
         }
     }
 
@@ -66,22 +78,7 @@ impl SessionState {
             Self::Session(session) => EditorHost.dispatch(session, request),
             Self::Live {
                 services, metrics, ..
-            } => {
-                let mut response =
-                    crate::live_routes::dispatch_request(&EditorHost, services, *metrics, &request)
-                        .response;
-                let hints = acacia_editor::protocol::refresh_hints(&response);
-                let refresh = services
-                    .render()
-                    .refresh_editor(&mut services.session().borrow_mut(), &hints);
-                response.refresh_hints = refresh
-                    .hints
-                    .iter()
-                    .map(|hint| format!("{hint:?}"))
-                    .collect();
-                services.session().borrow_mut().publish_snapshot();
-                response
-            }
+            } => services.dispatch(&EditorHost, metrics.get(), &request),
         }
     }
 }

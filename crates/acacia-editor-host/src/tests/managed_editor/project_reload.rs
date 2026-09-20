@@ -97,6 +97,15 @@ fn load(project: &Path) -> ManagedEditorDeclarations {
 }
 
 #[test]
+fn an_unbuilt_project_does_not_resolve_its_native_build_graph_for_declarations() {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(project.path().join("acacia.toml"), project_manifest(true)).unwrap();
+    // A new checkout can have no downloaded plugin sources or Rust toolchain.
+    // Until an image is published there is no declaration artifact to inspect.
+    assert_eq!(load(project.path()), ManagedEditorDeclarations::default());
+}
+
+#[test]
 fn project_artifact_rebuild_replaces_declarations_and_failed_rebuild_preserves_them() {
     let project = fixture();
     assert_eq!(load(project.path()), ManagedEditorDeclarations::default());

@@ -23,10 +23,12 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
     <Compile Include="Authoring.cs" />
+    <Compile Include="CallbackEditorHostTransport.cs" />
     <Compile Include="EditorAssets.cs" />
     <Compile Include="EditorPlugin.cs" />
     <Compile Include="EditorPluginBootstrap.cs" />
     <Compile Include="EditorPluginLoadContext.cs" />
+    <Compile Include="EditorPluginLiveHost.cs" />
     <Compile Include="EditorPluginStartupSession.cs" />
     <Compile Include="ManagedEditorDeclarations.Validation.cs" />
     <Compile Include="ManagedEditorDeclarations.cs" />

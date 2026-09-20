@@ -9,7 +9,7 @@ public static partial class EditorPluginBootstrap
     internal sealed class EditorPluginStartupSession : IDisposable
     {
         private IEditorBridge? bridge = new EditorHostBridge(
-            new NativeEditorHost(new BootstrapTransport()));
+            new NativeEditorHost(new CallbackEditorHostTransport(() => startupHostCallback)));
         private readonly EditorPluginContext context = new();
         private readonly List<EditorPlugin> plugins = new();
         private EditorPluginLoadContext? loadContext;

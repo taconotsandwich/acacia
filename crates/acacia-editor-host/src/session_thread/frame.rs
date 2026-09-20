@@ -25,7 +25,7 @@ impl SessionState {
         else {
             return None;
         };
-        *metrics = next;
+        metrics.set(next);
         let now = Instant::now();
         let render = services.render().tick_visible(
             &mut services.session().borrow_mut(),

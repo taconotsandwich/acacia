@@ -21,7 +21,7 @@ pub(super) struct EditorTestHost {
 
 thread_local! {
     static MANAGED_HOST: RefCell<Option<Rc<RefCell<EditorSession>>>> = const { RefCell::new(None) };
-    static RESPONSE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    static RESPONSE: acacia_editor_protocol::callback::CallbackResponse = Default::default();
 }
 
 impl EditorTestHost {
@@ -131,7 +131,7 @@ impl Drop for EditorTestHost {
                 *current = None;
             }
         });
-        RESPONSE.with(|response| response.borrow_mut().clear());
+        RESPONSE.with(|response| response.clear());
     }
 }
 
@@ -231,54 +231,20 @@ unsafe extern "C" fn dispatch_managed(
     output: *mut u8,
     capacity: i32,
 ) -> i32 {
-    if length < 0
-        || capacity < 0
-        || (length > 0 && request.is_null())
-        || (capacity > 0 && output.is_null())
-    {
-        return -1;
-    }
-    std::panic::catch_unwind(|| {
-        if length > 0 {
-            let bytes = unsafe { std::slice::from_raw_parts(request, length as usize) };
-            let response = match serde_json::from_slice::<EditorHostRequest>(bytes) {
-                Ok(request) => MANAGED_HOST.with(|current| {
-                    let session = current.borrow().clone();
-                    match session {
-                        Some(session) => dispatch(&session, request),
-                        None => EditorHostResponse::error(
-                            EditorHostErrorKind::MissingRoute,
-                            "editor test session is not installed on this thread",
-                        ),
-                    }
-                }),
-                Err(error) => EditorHostResponse::error(
-                    EditorHostErrorKind::InvalidArguments,
-                    error.to_string(),
-                ),
-            };
-            RESPONSE.with(|cache| {
-                *cache.borrow_mut() =
-                    acacia_editor_protocol::encode_response_or_fallback(&response).into_bytes()
-            });
-        }
-        RESPONSE.with(|cache| {
-            let cache = cache.borrow();
-            if cache.is_empty() {
-                return -2;
-            }
-            let Ok(required) = i32::try_from(cache.len()) else {
-                return -3;
-            };
-            if capacity >= required {
-                unsafe {
-                    std::ptr::copy_nonoverlapping(cache.as_ptr(), output, cache.len());
+    RESPONSE.with(|response| unsafe {
+        response.exchange(request, length, output, capacity, |request| {
+            MANAGED_HOST.with(|current| {
+                let session = current.borrow().clone();
+                match session {
+                    Some(session) => dispatch(&session, request),
+                    None => EditorHostResponse::error(
+                        EditorHostErrorKind::MissingRoute,
+                        "editor test session is not installed on this thread",
+                    ),
                 }
-            }
-            required
+            })
         })
     })
-    .unwrap_or(-3)
 }
 
 fn setup(error: impl std::fmt::Display) -> TestFailure {

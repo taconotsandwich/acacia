@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{de::Error as _, ser::Error as _, Deserialize, Deserializer, Serialize, Serializer};
 
+pub mod callback;
 pub mod routes;
 pub mod startup;
 
