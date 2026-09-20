@@ -162,3 +162,59 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
         [0.0, 80.0]
     );
 }
+
+#[test]
+fn collection_removal_and_replacement_selection_publish_only_the_committed_selection() {
+    use acacia_ui_api::{UiCollectionChange, UiCollectionChangeData, UiCollectionId};
+    let markup = COLLECTION_MARKUP
+        .replace(
+            "<div id=\"list\"",
+            "<list-view selection-mode=\"single\" id=\"list\"",
+        )
+        .replace("</div></body>", "</list-view></body>");
+    let (mut world, canvas) = world(&markup);
+    let instance = collection_instance(&world, canvas);
+    let collection = UiCollectionId::from_name("rows");
+    let list = element(&world, canvas, "list");
+    queue(&mut world, |commands| {
+        let records = [
+            wire_record(commands, 1, "first"),
+            wire_record(commands, 2, "second"),
+        ];
+        commands.replace_collection(instance, collection, &records);
+        commands.set_selected_key(list, Some(UiCollectionKey::integer(1)));
+    });
+    frame(&mut world);
+    let start = world.resource::<UiActionStream>().next_cursor();
+    let (remove, select) = queue(&mut world, |commands| {
+        let remove = commands.apply_collection_diff(
+            instance,
+            collection,
+            &[UiCollectionChange::new(UiCollectionChangeData::Remove(
+                UiCollectionKey::integer(1),
+            ))],
+        );
+        let select = commands.set_selected_key(list, Some(UiCollectionKey::integer(2)));
+        (remove, select)
+    });
+    frame(&mut world);
+    served(&world, remove);
+    served(&world, select);
+    let stream = world.resource::<UiActionStream>();
+    let selections = stream
+        .iter_with_arena()
+        .filter(|(record, _)| {
+            record.event.sequence >= start && record.event.kind == UiActionKind::SelectionChanged
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(selections.len(), 1);
+    let acacia_ui_api::UiActionPayloadData::Selection(selection) =
+        selections[0].0.event.payload.data().unwrap()
+    else {
+        panic!("selection event");
+    };
+    assert_eq!(
+        arena_slice(selections[0].1, selection.selected_keys).unwrap(),
+        vec![UiCollectionKey::integer(2)]
+    );
+}

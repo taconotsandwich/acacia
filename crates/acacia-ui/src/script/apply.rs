@@ -69,18 +69,21 @@ pub(super) fn apply_commands(
             Ok(data) => apply_one(world, store, stream.as_deref_mut(), arena, out, data),
             Err(_) => Err(UiCommandError::WrongValueKind),
         };
-        for (&canvas, state) in store.iter_mut() {
-            crate::systems::selection_actions::flush(
-                state,
-                stream.as_deref_mut(),
-                canvas,
-                acacia_ui_api::UiActionModifiers::EMPTY,
-            );
-        }
         results.push(match outcome {
             Ok(value) => UiCommandResult::served(id, value),
             Err(error) => UiCommandResult::refused(id, error),
         });
+    }
+    // A collection edit can prune selection before a later command selects
+    // its replacement. Publish the committed selection once, so consumers
+    // do not turn that intermediate empty selection into an authoring action.
+    for (&canvas, state) in store.iter_mut() {
+        crate::systems::selection_actions::flush(
+            state,
+            stream.as_deref_mut(),
+            canvas,
+            acacia_ui_api::UiActionModifiers::EMPTY,
+        );
     }
     results
 }

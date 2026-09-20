@@ -27,11 +27,19 @@ impl MountedUiInstance {
             return false;
         }
         if self.keyed_view(idx).is_some() {
-            self.pending_selections
-                .push(super::keyed::PendingSelection {
-                    element: idx,
-                    selection: selection.clone(),
-                });
+            if let Some(pending) = self
+                .pending_selections
+                .iter_mut()
+                .find(|pending| pending.element == idx)
+            {
+                pending.selection = selection.clone();
+            } else {
+                self.pending_selections
+                    .push(super::keyed::PendingSelection {
+                        element: idx,
+                        selection: selection.clone(),
+                    });
+            }
         }
         self.nodes[idx as usize].selection = selection;
         crate::systems::controls::panels::selection_changed(self, idx);
