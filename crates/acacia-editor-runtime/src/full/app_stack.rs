@@ -46,42 +46,14 @@ pub(super) fn build_physics_app() -> App {
     app
 }
 
-// Open a GPU device on the Acacia RHI wgpu backend for the offscreen render
-// app. Explicit backend selection (rather than the native linked default) keeps
-// the device backend aligned with the wgpu shader library baked into this crate.
 #[cfg(feature = "editor-package-acacia-rendering")]
-fn create_offscreen_gpu() -> Option<acacia_gpu::GpuDevice> {
-    #[cfg(test)]
-    return shared_offscreen_gpu::get();
-    #[cfg(not(test))]
-    open_offscreen_gpu()
-}
+#[path = "app_stack/gpu.rs"]
+mod gpu;
+#[cfg(feature = "editor-package-acacia-rendering")]
+pub(super) use gpu::create_offscreen_gpu;
 
 #[cfg(feature = "editor-package-acacia-rendering")]
-fn open_offscreen_gpu() -> Option<acacia_gpu::GpuDevice> {
-    let config = acacia_gpu::adapter::graphics_config_from_adapter_env().ok()?;
-    let device = acacia_gpu::GpuDevice::new_with_backend_factory(
-        None,
-        &config,
-        "wgpu",
-        std::sync::Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
-    )
-    .ok()?;
-    acacia_gpu::adapter::validate_gpu_adapter(device, config.adapter.software).ok()
-}
-
-// `build_render_app` runs once per offscreen test, and a backend device opened
-// while another libtest thread is opening or closing one faults the Vulkan
-// loader as it walks its device list. Open the wgpu-pinned device once for the
-// process and hand out clones, mirroring the master `acacia_gpu::test_helpers`
-// keeps for the linked backend. The exit teardown it registers drops this one
-// ahead of the driver's own handlers.
-#[cfg(all(test, feature = "editor-package-acacia-rendering"))]
-#[path = "../tests/full/app_stack/shared_offscreen_gpu/mod.rs"]
-mod shared_offscreen_gpu;
-
-#[cfg(feature = "editor-package-acacia-rendering")]
-pub(super) fn build_render_app() -> App {
+pub(super) fn build_render_app(gpu: Option<acacia_gpu::GpuDevice>) -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_plugin(NodePlugin);
@@ -95,7 +67,7 @@ pub(super) fn build_render_app() -> App {
     // macOS, which the wgpu library has no artifact for. Mirrors the editor
     // shell's viewport GPU. Absent a device the caller reports "no GPU adapter"
     // and skips gracefully.
-    if let Some(gpu) = create_offscreen_gpu() {
+    if let Some(gpu) = gpu {
         GpuPlugin::insert_device(&mut app, gpu);
     }
     // The material and UI GPU pipelines require a `ShaderVariantCache` (routed

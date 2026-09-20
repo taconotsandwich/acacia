@@ -102,6 +102,14 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
                     host: TestHost::Editor,
                     fixture: "fixture".into(),
                     presentation: TestPresentation::Offscreen,
+                    gpu_adapter: Some(match acacia_gpu::test_helpers::gpu_test_adapter_policy() {
+                        acacia_gpu::SoftwareAdapterPolicy::Forbid => {
+                            acacia_test::TestGpuAdapter::Hardware
+                        }
+                        acacia_gpu::SoftwareAdapterPolicy::Require => {
+                            acacia_test::TestGpuAdapter::Software
+                        }
+                    }),
                     ..Default::default()
                 },
                 artifact_root: project.path().join("results"),

@@ -48,13 +48,14 @@ impl ProjectTestWorker for PlayerWorker {
         request: TestSessionRequest,
     ) -> Result<TestSessionResponse, TestFailure> {
         match request {
-            TestSessionRequest::Discover { .. } => {
+            TestSessionRequest::Discover { gpu_adapter, .. } => {
                 self.ensure_idle()?;
                 let user = tempfile::tempdir().map_err(setup)?;
                 let mut tests = native::discover()?;
                 let mut app = acacia_runtime::build_test_app(
                     TestAppOptions {
                         mode: TestAppMode::Discover,
+                        software_adapter: gpu_adapter.map(software_adapter),
                         user_root: user.path().to_owned(),
                     },
                     |app, _| {
@@ -182,6 +183,7 @@ impl PlayerWorker {
         let app = acacia_runtime::build_test_app(
             TestAppOptions {
                 mode: TestAppMode::Run,
+                software_adapter: options.gpu_adapter.map(software_adapter),
                 user_root,
             },
             |app, info| {
@@ -228,6 +230,13 @@ impl PlayerWorker {
         }
         let state = session.progress();
         Ok(TestSessionResponse::Progress { state })
+    }
+}
+
+fn software_adapter(adapter: acacia_test::TestGpuAdapter) -> acacia_runtime::SoftwareAdapterPolicy {
+    match adapter {
+        acacia_test::TestGpuAdapter::Hardware => acacia_runtime::SoftwareAdapterPolicy::Forbid,
+        acacia_test::TestGpuAdapter::Software => acacia_runtime::SoftwareAdapterPolicy::Require,
     }
 }
 

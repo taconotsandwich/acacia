@@ -81,11 +81,13 @@ impl EditorTestHost {
         &mut self,
         width: u32,
         height: u32,
+        adapter: Option<acacia_test::TestGpuAdapter>,
     ) -> Result<std::rc::Weak<RefCell<viewport::EditorViewport>>, TestFailure> {
         let viewport = Rc::new(RefCell::new(viewport::EditorViewport::new(
             self.session.clone(),
             width,
             height,
+            adapter,
         )?));
         let target = Rc::downgrade(&viewport);
         self.viewport = Some(viewport);

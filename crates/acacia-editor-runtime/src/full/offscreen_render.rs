@@ -60,7 +60,11 @@ pub(super) fn render_frame(
         let width = width.max(1);
         let height = height.max(1);
 
-        with_offscreen_app(app_stack::build_render_app(), |app| {
+        let config = acacia_gpu::adapter::graphics_config_from_adapter_env()
+            .map_err(|error| PlayError::backend(error.to_string()))?;
+        let gpu = app_stack::create_offscreen_gpu(&config)
+            .map_err(|error| PlayError::backend(format!("no GPU adapter: {error}")))?;
+        with_offscreen_app(app_stack::build_render_app(Some(gpu)), |app| {
             // Install the project's engine packages before anything reads the
             // component registry: canonicalization rejects any component whose
             // plugin is absent, so an unanimated stack fails every scene that

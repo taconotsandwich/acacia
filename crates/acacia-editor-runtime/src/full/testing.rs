@@ -32,19 +32,26 @@ impl RuntimePlayBackend {
         request: TestSessionRequest,
     ) -> Result<TestSessionResponse, PlayError> {
         match request {
-            TestSessionRequest::Discover { project_root } => {
+            TestSessionRequest::Discover {
+                project_root,
+                gpu_adapter,
+            } => {
                 if self.is_active() || self.test_session.is_some() {
                     return Err(PlayError::AlreadyActive);
                 }
                 let mut tests =
                     native::discover().map_err(|error| PlayError::backend(error.to_string()))?;
                 if managed::has_scripts(&project_root) {
+                    self.test_host = Some(TestHost::App);
+                    self.test_gpu_adapter = gpu_adapter;
                     let operation = (|| {
                         self.enter(&fixture::empty(), &project_root)?;
                         tests.extend(managed::discover(self)?);
                         Ok(())
                     })();
                     let cleanup = self.exit();
+                    self.test_host = None;
+                    self.test_gpu_adapter = None;
                     operation.and(cleanup)?;
                 }
                 tests.sort_by(|left, right| left.id.cmp(&right.id));
@@ -126,7 +133,8 @@ impl RuntimePlayBackend {
         if options.presentation == TestPresentation::Offscreen {
             if let Some(host) = &mut editor_host {
                 let (width, height) = self.viewport_size();
-                self.test_editor_viewport = Some(host.install_viewport(width, height)?);
+                self.test_editor_viewport =
+                    Some(host.install_viewport(width, height, options.gpu_adapter)?);
             }
         }
         let mut world = if editor_host.is_some() {
@@ -155,6 +163,7 @@ impl RuntimePlayBackend {
             options.host == TestHost::App && options.presentation == TestPresentation::Offscreen;
         self.test_offscreen = offscreen;
         self.test_host = Some(options.host);
+        self.test_gpu_adapter = options.gpu_adapter;
         let (width, height) = self.viewport_size();
         self.enter_with(&world, root, |app| {
             evidence.install(app);
@@ -225,6 +234,7 @@ impl RuntimePlayBackend {
         let result = pollster::block_on(session.case.finish(self, cancel));
         self.test_offscreen = false;
         self.test_host = None;
+        self.test_gpu_adapter = None;
         #[cfg(feature = "editor-package-acacia-rendering3d")]
         {
             self.test_editor_viewport = None;
@@ -260,10 +270,12 @@ fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
         .map_err(|error| setup(error.to_string()))?;
     let rendering =
         cfg!(feature = "editor-package-acacia-rendering") && packages.contains("acacia-rendering");
-    if options.presentation == TestPresentation::Offscreen && !rendering {
+    if (options.presentation == TestPresentation::Offscreen || options.gpu_adapter.is_some())
+        && !rendering
+    {
         return Err(TestFailure::new(
             FailureKind::Capability,
-            "offscreen presentation requires the rendering package in the project and worker",
+            "GPU-backed tests require the rendering package in the project and worker",
         ));
     }
     if options.host == TestHost::Editor

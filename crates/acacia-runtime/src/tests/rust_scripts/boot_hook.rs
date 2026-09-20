@@ -65,6 +65,7 @@ fn packed_player_hook_runs_after_binary_load_and_before_production_script_attach
     let mut app = app();
     let options = TestAppOptions {
         mode: TestAppMode::Run,
+        software_adapter: None,
         user_root: directory.path().join("user"),
     };
     boot_project(
@@ -109,6 +110,7 @@ fn packed_discovery_keeps_gameplay_scripts_pending_and_hook_failure_is_fatal() {
         let mut app = app();
         let options = TestAppOptions {
             mode: TestAppMode::Discover,
+            software_adapter: None,
             user_root: directory.path().join("user"),
         };
         boot_project(

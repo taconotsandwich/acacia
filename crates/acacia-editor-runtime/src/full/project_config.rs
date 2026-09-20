@@ -75,6 +75,29 @@ pub(super) fn stage_native_payload(
     })
 }
 
+#[cfg(feature = "editor-package-acacia-rendering")]
+pub(super) fn graphics_config(
+    project_root: &Path,
+) -> Result<acacia_gpu::GraphicsConfig, PlayError> {
+    let graphics = load_manifest(project_root, "graphics")?.graphics;
+    Ok(acacia_gpu::GraphicsConfig {
+        adapter: acacia_gpu::AdapterSelection {
+            preference: match graphics.device_preference {
+                GraphicsDevicePreference::Auto => acacia_gpu::DevicePreference::Auto,
+                GraphicsDevicePreference::Performance => acacia_gpu::DevicePreference::Performance,
+                GraphicsDevicePreference::Efficiency => acacia_gpu::DevicePreference::Efficiency,
+            },
+            software: match graphics.software_adapter {
+                GraphicsSoftwareAdapterPolicy::Forbid => acacia_gpu::SoftwareAdapterPolicy::Forbid,
+                GraphicsSoftwareAdapterPolicy::Require => {
+                    acacia_gpu::SoftwareAdapterPolicy::Require
+                }
+            },
+        },
+        ..acacia_gpu::GraphicsConfig::default()
+    })
+}
+
 /// Apply runtime packages declared by the source project manifest before
 /// loading the authored world. This mirrors `acacia build`'s explicit
 /// `[engine.packages]` model for editor play.
@@ -88,27 +111,18 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     let _ = &packages;
     #[cfg(feature = "editor-package-acacia-rendering")]
     if packages.contains("acacia-rendering") {
-        #[cfg(test)]
-        _app.add_resource(acacia_gpu::test_helpers::gpu_test_graphics_config());
-        // An authored manifest that demands the software rasterizer overrides
-        // the ambient default, including the test config added above: staged
-        // benchmark samples request it so headless inspection admits llvmpipe.
-        if manifest.graphics.software_adapter == GraphicsSoftwareAdapterPolicy::Require {
-            _app.add_resource(acacia_gpu::GraphicsConfig {
-                adapter: acacia_gpu::AdapterSelection {
-                    preference: match manifest.graphics.device_preference {
-                        GraphicsDevicePreference::Auto => acacia_gpu::DevicePreference::Auto,
-                        GraphicsDevicePreference::Performance => {
-                            acacia_gpu::DevicePreference::Performance
-                        }
-                        GraphicsDevicePreference::Efficiency => {
-                            acacia_gpu::DevicePreference::Efficiency
-                        }
-                    },
-                    software: acacia_gpu::SoftwareAdapterPolicy::Require,
-                },
-                ..acacia_gpu::GraphicsConfig::default()
-            });
+        if _app
+            .world
+            .get_resource::<acacia_gpu::GraphicsConfig>()
+            .is_none()
+        {
+            #[allow(unused_mut)]
+            let mut config = graphics_config(project_root)?;
+            #[cfg(test)]
+            if manifest.graphics.software_adapter != GraphicsSoftwareAdapterPolicy::Require {
+                config.adapter.software = acacia_gpu::test_helpers::gpu_test_adapter_policy();
+            }
+            _app.add_resource(config);
         }
         // Without this every play-mode test opens its own backend device, and
         // this suite runs with libtest at its default width, so on a many-core
@@ -122,7 +136,8 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
         // invalidates the material pipelines and buffers created with that device.
         #[cfg(test)]
         if _app.world.get_resource::<acacia_gpu::GpuDevice>().is_none()
-            && manifest.graphics.software_adapter != GraphicsSoftwareAdapterPolicy::Require
+            && *_app.world.resource::<acacia_gpu::GraphicsConfig>()
+                == acacia_gpu::test_helpers::gpu_test_graphics_config()
         {
             if let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() {
                 GpuPlugin::insert_device(_app, gpu);

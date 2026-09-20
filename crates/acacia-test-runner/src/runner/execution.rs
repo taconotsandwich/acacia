@@ -64,7 +64,8 @@ impl TestRunner {
                 },
                 &canceled,
             )?;
-            let tests = discover_image(&image, &project, Arc::clone(&canceled))?;
+            let tests =
+                discover_image(&image, &project, Arc::clone(&canceled), request.gpu_adapter)?;
             for descriptor in &tests {
                 event(TestEvent::Discovered {
                     descriptor: descriptor.clone(),
@@ -108,6 +109,9 @@ impl TestRunner {
                 }
                 if let Some(presentation) = request.presentation {
                     descriptor.options.presentation = presentation;
+                }
+                if let Some(adapter) = request.gpu_adapter {
+                    descriptor.options.gpu_adapter = Some(adapter);
                 }
                 if request.target == TestTarget::Web
                     && descriptor.language == acacia_test::TestLanguage::Rust

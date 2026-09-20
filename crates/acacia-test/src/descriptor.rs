@@ -26,6 +26,13 @@ pub enum TestPresentation {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TestGpuAdapter {
+    Hardware,
+    Software,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TestLanguage {
     Rust,
@@ -38,6 +45,7 @@ pub struct TestOptions {
     pub fixture: String,
     pub host: TestHost,
     pub presentation: TestPresentation,
+    pub gpu_adapter: Option<TestGpuAdapter>,
     pub requires: Vec<String>,
     pub frame_delta_secs: f32,
     pub fixed_delta_secs: Option<f32>,
@@ -52,6 +60,7 @@ impl Default for TestOptions {
             fixture: String::new(),
             host: TestHost::App,
             presentation: TestPresentation::Headless,
+            gpu_adapter: None,
             requires: Vec::new(),
             frame_delta_secs: 1.0 / 60.0,
             fixed_delta_secs: None,

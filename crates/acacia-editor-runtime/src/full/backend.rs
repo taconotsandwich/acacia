@@ -21,20 +21,48 @@ use super::{
 };
 
 impl RuntimePlayBackend {
-    fn build_session_app(&self, managed: bool) -> acacia_app::App {
+    fn build_session_app(&self, managed: bool, _root: &Path) -> Result<acacia_app::App, PlayError> {
+        #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
+        let graphics = self
+            .test_host
+            .map(|_| {
+                let mut config = project_config::graphics_config(_root)?;
+                if let Some(adapter) = self.test_gpu_adapter {
+                    config.adapter.software = match adapter {
+                        acacia_test::TestGpuAdapter::Hardware => {
+                            acacia_gpu::SoftwareAdapterPolicy::Forbid
+                        }
+                        acacia_test::TestGpuAdapter::Software => {
+                            acacia_gpu::SoftwareAdapterPolicy::Require
+                        }
+                    };
+                }
+                Ok::<_, PlayError>(config)
+            })
+            .transpose()?;
         #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
         if self.test_offscreen {
-            let mut app = super::app_stack::build_render_app();
+            let config = graphics.expect("offscreen test has a test host");
+            let gpu = super::app_stack::create_offscreen_gpu(&config)
+                .map_err(|error| PlayError::backend(error.to_string()))?;
+            let mut app = super::app_stack::build_render_app(Some(gpu));
+            app.add_resource(config);
             if managed {
                 super::app_stack::install_scripting(&mut app);
             }
-            return app;
+            return Ok(app);
         }
-        if managed {
+        #[allow(unused_mut)]
+        let mut app = if managed {
             Self::build_scripting_app()
         } else {
             Self::build_app()
+        };
+        #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
+        if let Some(config) = graphics {
+            app.add_resource(config);
         }
+        Ok(app)
     }
 
     pub(super) fn enter_with(
@@ -97,7 +125,7 @@ impl RuntimePlayBackend {
             )));
         }
 
-        let mut app = OwnedApp::new(self.build_session_app(want_scripts));
+        let mut app = OwnedApp::new(self.build_session_app(want_scripts, project_root)?);
         // A world scripted only in Rust runs on the plain app (there is no C#
         // host to build a scripting app around), but its scripts read the same
         // `InputResource` the managed ones do and the editor's input channel

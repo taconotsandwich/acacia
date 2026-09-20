@@ -59,9 +59,11 @@ pub(crate) fn preflight(
     }
     let has = |name: &str| info.engine_packages.iter().any(|package| package == name);
     let rendering = cfg!(feature = "rendering") && has("acacia-rendering");
-    if options.presentation == TestPresentation::Offscreen && !rendering {
+    if (options.presentation == TestPresentation::Offscreen || options.gpu_adapter.is_some())
+        && !rendering
+    {
         return Err(unavailable(
-            "offscreen Player requires the rendering package".into(),
+            "GPU-backed Player tests require the rendering package".into(),
         ));
     }
     for requirement in &options.requires {

@@ -81,6 +81,8 @@ pub struct RuntimePlayBackend {
     test_offscreen: bool,
     #[cfg(feature = "project-tests")]
     test_host: Option<acacia_test::TestHost>,
+    #[cfg(feature = "project-tests")]
+    test_gpu_adapter: Option<acacia_test::TestGpuAdapter>,
     #[cfg(all(
         feature = "project-tests",
         feature = "editor-package-acacia-rendering3d"
@@ -116,6 +118,8 @@ impl Default for RuntimePlayBackend {
             test_offscreen: false,
             #[cfg(feature = "project-tests")]
             test_host: None,
+            #[cfg(feature = "project-tests")]
+            test_gpu_adapter: None,
             #[cfg(all(
                 feature = "project-tests",
                 feature = "editor-package-acacia-rendering3d"
@@ -258,7 +262,10 @@ impl RuntimePlayBackend {
     /// headless screenshot of a world.
     #[cfg(all(test, feature = "editor-package-acacia-rendering"))]
     fn build_render_app() -> App {
-        app_stack::build_render_app()
+        app_stack::build_render_app(
+            app_stack::create_offscreen_gpu(&acacia_gpu::test_helpers::gpu_test_graphics_config())
+                .ok(),
+        )
     }
 
     /// Build the scripting-enabled `App`: physics plus the managed scripting

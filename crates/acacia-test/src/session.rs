@@ -9,6 +9,8 @@ use crate::{TestCommand, TestDescriptor, TestFailure, TestOptions, TestResult, T
 pub enum TestSessionRequest {
     Discover {
         project_root: PathBuf,
+        #[serde(default)]
+        gpu_adapter: Option<crate::TestGpuAdapter>,
     },
     Start {
         project_root: PathBuf,

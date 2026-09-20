@@ -40,9 +40,17 @@ fn captures_real_script_camera_changes_from_the_running_world() {
 
 fn capture_running_world() {
     let project = tempfile::tempdir().unwrap();
+    let (adapter, authored_policy) = match acacia_gpu::test_helpers::gpu_test_adapter_policy() {
+        acacia_gpu::SoftwareAdapterPolicy::Forbid => {
+            (acacia_test::TestGpuAdapter::Hardware, "require")
+        }
+        acacia_gpu::SoftwareAdapterPolicy::Require => {
+            (acacia_test::TestGpuAdapter::Software, "forbid")
+        }
+    };
     std::fs::write(
         project.path().join("acacia.toml"),
-        "[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
+        format!("[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n[graphics]\nsoftware_adapter = \"{authored_policy}\"\n"),
     )
     .unwrap();
     let mut fixture = crate::full::tests::render3d_authoring_world();
@@ -67,6 +75,7 @@ fn capture_running_world() {
             options: TestOptions {
                 fixture: "scene.node".into(),
                 presentation: TestPresentation::Offscreen,
+                gpu_adapter: Some(adapter),
                 ..descriptor.options
             },
             artifact_root: project.path().join("results"),
@@ -77,6 +86,19 @@ fn capture_running_world() {
     assert!(
         matches!(response, TestSessionResponse::Progress { .. }),
         "{response:?}"
+    );
+    let selected = backend
+        .session
+        .as_ref()
+        .unwrap()
+        .app
+        .world
+        .resource::<acacia_gpu::GpuDevice>()
+        .adapter_info()
+        .device_class;
+    assert_eq!(
+        selected == acacia_gpu::DeviceClass::Software,
+        adapter == acacia_test::TestGpuAdapter::Software
     );
     backend.test_session(TestSessionRequest::Advance).unwrap();
     backend.test_session(TestSessionRequest::Advance).unwrap();

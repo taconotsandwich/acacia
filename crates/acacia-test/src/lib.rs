@@ -10,7 +10,8 @@ mod session;
 mod worker;
 
 pub use descriptor::{
-    SourceLocation, TestDescriptor, TestHost, TestLanguage, TestOptions, TestPresentation,
+    SourceLocation, TestDescriptor, TestGpuAdapter, TestHost, TestLanguage, TestOptions,
+    TestPresentation,
 };
 pub use observation::Observation;
 pub use recording::{InputRecording, RecordedInput};

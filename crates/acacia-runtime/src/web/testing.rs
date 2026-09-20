@@ -28,6 +28,11 @@ pub async fn build_web_test_app(
     options: TestAppOptions,
     before_script_attach: impl FnOnce(&mut App, &PlayerBootInfo) -> Result<(), String>,
 ) -> Result<WebTestApp, AppPreparationError> {
+    if options.software_adapter.is_some() {
+        return Err(AppPreparationError::Startup(StartupFailure::new(
+            "browser tests cannot enforce a GPU adapter class",
+        )));
+    }
     super::init_logging();
     let canvas = super::canvas_by_id(canvas_id).map_err(preparation_error)?;
     let (config, catalog, provider, settings, script_metadata, startup_node) =

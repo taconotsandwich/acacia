@@ -1,6 +1,6 @@
 use std::{path::PathBuf, time::Duration};
 
-use acacia_test::{TestHost, TestPresentation};
+use acacia_test::{TestGpuAdapter, TestHost, TestPresentation};
 use acacia_test_runner::{TestRunRequest, TestRuntime, TestTarget};
 use clap::{Args, Subcommand, ValueEnum};
 
@@ -105,6 +105,9 @@ pub struct RunArgs {
     /// Override the authored presentation mode.
     #[arg(long, value_parser = parse_presentation)]
     pub presentation: Option<TestPresentation>,
+    /// Require a hardware or software GPU adapter; unavailable adapters fail the case.
+    #[arg(long, value_parser = parse_gpu_adapter)]
+    pub gpu_adapter: Option<TestGpuAdapter>,
     /// Artifact directory. Defaults to caches/test-results/<run-id> in the project.
     #[arg(long)]
     pub artifact_root: Option<PathBuf>,
@@ -143,5 +146,13 @@ fn parse_presentation(value: &str) -> Result<TestPresentation, String> {
         "offscreen" => Ok(TestPresentation::Offscreen),
         "windowed" => Ok(TestPresentation::Windowed),
         _ => Err("presentation must be headless, offscreen, or windowed".to_owned()),
+    }
+}
+
+fn parse_gpu_adapter(value: &str) -> Result<TestGpuAdapter, String> {
+    match value {
+        "hardware" => Ok(TestGpuAdapter::Hardware),
+        "software" => Ok(TestGpuAdapter::Software),
+        _ => Err("GPU adapter must be hardware or software".to_owned()),
     }
 }

@@ -81,7 +81,7 @@ mod project_boot;
 #[cfg(feature = "project-tests")]
 mod test_boot;
 #[cfg(feature = "project-tests")]
-pub use test_boot::{PlayerBootInfo, TestAppMode, TestAppOptions};
+pub use test_boot::{PlayerBootInfo, SoftwareAdapterPolicy, TestAppMode, TestAppOptions};
 mod project_time;
 #[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
 mod server_loop;
@@ -363,6 +363,14 @@ fn assemble_app(
     #[cfg(not(target_arch = "wasm32"))]
     {
         if let Some((data_dir, config)) = project_boot::load_project(&mut app) {
+            #[cfg(feature = "project-tests")]
+            let config = {
+                let mut config = config;
+                if let Some(policy) = options.and_then(|options| options.software_adapter) {
+                    config.graphics.software_adapter = policy;
+                }
+                config
+            };
             // Resolve packages before assembling render plugins so a 2D-only
             // project can skip the 3D material pipelines entirely.
             // Those pipelines bind up to 6 descriptor sets, exceeding the

@@ -12,6 +12,7 @@ fn fixture_result(
     result_descriptor: TestDescriptor,
     status: TestStatus,
 ) -> (tempfile::TempDir, crate::TestRunner) {
+    let adapter = serde_json::to_string(&result_descriptor.options.gpu_adapter).unwrap();
     let frame = |id, response| {
         let json = serde_json::to_string(&WorkerResponseEnvelope {
             id: Some(id),
@@ -67,9 +68,29 @@ fn fixture_result(
         })),
     );
     discovery::script_worker(format!(
-        "#!/bin/sh\nread -r request\ncase \"$request\" in *'\"op\":\"discover\"'*)\n{discovered}read -r request\n{}exit 0;;\nesac\n{}read -r request\n{}read -r request\n{finished}read -r request\n{}exit {exit}\n",
+        "#!/bin/sh\nread -r request\ncase \"$request\" in *'\"op\":\"discover\"'*)\n{discovered}read -r request\n{}exit 0;;\nesac\ncase \"$request\" in *'\"gpu_adapter\":{adapter}'*) ;; *) exit 9;; esac\n{}read -r request\n{}read -r request\n{finished}read -r request\n{}exit {exit}\n",
         stopped(2), progress(1, TestStatus::Running, 0, vec![]), progress(2, TestStatus::Passed, 1, vec![log]), stopped(4),
     ))
+}
+
+#[test]
+fn adapter_override_reaches_the_worker_request_and_case_report() {
+    for adapter in [
+        acacia_test::TestGpuAdapter::Hardware,
+        acacia_test::TestGpuAdapter::Software,
+    ] {
+        let mut selected = descriptor();
+        selected.options.gpu_adapter = Some(adapter);
+        let (project, runner) = fixture_result(0, selected, TestStatus::Passed);
+        let mut request = TestRunRequest::new(project.path());
+        request.gpu_adapter = Some(adapter);
+        let report = runner.run(&request, |_| {}).unwrap();
+        assert!(report.passed(), "{report:?}");
+        assert_eq!(
+            report.results[0].descriptor.options.gpu_adapter,
+            Some(adapter)
+        );
+    }
 }
 
 #[test]

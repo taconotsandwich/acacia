@@ -1,3 +1,5 @@
+pub use acacia_loader::SoftwareAdapterPolicy;
+
 #[derive(Clone, Debug)]
 pub struct PlayerBootInfo {
     pub data_dir: std::path::PathBuf,
@@ -17,4 +19,5 @@ pub enum TestAppMode {
 pub struct TestAppOptions {
     pub mode: TestAppMode,
     pub user_root: std::path::PathBuf,
+    pub software_adapter: Option<SoftwareAdapterPolicy>,
 }

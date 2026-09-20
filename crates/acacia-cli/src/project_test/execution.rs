@@ -39,6 +39,7 @@ pub(super) fn run(
     request.runtime = args.runtime;
     request.device = args.device;
     request.presentation = args.presentation;
+    request.gpu_adapter = args.gpu_adapter;
     request.artifact_root = args.artifact_root;
     request.contracts = args.contracts;
     request.update_baselines = args.update_baselines;
