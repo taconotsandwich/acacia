@@ -29,7 +29,7 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
         },
     );
     let (logs, receiver) = acacia_console::LogCollector::channel();
-    services::install_logging(logs);
+    app.add_resource(acacia_runtime::application::subscribe_logs(logs));
     let thread = SessionThread::spawn_services(move || services::create(&project, receiver))
         .map_err(|error| error.to_string())?;
     app.add_resource(thread.handle());

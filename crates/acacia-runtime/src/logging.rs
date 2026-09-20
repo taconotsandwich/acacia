@@ -36,7 +36,30 @@ pub fn init_logging() {
     not(all(feature = "tracing-max-off", not(debug_assertions)))
 ))]
 pub fn init_logging() {
-    let _ = with_boot_filter!(tracing_subscriber::fmt()).try_init();
+    use tracing_subscriber::util::SubscriberInitExt;
+    let subscriber = with_boot_filter!(tracing_subscriber::fmt()).finish();
+    #[cfg(feature = "application")]
+    let subscriber = {
+        use tracing_subscriber::layer::SubscriberExt;
+        subscriber.with(acacia_console::ConsoleTracingLayer::subscribed(
+            application_logs().clone(),
+        ))
+    };
+    let _ = subscriber.try_init();
+}
+
+#[cfg(feature = "application")]
+fn application_logs() -> &'static acacia_console::ConsoleLogSubscriptions {
+    static SUBSCRIPTIONS: std::sync::OnceLock<acacia_console::ConsoleLogSubscriptions> =
+        std::sync::OnceLock::new();
+    SUBSCRIPTIONS.get_or_init(Default::default)
+}
+
+#[cfg(feature = "application")]
+pub(crate) fn subscribe_logs(
+    sender: acacia_console::LogCollectorSender,
+) -> acacia_console::ConsoleLogSubscription {
+    application_logs().subscribe(sender)
 }
 
 // On Android stdout/stderr are discarded, so route `tracing` through the

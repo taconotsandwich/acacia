@@ -9,14 +9,30 @@ use tracing_subscriber::layer;
 use crate::collector::LogCollectorSender;
 use crate::entry::{LogEntry, LogLevel, LogSource};
 
+mod subscriptions;
+pub use subscriptions::{ConsoleLogSubscription, ConsoleLogSubscriptions};
+
+enum Destination {
+    Collector(LogCollectorSender),
+    Subscriptions(ConsoleLogSubscriptions),
+}
+
 /// A `tracing_subscriber::Layer` that sends log events to the console collector.
 pub struct ConsoleTracingLayer {
-    sender: LogCollectorSender,
+    destination: Destination,
 }
 
 impl ConsoleTracingLayer {
     pub fn new(sender: LogCollectorSender) -> Self {
-        Self { sender }
+        Self {
+            destination: Destination::Collector(sender),
+        }
+    }
+
+    pub fn subscribed(subscriptions: ConsoleLogSubscriptions) -> Self {
+        Self {
+            destination: Destination::Subscriptions(subscriptions),
+        }
     }
 }
 
@@ -73,7 +89,10 @@ where
             context_entity: None,
         };
 
-        self.sender.send(entry);
+        match &self.destination {
+            Destination::Collector(sender) => sender.send(entry),
+            Destination::Subscriptions(subscriptions) => subscriptions.send(entry),
+        }
     }
 }
 

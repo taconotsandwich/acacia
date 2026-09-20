@@ -5,6 +5,13 @@ use crate::AppBootInfo;
 
 pub use linkme;
 
+/// Capture host tracing events for an application-owned console.
+pub fn subscribe_logs(
+    sender: acacia_console::LogCollectorSender,
+) -> acacia_console::ConsoleLogSubscription {
+    crate::logging::subscribe_logs(sender)
+}
+
 /// Services linked into an authored application's normal runtime host.
 /// Installation runs on the host thread after project assets and settings are
 /// available, before native script access is resolved or the startup world loads.

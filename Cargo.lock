@@ -2155,6 +2155,7 @@ dependencies = [
  "acacia-behavior",
  "acacia-binary",
  "acacia-cloth",
+ "acacia-console",
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",

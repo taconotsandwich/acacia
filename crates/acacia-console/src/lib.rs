@@ -19,4 +19,4 @@ pub use parser::parse_command;
 pub use store::{LevelCounts, LogStore};
 
 #[cfg(feature = "tracing-layer")]
-pub use tracing_layer::ConsoleTracingLayer;
+pub use tracing_layer::{ConsoleLogSubscription, ConsoleLogSubscriptions, ConsoleTracingLayer};
