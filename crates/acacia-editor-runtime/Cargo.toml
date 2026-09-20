@@ -379,7 +379,6 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
     "audio-opus",
     "audio-qoa",
     "audio-convolution",
-    "hot-reload",
     "input-maps",
     "platform-accessibility",
     "linux-x11",
