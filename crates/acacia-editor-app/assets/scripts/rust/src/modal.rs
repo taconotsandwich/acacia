@@ -1,0 +1,58 @@
+use super::*;
+
+impl EditorShell {
+    /// Queued actions can predate the modal's first rendered frame. Gate them
+    /// before any panel handler, including actions from another editor window.
+    pub(super) fn modal_event(
+        &mut self,
+        event: &UiActionEvent,
+        cx: &mut ScriptCtx,
+        session: &SessionHandle,
+        metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
+    ) -> Option<Result<(), String>> {
+        if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
+            if platform.dialog_open {
+                return Some(Ok(()));
+            }
+            if platform.new_project.open {
+                projects::Projects::handle(event, &mut platform);
+                if let Some(UiActionPayloadData::Command(command)) = event.payload() {
+                    if [
+                        "new-project-cancel",
+                        "new-project-confirm",
+                        "new-project-browse",
+                    ]
+                    .iter()
+                    .any(|name| acacia_ui_api::UiActionId::from_name(name) == command.action)
+                    {
+                        projects::Projects::command(
+                            command.action,
+                            event.window(),
+                            &mut platform,
+                            session,
+                        );
+                    }
+                }
+                return Some(Ok(()));
+            }
+        }
+        if let Some(mut workflow) = cx.resource_mut::<EditorWorkflow>() {
+            if workflow.rebuild.is_some() {
+                if let (Some(UiActionPayloadData::Command(command)), Some(metrics)) =
+                    (event.payload(), metrics)
+                {
+                    if ["rebuild", "play-anyway", "cancel-rebuild"]
+                        .iter()
+                        .any(|name| acacia_ui_api::UiActionId::from_name(name) == command.action)
+                    {
+                        return workflow.dispatch(command.action, session, metrics);
+                    }
+                }
+                return Some(Ok(()));
+            }
+        }
+        self.inspector
+            .picker_open()
+            .then(|| self.inspector.handle(event, session).unwrap_or(Ok(())))
+    }
+}

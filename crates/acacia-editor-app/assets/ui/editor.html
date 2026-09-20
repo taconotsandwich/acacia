@@ -138,6 +138,7 @@
       <button id="menu-node-open" data-action="menu-node-open" data-bind-text="menu-node"></button>
       <button id="menu-assets-open" data-action="menu-assets-open" data-bind-text="menu-assets"></button>
       <button id="menu-window-open" data-action="menu-window-open" data-bind-text="menu-window"></button>
+      <button id="menu-managed-open" data-action="menu-managed-open" data-bind-text="menu-managed" data-bind-visible="managed-menu-visible"></button>
     </div>
     <div class="toolbar" data-bind-visible="main-window">
       <label id="project-name" class="project-name" data-bind-text="project-name"></label>
@@ -276,11 +277,11 @@
       </div>
     </div>
     <div class="modal-backdrop" data-bind-visible="rebuild-open">
-      <div class="dialog">
+      <div class="dialog" focus-scope="modal">
         <label id="rebuild-title" class="panel-title" data-bind-text="rebuild-title"></label>
         <label class="dialog-message" data-bind-text="rebuild-reason"></label>
         <div class="dialog-actions">
-          <button data-action="cancel-rebuild">Cancel</button>
+          <button data-action="cancel-rebuild" data-shortcut="Escape" default-focus>Cancel</button>
           <button data-action="play-anyway">Play Anyway</button>
           <button data-action="rebuild">Build and Play</button>
         </div>
@@ -293,6 +294,7 @@
   <context-menu id="menu-edit" class="editor-menu" popup-placement="bottom" data-items="menu-edit" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-play" class="editor-menu" popup-placement="bottom" data-items="menu-play" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-window" class="editor-menu" popup-placement="bottom" data-items="menu-window" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-managed" class="editor-menu" popup-placement="bottom" data-items="menu-managed" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-node" class="editor-menu" popup-placement="bottom" data-items="menu-node" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-node-create" class="editor-menu" popup-placement="right" data-items="menu-node-create" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-assets" class="editor-menu" popup-placement="bottom" data-items="menu-assets" data-item-template="menu-row"></context-menu>

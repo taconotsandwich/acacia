@@ -167,8 +167,8 @@ impl Inspector {
         event: &UiActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
-        if let Some(result) = picker::handle(&mut self.picker, event, session) {
-            return Some(result);
+        if self.picker.is_some() {
+            return picker::handle(&mut self.picker, event, session);
         }
         let id = event.authored_id();
         if event.kind() == UiActionKind::TextChanged

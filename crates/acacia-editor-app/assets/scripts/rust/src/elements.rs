@@ -67,6 +67,7 @@ impl Elements {
             "menu-edit",
             "menu-play",
             "menu-window",
+            "menu-managed",
             "menu-node",
             "menu-node-create",
             "menu-assets",

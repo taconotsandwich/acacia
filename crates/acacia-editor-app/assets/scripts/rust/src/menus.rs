@@ -130,6 +130,12 @@ impl Menus {
         rows: &mut UiCollectionRows,
     ) {
         presentation::flag(commands, document, "authored-menu-bar", !native);
+        presentation::flag(
+            commands,
+            document,
+            "managed-menu-visible",
+            find(menus, "menu-managed").is_some(),
+        );
         for (title, group) in model::GROUPS {
             presentation::text(commands, document, group, title);
             let records = find(menus, group)

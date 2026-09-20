@@ -86,7 +86,7 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 source_key = "project://assets/ui/editor.html"
-content_sha256 = "645e22d18878cb9d7b510a196effec57bfec69f45be3b297226e66a6a2c7e1f6"
+content_sha256 = "b96aafdf58100fe7a13ab068d6fc4d416d081886ff7c94afac52e0253be8c038"
 
 [records.action.settings]
 
@@ -110,7 +110,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "bd66a6157a93e6573b47b069f198bc96178e2c20331c19cbb960b6409fbe980d"
+object_sha256 = "a7b407c7c75b57aed50300a6353e09ba9f41021ab2fa8b87ffe088c34778c1a8"
 
 [[records]]
 

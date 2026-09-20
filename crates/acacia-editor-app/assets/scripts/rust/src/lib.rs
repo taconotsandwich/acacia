@@ -19,6 +19,7 @@ pub mod dock;
 mod elements;
 mod inspector;
 mod menus;
+mod modal;
 mod notifications;
 pub mod platform;
 mod presentation;
@@ -215,6 +216,11 @@ impl Update for EditorShell {
                 continue;
             }
             self.last_action = event.sequence();
+            if let Some(result) = self.modal_event(event, cx, &session, metrics) {
+                self.error = result.err().unwrap_or_default();
+                changed = true;
+                continue;
+            }
             let menu_handled =
                 cx.resource_mut::<UiPresentationCommands>()
                     .is_some_and(|mut commands| {

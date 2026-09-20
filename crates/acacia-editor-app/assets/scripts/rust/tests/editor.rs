@@ -556,3 +556,6 @@ mod projects;
 
 #[path = "editor/authoring.rs"]
 mod authoring;
+
+#[path = "editor/modal.rs"]
+mod modal;

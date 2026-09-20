@@ -3,7 +3,7 @@ use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem, Window
 
 use crate::{authoring::EditorAuthoring, dock::DockFrame, workflow::EditorWorkflow};
 
-pub const GROUPS: [(&str, &str); 11] = [
+pub const GROUPS: [(&str, &str); 12] = [
     ("File", "menu-file"),
     ("New World", "menu-world"),
     ("Open Recent", "menu-recent"),
@@ -15,6 +15,7 @@ pub const GROUPS: [(&str, &str); 11] = [
     ("Create", "menu-asset-create"),
     ("New Data Asset", "menu-data-assets"),
     ("Window", "menu-window"),
+    ("Managed", "menu-managed"),
 ];
 
 pub fn build(
@@ -208,14 +209,35 @@ pub fn build(
         .collect();
     panels.push(Entry::Separator);
     panels.push(item("reset-layout", "Reset Layout", true, None, true));
-    vec![
+    let mut menus = vec![
         file,
         edit,
         play,
         super::nodes::menu(snapshot, capabilities, authoring),
         super::assets::menu(snapshot, capabilities),
         WindowMenu::new("menu-window", "Window", panels),
-    ]
+    ];
+    if !authoring.declarations.menus.is_empty() {
+        menus.push(WindowMenu::new(
+            "menu-managed",
+            "Managed",
+            authoring
+                .declarations
+                .menus
+                .iter()
+                .map(|entry| {
+                    item(
+                        &format!("managed:{}", entry.command_id),
+                        &entry.title,
+                        editing,
+                        None,
+                        true,
+                    )
+                })
+                .collect(),
+        ));
+    }
+    menus
 }
 
 pub(super) fn item(

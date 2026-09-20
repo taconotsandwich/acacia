@@ -11,6 +11,17 @@ pub struct EditorAuthoring {
 impl Resource for EditorAuthoring {}
 
 pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), String>> {
+    if let Some(command) = action.strip_prefix("managed:") {
+        let command = command.to_owned();
+        return Some(
+            session
+                .with_services(move |_| {
+                    acacia_editor_host::managed_editor::execute_command(&command)
+                        .map_err(|error| error.to_string())
+                })
+                .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
+        );
+    }
     if let Some(key) = action.strip_prefix("node:") {
         let key = key.to_owned();
         return Some(
