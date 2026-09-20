@@ -285,7 +285,8 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
         canvas,
         acacia_ui::UiActionSource {
             node: child,
-            element: source
+            element: source,
+            ..Default::default()
         },
         0,
         acacia_ui::UiActionKind::Command,
@@ -334,7 +335,8 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
         canvas,
         acacia_ui::UiActionSource {
             node: child,
-            element: source
+            element: source,
+            ..Default::default()
         },
         0,
         acacia_ui::UiActionKind::Command,

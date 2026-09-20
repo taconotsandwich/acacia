@@ -145,7 +145,8 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
         entity,
         acacia_ui::UiActionSource {
             node: node_dom_index,
-            element: source
+            element: source,
+            ..Default::default()
         },
         0,
         UiActionKind::Click,
@@ -156,7 +157,8 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
         entity,
         acacia_ui::UiActionSource {
             node: node_dom_index,
-            element: source
+            element: source,
+            ..Default::default()
         },
         0,
         UiActionKind::Scroll,
@@ -227,7 +229,8 @@ fn stale_input_cannot_select_a_recycled_graph_record() {
         entity,
         acacia_ui::UiActionSource {
             node,
-            element: old_handle
+            element: old_handle,
+            ..Default::default()
         },
         0,
         UiActionKind::Click,
