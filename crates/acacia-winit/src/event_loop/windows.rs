@@ -188,6 +188,11 @@ impl AcaciaApp {
             .unwrap_or_else(|| window.scale_factor());
         self.native_window_ids.insert(window.id(), id);
         let desktop_origin = window.inner_position().ok().map(|point| [point.x, point.y]);
+        #[cfg(not(target_arch = "wasm32"))]
+        self.app
+            .world
+            .resource_mut::<acacia_window::NativeWindowHandles>()
+            .insert(id, window.clone());
         self.windows.insert(id, window);
         self.update_window_state(id, |state| {
             state.width = size.width.max(1);
@@ -211,6 +216,13 @@ impl AcaciaApp {
     }
 
     fn remove_native_window(&mut self, id: AcaciaWindowId) {
+        if let Some(handles) = self
+            .app
+            .world
+            .get_resource_mut::<acacia_window::NativeWindowHandles>()
+        {
+            handles.remove(id);
+        }
         if let Some(menus) = self
             .app
             .world

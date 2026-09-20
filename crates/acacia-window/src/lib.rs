@@ -11,6 +11,7 @@ mod coordinates;
 mod cursor;
 mod input;
 mod menu;
+mod native;
 mod text;
 
 #[cfg(feature = "input-injection")]
@@ -33,6 +34,7 @@ pub use input::{
 pub use menu::{
     WindowMenu, WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut, WindowSystemMenuItem,
 };
+pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use text::{WindowCandidateArea, WindowComposition, WindowTextEvent};
 
 // W7: demonstrator for the workspace-wide `server` Cargo feature

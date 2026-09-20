@@ -2986,6 +2986,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-input",
  "acacia-input-core",
+ "raw-window-handle",
 ]
 
 [[package]]

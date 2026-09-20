@@ -15,19 +15,13 @@ pub(super) fn templates() -> Vec<(String, String)> {
         })
 }
 
-pub(super) fn open() -> PendingDialog {
-    PendingDialog {
-        kind: DialogKind::Project,
-        future: Box::pin(async {
-            DialogResponse::File(
-                rfd::AsyncFileDialog::new()
-                    .set_title("Open Acacia Project")
-                    .pick_folder()
-                    .await
-                    .map(|file| file.path().to_owned()),
-            )
-        }),
-    }
+pub(super) fn open(world: &World) -> PendingDialog {
+    PendingDialog::file(
+        DialogKind::Project,
+        world,
+        rfd::AsyncFileDialog::new().set_title("Open Acacia Project"),
+        FileAction::Folder,
+    )
 }
 
 pub(super) fn browse(world: &World) -> PendingDialog {
@@ -36,19 +30,14 @@ pub(super) fn browse(world: &World) -> PendingDialog {
         .new_project
         .location
         .clone();
-    PendingDialog {
-        kind: DialogKind::ProjectLocation,
-        future: Box::pin(async move {
-            DialogResponse::File(
-                rfd::AsyncFileDialog::new()
-                    .set_title("Project Location")
-                    .set_directory(directory)
-                    .pick_folder()
-                    .await
-                    .map(|file| file.path().to_owned()),
-            )
-        }),
-    }
+    PendingDialog::file(
+        DialogKind::ProjectLocation,
+        world,
+        rfd::AsyncFileDialog::new()
+            .set_title("Project Location")
+            .set_directory(directory),
+        FileAction::Folder,
+    )
 }
 
 pub(super) fn create(
@@ -76,20 +65,28 @@ pub(super) fn create(
     } else if let Some(error) = &update.inline_error {
         platform.new_project.error = error.clone();
     }
-    present(update)
+    present(world, update)
 }
 
-pub(super) fn picked(session: &SessionHandle, path: PathBuf) -> Option<PendingDialog> {
+pub(super) fn picked(
+    world: &World,
+    session: &SessionHandle,
+    path: PathBuf,
+) -> Option<PendingDialog> {
     session
         .with_services(move |services| {
             services
                 .project_windows()
                 .open_from_picker(&mut services.session().borrow_mut(), &path)
         })
-        .and_then(present)
+        .and_then(|update| present(world, update))
 }
 
-pub(super) fn recent(session: &SessionHandle, path: PathBuf) -> Option<PendingDialog> {
+pub(super) fn recent(
+    world: &World,
+    session: &SessionHandle,
+    path: PathBuf,
+) -> Option<PendingDialog> {
     session
         .with_services(move |services| {
             let current = services.project_root();
@@ -99,21 +96,20 @@ pub(super) fn recent(session: &SessionHandle, path: PathBuf) -> Option<PendingDi
                 current.as_deref(),
             )
         })
-        .and_then(present)
+        .and_then(|update| present(world, update))
 }
 
-fn present(update: ProjectUpdate) -> Option<PendingDialog> {
-    update.notice.map(|notice| PendingDialog {
-        kind: DialogKind::ProjectNotice,
-        future: Box::pin(async move {
+fn present(world: &World, update: ProjectUpdate) -> Option<PendingDialog> {
+    update.notice.map(|notice| {
+        PendingDialog::message(
+            DialogKind::ProjectNotice,
+            world,
             rfd::AsyncMessageDialog::new()
                 .set_title(notice.title)
                 .set_description(notice.message)
                 .set_level(rfd::MessageLevel::Info)
-                .set_buttons(rfd::MessageButtons::Ok)
-                .show()
-                .await;
-            DialogResponse::Acknowledged
-        }),
+                .set_buttons(rfd::MessageButtons::Ok),
+            |_| DialogResponse::Acknowledged,
+        )
     })
 }

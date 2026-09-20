@@ -20,6 +20,8 @@ use acacia_editor_ui::platform::{EditorPlatform, PlatformRequest};
 use acacia_window::{WindowCloseRequests, WindowCommands, PRIMARY_WINDOW_ID};
 
 mod projects;
+mod requests;
+use requests::{FileAction, PendingDialog};
 
 enum DialogKind {
     Project,
@@ -36,11 +38,6 @@ enum DialogResponse {
     Acknowledged,
     File(Option<PathBuf>),
     SaveChanges(SaveDecision),
-}
-
-struct PendingDialog {
-    kind: DialogKind,
-    future: Pin<Box<dyn Future<Output = DialogResponse> + Send>>,
 }
 
 #[derive(Default)]
@@ -86,7 +83,7 @@ fn update(world: &mut World) {
             let dialog = pending.take().unwrap();
             match (dialog.kind, response) {
                 (DialogKind::Project, DialogResponse::File(Some(path))) => {
-                    pending = projects::picked(&session, path);
+                    pending = projects::picked(world, &session, path);
                 }
                 (DialogKind::Project, DialogResponse::File(None)) => {}
                 (DialogKind::ProjectLocation, DialogResponse::File(Some(path))) => {
@@ -164,30 +161,25 @@ fn update(world: &mut World) {
             platform.requests.remove(0)
         };
         pending = match request {
-            PlatformRequest::OpenProject => Some(projects::open()),
+            PlatformRequest::OpenProject => Some(projects::open(world)),
             PlatformRequest::BrowseProjectLocation => Some(projects::browse(world)),
             PlatformRequest::CreateProject(draft) => projects::create(world, &session, draft),
-            PlatformRequest::OpenRecentProject(path) => projects::recent(&session, path),
+            PlatformRequest::OpenRecentProject(path) => projects::recent(world, &session, path),
             PlatformRequest::ImportAsset => session
                 .with_session(|session| FileSelection::import(session))
                 .flatten()
                 .map(|selection| {
                     let directory = selection.directory.clone();
                     let filename = selection.filename.clone();
-                    PendingDialog {
-                        kind: DialogKind::ImportAsset(selection),
-                        future: Box::pin(async move {
-                            DialogResponse::File(
-                                rfd::AsyncFileDialog::new()
-                                    .set_title("Import Asset")
-                                    .set_directory(directory)
-                                    .set_file_name(filename)
-                                    .pick_file()
-                                    .await
-                                    .map(|file| file.path().to_owned()),
-                            )
-                        }),
-                    }
+                    PendingDialog::file(
+                        DialogKind::ImportAsset(selection),
+                        world,
+                        rfd::AsyncFileDialog::new()
+                            .set_title("Import Asset")
+                            .set_directory(directory)
+                            .set_file_name(filename),
+                        FileAction::Open,
+                    )
                 }),
             PlatformRequest::SaveWorldAs => session
                 .with_session(|session| FileSelection::save_world(session))
@@ -195,20 +187,15 @@ fn update(world: &mut World) {
                 .map(|selection| {
                     let directory = selection.directory.clone();
                     let filename = selection.filename.clone();
-                    PendingDialog {
-                        kind: DialogKind::SaveWorld(selection),
-                        future: Box::pin(async move {
-                            DialogResponse::File(
-                                rfd::AsyncFileDialog::new()
-                                    .set_directory(directory)
-                                    .set_file_name(filename)
-                                    .add_filter("Acacia world", &["acacia"])
-                                    .save_file()
-                                    .await
-                                    .map(|file| file.path().to_owned()),
-                            )
-                        }),
-                    }
+                    PendingDialog::file(
+                        DialogKind::SaveWorld(selection),
+                        world,
+                        rfd::AsyncFileDialog::new()
+                            .set_directory(directory)
+                            .set_file_name(filename)
+                            .add_filter("Acacia world", &["acacia"]),
+                        FileAction::Save,
+                    )
                 }),
             PlatformRequest::Document(intent) => {
                 let update = transition(&session, move |services| {
@@ -221,17 +208,13 @@ fn update(world: &mut World) {
             }
             PlatformRequest::ExportTrace => session
                 .with_services(|services| services.prepare_trace_export())
-                .map(|trace| PendingDialog {
-                    kind: DialogKind::Trace(trace),
-                    future: Box::pin(async {
-                        DialogResponse::File(
-                            rfd::AsyncFileDialog::new()
-                                .set_file_name("profile.json")
-                                .save_file()
-                                .await
-                                .map(|file| file.path().to_owned()),
-                        )
-                    }),
+                .map(|trace| {
+                    PendingDialog::file(
+                        DialogKind::Trace(trace),
+                        world,
+                        rfd::AsyncFileDialog::new().set_file_name("profile.json"),
+                        FileAction::Save,
+                    )
                 }),
         };
     }
@@ -278,42 +261,36 @@ fn present_document_update(
                 .request_close_for(PRIMARY_WINDOW_ID);
             None
         }
-        DocumentRequest::SaveChanges(intent) => Some(PendingDialog {
-            kind: DialogKind::SaveChanges,
-            future: Box::pin(async move {
-                let response = rfd::AsyncMessageDialog::new()
-                    .set_level(rfd::MessageLevel::Warning)
-                    .set_title("Unsaved Changes")
-                    .set_description(if intent == DocumentIntent::Quit {
-                        "Save changes to the current world before quitting?"
-                    } else {
-                        "Save changes to the current world?"
-                    })
-                    .set_buttons(rfd::MessageButtons::YesNoCancel)
-                    .show()
-                    .await;
+        DocumentRequest::SaveChanges(intent) => Some(PendingDialog::message(
+            DialogKind::SaveChanges,
+            world,
+            rfd::AsyncMessageDialog::new()
+                .set_level(rfd::MessageLevel::Warning)
+                .set_title("Unsaved Changes")
+                .set_description(if intent == DocumentIntent::Quit {
+                    "Save changes to the current world before quitting?"
+                } else {
+                    "Save changes to the current world?"
+                })
+                .set_buttons(rfd::MessageButtons::YesNoCancel),
+            |response| {
                 DialogResponse::SaveChanges(match response {
                     rfd::MessageDialogResult::Yes => SaveDecision::Save,
                     rfd::MessageDialogResult::No => SaveDecision::Discard,
                     _ => SaveDecision::Cancel,
                 })
-            }),
-        }),
+            },
+        )),
         DocumentRequest::ChooseWorld => {
             let root = PathBuf::from(&session.read().snapshot.project_path);
-            Some(PendingDialog {
-                kind: DialogKind::World,
-                future: Box::pin(async move {
-                    DialogResponse::File(
-                        rfd::AsyncFileDialog::new()
-                            .set_directory(root)
-                            .add_filter("Acacia world", &["acacia"])
-                            .pick_file()
-                            .await
-                            .map(|file| file.path().to_owned()),
-                    )
-                }),
-            })
+            Some(PendingDialog::file(
+                DialogKind::World,
+                world,
+                rfd::AsyncFileDialog::new()
+                    .set_directory(root)
+                    .add_filter("Acacia world", &["acacia"]),
+                FileAction::Open,
+            ))
         }
     }
 }

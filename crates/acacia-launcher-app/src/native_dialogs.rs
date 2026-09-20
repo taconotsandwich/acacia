@@ -9,10 +9,12 @@ use acacia_app::App;
 use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 use acacia_launcher_ui::state::{FolderTarget, LauncherState};
+use acacia_window::{NativeWindowHandle, NativeWindowHandles, PRIMARY_WINDOW_ID};
 
 struct PendingDialog {
     target: FolderTarget,
     picker: Pin<Box<dyn Future<Output = Option<rfd::FileHandle>> + Send>>,
+    _parent: Option<NativeWindowHandle>,
 }
 #[derive(Default)]
 struct NativeDialog(Mutex<Option<PendingDialog>>);
@@ -32,12 +34,19 @@ fn update(world: &mut World) {
             .project_root()
             .to_owned();
         let mut dialog = rfd::AsyncFileDialog::new();
+        let parent = world
+            .get_resource::<NativeWindowHandles>()
+            .and_then(|handles| handles.get(PRIMARY_WINDOW_ID));
+        if let Some(parent) = &parent {
+            dialog = dialog.set_parent(parent.as_ref());
+        }
         if root.is_dir() {
             dialog = dialog.set_directory(root);
         }
         *world.resource_mut::<NativeDialog>().0.get_mut().unwrap() = Some(PendingDialog {
             target,
             picker: Box::pin(dialog.pick_folder()),
+            _parent: parent,
         });
     }
     let state = world.resource_mut::<NativeDialog>().0.get_mut().unwrap();
