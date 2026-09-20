@@ -9,6 +9,7 @@ fn plugin() -> EmbeddedNativePlugin {
         crate_dir: PathBuf::from("/project/assets/scripts/rust"),
         server_feature: false,
         tests_feature: false,
+        features: Default::default(),
     }
 }
 
@@ -124,8 +125,14 @@ fn desktop_shell_cargo_toml_links_boot_and_plugin_without_the_std_runtime() {
     assert!(manifest.contains(
         "acacia-boot = { path = \"/engine/crates/acacia-boot\", default-features = false, features = [\"desktop\", \"tracing-max-off\"] }"
     ));
-    assert!(manifest
-        .contains("project_plugin_0 = { path = \"/project/assets/scripts/rust\", package = \"game-scripts\", default-features = false }"));
+    let parsed: toml::Value = toml::from_str(&manifest).unwrap();
+    let dependency = &parsed["dependencies"]["project_plugin_0"];
+    assert_eq!(
+        dependency["path"].as_str(),
+        Some("/project/assets/scripts/rust")
+    );
+    assert_eq!(dependency["package"].as_str(), Some("game-scripts"));
+    assert_eq!(dependency["default-features"].as_bool(), Some(false));
     assert!(!manifest.contains("acacia-runtime ="));
     assert!(!manifest.contains("build ="));
 }
@@ -163,8 +170,14 @@ fn bare_cargo_toml_declares_staticlib_and_linkcheck() {
     assert!(manifest.contains(
         "acacia-boot = { path = \"/engine/crates/acacia-boot\", default-features = false, features = [\"bare\", \"tracing-max-off\"] }"
     ));
-    assert!(manifest
-        .contains("project_plugin_0 = { path = \"/project/assets/scripts/rust\", package = \"game-scripts\", default-features = false }"));
+    let parsed: toml::Value = toml::from_str(&manifest).unwrap();
+    let dependency = &parsed["dependencies"]["project_plugin_0"];
+    assert_eq!(
+        dependency["path"].as_str(),
+        Some("/project/assets/scripts/rust")
+    );
+    assert_eq!(dependency["package"].as_str(), Some("game-scripts"));
+    assert_eq!(dependency["default-features"].as_bool(), Some(false));
 }
 
 #[test]

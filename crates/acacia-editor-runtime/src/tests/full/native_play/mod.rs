@@ -11,6 +11,7 @@ use super::*;
 fn an_unbuilt_plugin_is_refused_by_variant_naming_the_plugin_dylib_and_crate() {
     let plugin = ResolvedNativePlugin {
         carries_rust_scripts: false,
+        features: Default::default(),
         key: "ghost".to_owned(),
         package_name: "ghost".to_owned(),
         library_name: "ghost".to_owned(),

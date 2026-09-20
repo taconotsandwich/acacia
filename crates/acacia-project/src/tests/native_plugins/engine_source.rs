@@ -41,6 +41,7 @@ fn plugin(root: &Path, rest: &str) -> ResolvedNativePlugin {
         workspace_root: root.canonicalize().unwrap(),
         cargo_manifest,
         carries_rust_scripts: true,
+        features: Default::default(),
     }
 }
 

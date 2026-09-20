@@ -167,25 +167,18 @@ pub(super) fn script_dependencies(
             ("path".into(), plugin.crate_dir.display().to_string().into()),
             ("package".into(), plugin.package_name.clone().into()),
         ]);
-        if server
+        let server_feature = server
             && plugin
                 .cargo_manifest
                 .get("features")
                 .and_then(|features| features.get("server"))
-                .is_some()
-        {
-            dependency.insert("default-features".into(), false.into());
-            dependency.insert("features".into(), toml::Value::Array(vec!["server".into()]));
-        }
-        if tests && plugin.declares_test_feature() {
-            let features = dependency
-                .entry("features")
-                .or_insert_with(|| toml::Value::Array(Vec::new()));
-            features
-                .as_array_mut()
-                .expect("dependency features are an array")
-                .push("acacia-tests".into());
-        }
+                .is_some();
+        dependency.extend(
+            plugin
+                .features
+                .selected(server_feature, tests && plugin.declares_test_feature())
+                .dependency_fields(),
+        );
         dependencies.insert(alias.clone(), toml::Value::Table(dependency));
     }
     Ok(dependencies)

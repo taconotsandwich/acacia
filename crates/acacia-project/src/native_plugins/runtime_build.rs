@@ -6,10 +6,7 @@ use std::process::{Command, Output};
 
 use crate::manifest::ProjectManifest;
 
-use super::{
-    configure_native_plugin_server_build, open_build_lock, resolve_native_plugins,
-    resolve_project_dir, NativePluginError,
-};
+use super::{open_build_lock, resolve_native_plugins, resolve_project_dir, NativePluginError};
 
 /// Build native extensions and one executable linking the project's Rust scripts.
 /// Cancellation stops the active build; published images remain available until
@@ -80,7 +77,7 @@ pub fn build_runtime_plugins(
             .current_dir(&plugin.crate_dir);
         // Play mode runs the client half of a project, so the plugin must be
         // compiled without the server role's environment and features.
-        configure_native_plugin_server_build(&mut command, &plugin.cargo_manifest, false);
+        plugin.configure_build(&mut command, false);
         let output = run_cancellable_cargo_build(&plugin.key, command, should_cancel)?;
         if !output.status.success() {
             return Err(NativePluginError::BuildFailed {

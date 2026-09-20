@@ -27,9 +27,14 @@ pub struct ResolvedNativePlugin {
     pub workspace_root: PathBuf,
     pub cargo_manifest: toml::Value,
     pub carries_rust_scripts: bool,
+    pub features: crate::native_plugin_features::NativePluginFeatures,
 }
 
 impl ResolvedNativePlugin {
+    pub fn configure_build(&self, command: &mut Command, server: bool) {
+        configure_native_plugin_build(command, &self.cargo_manifest, &self.features, server);
+    }
+
     pub fn declares_test_feature(&self) -> bool {
         self.cargo_manifest
             .get("features")
@@ -62,27 +67,23 @@ pub enum HostPluginRole {
     Server,
 }
 
-pub fn configure_native_plugin_server_build(
+pub fn configure_native_plugin_build(
     command: &mut Command,
     cargo_manifest: &toml::Value,
+    features: &crate::native_plugin_features::NativePluginFeatures,
     server: bool,
 ) {
     command.env_remove("ACACIA_SERVER");
-    if !server {
-        return;
+    if server {
+        command.env("ACACIA_SERVER", "1");
     }
 
-    command.env("ACACIA_SERVER", "1");
-    if cargo_manifest
-        .get("features")
-        .and_then(toml::Value::as_table)
-        .is_some_and(|features| features.contains_key("server"))
-    {
-        command
-            .arg("--no-default-features")
-            .arg("--features")
-            .arg("server");
-    }
+    let server_feature = server
+        && cargo_manifest
+            .get("features")
+            .and_then(toml::Value::as_table)
+            .is_some_and(|features| features.contains_key("server"));
+    features.selected(server_feature, false).configure(command);
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -324,6 +325,7 @@ fn resolve_native_plugins_at(
                 crate_dir,
                 cargo_manifest,
                 carries_rust_scripts: false,
+                features: dependency.cargo.clone(),
             })
         })
         .collect()
@@ -392,11 +394,7 @@ pub fn prepare_host_importer_artifacts(
             .arg("--target-dir")
             .arg(&target_dir)
             .current_dir(&plugin.crate_dir);
-        configure_native_plugin_server_build(
-            &mut command,
-            &plugin.cargo_manifest,
-            role == HostPluginRole::Server,
-        );
+        plugin.configure_build(&mut command, role == HostPluginRole::Server);
         let output = acacia_process_supervisor::run_captured(
             &mut command,
             "build native importer",

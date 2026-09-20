@@ -434,6 +434,7 @@ fn main() {
                     }),
                     managed_mode,
                     host,
+                    ..Default::default()
                 };
                 cmd_build_with_options(&project, profile, target, role, build_options)
                     .map_err(Into::into)

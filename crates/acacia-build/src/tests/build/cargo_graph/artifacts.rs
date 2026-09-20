@@ -66,7 +66,8 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
         let manifest =
             toml::from_str(&std::fs::read_to_string(plugin.join("Cargo.toml")).unwrap()).unwrap();
         let plugin = cargo_path(&plugin).unwrap();
-        let mut metadata_command = plugin_metadata_command(plugin, &manifest, triple, false);
+        let mut metadata_command =
+            plugin_metadata_command(plugin, &manifest, &Default::default(), triple, false);
         configure(&mut metadata_command);
         let target_directory = plugin_target_directory_from_command(
             &context,

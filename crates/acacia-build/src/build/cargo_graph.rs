@@ -15,29 +15,35 @@ use super::{BuildContext, CliError};
 
 pub(super) fn plugin_target_directory(
     ctx: &BuildContext,
-    crate_dir: &Path,
-    package_name: &str,
-    cargo_manifest: &toml::Value,
+    plugin: &acacia_project::native_plugins::ResolvedNativePlugin,
     target_triple: &str,
     server: bool,
 ) -> Result<Utf8PathBuf, CliError> {
-    let crate_dir = cargo_path(crate_dir)?;
-    let mut command = plugin_metadata_command(crate_dir, cargo_manifest, target_triple, server);
-    plugin_target_directory_from_command(ctx, crate_dir, package_name, &mut command)
+    let crate_dir = cargo_path(&plugin.crate_dir)?;
+    let mut command = plugin_metadata_command(
+        crate_dir,
+        &plugin.cargo_manifest,
+        &plugin.features,
+        target_triple,
+        server,
+    );
+    plugin_target_directory_from_command(ctx, crate_dir, &plugin.package_name, &mut command)
 }
 
 fn plugin_metadata_command(
     crate_dir: &Utf8Path,
     cargo_manifest: &toml::Value,
+    features: &acacia_project::native_plugin_features::NativePluginFeatures,
     target_triple: &str,
     server: bool,
 ) -> Command {
     let manifest_path = crate_dir.join("Cargo.toml");
     let mut command = cargo_metadata_command(&manifest_path, target_triple);
     command.current_dir(crate_dir);
-    acacia_project::native_plugins::configure_native_plugin_server_build(
+    acacia_project::native_plugins::configure_native_plugin_build(
         &mut command,
         cargo_manifest,
+        features,
         server,
     );
     command

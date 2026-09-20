@@ -176,6 +176,12 @@ fn dotnet_sdk(ctx: &BuildContext) -> Result<acacia_scripting_build::DotnetSdk, C
 
 #[derive(Clone, Debug, Default)]
 pub struct BuildOptions {
+    /// Product bundlers can select runtime-only plugin features without rewriting
+    /// the authored project. Importer features must be declared in the manifest.
+    pub native_plugin_features: std::collections::BTreeMap<
+        String,
+        acacia_project::native_plugin_features::NativePluginFeatures,
+    >,
     /// Optional informational bundle-size report. Normal builds do not scan
     /// bundle bytes.
     pub size_report: Option<SizeReportOptions>,
@@ -201,6 +207,17 @@ pub fn cmd_build_with_options(
     role: ImportRole,
     options: BuildOptions,
 ) -> Result<(), CliError> {
+    build_project(project_dir, profile, target, role, options).map(|_| ())
+}
+
+/// Build the normal authored project and return its bundle output directory.
+pub fn build_project(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+    role: ImportRole,
+    options: BuildOptions,
+) -> Result<PathBuf, CliError> {
     if role == ImportRole::Editor {
         return Err(CliError::Other(
             "editor import role cannot produce a player build".to_string(),
@@ -225,10 +242,21 @@ pub fn cmd_build_with_options(
         )?,
         ImportRole::Editor => unreachable!("editor role was rejected above"),
     };
-    build_context(ctx, options).map(|_| ())
+    build_context(ctx, options)
 }
 
 fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf, CliError> {
+    for (key, features) in &options.native_plugin_features {
+        let plugin = ctx.manifest.native_plugins.get_mut(key).ok_or_else(|| {
+            CliError::Other(format!(
+                "native plugin feature selection names undeclared plugin '{key}'"
+            ))
+        })?;
+        if plugin.importers {
+            return Err(CliError::Other(format!("plugin '{key}' provides importers; select its features in acacia.toml so asset imports and runtime builds use the same graph")));
+        }
+        plugin.cargo = features.clone();
+    }
     validate_host_build_config(&ctx, options.managed_mode.is_some())?;
     window_config::validate_window_build_config(
         ctx.target,

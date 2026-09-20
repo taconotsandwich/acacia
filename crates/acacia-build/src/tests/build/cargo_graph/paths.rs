@@ -52,6 +52,7 @@ fn cargo_paths_keep_native_backslashes_and_symlink_identity() {
     let command = plugin_metadata_command(
         &crate_dir,
         &toml::Value::Table(Default::default()),
+        &Default::default(),
         "aarch64-apple-darwin",
         false,
     );

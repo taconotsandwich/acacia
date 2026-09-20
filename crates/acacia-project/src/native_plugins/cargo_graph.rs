@@ -3,7 +3,7 @@ use std::{ffi::OsString, process::Command};
 use camino::{Utf8Path, Utf8PathBuf};
 use cargo_metadata::Metadata;
 
-use super::{configure_native_plugin_server_build, NativePluginError, ResolvedNativePlugin};
+use super::{NativePluginError, ResolvedNativePlugin};
 
 pub(super) fn resolve(
     plugin: &ResolvedNativePlugin,
@@ -80,7 +80,7 @@ pub(super) fn resolve(
         .arg("--target")
         .arg(target)
         .current_dir(&plugin.crate_dir);
-    configure_native_plugin_server_build(&mut command, &plugin.cargo_manifest, server);
+    plugin.configure_build(&mut command, server);
     let tree = String::from_utf8(run(&mut command)?)
         .map_err(|failure| error(format!("invalid cargo tree: {failure}")))?;
     let mut packages = tree

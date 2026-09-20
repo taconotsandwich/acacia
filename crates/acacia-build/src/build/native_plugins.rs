@@ -4,9 +4,7 @@ use std::{
 };
 
 use acacia_file_lock::FileLock;
-use acacia_project::native_plugins::{
-    configure_native_plugin_server_build, resolve_native_plugins_for_target,
-};
+use acacia_project::native_plugins::resolve_native_plugins_for_target;
 use acacia_scripting_core::ScriptReferenceFieldRegistry;
 use camino::{Utf8Path, Utf8PathBuf};
 
@@ -156,6 +154,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 crate_dir: plugin_crate_dir,
                 server_feature: super::embedded_host::plugin_declares_server_feature(parsed),
                 tests_feature: plugin.declares_test_feature(),
+                features: plugin.features.clone(),
             };
             embedded_names.push(key.clone());
             eprintln!("  selected native plugin '{key}' for the embedded host cargo graph");
@@ -176,9 +175,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
 
         let target_directory = super::cargo_graph::plugin_target_directory(
             ctx,
-            crate_dir,
-            package_name,
-            parsed,
+            &plugin,
             &target_triple,
             ctx.is_server(),
         )?;
@@ -200,7 +197,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             .arg(&target_triple)
             .current_dir(crate_dir);
         super::cargo_jobs::append_explicit_jobs(&mut command);
-        configure_native_plugin_server_build(&mut command, parsed, ctx.is_server());
+        plugin.configure_build(&mut command, ctx.is_server());
         configure_runtime_build_env(ctx.target, &target_triple, &mut command)?;
         let output = ctx.run_command(&mut command, &format!("build native plugin '{key}'"))?;
         if !output.status.success() {

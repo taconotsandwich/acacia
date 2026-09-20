@@ -162,6 +162,8 @@ pub struct BundleIosSection {
 pub struct NativePluginDep {
     pub path: String,
     pub importers: bool,
+    #[serde(flatten)]
+    pub cargo: crate::native_plugin_features::NativePluginFeatures,
 }
 
 #[derive(Debug, Clone, Deserialize)]

@@ -471,6 +471,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
         workspace_root: PathBuf::from("/authored"),
         cargo_manifest: toml::from_str("[features]\nserver = []\nacacia-tests = []\n").unwrap(),
         carries_rust_scripts: true,
+        features: Default::default(),
     };
     for server in [false, true] {
         for tests in [false, true] {
@@ -547,6 +548,7 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
             "[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\nacacia-test = { version = \"0.1\", optional = true }\n",
         ).unwrap(),
         carries_rust_scripts: false,
+        features: Default::default(),
     };
     for tests in [false, true] {
         let selected = [plugin.clone()]

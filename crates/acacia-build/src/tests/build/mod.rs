@@ -19,7 +19,7 @@ use acacia_loader::{
     SoftwareAdapterPolicy,
 };
 use acacia_project::{
-    manifest::BuildFeaturesSection, native_plugins::configure_native_plugin_server_build,
+    manifest::BuildFeaturesSection, native_plugins::configure_native_plugin_build,
 };
 use std::path::{Path, PathBuf};
 use std::str::FromStr;

@@ -47,6 +47,7 @@ pub(super) struct EmbeddedNativePlugin {
     /// Whether the dedicated-server graph selects the plugin's `server` feature.
     pub(super) server_feature: bool,
     pub(super) tests_feature: bool,
+    pub(super) features: acacia_project::native_plugin_features::NativePluginFeatures,
 }
 
 #[path = "embedded_host/entry.rs"]
@@ -333,27 +334,18 @@ fn render_host_cargo_toml(
         .iter()
         .enumerate()
         .map(|(index, plugin)| {
-            let mut selected = Vec::new();
-            if server && plugin.server_feature {
-                selected.push("server");
-            }
-            if tests && plugin.tests_feature {
-                selected.push("acacia-tests");
-            }
-            let defaults = if server && plugin.server_feature {
-                ", default-features = false"
-            } else {
-                ""
-            };
-            let plugin_features = if selected.is_empty() {
-                defaults.to_owned()
-            } else {
-                format!("{defaults}, features = {selected:?}")
-            };
+            let mut dependency = plugin
+                .features
+                .selected(
+                    server && plugin.server_feature,
+                    tests && plugin.tests_feature,
+                )
+                .dependency_fields();
+            dependency.insert("path".into(), plugin.crate_dir.display().to_string().into());
+            dependency.insert("package".into(), plugin.package_name.clone().into());
             format!(
-                "project_plugin_{index} = {{ path = \"{}\", package = \"{}\"{plugin_features} }}\n",
-                toml_escape(&plugin.crate_dir.display().to_string()),
-                toml_escape(&plugin.package_name)
+                "project_plugin_{index} = {}\n",
+                toml::Value::Table(dependency)
             )
         })
         .collect::<String>();
