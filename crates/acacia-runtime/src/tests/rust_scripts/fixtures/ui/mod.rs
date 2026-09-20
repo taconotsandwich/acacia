@@ -27,7 +27,6 @@ static RESULT_ERROR: AtomicU32 = AtomicU32::new(NONE);
 static ACTION_COUNT: AtomicUsize = AtomicUsize::new(0);
 static ACTION_KIND: AtomicU32 = AtomicU32::new(NONE);
 static ACTION_WINDOW: AtomicU64 = AtomicU64::new(0);
-static ACTION_TEXT_LEN: AtomicUsize = AtomicUsize::new(0);
 static DRIVER_UPDATES: AtomicUsize = AtomicUsize::new(0);
 static QUEUED: AtomicUsize = AtomicUsize::new(0);
 static DECLARED: AtomicUsize = AtomicUsize::new(0);
@@ -51,12 +50,10 @@ impl Update for Reader {
             Some(action) => {
                 ACTION_KIND.store(action.kind().to_u32(), Ordering::SeqCst);
                 ACTION_WINDOW.store(action.window(), Ordering::SeqCst);
-                ACTION_TEXT_LEN.store(action.text().map_or(0, str::len), Ordering::SeqCst);
             }
             None => {
                 ACTION_KIND.store(NONE, Ordering::SeqCst);
                 ACTION_WINDOW.store(0, Ordering::SeqCst);
-                ACTION_TEXT_LEN.store(0, Ordering::SeqCst);
             }
         }
         let Some(snapshot) = cx.resource::<UiPresentationSnapshot>() else {
@@ -149,11 +146,6 @@ pub(crate) fn script_ui_plugin_action_window() -> u64 {
     ACTION_WINDOW.load(Ordering::SeqCst)
 }
 
-/// Length of that action's text, which lives in the event's own arena.
-pub(crate) fn script_ui_plugin_action_text_len() -> usize {
-    ACTION_TEXT_LEN.load(Ordering::SeqCst)
-}
-
 /// Number of `Driver::update` calls so far.
 pub(crate) fn script_ui_plugin_driver_updates() -> usize {
     DRIVER_UPDATES.load(Ordering::SeqCst)
@@ -186,7 +178,6 @@ pub(crate) fn script_ui_plugin_reset() {
     ACTION_COUNT.store(0, Ordering::SeqCst);
     ACTION_KIND.store(NONE, Ordering::SeqCst);
     ACTION_WINDOW.store(0, Ordering::SeqCst);
-    ACTION_TEXT_LEN.store(0, Ordering::SeqCst);
     DRIVER_UPDATES.store(0, Ordering::SeqCst);
     QUEUED.store(0, Ordering::SeqCst);
     DECLARED.store(0, Ordering::SeqCst);
