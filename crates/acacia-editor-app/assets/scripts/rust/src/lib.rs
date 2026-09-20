@@ -104,6 +104,7 @@ impl Update for EditorShell {
             found.extend(self.dock.poll(&snapshot));
             found.extend(self.profiler.poll(&snapshot));
             found.extend(self.assets.poll(&snapshot));
+            found.extend(self.inspector.fields.poll(&snapshot));
         }
         let dock_bounds = cx
             .resource::<UiPresentationSnapshot>()
@@ -132,6 +133,9 @@ impl Update for EditorShell {
         changed |= cx
             .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.assets.observe(&snapshot, &self.elements));
+        changed |= cx
+            .resource::<UiPresentationSnapshot>()
+            .is_some_and(|snapshot| self.inspector.fields.observe(&snapshot, &self.elements));
         if let (Some(snapshot), Some(frames)) = (
             cx.resource::<UiPresentationSnapshot>(),
             cx.resource::<WindowInputFrames>(),
@@ -475,6 +479,7 @@ impl Update for EditorShell {
             return;
         };
         if self.document != Some((document, generation)) {
+            self.inspector.fields.clear(&mut commands);
             self.inspector = inspector::Inspector::default();
             self.collections.clear();
             self.menus = menus::Menus::default();

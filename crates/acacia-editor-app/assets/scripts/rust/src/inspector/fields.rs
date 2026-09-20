@@ -1,0 +1,166 @@
+use crate::{collection_elements::CollectionElements, elements::Elements};
+use acacia_editor::presentation::inspector::{FieldFeedback, InspectorPanel, InspectorRow};
+use acacia_ui::script::{
+    UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
+};
+use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiStyleValue, UiStyleValueData};
+
+#[derive(Clone, Default)]
+pub struct Fields {
+    swatches: CollectionElements,
+    viewport: Option<[f32; 2]>,
+    refresh: bool,
+}
+
+impl Fields {
+    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+        self.swatches.poll(snapshot)
+    }
+
+    pub fn clear(&mut self, commands: &mut UiPresentationCommands) {
+        self.swatches.clear(commands);
+    }
+
+    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, elements: &Elements) -> bool {
+        let viewport = elements
+            .get("inspector-fields")
+            .and_then(|id| snapshot.element(id))
+            .filter(|record| record.visible.get())
+            .and_then(|record| {
+                record
+                    .rect
+                    .get()
+                    .map(|rect| [record.scroll_y, rect.height.get()])
+            });
+        let changed = self.viewport != viewport;
+        self.viewport = viewport;
+        self.refresh |= changed;
+        changed
+    }
+
+    pub fn publish(
+        &mut self,
+        commands: &mut UiPresentationCommands,
+        document: UiDocumentInstanceId,
+        panel: &InspectorPanel,
+        feedback: &FieldFeedback,
+        collections: &mut UiCollectionRows,
+        elements: &Elements,
+    ) {
+        let rows = panel
+            .rows
+            .iter()
+            .filter(|row| row.editor_kind != "inspector-actions")
+            .collect::<Vec<_>>();
+        let changed = collections.publish(
+            commands,
+            document,
+            "inspector-fields",
+            rows.iter().map(|row| field_row(row, feedback)).collect(),
+        );
+        let mut visible = Vec::new();
+        if let (Some(view), Some([scroll, height])) =
+            (elements.get("inspector-fields"), self.viewport)
+        {
+            // Match the authored list's row height and overscan. Virtual rows
+            // acquire new element handles after scrolling or changing targets.
+            let first = (scroll.max(0.0) / 26.0).floor() as usize;
+            let end = ((scroll.max(0.0) + height) / 26.0).ceil() as usize + 3;
+            for row in rows
+                .iter()
+                .take(end)
+                .skip(first.saturating_sub(3))
+                .filter(|row| row.editor_kind == "rgba")
+            {
+                visible.push(*row);
+                self.swatches.request(
+                    commands,
+                    view,
+                    row.stamp.clone(),
+                    &row.stamp,
+                    "field-swatch",
+                    changed || self.refresh,
+                );
+            }
+        }
+        self.refresh = false;
+        self.swatches.retain(commands, |key, element, commands| {
+            let Some(row) = visible.iter().find(|row| row.stamp == key) else {
+                return false;
+            };
+            let color = row.swatch_color;
+            commands.set_style(
+                element,
+                acacia_ui::longhand_id("background-color").unwrap(),
+                UiStyleValue::new(UiStyleValueData::Color(
+                    [color.red, color.green, color.blue, color.alpha]
+                        .map(|channel| f32::from(channel) / 255.0),
+                )),
+            );
+            true
+        });
+    }
+}
+
+fn field_row(row: &InspectorRow, feedback: &FieldFeedback) -> UiCollectionRow {
+    let kind = row.editor_kind.as_str();
+    let channels = match kind {
+        "vec2" => 2,
+        "vec3" | "euler" => 3,
+        "vec4" | "quat" | "rgba" => 4,
+        _ => 0,
+    };
+    let section = matches!(kind, "section-header" | "ui-section-header");
+    let prepare = kind == "ui-authoring-action-row";
+    let ui_element = kind == "ui-element";
+    let array = kind == "array-header";
+    let toggle = matches!(kind, "bool" | "toggle" | "node-asset-bool");
+    let picker = matches!(
+        kind,
+        "enum" | "asset" | "node" | "flags" | "reference-type" | "ui-style-enum"
+    );
+    UiCollectionRow::new(&row.stamp)
+        .text("name", &row.name)
+        .text(
+            "class",
+            if feedback.stamp == row.stamp && !feedback.message.is_empty() {
+                "invalid"
+            } else {
+                ""
+            },
+        )
+        .text("axis-x", if kind == "rgba" { "R" } else { "X" })
+        .text("axis-y", if kind == "rgba" { "G" } else { "Y" })
+        .text("axis-z", if kind == "rgba" { "B" } else { "Z" })
+        .text("axis-w", if kind == "rgba" { "A" } else { "W" })
+        .flag("color", kind == "rgba")
+        .text("value", &row.value)
+        .text(
+            "section-title",
+            format!("{} {}", if row.collapsed { ">" } else { "v" }, row.group),
+        )
+        .text("x", &row.value_x)
+        .text("y", &row.value_y)
+        .text("z", &row.value_z)
+        .text("w", &row.value_w)
+        .flag("editable", row.editable)
+        .flag("section", section)
+        .flag("field", !section)
+        .flag(
+            "scalar",
+            !section && !array && !toggle && !picker && !prepare && !ui_element && channels == 0,
+        )
+        .flag("ui-prepare", prepare)
+        .flag("ui-element", ui_element)
+        .flag("ui-selectable", !row.field_key.is_empty())
+        .flag("toggle", toggle)
+        .flag("checked", row.value == "true")
+        .flag("picker", picker)
+        .flag("vector", channels > 0)
+        .flag("z-visible", channels >= 3)
+        .flag("w-visible", channels == 4)
+        .flag("revert", row.is_overridden)
+        .flag("removable", row.is_removable)
+        .flag("array-add", array && !row.fixed_size)
+        .flag("array-element", row.array_index >= 0 && !row.fixed_size)
+}

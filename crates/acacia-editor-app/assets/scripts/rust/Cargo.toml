@@ -17,6 +17,8 @@ acacia-ui-controls = { path = "../../../../acacia-ui-controls" }
 acacia-window = { path = "../../../../acacia-window" }
 
 [dev-dependencies]
+acacia-api-manifest = { path = "../../../../acacia-api-manifest" }
+acacia-api-desc = { path = "../../../../acacia-api-desc" }
 tempfile.workspace = true
 toml_edit.workspace = true
 acacia-console = { path = "../../../../acacia-console" }

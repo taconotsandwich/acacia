@@ -623,3 +623,6 @@ mod hierarchy;
 
 #[path = "editor/pickers.rs"]
 mod pickers;
+
+#[path = "editor/fields.rs"]
+mod fields;

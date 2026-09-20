@@ -47,7 +47,7 @@
     </button>
   </ui-template>
   <ui-template name="inspector-row">
-    <div class="inspector-row" data-item-key="$key">
+    <div class="inspector-row" data-item-key="$key" data-bind-class="$item.class">
       <div class="inspector-section" data-bind-visible="$item.section">
         <button id="field-section" data-action="inspector-section" data-bind-text="$item.section-title"></button>
         <button id="field-remove" data-action="inspector-remove" data-bind-visible="$item.removable">Remove</button>
@@ -60,10 +60,11 @@
         <toggle id="field-toggle" data-bind-visible="$item.toggle" data-bind-enabled="$item.editable" data-bind-checked="$item.checked"></toggle>
         <button id="field-picker" class="field-value" data-action="inspector-pick" data-bind-visible="$item.picker" data-bind-enabled="$item.editable" data-bind-text="$item.value" data-drop="asset"></button>
         <div class="field-channels" data-bind-visible="$item.vector">
-          <input id="field-channel-0" data-bind-enabled="$item.editable" data-bind-value="$item.x">
-          <input id="field-channel-1" data-bind-enabled="$item.editable" data-bind-value="$item.y">
-          <input id="field-channel-2" data-bind-visible="$item.z-visible" data-bind-enabled="$item.editable" data-bind-value="$item.z">
-          <input id="field-channel-3" data-bind-visible="$item.w-visible" data-bind-enabled="$item.editable" data-bind-value="$item.w">
+          <div id="field-swatch" class="field-swatch" data-bind-visible="$item.color"></div>
+          <div class="field-channel"><label id="field-axis-0" data-bind-text="$item.axis-x"></label><input id="field-channel-0" data-bind-enabled="$item.editable" data-bind-value="$item.x"></div>
+          <div class="field-channel"><label id="field-axis-1" data-bind-text="$item.axis-y"></label><input id="field-channel-1" data-bind-enabled="$item.editable" data-bind-value="$item.y"></div>
+          <div class="field-channel" data-bind-visible="$item.z-visible"><label id="field-axis-2" data-bind-text="$item.axis-z"></label><input id="field-channel-2" data-bind-enabled="$item.editable" data-bind-value="$item.z"></div>
+          <div class="field-channel" data-bind-visible="$item.w-visible"><label id="field-axis-3" data-bind-text="$item.axis-w"></label><input id="field-channel-3" data-bind-enabled="$item.editable" data-bind-value="$item.w"></div>
         </div>
         <button id="field-revert" data-action="inspector-revert" data-bind-visible="$item.revert">Revert</button>
         <button id="field-array-add" data-action="inspector-array-add" data-bind-visible="$item.array-add">+</button>

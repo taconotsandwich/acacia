@@ -109,7 +109,14 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .inspector-field { padding: 2px 6px; height: 26px; }
 .field-name { width: 116px; padding-top: 3px; overflow: hidden; }
 .field-value, .field-channels { flex-grow: 1; min-width: 0; }
-.field-channels input { flex-grow: 1; width: 0; min-width: 0; padding: 2px 3px; }
+.field-channels { gap: 2px; align-items: center; }
+.field-channel { position: relative; flex-grow: 1; width: 0; min-width: 0; height: 20px; }
+.field-channel label { position: absolute; left: 2px; top: 0; width: 10px; height: 20px; font-size: 10px; color: #9a9a9a; pointer-events: none; z-index: 1; }
+.field-channel input { width: 100%; min-width: 0; height: 20px; padding: 0 2px 0 14px; }
+.inspector-field input { background-color: #0c0c0c; border-color: #202020; border-radius: 2px; }
+.inspector-field input:focus { border-color: #ffffff; }
+.inspector-row.invalid input { border-color: #ff6b6b; }
+.field-swatch { width: 14px; height: 14px; margin-right: 2px; flex-shrink: 0; border-width: 1px; border-color: #202020; border-radius: 2px; }
 .field-array-actions button { padding: 2px; }
 .field-picker-dialog { display: flex; flex-direction: column; width: 340px; height: 320px; background-color: #0a0a0a; border-width: 1px; border-color: #343434; }
 .field-picker-dialog.references { width: 320px; height: 400px; }

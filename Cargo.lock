@@ -1036,6 +1036,8 @@ version = "0.1.0"
 name = "acacia-editor-ui"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
+ "acacia-api-manifest",
  "acacia-app",
  "acacia-console",
  "acacia-core",

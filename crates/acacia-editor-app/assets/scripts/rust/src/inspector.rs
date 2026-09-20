@@ -1,14 +1,11 @@
 use acacia_editor::{
-    presentation::{
-        asset_structure::AssetStructurePanel,
-        inspector::{InspectorPanel, InspectorRow},
-    },
+    presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
     session::{InspectorFieldEdit, InspectorNodeAction},
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
+use acacia_ui::script::UiCollectionRows;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
-use acacia_ui::script::{UiCollectionRow, UiCollectionRows};
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiValueData,
 };
@@ -19,6 +16,7 @@ use crate::{
 };
 use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
 
+mod fields;
 mod picker;
 
 #[derive(Clone)]
@@ -71,6 +69,7 @@ impl Draft {
 
 #[derive(Clone, Default)]
 pub struct Inspector {
+    pub fields: fields::Fields,
     panel: Option<InspectorPanel>,
     draft: Option<(UiElementId, Draft)>,
     picker: Option<picker::Picker>,
@@ -159,13 +158,14 @@ impl Inspector {
         // anchor and dismiss the popup. The picker reads each fresh snapshot;
         // the field projection catches up as soon as the choice session ends.
         if self.picker.is_none() {
-            let rows = panel
-                .rows
-                .iter()
-                .filter(|row| row.editor_kind != "inspector-actions")
-                .map(field_row)
-                .collect();
-            collections.publish(commands, document, "inspector-fields", rows);
+            self.fields.publish(
+                commands,
+                document,
+                &panel,
+                &snapshot.presentation.inspector.field_feedback,
+                collections,
+                elements,
+            );
         }
         picker::publish(
             self.picker.as_ref(),
@@ -449,54 +449,4 @@ fn commit(session: &SessionHandle, draft: Draft) -> Result<(), String> {
         })
         .map(actions::result)
         .unwrap_or_else(|| Err("Editor session has stopped.".to_owned()))
-}
-
-fn field_row(row: &InspectorRow) -> UiCollectionRow {
-    let kind = row.editor_kind.as_str();
-    let channels = match kind {
-        "vec2" => 2,
-        "vec3" | "euler" => 3,
-        "vec4" | "quat" | "rgba" => 4,
-        _ => 0,
-    };
-    let section = matches!(kind, "section-header" | "ui-section-header");
-    let prepare = kind == "ui-authoring-action-row";
-    let ui_element = kind == "ui-element";
-    let array = kind == "array-header";
-    let toggle = matches!(kind, "bool" | "toggle" | "node-asset-bool");
-    let picker = matches!(
-        kind,
-        "enum" | "asset" | "node" | "flags" | "reference-type" | "ui-style-enum"
-    );
-    UiCollectionRow::new(&row.stamp)
-        .text("name", &row.name)
-        .text("value", &row.value)
-        .text(
-            "section-title",
-            format!("{} {}", if row.collapsed { ">" } else { "v" }, row.group),
-        )
-        .text("x", &row.value_x)
-        .text("y", &row.value_y)
-        .text("z", &row.value_z)
-        .text("w", &row.value_w)
-        .flag("editable", row.editable)
-        .flag("section", section)
-        .flag("field", !section)
-        .flag(
-            "scalar",
-            !section && !array && !toggle && !picker && !prepare && !ui_element && channels == 0,
-        )
-        .flag("ui-prepare", prepare)
-        .flag("ui-element", ui_element)
-        .flag("ui-selectable", !row.field_key.is_empty())
-        .flag("toggle", toggle)
-        .flag("checked", row.value == "true")
-        .flag("picker", picker)
-        .flag("vector", channels > 0)
-        .flag("z-visible", channels >= 3)
-        .flag("w-visible", channels == 4)
-        .flag("revert", row.is_overridden)
-        .flag("removable", row.is_removable)
-        .flag("array-add", array && !row.fixed_size)
-        .flag("array-element", row.array_index >= 0 && !row.fixed_size)
 }

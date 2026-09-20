@@ -70,6 +70,7 @@ impl Elements {
             "field-picker-popup",
             "picker-filter",
             "inspector-add",
+            "inspector-fields",
             "project-name",
             "logs",
             "console-command",

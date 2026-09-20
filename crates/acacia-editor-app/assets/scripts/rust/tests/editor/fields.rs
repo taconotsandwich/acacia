@@ -1,0 +1,196 @@
+use super::*;
+use acacia_editor::presentation::{
+    asset_structure::AssetStructurePanel,
+    inspector::{InspectorPanel, InspectorRow},
+};
+
+fn panel(thread: &SessionThread) -> InspectorPanel {
+    let snapshot = thread.handle().read().snapshot;
+    InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
+}
+
+fn element(
+    app: &App,
+    entity: acacia_core::Entity,
+    row: &InspectorRow,
+    local: &str,
+) -> acacia_ui_api::UiElementId {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    document
+        .collection_item_handle(
+            document.element_handle("inspector-fields").unwrap(),
+            &acacia_ui::UiSelectionKey::Text(row.stamp.clone()),
+            local,
+        )
+        .unwrap()
+}
+
+fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
+    let view = app
+        .world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .unwrap()
+        .element_handle("inspector-fields")
+        .unwrap();
+    app.world
+        .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+        .set_scroll_offset(view, [0.0, offset]);
+    for _ in 0..8 {
+        app.update();
+    }
+}
+
+fn assert_swatch(app: &App, entity: acacia_core::Entity, row: &InspectorRow) {
+    let swatch = element(app, entity, row, "field-swatch");
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let style = document.view().style(document.resolve(swatch).unwrap());
+    let color = row.swatch_color;
+    assert_eq!(
+        [
+            style.background_color.r,
+            style.background_color.g,
+            style.background_color.b,
+            style.background_color.a
+        ],
+        [color.red, color.green, color.blue, color.alpha].map(|c| f32::from(c) / 255.0)
+    );
+    let rect = acacia_ui::presentation_element_rect(&app.world, document, swatch).unwrap();
+    assert_eq!([rect.width.get(), rect.height.get()], [14.0, 14.0]);
+    for (index, axis) in ["R", "G", "B", "A"].into_iter().enumerate() {
+        let label = element(app, entity, row, &format!("field-axis-{index}"));
+        assert_eq!(acacia_ui::presentation_text(document, label).unwrap(), axis);
+    }
+}
+
+#[test]
+fn color_channels_preserve_swatch_values_across_edits_undo_and_virtual_scrolling() {
+    use acacia_api_desc::{
+        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
+    };
+    let thread = SessionThread::spawn(|| {
+        let (_, mut session) = empty_editor().unwrap();
+        let mut descriptor = acacia_api_desc::component_descriptor!(
+            DescriptorKey::new("acacia.test.Palette").unwrap(),
+            "Palette",
+            "Palette",
+            ComponentCategory::Custom("test".into()),
+            ComponentClassification::authoring(),
+            ComponentDimension::Any,
+        );
+        for index in 0..40 {
+            descriptor.fields.push(acacia_api_desc::field_descriptor!(
+                format!("color{index}"),
+                format!("Color {index}"),
+                FieldType::Color
+            ));
+        }
+        let mut manifest = acacia_api_manifest::DescriptorManifest::new();
+        manifest.components.push(descriptor);
+        session.set_component_manifest(manifest);
+        assert!(session.new_world(None).is_success());
+        assert!(session.create_node().is_success());
+        let node = session.snapshot().selected_node_id;
+        let result = session.attach_component_to_node(&node, "Palette");
+        assert!(result.is_success(), "{result:?}");
+        session
+    })
+    .unwrap();
+    let (mut app, thread, entity) = fixture_from(thread);
+    let row = panel(&thread)
+        .rows
+        .into_iter()
+        .find(|row| row.field_key == "color0")
+        .unwrap();
+    scroll(&mut app, entity, 0.0);
+    assert_swatch(&app, entity, &row);
+    let source = {
+        let field = element(&app, entity, &row, "field-channel-0");
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        acacia_ui::UiActionSource::new(document, document.resolve(field).unwrap())
+    };
+    type_field(&mut app, entity, &source, "0.5");
+    submit_field(&mut app, entity, source);
+    let edited = panel(&thread)
+        .rows
+        .into_iter()
+        .find(|row| row.field_key == "color0")
+        .unwrap();
+    assert_eq!(edited.value_x, "0.500");
+    assert_swatch(&app, entity, &edited);
+    scroll(&mut app, entity, 800.0);
+    let tail = panel(&thread)
+        .rows
+        .into_iter()
+        .find(|row| row.field_key == "color39")
+        .unwrap();
+    assert_swatch(&app, entity, &tail);
+    scroll(&mut app, entity, 0.0);
+    assert_swatch(&app, entity, &edited);
+    assert!(thread
+        .handle()
+        .command(|session| session.undo())
+        .unwrap()
+        .is_success());
+    settle(&mut app);
+    assert_swatch(&app, entity, &row);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn vector_axes_and_invalid_border_follow_the_edited_row() {
+    let (mut app, thread, entity) = fixture();
+    thread
+        .handle()
+        .with_session(|session| {
+            session.new_world(None);
+            session.create_node();
+        })
+        .unwrap();
+    settle(&mut app);
+    let row = panel(&thread)
+        .rows
+        .into_iter()
+        .find(|row| row.field_key == "position")
+        .unwrap();
+    for (index, axis) in ["X", "Y", "Z"].into_iter().enumerate() {
+        let label = element(&app, entity, &row, &format!("field-axis-{index}"));
+        assert_eq!(
+            acacia_ui::presentation_text(
+                app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
+                label
+            )
+            .unwrap(),
+            axis
+        );
+    }
+    let source = position_source(&app, &thread, entity);
+    type_field(&mut app, entity, &source, "invalid");
+    submit_field(&mut app, entity, source.clone());
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let style = document
+            .view()
+            .style(document.resolve(source.element).unwrap());
+        assert_eq!(style.border_color.top.r, 1.0);
+        assert_eq!(style.border_color.top.g, 107.0 / 255.0);
+    }
+    type_field(&mut app, entity, &source, "2");
+    submit_field(&mut app, entity, source);
+    assert!(thread
+        .handle()
+        .read()
+        .snapshot
+        .presentation
+        .inspector
+        .field_feedback
+        .message
+        .is_empty());
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
