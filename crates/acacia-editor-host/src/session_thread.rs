@@ -43,6 +43,8 @@ use crate::snapshot_queries::SnapshotQueryRouter;
 
 mod state;
 use state::SessionState;
+mod frame;
+pub use frame::SessionFrame;
 
 /// The message a mutating route answers with once the session thread is gone,
 /// whether it stopped on request or a route panicked and took it down.
@@ -174,6 +176,21 @@ impl SessionHandle {
             state.set_metrics(metrics);
             EditorHostResponse::success(None)
         });
+    }
+
+    /// Advance visible surfaces and project workers once on their owning thread.
+    pub fn tick(
+        &self,
+        metrics: crate::render_coordinator::tick::EditorSurfaceMetrics,
+    ) -> Option<SessionFrame> {
+        let (produced, values) = mpsc::channel();
+        self.run_state(move |state| {
+            if let Some(frame) = state.tick(metrics) {
+                let _ = produced.send(frame);
+            }
+            EditorHostResponse::success(None)
+        });
+        values.try_recv().ok()
     }
 
     /// The handle queries are answered from, for a caller that hydrates a

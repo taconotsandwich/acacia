@@ -9,6 +9,7 @@ pub(super) enum SessionState {
     Live {
         services: Box<EditorServices>,
         metrics: EditorSurfaceMetrics,
+        thumbnails: crate::thumbnails::ThumbnailCache<std::sync::Arc<image::RgbaImage>>,
     },
 }
 
@@ -21,6 +22,7 @@ impl SessionState {
                 asset_preview: None,
                 game_view: None,
             },
+            thumbnails: crate::thumbnails::ThumbnailCache::new(std::sync::Arc::new),
         }
     }
 
@@ -47,7 +49,9 @@ impl SessionState {
     pub fn dispatch(&mut self, request: EditorHostRequest) -> EditorHostResponse {
         match self {
             Self::Session(session) => EditorHost.dispatch(session, request),
-            Self::Live { services, metrics } => {
+            Self::Live {
+                services, metrics, ..
+            } => {
                 let response =
                     crate::live_routes::dispatch_request(&EditorHost, services, *metrics, &request)
                         .response;

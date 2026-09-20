@@ -1,0 +1,11 @@
+type = "PlayerSettings"
+default_width = 1280
+default_height = 720
+fullscreen_mode = "windowed"
+resizable = true
+decorations = true
+vsync = true
+run_in_background = true
+color_space = "linear"
+default_cursor_visible = true
+default_cursor_lock_mode = "none"

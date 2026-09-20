@@ -1,0 +1,13 @@
+schema = 1
+registry_sha256 = "781113533929ceec25684e380551322875936ecb73abd537b5e0482c7d177ad4"
+
+[[manifests]]
+target_key = "p5_macos-a7_aarch64-rclient-fbc-m4096"
+manifest_sha256 = "b9ea13a9d3f5d944455d2f9049cf90e749f54a2a547c034d37f9277e889ee6d6"
+
+[manifests.target]
+platform = "macos"
+architecture = "aarch64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096

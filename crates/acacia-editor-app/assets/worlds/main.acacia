@@ -1,0 +1,25 @@
+[node_file]
+id = "e0239d9c-46f8-4d61-8029-201a61e5f1c7"
+name = "main"
+format_version = 1
+
+[[node]]
+id = "f9eb1d6e-9eea-450d-aaca-799497720dfe"
+name = "Editor"
+dimension = "general"
+
+[node.components.UICanvas]
+Document = "7075a67a-d608-4b40-8978-314b9e710cdd"
+RenderMode = "ScreenSpaceOverlay"
+ScaleMode = "ConstantPixelSize"
+TargetWindow = 0
+SortOrder = 0
+ReferenceResolution = [1280.0, 720.0]
+ScreenMatchMode = "MatchWidthOrHeight"
+MatchWidthOrHeight = 0.5
+PixelsPerUnit = 100.0
+WorldSize = [1.0, 1.0]
+DepthTest = false
+FaceCamera = false
+
+[node.scripts."acacia_editor_ui::EditorShell"]

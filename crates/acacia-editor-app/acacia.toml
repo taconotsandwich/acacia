@@ -1,0 +1,15 @@
+[project]
+name = "acacia-editor"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-ui", "acacia-script-rs", "acacia-platform-linux", "acacia-platform-macos"]
+
+[build]
+startup_world = "assets/worlds/main.acacia"
+
+[native_plugins]
+editor-app = { path = ".", importers = false }

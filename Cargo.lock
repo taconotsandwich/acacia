@@ -732,6 +732,7 @@ dependencies = [
  "acacia-editor-runtime",
  "acacia-editor-test-support",
  "acacia-editor-theme",
+ "acacia-editor-ui",
  "acacia-engine-packages",
  "acacia-gizmos",
  "acacia-gpu",
@@ -746,10 +747,14 @@ dependencies = [
  "acacia-paths",
  "acacia-profiler",
  "acacia-project",
+ "acacia-runtime",
  "acacia-shader-aot",
+ "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-controls",
+ "acacia-ui-paint",
  "acacia-video",
+ "acacia-window",
  "glam 0.33.7",
  "image",
  "objc2 0.6.4",
@@ -1023,6 +1028,26 @@ version = "0.1.0"
 [[package]]
 name = "acacia-editor-theme"
 version = "0.1.0"
+
+[[package]]
+name = "acacia-editor-ui"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-core",
+ "acacia-editor",
+ "acacia-editor-host",
+ "acacia-editor-protocol",
+ "acacia-input",
+ "acacia-loader",
+ "acacia-runtime",
+ "acacia-script-rs",
+ "acacia-scripting-core",
+ "acacia-ui",
+ "acacia-ui-api",
+ "acacia-ui-compiler",
+ "acacia-window",
+]
 
 [[package]]
 name = "acacia-engine-identity"

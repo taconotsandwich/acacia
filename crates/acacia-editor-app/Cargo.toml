@@ -29,6 +29,8 @@ required-features = [
 ]
 
 [dependencies]
+acacia-editor-ui = { path = "assets/scripts/rust" }
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["application", "scripting-rs", "acacia-ui"] }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
@@ -55,6 +57,9 @@ acacia-paths = { path = "../acacia-paths" }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-project = { path = "../acacia-project" }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
+acacia-ui = { path = "../acacia-ui" }
+acacia-ui-paint = { path = "../acacia-ui-paint" }
+acacia-window = { path = "../acacia-window" }
 # The editor uses UI video playback for previews.
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
 glam = { workspace = true }

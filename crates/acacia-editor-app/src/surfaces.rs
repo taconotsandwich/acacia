@@ -1,0 +1,187 @@
+use acacia_app::App;
+use acacia_ecs::{Phase, Resource, World};
+use acacia_editor_host::{
+    game_view_metrics::RenderBufferMetrics,
+    render_coordinator::{readback::ViewportReadbackFrame, tick::EditorSurfaceMetrics},
+    session_thread::SessionHandle,
+};
+use acacia_editor_ui::surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
+use acacia_ui::{UICanvas, UiDocumentStore};
+use acacia_ui_paint::{
+    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePumps, UiDynamicFrameSink,
+    UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId,
+};
+use acacia_window::Windows;
+
+struct ImageFrame {
+    kind: SurfaceKind,
+    width: u32,
+    height: u32,
+    revision: u64,
+    pixels: Vec<u8>,
+}
+
+#[derive(Default)]
+struct SurfaceFrames {
+    revision: u64,
+    images: Vec<ImageFrame>,
+    active: Vec<(SurfaceKind, UiDynamicSourceId)>,
+}
+impl Resource for SurfaceFrames {}
+
+pub fn install(app: &mut App) {
+    app.add_resource(SurfaceFrames::default());
+    app.world
+        .resource_mut::<UiDynamicFramePumps>()
+        .register(pump);
+    app.add_exclusive_system(Phase::LateUpdate, tick);
+}
+
+fn tick(world: &mut World) {
+    let targets = world.resource::<EditorSurfaces>().targets.clone();
+    let bindings: Vec<_> = targets
+        .into_iter()
+        .filter_map(|target| {
+            let canvas = world.get_component::<UICanvas>(target.canvas)?;
+            let window = canvas.target_window;
+            let scale = world
+                .get_resource::<Windows>()
+                .and_then(|windows| windows.get(window).map(|window| window.scale_factor))
+                .unwrap_or(1.0);
+            Some((
+                target,
+                UiDynamicSourceId::new(window, target.element),
+                scale,
+            ))
+        })
+        .collect();
+    let measured = |kind| {
+        bindings.iter().find_map(|(target, _, scale)| {
+            (target.kind == kind)
+                .then(|| {
+                    RenderBufferMetrics::from_logical(target.width, target.height, *scale as f32)
+                })
+                .flatten()
+        })
+    };
+    let metrics = EditorSurfaceMetrics {
+        world: measured(SurfaceKind::World),
+        asset_preview: measured(SurfaceKind::AssetPreview),
+        game_view: measured(SurfaceKind::GameView),
+    };
+    let session = world.resource::<SessionHandle>().clone();
+    if let Some(frame) = session.tick(metrics) {
+        let frames = world.resource_mut::<SurfaceFrames>();
+        frames.receive(
+            SurfaceKind::World,
+            Some(SurfaceKind::WorldOverlay),
+            frame.render.surfaces.world_frame,
+        );
+        frames.receive(
+            SurfaceKind::AssetPreview,
+            Some(SurfaceKind::AssetOverlay),
+            frame.render.surfaces.asset_preview_frame,
+        );
+        frames.receive(
+            SurfaceKind::GameView,
+            None,
+            frame.render.surfaces.game_view_frame,
+        );
+    }
+    let kinds: Vec<_> = world
+        .resource::<SurfaceFrames>()
+        .images
+        .iter()
+        .map(|image| image.kind)
+        .collect();
+    let active = attach(world.resource_mut::<UiDocumentStore>(), &bindings, &kinds);
+    let old = std::mem::replace(
+        &mut world.resource_mut::<SurfaceFrames>().active,
+        active.clone(),
+    );
+    let sources = world.resource_mut::<UiDynamicImageSources>();
+    for (_, id) in old {
+        if !active.iter().any(|(_, live)| *live == id) {
+            sources.unregister(id);
+        }
+    }
+    for (_, id) in active {
+        sources.register(id, UiDynamicSourceFormat::Rgba8);
+    }
+}
+
+fn attach(
+    store: &mut UiDocumentStore,
+    bindings: &[(SurfaceTarget, UiDynamicSourceId, f64)],
+    images: &[SurfaceKind],
+) -> Vec<(SurfaceKind, UiDynamicSourceId)> {
+    let mut active = Vec::new();
+    for (target, id, _) in bindings {
+        let Some(document) = store.get_mut(target.canvas) else {
+            continue;
+        };
+        let Ok(node) = document.resolve(target.element) else {
+            continue;
+        };
+        let source = images.contains(&target.kind).then_some(*id);
+        document.set_dynamic_image_at(node, source);
+        if let Some(source) = source {
+            active.push((target.kind, source));
+        }
+    }
+    active
+}
+
+impl SurfaceFrames {
+    fn receive(
+        &mut self,
+        kind: SurfaceKind,
+        overlay: Option<SurfaceKind>,
+        frame: Option<ViewportReadbackFrame>,
+    ) {
+        let Some(frame) = frame else { return };
+        self.revision += 1;
+        let width = frame.surface.width;
+        let height = frame.surface.height;
+        self.replace(kind, width, height, Some(frame.pixels));
+        if let Some(kind) = overlay {
+            self.replace(kind, width, height, frame.overlay);
+        }
+    }
+
+    fn replace(&mut self, kind: SurfaceKind, width: u32, height: u32, pixels: Option<Vec<u8>>) {
+        self.images.retain(|image| image.kind != kind);
+        if let Some(pixels) = pixels {
+            self.images.push(ImageFrame {
+                kind,
+                width,
+                height,
+                revision: self.revision,
+                pixels,
+            });
+        }
+    }
+}
+
+fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
+    let frames = world.resource::<SurfaceFrames>();
+    for (kind, source) in &frames.active {
+        let Some(image) = frames.images.iter().find(|image| image.kind == *kind) else {
+            continue;
+        };
+        if sink.uploaded_revision(*source) == Some(image.revision) {
+            continue;
+        }
+        if let Err(error) = sink.submit(
+            *source,
+            UiDynamicFrame {
+                width: image.width,
+                height: image.height,
+                revision: image.revision,
+                payload: UiDynamicFramePayload::Rgba8(&image.pixels),
+            },
+        ) {
+            tracing::error!(%error, "editor surface upload failed");
+        }
+    }
+}
