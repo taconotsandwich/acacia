@@ -14,6 +14,7 @@ mod actions;
 pub mod authoring;
 use authoring::EditorAuthoring;
 mod activity;
+mod asset_actions;
 mod asset_browser;
 mod asset_preview;
 mod asset_structure;
@@ -32,6 +33,7 @@ pub mod profiler;
 mod projects;
 mod rename;
 mod shell_commands;
+mod shell_surfaces;
 pub mod surfaces;
 pub mod thumbnails;
 mod tree_drag;
@@ -83,6 +85,7 @@ pub struct EditorShell {
     rename: rename::Rename,
     hierarchy: hierarchy::Hierarchy,
     assets: asset_browser::AssetBrowser,
+    asset_actions: asset_actions::AssetActions,
 }
 
 impl Update for EditorShell {
@@ -117,67 +120,7 @@ impl Update for EditorShell {
             dock.bounds.insert(window, bounds);
             dock.frames.get(&window).cloned()
         });
-        let targets: Vec<_> = cx
-            .resource::<UiPresentationSnapshot>()
-            .map(|snapshot| {
-                SurfaceKind::ALL
-                    .into_iter()
-                    .filter_map(|(kind, name)| {
-                        if !dock_frame.as_ref().is_some_and(|frame| {
-                            frame
-                                .leaves
-                                .iter()
-                                .any(|leaf| leaf.selected_panel == kind.panel())
-                        }) {
-                            return None;
-                        }
-                        let element = self.elements.get(name)?;
-                        let record = snapshot.element(element)?;
-                        if !record.visible.get() {
-                            return None;
-                        }
-                        let rect = if matches!(
-                            kind,
-                            SurfaceKind::AssetPreview | SurfaceKind::AssetOverlay
-                        ) {
-                            snapshot
-                                .element(self.elements.get("asset-preview-input")?)
-                                .filter(|element| element.visible.get())?
-                                .rect
-                                .get()?
-                        } else {
-                            record.rect.get()?
-                        };
-                        Some(SurfaceTarget {
-                            canvas,
-                            element,
-                            kind,
-                            width: rect.width.get(),
-                            height: rect.height.get(),
-                        })
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        if let Some(mut surfaces) = cx.resource_mut::<EditorSurfaces>() {
-            surfaces.targets.retain(|target| target.canvas != canvas);
-            surfaces.targets.extend(targets);
-        }
-        let targets = cx
-            .resource::<UiPresentationSnapshot>()
-            .map(|snapshot| {
-                self.assets.thumbnails(
-                    canvas,
-                    &snapshot,
-                    &self.elements,
-                    &session.read().snapshot.project_path,
-                )
-            })
-            .unwrap_or_default();
-        if let Some(mut thumbnails) = cx.resource_mut::<thumbnails::EditorThumbnails>() {
-            thumbnails.targets.retain(|target| target.canvas != canvas);
-            thumbnails.targets.extend(targets);
-        }
+        self.update_surfaces(cx, &session, dock_frame.as_ref());
         let mut changed = cx
             .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.activity.observe(&snapshot, &self.elements));
@@ -310,6 +253,11 @@ impl Update for EditorShell {
             if let Some(result) =
                 viewport_result.or_else(|| viewport::toolbar::handle(event, &session))
             {
+                self.error = result.err().unwrap_or_default();
+                changed = true;
+                continue;
+            }
+            if let Some(result) = self.asset_context_event(event, cx, &session) {
                 self.error = result.err().unwrap_or_default();
                 changed = true;
                 continue;
@@ -560,6 +508,12 @@ impl Update for EditorShell {
         );
         self.structure_authoring
             .publish(&mut commands, document, &snapshot.snapshot);
+        self.asset_actions.publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &mut self.collections,
+        );
         self.rename
             .publish(&mut commands, &snapshot.snapshot, &self.elements);
         self.hierarchy.publish(

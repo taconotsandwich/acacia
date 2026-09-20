@@ -30,6 +30,7 @@ enum DialogKind {
     Trace(TraceExport),
     SaveWorld(FileSelection),
     ImportAsset(FileSelection),
+    MoveAsset(FileSelection),
     SaveChanges,
     World,
 }
@@ -98,7 +99,10 @@ fn update(world: &mut World) {
                     session.with_services(move |services| services.export_trace(trace, &path));
                 }
                 (DialogKind::Trace(_), DialogResponse::File(None)) => {}
-                (DialogKind::ImportAsset(selection), DialogResponse::File(Some(path))) => {
+                (
+                    DialogKind::ImportAsset(selection) | DialogKind::MoveAsset(selection),
+                    DialogResponse::File(Some(path)),
+                ) => {
                     if let Some(result) =
                         session.command(move |session| selection.finish(session, &path))
                     {
@@ -117,7 +121,10 @@ fn update(world: &mut World) {
                         );
                     }
                 }
-                (DialogKind::ImportAsset(_), DialogResponse::File(None)) => {}
+                (
+                    DialogKind::ImportAsset(_) | DialogKind::MoveAsset(_),
+                    DialogResponse::File(None),
+                ) => {}
                 (DialogKind::SaveWorld(selection), DialogResponse::File(Some(path))) => {
                     if let Some(result) =
                         session.command(move |session| selection.finish(session, &path))
@@ -165,6 +172,45 @@ fn update(world: &mut World) {
             PlatformRequest::BrowseProjectLocation => Some(projects::browse(world)),
             PlatformRequest::CreateProject(draft) => projects::create(world, &session, draft),
             PlatformRequest::OpenRecentProject(path) => projects::recent(world, &session, path),
+            PlatformRequest::MoveAsset(selection) => {
+                let dialog = rfd::AsyncFileDialog::new()
+                    .set_title("Move Asset")
+                    .set_directory(&selection.directory)
+                    .set_file_name(&selection.filename);
+                Some(PendingDialog::file(
+                    DialogKind::MoveAsset(selection),
+                    world,
+                    dialog,
+                    FileAction::Save,
+                ))
+            }
+            PlatformRequest::AssetSource { path, reveal } => {
+                let result = if reveal {
+                    opener::reveal(&path)
+                } else {
+                    opener::open(&path)
+                };
+                let message = match result {
+                    Ok(()) => acacia_editor::state::ConsoleEntry::info(
+                        format!(
+                            "{} {}.",
+                            if reveal { "Revealed" } else { "Opened" },
+                            path.display()
+                        ),
+                        "assets",
+                    ),
+                    Err(error) => acacia_editor::state::ConsoleEntry::error(
+                        format!(
+                            "Failed to {} {}: {error}",
+                            if reveal { "reveal" } else { "open" },
+                            path.display()
+                        ),
+                        "assets",
+                    ),
+                };
+                session.with_session(move |session| session.push_console_entry(message));
+                None
+            }
             PlatformRequest::ImportAsset => session
                 .with_session(|session| FileSelection::import(session))
                 .flatten()

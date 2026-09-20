@@ -1,6 +1,6 @@
 use super::*;
 
-fn rect(
+pub(super) fn rect(
     app: &App,
     entity: acacia_core::Entity,
     id: &str,

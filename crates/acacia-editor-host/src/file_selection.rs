@@ -146,6 +146,13 @@ pub fn selected_asset_paths(session: &EditorSession) -> Option<(String, PathBuf)
     if relative.is_empty() {
         return None;
     }
-    let absolute = project_root.join(&relative);
+    let absolute = asset_source_path(project_root, &relative);
     Some((relative, absolute))
+}
+
+pub fn asset_source_path(project_root: &Path, asset_path: &str) -> PathBuf {
+    let source = asset_path
+        .split_once('#')
+        .map_or(asset_path, |(source, _)| source);
+    project_root.join(source)
 }

@@ -4,7 +4,7 @@ use acacia_window::{WindowMenu, WindowMenuEntry};
 
 use crate::{elements::Elements, presentation};
 
-mod assets;
+pub(crate) mod assets;
 pub mod model;
 pub(crate) mod nodes;
 
@@ -153,7 +153,7 @@ impl Menus {
     }
 }
 
-fn find<'a>(menus: &'a [WindowMenu], id: &str) -> Option<&'a WindowMenu> {
+pub(crate) fn find<'a>(menus: &'a [WindowMenu], id: &str) -> Option<&'a WindowMenu> {
     for menu in menus {
         if menu.id == id {
             return Some(menu);
@@ -169,7 +169,7 @@ fn find<'a>(menus: &'a [WindowMenu], id: &str) -> Option<&'a WindowMenu> {
     None
 }
 
-fn row(index: usize, entry: &WindowMenuEntry, text_focused: bool) -> UiCollectionRow {
+pub(crate) fn row(index: usize, entry: &WindowMenuEntry, text_focused: bool) -> UiCollectionRow {
     let (key, label, enabled, checked, shortcut, submenu, separator) = match entry {
         WindowMenuEntry::Item(item) => {
             let shortcut = item

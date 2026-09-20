@@ -4,6 +4,11 @@ pub enum PlatformRequest {
     ExportTrace,
     SaveWorldAs,
     ImportAsset,
+    MoveAsset(acacia_editor_host::file_selection::FileSelection),
+    AssetSource {
+        path: std::path::PathBuf,
+        reveal: bool,
+    },
     OpenProject,
     BrowseProjectLocation,
     CreateProject(acacia_editor_host::new_project::NewProjectDraft),

@@ -1,8 +1,8 @@
 schema = 6
 
 [target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -21,8 +21,8 @@ content_sha256 = "ebe98e478903978f46d8c366df2b85addc17cba754b5fb2160abe20a03ae3f
 [records.action.settings]
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -56,8 +56,8 @@ content_sha256 = "873c6ed301a790bb25aca7c3bf573945810bed790c5892d316ad7a4f3859d5
 [records.action.settings]
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -86,13 +86,13 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 source_key = "project://assets/ui/editor.html"
-content_sha256 = "57014271fbcb8058c2d3b558aef671da6fcb3b7132f7755baf3f503af27451d4"
+content_sha256 = "8aa2e15498fc895de50b167551c192e19043a7933f23b32b90a92e438524be26"
 
 [records.action.settings]
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -110,7 +110,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "bfccd2005335d00167242c4c50721fc2afa5a7e1ab468488ac228cc700a2e218"
+object_sha256 = "230d2804ad09102098d4cc8b22cf76c9e79e667476b83c3bd0b9094c3fe40468"
 
 [[records]]
 
@@ -172,8 +172,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -253,8 +253,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -334,8 +334,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -415,8 +415,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -496,8 +496,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -577,8 +577,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -658,8 +658,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -739,8 +739,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -820,8 +820,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -901,8 +901,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -982,8 +982,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -1063,8 +1063,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -1144,8 +1144,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -1225,8 +1225,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -1306,8 +1306,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -1387,8 +1387,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -1468,8 +1468,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -1549,8 +1549,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -1630,8 +1630,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -1711,8 +1711,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -1792,8 +1792,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -1873,8 +1873,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -1954,8 +1954,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -2035,8 +2035,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -2116,8 +2116,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -2197,8 +2197,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -2278,8 +2278,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -2359,8 +2359,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -2440,8 +2440,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -2521,8 +2521,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -2602,8 +2602,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -2683,8 +2683,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -2764,8 +2764,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -2845,8 +2845,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -2926,8 +2926,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -3007,8 +3007,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -3088,8 +3088,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -3169,8 +3169,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -3250,8 +3250,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -3331,8 +3331,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -3412,8 +3412,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -3493,8 +3493,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -3574,8 +3574,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -3655,8 +3655,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -3736,8 +3736,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -3817,8 +3817,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -3898,8 +3898,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -3979,8 +3979,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -4060,8 +4060,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -4141,8 +4141,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -4222,8 +4222,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -4303,8 +4303,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -4384,8 +4384,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -4465,8 +4465,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -4546,8 +4546,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -4627,8 +4627,8 @@ sibling_normal = ""
 wrap = "clamp"
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
@@ -4662,8 +4662,8 @@ content_sha256 = "013a5bd8b4f4729000b3267023a698e47397fe1556c3deef80ce9e4f6270f4
 [records.action.settings]
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "editor"
 texture_format = "original"
 max_texture_size = 4096
