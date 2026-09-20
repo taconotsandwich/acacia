@@ -323,9 +323,7 @@ pub(super) fn append_control_parts(
             ));
         }
     }
-    if let Some(clear) = field_variant::search_clear_rect(view, idx, layout)
-        .filter(|_| style.appearance == Appearance::Auto)
-    {
+    if let Some(clear) = field_variant::search_clear_rect(view, idx, layout) {
         let color = paint_color(
             [style.color.r, style.color.g, style.color.b, style.color.a],
             opacity,

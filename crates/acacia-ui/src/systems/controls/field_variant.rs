@@ -95,6 +95,7 @@ pub(crate) fn search_clear_rect(
     layout: &acacia_ui_layout::LayoutResult,
 ) -> Option<acacia_ui_layout::LayoutResult> {
     if !is_search(view, control)
+        || view.style(control).appearance == acacia_ui_style::Appearance::None
         || view.is_disabled(control)
         || matches!(view.value(control, "readonly"), Some(value) if value != "false")
         || view
