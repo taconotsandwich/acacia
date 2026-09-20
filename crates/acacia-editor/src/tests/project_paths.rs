@@ -28,6 +28,31 @@ fn project_relative_path_joins_nested_subdirectories() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn project_relative_path_resolves_dialog_aliases_before_a_file_exists() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("project");
+    let alias = temp.path().join("alias");
+    std::fs::create_dir_all(root.join("assets")).unwrap();
+    std::os::unix::fs::symlink(&root, &alias).unwrap();
+    assert_eq!(
+        project_relative_path(&root, &alias.join("assets/new/world.acacia")),
+        Some("assets/new/world.acacia".into())
+    );
+    let outside = temp.path().join("outside");
+    std::fs::create_dir(&outside).unwrap();
+    std::os::unix::fs::symlink(&outside, root.join("assets/external")).unwrap();
+    assert_eq!(
+        project_relative_path(&root, &alias.join("assets/external/world.acacia")),
+        None
+    );
+    assert_eq!(
+        project_relative_path(&root, &alias.join("assets/missing/../../outside.acacia")),
+        None
+    );
+}
+
 /// The "open recent" handler short-circuits to "already open" when the picked
 /// entry resolves to the current project. The comparison canonicalizes both
 /// sides so a recents entry (stored canonical) matches a loaded root reported

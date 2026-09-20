@@ -101,10 +101,35 @@ pub fn unique_folder_name(assets: &[AssetEntry], parent: &str, base: &str) -> St
 /// Convert an absolute path chosen via the native dialog into a project-relative,
 /// forward-slashed string, or None if it falls outside `project_root`.
 pub fn project_relative_path(project_root: &Path, picked: &Path) -> Option<String> {
-    picked
-        .strip_prefix(project_root)
-        .ok()
-        .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+    let resolved_root = project_root.canonicalize().ok();
+    let resolved_picked = resolved_root
+        .as_ref()
+        .and_then(|_| resolve_selection_path(picked));
+    let relative = match resolved_root.as_deref() {
+        Some(root) => resolved_picked.as_deref()?.strip_prefix(root).ok()?,
+        None => picked.strip_prefix(project_root).ok()?,
+    };
+    relative
+        .components()
+        .all(|part| matches!(part, std::path::Component::Normal(_)))
+        .then(|| relative.to_string_lossy().replace('\\', "/"))
+}
+
+fn resolve_selection_path(picked: &Path) -> Option<std::path::PathBuf> {
+    for ancestor in picked.ancestors() {
+        match ancestor.canonicalize() {
+            Ok(path) => {
+                let suffix = picked.strip_prefix(ancestor).ok()?;
+                return suffix
+                    .components()
+                    .all(|part| matches!(part, std::path::Component::Normal(_)))
+                    .then(|| path.join(suffix));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return None,
+        }
+    }
+    None
 }
 
 #[cfg(test)]
