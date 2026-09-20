@@ -101,7 +101,8 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
             .then_with(|| a.name.as_str().cmp(b.name.as_str()))
             .then_with(|| a.path.as_str().cmp(b.path.as_str()))
     });
-    rows.dedup_by(|a, b| a.kind == b.kind && a.path == b.path);
+    let mut seen = HashSet::new();
+    rows.retain(|row| seen.insert((row.kind.clone(), row.value.clone())));
     rows
 }
 

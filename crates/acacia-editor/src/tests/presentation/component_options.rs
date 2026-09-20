@@ -1,6 +1,35 @@
 use super::*;
 
 #[test]
+fn component_picker_keeps_all_attachable_components_in_a_category() {
+    let mut state = crate::state::EditorState::default();
+    state.set_nodes(vec![node("node-1", "Player", None, 0)]);
+    state.select_node("node-1");
+    let mut manifest = acacia_api_manifest::DescriptorManifest::new();
+    for name in ["Health", "Inventory", "Movement"] {
+        manifest
+            .components
+            .push(acacia_api_desc::component_descriptor!(
+                acacia_api_desc::DescriptorKey::new(format!("game.{name}")).unwrap(),
+                name,
+                name,
+                ComponentCategory::Core,
+                acacia_api_desc::ComponentClassification::authoring(),
+                acacia_api_desc::ComponentDimension::Any,
+            ));
+    }
+    state.set_component_manifest(manifest);
+    let snapshot = state.snapshot();
+    let rows = component_options(&snapshot, "core");
+    assert_eq!(
+        rows.iter()
+            .map(|row| row.value.as_str())
+            .collect::<Vec<_>>(),
+        ["Health", "Inventory", "Movement"]
+    );
+}
+
+#[test]
 fn component_options_use_native_components_and_compiled_scripts_not_script_assets() {
     let mut state = crate::state::EditorState::default();
     state.set_nodes(vec![node("node-1", "Player", None, 0)]);
