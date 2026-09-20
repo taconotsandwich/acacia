@@ -67,8 +67,8 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .dialog-message { padding: 12px; }
 .dialog-actions { display: flex; flex-direction: row; justify-content: flex-end; padding: 8px; }
 
-.dock-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-.dock-tab { position: absolute; display: flex; flex-direction: row; align-items: center; background-color: #0a0a0a; color: #9a9a9a; font-weight: 600; pointer-events: auto; overflow: hidden; border-right-width: 1px; border-color: #343434; }
+.dock-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: box-none; }
+.dock-tab { position: absolute; display: flex; flex-direction: row; align-items: center; background-color: #0a0a0a; color: #9a9a9a; font-weight: 600; pointer-events: box-only; overflow: hidden; border-right-width: 1px; border-color: #343434; }
 .dock-tab.active { background-color: #111111; border-top-width: 2px; border-color: #ffffff; color: #eeeeee; }
 .dock-tab label { flex-grow: 1; padding-left: 8px; padding-right: 8px; }
 .dock-tab:hover { background-color: #181818; }

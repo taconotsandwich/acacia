@@ -57,6 +57,7 @@ fn fixture() -> (App, SessionThread, acacia_core::Entity) {
     app.add_resource(Windows::from_primary(primary.clone()));
     app.add_resource(primary);
     app.add_resource(WindowCommands::default());
+    app.add_resource(acacia_window::WindowInputFrames::default());
     app.add_resource(acacia_input::InputResource::new());
     app.add_resource(thread.handle());
     let mut dock = acacia_editor::dock::controller::DockState::new();
@@ -254,6 +255,26 @@ fn settle(app: &mut App) {
     for _ in 0..4 {
         app.update();
     }
+}
+
+fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
+    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(
+        PRIMARY_WINDOW_ID,
+        position,
+        if pressed { &["LeftButton"] } else { &[] },
+    );
+    app.update();
+}
+
+fn click_at(app: &mut App, position: [f32; 2]) {
+    pointer_frame(app, position, true);
+    pointer_frame(app, position, false);
+    app.world
+        .resource_mut::<acacia_window::WindowInputFrames>()
+        .begin_frame();
+    settle(app);
 }
 
 fn position_source(

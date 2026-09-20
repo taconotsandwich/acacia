@@ -184,7 +184,7 @@ impl Update for EditorShell {
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
             return;
         };
-        if self.document != Some((document, generation)) || !found.is_empty() {
+        if self.document != Some((document, generation)) {
             self.collections.clear();
         }
         self.elements.mount(document, generation, &mut commands);
