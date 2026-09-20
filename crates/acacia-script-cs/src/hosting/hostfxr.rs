@@ -1,5 +1,7 @@
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_int, c_void};
 use std::path::{Path, PathBuf};
+
+use super::strings::{HostChar, HostString};
 
 /// Errors from hostfxr operations.
 #[derive(Debug, thiserror::Error)]
@@ -17,14 +19,14 @@ pub enum HostfxrError {
 }
 
 type HostfxrInitializeFn = unsafe extern "C" fn(
-    runtime_config_path: *const c_char,
+    runtime_config_path: *const HostChar,
     parameters: *const c_void,
     host_context_handle: *mut *mut c_void,
 ) -> c_int;
 
 type HostfxrInitializeCommandLineFn = unsafe extern "C" fn(
     argc: c_int,
-    argv: *const *const c_char,
+    argv: *const *const HostChar,
     parameters: *const c_void,
     host_context_handle: *mut *mut c_void,
 ) -> c_int;
@@ -41,12 +43,12 @@ const HOSTFXR_DELEGATE_LOAD_ASSEMBLY_AND_GET_FUNCTION_POINTER: i32 = 5;
 
 /// Function pointer type for the `load_assembly_and_get_function_pointer` delegate
 /// returned by hostfxr. Callers must ensure all pointer arguments point to valid
-/// null-terminated C strings for the duration of the call.
-pub type LoadAssemblyAndGetFunctionPointerFn = unsafe extern "C" fn(
-    assembly_path: *const c_char,
-    type_name: *const c_char,
-    method_name: *const c_char,
-    delegate_type_name: *const c_char,
+/// null-terminated platform strings (UTF-16 on Windows) for the duration of the call.
+pub type LoadAssemblyAndGetFunctionPointerFn = unsafe extern "system" fn(
+    assembly_path: *const HostChar,
+    type_name: *const HostChar,
+    method_name: *const HostChar,
+    delegate_type_name: *const HostChar,
     reserved: *mut c_void,
     function_pointer: *mut *mut c_void,
 ) -> c_int;
@@ -143,7 +145,7 @@ impl Hostfxr {
         &self,
         runtime_config_path: &Path,
     ) -> Result<LoadAssemblyAndGetFunctionPointerFn, HostfxrError> {
-        let config_cstr = path_to_cstring(runtime_config_path);
+        let config_cstr = HostString::from_path(runtime_config_path);
         let mut handle: *mut c_void = std::ptr::null_mut();
 
         // Safety: config_cstr is a valid null-terminated string for the duration
@@ -169,8 +171,8 @@ impl Hostfxr {
         &self,
         app_assembly_path: &Path,
     ) -> Result<LoadAssemblyAndGetFunctionPointerFn, HostfxrError> {
-        let app_cstr = path_to_cstring(app_assembly_path);
-        let argv: [*const c_char; 1] = [app_cstr.as_ptr()];
+        let app_cstr = HostString::from_path(app_assembly_path);
+        let argv: [*const HostChar; 1] = [app_cstr.as_ptr()];
         let mut handle: *mut c_void = std::ptr::null_mut();
 
         // Safety: app_cstr (and thus the pointer in `argv`) outlives the call.
@@ -233,11 +235,6 @@ impl Hostfxr {
 
         Ok(load_fn)
     }
-}
-
-fn path_to_cstring(path: &Path) -> CString {
-    CString::new(path.to_str().expect("path must be valid UTF-8"))
-        .expect("path must not contain null bytes")
 }
 
 /// Discover the hostfxr library on the current platform.

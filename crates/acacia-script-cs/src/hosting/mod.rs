@@ -10,3 +10,5 @@ pub mod nativeaot;
 pub mod reload;
 #[cfg(all(feature = "dotnet", not(target_arch = "wasm32")))]
 pub mod runtime;
+#[cfg(all(feature = "dotnet", not(target_arch = "wasm32")))]
+mod strings;
