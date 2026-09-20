@@ -30,6 +30,9 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
     app.world
         .resource_mut::<acacia_window::WindowCommands>()
         .set_title("Acacia Launcher");
+    app.world
+        .resource_mut::<acacia_window::WindowCommands>()
+        .set_min_size_for(acacia_window::PRIMARY_WINDOW_ID, Some([760, 480]));
     native_dialogs::install(app);
     NativeScriptHost::expose_resource::<LauncherState>(app)
 }

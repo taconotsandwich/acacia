@@ -6,6 +6,7 @@ use acacia_editor_host::startup::paths;
 use acacia_runtime::application::{ApplicationPlugin, APPLICATION_PLUGINS};
 use acacia_runtime::{AppBootInfo, NativeScriptHost};
 
+mod chrome;
 mod native_dialogs;
 mod native_windows;
 mod services;
@@ -48,6 +49,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
             .map_err(|error| error.to_string())?;
     app.add_resource(thread.handle());
     app.add_resource(thread);
+    chrome::install(app);
     app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
     app.add_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
     app.add_resource(acacia_editor_ui::profiler::EditorProfiler::default());

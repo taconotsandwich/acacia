@@ -309,6 +309,27 @@ impl AcaciaApp {
                     }
                     self.update_window_state(id, |state| state.title = title.clone());
                 }
+                WindowCommand::SetMinSize { id, size } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        window.set_min_inner_size(size.map(|[width, height]| {
+                            winit::dpi::LogicalSize::new(width.max(1), height.max(1))
+                        }));
+                    }
+                }
+                WindowCommand::SetMaximized { id, maximized } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        window.set_maximized(maximized);
+                    }
+                }
+                WindowCommand::SetDocumentEdited { id, edited } => {
+                    #[cfg(target_os = "macos")]
+                    if let Some(window) = self.windows.get(&id) {
+                        use winit::platform::macos::WindowExtMacOS;
+                        window.set_document_edited(edited);
+                    }
+                    #[cfg(not(target_os = "macos"))]
+                    let _ = (id, edited);
+                }
                 WindowCommand::SetSize { id, width, height } => {
                     let width = width.max(1);
                     let height = height.max(1);
