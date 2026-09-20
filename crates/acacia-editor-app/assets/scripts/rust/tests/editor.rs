@@ -595,3 +595,6 @@ mod asset_preview;
 
 #[path = "editor/ui_documents.rs"]
 mod ui_documents;
+
+#[path = "editor/structure_editing.rs"]
+mod structure_editing;

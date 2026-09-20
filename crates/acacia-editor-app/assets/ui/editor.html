@@ -15,7 +15,8 @@
   </ui-template>
   <ui-template name="structure-row">
     <div id="structure-row" class="node-row" data-bind-class="$item.class" data-item-key="$key">
-      <label data-bind-text="$item.name"></label>
+      <label data-bind-visible="$item.label-visible" data-bind-text="$item.name"></label>
+      <input id="structure-rename-input" class="structure-rename" placeholder="id" data-bind-visible="$item.renaming" data-bind-value="$item.rename-text">
       <label class="row-issue" data-bind-text="$item.issues"></label>
     </div>
   </ui-template>
@@ -356,5 +357,22 @@
   <context-menu id="menu-assets" class="editor-menu" popup-placement="bottom" data-items="menu-assets" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-asset-create" class="editor-menu" popup-placement="right" data-items="menu-asset-create" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-data-assets" class="editor-menu" popup-placement="right" data-items="menu-data-assets" data-item-template="menu-row"></context-menu>
+  <context-menu id="structure-menu" class="editor-menu" context-menu-for="asset-structure">
+    <button id="structure-add" class="menu-command" data-action="structure-add" data-bind-enabled="structure-can-insert">Add Element &gt;</button>
+    <div class="menu-separator"></div>
+    <button id="structure-rename" class="menu-command" data-action="structure-rename" data-bind-enabled="structure-can-edit">Rename</button>
+    <button id="structure-duplicate" class="menu-command" data-action="structure-duplicate" data-bind-enabled="structure-can-edit">Duplicate</button>
+    <button id="structure-delete" class="menu-command" data-action="structure-delete" data-bind-enabled="structure-can-edit">Delete</button>
+  </context-menu>
+  <context-menu id="structure-add-menu" class="editor-menu" popup-placement="right">
+    <button id="structure-insert-panel" class="menu-command" data-action="structure-insert-panel">Panel</button>
+    <button id="structure-insert-label" class="menu-command" data-action="structure-insert-label">Label</button>
+    <button id="structure-insert-button" class="menu-command" data-action="structure-insert-button">Button</button>
+    <button id="structure-insert-image" class="menu-command" data-action="structure-insert-image">Image</button>
+    <button id="structure-insert-input" class="menu-command" data-action="structure-insert-input">Input</button>
+    <button id="structure-insert-toggle" class="menu-command" data-action="structure-insert-toggle">Toggle</button>
+    <button id="structure-insert-slider" class="menu-command" data-action="structure-insert-slider">Slider</button>
+    <button id="structure-insert-video" class="menu-command" data-action="structure-insert-video">Video</button>
+  </context-menu>
 </body>
 </html>

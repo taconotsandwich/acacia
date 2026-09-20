@@ -70,6 +70,7 @@ pub struct EditorShell {
     authoring: EditorAuthoring,
     viewport: viewport::Viewport,
     asset_preview: asset_preview::AssetPreview,
+    structure_authoring: asset_structure::authoring::Authoring,
 }
 
 impl Update for EditorShell {
@@ -325,6 +326,21 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
+            if let Some(result) =
+                cx.resource_mut::<UiPresentationCommands>()
+                    .and_then(|mut commands| {
+                        self.structure_authoring.handle(
+                            event,
+                            &session,
+                            &self.elements,
+                            &mut commands,
+                        )
+                    })
+            {
+                self.error = result.err().unwrap_or_default();
+                changed = true;
+                continue;
+            }
             if let Some(result) = browser::handle(event, &session)
                 .or_else(|| asset_structure::handle(event, &session))
                 .or_else(|| self.asset_preview.handle(event, &session))
@@ -462,6 +478,12 @@ impl Update for EditorShell {
             &snapshot.snapshot,
             &self.elements,
             &mut self.collections,
+        );
+        self.structure_authoring.publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &self.elements,
         );
         self.asset_preview
             .publish(&mut commands, document, &snapshot.snapshot, &self.elements);

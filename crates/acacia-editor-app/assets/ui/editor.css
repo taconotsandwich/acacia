@@ -53,6 +53,7 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .asset-kind { width: 100px; flex-shrink: 0; color: #9a9a9a; overflow: hidden; white-space: nowrap; }
 .asset-state { width: 70px; flex-shrink: 0; color: #9a9a9a; overflow: hidden; white-space: nowrap; }
 #asset-structure { flex-grow: 1; min-height: 0; }
+.structure-rename { flex-grow: 1; min-width: 0; height: 20px; }
 .asset-caption { height: 20px; padding: 2px 8px; color: #9a9a9a; overflow: hidden; white-space: nowrap; flex-shrink: 0; }
 .asset-preview { overflow: hidden; background-color: #000000; }
 .preview-controls { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: row; height: 26px; border-width: 1px; border-color: #343434; }

@@ -50,6 +50,8 @@ impl Elements {
             "folders",
             "assets",
             "asset-structure",
+            "structure-menu",
+            "structure-add-menu",
             "asset-preview-input",
             "asset-preview-surface",
             "asset-preview-overlay",

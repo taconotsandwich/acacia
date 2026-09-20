@@ -10,6 +10,8 @@ use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiV
 
 use crate::{elements::Elements, presentation};
 
+pub mod authoring;
+
 pub fn publish(
     commands: &mut UiPresentationCommands,
     document: UiDocumentInstanceId,
@@ -22,6 +24,8 @@ pub fn publish(
     let mut expanded = snapshot.clone();
     expanded.presentation.asset_structure.collapsed.clear();
     let panel = AssetStructurePanel::from_snapshot(&expanded);
+    let rename =
+        acacia_editor::presentation::rename::RenameSession::ui_element(snapshot, &panel.asset_id);
     let mut ancestors = Vec::new();
     let mut rows = Vec::new();
     for (index, row) in panel.rows.iter().enumerate() {
@@ -33,6 +37,17 @@ pub fn publish(
             UiCollectionRow::new(&key)
                 .parent(ancestors.last().cloned())
                 .text("name", &row.name)
+                .flag(
+                    "label-visible",
+                    !rename.is_some_and(|edit| edit.target == row.id),
+                )
+                .flag("renaming", rename.is_some_and(|edit| edit.target == row.id))
+                .text(
+                    "rename-text",
+                    rename
+                        .filter(|edit| edit.target == row.id)
+                        .map_or("", |edit| edit.text.as_str()),
+                )
                 .text(
                     "issues",
                     if row.issue_count > 0 {

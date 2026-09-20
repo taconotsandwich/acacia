@@ -1,0 +1,182 @@
+use super::*;
+use acacia_editor::presentation::asset_structure::AssetStructurePanel;
+
+fn row_source(
+    app: &App,
+    entity: acacia_core::Entity,
+    key: &str,
+    local: &str,
+) -> acacia_ui::UiActionSource {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let tree = document.element_handle("asset-structure").unwrap();
+    let element = document
+        .collection_item_handle(tree, &acacia_ui::UiSelectionKey::Text(key.into()), local)
+        .unwrap();
+    acacia_ui::UiActionSource::new(document, document.resolve(element).unwrap())
+}
+
+fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
+    let source = row_source(app, entity, key, "structure-row");
+    let point = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let rect =
+            acacia_ui::presentation_element_rect(&app.world, document, source.element).unwrap();
+        [
+            rect.x + rect.width.get() / 2.0,
+            rect.y + rect.height.get() / 2.0,
+        ]
+    };
+    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(PRIMARY_WINDOW_ID, point, &["RightButton"]);
+    app.update();
+    pointer_frame(app, point, false);
+    settle(app);
+}
+
+fn command(app: &mut App, entity: acacia_core::Entity, id: &str) {
+    let point = menus::point(app, entity, id, None);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let target = acacia_ui::hit_test_canvas_at(document, point);
+        assert_eq!(
+            target,
+            document.resolve(document.element_handle(id).unwrap()).ok(),
+            "{id} is not clickable at {point:?}: {:?}",
+            target.map(|node| document.view().node(node).id.clone())
+        );
+    }
+    click_at(app, point);
+}
+
+#[test]
+fn structure_context_insertion_duplication_and_deletion_use_document_history() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    asset_preview::show(&mut app, "world-hierarchy", "asset-structure");
+    let panel = AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot);
+    let original = panel.rows.len();
+    let target = panel.rows[0].id.clone();
+    context(&mut app, entity, &target);
+    assert_eq!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .presentation
+            .structure_selection
+            .element_id,
+        target
+    );
+    command(&mut app, entity, "structure-add");
+    command(&mut app, entity, "structure-insert-label");
+    let panel = AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot);
+    assert_eq!(panel.rows.len(), original + 1);
+    let inserted = panel.selected_id;
+    context(&mut app, entity, &inserted);
+    command(&mut app, entity, "structure-duplicate");
+    let panel = AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot);
+    assert_eq!(
+        panel.rows.len(),
+        original + 2,
+        "{:?}",
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .console_entries
+            .iter()
+            .rev()
+            .take(3)
+            .collect::<Vec<_>>()
+    );
+    assert_ne!(panel.selected_id, inserted);
+    context(&mut app, entity, &panel.selected_id);
+    command(&mut app, entity, "structure-delete");
+    assert_eq!(
+        AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot)
+            .rows
+            .len(),
+        original + 1
+    );
+    thread.handle().command(|session| session.undo()).unwrap();
+    assert_eq!(
+        AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot)
+            .rows
+            .len(),
+        original + 2
+    );
+    thread.handle().command(|session| session.undo()).unwrap();
+    thread.handle().command(|session| session.undo()).unwrap();
+    assert_eq!(
+        AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot)
+            .rows
+            .len(),
+        original
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn inline_structure_rename_edits_html_id_and_escape_discards_the_draft() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    asset_preview::show(&mut app, "world-hierarchy", "asset-structure");
+    let snapshot = thread.handle().read().snapshot;
+    let panel = AssetStructurePanel::from_snapshot(&snapshot);
+    let target = panel.selected_id;
+    let asset = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == panel.asset_id)
+        .unwrap();
+    let source_file = std::path::Path::new(&snapshot.project_path).join(&asset.path);
+    let before = std::fs::read_to_string(&source_file).unwrap();
+    context(&mut app, entity, &target);
+    command(&mut app, entity, "structure-rename");
+    assert!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .presentation
+            .rename
+            .is_some(),
+        "rename did not start: {:?}",
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .console_entries
+            .iter()
+            .rev()
+            .take(3)
+            .collect::<Vec<_>>()
+    );
+    let input = row_source(&app, entity, &target, "structure-rename-input");
+    let focused = app
+        .world
+        .resource::<acacia_ui::script::UiPresentationSnapshot>()
+        .documents()[0]
+        .focused
+        .get();
+    assert_eq!(focused, Some(input.element));
+    type_field(&mut app, entity, &input, "hero");
+    assert_eq!(std::fs::read_to_string(&source_file).unwrap(), before);
+    submit_field(&mut app, entity, input);
+    let after = std::fs::read_to_string(&source_file).unwrap();
+    assert!(after.contains("id=\"hero\""));
+    assert!(after.contains(&format!("data-acacia-id=\"{target}\"")));
+    context(&mut app, entity, &target);
+    command(&mut app, entity, "structure-rename");
+    let input = row_source(&app, entity, &target, "structure-rename-input");
+    type_field(&mut app, entity, &input, "discarded");
+    finish_field(&mut app, entity, input, acacia_ui_api::UiActionKind::Cancel);
+    assert_eq!(std::fs::read_to_string(&source_file).unwrap(), after);
+    thread.handle().command(|session| session.undo()).unwrap();
+    assert_eq!(std::fs::read_to_string(&source_file).unwrap(), before);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
