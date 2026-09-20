@@ -12,7 +12,7 @@
     </div>
   </ui-template>
   <ui-template name="folder-row">
-    <div class="node-row" data-item-key="$key"><label data-bind-text="$item.name"></label></div>
+    <div class="node-row" data-item-key="$key"><label class="asset-name" data-bind-text="$item.name"></label><label class="folder-count" data-bind-text="$item.count"></label></div>
   </ui-template>
   <ui-template name="hierarchy-preset">
     <div data-item-key="$key">
@@ -28,11 +28,10 @@
     </div>
   </ui-template>
   <ui-template name="asset-row">
-    <div id="asset-row" class="asset-row" data-item-key="$key">
+    <button id="asset-entry" class="asset-entry" data-bind-class="$item.class" data-item-key="$key" data-action="select-asset-entry">
+      <div id="asset-thumbnail" class="asset-thumbnail"><div class="asset-icon" data-bind-class="$item.icon"></div></div>
       <label class="asset-name" data-bind-text="$item.name"></label>
-      <label class="asset-kind" data-bind-text="$item.kind"></label>
-      <label class="asset-state" data-bind-text="$item.state"></label>
-    </div>
+    </button>
   </ui-template>
   <ui-template name="inspector-row">
     <div class="inspector-row" data-item-key="$key">
@@ -207,13 +206,15 @@
         <div id="assets-panel" class="panel">
           <label class="panel-title">Assets</label>
           <div class="asset-toolbar">
-            <label data-bind-text="asset-folder"></label>
             <input id="asset-filter" type="search" placeholder="Search assets" data-bind-value="asset-filter">
           </div>
-          <div class="asset-browser">
+          <split-view id="asset-split" class="asset-browser" data-bind-value="asset-split">
             <tree-view id="folders" data-items="folders" data-item-template="folder-row" selection-mode="single" item-height="20" overscan="3"></tree-view>
-            <list-view id="assets" data-items="assets" data-item-template="asset-row" selection-mode="single" item-height="24" overscan="3"></list-view>
-          </div>
+            <div id="asset-content">
+              <div id="asset-scroll"><div id="assets" data-items="assets" data-item-template="asset-row"></div></div>
+              <div class="asset-footer"><label data-bind-text="asset-path"></label><slider id="asset-zoom" min="0.7" max="2" step="0.01" data-bind-value="asset-zoom" aria-label="Asset thumbnail size"></slider></div>
+            </div>
+          </split-view>
         </div>
       <div id="structure-panel" class="panel">
         <div class="panel-scope"><label>Asset Structure</label><label data-bind-text="structure-kind"></label></div>

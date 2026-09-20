@@ -13,6 +13,7 @@ mod actions;
 pub mod authoring;
 use authoring::EditorAuthoring;
 mod activity;
+mod asset_browser;
 mod asset_preview;
 mod asset_structure;
 mod browser;
@@ -78,6 +79,7 @@ pub struct EditorShell {
     tree_drag: tree_drag::TreeDrag,
     rename: rename::Rename,
     hierarchy: hierarchy::Hierarchy,
+    assets: asset_browser::AssetBrowser,
 }
 
 impl Update for EditorShell {
@@ -93,6 +95,7 @@ impl Update for EditorShell {
         if let Some(snapshot) = cx.resource::<UiPresentationSnapshot>() {
             found.extend(self.dock.poll(&snapshot));
             found.extend(self.profiler.poll(&snapshot));
+            found.extend(self.assets.poll(&snapshot));
         }
         let dock_bounds = cx
             .resource::<UiPresentationSnapshot>()
@@ -163,6 +166,9 @@ impl Update for EditorShell {
         changed |= cx
             .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.asset_preview.observe(&snapshot, &self.elements));
+        changed |= cx
+            .resource::<UiPresentationSnapshot>()
+            .is_some_and(|snapshot| self.assets.observe(&snapshot, &self.elements));
         if let (Some(snapshot), Some(frames)) = (
             cx.resource::<UiPresentationSnapshot>(),
             cx.resource::<WindowInputFrames>(),
@@ -386,6 +392,7 @@ impl Update for EditorShell {
                 .rename
                 .handle(event, &session)
                 .or_else(|| browser::handle(event, &session))
+                .or_else(|| self.assets.handle(event, &session))
                 .or_else(|| asset_structure::handle(event, &session))
                 .or_else(|| self.asset_preview.handle(event, &session))
             {
@@ -521,6 +528,14 @@ impl Update for EditorShell {
         asset_structure::publish(
             &mut commands,
             document,
+            &snapshot.snapshot,
+            &self.elements,
+            &mut self.collections,
+        );
+        self.assets.publish(
+            &mut commands,
+            document,
+            generation,
             &snapshot.snapshot,
             &self.elements,
             &mut self.collections,

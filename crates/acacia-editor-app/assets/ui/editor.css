@@ -40,12 +40,26 @@ button:disabled { color: #9a9a9a; }
 .viewport:focus { border-width: 1px; border-color: #707070; }
 #world-overlay { pointer-events: none; }
 
-.asset-toolbar { display: flex; flex-direction: row; height: 26px; }
-.asset-toolbar label { flex-grow: 1; padding-left: 8px; }
+.asset-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; }
 input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1px; border-color: #343434; padding: 2px 6px; }
-.asset-browser { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; }
-#folders { width: 160px; }
-#assets { flex-grow: 1; min-width: 0; }
+.asset-browser { flex-grow: 1; min-height: 0; }
+#folders { min-width: 120px; max-width: 400px; }
+.folder-count { color: #9a9a9a; padding-right: 8px; }
+#asset-content { display: flex; flex-direction: column; min-width: 0; }
+#asset-scroll { flex-grow: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+#assets { display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
+.asset-entry { display: flex; flex-direction: column; align-items: center; width: 88px; height: 90px; flex-shrink: 0; padding: 6px; gap: 4px; border-width: 1px; border-color: transparent; border-radius: 3px; pointer-events: box-only; }
+.asset-entry.selected { background-color: #2b2b2b; border-color: #eeeeee; }
+.asset-entry .asset-name { width: 100%; height: 18px; flex-grow: 0; text-align: center; }
+.asset-thumbnail { display: flex; align-items: center; justify-content: center; width: 100%; height: 56px; flex-shrink: 0; }
+.asset-icon { width: 40px; height: 40px; background-size: contain; background-repeat: no-repeat; background-position: center; opacity: 0.7; }
+.asset-list { flex-direction: column; flex-wrap: nowrap; }
+.asset-list .asset-entry { flex-direction: row; width: 100%; height: 20px; padding: 0 8px; gap: 6px; border-radius: 0; }
+.asset-list .asset-thumbnail, .asset-list .asset-icon { width: 16px; height: 16px; }
+.asset-list .asset-name { flex-grow: 1; text-align: left; min-width: 0; }
+.asset-footer { display: flex; align-items: center; flex-shrink: 0; height: 20px; padding: 0 8px; gap: 8px; background-color: #080808; border-top-width: 1px; border-color: #343434; }
+.asset-footer label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; color: #9a9a9a; }
+#asset-zoom { width: 120px; height: 20px; flex-shrink: 0; }
 .asset-row { display: flex; flex-direction: row; height: 24px; padding: 3px 8px; }
 .asset-row:hover { background-color: #181818; }
 .asset-row:selected { background-color: #2b2b2b; }
@@ -95,7 +109,7 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .dock-splitter.horizontal { cursor: row-resize; }
 #dock-drop { position: absolute; pointer-events: none; background-color: #44668866; border-width: 1px; border-color: #7799bb; }
 
-#asset-filter { width: 180px; flex-shrink: 0; }
+#asset-filter { flex-grow: 1; min-width: 0; }
 .activity-toolbar, .activity-footer, .panel-scope { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; background-color: #111111; padding: 0 8px; gap: 4px; }
 .activity-toolbar toggle { flex-shrink: 0; }
 #console-command { flex-grow: 1; min-width: 80px; }
@@ -166,3 +180,17 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 #new-project-location { flex-grow: 1; min-width: 0; }
 .project-templates { flex-wrap: wrap; }
 .project-template.selected { background-color: #2b2b2b; border-width: 1px; border-color: #eeeeee; }
+
+.asset-icon.folder { background-image: url(icons/folder.png); }
+.asset-icon.circle-stack { background-image: url(icons/circle-stack.png); }
+.asset-icon.photo { background-image: url(icons/photo.png); }
+.asset-icon.cube { background-image: url(icons/cube.png); }
+.asset-icon.musical-note { background-image: url(icons/musical-note.png); }
+.asset-icon.film { background-image: url(icons/film.png); }
+.asset-icon.video-camera { background-image: url(icons/video-camera.png); }
+.asset-icon.swatch { background-image: url(icons/swatch.png); }
+.asset-icon.globe-alt { background-image: url(icons/globe-alt.png); }
+.asset-icon.document-text { background-image: url(icons/document-text.png); }
+.asset-icon.map { background-image: url(icons/map.png); }
+.asset-icon.rectangle-group { background-image: url(icons/rectangle-group.png); }
+.asset-icon.document { background-image: url(icons/document.png); }

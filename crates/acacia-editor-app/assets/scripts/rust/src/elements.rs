@@ -49,6 +49,7 @@ impl Elements {
             "hierarchy",
             "folders",
             "assets",
+            "asset-split",
             "asset-structure",
             "structure-menu",
             "structure-add-menu",

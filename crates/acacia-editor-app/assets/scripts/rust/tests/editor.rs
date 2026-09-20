@@ -569,6 +569,8 @@ mod activity;
 #[path = "editor/profiler.rs"]
 mod profiler;
 
+#[path = "editor/asset_browser.rs"]
+mod asset_browser;
 #[path = "editor/browser.rs"]
 mod browser;
 

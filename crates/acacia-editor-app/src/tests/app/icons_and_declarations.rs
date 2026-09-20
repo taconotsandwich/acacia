@@ -37,7 +37,7 @@ fn vendored_heroicons_have_visible_svg_paint_fallbacks() {
     let mut png_references = 0usize;
     for line in icon_component
         .lines()
-        .filter(|line| line.contains("@image-url(\"icons"))
+        .filter(|line| line.contains("@image-url(\"../assets/ui/icons/"))
     {
         let marker = "@image-url(\"";
         let start = line.find(marker).expect("image-url marker must exist") + marker.len();
@@ -48,7 +48,7 @@ fn vendored_heroicons_have_visible_svg_paint_fallbacks() {
         let reference = &line[start..end];
         png_references += 1;
         assert!(
-            reference.starts_with("icons-png/") && reference.ends_with(".png"),
+            reference.starts_with("../assets/ui/icons/") && reference.ends_with(".png"),
             "Slint icon runtime references must use rasterized PNG Heroicons, got {reference}"
         );
         assert!(

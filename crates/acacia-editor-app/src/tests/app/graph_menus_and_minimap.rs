@@ -224,7 +224,7 @@ fn graph_minimap_toggle_uses_map_heroicon() {
     // glyph the tilemap asset-kind token uses).
     let icons = include_str!("../../../ui/icons.slint");
     assert!(
-        icons.contains("out property <image> map: @image-url(\"icons-png/map.png\")"),
+        icons.contains("out property <image> map: @image-url(\"../assets/ui/icons/map.png\")"),
         "icons.slint must register a genuine vendored map Heroicon"
     );
 }
