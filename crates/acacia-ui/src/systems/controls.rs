@@ -120,7 +120,7 @@ pub(crate) fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind
 /// A control the document gives no text slot is read-only for the same reason:
 /// there is nowhere to put a new value. Saying so here is what keeps a cut from
 /// handing text over that the field then fails to remove.
-pub(super) fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFieldPolicy {
+pub(crate) fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFieldPolicy {
     let view = state.view();
     TextFieldPolicy {
         read_only: state.text_slot_of(idx).is_none()

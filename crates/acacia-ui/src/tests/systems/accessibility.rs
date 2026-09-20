@@ -109,6 +109,44 @@ fn a_window_is_one_tree_with_its_canvases_under_it() {
 }
 
 #[test]
+fn read_only_bindings_update_platform_state_and_refuse_accessibility_edits() {
+    let (mut world, entity) = accessible_canvas(
+        "<html><body><input id='field' value='node-id' data-bind-readonly='locked'></body></html>",
+        200,
+        100,
+        1.0,
+    );
+    let id = platform_id(&world, entity, "field");
+    for locked in [true, false] {
+        {
+            let store = world.resource_mut::<UiDocumentStore>();
+            crate::set_presentation_binding(
+                store.get_mut(entity).unwrap(),
+                acacia_ui_api::UiBindingId::from_name("locked"),
+                crate::UiBindingValue::Boolean(locked),
+            )
+            .unwrap();
+        }
+        let update = publish(&mut world).unwrap();
+        let field = stated(&update, id);
+        assert_eq!(field.read_only, locked);
+        assert!(!field.disabled);
+        assert!(field.actions.focus);
+        assert_eq!(field.actions.set_text, !locked);
+        ask(
+            &mut world,
+            id,
+            WindowAccessibilityRequest::SetText("changed".into()),
+        );
+        let state = canvas(&world, entity);
+        assert_eq!(
+            crate::presentation_text(&state, state.element_handle("field").unwrap()).unwrap(),
+            if locked { "node-id" } else { "changed" },
+        );
+    }
+}
+
+#[test]
 fn a_box_is_stated_in_the_pixels_the_platform_measures_in() {
     let (mut world, entity) = accessible_canvas(CANVAS_DOC, 400, 200, 2.0);
     let update = publish(&mut world).expect("a window carrying a canvas has something to say");

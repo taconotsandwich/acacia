@@ -14,6 +14,7 @@ fn node(id: u64, role: WindowAccessibilityRole) -> WindowAccessibilityNode {
         active_descendant: None,
         children: Vec::new(),
         disabled: false,
+        read_only: false,
         selected: false,
         expanded: None,
         orientation: None,

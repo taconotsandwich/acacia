@@ -134,6 +134,7 @@ pub struct WindowAccessibilityNode {
     pub children: Vec<WindowAccessibilityNodeId>,
     pub active_descendant: Option<WindowAccessibilityNodeId>,
     pub disabled: bool,
+    pub read_only: bool,
     pub selected: bool,
     pub expanded: Option<bool>,
     pub orientation: Option<WindowAccessibilityOrientation>,

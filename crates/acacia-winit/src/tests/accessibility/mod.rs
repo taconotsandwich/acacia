@@ -15,6 +15,7 @@ fn node(id: u64, role: WindowAccessibilityRole) -> WindowAccessibilityNode {
         active_descendant: None,
         children: Vec::new(),
         disabled: false,
+        read_only: false,
         selected: false,
         expanded: None,
         orientation: None,
@@ -171,6 +172,25 @@ fn only_what_a_node_offers_is_advertised() {
     assert!(input.supports_action(Action::SetValue));
     assert!(!input.supports_action(Action::Click));
     assert!(input.is_disabled());
+}
+
+#[test]
+fn read_only_text_is_selectable_without_advertising_edits() {
+    let mut input = node(1, WindowAccessibilityRole::TextInput);
+    input.read_only = true;
+    input.actions.focus = true;
+    input.value = WindowAccessibilityValue::Text("node-id".into());
+    let sent = platform_node(&input);
+    assert!(sent.is_read_only());
+    assert!(!sent.is_disabled());
+    assert!(sent.supports_action(Action::Focus));
+    assert!(!sent.supports_action(Action::SetValue));
+    assert_eq!(sent.value(), Some("node-id"));
+    input.read_only = false;
+    input.actions.set_text = true;
+    let sent = platform_node(&input);
+    assert!(!sent.is_read_only());
+    assert!(sent.supports_action(Action::SetValue));
 }
 
 #[test]

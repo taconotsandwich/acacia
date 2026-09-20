@@ -161,6 +161,8 @@ impl UiSemanticRole {
 pub struct UiSemanticState {
     /// The control refuses input, itself or through the control containing it.
     pub disabled: bool,
+    /// The text field allows selection but refuses edits.
+    pub read_only: bool,
     pub orientation: Option<acacia_window::WindowAccessibilityOrientation>,
     /// The element holds its canvas's keyboard focus.
     pub focused: bool,
