@@ -34,6 +34,18 @@ pub fn execute(
             Err(response.message)
         });
     }
+    if action == UiActionId::from_name("clear-recent") {
+        return Some(
+            session
+                .with_session(|session| {
+                    session
+                        .clear_recent_projects()
+                        .map(|_| ())
+                        .map_err(|error| error.to_string())
+                })
+                .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
+        );
+    }
     let duplicate = action == UiActionId::from_name("duplicate");
     if !duplicate && action != UiActionId::from_name("delete") {
         return None;

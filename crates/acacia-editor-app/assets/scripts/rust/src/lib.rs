@@ -21,6 +21,7 @@ mod notifications;
 pub mod platform;
 mod presentation;
 pub mod profiler;
+mod projects;
 pub mod surfaces;
 pub mod workflow;
 
@@ -52,6 +53,7 @@ pub struct EditorShell {
     notifications: notifications::Notifications,
     menus: menus::Menus,
     menu_text_focused: bool,
+    projects: projects::Projects,
 }
 
 impl Update for EditorShell {
@@ -119,6 +121,9 @@ impl Update for EditorShell {
             Vec::new()
         };
         changed |= self.notifications.update(cx.elapsed(), incoming);
+        changed |= cx
+            .resource::<EditorPlatform>()
+            .is_some_and(|platform| self.projects.observe(&platform));
         let metrics = cx
             .resource::<EditorSurfaces>()
             .map(|surfaces| surfaces.metrics);
@@ -138,6 +143,17 @@ impl Update for EditorShell {
             })
             .unwrap_or_default();
         for action in menu_actions {
+            if let Some(path) = action.strip_prefix("recent:") {
+                if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
+                    if !platform.dialog_open && !platform.new_project.open {
+                        platform
+                            .requests
+                            .push(platform::PlatformRequest::OpenRecentProject(path.into()));
+                    }
+                }
+                changed = true;
+                continue;
+            }
             if let Some(window) = window {
                 let dock_action = action
                     .strip_prefix("panel:")
@@ -187,6 +203,13 @@ impl Update for EditorShell {
                 }
             }
             if menu_handled {
+                changed = true;
+                continue;
+            }
+            if cx
+                .resource_mut::<EditorPlatform>()
+                .is_some_and(|mut platform| projects::Projects::handle(event, &mut platform))
+            {
                 changed = true;
                 continue;
             }
@@ -288,6 +311,14 @@ impl Update for EditorShell {
         if native_menus {
             menu_model.insert(0, menus::model::application_menu());
         }
+        if cx
+            .resource::<EditorPlatform>()
+            .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+        {
+            for menu in &mut menu_model {
+                menu.enabled = false;
+            }
+        }
         if let (Some(window), Some(mut menus)) =
             (window, cx.resource_mut::<acacia_window::WindowMenus>())
         {
@@ -296,6 +327,10 @@ impl Update for EditorShell {
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
             return;
         };
+        if let Some(window) = window {
+            self.projects
+                .publish(&mut commands, document, window.0, &mut self.collections);
+        }
         if self.document != Some((document, generation)) {
             self.collections.clear();
         }
@@ -369,9 +404,27 @@ impl EditorShell {
         session: &SessionHandle,
         metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
     ) -> Option<Result<(), String>> {
+        let window = cx
+            .resource::<UiPresentationSnapshot>()
+            .and_then(|snapshot| {
+                snapshot
+                    .element(self.elements.get("dock-area")?)?
+                    .rect
+                    .get()
+                    .map(|rect| rect.window)
+            })
+            .unwrap_or(0);
+        if cx
+            .resource_mut::<EditorPlatform>()
+            .is_some_and(|mut platform| {
+                projects::Projects::command(action, window, &mut platform, session)
+            })
+        {
+            return Some(Ok(()));
+        }
         if cx
             .resource::<EditorPlatform>()
-            .is_some_and(|platform| platform.dialog_open)
+            .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
         {
             return Some(Ok(()));
         }

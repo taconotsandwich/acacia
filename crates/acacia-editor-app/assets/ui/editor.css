@@ -148,3 +148,9 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .menu-label { flex-grow: 1; min-width: 0; white-space: nowrap; }
 .menu-shortcut { color: #9a9a9a; white-space: nowrap; }
 .menu-separator { height: 1px; margin: 4px 8px; background-color: #343434; }
+
+.new-project-dialog { width: 560px; gap: 8px; }
+.new-project-location-row, .project-templates { display: flex; flex-direction: row; gap: 8px; }
+#new-project-location { flex-grow: 1; min-width: 0; }
+.project-templates { flex-wrap: wrap; }
+.project-template.selected { background-color: #2b2b2b; border-width: 1px; border-color: #eeeeee; }

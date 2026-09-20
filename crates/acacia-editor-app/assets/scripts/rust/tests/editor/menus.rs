@@ -2,7 +2,12 @@ use super::*;
 use acacia_ui::UiSelectionKey;
 use acacia_window::WindowMenus;
 
-fn point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
+pub(super) fn point(
+    app: &App,
+    entity: acacia_core::Entity,
+    popup: &str,
+    item: Option<&str>,
+) -> [f32; 2] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let element = document.element_handle(popup).unwrap();
@@ -20,7 +25,7 @@ fn point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>
     ]
 }
 
-fn open(app: &mut App, entity: acacia_core::Entity, name: &str) {
+pub(super) fn open(app: &mut App, entity: acacia_core::Entity, name: &str) {
     let point = point(app, entity, &format!("{name}-open"), None);
     click_at(app, point);
 }

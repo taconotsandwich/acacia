@@ -521,3 +521,6 @@ mod notifications;
 
 #[path = "editor/menus.rs"]
 mod menus;
+
+#[path = "editor/projects.rs"]
+mod projects;

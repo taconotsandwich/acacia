@@ -3,6 +3,10 @@ use acacia_core::Resource;
 pub enum PlatformRequest {
     ExportTrace,
     SaveWorldAs,
+    OpenProject,
+    BrowseProjectLocation,
+    CreateProject(acacia_editor_host::new_project::NewProjectDraft),
+    OpenRecentProject(std::path::PathBuf),
     Document(acacia_editor_host::document_workflow::DocumentIntent),
 }
 
@@ -10,6 +14,9 @@ pub enum PlatformRequest {
 pub struct EditorPlatform {
     pub requests: Vec<PlatformRequest>,
     pub dialog_open: bool,
+    pub new_project: acacia_editor_host::new_project::NewProjectDraft,
+    pub project_window: Option<u64>,
+    pub templates: Vec<(String, String)>,
     pub notifications: Vec<acacia_editor_host::notifications::EditorNotification>,
 }
 
@@ -17,6 +24,12 @@ impl Resource for EditorPlatform {}
 
 impl EditorPlatform {
     pub fn command(&mut self, action: acacia_ui_api::UiActionId) -> bool {
+        if action == acacia_ui_api::UiActionId::from_name("open-project") {
+            if !self.dialog_open {
+                self.requests.push(PlatformRequest::OpenProject);
+            }
+            return true;
+        }
         if action == acacia_ui_api::UiActionId::from_name("save-as") {
             if !self.dialog_open {
                 self.requests.push(PlatformRequest::SaveWorldAs);

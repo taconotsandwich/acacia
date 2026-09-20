@@ -63,6 +63,7 @@ impl Elements {
             "dock-drop",
             "menu-file",
             "menu-world",
+            "menu-recent",
             "menu-edit",
             "menu-play",
             "menu-window",

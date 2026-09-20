@@ -3,9 +3,10 @@ use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem, Window
 
 use crate::{dock::DockFrame, workflow::EditorWorkflow};
 
-pub const GROUPS: [(&str, &str); 5] = [
+pub const GROUPS: [(&str, &str); 6] = [
     ("File", "menu-file"),
     ("New World", "menu-world"),
+    ("Open Recent", "menu-recent"),
     ("Edit", "menu-edit"),
     ("Play", "menu-play"),
     ("Window", "menu-window"),
@@ -90,6 +91,10 @@ pub fn build(
                 Some(("B", false)),
                 true,
             ),
+            Entry::Separator,
+            item("new-project", "New Project…", true, None, true),
+            item("open-project", "Open Project…", true, None, true),
+            recent(snapshot),
             Entry::Separator,
             item("quit", "Exit", true, None, true),
         ],
@@ -226,4 +231,29 @@ pub fn application_menu() -> WindowMenu {
             item("quit", "Quit Acacia", true, Some(("Q", false)), true),
         ],
     )
+}
+
+fn recent(snapshot: &EditorPanelSnapshot) -> Entry {
+    let mut entries: Vec<_> = snapshot
+        .recent_projects
+        .iter()
+        .map(|project| {
+            item(
+                &format!("recent:{}", project.path),
+                &project.name,
+                true,
+                None,
+                true,
+            )
+        })
+        .collect();
+    entries.push(Entry::Separator);
+    entries.push(item(
+        "clear-recent",
+        "Clear Recent Projects",
+        !snapshot.recent_projects.is_empty(),
+        None,
+        true,
+    ));
+    Entry::Menu(WindowMenu::new("Open Recent", entries))
 }

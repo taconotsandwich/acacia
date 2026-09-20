@@ -1,8 +1,8 @@
 schema = 6
 
 [target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -21,8 +21,8 @@ content_sha256 = "947baf4284f1bf380d89b4b05049d6f773d43f0d7cc9fec4adb94cc36c87d1
 [records.action.settings]
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -51,13 +51,13 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
 source_key = "project://assets/ui/editor.css"
-content_sha256 = "68f4ca927e043744441d10de2777fb860a1826af73fc4a0be506f12626d02b23"
+content_sha256 = "8930619efd72521314f4f246954f90e3988eb6afb855fd884dc626c3cde39374"
 
 [records.action.settings]
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -75,7 +75,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
 type_name = "acacia.uicore.cascadingstylesheets"
-object_sha256 = "68f4ca927e043744441d10de2777fb860a1826af73fc4a0be506f12626d02b23"
+object_sha256 = "8930619efd72521314f4f246954f90e3988eb6afb855fd884dc626c3cde39374"
 
 [[records]]
 
@@ -86,13 +86,13 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 source_key = "project://assets/ui/editor.html"
-content_sha256 = "83cba4918e4ef92642431fd08c6659caf3edd2c4f237304519ba8db31d6bac65"
+content_sha256 = "f4a895ba2f294c01a01679649782d89f9c837b879ec84f572b50a53649dd5155"
 
 [records.action.settings]
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096
@@ -110,7 +110,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "ede3bac81b6cbe56bc8ba8cdab6731fb7542439e2915503a363198ea66ebb7c3"
+object_sha256 = "bb17766299bde08d806665073ceaf20f93c014478ee5fdb87b9846632e657240"
 
 [[records]]
 
@@ -126,8 +126,8 @@ content_sha256 = "013a5bd8b4f4729000b3267023a698e47397fe1556c3deef80ce9e4f6270f4
 [records.action.settings]
 
 [records.action.target]
-platform = "linux"
-architecture = "x86_64"
+platform = "macos"
+architecture = "aarch64"
 role = "client"
 texture_format = "bc"
 max_texture_size = 4096

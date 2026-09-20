@@ -116,6 +116,9 @@
   <ui-template name="dock-splitter">
     <div id="dock-splitter" class="dock-splitter" data-bind-class="$item.class" data-item-key="$key"></div>
   </ui-template>
+  <ui-template name="project-template">
+    <button class="project-template" data-item-key="$key" data-bind-class="$item.class" data-bind-text="$item.label" data-action="new-project-template"></button>
+  </ui-template>
   <ui-template name="menu-row">
     <div class="menu-row" data-item-key="$key">
       <div class="menu-separator" data-bind-visible="$item.separator"></div>
@@ -257,6 +260,19 @@
         <button id="picker-cancel" data-action="picker-cancel" data-shortcut="Escape">Cancel</button>
       </div>
     </div>
+    <div class="modal-backdrop" data-bind-visible="new-project-open">
+      <div class="dialog new-project-dialog" focus-scope="modal">
+        <label class="panel-title">New Project</label>
+        <label>Project name</label>
+        <input id="new-project-name" data-bind-value="new-project-name" data-bind-enabled="new-project-editable" placeholder="my-project">
+        <label>Location</label>
+        <div class="new-project-location-row"><input id="new-project-location" data-bind-value="new-project-location" data-bind-enabled="new-project-editable"><button data-action="new-project-browse" data-bind-enabled="new-project-editable">Browse…</button></div>
+        <label>Template</label>
+        <div class="project-templates" data-items="project-templates" data-item-template="project-template" data-bind-enabled="new-project-editable"></div>
+        <label class="error" data-bind-text="new-project-error"></label>
+        <div class="dialog-actions"><button id="new-project-cancel" data-action="new-project-cancel" data-shortcut="Escape" data-bind-enabled="new-project-editable">Cancel</button><button id="new-project-confirm" data-action="new-project-confirm" data-bind-enabled="new-project-editable">Create</button></div>
+      </div>
+    </div>
     <div class="modal-backdrop" data-bind-visible="rebuild-open">
       <div class="dialog">
         <label id="rebuild-title" class="panel-title" data-bind-text="rebuild-title"></label>
@@ -271,6 +287,7 @@
   </div>
   <context-menu id="menu-file" class="editor-menu" popup-placement="bottom" data-items="menu-file" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-world" class="editor-menu" popup-placement="right" data-items="menu-world" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-recent" class="editor-menu" popup-placement="right" data-items="menu-recent" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-edit" class="editor-menu" popup-placement="bottom" data-items="menu-edit" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-play" class="editor-menu" popup-placement="bottom" data-items="menu-play" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-window" class="editor-menu" popup-placement="bottom" data-items="menu-window" data-item-template="menu-row"></context-menu>

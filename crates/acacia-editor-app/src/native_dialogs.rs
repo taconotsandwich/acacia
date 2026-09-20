@@ -19,7 +19,12 @@ use acacia_editor_host::{
 use acacia_editor_ui::platform::{EditorPlatform, PlatformRequest};
 use acacia_window::{WindowCloseRequests, WindowCommands, PRIMARY_WINDOW_ID};
 
+mod projects;
+
 enum DialogKind {
+    Project,
+    ProjectLocation,
+    ProjectNotice,
     Trace(TraceExport),
     SaveWorld(FileSelection),
     SaveChanges,
@@ -27,6 +32,7 @@ enum DialogKind {
 }
 
 enum DialogResponse {
+    Acknowledged,
     File(Option<PathBuf>),
     SaveChanges(SaveDecision),
 }
@@ -41,7 +47,10 @@ struct NativeDialogs(Mutex<Option<PendingDialog>>);
 impl Resource for NativeDialogs {}
 
 pub fn install(app: &mut App) {
-    app.add_resource(EditorPlatform::default());
+    app.add_resource(EditorPlatform {
+        templates: projects::templates(),
+        ..EditorPlatform::default()
+    });
     app.add_resource(NativeDialogs::default());
     let mut close = WindowCloseRequests::default();
     close.defer(PRIMARY_WINDOW_ID);
@@ -75,6 +84,18 @@ fn update(world: &mut World) {
         {
             let dialog = pending.take().unwrap();
             match (dialog.kind, response) {
+                (DialogKind::Project, DialogResponse::File(Some(path))) => {
+                    pending = projects::picked(&session, path);
+                }
+                (DialogKind::Project, DialogResponse::File(None)) => {}
+                (DialogKind::ProjectLocation, DialogResponse::File(Some(path))) => {
+                    world
+                        .resource_mut::<EditorPlatform>()
+                        .new_project
+                        .edit("location", &path.display().to_string());
+                }
+                (DialogKind::ProjectLocation, DialogResponse::File(None)) => {}
+                (DialogKind::ProjectNotice, DialogResponse::Acknowledged) => {}
                 (DialogKind::Trace(trace), DialogResponse::File(Some(path))) => {
                     session.with_services(move |services| services.export_trace(trace, &path));
                 }
@@ -122,6 +143,10 @@ fn update(world: &mut World) {
             platform.requests.remove(0)
         };
         pending = match request {
+            PlatformRequest::OpenProject => Some(projects::open()),
+            PlatformRequest::BrowseProjectLocation => Some(projects::browse(world)),
+            PlatformRequest::CreateProject(draft) => projects::create(world, &session, draft),
+            PlatformRequest::OpenRecentProject(path) => projects::recent(&session, path),
             PlatformRequest::SaveWorldAs => session
                 .with_session(|session| FileSelection::save_world(session))
                 .flatten()
