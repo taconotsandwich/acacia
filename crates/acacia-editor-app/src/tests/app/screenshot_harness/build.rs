@@ -9,13 +9,13 @@ use super::*;
 #[test]
 #[ignore = "installs the global Slint platform; run explicitly to capture a screenshot"]
 fn render_build_panel_screenshot() {
-    const W: u32 = 1320;
-    const H: u32 = 860;
+    use super::capture::{HEIGHT as H, WIDTH as W};
 
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-    let _ = slint::platform::set_platform(Box::new(SwPlatform {
+    slint::platform::set_platform(Box::new(SwPlatform {
         window: window.clone(),
-    }));
+    }))
+    .expect("install the capture platform on a fresh test thread");
 
     let ui = MainWindow::new().expect("construct MainWindow");
     crate::app::controls_logic::wire_controls_logic(
@@ -70,24 +70,5 @@ fn render_build_panel_screenshot() {
     assert!(dock.select_panel(acacia_editor::panels::BUILD));
     crate::dock::bind::push_models(&mut dock, &ui);
 
-    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../screenshots");
-    std::fs::create_dir_all(dir).expect("create screenshots dir");
-    window.window().request_redraw();
-    let mut buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(W, H);
-    let stride = buffer.width() as usize;
-    let drawn = window.draw_if_needed(|renderer| {
-        renderer.render(buffer.make_mut_slice(), stride);
-    });
-    assert!(drawn, "software renderer did not draw a frame");
-    let pixels = buffer.make_mut_slice();
-    let mut raw = Vec::with_capacity(pixels.len() * 3);
-    for p in pixels.iter() {
-        raw.push(p.r);
-        raw.push(p.g);
-        raw.push(p.b);
-    }
-    image::RgbImage::from_raw(W, H, raw)
-        .expect("pixel buffer -> image")
-        .save(format!("{dir}/build-dialog.png"))
-        .expect("save screenshot png");
+    super::capture::capture(&window, "build-dialog.png");
 }
