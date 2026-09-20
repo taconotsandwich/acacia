@@ -2,7 +2,7 @@
 <head><link rel="stylesheet" href="editor.css"></head>
 <body>
   <ui-template name="node-row">
-    <div id="hierarchy-row" class="node-row" data-item-key="$key">
+    <div id="hierarchy-row" class="node-row" data-bind-class="$item.class" data-item-key="$key">
       <label data-bind-text="$item.name"></label>
       <label class="row-issue" data-bind-text="$item.issues"></label>
     </div>

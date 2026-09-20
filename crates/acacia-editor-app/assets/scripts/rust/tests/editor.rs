@@ -509,3 +509,6 @@ mod activity;
 
 #[path = "editor/profiler.rs"]
 mod profiler;
+
+#[path = "editor/browser.rs"]
+mod browser;

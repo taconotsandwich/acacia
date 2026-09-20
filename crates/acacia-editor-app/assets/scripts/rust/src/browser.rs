@@ -43,7 +43,6 @@ pub fn publish(
             UiCollectionRow::new(&row.id)
                 .parent(parent)
                 .text("name", &row.name)
-                .text("icon", &row.icon_token)
                 .text(
                     "issues",
                     if row.issue_count > 0 {
@@ -52,8 +51,7 @@ pub fn publish(
                         String::new()
                     },
                 )
-                .flag("active", row.active)
-                .flag("expanded", !hierarchy.collapsed.contains(&row.id))
+                .text("class", if row.active { "" } else { "inactive" })
         })
         .collect();
     let updated = collections.publish(commands, document, "nodes", records);
@@ -126,9 +124,7 @@ pub fn publish(
             UiCollectionRow::new(&asset.id)
                 .text("name", &asset.name)
                 .text("kind", &asset.kind)
-                .text("path", &asset.path)
                 .text("state", assets::asset_state_label(&asset.lifecycle_state))
-                .text("icon", assets::asset_icon(asset))
         })
         .collect();
     collections.publish(commands, document, "assets", rows);
