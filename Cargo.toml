@@ -87,6 +87,7 @@ members = [
     "crates/acacia-editor-runtime",
     "crates/acacia-editor-host",
     "crates/acacia-editor-app",
+    "crates/acacia-launcher",
     "crates/acacia-launcher-app",
     "crates/acacia-dev",
     "crates/acacia-module-files",

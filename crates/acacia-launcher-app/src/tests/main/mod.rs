@@ -42,3 +42,41 @@ fn wheel_scroll_hook_is_installed_on_the_launcher_window() {
         "the launcher window must install the wheel-scroll hook at startup"
     );
 }
+
+/// INVARIANT (finding N13): `AppWindow` must be resizable, mirroring the
+/// editor's `MainWindow`. Fixed `width:`/`height:` bindings pin min == max,
+/// which makes the winit backend report the window as non-resizable and
+/// drops the native maximize control -- `preferred-width`/`preferred-height`
+/// (leaving min != max) plus a `min-width`/`min-height` floor keeps the
+/// window able to grow.
+#[test]
+fn app_window_is_resizable() {
+    let main_src = include_str!("../../../ui/main.slint");
+    let start = main_src
+        .find("export component AppWindow")
+        .expect("AppWindow must exist");
+    let end = main_src[start..]
+        .find("\n\n")
+        .map(|n| start + n)
+        .unwrap_or(main_src.len());
+    let header = &main_src[start..end];
+
+    assert!(
+        header.contains("preferred-width:") && header.contains("preferred-height:"),
+        "the window root must set preferred-width/preferred-height, not a fixed size"
+    );
+    assert!(
+        header.contains("min-width:") && header.contains("min-height:"),
+        "the window root must set a min-width/min-height floor"
+    );
+    assert!(
+        !header.contains("\n    width:") && !header.contains("\n    height:"),
+        "the window root must not ALSO bind a fixed width:/height: (that would re-pin \
+         min == max)"
+    );
+    assert!(
+        !header.contains("max-width:") && !header.contains("max-height:"),
+        "the window root must not cap max-width/max-height (that re-pins min == max and \
+         makes it non-resizable again)"
+    );
+}

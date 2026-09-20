@@ -93,7 +93,7 @@ pub(crate) fn managed_define_contract_report(
 
     for path in [
         "crates/acacia-dev/src/engine_packages.rs",
-        "crates/acacia-launcher-app/src/lib.rs",
+        "crates/acacia-launcher/src/lib.rs",
         "crates/acacia-editor-host/src/project_packages.rs",
         "dotnet/Acacia/Engine/Acacia.Engine.csproj",
         "dotnet/Acacia/Editor/Acacia.Editor.csproj",

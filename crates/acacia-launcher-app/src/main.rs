@@ -2,8 +2,8 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use acacia_launcher_app::presentation::LauncherController;
-use acacia_launcher_app::{current_editor_package_manifest, template_presets, LauncherStore};
+use acacia_launcher::presentation::LauncherController;
+use acacia_launcher::{current_editor_package_manifest, template_presets, LauncherStore};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 slint::include_modules!();
@@ -49,7 +49,7 @@ fn is_help(arg: &std::ffi::OsStr) -> bool {
 }
 
 /// Seed the New Project wizard's template buttons from the bundled editor
-/// build profiles' `[template]` metadata (`acacia_launcher_app::template_presets`).
+/// build profiles' `[template]` metadata (`acacia_launcher::template_presets`).
 /// The preset list is static engine data, not launcher state, so it is seeded
 /// once at startup rather than each time the wizard opens.
 fn seed_template_presets(window: &AppWindow) {

@@ -1393,11 +1393,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-launcher-app"
+name = "acacia-launcher"
 version = "0.1.0"
 dependencies = [
  "acacia-editor-protocol",
- "acacia-editor-theme",
  "acacia-engine-packages",
  "acacia-paths",
  "acacia-project",
@@ -1405,15 +1404,24 @@ dependencies = [
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
  "opener",
- "rfd",
  "serde",
  "serde_json",
- "slint",
- "slint-build",
  "tempfile",
  "thiserror 2.0.20",
  "toml",
  "trash",
+]
+
+[[package]]
+name = "acacia-launcher-app"
+version = "0.1.0"
+dependencies = [
+ "acacia-editor-theme",
+ "acacia-launcher",
+ "rfd",
+ "slint",
+ "slint-build",
+ "tempfile",
 ]
 
 [[package]]

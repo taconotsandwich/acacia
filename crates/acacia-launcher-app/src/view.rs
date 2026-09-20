@@ -1,9 +1,9 @@
 use super::*;
-use acacia_launcher_app::presentation::{
+use acacia_launcher::presentation::{
     empty_projects_message, movable_to_trash, project_details, removable_from_list,
     PackageChoiceRow,
 };
-use acacia_launcher_app::ProjectInfo;
+use acacia_launcher::ProjectInfo;
 
 pub(super) fn refresh_window(
     window: &AppWindow,

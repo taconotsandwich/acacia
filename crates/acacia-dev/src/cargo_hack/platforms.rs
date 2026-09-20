@@ -36,6 +36,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-import-protocol"
         | "acacia-import-support"
         | "acacia-import-test-support"
+        | "acacia-launcher"
         | "acacia-launcher-app"
         | "acacia-model-import"
         | "acacia-module-files"

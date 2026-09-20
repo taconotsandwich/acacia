@@ -1,9 +1,9 @@
 use super::view::*;
 use super::*;
-use acacia_launcher_app::presentation::{
+use acacia_launcher::presentation::{
     delete_prompt, movable_to_trash, removable_from_list, ProjectOpen, ProjectRemoval,
 };
-use acacia_launcher_app::{EditorStartup, SystemTrash};
+use acacia_launcher::{EditorStartup, SystemTrash};
 
 pub(super) fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherController>>) {
     let weak = window.as_weak();
