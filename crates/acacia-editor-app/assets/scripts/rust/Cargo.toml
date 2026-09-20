@@ -6,8 +6,8 @@ publish = false
 
 [dependencies]
 acacia-core = { path = "../../../../acacia-core" }
-acacia-editor = { path = "../../../../acacia-editor", default-features = false, features = ["editor-package-acacia-editor"] }
-acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"] }
+acacia-editor = { path = "../../../../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui"] }
+acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui"] }
 acacia-editor-protocol = { path = "../../../../acacia-editor-protocol" }
 acacia-editor-theme = { path = "../../../../acacia-editor-theme" }
 acacia-script-rs = { path = "../../../../acacia-script-rs" }
@@ -17,6 +17,8 @@ acacia-ui-controls = { path = "../../../../acacia-ui-controls" }
 acacia-window = { path = "../../../../acacia-window" }
 
 [dev-dependencies]
+tempfile.workspace = true
+toml_edit.workspace = true
 acacia-console = { path = "../../../../acacia-console" }
 acacia-profiler = { path = "../../../../acacia-profiler" }
 acacia-app = { path = "../../../../acacia-app" }

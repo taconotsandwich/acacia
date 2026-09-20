@@ -189,14 +189,28 @@ impl RenderCoordinator {
         self.state().viewport.drop_position_at(x, y)
     }
 
-    #[cfg(all(
-        feature = "editor-package-acacia-ui",
-        feature = "editor-package-acacia-rendering3d"
-    ))]
     pub fn pick_asset_preview_element(&self, normalized: [f32; 2]) -> Option<String> {
-        self.state()
+        #[cfg(all(
+            feature = "editor-package-acacia-ui",
+            feature = "editor-package-acacia-rendering3d"
+        ))]
+        return self
+            .state()
             .asset_preview
-            .ui_document_element_at_normalized(normalized)
+            .ui_document_element_at_normalized(normalized);
+        #[cfg(not(all(
+            feature = "editor-package-acacia-ui",
+            feature = "editor-package-acacia-rendering3d"
+        )))]
+        {
+            let _ = normalized;
+            None
+        }
+    }
+
+    pub fn asset_preview_size(&self) -> (u32, u32) {
+        let state = self.state();
+        (state.asset_preview.width(), state.asset_preview.height())
     }
 
     pub fn profiler_snapshot(&self, selected: Option<u64>) -> ProfilerSnapshot {

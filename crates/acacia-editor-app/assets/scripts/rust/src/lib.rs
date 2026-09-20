@@ -13,6 +13,8 @@ mod actions;
 pub mod authoring;
 use authoring::EditorAuthoring;
 mod activity;
+mod asset_preview;
+mod asset_structure;
 mod browser;
 mod collection_elements;
 pub mod dock;
@@ -67,6 +69,7 @@ pub struct EditorShell {
     projects: projects::Projects,
     authoring: EditorAuthoring,
     viewport: viewport::Viewport,
+    asset_preview: asset_preview::AssetPreview,
 }
 
 impl Update for EditorShell {
@@ -119,7 +122,18 @@ impl Update for EditorShell {
                         if !record.visible.get() {
                             return None;
                         }
-                        let rect = record.rect.get()?;
+                        let rect = if matches!(
+                            kind,
+                            SurfaceKind::AssetPreview | SurfaceKind::AssetOverlay
+                        ) {
+                            snapshot
+                                .element(self.elements.get("asset-preview-input")?)
+                                .filter(|element| element.visible.get())?
+                                .rect
+                                .get()?
+                        } else {
+                            record.rect.get()?
+                        };
                         Some(SurfaceTarget {
                             canvas,
                             element,
@@ -138,6 +152,9 @@ impl Update for EditorShell {
         let mut changed = cx
             .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.activity.observe(&snapshot, &self.elements));
+        changed |= cx
+            .resource::<UiPresentationSnapshot>()
+            .is_some_and(|snapshot| self.asset_preview.observe(&snapshot, &self.elements));
         let incoming = if dock_bounds.is_some_and(|(window, _)| window == 0) {
             cx.resource_mut::<EditorPlatform>()
                 .map(|mut platform| std::mem::take(&mut platform.notifications))
@@ -233,6 +250,7 @@ impl Update for EditorShell {
             self.last_action = event.sequence();
             if let Some(result) = self.modal_event(event, cx, &session, metrics) {
                 self.viewport.release(&session);
+                self.asset_preview.cancel();
                 self.error = result.err().unwrap_or_default();
                 changed = true;
                 continue;
@@ -307,7 +325,10 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some(result) = browser::handle(event, &session) {
+            if let Some(result) = browser::handle(event, &session)
+                .or_else(|| asset_structure::handle(event, &session))
+                .or_else(|| self.asset_preview.handle(event, &session))
+            {
                 self.error = result.err().unwrap_or_default();
                 changed = true;
                 continue;
@@ -332,6 +353,7 @@ impl Update for EditorShell {
                 .is_some_and(|workflow| workflow.rebuild.is_some());
         if modal_open {
             self.viewport.release(&session);
+            self.asset_preview.cancel();
         } else if let (Some(frames), Some(snapshot)) = (
             cx.resource::<WindowInputFrames>(),
             cx.resource::<UiPresentationSnapshot>(),
@@ -434,6 +456,15 @@ impl Update for EditorShell {
             &self.elements,
             &mut self.collections,
         );
+        asset_structure::publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &self.elements,
+            &mut self.collections,
+        );
+        self.asset_preview
+            .publish(&mut commands, document, &snapshot.snapshot, &self.elements);
         self.inspector.publish(
             &mut commands,
             document,

@@ -13,6 +13,12 @@
   <ui-template name="folder-row">
     <div class="node-row" data-item-key="$key"><label data-bind-text="$item.name"></label></div>
   </ui-template>
+  <ui-template name="structure-row">
+    <div id="structure-row" class="node-row" data-bind-class="$item.class" data-item-key="$key">
+      <label data-bind-text="$item.name"></label>
+      <label class="row-issue" data-bind-text="$item.issues"></label>
+    </div>
+  </ui-template>
   <ui-template name="asset-row">
     <div id="asset-row" class="asset-row" data-item-key="$key">
       <label class="asset-name" data-bind-text="$item.name"></label>
@@ -198,6 +204,35 @@
             <list-view id="assets" data-items="assets" data-item-template="asset-row" selection-mode="single" item-height="24" overscan="3"></list-view>
           </div>
         </div>
+      <div id="structure-panel" class="panel">
+        <div class="panel-scope"><label>Asset Structure</label><label data-bind-text="structure-kind"></label></div>
+        <label class="asset-caption" data-bind-text="structure-name"></label>
+        <input id="structure-filter" type="search" placeholder="Search structure" data-bind-value="structure-filter">
+        <tree-view id="asset-structure" data-items="structure-rows" data-item-template="structure-row" selection-mode="single" item-height="20" overscan="3"></tree-view>
+        <label class="asset-caption" data-bind-text="structure-status"></label>
+      </div>
+      <div id="preview-panel" class="panel">
+        <div class="panel-scope"><label>Asset Preview</label><label data-bind-text="preview-label"></label></div>
+        <div class="viewport-toolbar" data-bind-visible="preview-ui">
+          <label>UI mode</label>
+          <select id="asset-preview-mode" data-bind-selected-key="preview-mode">
+            <option value="document">Document</option><option value="overlay">Overlay</option><option value="camera2d">Camera</option><option value="world2d">World</option>
+          </select>
+        </div>
+        <label class="asset-caption" data-bind-text="preview-detail"></label>
+        <label class="asset-caption" data-bind-text="preview-message"></label>
+        <div id="asset-preview-input" class="viewport asset-preview" tabindex="0" aria-label="Asset Preview" data-bind-visible="preview-image">
+          <img id="asset-preview-surface">
+          <img id="asset-preview-overlay">
+          <div class="preview-controls">
+            <button id="preview-zoom-out" data-action="preview-zoom-out" data-bind-enabled="preview-zoom-out" title="Zoom out">−</button>
+            <button id="preview-reset" data-action="preview-reset" data-bind-text="preview-scale" title="Reset zoom"></button>
+            <button id="preview-zoom-in" data-action="preview-zoom-in" data-bind-enabled="preview-zoom-in" title="Zoom in">+</button>
+          </div>
+        </div>
+        <textarea id="preview-source" readonly data-bind-value="preview-source" data-bind-visible="preview-source-visible" aria-label="Stylesheet source"></textarea>
+        <label class="empty-state" data-bind-visible="preview-empty">No preview available</label>
+      </div>
       <div id="inspector-panel" class="panel">
         <div class="inspector-heading">
           <label class="panel-title">Inspector</label>

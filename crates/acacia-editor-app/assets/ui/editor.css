@@ -32,10 +32,11 @@ button:disabled { color: #9a9a9a; }
 
 
 .viewport { position: relative; flex-grow: 1; min-height: 0; }
-#world-surface, #world-overlay, #game-surface { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+#world-surface, #world-overlay, #game-surface, #asset-preview-surface, #asset-preview-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .viewport-toolbar { display: flex; flex-direction: row; align-items: center; gap: 2px; min-height: 26px; flex-shrink: 0; }
 .viewport-toolbar button.selected { background-color: #404040; }
-.viewport-toolbar select { min-width: 52px; }
+.viewport-toolbar select { min-width: 52px; height: 22px; }
+#game-profile { min-width: 160px; }
 .viewport:focus { border-width: 1px; border-color: #707070; }
 #world-overlay { pointer-events: none; }
 
@@ -51,6 +52,11 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .asset-name { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
 .asset-kind { width: 100px; flex-shrink: 0; color: #9a9a9a; overflow: hidden; white-space: nowrap; }
 .asset-state { width: 70px; flex-shrink: 0; color: #9a9a9a; overflow: hidden; white-space: nowrap; }
+#asset-structure { flex-grow: 1; min-height: 0; }
+.asset-caption { height: 20px; padding: 2px 8px; color: #9a9a9a; overflow: hidden; white-space: nowrap; flex-shrink: 0; }
+.asset-preview { overflow: hidden; background-color: #000000; }
+.preview-controls { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: row; height: 26px; border-width: 1px; border-color: #343434; }
+#preview-source { flex-grow: 1; min-height: 0; padding: 8px; background-color: #0a0a0a; color: #eeeeee; white-space: pre; overflow: auto; }
 
 .inspector-heading, .inspector-target, .inspector-field, .inspector-section, .field-channels, .field-array-actions { display: flex; flex-direction: row; }
 .inspector-heading { height: 24px; background-color: #111111; }

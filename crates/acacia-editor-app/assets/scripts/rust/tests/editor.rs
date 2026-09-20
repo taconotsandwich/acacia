@@ -563,3 +563,6 @@ mod modal;
 
 #[path = "editor/viewport.rs"]
 mod viewport;
+
+#[path = "editor/asset_preview.rs"]
+mod asset_preview;

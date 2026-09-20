@@ -1054,6 +1054,8 @@ dependencies = [
  "acacia-ui-compiler",
  "acacia-ui-controls",
  "acacia-window",
+ "tempfile",
+ "toml_edit",
 ]
 
 [[package]]
