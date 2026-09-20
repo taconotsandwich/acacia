@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use acacia_project::native_plugins::play_image::ProjectPlayImage;
+use acacia_project::native_plugins::play_image::{image_root, ProjectPlayImage};
 use acacia_script_manifest::{ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA};
 
 use super::native_manifest;
@@ -41,6 +41,22 @@ pub fn refresh_native_script_manifest(
             ))
         }
     };
+    let scripts_dir = project_root.join(SCRIPTS_DIR);
+    if manifest.native_plugins.is_empty() {
+        remove_stale_manifest(&scripts_dir)?;
+        return Ok(NativeScriptManifestRefresh::NoPlugins);
+    }
+    // Opening an unbuilt project reads metadata; it must not invoke Cargo or
+    // rustup just to discover that there is no published image to read yet.
+    if !image_root(project_root)
+        .join("current.json")
+        .try_exists()
+        .map_err(|error| error.to_string())?
+    {
+        return Ok(NativeScriptManifestRefresh::NotBuilt {
+            plugin: manifest.native_plugins.keys().next().unwrap().clone(),
+        });
+    }
     let plugins = acacia_project::native_plugins::resolve_native_plugins(
         project_root,
         &manifest,
@@ -48,7 +64,6 @@ pub fn refresh_native_script_manifest(
         &|| false,
     )
     .map_err(|error| format!("failed to resolve native plugins for script metadata: {error}"))?;
-    let scripts_dir = project_root.join(SCRIPTS_DIR);
     if plugins.is_empty() {
         remove_stale_manifest(&scripts_dir)?;
         return Ok(NativeScriptManifestRefresh::NoPlugins);
@@ -103,3 +118,7 @@ fn remove_stale_manifest(scripts_dir: &Path) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "tests/native_refresh.rs"]
+mod tests;
