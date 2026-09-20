@@ -8,7 +8,7 @@ mod composition;
 pub(crate) mod resources;
 mod sink;
 
-pub use composition::load_ui_source;
+pub use composition::{load_ui_source, resolve_ui_source};
 
 use std::fmt;
 

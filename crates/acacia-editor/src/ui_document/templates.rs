@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
 
@@ -239,11 +241,13 @@ fn validate_template_name(name: &str) -> Result<(), UiDocumentError> {
 }
 
 pub fn insert_ui_element_template(
+    path: Option<&Path>,
     markup: &str,
     parent_element_id: &str,
     template_key: &str,
 ) -> Result<(String, String), UiDocumentError> {
     insert_ui_element_template_with_registry(
+        path,
         markup,
         parent_element_id,
         template_key,
@@ -252,6 +256,7 @@ pub fn insert_ui_element_template(
 }
 
 pub fn insert_ui_element_template_with_registry(
+    path: Option<&Path>,
     markup: &str,
     parent_element_id: &str,
     template_key: &str,
@@ -278,9 +283,10 @@ pub fn insert_ui_element_template_with_registry(
     //    splices the author's own bytes.
     let fragment = template_markup(&template, &new_id);
     let inserted = if parent_element_id.is_empty() {
-        html_spans::insert_into_body(&with_css, &fragment)?
+        html_spans::insert_into_body(path, &with_css, &fragment)?
     } else {
         html_spans::insert_element(
+            path,
             &with_css,
             parent_element_id,
             html_spans::InsertPosition::Into,

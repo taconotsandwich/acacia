@@ -155,7 +155,11 @@ pub fn set_ui_document_style_property_journaled(
         match active.source_kind {
             crate::ui_document::UiStyleSourceKind::Inline => {
                 let next = crate::ui_document::set_inline_style_property(
-                    &markup, element_id, property, value,
+                    Some(&source_file),
+                    &markup,
+                    element_id,
+                    property,
+                    value,
                 )?;
                 after_markup = Some(next);
                 edited_source_label = "inline style".to_string();

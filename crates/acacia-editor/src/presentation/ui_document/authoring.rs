@@ -34,10 +34,12 @@ use crate::presentation::inspector::InspectorRow;
 pub(super) fn ui_document_authoring_rows(
     asset: &AssetEntry,
     selected: &UiDocumentOutlineRow,
+    source_file: &std::path::Path,
     markup: &str,
 ) -> Vec<InspectorRow> {
-    let Ok(description) = crate::ui_document::describe(markup) else {
-        return Vec::new();
+    let description = match crate::ui_document::describe(Some(source_file), markup) {
+        Ok(description) => description,
+        Err(error) => return vec![super::ui_document_error_row(&error.to_string())],
     };
     let described = description.element_by_identity(selected.id.as_str());
     let mut rows = Vec::new();

@@ -7,6 +7,13 @@ use crate::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
 /// Read an entry document and its `<link rel="ui-component" href="…">` files.
 /// Imports contribute declarations and styles, never a second mounted body.
 pub fn load_ui_source(path: &Path) -> Result<UiSourceDocument, UiCompileErrors> {
+    let markup = std::fs::read_to_string(path)
+        .map_err(|error| failure(path, UiSourceRange::default(), error.to_string()))?;
+    resolve_ui_source(path, &markup)
+}
+
+/// Resolve a draft's imports relative to its file without writing the draft.
+pub fn resolve_ui_source(path: &Path, markup: &str) -> Result<UiSourceDocument, UiCompileErrors> {
     let entry = path
         .canonicalize()
         .map_err(|error| failure(path, UiSourceRange::default(), error.to_string()))?;
@@ -20,7 +27,7 @@ pub fn load_ui_source(path: &Path) -> Result<UiSourceDocument, UiCompileErrors> 
         active: HashSet::new(),
         loaded: HashSet::new(),
     };
-    loader.visit(&entry)?;
+    loader.visit(&entry, Some(markup))?;
     Ok(loader.source)
 }
 
@@ -31,7 +38,7 @@ struct Loader {
 }
 
 impl Loader {
-    fn visit(&mut self, path: &Path) -> Result<(), UiCompileErrors> {
+    fn visit(&mut self, path: &Path, draft: Option<&str>) -> Result<(), UiCompileErrors> {
         if self.loaded.contains(path) {
             return Ok(());
         }
@@ -40,9 +47,16 @@ impl Loader {
             .documents
             .push(path.to_string_lossy().into_owned());
         self.active.insert(path.to_owned());
-        let markup = std::fs::read_to_string(path)
-            .map_err(|error| failure(path, UiSourceRange::default(), error.to_string()))?;
-        let mut parsed = parse_ui_source(&markup);
+        let stored;
+        let markup = match draft {
+            Some(markup) => markup,
+            None => {
+                stored = std::fs::read_to_string(path)
+                    .map_err(|error| failure(path, UiSourceRange::default(), error.to_string()))?;
+                &stored
+            }
+        };
+        let mut parsed = parse_ui_source(markup);
         if document != 0 {
             validate_library(path, &parsed)?;
         }
@@ -75,7 +89,7 @@ impl Loader {
                     format!("component import cycle through {href}"),
                 ));
             }
-            self.visit(&imported)?;
+            self.visit(&imported, None)?;
         }
         let offset = self.source.nodes.len() as u32;
         if document == 0 {

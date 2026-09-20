@@ -31,7 +31,7 @@ fn shows_elements_without_an_authoring_identity() {
 fn keeps_mixed_content_around_an_edited_child() {
     let markup = r#"<html><body><div data-acacia-id="mixed">before<span data-acacia-id="inner">middle</span>after</div></body></html>"#;
 
-    let edited = edit_ui_element_field(markup, "inner", "text", "MIDDLE").unwrap();
+    let edited = edit_ui_element_field(None, markup, "inner", "text", "MIDDLE").unwrap();
 
     assert_eq!(edited, markup.replace(">middle<", ">MIDDLE<"));
     let source = ui_source(&edited);
@@ -57,7 +57,7 @@ fn prepares_imported_html_with_explicit_authoring_ids() {
 </body>
 </html>"#;
 
-    let (prepared, count) = add_missing_authoring_ids(markup).unwrap();
+    let (prepared, count) = add_missing_authoring_ids(None, markup).unwrap();
 
     assert_eq!(count, 4);
     assert!(prepared.starts_with("<!doctype html>"));
@@ -81,7 +81,7 @@ fn prepares_imported_html_with_explicit_authoring_ids() {
 fn stamps_an_identity_the_compiler_accepts() {
     let markup = r#"<html><body><div id="2 fast"></div></body></html>"#;
 
-    let (prepared, count) = add_missing_authoring_ids(markup).unwrap();
+    let (prepared, count) = add_missing_authoring_ids(None, markup).unwrap();
 
     assert_eq!(count, 1);
     assert!(prepared.contains("data-acacia-id=\"element-2-fast\""));
@@ -89,7 +89,7 @@ fn stamps_an_identity_the_compiler_accepts() {
 
 #[test]
 fn prepare_keeps_valid_documents_unchanged() {
-    let (prepared, count) = add_missing_authoring_ids(MARKUP).unwrap();
+    let (prepared, count) = add_missing_authoring_ids(None, MARKUP).unwrap();
 
     assert_eq!(count, 0);
     assert_eq!(prepared, MARKUP);
@@ -100,9 +100,12 @@ fn prepare_keeps_valid_documents_unchanged() {
 /// import time.
 #[test]
 fn refuses_an_element_no_package_declares() {
-    let error = check(r#"<html><body><ui data-acacia-id="root"></ui></body></html>"#)
-        .unwrap_err()
-        .to_string();
+    let error = check(
+        None,
+        r#"<html><body><ui data-acacia-id="root"></ui></body></html>"#,
+    )
+    .unwrap_err()
+    .to_string();
 
     assert!(
         error.contains("no selected package declares the element <ui>"),
@@ -115,7 +118,7 @@ fn refuses_an_element_no_package_declares() {
 fn reports_a_duplicate_identity_against_the_authored_line() {
     let markup = "<html>\n<body>\n<div data-acacia-id=\"twice\"></div>\n<div data-acacia-id=\"twice\"></div>\n</body>\n</html>\n";
 
-    let error = check(markup).unwrap_err().to_string();
+    let error = check(None, markup).unwrap_err().to_string();
 
     assert!(
         error.contains("line 4: data-acacia-id 'twice' is declared twice"),
@@ -125,7 +128,7 @@ fn reports_a_duplicate_identity_against_the_authored_line() {
 
 #[test]
 fn edits_text_in_place() {
-    let edited = edit_ui_element_field(MARKUP, "start", "text", "Play").unwrap();
+    let edited = edit_ui_element_field(None, MARKUP, "start", "text", "Play").unwrap();
 
     assert!(edited.contains(">Play</button>"));
     assert_eq!(edited.replace(">Play<", ">Start<"), MARKUP);
@@ -133,22 +136,22 @@ fn edits_text_in_place() {
 
 #[test]
 fn edits_classes_and_keeps_the_outline() {
-    let edited = edit_ui_element_field(MARKUP, "start", "class", "primary wide").unwrap();
+    let edited = edit_ui_element_field(None, MARKUP, "start", "class", "primary wide").unwrap();
 
     assert_eq!(outline(&edited)[2].classes, "primary wide");
 }
 
 #[test]
 fn edits_explicit_attributes_without_id_aliases() {
-    let edited = edit_ui_element_field(MARKUP, "start", "attr:aria-label", "Begin").unwrap();
+    let edited = edit_ui_element_field(None, MARKUP, "start", "attr:aria-label", "Begin").unwrap();
     assert!(edited.contains("aria-label=\"Begin\""));
 
-    let readonly_id = edit_ui_element_field(MARKUP, "start", "attr:data-acacia-id", "other")
+    let readonly_id = edit_ui_element_field(None, MARKUP, "start", "attr:data-acacia-id", "other")
         .unwrap_err()
         .to_string();
     assert!(readonly_id.contains("unsupported"));
 
-    let invalid_name = edit_ui_element_field(MARKUP, "start", "attr:aria label", "Begin")
+    let invalid_name = edit_ui_element_field(None, MARKUP, "start", "attr:aria label", "Begin")
         .unwrap_err()
         .to_string();
     assert!(invalid_name.contains("unsupported"));
@@ -156,7 +159,7 @@ fn edits_explicit_attributes_without_id_aliases() {
 
 #[test]
 fn element_field_edit_touches_only_the_target_span() {
-    let edited = edit_ui_element_field(RICH, "start", "text", "Play").unwrap();
+    let edited = edit_ui_element_field(None, RICH, "start", "text", "Play").unwrap();
 
     // Doctype, comment, and the inline style block (with its comment) survive.
     assert!(edited.starts_with("<!doctype html>\n<!-- hand authored hud -->\n"));
@@ -169,14 +172,14 @@ fn element_field_edit_touches_only_the_target_span() {
 
 #[test]
 fn attribute_edit_leaves_the_rest_byte_identical() {
-    let edited = edit_ui_element_field(RICH, "start", "class", "primary wide").unwrap();
+    let edited = edit_ui_element_field(None, RICH, "start", "class", "primary wide").unwrap();
 
     assert_eq!(edited.replace("\"primary wide\"", "\"primary\""), RICH);
 }
 
 #[test]
 fn splice_failure_reports_missing_element() {
-    let err = edit_ui_element_field(RICH, "ghost", "text", "x").unwrap_err();
+    let err = edit_ui_element_field(None, RICH, "ghost", "text", "x").unwrap_err();
 
     assert!(matches!(err, UiDocumentError::MissingElement(id) if id == "ghost"));
 }

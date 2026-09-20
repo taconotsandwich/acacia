@@ -92,6 +92,7 @@ fn a_parameter_row_edits_the_use_sites_own_attribute() {
     assert!(count.editable);
 
     let edited = crate::ui_document::edit_ui_element_field(
+        None,
         COMPONENT_DOCUMENT,
         count.component.as_str(),
         count.field_key.as_str(),
@@ -209,7 +210,7 @@ fn an_element_offers_every_binding_the_compiler_says_it_can_carry() {
         .map(|(name, _)| name)
         .collect::<Vec<_>>();
 
-    let description = crate::ui_document::describe(COMPONENT_DOCUMENT)
+    let description = crate::ui_document::describe(None, COMPONENT_DOCUMENT)
         .expect("the document compiles against this build");
     let element = description
         .element_by_identity("foot")
@@ -275,6 +276,7 @@ fn a_binding_row_edits_the_elements_own_binding_attribute() {
     assert!(visible.editable);
 
     let edited = crate::ui_document::edit_ui_element_field(
+        None,
         COMPONENT_DOCUMENT,
         visible.component.as_str(),
         visible.field_key.as_str(),

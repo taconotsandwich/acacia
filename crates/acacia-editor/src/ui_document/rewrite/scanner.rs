@@ -95,7 +95,7 @@ pub(super) fn element_attributes(
     start: &BytesStart<'_>,
 ) -> Result<Vec<(String, String)>, RewriteError> {
     let mut attributes = Vec::new();
-    for attr in start.attributes() {
+    for attr in start.html_attributes() {
         let attr = attr.map_err(|err| RewriteError::Scan(err.to_string()))?;
         let value = attr
             .normalized_value(XmlVersion::Implicit1_0)

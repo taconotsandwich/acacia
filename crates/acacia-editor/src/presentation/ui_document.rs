@@ -86,7 +86,8 @@ pub fn ui_document_inspector_rows(
                         && !requested_element_id.trim().is_empty()
                         && selected.id == requested_element_id;
                     let detail_rows = ui_document_element_detail_rows(asset, selected);
-                    let authoring_rows = ui_document_authoring_rows(asset, selected, &markup);
+                    let authoring_rows =
+                        ui_document_authoring_rows(asset, selected, &source_file, &markup);
                     // The style sources are read once and shown twice: as the
                     // values that resolve onto this element, and as what the
                     // sheets themselves declare.

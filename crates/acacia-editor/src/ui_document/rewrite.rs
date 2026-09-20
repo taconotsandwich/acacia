@@ -79,6 +79,14 @@ pub(crate) struct Element {
 }
 
 impl Element {
+    pub(crate) fn tag(&self) -> &str {
+        &self.tag
+    }
+
+    pub(crate) fn open_tag_end(&self) -> usize {
+        self.open_span.end
+    }
+
     /// Whether it holds elements, so replacing its content would delete them.
     pub(crate) fn holds_elements(&self) -> bool {
         self.holds_elements
@@ -111,6 +119,18 @@ pub(crate) struct SourceTree {
 }
 
 impl SourceTree {
+    pub(crate) fn elements(&self) -> Vec<&Element> {
+        fn collect<'a>(elements: &'a [Element], output: &mut Vec<&'a Element>) {
+            for element in elements {
+                output.push(element);
+                collect(&element.children, output);
+            }
+        }
+        let mut elements = Vec::new();
+        collect(&self.roots, &mut elements);
+        elements
+    }
+
     /// Locate every element in `source`, closing each tag `is_void` names at
     /// its own tag.
     pub(crate) fn scan(source: &str, is_void: VoidTags) -> Result<Self, RewriteError> {

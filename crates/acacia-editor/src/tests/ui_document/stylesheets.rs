@@ -181,7 +181,7 @@ fn sets_an_inline_style_property_in_place() {
     let markup =
         r#"<html><body><div data-acacia-id="hud" style="color: white;">x</div></body></html>"#;
 
-    let edited = set_inline_style_property(markup, "hud", "width", "12px").unwrap();
+    let edited = set_inline_style_property(None, markup, "hud", "width", "12px").unwrap();
 
     assert!(edited.contains("style=\"color: white; width: 12px;\""));
     let source = ui_source(&edited);

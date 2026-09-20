@@ -77,13 +77,13 @@ fn a_rewrite_writes_what_it_is_asked_and_says_nothing_about_what_it_means() {
         .expect("writing an attribute is a splice like any other");
     assert!(spliced.contains(r#"data-bind-value="level""#));
     assert!(
-        check(&spliced).is_err(),
+        check(None, &spliced).is_err(),
         "the document the rewriter produced is one the importer refuses"
     );
 
     // The same edit through the identity path is refused, and the reason is
     // the compiler's own.
-    let refused = html_spans::set_attribute(VOID, "title", "data-bind-value", "level")
+    let refused = html_spans::set_attribute(None, VOID, "title", "data-bind-value", "level")
         .expect_err("an edit is accepted only if the document still compiles");
     let refusal = refused.to_string();
     let HtmlSpanError::Validation { op, reason } = refused else {
@@ -110,11 +110,11 @@ fn a_move_the_compiler_refuses_leaves_neither_half_of_its_splice() {
     )
     .expect("both spans are there to splice");
     assert!(
-        check(&spliced).is_err(),
+        check(None, &spliced).is_err(),
         "a fill is only read directly inside a use site"
     );
 
-    let refused = move_ui_element(COMPONENT, "fill", "outside", InsertPosition::Into)
+    let refused = move_ui_element(None, COMPONENT, "fill", "outside", InsertPosition::Into)
         .expect_err("the editor accepts no edit the importer would reject");
     let refusal = refused.to_string();
     let UiDocumentError::Splice(HtmlSpanError::Validation { op, reason }) = refused else {
@@ -126,7 +126,7 @@ fn a_move_the_compiler_refuses_leaves_neither_half_of_its_splice() {
         "the refusal carries what the compiler said: {reason}"
     );
 
-    check(COMPONENT).expect("the document the editor was handed still compiles");
+    check(None, COMPONENT).expect("the document the editor was handed still compiles");
     assert_eq!(
         child_ids(COMPONENT, "fill"),
         ["foot"],
@@ -141,7 +141,7 @@ fn a_move_the_compiler_refuses_leaves_neither_half_of_its_splice() {
 #[test]
 fn a_rewrite_that_cannot_be_performed_hands_back_no_document() {
     let unclosed = r#"<html><body><panel data-acacia-id="p"></body></html>"#;
-    let err = html_spans::set_attribute(unclosed, "p", "class", "root")
+    let err = html_spans::set_attribute(None, unclosed, "p", "class", "root")
         .expect_err("a panel that never closes has no span to splice");
     assert!(matches!(err, HtmlSpanError::Scan(_)), "{err}");
 
@@ -186,7 +186,7 @@ fn an_element_written_without_a_closing_tag_is_edited_where_it_stands() {
         "an image holds nothing that follows it"
     );
 
-    let edited = html_spans::set_attribute(VOID, "title", "class", "primary")
+    let edited = html_spans::set_attribute(None, VOID, "title", "class", "primary")
         .expect("the label after the image is still an element to edit");
     assert!(edited.contains(r#"<label data-acacia-id="title" class="primary">Title</label>"#));
     assert_eq!(
@@ -195,7 +195,7 @@ fn an_element_written_without_a_closing_tag_is_edited_where_it_stands() {
         "nothing outside the touched span moved"
     );
 
-    let edited = html_spans::set_attribute(VOID, "avatar", "alt", "You")
+    let edited = html_spans::set_attribute(None, VOID, "avatar", "alt", "You")
         .expect("an image is an element like any other");
     assert!(edited.contains(
         r#"<img data-acacia-id="avatar" src="project://assets/ui/avatar.png" alt="You">"#

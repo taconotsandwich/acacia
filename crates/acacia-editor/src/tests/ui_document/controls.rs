@@ -50,7 +50,7 @@ const SURFACES: &str = r#"<html>
 /// The description of `markup`, which the editor build always has a manifest
 /// to produce.
 fn described(markup: &str) -> UiDocumentDescription {
-    describe(markup).expect("this editor build authors UI documents")
+    describe(None, markup).expect("this editor build authors UI documents")
 }
 
 /// The source node of the element `identity` names.
@@ -339,7 +339,7 @@ fn applying_a_control_edits_the_source_and_the_document_recompiles() {
         .find(|control| control.subject == UiControlSubject::Binding(CompiledBindingTarget::Value))
         .expect("a slider offers a value binding");
 
-    let edited = edit_ui_element_field(SURFACES, "volume", &control.field, "level")
+    let edited = edit_ui_element_field(None, SURFACES, "volume", &control.field, "level")
         .expect("the control names a field the element accepts");
     let after = described(&edited);
 
@@ -367,7 +367,7 @@ fn applying_a_control_edits_the_source_and_the_document_recompiles() {
 
 #[test]
 fn an_edit_no_control_offers_is_refused_before_it_reaches_the_file() {
-    let refused = edit_ui_element_field(SURFACES, "title", "attr:data-bind-value", "level")
+    let refused = edit_ui_element_field(None, SURFACES, "title", "attr:data-bind-value", "level")
         .expect_err("a label offers no value binding, and no control names one");
 
     let message = refused.to_string();
