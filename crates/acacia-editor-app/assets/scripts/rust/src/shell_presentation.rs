@@ -1,0 +1,212 @@
+use super::*;
+
+pub(super) struct PresentationFrame {
+    pub found: Vec<acacia_ui_api::UiElementId>,
+    pub changed: bool,
+    pub dock_frame: Option<dock::DockFrame>,
+    pub window: Option<acacia_window::WindowId>,
+    pub text_focused: bool,
+}
+
+impl EditorShell {
+    pub(super) fn publish_shell(
+        &mut self,
+        cx: &mut ScriptCtx,
+        session: &SessionHandle,
+        frame: PresentationFrame,
+    ) {
+        let PresentationFrame {
+            found,
+            mut changed,
+            dock_frame,
+            window,
+            text_focused,
+        } = frame;
+        let document = cx
+            .resource::<UiPresentationSnapshot>()
+            .and_then(|snapshot| {
+                snapshot
+                    .documents()
+                    .iter()
+                    .find(|document| document.canvas == cx.entity())
+                    .map(|document| (document.document_instance, document.generation))
+            });
+        let Some((document, generation)) = document else {
+            return;
+        };
+        if self.document != Some((document, generation)) {
+            changed |= self.assets.cancel(&session);
+            self.notifications
+                .report(cx.elapsed(), self.timeline.cancel(session));
+        }
+        let workflow = cx
+            .resource::<EditorWorkflow>()
+            .map(|workflow| workflow.clone())
+            .unwrap_or_default();
+        let profiler = cx
+            .resource::<EditorProfiler>()
+            .map(|profiler| profiler.clone())
+            .unwrap_or_default();
+        if self.document == Some((document, generation))
+            && self.version == session.version()
+            && !changed
+            && found.is_empty()
+            && self.workflow == workflow
+            && self.dock.matches(dock_frame.as_ref())
+            && self.profiler.current(&profiler)
+        {
+            return;
+        }
+        let snapshot = session.read();
+        let mut menu_model = menus::model::build(
+            &snapshot.snapshot,
+            &workflow,
+            dock_frame.as_ref(),
+            &self.authoring,
+        );
+        let native_menus = cx
+            .resource::<acacia_window::WindowMenus>()
+            .is_some_and(|menus| menus.native());
+        if native_menus {
+            menu_model.insert(0, menus::model::application_menu());
+        }
+        if cx
+            .resource::<EditorPlatform>()
+            .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+            || self.inspector.picker_open()
+            || workflow.rebuild.is_some()
+        {
+            for menu in &mut menu_model {
+                menu.enabled = false;
+            }
+        }
+        if let (Some(window), Some(mut menus)) =
+            (window, cx.resource_mut::<acacia_window::WindowMenus>())
+        {
+            menus.set(window, menu_model.clone());
+        }
+        let viewport_view = cx
+            .resource::<EditorSurfaces>()
+            .map(|surfaces| surfaces.viewport_view)
+            .unwrap_or_default();
+        let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
+            return;
+        };
+        if self.document != Some((document, generation)) {
+            self.inspector.fields.clear(&mut commands);
+            self.inspector = inspector::Inspector::default();
+            self.collections.clear();
+            self.menus = menus::Menus::default();
+            self.rename = rename::Rename::default();
+        }
+        if let Some(window) = window {
+            self.projects
+                .publish(&mut commands, document, window.0, &mut self.collections);
+        }
+        self.elements.mount(document, generation, &mut commands);
+        for element in found {
+            commands.declare_access(element);
+        }
+        presentation::publish(&mut commands, document, &snapshot.snapshot);
+        viewport::toolbar::publish(&mut commands, document, &snapshot.snapshot, viewport_view);
+        self.menus.publish(
+            &mut commands,
+            document,
+            &menu_model,
+            native_menus,
+            text_focused,
+            &mut self.collections,
+        );
+        self.notifications
+            .publish(&mut commands, document, &mut self.collections);
+        browser::publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &self.elements,
+            &mut self.collections,
+        );
+        asset_structure::publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &self.elements,
+            &mut self.collections,
+        );
+        self.assets.publish(
+            &mut commands,
+            document,
+            generation,
+            &snapshot.snapshot,
+            &self.elements,
+            &mut self.collections,
+        );
+        self.structure_authoring
+            .publish(&mut commands, document, &snapshot.snapshot);
+        self.asset_actions.publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &mut self.collections,
+        );
+        self.asset_drag.publish(&mut commands);
+        self.rename
+            .publish(&mut commands, &snapshot.snapshot, &self.elements);
+        self.hierarchy.publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &self.authoring,
+            &mut self.collections,
+        );
+        self.tree_drag
+            .publish(&mut commands, document, &self.elements);
+        self.asset_preview
+            .publish(&mut commands, document, &snapshot.snapshot, &self.elements);
+        self.timeline.publish(
+            &mut commands,
+            document,
+            generation,
+            &snapshot.snapshot,
+            &self.elements,
+            &mut self.collections,
+        );
+        self.inspector.publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &mut self.collections,
+            &self.elements,
+        );
+        presentation::publish_workflow(&mut commands, document, &workflow);
+        self.activity.publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &mut self.collections,
+            &self.elements,
+        );
+        self.profiler.publish(
+            &mut commands,
+            document,
+            generation,
+            &profiler,
+            &snapshot.snapshot.presentation.profiler,
+            &self.elements,
+            &mut self.collections,
+        );
+        if let Some(frame) = &dock_frame {
+            self.dock.publish(
+                &mut commands,
+                document,
+                generation,
+                frame,
+                &self.elements,
+                &mut self.collections,
+            );
+        }
+        self.workflow = workflow;
+        self.document = Some((document, generation));
+        self.version = snapshot.version;
+    }
+}

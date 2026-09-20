@@ -20,6 +20,25 @@
   <ui-template name="notification">
     <button id="notification" class="notification" data-bind-class="$item.severity" data-item-key="$key" data-action="dismiss-notification" data-bind-text="$item.message"></button>
   </ui-template>
+  <ui-template name="timeline-track">
+    <div id="timeline-track-row" class="timeline-track-row" data-item-key="$key" data-bind-class="$item.class">
+      <button id="timeline-track" class="timeline-track-gutter" data-action="timeline-select-track">
+        <div class="timeline-track-labels"><label data-bind-text="$item.name"></label><label class="timeline-caption" data-bind-text="$item.type"></label><label class="timeline-caption" data-bind-text="$item.binding"></label></div>
+        <div class="timeline-badge"><img src="icons/speaker-x-mark.png" data-bind-visible="$item.muted"></div>
+        <div class="timeline-badge"><img src="icons/lock-closed.png" data-bind-visible="$item.locked"></div>
+      </button>
+    </div>
+  </ui-template>
+  <ui-template name="timeline-tick">
+    <div id="timeline-tick" class="timeline-tick" data-item-key="$key"><label data-bind-text="$item.label"></label></div>
+  </ui-template>
+  <ui-template name="timeline-clip">
+    <div id="timeline-clip" class="timeline-clip" data-item-key="$key" data-bind-class="$item.class">
+      <button id="timeline-clip-body" class="timeline-clip-body" data-bind-text="$item.label" data-bind-enabled="$item.editable" title="Drag to move clip"></button>
+      <button id="timeline-clip-start" class="timeline-clip-grip start" data-bind-enabled="$item.editable" title="Trim clip start" aria-label="Trim clip start"></button>
+      <button id="timeline-clip-end" class="timeline-clip-grip end" data-bind-enabled="$item.editable" title="Trim clip end" aria-label="Trim clip end"></button>
+    </div>
+  </ui-template>
   <ui-template name="node-row">
     <div id="hierarchy-row" class="node-row" data-bind-class="$item.class" data-item-key="$key" data-drop="asset">
       <label data-bind-visible="$item.label-visible" data-bind-text="$item.name"></label>
@@ -332,6 +351,29 @@
             <div class="profiler-column"><label class="profiler-heading">GPU</label><list-view id="profiler-gpu" data-items="profiler-gpu" data-item-template="profiler-gpu" item-height="24" overscan="3"></list-view><label class="profiler-caption" data-bind-visible="profiler-no-gpu">No GPU timing captured</label></div>
           </div>
         </div>
+      </div>
+      <div id="timeline-panel" class="panel">
+        <div class="panel-scope"><label data-bind-text="timeline-title"></label><label data-bind-text="timeline-context"></label></div>
+        <div class="timeline-toolbar">
+          <label data-bind-text="timeline-status"></label>
+          <button id="timeline-add-track" data-action="timeline-add-track" data-bind-visible="timeline-selected" data-bind-enabled="timeline-editable" title="Append a new track"><img src="icons/plus.png"><label>Track</label></button>
+          <button id="timeline-add-clip" data-action="timeline-add-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-add-clip" title="Append a clip to the selected track"><img src="icons/plus.png"><label>Clip</label></button>
+          <button id="timeline-remove-clip" class="destructive" data-action="timeline-remove-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-clip" title="Remove selected clip" aria-label="Remove selected clip"><img src="icons/trash.png"></button>
+        </div>
+        <label class="empty-state" data-bind-visible="timeline-empty">Select a Timeline asset or a node with a Timeline player.</label>
+        <div id="timeline-ruler" data-bind-visible="timeline-selected">
+          <label class="timeline-ruler-caption">Tracks</label>
+          <div id="timeline-scrub" tabindex="0" aria-label="Timeline playhead" data-bind-enabled="timeline-playback"></div>
+          <div id="timeline-ticks" data-items="timeline-ticks" data-item-template="timeline-tick"></div>
+          <div id="timeline-marker" data-bind-visible="timeline-playback"></div>
+        </div>
+        <div class="timeline-lanes" data-bind-visible="timeline-selected">
+          <div id="timeline-tracks" data-items="timeline-tracks" data-item-template="timeline-track"></div>
+          <div id="timeline-clips" data-items="timeline-clips" data-item-template="timeline-clip"></div>
+          <div id="timeline-playhead-line" data-bind-visible="timeline-playback"></div>
+          <label class="empty-state" data-bind-visible="timeline-no-tracks" data-bind-text="timeline-empty-tracks"></label>
+        </div>
+        <div class="timeline-transport" data-bind-visible="timeline-selected"><label data-bind-text="timeline-playhead"></label><label class="timeline-duration" data-bind-text="timeline-duration"></label><label data-bind-text="timeline-counts"></label></div>
       </div>
       <div id="dock-tabs" class="dock-layer" data-items="dock-tabs" data-item-template="dock-tab"></div>
       <div id="dock-splitters" class="dock-layer" data-items="dock-splitters" data-item-template="dock-splitter"></div>
