@@ -53,6 +53,8 @@ impl Elements {
             "project-name",
             "logs",
             "console-command",
+            "profiler-frames",
+            "profiler-spans",
             "world-surface",
             "world-overlay",
             "dock-area",

@@ -3,7 +3,7 @@ registry_sha256 = "3e0cba6fbe761f54c03ef0bb169d0e0498cd05231273cdc0f4732b5a7dbcd
 
 [[manifests]]
 target_key = "p5_linux-a6_x86_64-rclient-fbc-m4096"
-manifest_sha256 = "a2c5cae22af44edc6e384ff0caf82ccf0667bb0136bad14bad351737d0875169"
+manifest_sha256 = "8fa94f9e77896a74e1e4eb998bc3936d1c0fde8e2cb4575c045976d7a8c32ec6"
 
 [manifests.target]
 platform = "linux"

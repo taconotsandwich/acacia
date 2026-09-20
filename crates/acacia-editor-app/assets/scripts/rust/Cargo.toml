@@ -16,6 +16,8 @@ acacia-ui-api = { path = "../../../../acacia-ui-api" }
 acacia-ui-controls = { path = "../../../../acacia-ui-controls" }
 
 [dev-dependencies]
+acacia-console = { path = "../../../../acacia-console" }
+acacia-profiler = { path = "../../../../acacia-profiler" }
 acacia-app = { path = "../../../../acacia-app" }
 acacia-input = { path = "../../../../acacia-input" }
 acacia-loader = { path = "../../../../acacia-loader" }

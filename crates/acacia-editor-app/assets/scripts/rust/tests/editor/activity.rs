@@ -3,7 +3,7 @@ use acacia_editor::state::ConsoleEntry;
 use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::{UiActionKind, UiActionPayload, UiActionPayloadData, UiCollectionId, UiValue};
 
-fn show(app: &mut App, panel: &str) {
+pub(super) fn show(app: &mut App, panel: &str) {
     let dock = app
         .world
         .resource_mut::<acacia_editor_ui::dock::EditorDock>();
@@ -17,7 +17,11 @@ fn show(app: &mut App, panel: &str) {
     settle(app);
 }
 
-fn source(app: &App, canvas: acacia_core::Entity, id: &str) -> acacia_ui::UiActionSource {
+pub(super) fn source(
+    app: &App,
+    canvas: acacia_core::Entity,
+    id: &str,
+) -> acacia_ui::UiActionSource {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
     acacia_ui::UiActionSource::new(
@@ -28,7 +32,11 @@ fn source(app: &App, canvas: acacia_core::Entity, id: &str) -> acacia_ui::UiActi
     )
 }
 
-fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<acacia_ui::UiCollectionRecord> {
+pub(super) fn rows(
+    app: &App,
+    canvas: acacia_core::Entity,
+    name: &str,
+) -> Vec<acacia_ui::UiCollectionRecord> {
     let store = app.world.resource::<UiDocumentStore>();
     acacia_ui::presentation_collection(store.get(canvas).unwrap(), UiCollectionId::from_name(name))
         .unwrap()

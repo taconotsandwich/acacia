@@ -74,6 +74,11 @@ fn tick(world: &mut World) {
     let session = world.resource::<SessionHandle>().clone();
     world.resource_mut::<EditorSurfaces>().metrics = metrics;
     if let Some(frame) = session.tick(metrics) {
+        if let Some(profiler) = frame.render.profiler {
+            world
+                .resource_mut::<acacia_editor_ui::profiler::EditorProfiler>()
+                .receive(profiler);
+        }
         let workflow = world.resource_mut::<acacia_editor_ui::workflow::EditorWorkflow>();
         workflow.is_building = frame.background.is_building;
         if let Ok(acacia_editor_host::play_presentation::PlayBuildProgress::Prompt(prompt)) =

@@ -35,17 +35,21 @@ fn load_document(markup: &str) -> acacia_ui::CompiledUiDocument {
 }
 
 fn fixture() -> (App, SessionThread, acacia_core::Entity) {
-    let loaded = load_document(include_str!("../../../ui/editor.html"));
-    let id = acacia_core::AssetId::new();
-    let document = Handle::new(id);
-    assert!(document.set_loading());
-    assert!(document.set_loaded(loaded));
     let thread = SessionThread::spawn(|| {
         let (_, mut session) = empty_editor().unwrap();
         session.activate_tool("move");
         session
     })
     .unwrap();
+    fixture_from(thread)
+}
+
+fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Entity) {
+    let loaded = load_document(include_str!("../../../ui/editor.html"));
+    let id = acacia_core::AssetId::new();
+    let document = Handle::new(id);
+    assert!(document.set_loading());
+    assert!(document.set_loaded(loaded));
     let mut app = App::new();
     app.world.register_event::<acacia_loader::AssetEvent>();
     app.add_plugin(UiPlugin);
@@ -83,6 +87,12 @@ fn fixture() -> (App, SessionThread, acacia_core::Entity) {
     NativeScriptHost::expose_resource::<acacia_editor_ui::dock::EditorDock>(&mut app).unwrap();
     app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
     app.add_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
+    app.add_resource(acacia_editor_ui::platform::EditorPlatform::default());
+    app.add_resource(acacia_editor_ui::profiler::EditorProfiler::default());
+    NativeScriptHost::expose_resource::<acacia_editor_ui::platform::EditorPlatform>(&mut app)
+        .unwrap();
+    NativeScriptHost::expose_resource::<acacia_editor_ui::profiler::EditorProfiler>(&mut app)
+        .unwrap();
     NativeScriptHost::expose_resource::<SessionHandle>(&mut app).unwrap();
     NativeScriptHost::expose_resource::<acacia_editor_ui::surfaces::EditorSurfaces>(&mut app)
         .unwrap();
@@ -496,3 +506,6 @@ mod dock;
 
 #[path = "editor/activity.rs"]
 mod activity;
+
+#[path = "editor/profiler.rs"]
+mod profiler;

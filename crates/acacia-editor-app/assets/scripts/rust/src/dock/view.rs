@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiCommandId, UiCommandResultValueData, UiDocumentInstanceId,
-    UiElementId, UiLengthPercentage, UiStyleValue, UiStyleValueData,
+    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
+    UiStyleValue, UiStyleValueData,
 };
 use acacia_ui_controls::pointer::{Effect, Event, PointerGesture, Policy};
 
@@ -17,8 +17,7 @@ use crate::{
 pub struct DockView {
     document: Option<(UiDocumentInstanceId, u32)>,
     frame: Option<DockFrame>,
-    pending: Vec<(String, UiCommandId)>,
-    items: BTreeMap<String, UiElementId>,
+    items: crate::collection_elements::CollectionElements,
     gesture: PointerGesture,
     splitter: Option<bool>,
     pointer_terminal: bool,
@@ -34,18 +33,7 @@ impl DockView {
     }
 
     pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
-        let mut found = Vec::new();
-        self.pending.retain(|(key, command)| {
-            let Some(result) = snapshot.result(*command) else {
-                return true;
-            };
-            if let Ok(UiCommandResultValueData::Element(element)) = result.value.data() {
-                self.items.insert(key.clone(), element);
-                found.push(element);
-            }
-            false
-        });
-        found
+        self.items.poll(snapshot)
     }
 
     pub fn handle(&mut self, event: &UiActionEvent, dock: &mut EditorDock) -> bool {
@@ -171,11 +159,7 @@ impl DockView {
     ) {
         let remounted = self.document != Some((document, generation));
         if remounted {
-            for element in self.items.values() {
-                commands.release_access(*element);
-            }
-            self.items.clear();
-            self.pending.clear();
+            self.items.clear(commands);
             self.gesture = PointerGesture::default();
             self.document = Some((document, generation));
         }
@@ -219,13 +203,8 @@ impl DockView {
             for leaf in &frame.leaves {
                 for tab in &leaf.tabs {
                     let key = format!("tab:{}", tab.panel_id);
-                    if (changed || !self.items.contains_key(&key))
-                        && !self.pending.iter().any(|(pending, _)| pending == &key)
-                    {
-                        let item = commands.text_key(&tab.panel_id);
-                        self.pending
-                            .push((key, commands.find_collection_item(view, item, "dock-tab")));
-                    }
+                    self.items
+                        .request(commands, view, key, &tab.panel_id, "dock-tab", changed);
                 }
             }
         }
@@ -257,23 +236,21 @@ impl DockView {
         if let Some(view) = elements.get("dock-splitters") {
             for index in 0..frame.splitters.len() {
                 let key = format!("splitter:{index}");
-                if (changed || !self.items.contains_key(&key))
-                    && !self.pending.iter().any(|(pending, _)| pending == &key)
-                {
-                    let item = commands.text_key(&index.to_string());
-                    self.pending.push((
-                        key,
-                        commands.find_collection_item(view, item, "dock-splitter"),
-                    ));
-                }
+                self.items.request(
+                    commands,
+                    view,
+                    key,
+                    &index.to_string(),
+                    "dock-splitter",
+                    changed,
+                );
             }
         }
-        self.items.retain(|key, element| {
+        self.items.retain(commands, |key, element, commands| {
             if let Some(position) = positions.get(key) {
-                set_rect(commands, *element, *position);
+                set_rect(commands, element, *position);
                 true
             } else {
-                commands.release_access(*element);
                 false
             }
         });

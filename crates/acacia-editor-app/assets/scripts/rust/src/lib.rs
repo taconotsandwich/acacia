@@ -3,23 +3,34 @@ use acacia_script_rs::{script, ScriptCtx, Update};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId};
 use dock::EditorDock;
+use platform::EditorPlatform;
+use profiler::EditorProfiler;
 use surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
 use workflow::EditorWorkflow;
 
 mod actions;
 mod activity;
 mod browser;
+mod collection_elements;
 mod collections;
 pub mod dock;
 mod elements;
 mod inspector;
+pub mod platform;
 mod presentation;
+pub mod profiler;
 pub mod surfaces;
 pub mod workflow;
 
 #[script(access(
-    resource_read(SessionHandle, UiPresentationSnapshot),
-    resource_write(UiPresentationCommands, EditorSurfaces, EditorWorkflow, EditorDock),
+    resource_read(SessionHandle, UiPresentationSnapshot, EditorProfiler),
+    resource_write(
+        UiPresentationCommands,
+        EditorSurfaces,
+        EditorWorkflow,
+        EditorDock,
+        EditorPlatform
+    ),
     event_read(UiActionEvent)
 ))]
 #[derive(Default, Clone)]
@@ -34,6 +45,7 @@ pub struct EditorShell {
     inspector: inspector::Inspector,
     dock: dock::view::DockView,
     activity: activity::Activity,
+    profiler: profiler::Profiler,
 }
 
 impl Update for EditorShell {
@@ -48,6 +60,7 @@ impl Update for EditorShell {
             .unwrap_or_default();
         if let Some(snapshot) = cx.resource::<UiPresentationSnapshot>() {
             found.extend(self.dock.poll(&snapshot));
+            found.extend(self.profiler.poll(&snapshot));
         }
         let dock_bounds = cx
             .resource::<UiPresentationSnapshot>()
@@ -102,6 +115,14 @@ impl Update for EditorShell {
                 continue;
             }
             self.last_action = event.sequence();
+            if let Some(result) = cx
+                .resource_mut::<EditorPlatform>()
+                .and_then(|mut platform| self.profiler.handle(event, &session, &mut platform))
+            {
+                self.error = result.err().unwrap_or_default();
+                changed = true;
+                continue;
+            }
             if cx
                 .resource_mut::<dock::EditorDock>()
                 .is_some_and(|mut dock| self.dock.handle(event, &mut dock))
@@ -171,12 +192,17 @@ impl Update for EditorShell {
             .resource::<EditorWorkflow>()
             .map(|workflow| workflow.clone())
             .unwrap_or_default();
+        let profiler = cx
+            .resource::<EditorProfiler>()
+            .map(|profiler| profiler.clone())
+            .unwrap_or_default();
         if self.document == Some((document, generation))
             && self.version == session.version()
             && !changed
             && found.is_empty()
             && self.workflow == workflow
             && self.dock.matches(dock_frame.as_ref())
+            && self.profiler.current(&profiler)
         {
             return;
         }
@@ -213,6 +239,15 @@ impl Update for EditorShell {
             &snapshot.snapshot,
             &mut self.collections,
             &self.elements,
+        );
+        self.profiler.publish(
+            &mut commands,
+            document,
+            generation,
+            &profiler,
+            &snapshot.snapshot.presentation.profiler,
+            &self.elements,
+            &mut self.collections,
         );
         if let Some(frame) = &dock_frame {
             self.dock.publish(

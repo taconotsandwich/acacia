@@ -79,6 +79,37 @@
       <label data-bind-text="$item.title"></label>
     </div>
   </ui-template>
+  <ui-template name="profiler-frame">
+    <button id="profiler-frame" class="profiler-frame" data-item-key="$key" data-action="profiler-frame" data-bind-class="$item.class">
+      <div id="profiler-bar" class="profiler-bar"></div>
+    </button>
+  </ui-template>
+  <ui-template name="profiler-phase">
+    <div class="profiler-row" data-item-key="$key">
+      <label class="profiler-phase-name" data-bind-text="$item.name"></label>
+      <progress class="profiler-phase-bar" min="0" max="1" data-bind-value="$item.progress"></progress>
+      <label class="profiler-duration" data-bind-text="$item.duration"></label>
+    </div>
+  </ui-template>
+  <ui-template name="profiler-system">
+    <div class="profiler-row" data-item-key="$key">
+      <label class="profiler-name" data-bind-text="$item.name"></label>
+      <label class="profiler-scope" data-bind-text="$item.scope"></label>
+      <label class="profiler-duration" data-bind-text="$item.duration"></label>
+    </div>
+  </ui-template>
+  <ui-template name="profiler-span">
+    <div id="profiler-span" class="profiler-row" data-item-key="$key">
+      <label class="profiler-name" data-bind-text="$item.name"></label>
+      <label class="profiler-duration" data-bind-text="$item.duration"></label>
+    </div>
+  </ui-template>
+  <ui-template name="profiler-gpu">
+    <div class="profiler-row" data-item-key="$key">
+      <label class="profiler-name" data-bind-text="$item.name"></label>
+      <label class="profiler-duration" data-bind-text="$item.duration"></label>
+    </div>
+  </ui-template>
   <ui-template name="dock-splitter">
     <div id="dock-splitter" class="dock-splitter" data-bind-class="$item.class" data-item-key="$key"></div>
   </ui-template>
@@ -170,6 +201,26 @@
         <div class="panel-scope"><label>Debugger</label><label data-bind-text="debugger-session"></label></div>
         <div class="debugger-columns"><label class="debugger-scope">Scope</label><label class="debugger-signal">Signal</label><label class="debugger-state">State</label><label class="debugger-detail">Detail</label></div>
         <list-view id="debugger" data-items="debugger" data-item-template="debugger-row" item-height="24" overscan="3"></list-view>
+      </div>
+      <div id="profiler-panel" class="panel">
+        <div class="panel-scope"><label>Profiler</label><label id="profiler-status" data-bind-text="profiler-status"></label></div>
+        <div class="activity-toolbar">
+          <toggle id="profiler-enabled" data-bind-checked="profiler-enabled" title="Record profiling samples">Profiling</toggle>
+          <toggle id="profiler-live" data-bind-checked="profiler-live" title="Follow live frames">Live</toggle>
+          <button id="profiler-export" data-action="profiler-export" title="Export profiler trace">Export Trace</button>
+        </div>
+        <div class="profiler-chart">
+          <div id="profiler-frames" data-items="profiler-frames" data-item-template="profiler-frame"></div>
+          <label class="profiler-empty" data-bind-visible="profiler-empty">No frames captured. Enable Profiling and run or render a frame.</label>
+        </div>
+        <div class="profiler-scroll">
+          <div class="profiler-columns">
+            <div class="profiler-column profiler-phases"><label class="profiler-heading">Phases</label><list-view id="profiler-phases" data-items="profiler-phases" data-item-template="profiler-phase" item-height="24" overscan="3"></list-view></div>
+            <div class="profiler-column profiler-systems"><label class="profiler-heading">Systems</label><list-view id="profiler-systems" data-items="profiler-systems" data-item-template="profiler-system" item-height="24" overscan="3"></list-view></div>
+            <div class="profiler-column"><label class="profiler-heading">Spans</label><list-view id="profiler-spans" data-items="profiler-spans" data-item-template="profiler-span" item-height="24" overscan="3"></list-view><label class="profiler-caption" data-bind-visible="profiler-no-spans">No spans recorded</label></div>
+            <div class="profiler-column"><label class="profiler-heading">GPU</label><list-view id="profiler-gpu" data-items="profiler-gpu" data-item-template="profiler-gpu" item-height="24" overscan="3"></list-view><label class="profiler-caption" data-bind-visible="profiler-no-gpu">No GPU timing captured</label></div>
+          </div>
+        </div>
       </div>
       <div id="dock-tabs" class="dock-layer" data-items="dock-tabs" data-item-template="dock-tab"></div>
       <div id="dock-splitters" class="dock-layer" data-items="dock-splitters" data-item-template="dock-splitter"></div>

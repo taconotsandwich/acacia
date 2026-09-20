@@ -1035,6 +1035,7 @@ name = "acacia-editor-ui"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-console",
  "acacia-core",
  "acacia-editor",
  "acacia-editor-host",
@@ -1042,6 +1043,7 @@ dependencies = [
  "acacia-editor-theme",
  "acacia-input",
  "acacia-loader",
+ "acacia-profiler",
  "acacia-runtime",
  "acacia-script-rs",
  "acacia-scripting-core",
