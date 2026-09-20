@@ -323,7 +323,7 @@ fn zero_declarations_preserve_existing_desktop_bundle_layouts() {
     );
 
     let windows_output = temp.path().join("windows-bundle");
-    bundle_windows(&windows_output, "TestGame", &executable).unwrap();
+    bundle_windows(&windows_output, "TestGame", &executable, None, &|| false).unwrap();
     assert_eq!(
         relative_tree(&windows_output.join("TestGame")),
         ["TestGame.exe"]
@@ -378,7 +378,14 @@ destination = "Config/runtime.json"
     let windows_executable =
         fake_linked_executable(temp.path(), "x86_64-pc-windows-msvc", "TestGame.exe");
     let windows_output = temp.path().join("windows-bundle");
-    bundle_windows(&windows_output, "TestGame", &windows_executable).unwrap();
+    bundle_windows(
+        &windows_output,
+        "TestGame",
+        &windows_executable,
+        None,
+        &|| false,
+    )
+    .unwrap();
     let windows = windows_output.join("TestGame");
     assert!(windows.join("libAll.bin").exists());
     assert!(windows.join("WindowsOnly.dll").exists());

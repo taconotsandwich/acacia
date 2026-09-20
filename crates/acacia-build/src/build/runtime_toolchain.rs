@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use crate::mingw::resolve_mingw_tool;
 use crate::platform::TargetPlatform;
 
 use super::CliError;
@@ -189,28 +190,6 @@ fn configure_windows_runtime_build_env(
     command.env("CXX_x86_64_pc_windows_gnu", &gxx);
     command.env("AR_x86_64_pc_windows_gnu", &ar);
     Ok(())
-}
-
-/// Resolve an absolute path to a MinGW-w64 cross tool (e.g.
-/// `x86_64-w64-mingw32-gcc`). Searches `PATH` plus the common Homebrew bin
-/// directories, so a Windows cross-build works even when the caller's PATH omits
-/// Homebrew (the editor invokes the CLI with a controlled PATH).
-///
-/// The `.exe` spelling is not probed here: a Windows host gets it from
-/// `PATHEXT` inside the lookup, and no Unix host ships a suffixed cross tool.
-pub(crate) fn resolve_mingw_tool(name: &str) -> Result<PathBuf, CliError> {
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|paths| std::env::split_paths(&paths).collect())
-        .unwrap_or_default();
-    for extra in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"] {
-        dirs.push(PathBuf::from(extra));
-    }
-    acacia_fs::find_executable_in(name, dirs)
-        .ok_or_else(|| {
-            CliError::Other(format!(
-                "Windows cross-build requires the MinGW-w64 toolchain: `{name}` was not found on PATH or in the common Homebrew bin directories. Install it with `brew install mingw-w64`."
-            ))
-        })
 }
 
 /// Extra `PATH` entries the NativeAOT `dotnet publish` needs for `target`.

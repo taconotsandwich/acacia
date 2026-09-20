@@ -101,7 +101,14 @@ pub fn bundle_windows(
     output_dir: &Path,
     app_name: &str,
     executable: &Path,
-) -> Result<(), std::io::Error> {
+    deadline: Option<std::time::Instant>,
+    canceled: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<(), crate::BuildError> {
+    acacia_process_supervisor::check_cancellation(
+        "bundle Windows application",
+        deadline,
+        canceled,
+    )?;
     let declarations = load_project_bundle_declarations(executable)?;
     let project_dir = declarations.project_dir.as_path();
     let bundle = &declarations.manifest.bundle;
@@ -133,7 +140,13 @@ pub fn bundle_windows(
             bundle_dir,
             &mut destinations,
         )?;
-        windows::stage_mingw_runtime(bundle_dir)
+        windows::stage_mingw_runtime(bundle_dir, deadline, canceled)?;
+        acacia_process_supervisor::check_cancellation(
+            "publish Windows application",
+            deadline,
+            canceled,
+        )?;
+        Ok(())
     })
 }
 

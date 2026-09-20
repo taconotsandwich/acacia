@@ -2,6 +2,7 @@ pub mod build;
 pub mod bundle;
 pub mod dlc;
 pub mod error;
+mod mingw;
 pub mod platform;
 
 pub use build::{

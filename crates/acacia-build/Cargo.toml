@@ -76,6 +76,7 @@ plist.workspace = true
 semver = { workspace = true }
 thiserror.workspace = true
 tempfile.workspace = true
+object.workspace = true
 toml.workspace = true
 uuid = { workspace = true }
 

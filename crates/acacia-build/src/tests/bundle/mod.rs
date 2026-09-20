@@ -98,7 +98,7 @@ fn test_bundle_windows() {
     std::fs::write(&exe, "fake").unwrap();
     std::fs::create_dir_all(dir.path().join("TestGame/data")).unwrap();
     std::fs::write(dir.path().join("TestGame/data/stale.bin"), "stale").unwrap();
-    bundle_windows(dir.path(), "TestGame", &exe).unwrap();
+    bundle_windows(dir.path(), "TestGame", &exe, None, &|| false).unwrap();
     assert!(dir.path().join("TestGame/TestGame.exe").exists());
     assert!(!dir.path().join("TestGame/data/stale.bin").exists());
 }
@@ -601,7 +601,7 @@ fn test_bundle_windows_missing_executable() {
     std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
     std::fs::write(&previous, "last-good").unwrap();
     let exe = dir.path().join("nonexistent");
-    let result = bundle_windows(dir.path(), "TestGame", &exe);
+    let result = bundle_windows(dir.path(), "TestGame", &exe, None, &|| false);
     assert!(result.is_err());
     assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
 }

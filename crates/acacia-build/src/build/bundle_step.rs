@@ -20,6 +20,11 @@ pub(super) fn step_bundle(
         TargetPlatform::Windows => linked_dir.join(format!("{product_name}.exe")),
         _ => linked_dir.join(&product_name),
     };
+    let canceled = || {
+        ctx.process_cancellation
+            .as_ref()
+            .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
+    };
 
     match ctx.target {
         TargetPlatform::MacOS => {
@@ -29,16 +34,18 @@ pub(super) fn step_bundle(
                 &executable,
                 managed_host_mode,
                 ctx.process_deadline,
-                &|| {
-                    ctx.process_cancellation
-                        .as_ref()
-                        .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
-                },
+                &canceled,
             )?;
             eprintln!("  bundled macOS .app to {}", output_dir.display());
         }
         TargetPlatform::Windows => {
-            crate::bundle::bundle_windows(&output_dir, &product_name, &executable)?;
+            crate::bundle::bundle_windows(
+                &output_dir,
+                &product_name,
+                &executable,
+                ctx.process_deadline,
+                &canceled,
+            )?;
             eprintln!("  bundled Windows package to {}", output_dir.display());
         }
         TargetPlatform::Linux
