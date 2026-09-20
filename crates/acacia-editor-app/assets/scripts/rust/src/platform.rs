@@ -2,12 +2,37 @@ use acacia_core::Resource;
 
 pub enum PlatformRequest {
     ExportTrace,
+    Document(acacia_editor_host::document_workflow::DocumentIntent),
 }
 
 #[derive(Default)]
 pub struct EditorPlatform {
     pub requests: Vec<PlatformRequest>,
     pub dialog_open: bool,
+    pub notifications: Vec<acacia_editor_host::notifications::EditorNotification>,
 }
 
 impl Resource for EditorPlatform {}
+
+impl EditorPlatform {
+    pub fn command(&mut self, action: acacia_ui_api::UiActionId) -> bool {
+        use acacia_editor::state::NodeDimension;
+        use acacia_editor_host::document_workflow::DocumentIntent;
+        let Some((_, intent)) = [
+            ("new-world", DocumentIntent::New(NodeDimension::General)),
+            ("new-world-2d", DocumentIntent::New(NodeDimension::D2)),
+            ("new-world-3d", DocumentIntent::New(NodeDimension::D3)),
+            ("open-world", DocumentIntent::Open),
+            ("close-world", DocumentIntent::Close),
+            ("quit", DocumentIntent::Quit),
+        ]
+        .into_iter()
+        .find(|(name, _)| acacia_ui_api::UiActionId::from_name(name) == action) else {
+            return false;
+        };
+        if !self.dialog_open {
+            self.requests.push(PlatformRequest::Document(intent));
+        }
+        true
+    }
+}

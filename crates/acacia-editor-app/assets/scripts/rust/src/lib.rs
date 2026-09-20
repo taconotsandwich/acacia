@@ -15,6 +15,7 @@ mod collection_elements;
 pub mod dock;
 mod elements;
 mod inspector;
+mod notifications;
 pub mod platform;
 mod presentation;
 pub mod profiler;
@@ -45,6 +46,7 @@ pub struct EditorShell {
     dock: dock::view::DockView,
     activity: activity::Activity,
     profiler: profiler::Profiler,
+    notifications: notifications::Notifications,
 }
 
 impl Update for EditorShell {
@@ -104,6 +106,14 @@ impl Update for EditorShell {
         let mut changed = cx
             .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.activity.observe(&snapshot, &self.elements));
+        let incoming = if dock_bounds.is_some_and(|(window, _)| window == 0) {
+            cx.resource_mut::<EditorPlatform>()
+                .map(|mut platform| std::mem::take(&mut platform.notifications))
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        changed |= self.notifications.update(cx.elapsed(), incoming);
         let metrics = cx
             .resource::<EditorSurfaces>()
             .map(|surfaces| surfaces.metrics);
@@ -114,6 +124,19 @@ impl Update for EditorShell {
                 continue;
             }
             self.last_action = event.sequence();
+            if self.notifications.handle(event) {
+                changed = true;
+                continue;
+            }
+            if let Some(UiActionPayloadData::Command(command)) = event.payload() {
+                if cx
+                    .resource_mut::<EditorPlatform>()
+                    .is_some_and(|mut platform| platform.command(command.action))
+                {
+                    changed = true;
+                    continue;
+                }
+            }
             if let Some(result) = cx
                 .resource_mut::<EditorPlatform>()
                 .and_then(|mut platform| self.profiler.handle(event, &session, &mut platform))
@@ -217,6 +240,8 @@ impl Update for EditorShell {
             commands.declare_access(element);
         }
         presentation::publish(&mut commands, document, &snapshot.snapshot, &self.error);
+        self.notifications
+            .publish(&mut commands, document, &mut self.collections);
         browser::publish(
             &mut commands,
             document,

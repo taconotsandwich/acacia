@@ -2,13 +2,14 @@ use acacia_editor::session::{EditorCommandResult, EditorCommandStatus};
 
 pub const AUTO_DISMISS: std::time::Duration = std::time::Duration::from_secs(4);
 
+#[derive(Clone)]
 pub struct NotificationRecord {
     pub id: i32,
     pub text: String,
     pub kind: NotificationKind,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct NotificationQueue {
     next_id: i32,
     entries: Vec<NotificationRecord>,

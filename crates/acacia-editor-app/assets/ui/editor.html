@@ -1,6 +1,9 @@
 <html>
 <head><link rel="stylesheet" href="editor.css"></head>
 <body>
+  <ui-template name="notification">
+    <button id="notification" class="notification" data-bind-class="$item.severity" data-item-key="$key" data-action="dismiss-notification" data-bind-text="$item.message"></button>
+  </ui-template>
   <ui-template name="node-row">
     <div id="hierarchy-row" class="node-row" data-bind-class="$item.class" data-item-key="$key">
       <label data-bind-text="$item.name"></label>
@@ -228,6 +231,7 @@
     </div>
     <label class="error" data-bind-visible="has-error" data-bind-text="error"></label>
     <label data-bind-visible="main-window" class="status" data-bind-text="status"></label>
+    <div id="notifications" data-items="notifications" data-item-template="notification" data-bind-visible="main-window"></div>
     <div class="modal-backdrop" data-bind-visible="picker-open">
       <div class="dialog field-picker-dialog" focus-scope="modal">
         <label class="panel-title" data-bind-text="picker-title"></label>

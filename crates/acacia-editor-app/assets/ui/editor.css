@@ -21,6 +21,11 @@ button:disabled { color: #9a9a9a; }
 #hierarchy { flex-grow: 1; }
 .node-row { display: flex; flex-direction: row; height: 20px; padding-left: 8px; }
 .node-row.inactive { color: #666666; }
+#notifications { position: absolute; right: 8px; bottom: 28px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: box-none; }
+.notification { height: 32px; max-width: 360px; padding: 0 12px; border-width: 1px; border-color: #505050; border-radius: 2px; background-color: #111111; white-space: nowrap; overflow: hidden; pointer-events: box-only; }
+.notification:hover { background-color: #181818; }
+.notification.error { border-left-width: 3px; border-left-color: #ff6b6b; }
+.notification.warn { border-left-width: 3px; border-left-color: #e8b339; }
 .row-issue { color: #ffbb66; margin-left: auto; }
 .node-row:hover { background-color: #181818; }
 .node-row:selected { background-color: #2b2b2b; }

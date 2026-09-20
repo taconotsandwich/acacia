@@ -1,0 +1,82 @@
+use super::*;
+use acacia_editor_host::notifications::{EditorNotification, NotificationKind};
+
+#[test]
+fn notifications_mount_once_and_dismiss_by_their_stable_key() {
+    let (mut app, thread, entity) = fixture();
+    app.world
+        .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
+        .notifications
+        .extend([
+            EditorNotification {
+                kind: NotificationKind::Info,
+                message: "World saved".into(),
+            },
+            EditorNotification {
+                kind: NotificationKind::Error,
+                message: "Export failed".into(),
+            },
+        ]);
+    settle(&mut app);
+    let point = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let view = document.element_handle("notifications").unwrap();
+        let toast = document
+            .collection_item_handle(
+                view,
+                &acacia_ui::UiSelectionKey::Text("0".into()),
+                "notification",
+            )
+            .unwrap();
+        assert_eq!(
+            acacia_ui::presentation_text(document, toast).unwrap(),
+            "World saved"
+        );
+        let rect = acacia_ui::presentation_element_rect(&app.world, document, toast).unwrap();
+        [
+            rect.x + rect.width.get() / 2.0,
+            rect.y + rect.height.get() / 2.0,
+        ]
+    };
+    click_at(&mut app, point);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let view = document.element_handle("notifications").unwrap();
+        assert!(document
+            .collection_item_handle(
+                view,
+                &acacia_ui::UiSelectionKey::Text("0".into()),
+                "notification"
+            )
+            .is_none());
+        let toast = document
+            .collection_item_handle(
+                view,
+                &acacia_ui::UiSelectionKey::Text("1".into()),
+                "notification",
+            )
+            .unwrap();
+        assert_eq!(
+            acacia_ui::presentation_text(document, toast).unwrap(),
+            "Export failed"
+        );
+    }
+    app.world
+        .resource_mut::<acacia_scripting_core::time::TimeResource>()
+        .elapsed = 5.0;
+    settle(&mut app);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        assert!(acacia_ui::presentation_collection(
+            document,
+            acacia_ui_api::UiCollectionId::from_name("notifications")
+        )
+        .unwrap()
+        .is_empty());
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

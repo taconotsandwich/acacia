@@ -512,3 +512,6 @@ mod profiler;
 
 #[path = "editor/browser.rs"]
 mod browser;
+
+#[path = "editor/notifications.rs"]
+mod notifications;
