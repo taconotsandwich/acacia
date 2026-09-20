@@ -10,6 +10,7 @@ mod commands;
 mod coordinates;
 mod cursor;
 mod input;
+mod menu;
 mod text;
 
 #[cfg(feature = "input-injection")]
@@ -29,6 +30,7 @@ pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyTransition,
     WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
 };
+pub use menu::{WindowMenu, WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut};
 pub use text::{WindowCandidateArea, WindowComposition, WindowTextEvent};
 
 // W7: demonstrator for the workspace-wide `server` Cargo feature
