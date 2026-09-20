@@ -51,6 +51,29 @@ fn live_services_share_session_queries_commands_and_lifecycle() {
     let undo = handle.dispatch(EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO));
     assert!(undo.is_success(), "{undo:?}");
     assert_eq!(handle.read().snapshot.active_tool.id(), "select");
+    assert!(handle
+        .command(|session| session.new_world(None))
+        .unwrap()
+        .is_success());
+    assert!(handle
+        .command(|session| session.create_node())
+        .unwrap()
+        .is_success());
+    let selected_node = handle.read().snapshot.selected_node_id.clone();
+    assert!(!selected_node.is_empty());
+    assert_eq!(
+        handle
+            .with_services(|services| services.render().selected_viewport_node_id())
+            .unwrap(),
+        Some(selected_node)
+    );
+    assert!(handle
+        .dispatch(EditorHostRequest::new(api::WORLD_SELECTION_CLEAR))
+        .is_success());
+    assert_eq!(
+        handle.with_services(|services| services.render().selected_viewport_node_id()),
+        Some(None)
+    );
     let panel = acacia_editor::panels::PROFILER;
     let selected = handle.dispatch(
         EditorHostRequest::new(api::DOCK_SELECT_PANEL)

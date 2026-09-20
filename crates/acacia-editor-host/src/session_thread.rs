@@ -150,6 +150,22 @@ impl SessionHandle {
         values.try_recv().ok()
     }
 
+    /// Apply an authoring command and its renderer refresh before publishing it.
+    pub fn command<F>(&self, job: F) -> Option<acacia_editor::session::EditorCommandResult>
+    where
+        F: FnOnce(&mut EditorSession) -> acacia_editor::session::EditorCommandResult
+            + Send
+            + 'static,
+    {
+        let (produced, values) = mpsc::channel();
+        self.run_state(move |state| {
+            let result = state.command(job);
+            let _ = produced.send(result);
+            EditorHostResponse::success(None)
+        });
+        values.try_recv().ok()
+    }
+
     /// Execute a frontend operation with services confined to their owning thread.
     pub fn with_services<T, F>(&self, job: F) -> Option<T>
     where

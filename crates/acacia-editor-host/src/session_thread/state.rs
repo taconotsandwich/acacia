@@ -40,6 +40,21 @@ impl SessionState {
         }
     }
 
+    pub fn command(
+        &mut self,
+        job: impl FnOnce(&mut EditorSession) -> acacia_editor::session::EditorCommandResult,
+    ) -> acacia_editor::session::EditorCommandResult {
+        let mut result = self.with_session(job);
+        if let Some(services) = self.services() {
+            let refresh = services
+                .render()
+                .refresh_editor(&mut services.session().borrow_mut(), &result.refresh_hints);
+            result.refresh_hints = refresh.hints;
+        }
+        self.with_session(|session| session.publish_snapshot());
+        result
+    }
+
     pub fn set_metrics(&mut self, next: EditorSurfaceMetrics) {
         if let Self::Live { metrics, .. } = self {
             *metrics = next;
@@ -52,9 +67,18 @@ impl SessionState {
             Self::Live {
                 services, metrics, ..
             } => {
-                let response =
+                let mut response =
                     crate::live_routes::dispatch_request(&EditorHost, services, *metrics, &request)
                         .response;
+                let hints = acacia_editor::protocol::refresh_hints(&response);
+                let refresh = services
+                    .render()
+                    .refresh_editor(&mut services.session().borrow_mut(), &hints);
+                response.refresh_hints = refresh
+                    .hints
+                    .iter()
+                    .map(|hint| format!("{hint:?}"))
+                    .collect();
                 services.session().borrow_mut().publish_snapshot();
                 response
             }
