@@ -77,6 +77,7 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
+            editor_payload: &crate::dev_bundle::project::fixture_payload(root),
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,

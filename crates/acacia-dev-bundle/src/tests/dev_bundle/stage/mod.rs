@@ -34,6 +34,7 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
+            editor_payload: &crate::dev_bundle::project::fixture_payload(root),
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
@@ -63,7 +64,7 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
         helper_executable,
         helper_app.join("Contents/MacOS/acacia-editor-app")
     );
-    assert_eq!(std::fs::read_link(&helper_executable).unwrap(), editor_bin);
+    assert_eq!(std::fs::read(&helper_executable).unwrap(), b"EDITOR-SHELL");
     assert_eq!(
         std::fs::read(helper_executable.with_file_name("acacia-play-child")).unwrap(),
         b"PLAY-CHILD"
@@ -99,6 +100,7 @@ fn missing_play_child_preserves_the_previous_bundle() {
                 root,
                 launcher_bin: &binary,
                 editor_bin: &binary,
+                editor_payload: &crate::dev_bundle::project::fixture_payload(root),
                 play_child_bin: &missing_child,
                 cli_bin: &binary,
                 import_worker_bin: &binary,
@@ -110,6 +112,69 @@ fn missing_play_child_preserves_the_previous_bundle() {
         .unwrap_err();
         assert!(error.contains("missing play child binary"), "{error}");
         assert_eq!(std::fs::read(&previous).unwrap(), b"PREVIOUS");
+    }
+}
+
+#[test]
+fn authored_editor_payload_survives_removal_of_the_build_output() {
+    for (stage_bundle, executable, payload) in [
+        (
+            stage_macos_acacia_bundle as fn(&Path, AcaciaBundleStage<'_>) -> Result<(), String>,
+            "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-app",
+            "Contents/Library/Helpers/Acacia Editor.app/Contents/Resources",
+        ),
+        (
+            stage_linux_acacia_bundle,
+            "bin/acacia-editor-app",
+            "share/acacia-editor-app",
+        ),
+    ] {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let editor_bin = root.join("editor");
+        let tools = root.join("tool");
+        std::fs::write(&editor_bin, b"AUTHORED-EDITOR").unwrap();
+        std::fs::write(&tools, b"TOOL").unwrap();
+        std::fs::create_dir(root.join("samples")).unwrap();
+        let manifest = root.join("editor-package-build.json");
+        std::fs::write(&manifest, b"{}").unwrap();
+        let source = crate::dev_bundle::project::fixture_payload(root);
+        let bundle = root.join("bundle");
+        let stage = AcaciaBundleStage {
+            identity: &acacia_engine_identity::compiled(),
+            root,
+            launcher_bin: &tools,
+            editor_bin: &editor_bin,
+            editor_payload: &source,
+            play_child_bin: &tools,
+            cli_bin: &tools,
+            import_worker_bin: &tools,
+            dotnet_config: "Debug",
+            manifest_path: &manifest,
+            artifacts: &[],
+        };
+        stage_bundle(&bundle, stage).unwrap();
+        std::fs::remove_file(source.join("data/worlds/main.bin")).unwrap();
+        assert!(stage_bundle(&bundle, stage)
+            .unwrap_err()
+            .contains("missing authored editor application asset"));
+        std::fs::remove_dir_all(&source).unwrap();
+        std::fs::remove_file(&editor_bin).unwrap();
+        assert_eq!(
+            std::fs::read(bundle.join(executable)).unwrap(),
+            b"AUTHORED-EDITOR"
+        );
+        for file in [
+            "data/runtime.bin",
+            "data/catalog.bin",
+            "data/worlds/main.bin",
+            "scripts/editor.bin",
+        ] {
+            assert_eq!(
+                std::fs::read(bundle.join(payload).join(file)).unwrap(),
+                file.as_bytes()
+            );
+        }
     }
 }
 

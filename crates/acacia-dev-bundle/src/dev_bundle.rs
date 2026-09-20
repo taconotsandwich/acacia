@@ -23,6 +23,8 @@ mod plan;
 mod platform;
 #[path = "dev_bundle/process.rs"]
 mod process;
+#[path = "dev_bundle/project.rs"]
+mod project;
 #[path = "dev_bundle/sign.rs"]
 mod sign;
 #[path = "dev_bundle/stage.rs"]
@@ -217,7 +219,6 @@ fn build_bundle_with_options(
     build_bundle_bins(
         &root,
         options.release,
-        &plan.cargo_features,
         &plan.import_features,
         &plan.artifacts,
         &engine_identity,
@@ -229,14 +230,16 @@ fn build_bundle_with_options(
     let import_worker_bin = profile_dir.join(binary_name("acacia-import-worker"));
     remove_alternate_macos_stage(&root, &app_dir, target, headed)?;
     let staged = if headed {
-        let editor_bin = profile_dir.join(binary_name("acacia-editor-app"));
+        let editor = project::build_editor(&root, options.release, &plan.cargo_features)?;
+        acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;
         let play_child_bin = profile_dir.join(binary_name("acacia-play-child"));
         let launcher_bin = profile_dir.join(binary_name("acacia-launcher-app"));
         let stage = AcaciaBundleStage {
             identity: &engine_identity,
             root: &root,
             launcher_bin: &launcher_bin,
-            editor_bin: &editor_bin,
+            editor_bin: &editor.executable,
+            editor_payload: &editor.payload,
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
@@ -258,7 +261,10 @@ fn build_bundle_with_options(
                     &root,
                     &[
                         (launcher_bin.as_path(), "dev.acacia"),
-                        (editor_bin.as_path(), "dev.acacia.editor"),
+                        (
+                            &macos_editor_helper_executable_path(&app_dir),
+                            "dev.acacia.editor",
+                        ),
                         (play_child_bin.as_path(), "dev.acacia.play-child"),
                         (cli_bin.as_path(), "dev.acacia.cli"),
                         (import_worker_bin.as_path(), "dev.acacia.import-worker"),
@@ -380,8 +386,7 @@ fn requires_dotnet(artifacts: &[BundleArtifact]) -> bool {
 }
 
 fn requires_headed_app(artifacts: &[BundleArtifact]) -> bool {
-    artifacts.contains(&BundleArtifact::EditorApp)
-        || artifacts.contains(&BundleArtifact::Launcher)
+    artifacts.contains(&BundleArtifact::EditorApp) || artifacts.contains(&BundleArtifact::Launcher)
 }
 
 fn cargo_packages_for_artifacts(artifacts: &[BundleArtifact]) -> Vec<&'static str> {
@@ -396,8 +401,7 @@ fn cargo_packages_for_artifacts(artifacts: &[BundleArtifact]) -> Vec<&'static st
     if artifacts.contains(&BundleArtifact::Cli) {
         packages.push("acacia-cli");
     }
-    if artifacts.contains(&BundleArtifact::Cli) || artifacts.contains(&BundleArtifact::EditorApp)
-    {
+    if artifacts.contains(&BundleArtifact::Cli) || artifacts.contains(&BundleArtifact::EditorApp) {
         packages.push("acacia-import");
     }
     packages

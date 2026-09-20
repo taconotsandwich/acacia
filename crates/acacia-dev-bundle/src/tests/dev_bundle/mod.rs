@@ -174,7 +174,7 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
 #[test]
 fn cli_only_artifacts_support_building_and_running_project_tests() {
     assert_eq!(
-        bundle_cargo_args(false, &[], &[BundleArtifact::Cli]),
+        bundle_cargo_args(false, &[BundleArtifact::Cli]),
         vec![
             "build",
             "-p",
@@ -187,14 +187,10 @@ fn cli_only_artifacts_support_building_and_running_project_tests() {
 }
 
 #[test]
-fn headed_artifacts_build_editor_launcher_and_full_cli_together() {
+fn headed_artifacts_build_launcher_and_tools_before_authored_editor() {
     assert_eq!(
         bundle_cargo_args(
             true,
-            &[
-                "editor-package-acacia-rendering3d".to_string(),
-                "editor-package-acacia-ui".to_string(),
-            ],
             &[
                 BundleArtifact::Cli,
                 BundleArtifact::ManagedEngine,
@@ -206,15 +202,13 @@ fn headed_artifacts_build_editor_launcher_and_full_cli_together() {
         vec![
             "build",
             "-p",
-            "acacia-editor-app",
-            "-p",
             "acacia-launcher-app",
             "-p",
             "acacia-cli",
             "--no-default-features",
             "--release",
             "--features",
-            "acacia-editor-app/editor-package-acacia-rendering3d,acacia-editor-app/editor-package-acacia-ui,acacia-cli/full",
+            "acacia-cli/full",
         ]
     );
 }
@@ -262,6 +256,7 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
+            editor_payload: &crate::dev_bundle::project::fixture_payload(root),
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
@@ -314,8 +309,8 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
         "the editor shell must not remain a bare child of the launcher bundle"
     );
     assert_eq!(
-        std::fs::read_link(macos_editor_helper_executable_path(&app_dir)).unwrap(),
-        editor_bin
+        std::fs::read(macos_editor_helper_executable_path(&app_dir)).unwrap(),
+        b"EDITOR-SHELL"
     );
     assert_eq!(
         std::fs::read_link(macos_dir.join("acacia-cli")).unwrap(),
@@ -374,6 +369,7 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
+            editor_payload: &crate::dev_bundle::project::fixture_payload(root),
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
@@ -394,8 +390,8 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
         launcher_bin
     );
     assert_eq!(
-        std::fs::read_link(staged_bin.join("acacia-editor-app")).unwrap(),
-        editor_bin
+        std::fs::read(staged_bin.join("acacia-editor-app")).unwrap(),
+        b"EDITOR-SHELL"
     );
     assert_eq!(
         std::fs::read(staged_bin.join("acacia-play-child")).unwrap(),
@@ -479,6 +475,7 @@ fn full_profile_macos_bundle_always_stages_the_full_cli() {
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
+            editor_payload: &crate::dev_bundle::project::fixture_payload(root),
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
@@ -532,6 +529,7 @@ fn full_profile_linux_bundle_always_stages_the_full_cli() {
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
+            editor_payload: &crate::dev_bundle::project::fixture_payload(root),
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,

@@ -11,6 +11,9 @@ use acacia_editor_host::{
 
 pub fn create(project: &Path, logs: LogCollectorReceiver) -> Result<EditorServices, String> {
     let prepared = prepare_editor(project, false).map_err(|error| error.to_string())?;
+    if let Some(failure) = &prepared.failure {
+        tracing::error!(project = %project.display(), %failure, "startup project failed to load");
+    }
     let mut session = prepared.session;
     // The viewport's baked shaders target wgpu. Its offscreen device stays
     // separate from the application's native presentation device.

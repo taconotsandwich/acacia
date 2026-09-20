@@ -44,6 +44,7 @@ pub(super) struct AcaciaBundleStage<'a> {
     pub(super) root: &'a Path,
     pub(super) launcher_bin: &'a Path,
     pub(super) editor_bin: &'a Path,
+    pub(super) editor_payload: &'a Path,
     pub(super) play_child_bin: &'a Path,
     pub(super) cli_bin: &'a Path,
     pub(super) import_worker_bin: &'a Path,
@@ -61,6 +62,7 @@ pub(super) fn stage_macos_acacia_bundle(
         root,
         launcher_bin,
         editor_bin,
+        editor_payload,
         play_child_bin,
         cli_bin,
         import_worker_bin,
@@ -92,6 +94,7 @@ pub(super) fn stage_macos_acacia_bundle(
             import_worker_bin.display()
         ));
     }
+    super::project::validate_payload(editor_payload)?;
     remove_dir_if_exists(app_dir)?;
     let macos_dir = app_dir.join("Contents/MacOS");
     let resources_dir = app_dir.join("Contents/Resources");
@@ -120,7 +123,12 @@ pub(super) fn stage_macos_acacia_bundle(
     // is staged.
     symlink_file_replace(launcher_bin, &macos_dir.join("acacia"))?;
     symlink_file_replace(launcher_bin, &macos_dir.join("acacia-launcher-app"))?;
-    symlink_file_replace(editor_bin, &macos_editor_helper_executable_path(app_dir))?;
+    std::fs::copy(editor_bin, macos_editor_helper_executable_path(app_dir))
+        .map_err(|error| format!("stage editor executable: {error}"))?;
+    super::project::stage_payload(
+        editor_payload,
+        &editor_helper_app.join("Contents/Resources"),
+    )?;
     symlink_file_replace(
         play_child_bin,
         &editor_helper_macos_dir.join(binary_name("acacia-play-child")),
@@ -157,6 +165,7 @@ pub(super) fn stage_linux_acacia_bundle(
         root,
         launcher_bin,
         editor_bin,
+        editor_payload,
         play_child_bin,
         cli_bin,
         import_worker_bin,
@@ -188,6 +197,7 @@ pub(super) fn stage_linux_acacia_bundle(
             import_worker_bin.display()
         ));
     }
+    super::project::validate_payload(editor_payload)?;
     remove_dir_if_exists(bundle_dir)?;
     let bin_dir = bundle_dir.join("bin");
     let resources_dir = bundle_dir.join("resources");
@@ -199,7 +209,9 @@ pub(super) fn stage_linux_acacia_bundle(
     // door; the editor shell is spawned by the launcher. No `acacia-editor`
     // dispatcher binary is staged.
     symlink_file_replace(launcher_bin, &bin_dir.join("acacia-launcher-app"))?;
-    symlink_file_replace(editor_bin, &bin_dir.join("acacia-editor-app"))?;
+    std::fs::copy(editor_bin, bin_dir.join("acacia-editor-app"))
+        .map_err(|error| format!("stage editor executable: {error}"))?;
+    super::project::stage_payload(editor_payload, &bundle_dir.join("share/acacia-editor-app"))?;
     symlink_file_replace(
         play_child_bin,
         &bin_dir.join(binary_name("acacia-play-child")),

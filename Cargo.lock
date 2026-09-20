@@ -609,10 +609,12 @@ dependencies = [
 name = "acacia-dev-bundle"
 version = "0.1.0"
 dependencies = [
+ "acacia-build",
  "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-file-lock",
  "acacia-fs",
+ "acacia-project",
  "acacia-scripting-build",
  "acacia-scripting-core",
  "clap",
