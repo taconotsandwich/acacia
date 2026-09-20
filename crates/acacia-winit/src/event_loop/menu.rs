@@ -66,7 +66,7 @@ pub(super) use macos::NativeMenu;
 #[cfg(target_os = "macos")]
 mod macos {
     use super::*;
-    use acacia_window::{WindowMenu, WindowMenuEntry, WindowShortcut};
+    use acacia_window::{WindowMenu, WindowMenuEntry, WindowShortcut, WindowSystemMenuItem};
     use muda::{
         accelerator::{Accelerator, Code, Modifiers},
         CheckMenuItem, Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu,
@@ -145,6 +145,13 @@ mod macos {
                 WindowMenuEntry::Separator => {
                     MenuItemKind::Predefined(PredefinedMenuItem::separator())
                 }
+                WindowMenuEntry::System(item) => MenuItemKind::Predefined(match item {
+                    WindowSystemMenuItem::About => PredefinedMenuItem::about(None, None),
+                    WindowSystemMenuItem::Services => PredefinedMenuItem::services(None),
+                    WindowSystemMenuItem::Hide => PredefinedMenuItem::hide(None),
+                    WindowSystemMenuItem::HideOthers => PredefinedMenuItem::hide_others(None),
+                    WindowSystemMenuItem::ShowAll => PredefinedMenuItem::show_all(None),
+                }),
                 WindowMenuEntry::Item(item) => {
                     let enabled = item.enabled_for(text_focused);
                     let shortcut = item.shortcut.as_ref().and_then(accelerator);

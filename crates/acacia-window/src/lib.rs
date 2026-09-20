@@ -30,7 +30,9 @@ pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyModifiers,
     WindowKeyTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
 };
-pub use menu::{WindowMenu, WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut};
+pub use menu::{
+    WindowMenu, WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut, WindowSystemMenuItem,
+};
 pub use text::{WindowCandidateArea, WindowComposition, WindowTextEvent};
 
 // W7: demonstrator for the workspace-wide `server` Cargo feature

@@ -76,7 +76,18 @@ impl WindowMenuItem {
 pub enum WindowMenuEntry {
     Menu(WindowMenu),
     Item(WindowMenuItem),
+    /// Actions owned by the operating system's native application menu.
+    System(WindowSystemMenuItem),
     Separator,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowSystemMenuItem {
+    About,
+    Services,
+    Hide,
+    HideOthers,
+    ShowAll,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
