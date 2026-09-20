@@ -73,6 +73,20 @@ fn extension_dock(floating: bool) -> DockState {
 }
 
 #[test]
+fn initial_mount_opens_restored_extensions_once() {
+    let mut dock = extension_dock(true);
+    dock.toggle_panel("extension");
+    let initial = DockSnapshot::default().effects(&dock);
+    assert_eq!(initial.open_extensions, vec!["extension"]);
+    assert_eq!(initial.create_windows, vec!["extension"]);
+    assert!(initial.close_extensions.is_empty());
+    assert_eq!(
+        DockSnapshot::capture(&dock).effects(&dock),
+        DockEffects::default()
+    );
+}
+
+#[test]
 fn extension_lifecycle_follows_mount_changes_across_toggle_float_and_reset() {
     let mut dock = extension_dock(false);
     let before = DockSnapshot::capture(&dock);

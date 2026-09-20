@@ -36,6 +36,7 @@ pub struct DockEffects {
     pub reset_input: Vec<acacia_editor::dock::controller::DockWindow>,
 }
 
+#[derive(Default)]
 pub struct DockSnapshot {
     floating: Vec<String>,
     extensions: Vec<String>,

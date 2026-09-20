@@ -9,9 +9,14 @@ use acacia_editor_host::{
     viewport_contract::ViewportRenderer,
 };
 
-pub fn create(project: &Path, logs: LogCollectorReceiver) -> Result<EditorServices, String> {
+pub fn create(
+    project: &Path,
+    logs: LogCollectorReceiver,
+    startup: &crate::startup::EditorStartup,
+) -> Result<EditorServices, String> {
     let prepared = prepare_editor(project, false).map_err(|error| error.to_string())?;
     if let Some(failure) = &prepared.failure {
+        startup.failed(failure.clone());
         tracing::error!(project = %project.display(), %failure, "startup project failed to load");
     }
     let mut session = prepared.session;

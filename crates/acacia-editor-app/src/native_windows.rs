@@ -60,7 +60,7 @@ fn sync(world: &mut World) {
         .collect();
     let previous = state.previous.take();
     let result = handle.with_services(move |services| {
-        let before = previous.unwrap_or_else(|| DockSnapshot::capture(&services.dock().borrow()));
+        let before = previous.unwrap_or_default();
         let mut save = !closed.is_empty();
         for (_, panel, confirmed) in closed {
             let owner = DockWindow::Floating(panel.clone());

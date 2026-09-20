@@ -9,6 +9,7 @@ use acacia_runtime::{AppBootInfo, NativeScriptHost};
 mod native_dialogs;
 mod native_windows;
 mod services;
+mod startup;
 mod surfaces;
 
 #[acacia_runtime::application::linkme::distributed_slice(APPLICATION_PLUGINS)]
@@ -19,6 +20,16 @@ static EDITOR: ApplicationPlugin = ApplicationPlugin {
 };
 
 fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
+    let startup = startup::EditorStartup::default();
+    if let Err(error) = install_editor(app, startup.clone()) {
+        startup.failed(error.clone());
+        return Err(error);
+    }
+    startup::install(app, startup);
+    Ok(())
+}
+
+fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), String> {
     let project = paths::startup_project_path_from(
         std::env::args_os().skip(1),
         std::env::var_os("ACACIA_EDITOR_PROJECT"),
@@ -32,8 +43,9 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
     );
     let (logs, receiver) = acacia_console::LogCollector::channel();
     app.add_resource(acacia_runtime::application::subscribe_logs(logs));
-    let thread = SessionThread::spawn_services(move || services::create(&project, receiver))
-        .map_err(|error| error.to_string())?;
+    let thread =
+        SessionThread::spawn_services(move || services::create(&project, receiver, &startup))
+            .map_err(|error| error.to_string())?;
     app.add_resource(thread.handle());
     app.add_resource(thread);
     app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
