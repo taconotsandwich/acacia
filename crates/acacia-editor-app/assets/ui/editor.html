@@ -34,6 +34,8 @@
       </div>
       <div class="inspector-field" data-bind-visible="$item.field">
         <label class="field-name" data-bind-text="$item.name"></label>
+        <button id="field-ui-prepare" class="field-value" data-action="ui-prepare" data-bind-visible="$item.ui-prepare" data-bind-text="$item.value"></button>
+        <button id="field-ui-element" class="field-value" data-action="ui-element" data-bind-visible="$item.ui-element" data-bind-enabled="$item.ui-selectable" data-bind-text="$item.value"></button>
         <input id="field-value" class="field-value" data-bind-visible="$item.scalar" data-bind-enabled="$item.editable" data-bind-value="$item.value">
         <toggle id="field-toggle" data-bind-visible="$item.toggle" data-bind-enabled="$item.editable" data-bind-checked="$item.checked"></toggle>
         <button id="field-picker" class="field-value" data-action="inspector-pick" data-bind-visible="$item.picker" data-bind-enabled="$item.editable" data-bind-text="$item.value"></button>

@@ -5,7 +5,7 @@ use acacia_editor_ui::{
     surfaces::{EditorSurfaces, SurfaceKind},
 };
 
-fn project_fixture() -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
+pub(super) fn project_fixture() -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("preview");
     let thread = SessionThread::spawn(move || {
@@ -42,7 +42,7 @@ fn project_fixture() -> (tempfile::TempDir, App, SessionThread, acacia_core::Ent
     (temp, app, thread, entity)
 }
 
-fn show(app: &mut App, old: &str, panel: &str) {
+pub(super) fn show(app: &mut App, old: &str, panel: &str) {
     let frame = app
         .world
         .resource_mut::<EditorDock>()

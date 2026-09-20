@@ -165,6 +165,32 @@ fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Enti
     for _ in 0..3 {
         app.update();
     }
+    let area = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        acacia_ui::presentation_element_rect(
+            &app.world,
+            document,
+            document.element_handle("dock-area").unwrap(),
+        )
+        .unwrap()
+    };
+    dock.set_area(area.width.get(), area.height.get());
+    dock.resolve();
+    let frame = app
+        .world
+        .resource_mut::<acacia_editor_ui::dock::EditorDock>()
+        .frames
+        .get_mut(&0)
+        .unwrap();
+    frame.leaves = dock
+        .layout()
+        .leaves
+        .iter()
+        .map(|leaf| dock.leaf(leaf))
+        .collect();
+    frame.splitters = dock.layout().splitters.clone();
+    settle(&mut app);
     (app, thread, entity)
 }
 
@@ -566,3 +592,6 @@ mod viewport;
 
 #[path = "editor/asset_preview.rs"]
 mod asset_preview;
+
+#[path = "editor/ui_documents.rs"]
+mod ui_documents;

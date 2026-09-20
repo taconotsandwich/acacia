@@ -300,9 +300,27 @@ impl Inspector {
                 Some(Ok(()))
             }
             "field-section" => {
+                if row.editor_kind == "ui-section-header" {
+                    session.with_session(|session| {
+                        let view = &mut session.presentation_mut().inspector.ui_document;
+                        view.collapsed = !view.collapsed;
+                    })?;
+                    return Some(Ok(()));
+                }
                 Some(actions::result(session.command(move |session| {
                     session.toggle_section_fold(&row.field_key)
                 })?))
+            }
+            "field-ui-prepare" => Some(actions::result(session.command(move |session| {
+                session.prepare_ui_document_authoring_ids(&row.raw_value)
+            })?)),
+            "field-ui-element" => {
+                session.with_session(move |session| {
+                    session
+                        .presentation_mut()
+                        .select_ui_element(&row.raw_value, &row.field_key);
+                })?;
+                Some(Ok(()))
             }
             "field-revert" => {
                 let stamp = self.panel.as_ref()?.target.stamp.clone();
@@ -391,7 +409,9 @@ fn field_row(row: &InspectorRow) -> UiCollectionRow {
         "vec4" | "quat" | "rgba" => 4,
         _ => 0,
     };
-    let section = kind == "section-header";
+    let section = matches!(kind, "section-header" | "ui-section-header");
+    let prepare = kind == "ui-authoring-action-row";
+    let ui_element = kind == "ui-element";
     let array = kind == "array-header";
     let toggle = matches!(kind, "bool" | "toggle");
     let picker = matches!(kind, "enum" | "asset" | "node" | "flags");
@@ -411,8 +431,11 @@ fn field_row(row: &InspectorRow) -> UiCollectionRow {
         .flag("field", !section)
         .flag(
             "scalar",
-            !section && !array && !toggle && !picker && channels == 0,
+            !section && !array && !toggle && !picker && !prepare && !ui_element && channels == 0,
         )
+        .flag("ui-prepare", prepare)
+        .flag("ui-element", ui_element)
+        .flag("ui-selectable", !row.field_key.is_empty())
         .flag("toggle", toggle)
         .flag("checked", row.value == "true")
         .flag("picker", picker)

@@ -24,10 +24,13 @@ pub fn publish(
     let panel = AssetStructurePanel::from_snapshot(&expanded);
     let mut ancestors = Vec::new();
     let mut rows = Vec::new();
-    for row in &panel.rows {
+    for (index, row) in panel.rows.iter().enumerate() {
         ancestors.truncate(row.depth as usize);
+        // Missing authoring identities are display-only rows until the user
+        // prepares the document. Never turn a positional key into an edit id.
+        let key = row_key(index, &row.id);
         rows.push(
-            UiCollectionRow::new(&row.id)
+            UiCollectionRow::new(&key)
                 .parent(ancestors.last().cloned())
                 .text("name", &row.name)
                 .text(
@@ -40,23 +43,21 @@ pub fn publish(
                 )
                 .text("class", if row.active { "" } else { "inactive" }),
         );
-        ancestors.push(row.id.clone());
+        ancestors.push(key);
     }
-    let updated = collections.publish(commands, document, "structure-rows", rows);
+    collections.publish(commands, document, "structure-rows", rows);
     if let Some(tree) = elements.get("asset-structure") {
-        if updated {
-            for row in &panel.rows {
-                let key = commands.text_key(&row.id);
-                commands.try_set_tree_expanded(
-                    tree,
-                    key,
-                    !snapshot
-                        .presentation
-                        .asset_structure
-                        .collapsed
-                        .contains(&row.id),
-                );
-            }
+        for (index, row) in panel.rows.iter().enumerate() {
+            let key = commands.text_key(&row_key(index, &row.id));
+            commands.try_set_tree_expanded(
+                tree,
+                key,
+                !snapshot
+                    .presentation
+                    .asset_structure
+                    .collapsed
+                    .contains(&row.id),
+            );
         }
         let key = (!panel.selected_id.is_empty()).then(|| commands.text_key(&panel.selected_id));
         commands.set_selected_key(tree, key);
@@ -87,6 +88,9 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
                 return None;
             };
             let id = event.item_text_key()?.to_owned();
+            if id.starts_with("unidentified:") {
+                return Some(Ok(()));
+            }
             session.with_session(move |session| {
                 let collapsed = &mut session.presentation_mut().asset_structure.collapsed;
                 if expanded.get() {
@@ -103,6 +107,9 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
         ) => {
             let keys = arena_slice(event.arena(), selection.selected_keys)?;
             let id = arena_str(event.arena(), keys.first()?.text)?.to_owned();
+            if id.starts_with("unidentified:") {
+                return Some(Ok(()));
+            }
             if id
                 == session
                     .read()
@@ -120,4 +127,12 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
         _ => return None,
     }
     Some(Ok(()))
+}
+
+fn row_key(index: usize, id: &str) -> String {
+    if id.is_empty() {
+        format!("unidentified:{index}")
+    } else {
+        id.to_owned()
+    }
 }
