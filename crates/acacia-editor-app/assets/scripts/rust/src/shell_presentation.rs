@@ -36,6 +36,7 @@ impl EditorShell {
         };
         if self.document != Some((document, generation)) {
             changed |= self.assets.cancel(&session);
+            changed |= self.animation.cancel(session);
             self.notifications
                 .report(cx.elapsed(), self.timeline.cancel(session));
         }
@@ -163,6 +164,14 @@ impl EditorShell {
             .publish(&mut commands, document, &self.elements);
         self.asset_preview
             .publish(&mut commands, document, &snapshot.snapshot, &self.elements);
+        self.animation.publish(
+            &mut commands,
+            document,
+            generation,
+            &snapshot.snapshot,
+            &self.elements,
+            &mut self.collections,
+        );
         self.timeline.publish(
             &mut commands,
             document,

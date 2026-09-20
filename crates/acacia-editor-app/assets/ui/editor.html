@@ -35,8 +35,21 @@
   <ui-template name="timeline-clip">
     <div id="timeline-clip" class="timeline-clip" data-item-key="$key" data-bind-class="$item.class">
       <button id="timeline-clip-body" class="timeline-clip-body" data-bind-text="$item.label" data-bind-enabled="$item.editable" title="Drag to move clip"></button>
-      <button id="timeline-clip-start" class="timeline-clip-grip start" data-bind-enabled="$item.editable" title="Trim clip start" aria-label="Trim clip start"></button>
-      <button id="timeline-clip-end" class="timeline-clip-grip end" data-bind-enabled="$item.editable" title="Trim clip end" aria-label="Trim clip end"></button>
+      <button id="timeline-clip-start" class="timeline-clip-grip start" data-bind-enabled="$item.editable" title="Trim clip start" accessibility-label="Trim clip start"></button>
+      <button id="timeline-clip-end" class="timeline-clip-grip end" data-bind-enabled="$item.editable" title="Trim clip end" accessibility-label="Trim clip end"></button>
+    </div>
+  </ui-template>
+  <ui-template name="animation-lane">
+    <div id="animation-lane" class="animation-lane" data-item-key="$key">
+      <div class="animation-property"><label data-bind-text="$item.group"></label><label class="animation-property-name" data-bind-text="$item.name"></label><label data-bind-text="$item.summary"></label></div>
+      <div class="animation-lane-line"></div>
+    </div>
+  </ui-template>
+  <ui-template name="animation-key">
+    <div id="animation-key-span" class="animation-key-span" data-item-key="$key" data-bind-class="$item.class">
+      <div class="animation-key-marker"></div>
+      <label class="animation-key-value" data-bind-visible="$item.selected" data-bind-text="$item.value"></label>
+      <button id="animation-key" class="animation-key-hit" data-action="animation-select-key" data-bind-text="$item.label"></button>
     </div>
   </ui-template>
   <ui-template name="node-row">
@@ -226,7 +239,7 @@
             <toggle id="viewport-navigation" data-bind-checked="viewport-navigation">Navigation</toggle>
             <button id="viewport-frame" data-action="frame-selected" title="Frame selected (F)">Frame</button>
           </div>
-          <div id="world-input" class="viewport" tabindex="0" aria-label="World viewport" data-drop="asset">
+          <div id="world-input" class="viewport" tabindex="0" accessibility-label="World viewport" data-drop="asset">
             <img id="world-surface">
             <img id="world-overlay">
           </div>
@@ -239,7 +252,7 @@
               <option value="4">Android Portrait</option><option value="5">Android Landscape</option><option value="6">iOS Portrait</option><option value="7">iOS Landscape</option>
             </select>
           </div>
-          <div id="game-input" class="viewport" tabindex="0" aria-label="Game View"><img id="game-surface"></div>
+          <div id="game-input" class="viewport" tabindex="0" accessibility-label="Game View"><img id="game-surface"></div>
         </div>
         <div id="assets-panel" class="panel">
           <label class="panel-title">Assets</label>
@@ -271,7 +284,7 @@
         </div>
         <label class="asset-caption" data-bind-text="preview-detail"></label>
         <label class="asset-caption" data-bind-text="preview-message"></label>
-        <div id="asset-preview-input" class="viewport asset-preview" tabindex="0" aria-label="Asset Preview" data-bind-visible="preview-image">
+        <div id="asset-preview-input" class="viewport asset-preview" tabindex="0" accessibility-label="Asset Preview" data-bind-visible="preview-image">
           <img id="asset-preview-surface">
           <img id="asset-preview-overlay">
           <div class="preview-controls">
@@ -280,7 +293,7 @@
             <button id="preview-zoom-in" data-action="preview-zoom-in" data-bind-enabled="preview-zoom-in" title="Zoom in">+</button>
           </div>
         </div>
-        <textarea id="preview-source" readonly data-bind-value="preview-source" data-bind-visible="preview-source-visible" aria-label="Stylesheet source"></textarea>
+        <textarea id="preview-source" readonly data-bind-value="preview-source" data-bind-visible="preview-source-visible" accessibility-label="Stylesheet source"></textarea>
         <label class="empty-state" data-bind-visible="preview-empty">No preview available</label>
       </div>
       <div id="inspector-panel" class="panel">
@@ -358,12 +371,12 @@
           <label data-bind-text="timeline-status"></label>
           <button id="timeline-add-track" data-action="timeline-add-track" data-bind-visible="timeline-selected" data-bind-enabled="timeline-editable" title="Append a new track"><img src="icons/plus.png"><label>Track</label></button>
           <button id="timeline-add-clip" data-action="timeline-add-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-add-clip" title="Append a clip to the selected track"><img src="icons/plus.png"><label>Clip</label></button>
-          <button id="timeline-remove-clip" class="destructive" data-action="timeline-remove-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-clip" title="Remove selected clip" aria-label="Remove selected clip"><img src="icons/trash.png"></button>
+          <button id="timeline-remove-clip" class="destructive" data-action="timeline-remove-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-clip" title="Remove selected clip" accessibility-label="Remove selected clip"><img src="icons/trash.png"></button>
         </div>
         <label class="empty-state" data-bind-visible="timeline-empty">Select a Timeline asset or a node with a Timeline player.</label>
         <div id="timeline-ruler" data-bind-visible="timeline-selected">
           <label class="timeline-ruler-caption">Tracks</label>
-          <div id="timeline-scrub" tabindex="0" aria-label="Timeline playhead" data-bind-enabled="timeline-playback"></div>
+          <div id="timeline-scrub" tabindex="0" accessibility-label="Timeline playhead" data-bind-enabled="timeline-playback"></div>
           <div id="timeline-ticks" data-items="timeline-ticks" data-item-template="timeline-tick"></div>
           <div id="timeline-marker" data-bind-visible="timeline-playback"></div>
         </div>
@@ -374,6 +387,41 @@
           <label class="empty-state" data-bind-visible="timeline-no-tracks" data-bind-text="timeline-empty-tracks"></label>
         </div>
         <div class="timeline-transport" data-bind-visible="timeline-selected"><label data-bind-text="timeline-playhead"></label><label class="timeline-duration" data-bind-text="timeline-duration"></label><label data-bind-text="timeline-counts"></label></div>
+      </div>
+      <div id="animation-panel" class="panel">
+        <div class="panel-scope"><label data-bind-text="animation-title"></label><label data-bind-text="animation-context"></label></div>
+        <div class="animation-toolbar">
+          <label class="animation-status" data-bind-text="animation-status"></label>
+          <label class="animation-key-count" data-bind-visible="animation-selected" data-bind-text="animation-key-count"></label>
+          <label class="animation-fps" data-bind-visible="animation-selected">FPS</label>
+          <input id="animation-sample-rate" accessibility-label="Animation sample rate" data-bind-visible="animation-selected" data-bind-enabled="animation-sample-rate-editable" data-bind-value="animation-sample-rate">
+        </div>
+        <label class="empty-state" data-bind-visible="animation-empty">Select an AnimationClip asset or a node with an Animator.</label>
+        <div id="animation-ruler" data-bind-visible="animation-selected">
+          <label class="animation-ruler-caption">Properties</label>
+          <div id="animation-scrub" tabindex="0" accessibility-label="Animation playhead"></div>
+          <div class="animation-tick start"><label>0s</label></div>
+          <div id="animation-middle-tick" class="animation-tick"><label data-bind-text="animation-middle"></label></div>
+          <div class="animation-tick end"><label data-bind-text="animation-duration"></label></div>
+          <div id="animation-marker"></div>
+        </div>
+        <div class="animation-lanes-host" data-bind-visible="animation-selected">
+          <div id="animation-lanes" data-items="animation-lanes" data-item-template="animation-lane"></div>
+          <div id="animation-middle-line" data-bind-visible="animation-has-lanes"></div>
+          <div id="animation-playhead-line" data-bind-visible="animation-has-lanes"></div>
+          <div id="animation-lane-scrub" tabindex="0" data-bind-visible="animation-has-lanes" accessibility-label="Animation lane playhead"></div>
+          <div id="animation-keys" data-items="animation-keys" data-item-template="animation-key"></div>
+          <label class="empty-state" data-bind-visible="animation-no-lanes" data-bind-text="animation-status"></label>
+        </div>
+        <div class="animation-footer" data-bind-visible="animation-selected">
+          <div class="animation-key-details" data-bind-visible="animation-has-key">
+            <div class="animation-key-label"><label>Selected key</label><label class="animation-detail-value strong" data-bind-text="animation-key-label"></label></div>
+            <div class="animation-time"><label>Time</label><label class="animation-detail-value" data-bind-text="animation-key-time"></label></div>
+            <div class="animation-duration"><label>Duration</label><input id="animation-key-duration" accessibility-label="Animation key duration" data-bind-visible="animation-key-duration-editable" data-bind-value="animation-key-duration"><label class="animation-detail-value" data-bind-visible="animation-duration-readonly" data-bind-text="animation-key-duration-label"></label></div>
+            <div class="animation-value"><label>Value</label><label class="animation-detail-value" data-bind-text="animation-key-value"></label></div>
+          </div>
+          <label data-bind-visible="animation-no-keys" data-bind-text="animation-footer"></label>
+        </div>
       </div>
       <div id="dock-tabs" class="dock-layer" data-items="dock-tabs" data-item-template="dock-tab"></div>
       <div id="dock-splitters" class="dock-layer" data-items="dock-splitters" data-item-template="dock-splitter"></div>

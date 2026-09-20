@@ -516,3 +516,6 @@ mod shell;
 
 #[path = "editor/timeline.rs"]
 mod timeline;
+
+#[path = "editor/animation.rs"]
+mod animation;

@@ -11,6 +11,7 @@ use thumbnails::EditorThumbnails;
 use workflow::EditorWorkflow;
 
 mod actions;
+mod animation;
 pub mod authoring;
 use authoring::EditorAuthoring;
 mod activity;
@@ -91,6 +92,7 @@ pub struct EditorShell {
     asset_actions: asset_actions::AssetActions,
     asset_drag: asset_drag::AssetDrag,
     timeline: timeline::Timeline,
+    animation: animation::Animation,
 }
 
 impl Update for EditorShell {
@@ -109,6 +111,7 @@ impl Update for EditorShell {
             found.extend(self.assets.poll(&snapshot));
             found.extend(self.inspector.fields.poll(&snapshot));
             found.extend(self.timeline.poll(&snapshot));
+            found.extend(self.animation.poll(&snapshot));
         }
         let dock_bounds = cx
             .resource::<UiPresentationSnapshot>()
@@ -169,6 +172,15 @@ impl Update for EditorShell {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
             }
+            let visible = dock_frame.as_ref().is_some_and(|frame| {
+                frame
+                    .leaves
+                    .iter()
+                    .any(|leaf| leaf.selected_panel == "animation")
+            });
+            changed |=
+                self.animation
+                    .observe(&snapshot, &frames, &self.elements, visible, &session);
         }
         let incoming = if dock_bounds.is_some_and(|(window, _)| window == 0) {
             cx.resource_mut::<EditorPlatform>()
@@ -269,6 +281,7 @@ impl Update for EditorShell {
                 self.tree_drag.cancel(&session);
                 self.asset_drag.cancel();
                 self.assets.cancel(&session);
+                self.animation.cancel(&session);
                 self.notifications
                     .report(cx.elapsed(), self.timeline.cancel(&session));
                 self.notifications.report(cx.elapsed(), result);
@@ -423,6 +436,11 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
+            if let Some(result) = self.animation.handle(event, &session) {
+                self.notifications.report(cx.elapsed(), result);
+                changed = true;
+                continue;
+            }
             if let Some(result) = self.inspector.handle(event, &session) {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
@@ -437,6 +455,7 @@ impl Update for EditorShell {
                 .resource::<EditorWorkflow>()
                 .is_some_and(|workflow| workflow.rebuild.is_some());
         if modal_open {
+            changed |= self.animation.cancel(&session);
             self.notifications
                 .report(cx.elapsed(), self.timeline.cancel(&session));
             self.viewport.release(&session);
@@ -474,6 +493,7 @@ impl acacia_script_rs::OnDisable for EditorShell {
             surfaces.targets.retain(|target| target.canvas != canvas);
         }
         if let Some(session) = cx.resource::<SessionHandle>() {
+            self.animation.cancel(&session);
             self.notifications
                 .report(cx.elapsed(), self.timeline.cancel(&session));
             self.assets.cancel(&session);
