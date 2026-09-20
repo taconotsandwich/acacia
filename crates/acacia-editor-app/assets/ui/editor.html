@@ -116,7 +116,24 @@
   <ui-template name="dock-splitter">
     <div id="dock-splitter" class="dock-splitter" data-bind-class="$item.class" data-item-key="$key"></div>
   </ui-template>
+  <ui-template name="menu-row">
+    <div class="menu-row" data-item-key="$key">
+      <div class="menu-separator" data-bind-visible="$item.separator"></div>
+      <button id="menu-command" class="menu-command" data-action="menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" pointer-events="box-only">
+        <label class="menu-check" data-bind-text="$item.check"></label>
+        <label class="menu-label" data-bind-text="$item.label"></label>
+        <label class="menu-shortcut" data-bind-text="$item.shortcut"></label>
+        <label class="menu-arrow" data-bind-text="$item.arrow"></label>
+      </button>
+    </div>
+  </ui-template>
   <div id="editor">
+    <div class="menu-bar" data-bind-visible="authored-menu-bar">
+      <button id="menu-file-open" data-action="menu-file-open" data-bind-text="menu-file"></button>
+      <button id="menu-edit-open" data-action="menu-edit-open" data-bind-text="menu-edit"></button>
+      <button id="menu-play-open" data-action="menu-play-open" data-bind-text="menu-play"></button>
+      <button id="menu-window-open" data-action="menu-window-open" data-bind-text="menu-window"></button>
+    </div>
     <div class="toolbar" data-bind-visible="main-window">
       <label id="project-name" class="project-name" data-bind-text="project-name"></label>
       <button data-action="save" data-bind-enabled="can-save">Save</button>
@@ -252,5 +269,10 @@
       </div>
     </div>
   </div>
+  <context-menu id="menu-file" class="editor-menu" popup-placement="bottom" data-items="menu-file" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-world" class="editor-menu" popup-placement="right" data-items="menu-world" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-edit" class="editor-menu" popup-placement="bottom" data-items="menu-edit" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-play" class="editor-menu" popup-placement="bottom" data-items="menu-play" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-window" class="editor-menu" popup-placement="bottom" data-items="menu-window" data-item-template="menu-row"></context-menu>
 </body>
 </html>

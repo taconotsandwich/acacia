@@ -16,7 +16,7 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "723d3960-7658-4f47-abdb-033d2b745123"
 source_key = "project://assets/scripts/rust/Cargo.toml"
-content_sha256 = "553ddd3ad249f3ec1927cce7622bd14d6de90f804dc9c5cdab58af01c8a81956"
+content_sha256 = "947baf4284f1bf380d89b4b05049d6f773d43f0d7cc9fec4adb94cc36c87d1f4"
 
 [records.action.settings]
 
@@ -40,7 +40,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "723d3960-7658-4f47-abdb-033d2b745123"
 type_name = "acacia.loader.text"
-object_sha256 = "553ddd3ad249f3ec1927cce7622bd14d6de90f804dc9c5cdab58af01c8a81956"
+object_sha256 = "947baf4284f1bf380d89b4b05049d6f773d43f0d7cc9fec4adb94cc36c87d1f4"
 
 [[records]]
 
@@ -51,7 +51,7 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
 source_key = "project://assets/ui/editor.css"
-content_sha256 = "44c16dd8f81466c65d2360bb9a1ea2dd30fdc5f0f9e769c94ff85b2a44dfb506"
+content_sha256 = "68f4ca927e043744441d10de2777fb860a1826af73fc4a0be506f12626d02b23"
 
 [records.action.settings]
 
@@ -75,7 +75,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
 type_name = "acacia.uicore.cascadingstylesheets"
-object_sha256 = "44c16dd8f81466c65d2360bb9a1ea2dd30fdc5f0f9e769c94ff85b2a44dfb506"
+object_sha256 = "68f4ca927e043744441d10de2777fb860a1826af73fc4a0be506f12626d02b23"
 
 [[records]]
 
@@ -86,7 +86,7 @@ asset_dependencies = []
 [records.action.primary]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 source_key = "project://assets/ui/editor.html"
-content_sha256 = "7b4f1aad338b0c19902489dead48fbb4a6a2f5b36177a3667e78b334197e8f0a"
+content_sha256 = "83cba4918e4ef92642431fd08c6659caf3edd2c4f237304519ba8db31d6bac65"
 
 [records.action.settings]
 
@@ -110,7 +110,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "b04dbe4e84dc6da77b5e35bec5b4ae66f70edb68c29655321dfe31eef1cbea7a"
+object_sha256 = "ede3bac81b6cbe56bc8ba8cdab6731fb7542439e2915503a363198ea66ebb7c3"
 
 [[records]]
 

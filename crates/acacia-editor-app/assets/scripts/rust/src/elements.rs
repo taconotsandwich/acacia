@@ -61,6 +61,11 @@ impl Elements {
             "dock-tabs",
             "dock-splitters",
             "dock-drop",
+            "menu-file",
+            "menu-world",
+            "menu-edit",
+            "menu-play",
+            "menu-window",
         ]
         .into_iter()
         .chain(

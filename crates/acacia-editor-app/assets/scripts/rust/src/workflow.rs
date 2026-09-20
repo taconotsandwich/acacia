@@ -23,6 +23,7 @@ impl EditorWorkflow {
             "play",
             "pause",
             "stop",
+            "step",
             "build-scripts",
             "rebuild",
             "play-anyway",
@@ -49,6 +50,7 @@ impl EditorWorkflow {
                             .map(|_| ())
                             .map_err(|error| error.to_string()),
                         "stop" => play.exit().map(|_| ()).map_err(|error| error.to_string()),
+                        "step" => play.step(surface, 1).and_then(crate::actions::result),
                         "build-scripts" => {
                             let result = services
                                 .background()

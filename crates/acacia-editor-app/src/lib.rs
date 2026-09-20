@@ -58,6 +58,8 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     surfaces::install(app);
     NativeScriptHost::expose_resource::<acacia_editor_ui::dock::EditorDock>(app)?;
     NativeScriptHost::expose_resource::<SessionHandle>(app)?;
+    NativeScriptHost::expose_resource::<acacia_window::WindowMenus>(app)?;
+    NativeScriptHost::expose_resource::<acacia_window::Windows>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::profiler::EditorProfiler>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::platform::EditorPlatform>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::surfaces::EditorSurfaces>(app)?;

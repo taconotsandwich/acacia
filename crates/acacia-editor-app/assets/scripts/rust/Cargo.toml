@@ -14,6 +14,7 @@ acacia-script-rs = { path = "../../../../acacia-script-rs" }
 acacia-ui = { path = "../../../../acacia-ui" }
 acacia-ui-api = { path = "../../../../acacia-ui-api" }
 acacia-ui-controls = { path = "../../../../acacia-ui-controls" }
+acacia-window = { path = "../../../../acacia-window" }
 
 [dev-dependencies]
 acacia-console = { path = "../../../../acacia-console" }
@@ -24,4 +25,3 @@ acacia-loader = { path = "../../../../acacia-loader" }
 acacia-runtime = { path = "../../../../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }
 acacia-scripting-core = { path = "../../../../acacia-scripting-core" }
 acacia-ui-compiler = { path = "../../../../acacia-ui-compiler" }
-acacia-window = { path = "../../../../acacia-window" }

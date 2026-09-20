@@ -13,6 +13,7 @@ use acacia_editor_host::{
     activity_actions::TraceExport,
     document_workflow::{DocumentIntent, DocumentRequest, DocumentUpdate, SaveDecision},
     editor_services::EditorServices,
+    file_selection::FileSelection,
     session_thread::SessionHandle,
 };
 use acacia_editor_ui::platform::{EditorPlatform, PlatformRequest};
@@ -20,6 +21,7 @@ use acacia_window::{WindowCloseRequests, WindowCommands, PRIMARY_WINDOW_ID};
 
 enum DialogKind {
     Trace(TraceExport),
+    SaveWorld(FileSelection),
     SaveChanges,
     World,
 }
@@ -77,6 +79,18 @@ fn update(world: &mut World) {
                     session.with_services(move |services| services.export_trace(trace, &path));
                 }
                 (DialogKind::Trace(_), DialogResponse::File(None)) => {}
+                (DialogKind::SaveWorld(selection), DialogResponse::File(Some(path))) => {
+                    if let Some(result) =
+                        session.command(move |session| selection.finish(session, &path))
+                    {
+                        world.resource_mut::<EditorPlatform>().notifications.push(
+                            acacia_editor_host::notifications::EditorNotification::world_saved(
+                                &result,
+                            ),
+                        );
+                    }
+                }
+                (DialogKind::SaveWorld(_), DialogResponse::File(None)) => {}
                 (DialogKind::SaveChanges, DialogResponse::SaveChanges(decision)) => {
                     let update = transition(&session, move |services| {
                         services
@@ -108,6 +122,27 @@ fn update(world: &mut World) {
             platform.requests.remove(0)
         };
         pending = match request {
+            PlatformRequest::SaveWorldAs => session
+                .with_session(|session| FileSelection::save_world(session))
+                .flatten()
+                .map(|selection| {
+                    let directory = selection.directory.clone();
+                    let filename = selection.filename.clone();
+                    PendingDialog {
+                        kind: DialogKind::SaveWorld(selection),
+                        future: Box::pin(async move {
+                            DialogResponse::File(
+                                rfd::AsyncFileDialog::new()
+                                    .set_directory(directory)
+                                    .set_file_name(filename)
+                                    .add_filter("Acacia world", &["acacia"])
+                                    .save_file()
+                                    .await
+                                    .map(|file| file.path().to_owned()),
+                            )
+                        }),
+                    }
+                }),
             PlatformRequest::Document(intent) => {
                 let update = transition(&session, move |services| {
                     services

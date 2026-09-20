@@ -2,6 +2,7 @@ use acacia_core::Resource;
 
 pub enum PlatformRequest {
     ExportTrace,
+    SaveWorldAs,
     Document(acacia_editor_host::document_workflow::DocumentIntent),
 }
 
@@ -16,6 +17,12 @@ impl Resource for EditorPlatform {}
 
 impl EditorPlatform {
     pub fn command(&mut self, action: acacia_ui_api::UiActionId) -> bool {
+        if action == acacia_ui_api::UiActionId::from_name("save-as") {
+            if !self.dialog_open {
+                self.requests.push(PlatformRequest::SaveWorldAs);
+            }
+            return true;
+        }
         use acacia_editor::state::NodeDimension;
         use acacia_editor_host::document_workflow::DocumentIntent;
         let Some((_, intent)) = [

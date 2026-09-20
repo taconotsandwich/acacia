@@ -22,6 +22,36 @@ pub fn request(action: UiActionId) -> Option<EditorHostRequest> {
     .map(|(_, api)| EditorHostRequest::new(api))
 }
 
+pub fn execute(
+    action: UiActionId,
+    session: &acacia_editor_host::session_thread::SessionHandle,
+) -> Option<Result<(), String>> {
+    if let Some(request) = request(action) {
+        let response = session.dispatch(request);
+        return Some(if response.is_success() {
+            Ok(())
+        } else {
+            Err(response.message)
+        });
+    }
+    let duplicate = action == UiActionId::from_name("duplicate");
+    if !duplicate && action != UiActionId::from_name("delete") {
+        return None;
+    }
+    Some(
+        session
+            .command(move |session| {
+                if duplicate {
+                    session.duplicate_node_selection()
+                } else {
+                    session.delete_node_selection()
+                }
+            })
+            .map(result)
+            .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
+    )
+}
+
 pub fn select_nodes(event: &UiActionEvent, selection: UiActionSelection) -> EditorHostRequest {
     let nodes: Vec<_> = arena_slice(event.arena(), selection.selected_keys)
         .unwrap_or_default()

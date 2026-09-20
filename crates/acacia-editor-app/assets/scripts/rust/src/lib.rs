@@ -2,6 +2,7 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::{script, ScriptCtx, Update};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId};
+use acacia_window::{WindowMenus, Windows};
 use dock::EditorDock;
 use platform::EditorPlatform;
 use profiler::EditorProfiler;
@@ -15,6 +16,7 @@ mod collection_elements;
 pub mod dock;
 mod elements;
 mod inspector;
+mod menus;
 mod notifications;
 pub mod platform;
 mod presentation;
@@ -23,13 +25,14 @@ pub mod surfaces;
 pub mod workflow;
 
 #[script(access(
-    resource_read(SessionHandle, UiPresentationSnapshot, EditorProfiler),
+    resource_read(SessionHandle, UiPresentationSnapshot, EditorProfiler, Windows),
     resource_write(
         UiPresentationCommands,
         EditorSurfaces,
         EditorWorkflow,
         EditorDock,
-        EditorPlatform
+        EditorPlatform,
+        WindowMenus
     ),
     event_read(UiActionEvent)
 ))]
@@ -47,6 +50,8 @@ pub struct EditorShell {
     activity: activity::Activity,
     profiler: profiler::Profiler,
     notifications: notifications::Notifications,
+    menus: menus::Menus,
+    menu_text_focused: bool,
 }
 
 impl Update for EditorShell {
@@ -117,6 +122,48 @@ impl Update for EditorShell {
         let metrics = cx
             .resource::<EditorSurfaces>()
             .map(|surfaces| surfaces.metrics);
+        let window = dock_bounds.map(|(window, _)| acacia_window::WindowId(window));
+        let text_focused = window
+            .and_then(|window| {
+                cx.resource::<acacia_window::Windows>()
+                    .and_then(|windows| windows.get(window).map(|state| state.text_input_enabled))
+            })
+            .unwrap_or(false);
+        changed |= self.menu_text_focused != text_focused;
+        self.menu_text_focused = text_focused;
+        let menu_actions = window
+            .and_then(|window| {
+                cx.resource_mut::<acacia_window::WindowMenus>()
+                    .map(|mut menus| menus.take_actions(window))
+            })
+            .unwrap_or_default();
+        for action in menu_actions {
+            if let Some(window) = window {
+                let dock_action = action
+                    .strip_prefix("panel:")
+                    .map(|panel| dock::DockAction::Toggle(panel.into()))
+                    .or_else(|| (action == "reset-layout").then_some(dock::DockAction::Reset));
+                if let Some(action) = dock_action {
+                    if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
+                        dock.requests.push(dock::DockRequest {
+                            window: window.0,
+                            action,
+                        });
+                    }
+                    changed = true;
+                    continue;
+                }
+            }
+            if let Some(result) = self.command(
+                acacia_ui_api::UiActionId::from_name(&action),
+                cx,
+                &session,
+                metrics,
+            ) {
+                self.error = result.err().unwrap_or_default();
+                changed = true;
+            }
+        }
         let events: Vec<_> = cx.events::<UiActionEvent>().iter().cloned().collect();
         self.dock.begin_frame();
         for event in &events {
@@ -124,15 +171,32 @@ impl Update for EditorShell {
                 continue;
             }
             self.last_action = event.sequence();
+            let menu_handled =
+                cx.resource_mut::<UiPresentationCommands>()
+                    .is_some_and(|mut commands| {
+                        self.menus
+                            .handle(event, &self.elements, &mut commands, text_focused)
+                    });
+            if let Some((action, menu_text_focused)) = self.menus.take_action() {
+                if let Some(mut menus) = cx.resource_mut::<acacia_window::WindowMenus>() {
+                    menus.activate(
+                        acacia_window::WindowId(event.window()),
+                        &action,
+                        menu_text_focused,
+                    );
+                }
+            }
+            if menu_handled {
+                changed = true;
+                continue;
+            }
             if self.notifications.handle(event) {
                 changed = true;
                 continue;
             }
             if let Some(UiActionPayloadData::Command(command)) = event.payload() {
-                if cx
-                    .resource_mut::<EditorPlatform>()
-                    .is_some_and(|mut platform| platform.command(command.action))
-                {
+                if let Some(result) = self.command(command.action, cx, &session, metrics) {
+                    self.error = result.err().unwrap_or_default();
                     changed = true;
                     continue;
                 }
@@ -167,20 +231,7 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let (Some(UiActionPayloadData::Command(command)), Some(metrics)) =
-                (event.payload(), metrics)
-            {
-                if let Some(result) = cx
-                    .resource_mut::<EditorWorkflow>()
-                    .and_then(|mut workflow| workflow.dispatch(command.action, &session, metrics))
-                {
-                    self.error = result.err().unwrap_or_default();
-                    changed = true;
-                    continue;
-                }
-            }
             let request = match event.payload() {
-                Some(UiActionPayloadData::Command(command)) => actions::request(command.action),
                 Some(UiActionPayloadData::Selection(selection))
                     if Some(event.source()) == self.elements.get("hierarchy") =>
                 {
@@ -229,6 +280,19 @@ impl Update for EditorShell {
             return;
         }
         let snapshot = session.read();
+        let mut menu_model =
+            menus::model::build(&snapshot.snapshot, &workflow, dock_frame.as_ref());
+        let native_menus = cx
+            .resource::<acacia_window::WindowMenus>()
+            .is_some_and(|menus| menus.native());
+        if native_menus {
+            menu_model.insert(0, menus::model::application_menu());
+        }
+        if let (Some(window), Some(mut menus)) =
+            (window, cx.resource_mut::<acacia_window::WindowMenus>())
+        {
+            menus.set(window, menu_model.clone());
+        }
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
             return;
         };
@@ -240,6 +304,14 @@ impl Update for EditorShell {
             commands.declare_access(element);
         }
         presentation::publish(&mut commands, document, &snapshot.snapshot, &self.error);
+        self.menus.publish(
+            &mut commands,
+            document,
+            &menu_model,
+            native_menus,
+            text_focused,
+            &mut self.collections,
+        );
         self.notifications
             .publish(&mut commands, document, &mut self.collections);
         browser::publish(
@@ -286,5 +358,37 @@ impl Update for EditorShell {
         self.workflow = workflow;
         self.document = Some((document, generation));
         self.version = snapshot.version;
+    }
+}
+
+impl EditorShell {
+    fn command(
+        &mut self,
+        action: acacia_ui_api::UiActionId,
+        cx: &mut ScriptCtx,
+        session: &SessionHandle,
+        metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
+    ) -> Option<Result<(), String>> {
+        if cx
+            .resource::<EditorPlatform>()
+            .is_some_and(|platform| platform.dialog_open)
+        {
+            return Some(Ok(()));
+        }
+        if cx
+            .resource_mut::<EditorPlatform>()
+            .is_some_and(|mut platform| platform.command(action))
+        {
+            return Some(Ok(()));
+        }
+        if let Some(metrics) = metrics {
+            if let Some(result) = cx
+                .resource_mut::<EditorWorkflow>()
+                .and_then(|mut workflow| workflow.dispatch(action, session, metrics))
+            {
+                return Some(result);
+            }
+        }
+        actions::execute(action, session)
     }
 }

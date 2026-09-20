@@ -1,0 +1,172 @@
+use super::*;
+use acacia_ui::UiSelectionKey;
+use acacia_window::WindowMenus;
+
+fn point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let element = document.element_handle(popup).unwrap();
+    let element = item
+        .map(|key| {
+            document
+                .collection_item_handle(element, &UiSelectionKey::Text(key.into()), "menu-command")
+                .unwrap()
+        })
+        .unwrap_or(element);
+    let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+    [
+        rect.x + rect.width.get() / 2.0,
+        rect.y + rect.height.get() / 2.0,
+    ]
+}
+
+fn open(app: &mut App, entity: acacia_core::Entity, name: &str) {
+    let point = point(app, entity, &format!("{name}-open"), None);
+    click_at(app, point);
+}
+
+#[test]
+fn file_menu_opens_and_exit_uses_the_native_document_workflow() {
+    let (mut app, thread, entity) = fixture();
+    open(&mut app, entity, "menu-file");
+    let exit = point(&app, entity, "menu-file", Some("quit"));
+    click_at(&mut app, exit);
+    let platform = app
+        .world
+        .resource::<acacia_editor_ui::platform::EditorPlatform>();
+    assert!(matches!(
+        platform.requests.as_slice(),
+        [acacia_editor_ui::platform::PlatformRequest::Document(
+            acacia_editor_host::document_workflow::DocumentIntent::Quit
+        )]
+    ));
+    drop(platform);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let popup = document
+        .resolve(document.element_handle("menu-file").unwrap())
+        .unwrap();
+    assert!(!document.view().is_open_popup(popup));
+    drop(store);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn a_submenu_opens_beside_its_row_and_closes_with_its_owner() {
+    let (mut app, thread, entity) = fixture();
+    open(&mut app, entity, "menu-file");
+    let source = point(&app, entity, "menu-file", Some("submenu:New World"));
+    click_at(&mut app, source);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let popup = document.element_handle("menu-world").unwrap();
+        assert!(document
+            .view()
+            .is_open_popup(document.resolve(popup).unwrap()));
+        let rect = acacia_ui::presentation_element_rect(&app.world, document, popup).unwrap();
+        assert!(rect.x > source[0]);
+    }
+    click_at(&mut app, [700.0, 400.0]);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        for name in ["menu-file", "menu-world"] {
+            assert!(!document.view().is_open_popup(
+                document
+                    .resolve(document.element_handle(name).unwrap())
+                    .unwrap()
+            ));
+        }
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn native_and_authored_menu_actions_share_undo_history() {
+    let (mut app, thread, entity) = fixture();
+    thread
+        .handle()
+        .command(|session| session.new_world(None))
+        .unwrap();
+    thread
+        .handle()
+        .command(|session| session.create_node())
+        .unwrap();
+    settle(&mut app);
+    let count = thread.handle().read().snapshot.nodes.len();
+    open(&mut app, entity, "menu-edit");
+    let duplicate = point(&app, entity, "menu-edit", Some("duplicate"));
+    click_at(&mut app, duplicate);
+    assert_eq!(thread.handle().read().snapshot.nodes.len(), count + 1);
+    assert!(app
+        .world
+        .resource_mut::<WindowMenus>()
+        .activate(PRIMARY_WINDOW_ID, "undo", false));
+    settle(&mut app);
+    assert_eq!(thread.handle().read().snapshot.nodes.len(), count);
+    assert!(app
+        .world
+        .resource_mut::<WindowMenus>()
+        .take_actions(PRIMARY_WINDOW_ID)
+        .is_empty());
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn opening_a_menu_keeps_text_commands_out_of_document_history() {
+    let (mut app, thread, entity) = fixture();
+    thread
+        .handle()
+        .command(|session| session.new_world(None))
+        .unwrap();
+    thread
+        .handle()
+        .command(|session| session.create_node())
+        .unwrap();
+    settle(&mut app);
+    let count = thread.handle().read().snapshot.nodes.len();
+    app.world
+        .resource_mut::<Windows>()
+        .get_mut(PRIMARY_WINDOW_ID)
+        .unwrap()
+        .text_input_enabled = true;
+    open(&mut app, entity, "menu-edit");
+    // A popup takes native focus after opening. Its commands still belong to
+    // the context that opened it until the popup is dismissed.
+    app.world
+        .resource_mut::<Windows>()
+        .get_mut(PRIMARY_WINDOW_ID)
+        .unwrap()
+        .text_input_enabled = false;
+    settle(&mut app);
+    let undo = point(&app, entity, "menu-edit", Some("undo"));
+    click_at(&mut app, undo);
+    assert_eq!(thread.handle().read().snapshot.nodes.len(), count);
+    click_at(&mut app, [700.0, 400.0]);
+    open(&mut app, entity, "menu-edit");
+    let undo = point(&app, entity, "menu-edit", Some("undo"));
+    click_at(&mut app, undo);
+    assert_eq!(thread.handle().read().snapshot.nodes.len(), count - 1);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn clicking_the_open_menu_button_dismisses_it() {
+    let (mut app, thread, entity) = fixture();
+    open(&mut app, entity, "menu-file");
+    open(&mut app, entity, "menu-file");
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let popup = document
+        .resolve(document.element_handle("menu-file").unwrap())
+        .unwrap();
+    assert!(!document.view().is_open_popup(popup));
+    drop(store);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

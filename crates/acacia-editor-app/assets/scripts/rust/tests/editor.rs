@@ -61,6 +61,9 @@ fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Enti
     app.add_resource(Windows::from_primary(primary.clone()));
     app.add_resource(primary);
     app.add_resource(WindowCommands::default());
+    app.add_resource(acacia_window::WindowMenus::default());
+    NativeScriptHost::expose_resource::<acacia_window::WindowMenus>(&mut app).unwrap();
+    NativeScriptHost::expose_resource::<Windows>(&mut app).unwrap();
     app.add_resource(acacia_window::WindowInputFrames::default());
     app.add_resource(acacia_input::InputResource::new());
     app.add_resource(thread.handle());
@@ -515,3 +518,6 @@ mod browser;
 
 #[path = "editor/notifications.rs"]
 mod notifications;
+
+#[path = "editor/menus.rs"]
+mod menus;
