@@ -26,8 +26,8 @@ pub struct TimelineTrackView {
 pub struct TimelineClipView {
     pub id: String,
     pub track_id: String,
-    pub start: f32,
-    pub duration: f32,
+    pub start: f64,
+    pub duration: f64,
 }
 
 /// The selected timeline context parsed for the Timeline panel. `None` in

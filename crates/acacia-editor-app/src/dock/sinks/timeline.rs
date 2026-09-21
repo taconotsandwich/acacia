@@ -54,8 +54,8 @@ pub(super) fn set_timeline(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnaps
         .map(|clip| TimelineClipRow {
             clip_id: SharedString::from(clip.id.as_str()),
             track_id: SharedString::from(clip.track_id.as_str()),
-            start_s: clip.start,
-            duration_s: clip.duration,
+            start_s: clip.start as f32,
+            duration_s: clip.duration as f32,
             lane_index: view
                 .tracks
                 .iter()

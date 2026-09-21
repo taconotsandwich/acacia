@@ -95,7 +95,7 @@ impl EditorSession {
             .clips
             .iter()
             .filter(|clip| clip.track_id == track)
-            .map(|clip| f64::from(clip.start) + f64::from(clip.duration))
+            .map(|clip| clip.start + clip.duration)
             .fold(0.0_f64, f64::max);
         self.timeline_add_clip(&view.asset_id, &track, start, 1.0)
     }

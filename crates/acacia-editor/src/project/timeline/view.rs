@@ -52,8 +52,8 @@ pub(in crate::project) fn parse_timeline_tracks(
                         .unwrap_or_default()
                         .to_string(),
                     track_id: lane_id.clone(),
-                    start: timeline_number(clip.get("start")),
-                    duration: timeline_number(clip.get("duration")),
+                    start: timeline_number_f64(clip.get("start")),
+                    duration: timeline_number_f64(clip.get("duration")),
                 });
             }
         }

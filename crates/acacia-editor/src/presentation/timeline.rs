@@ -260,8 +260,8 @@ pub(crate) fn editable_track(view: &TimelinePanelView, id: &str) -> bool {
 
 fn clip_range(clip: &TimelineClipView) -> TimeSpan {
     TimeSpan {
-        start: f64::from(clip.start),
-        duration: f64::from(clip.duration),
+        start: clip.start,
+        duration: clip.duration,
     }
 }
 

@@ -195,8 +195,9 @@ impl Timeline {
                         .drag
                         .as_ref()
                         .filter(|drag| drag.clip == clip.id && drag.track == clip.track_id);
-                    let start = preview.map_or(clip.start, |drag| drag.range.start as f32);
-                    let duration = preview.map_or(clip.duration, |drag| drag.range.duration as f32);
+                    let start = preview.map_or(clip.start as f32, |drag| drag.range.start as f32);
+                    let duration =
+                        preview.map_or(clip.duration as f32, |drag| drag.range.duration as f32);
                     let key = clip_key(&clip.track_id, &clip.id);
                     geometry.insert(
                         format!("clip:{key}"),
