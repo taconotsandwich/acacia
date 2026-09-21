@@ -112,10 +112,21 @@ impl WindowMouseButton {
 }
 
 /// One pointer-button edge reported inside the frame, in arrival order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WindowButtonTransition {
     pub button: WindowMouseButton,
     pub pressed: bool,
+    /// Arrival order among this window's pointer-button edges.
+    pub sequence: usize,
+    /// Pointer state at this edge, before a later event can move it elsewhere.
+    pub sample: WindowPointerSample,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct WindowPointerSample {
+    pub position: [f32; 2],
+    pub buttons: WindowMouseButtons,
+    pub pressure: f32,
 }
 
 /// Retained facts for one pointer on one window.
@@ -128,7 +139,7 @@ pub struct WindowPointer {
     id: WindowPointerId,
     kind: WindowPointerKind,
     position: [f32; 2],
-    frame_start_position: [f32; 2],
+    frame_start: WindowPointerSample,
     reported_pressure: Option<f32>,
     buttons: WindowMouseButtons,
     transitions: Vec<WindowButtonTransition>,
@@ -142,7 +153,7 @@ impl WindowPointer {
             id,
             kind,
             position: [0.0, 0.0],
-            frame_start_position: [0.0, 0.0],
+            frame_start: WindowPointerSample::default(),
             reported_pressure: None,
             buttons: WindowMouseButtons::EMPTY,
             transitions: Vec::new(),
@@ -164,6 +175,19 @@ impl WindowPointer {
         self.position
     }
 
+    /// Retained state before this frame received its first event.
+    pub fn frame_start(&self) -> WindowPointerSample {
+        self.frame_start
+    }
+
+    pub fn sample(&self) -> WindowPointerSample {
+        WindowPointerSample {
+            position: self.position,
+            buttons: self.buttons,
+            pressure: self.pressure(),
+        }
+    }
+
     /// Record one position report, with the force the device sent alongside it.
     pub(super) fn report_position(&mut self, position: [f32; 2], pressure: Option<f32>) {
         self.position = position;
@@ -178,8 +202,8 @@ impl WindowPointer {
     /// now. A pointer that did not move reports `[0.0, 0.0]`.
     pub fn delta(&self) -> [f32; 2] {
         [
-            self.position[0] - self.frame_start_position[0],
-            self.position[1] - self.frame_start_position[1],
+            self.position[0] - self.frame_start.position[0],
+            self.position[1] - self.frame_start.position[1],
         ]
     }
 
@@ -242,10 +266,10 @@ impl WindowPointer {
         self.transitions.clear();
         self.wheel = [0.0, 0.0];
         self.moved = false;
-        self.frame_start_position = self.position;
+        self.frame_start = self.sample();
     }
 
-    pub(super) fn set_button(&mut self, button: WindowMouseButton, pressed: bool) {
+    pub(super) fn set_button(&mut self, button: WindowMouseButton, pressed: bool, sequence: usize) {
         // A platform may repeat a press it already reported; only a real state
         // change is an edge.
         if self.buttons.contains(button) == pressed {
@@ -262,18 +286,19 @@ impl WindowPointer {
                 self.reported_pressure = None;
             }
         }
-        self.transitions
-            .push(WindowButtonTransition { button, pressed });
+        self.transitions.push(WindowButtonTransition {
+            button,
+            pressed,
+            sequence,
+            sample: self.sample(),
+        });
     }
 
-    pub(super) fn release_all(&mut self) {
+    pub(super) fn release_all(&mut self, sequence: &mut usize) {
         for button in self.buttons.iter() {
-            self.transitions.push(WindowButtonTransition {
-                button,
-                pressed: false,
-            });
+            self.set_button(button, false, *sequence);
+            *sequence += 1;
         }
-        self.buttons.clear();
         self.reported_pressure = None;
     }
 }

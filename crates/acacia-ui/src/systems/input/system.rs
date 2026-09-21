@@ -1,6 +1,6 @@
 use acacia_ui_api::UiPointerId;
 
-use super::dispatch::route_window;
+use super::routing::route_window;
 use super::*;
 
 /// Route this frame's input into the canvases it belongs to.

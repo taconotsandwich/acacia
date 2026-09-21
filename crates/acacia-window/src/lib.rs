@@ -30,6 +30,7 @@ pub use cursor::{pointer_grab, PointerCapabilities, PointerOperation, WindowCurs
 pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyModifiers,
     WindowKeyTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
+    WindowPointerSample,
 };
 pub use menu::{
     WindowMenu, WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut, WindowSystemMenuItem,

@@ -316,7 +316,7 @@ pub(super) fn settle_owners(
 
 /// Leave one window's focus on `holder`, or failing that on the canvas nearest
 /// the front already holding focus, blurring every other canvas on it.
-fn settle_window_owner(
+pub(super) fn settle_window_owner(
     store: &mut UiDocumentStore,
     mut stream: Option<&mut UiActionStream>,
     window: WindowId,

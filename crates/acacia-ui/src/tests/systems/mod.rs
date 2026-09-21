@@ -1,6 +1,7 @@
 mod colors;
 mod gallery;
 mod keyed;
+mod pointer_order;
 mod table;
 mod writable_text;
 include!("layout_and_cache.rs");

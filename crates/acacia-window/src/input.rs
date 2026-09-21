@@ -26,6 +26,7 @@ mod pointer;
 
 pub use pointer::{
     WindowButtonTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
+    WindowPointerSample,
 };
 
 /// One key edge reported inside the frame, in arrival order.
@@ -56,6 +57,7 @@ pub struct WindowInputFrame {
     focused: bool,
     focus_lost: bool,
     pointers: BTreeMap<WindowPointerId, WindowPointer>,
+    pointer_sequence: usize,
     keys_held: BTreeSet<String>,
     key_transitions: Vec<WindowKeyTransition>,
     text: WindowTextInput,
@@ -69,6 +71,7 @@ impl WindowInputFrame {
             focused: true,
             focus_lost: false,
             pointers: BTreeMap::new(),
+            pointer_sequence: 0,
             keys_held: BTreeSet::new(),
             key_transitions: Vec::new(),
             text: WindowTextInput::default(),
@@ -193,6 +196,7 @@ impl WindowInputFrame {
     /// Drop the previous frame's edges and accumulations, keeping held state.
     pub fn begin_frame(&mut self) {
         self.focus_lost = false;
+        self.pointer_sequence = 0;
         self.key_transitions.clear();
         for pointer in self.pointers.values_mut() {
             pointer.begin_frame();
@@ -225,9 +229,12 @@ impl WindowInputFrame {
                 kind,
                 button,
                 pressed,
-            } => self
-                .pointer_mut(*pointer, *kind)
-                .set_button(*button, *pressed),
+            } => {
+                let sequence = self.pointer_sequence;
+                self.pointer_sequence += 1;
+                self.pointer_mut(*pointer, *kind)
+                    .set_button(*button, *pressed, sequence);
+            }
             WindowEventKind::PointerWheel {
                 pointer,
                 kind,
@@ -285,7 +292,7 @@ impl WindowInputFrame {
             });
         }
         for pointer in self.pointers.values_mut() {
-            pointer.release_all();
+            pointer.release_all(&mut self.pointer_sequence);
         }
         self.text.lose_focus();
         self.clipboard.lose_focus();

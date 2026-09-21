@@ -46,6 +46,7 @@ mod platform;
 mod popup;
 mod publish;
 mod reduce;
+mod routing;
 mod scrolling;
 mod select;
 mod split;

@@ -1,6 +1,6 @@
 use acacia_ui_api::{UiActionPayloadData, UiPointerButton, UiPointerButtons, UiPointerType};
 
-use super::frame::{read_pointer_frames, RoutedFrame};
+use super::frame::RoutedFrame;
 use super::publish::{invoke, pointer_facts, push_focus_change, push_number_changed};
 use super::reduce;
 use super::scrolling::Scrolling;
@@ -8,29 +8,29 @@ use super::system::WindowAnswer;
 use super::*;
 use super::{drag, focus, gesture, navigate, popup, shortcut, window};
 
-/// Route one frame of `window`'s own input through the canvases mounted on it,
-/// reporting what the window is left to be told. `None` where the window
-/// reported no input this frame, or where the world holds no document store.
-pub(super) fn route_window(
+/// Route one ordered pointer step through this window's canvases. Keyboard
+/// actions accompany only the final step of the window's frame.
+pub(super) fn route_step(
     world: &World,
     frame_context: &UiFrameContext,
     window: WindowId,
     canvases: &[acacia_core::Entity],
     now: f64,
+    step: super::routing::InputStep<'_>,
 ) -> Option<WindowAnswer> {
-    let keyboard = &super::keyboard::read_keyboard_frame(world, window)?;
+    let super::routing::InputStep {
+        pointers,
+        keyboard,
+        takes_keys,
+    } = step;
     let scale = frame_context.window_scale(window);
-    let pointers = read_pointer_frames(world, window, scale)?;
     let pointer = pointers.primary();
-    if super::cancel::required(world, window) {
-        return super::cancel::window(world, window, canvases, keyboard.modifiers, &pointer, now);
-    }
 
     // A world-space canvas is placed in the scene, so every pointer's canvas
     // position is a raycast through the placement. The cast reads the world,
     // which the document store is borrowed out of below, so it happens here.
     let world_space_pointer_positions =
-        world_space_pointer_positions(world, frame_context, &pointers, canvases);
+        world_space_pointer_positions(world, frame_context, pointers, canvases);
 
     let mut answer = WindowAnswer {
         window,
@@ -452,112 +452,115 @@ pub(super) fn route_window(
             // preedit outside the DOM value, and edit by grapheme boundaries.
             // Only the window the keys are going to edits: a field left focused
             // on another window keeps what it holds, caret and all.
-            if let Some(focused) = state.focused_node {
-                let is_editable = control_kind(state.view(), focused)
-                    == Some(ControlKind::TextInput)
-                    && !state.is_disabled(focused);
-                if is_editable {
-                    field_escape_consumed |= super::field_input::keyboard(
-                        state,
-                        focused,
-                        keyboard,
-                        stream.as_deref_mut(),
-                        entity,
-                        window,
-                        input_frames.as_deref_mut(),
-                        window_commands.as_deref_mut(),
-                    );
-                }
-            }
-
-            super::panels::keyboard(state, stream.as_deref_mut(), entity, keyboard);
-            if let Some((owner, value)) = super::split::keyboard(state, keyboard) {
-                push_number_changed(
-                    stream.as_deref_mut(),
-                    entity,
-                    UiActionSource::new(state, owner),
-                    window,
-                    modifiers,
-                    value,
-                );
-            }
-
-            // Native slider stepping: arrow/page/home/end keys nudge a focused
-            // slider through the shared step math and stream the clamped result via
-            // the same value-attribute write path as a pointer drag. The keys are
-            // the focused window's, so a slider on any other window does not move.
-            if let (Some(op), Some(focused)) = (keyboard.slider_step, state.focused_node) {
-                let is_slider = control_kind(state.view(), focused) == Some(ControlKind::Slider)
-                    && !state.is_disabled(focused);
-                if is_slider {
-                    if let Some(value) = controls::step_slider_value(state, focused, op) {
-                        push_number_changed(
+            if takes_keys {
+                if let Some(focused) = state.focused_node {
+                    let is_editable = control_kind(state.view(), focused)
+                        == Some(ControlKind::TextInput)
+                        && !state.is_disabled(focused);
+                    if is_editable {
+                        field_escape_consumed |= super::field_input::keyboard(
+                            state,
+                            focused,
+                            keyboard,
                             stream.as_deref_mut(),
                             entity,
-                            UiActionSource::new(state, focused),
                             window,
-                            modifiers,
-                            value,
+                            input_frames.as_deref_mut(),
+                            window_commands.as_deref_mut(),
                         );
                     }
                 }
-            }
 
-            super::select::keyboard(state, stream.as_deref_mut(), entity, keyboard, now);
-
-            // Native scrolling by key: the stepping keys a slider did not take
-            // reach the box the focused element sits in.
-            let jumped = super::collection::jump(
-                state,
-                stream.as_deref_mut(),
-                entity,
-                modifiers,
-                keyboard.slider_step,
-            );
-            if !jumped {
-                scrolling.keys(state, keyboard.slider_step);
-            }
-
-            // Keyboard focus navigation. A canvas that navigated has taken the
-            // window's focus exactly as a press would.
-            if let Some((step, _)) = navigating.filter(|&(_, canvas)| canvas == entity) {
-                if navigate::apply(
-                    state,
-                    stream.as_deref_mut(),
-                    entity,
-                    window,
-                    modifiers,
-                    step,
-                ) {
-                    focus_holder = Some(entity);
+                super::panels::keyboard(state, stream.as_deref_mut(), entity, keyboard);
+                if let Some((owner, value)) = super::split::keyboard(state, keyboard) {
+                    push_number_changed(
+                        stream.as_deref_mut(),
+                        entity,
+                        UiActionSource::new(state, owner),
+                        window,
+                        modifiers,
+                        value,
+                    );
                 }
-            }
 
-            // An authored chord stands for the same command a press on the
-            // element stands for, so it is invoked rather than published apart.
-            if let Some((_, target, command_modifiers)) =
-                commanding.filter(|&(canvas, _, _)| canvas == entity)
-            {
-                invoke(
+                // Native slider stepping: arrow/page/home/end keys nudge a focused
+                // slider through the shared step math and stream the clamped result via
+                // the same value-attribute write path as a pointer drag. The keys are
+                // the focused window's, so a slider on any other window does not move.
+                if let (Some(op), Some(focused)) = (keyboard.slider_step, state.focused_node) {
+                    let is_slider = control_kind(state.view(), focused)
+                        == Some(ControlKind::Slider)
+                        && !state.is_disabled(focused);
+                    if is_slider {
+                        if let Some(value) = controls::step_slider_value(state, focused, op) {
+                            push_number_changed(
+                                stream.as_deref_mut(),
+                                entity,
+                                UiActionSource::new(state, focused),
+                                window,
+                                modifiers,
+                                value,
+                            );
+                        }
+                    }
+                }
+
+                super::select::keyboard(state, stream.as_deref_mut(), entity, keyboard, now);
+
+                // Native scrolling by key: the stepping keys a slider did not take
+                // reach the box the focused element sits in.
+                let jumped = super::collection::jump(
                     state,
                     stream.as_deref_mut(),
                     entity,
-                    window,
-                    command_modifiers,
-                    target,
+                    modifiers,
+                    keyboard.slider_step,
                 );
-            } else if commanding.is_none() {
-                if let Some((target, key_modifiers)) =
-                    super::publish::keyboard_target(state, keyboard)
+                if !jumped {
+                    scrolling.keys(state, keyboard.slider_step);
+                }
+
+                // Keyboard focus navigation. A canvas that navigated has taken the
+                // window's focus exactly as a press would.
+                if let Some((step, _)) = navigating.filter(|&(_, canvas)| canvas == entity) {
+                    if navigate::apply(
+                        state,
+                        stream.as_deref_mut(),
+                        entity,
+                        window,
+                        modifiers,
+                        step,
+                    ) {
+                        focus_holder = Some(entity);
+                    }
+                }
+
+                // An authored chord stands for the same command a press on the
+                // element stands for, so it is invoked rather than published apart.
+                if let Some((_, target, command_modifiers)) =
+                    commanding.filter(|&(canvas, _, _)| canvas == entity)
                 {
                     invoke(
                         state,
                         stream.as_deref_mut(),
                         entity,
                         window,
-                        key_modifiers,
+                        command_modifiers,
                         target,
                     );
+                } else if commanding.is_none() {
+                    if let Some((target, key_modifiers)) =
+                        super::publish::keyboard_target(state, keyboard)
+                    {
+                        invoke(
+                            state,
+                            stream.as_deref_mut(),
+                            entity,
+                            window,
+                            key_modifiers,
+                            target,
+                        );
+                    }
                 }
             }
 
@@ -614,7 +617,7 @@ pub(super) fn route_window(
             &popups,
             &presses,
             keyboard,
-            !field_escape_consumed,
+            takes_keys && !field_escape_consumed,
         );
     }
 

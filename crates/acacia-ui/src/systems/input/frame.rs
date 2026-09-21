@@ -20,7 +20,7 @@ use acacia_ui_api::{
 };
 use acacia_window::{
     WindowComposition, WindowInputFrames, WindowMouseButton, WindowPointer, WindowPointerId,
-    WindowPointerKind, WindowTextEvent,
+    WindowPointerKind, WindowPointerSample, WindowTextEvent,
 };
 
 use super::*;
@@ -111,6 +111,14 @@ pub(super) struct PointerFrames {
 }
 
 impl PointerFrames {
+    fn new(mut all: Vec<PointerFrame>) -> Self {
+        let primary = primary_pointer(&all).unwrap_or_else(|| {
+            all.push(PointerFrame::none_reported());
+            all.len() - 1
+        });
+        Self { all, primary }
+    }
+
     /// The pointer a single-pointer route follows.
     pub(super) fn primary(&self) -> PointerFrame {
         self.all[self.primary]
@@ -185,20 +193,54 @@ pub(super) fn read_pointer_frames(
     world: &acacia_ecs::World,
     window: acacia_window::WindowId,
     scale: f32,
-) -> Option<PointerFrames> {
+) -> Option<Vec<PointerFrames>> {
     let frames = world.get_resource::<WindowInputFrames>()?;
-    let mut all: Vec<PointerFrame> = frames
-        .get(window)?
-        .pointers()
-        .map(|pointer| pointer_frame(pointer, scale))
+    let pointers: Vec<_> = frames.get(window)?.pointers().collect();
+    let mut current: Vec<_> = pointers
+        .iter()
+        .map(|pointer| pointer_frame(pointer, pointer.frame_start(), scale))
         .collect();
-    // A window with nothing to follow routes as a mouse that has never moved,
-    // holding nothing, rather than following a contact that has already lifted.
-    let primary = primary_pointer(&all).unwrap_or_else(|| {
-        all.push(PointerFrame::none_reported());
-        all.len() - 1
-    });
-    Some(PointerFrames { all, primary })
+    let mut edges: Vec<_> = pointers
+        .iter()
+        .enumerate()
+        .flat_map(|(index, pointer)| pointer.transitions().iter().map(move |edge| (index, edge)))
+        .collect();
+    edges.sort_by_key(|(_, edge)| edge.sequence);
+    let mut routed = Vec::with_capacity(edges.len() + 1);
+    for (index, edge) in edges {
+        let button = semantic_button(edge.button);
+        let previous = current[index].position;
+        let mut frame = pointer_frame(pointers[index], edge.sample, scale);
+        frame.delta = [
+            frame.position[0] - previous[0],
+            frame.position[1] - previous[1],
+        ];
+        if button != UiPointerButton::None {
+            if edge.pressed {
+                frame.down = Some(button);
+            } else {
+                frame.up = Some(button);
+            }
+        }
+        current[index] = frame;
+        routed.push(PointerFrames::new(current.clone()));
+        current[index].delta = [0.0; 2];
+        current[index].down = None;
+        current[index].up = None;
+    }
+    // The final step carries remaining travel and wheel movement exactly once.
+    // Keyboard actions are routed with this step after all pointer edges.
+    for (frame, pointer) in current.iter_mut().zip(pointers) {
+        let previous = frame.position;
+        *frame = pointer_frame(pointer, pointer.sample(), scale);
+        frame.delta = [
+            frame.position[0] - previous[0],
+            frame.position[1] - previous[1],
+        ];
+        frame.scroll = pointer.wheel();
+    }
+    routed.push(PointerFrames::new(current));
+    Some(routed)
 }
 
 /// The pointer a single-pointer route follows: the mouse cursor when the window
@@ -222,25 +264,14 @@ fn primary_pointer(pointers: &[PointerFrame]) -> Option<usize> {
 }
 
 /// One window pointer in the shape routing consumes.
-fn pointer_frame(pointer: &WindowPointer, scale: f32) -> PointerFrame {
-    let position = pointer.position();
-    let delta = pointer.delta();
+fn pointer_frame(pointer: &WindowPointer, sample: WindowPointerSample, scale: f32) -> PointerFrame {
+    let position = sample.position;
     let mut buttons = UiPointerButtons::EMPTY;
-    for held in pointer.buttons().iter() {
+    for held in sample.buttons.iter() {
         if let Some(bit) = pointer_button_bit(semantic_button(held)) {
             buttons = buttons.with(bit);
         }
     }
-    let edge = |pressed: bool| {
-        pointer
-            .transitions()
-            .iter()
-            .filter(|edge| edge.pressed == pressed)
-            .find_map(|edge| match semantic_button(edge.button) {
-                UiPointerButton::None => None,
-                button => Some(button),
-            })
-    };
     PointerFrame {
         pointer: ui_pointer_id(pointer.id()),
         pointer_type: match pointer.kind() {
@@ -248,14 +279,14 @@ fn pointer_frame(pointer: &WindowPointer, scale: f32) -> PointerFrame {
             WindowPointerKind::Touch => UiPointerType::Touch,
             WindowPointerKind::Pen => UiPointerType::Pen,
         },
-        pressure: UiUnitScalar::new(pointer.pressure()).unwrap_or(UiUnitScalar::ZERO),
+        pressure: UiUnitScalar::new(sample.pressure).unwrap_or(UiUnitScalar::ZERO),
         position: [position[0] / scale, position[1] / scale],
-        delta: [delta[0] / scale, delta[1] / scale],
-        any_held: !pointer.buttons().is_empty(),
-        down: edge(true),
-        up: edge(false),
+        delta: [0.0; 2],
+        any_held: !sample.buttons.is_empty(),
+        down: None,
+        up: None,
         buttons,
-        scroll: pointer.wheel(),
+        scroll: [0.0; 2],
     }
 }
 
