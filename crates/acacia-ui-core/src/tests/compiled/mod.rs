@@ -362,6 +362,27 @@ fn bytes_from_another_schema_version_are_refused() {
 }
 
 #[test]
+fn stale_schema_is_reported_before_decoding_its_different_body_layout() {
+    let version = COMPILED_UI_DOCUMENT_SCHEMA_VERSION - 1;
+    let bytes = typed_payload::encode(CompiledUiDocument::TYPE_NAME, &(version, ()));
+    assert_eq!(
+        CompiledUiDocument::from_bytes(&bytes).unwrap_err(),
+        CompiledUiDocumentError::UnsupportedSchemaVersion {
+            found: version,
+            expected: COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
+        }
+    );
+    let malformed = typed_payload::encode(
+        CompiledUiDocument::TYPE_NAME,
+        &(COMPILED_UI_DOCUMENT_SCHEMA_VERSION, ()),
+    );
+    assert!(matches!(
+        CompiledUiDocument::from_bytes(&malformed),
+        Err(CompiledUiDocumentError::Decode(_))
+    ));
+}
+
+#[test]
 fn strings_are_interned_once() {
     let mut builder = CompiledStringsBuilder::new();
     let first = builder.intern("panel");

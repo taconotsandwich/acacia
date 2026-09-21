@@ -133,10 +133,10 @@ pub(super) use asset_lifecycle::project_import_service_for_project_target;
 pub(super) use asset_lifecycle::{
     asset_entries_from_import_transaction, asset_entries_from_store,
     asset_entry_from_registry_entry, begin_journaled_asset_write, commit_project_asset_write,
-    committed_generation, import_editor_target_if_absent, import_project_file, load_asset_registry,
-    load_asset_registry_with_scan, load_data_asset_manifest,
-    prepare_asset_registry_refresh_with_write, project_import_service_for_project,
-    refresh_data_asset_type_names, register_project_source_asset, stale_source_paths_from_assets,
+    committed_generation, import_project_file, load_asset_registry, load_asset_registry_with_scan,
+    load_data_asset_manifest, prepare_asset_registry_refresh_with_write, prepare_editor_target,
+    project_import_service_for_project, refresh_data_asset_type_names,
+    register_project_source_asset, stale_source_paths_from_assets,
     validate_asset_registry_for_project, AssetLifecycleScan, AssetRegistryRefreshFailure,
     EditorTargetHeal, PreparedAssetRegistryRefresh,
 };

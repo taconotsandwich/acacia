@@ -99,8 +99,8 @@ max_texture_size = 4096
 
 [records.action.importer]
 importer_id = "ui-document"
-algorithm_version = "source-composition-1"
-action_variant = "source-composition-1"
+algorithm_version = "source-composition-1/schema-14"
+action_variant = "source-composition-1/schema-14"
 package_identity = "acacia-ui"
 engine_identity = "0.1.0"
 
@@ -110,7 +110,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "b3ccb0d5-62fb-45f7-b8ca-6bc05e9fa09a"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "c485ab6717ef34a71b35834e915e1e9fb706f96ef098300eca7030ba6ae464c4"
+object_sha256 = "dd13925144c80458731533c9c8452c1d74c10262cdd65f5eb9dbc5ad45afecca"
 
 [[records]]
 

@@ -7,10 +7,9 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 use crate::state::{AssetLifecycleState, ConsoleLevel, EditorState, Node};
 
 use super::{
-    canonicalize_node_file_script_fields, existing_project_relative_file,
-    import_editor_target_if_absent, load_asset_registry, load_native_script_behaviors,
-    load_reference_editor_metadata, load_script_behavior_manifest,
-    project_import_service_for_project, recover_interrupted_package_refresh,
+    canonicalize_node_file_script_fields, existing_project_relative_file, load_asset_registry,
+    load_native_script_behaviors, load_reference_editor_metadata, load_script_behavior_manifest,
+    prepare_editor_target, project_import_service_for_project, recover_interrupted_package_refresh,
     refresh_data_asset_type_names, report_descriptor_manifest_status, resolve_engine_paths,
     script_manifest_console_level, writable_project_relative_file,
     write_directory_build_props_if_available, EditorProjectError, EditorTargetHeal,
@@ -59,10 +58,9 @@ fn open_project(
     write_directory_build_props_if_available(&project_dir)?;
     let removed_audio_bus_source = remove_superseded_audio_bus_source(&project_dir);
     let import_service = project_import_service_for_project(&project_dir)?;
-    // Before anything reads the registry: a project imported only for a
-    // shipping role has no manifest for the editor's target, and the editor
-    // reads no other. Heal it here so the load below sees the records.
-    let healed_editor_target = import_editor_target_if_absent(&import_service, &project_dir);
+    // Refresh the editor target before loading assets: a shipping-only import
+    // has no editor manifest, and an existing one may use an older importer.
+    let healed_editor_target = prepare_editor_target(&import_service, &project_dir);
     let project_name = manifest.project.name.clone();
     let loaded_world = load_startup_world(&project_dir, &manifest)?;
     let assets = load_asset_registry(&import_service, &project_dir)?;
@@ -81,12 +79,9 @@ fn open_project(
         project_dir.display().to_string(),
         viewport_status,
     );
-    // One line, after `set_project` so it survives the reset, and only for the
-    // case the user could not otherwise explain: a project that had been
-    // imported for some other target. A first import is what an unimported
-    // project gets, and says nothing. A failure here leaves the project
-    // openable but its imported assets unresolvable, which the expansion
-    // failures will say in their own words; do not block the open on it.
+    // Report refreshes after `set_project` so the reset does not erase them.
+    // A first import is expected and needs no notice. An import failure leaves
+    // the project open for repairs, with its diagnostic in the console.
     match healed_editor_target {
         Ok(EditorTargetHeal::AlreadyImported) | Ok(EditorTargetHeal::FirstImport { .. }) => {}
         Ok(EditorTargetHeal::ImportedForOtherTargetsOnly { imported }) => {
@@ -109,6 +104,14 @@ fn open_project(
                          asset map but never the imported files.",
                         if imported == 1 { "" } else { "s" }
                     ),
+                    "assets",
+                );
+            }
+        }
+        Ok(EditorTargetHeal::RefreshedStale { imported }) => {
+            if matches!(heal_diagnostics, HealDiagnostics::Report) && imported > 0 {
+                state.report_info(
+                    format!("Refreshed {imported} outdated asset imports for the editor."),
                     "assets",
                 );
             }

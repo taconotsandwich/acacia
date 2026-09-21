@@ -526,7 +526,7 @@ fn opening_a_checkout_that_ships_only_the_baseline_imports_it_for_this_machine()
     // store however complete its manifests look.
     assert!(
         matches!(
-            import_editor_target_if_absent(&service, &project_dir).unwrap(),
+            prepare_editor_target(&service, &project_dir).unwrap(),
             EditorTargetHeal::FirstImportOnThisMachine { .. }
         ),
         "a manifest read from the baseline is not an import this machine has done"

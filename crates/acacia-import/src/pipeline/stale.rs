@@ -17,6 +17,18 @@ impl ImportPipeline {
                 continue;
             };
             let full_path = self.asset_dir.join(source_path);
+            if self.registry_validation_mode == super::RegistryValidationMode::TolerateUnbound
+                && entry.importer().is_some_and(|binding| {
+                    !self
+                        .importer_registry
+                        .catalog()
+                        .importers()
+                        .iter()
+                        .any(|importer| importer.metadata().id == binding.importer_id())
+                })
+            {
+                continue;
+            }
             match full_path.symlink_metadata() {
                 Ok(_) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,

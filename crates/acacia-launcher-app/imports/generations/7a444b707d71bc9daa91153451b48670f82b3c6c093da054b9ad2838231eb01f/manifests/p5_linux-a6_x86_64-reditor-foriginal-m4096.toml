@@ -1,10 +1,10 @@
 schema = 6
 
 [target]
-platform = "macos"
-architecture = "aarch64"
-role = "client"
-texture_format = "bc"
+platform = "linux"
+architecture = "x86_64"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [[records]]
@@ -21,10 +21,10 @@ content_sha256 = "f932bec4d5814bd932217121d9ae529d1ae31727d48d7310ff376e83bc23a2
 [records.action.settings]
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
-role = "client"
-texture_format = "bc"
+platform = "linux"
+architecture = "x86_64"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -56,10 +56,10 @@ content_sha256 = "7d6a91d57d8b065a1739ee5bcd7e2b62f58901a71719ea3c2742ded3f13cf6
 [records.action.settings]
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
-role = "client"
-texture_format = "bc"
+platform = "linux"
+architecture = "x86_64"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -91,16 +91,16 @@ content_sha256 = "3d5c6c430a4da6e8db23208e741e1e4cba9fe26c8f7ce8023b54872596298c
 [records.action.settings]
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
-role = "client"
-texture_format = "bc"
+platform = "linux"
+architecture = "x86_64"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
 importer_id = "ui-document"
-algorithm_version = "source-composition-1"
-action_variant = "source-composition-1"
+algorithm_version = "source-composition-1/schema-14"
+action_variant = "source-composition-1/schema-14"
 package_identity = "acacia-ui"
 engine_identity = "0.1.0"
 
@@ -110,7 +110,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "b3ccb0d5-62fb-45f7-b8ca-6bc05e9fa09a"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "c485ab6717ef34a71b35834e915e1e9fb706f96ef098300eca7030ba6ae464c4"
+object_sha256 = "dd13925144c80458731533c9c8452c1d74c10262cdd65f5eb9dbc5ad45afecca"
 
 [[records]]
 
@@ -126,10 +126,10 @@ content_sha256 = "7b32d1dc79791bea413e9bb588e1231a99aa5134c99a120049acacaf9da77a
 [records.action.settings]
 
 [records.action.target]
-platform = "macos"
-architecture = "aarch64"
-role = "client"
-texture_format = "bc"
+platform = "linux"
+architecture = "x86_64"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]

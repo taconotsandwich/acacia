@@ -15,11 +15,9 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 use acacia_ui_compiler::{compile_ui_source, source::load_ui_source};
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_core::{CompiledUiDocument, COMPILED_UI_DOCUMENT_SCHEMA_VERSION};
 
 use crate::ui_authoring::ui_authoring_manifest;
-
-pub const UI_DOCUMENT_IMPORTER_ALGORITHM: &str = "source-composition-1";
 
 pub struct UIDocumentImporter;
 
@@ -27,7 +25,7 @@ impl Importer for UIDocumentImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "ui-document",
-            UI_DOCUMENT_IMPORTER_ALGORITHM,
+            format!("source-composition-1/schema-{COMPILED_UI_DOCUMENT_SCHEMA_VERSION}"),
             "acacia-ui",
             ["html"],
             ImportStage::Source,

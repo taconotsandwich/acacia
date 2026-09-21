@@ -163,17 +163,22 @@ impl CompiledUiDocument {
 
     /// The document `bytes` describe, or why they describe none.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, CompiledUiDocumentError> {
-        let payload: Payload = typed_payload::decode(Self::TYPE_NAME, bytes)
+        let (version, _) = typed_payload::decode_prefix::<u32>(Self::TYPE_NAME, bytes)
             .map_err(|error| CompiledUiDocumentError::Decode(error.to_string()))?;
-        if payload.schema_version != COMPILED_UI_DOCUMENT_SCHEMA_VERSION {
+        if version != COMPILED_UI_DOCUMENT_SCHEMA_VERSION {
             return Err(CompiledUiDocumentError::UnsupportedSchemaVersion {
-                found: payload.schema_version,
+                found: version,
                 expected: COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
             });
         }
-        validate::validate(&payload.document)?;
+        let Payload {
+            schema_version: _schema_version,
+            document,
+        } = typed_payload::decode(Self::TYPE_NAME, bytes)
+            .map_err(|error| CompiledUiDocumentError::Decode(error.to_string()))?;
+        validate::validate(&document)?;
         Ok(Self {
-            parts: payload.document,
+            parts: document,
             bytes: bytes.into(),
         })
     }
