@@ -132,6 +132,26 @@ pub fn project_graph_snapshot(snapshot: &GraphEditorSnapshot) -> Result<GraphPro
     GraphProjector::default().project(&snapshot.document, &selected)
 }
 
+pub fn project_node_preview(
+    snapshot: &GraphEditorSnapshot,
+    origin: [f32; 2],
+    node: &str,
+    position: [f32; 2],
+) -> Result<GraphProjection, String> {
+    let mut document = snapshot.document.clone();
+    let node = document
+        .nodes
+        .iter_mut()
+        .find(|candidate| candidate.id.to_string() == node)
+        .ok_or("The dragged graph node no longer exists")?;
+    node.position = [position[0] - origin[0], position[1] - origin[1]];
+    GraphProjector::default().project_at_origin(
+        &document,
+        &snapshot.view.selection.iter().copied().collect(),
+        origin,
+    )
+}
+
 fn graph_asset_name(snapshot: &GraphEditorSnapshot) -> String {
     snapshot
         .source_path

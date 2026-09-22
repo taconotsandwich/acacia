@@ -39,6 +39,8 @@ pub(super) struct Input {
     focus: Option<Focus>,
     hovered: Option<(u64, UiElementId)>,
     cursor: [f32; 2],
+    last_click: Option<(f64, [f32; 2])>,
+    canvas_click: bool,
     pub preview: GraphGesturePreview,
     pub access: Vec<(UiElementId, bool)>,
     pub focus_canvas: Option<UiElementId>,
@@ -67,6 +69,7 @@ impl Input {
     }
 
     fn cancel_capture(&mut self) -> bool {
+        self.canvas_click = false;
         self.gesture.cancel();
         self.preview = Default::default();
         if let Some(capture) = self.capture.take() {
@@ -137,8 +140,12 @@ impl Input {
 impl Graph {
     pub fn cancel(&mut self, session: &SessionHandle) -> bool {
         self.input.hovered = None;
+        self.edit_target = None;
+        self.input.last_click = None;
         let cancelled = self.input.cancel_capture();
-        self.input.release_focus(session) || cancelled
+        let edited = self.editing.cancel();
+        let menu = self.menus.cancel(session);
+        self.input.release_focus(session) || cancelled || edited || menu
     }
 
     pub fn handle(
@@ -148,8 +155,24 @@ impl Graph {
         snapshot: &UiPresentationSnapshot,
         elements: &Elements,
         session: &SessionHandle,
+        now: f64,
     ) -> Option<Result<(), String>> {
         let id = event.authored_id();
+        if let Some(owner) = owner {
+            self.menus.owner = Some(owner.clone());
+        }
+        if let Some(result) = self.editing.handle(event, session) {
+            if matches!(
+                event.kind(),
+                UiActionKind::Focus | UiActionKind::PointerDown
+            ) {
+                self.input.release_focus(session);
+            }
+            return Some(result);
+        }
+        if let Some(result) = self.menus.handle(event, session, self.bounds) {
+            return Some(result);
+        }
         let canvas_control = matches!(
             id,
             "graph-canvas" | "graph-node" | "graph-port" | "graph-minimap"
@@ -206,6 +229,7 @@ impl Graph {
             return None;
         }
         if event.kind() == UiActionKind::Focus && id == "graph-canvas" {
+            self.edit_target = Some(panel.asset);
             self.input
                 .claim_focus(event.source(), event.window(), owner?.clone(), session)?;
             return Some(Ok(()));
@@ -253,7 +277,38 @@ impl Graph {
         if canvas_control {
             self.input.cursor = point;
         }
+        if event.kind() == UiActionKind::Click
+            && id == "graph-canvas"
+            && pointer.button == UiPointerButton::Primary
+            && std::mem::take(&mut self.input.canvas_click)
+        {
+            let surface = [
+                (point[0] - panel.pan[0]) / panel.zoom,
+                (point[1] - panel.pan[1]) / panel.zoom,
+            ];
+            let blank = session.with_services(move |services| {
+                services.graph_surface().hit_at(surface).kind.is_empty()
+            })?;
+            if blank {
+                let double = self
+                    .input
+                    .last_click
+                    .take()
+                    .is_some_and(|(previous, origin)| {
+                        now - previous <= 0.35
+                            && (point[0] - origin[0]).abs() <= 4.0
+                            && (point[1] - origin[1]).abs() <= 4.0
+                    });
+                if double {
+                    self.menus.open_create(session, point);
+                } else {
+                    self.input.last_click = Some((now, point));
+                }
+            }
+            return Some(Ok(()));
+        }
         if event.kind() == UiActionKind::PointerDown && canvas_control {
+            self.edit_target = Some(panel.asset);
             if id == "graph-minimap" && pointer.button != UiPointerButton::Primary {
                 return None;
             }
@@ -291,7 +346,15 @@ impl Graph {
                 UiPointerButton::Primary if minimap.is_some() => GraphPress::Center {
                     viewport: [self.bounds[2], self.bounds[3]],
                 },
-                UiPointerButton::Primary => GraphPress::Canvas,
+                UiPointerButton::Primary => match event.item_text_key() {
+                    Some(key) if id == "graph-node" => {
+                        GraphPress::Node(key.strip_prefix("node:")?.into())
+                    }
+                    Some(key) if id == "graph-port" => {
+                        GraphPress::Port(key.strip_prefix("port:")?.into())
+                    }
+                    _ => GraphPress::Canvas,
+                },
                 _ => return None,
             };
             let point = minimap.map_or(point, |map| {
@@ -354,6 +417,10 @@ impl Graph {
                 end
             })?;
             self.input.cancel_capture();
+            self.input.canvas_click = end.canvas_click;
+            if end.context_menu {
+                self.menus.open_context(session, point);
+            }
             Some(end.command.map_or(Ok(()), crate::actions::result))
         } else {
             self.input.gesture = gesture;
@@ -367,6 +434,9 @@ impl Graph {
         snapshot: &UiPresentationSnapshot,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
+        if let Some(result) = self.menus.keyboard(frames, session) {
+            return Some(result);
+        }
         if let Some((window, _)) = self.input.hovered {
             if let (Some(frame), Some(panel)) = (frames.get(WindowId(window)), self.panel.as_ref())
             {
@@ -396,11 +466,32 @@ impl Graph {
             return None;
         }
         let key = frame.key_transitions().iter().find(|key| {
-            key.pressed && !key.modifiers.alt && !key.modifiers.control && !key.modifiers.meta
+            key.pressed
+                && !key.modifiers.alt
+                && matches!(
+                    key.control_path.as_str(),
+                    "Keyboard/Delete"
+                        | "Keyboard/Backspace"
+                        | "Keyboard/Space"
+                        | "Keyboard/F"
+                        | "Keyboard/A"
+                        | "Keyboard/Escape"
+                )
         })?;
+        let command = key.modifiers.control || key.modifiers.meta;
         match key.control_path.as_str() {
-            "Keyboard/F" => Some(self.frame_selection(session)),
-            "Keyboard/A" => Some(session.with_services(|services| {
+            "Keyboard/Delete" | "Keyboard/Backspace" if !command => {
+                Some(crate::actions::result(session.command(|session| {
+                    session.delete_selected_graph_elements().0
+                })?))
+            }
+            "Keyboard/Space" if !command => {
+                self.menus
+                    .open_create(session, [self.bounds[2] / 2.0, self.bounds[3] / 2.0]);
+                Some(Ok(()))
+            }
+            "Keyboard/F" if !command => Some(self.frame_selection(session)),
+            "Keyboard/A" if command => Some(session.with_services(|services| {
                 let elements = services.graph_surface().selectable_elements();
                 crate::actions::result(
                     services

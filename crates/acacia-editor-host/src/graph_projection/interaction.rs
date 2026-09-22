@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn graph_wire_segment(start: [f32; 2], end: [f32; 2]) -> String {
+pub fn graph_wire_segment(start: [f32; 2], end: [f32; 2]) -> String {
     let tangent = ((end[0] - start[0]).abs() * 0.5).clamp(48.0, 180.0);
     format!(
         "M {} {} C {} {}, {} {}, {} {}",

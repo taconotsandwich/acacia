@@ -35,6 +35,14 @@
 .graph-minimap-node.selected { background-color: #707070; border-color: #eeeeee; }
 #graph-minimap-viewport { position: absolute; background-color: #ffffff08; border-width: 1px; border-color: #eeeeee; pointer-events: none; }
 #graph-marquee { position: absolute; background-color: #ffffff18; border-width: 1px; border-color: #eeeeee; pointer-events: none; }
+#graph-guides { pointer-events: none; }
+#graph-menu-anchor { position: absolute; width: 1px; height: 1px; pointer-events: none; }
+#graph-create-popup { width: 320px; padding: 8px; gap: 6px; }
+#graph-create-filter { height: 26px; }
+#graph-create-options { max-height: 300px; overflow-y: auto; }
+.graph-option { display: flex; width: 100%; height: 28px; align-items: center; padding: 0 8px; gap: 8px; text-align: left; background-color: transparent; }
+.graph-option.highlighted { background-color: #282828; }
+.graph-option-category { flex-grow: 1; text-align: right; color: #9a9a9a; font-size: 10px; }
 .graph-footer { display: flex; gap: 8px; height: 20px; flex-shrink: 0; padding: 0 8px; background-color: #080808; border-top-width: 1px; border-color: #343434; color: #9a9a9a; font-size: 10px; }
 .graph-footer label { overflow: hidden; white-space: nowrap; }
 .graph-footer .graph-status { flex-grow: 1; text-align: right; }
@@ -62,7 +70,7 @@
         <div id="graph-property-swatch" class="graph-swatch" data-bind-visible="$item.color"></div>
         <input id="graph-property-value" data-bind-visible="$item.scalar" data-bind-value="$item.value">
         <toggle id="graph-property-toggle" data-bind-visible="$item.toggle" data-bind-checked="$item.checked"></toggle>
-        <button id="graph-property-enum" data-bind-visible="$item.enum" data-bind-text="$item.value"></button>
+        <button id="graph-property-enum" data-action="graph-property-enum" data-bind-visible="$item.enum" data-bind-text="$item.value"></button>
         <input id="graph-property-0" data-bind-visible="$item.vector" data-bind-value="$item.x">
         <input id="graph-property-1" data-bind-visible="$item.vector" data-bind-value="$item.y">
         <input id="graph-property-2" data-bind-visible="$item.z-visible" data-bind-value="$item.z">
@@ -74,11 +82,21 @@
 <ui-template name="graph-minimap-row">
   <div id="graph-minimap-node" class="graph-minimap-node" data-item-key="$key" data-bind-class="$item.class"></div>
 </ui-template>
+<ui-template name="graph-create-option-row">
+  <button id="graph-create-option" class="graph-option" data-action="graph-create-option" data-item-key="$key" data-bind-class="$item.class"><label data-bind-text="$item.label"></label><label class="graph-option-category" data-bind-text="$item.category"></label></button>
+</ui-template>
+<ui-template name="graph-enum-option-row">
+  <button id="graph-enum-option" class="graph-option" data-action="graph-enum-option" data-item-key="$key" data-bind-class="$item.class" data-bind-text="$item.label" default-focus="true"></button>
+</ui-template>
+<ui-template name="graph-context-row">
+  <button id="graph-context-command" class="graph-option" data-action="graph-context-command" data-item-key="$key" data-bind-text="$item.label" data-bind-enabled="$item.enabled"></button>
+</ui-template>
 <ui-component name="graph-panel">
   <div id="graph-panel" class="panel">
     <div class="timeline-toolbar">
       <label data-bind-text="graph-domain"></label>
-      <button id="graph-create" data-bind-enabled="graph-selected" title="Create node (Space)">Create</button>
+      <button id="graph-create" data-action="graph-create" data-bind-enabled="graph-selected" title="Create node (Space)">Create</button>
+      <button id="graph-delete" data-action="graph-delete" data-bind-enabled="graph-selected" title="Delete selection">Delete</button>
       <button id="graph-frame" data-action="graph-frame" data-bind-enabled="graph-selected" title="Frame selection (F)">Frame</button>
       <toggle id="graph-snap" data-bind-checked="graph-snap">Snap</toggle>
       <toggle id="graph-map" data-bind-checked="graph-map">Map</toggle>
@@ -93,12 +111,21 @@
         <div id="graph-backdrops" class="graph-layer" data-items="graph-backdrops" data-item-template="graph-backdrop-row"></div>
         <div id="graph-wires" class="graph-layer" data-items="graph-wires" data-item-template="graph-wire-row"></div>
         <div id="graph-items" class="graph-layer" data-items="graph-items" data-item-template="graph-item-row"></div>
+        <div id="graph-guides" class="graph-layer" data-items="graph-guides" data-item-template="graph-wire-row"></div>
       </div>
       <button id="graph-minimap" data-bind-visible="graph-map-visible" accessibility-label="Graph minimap">
         <div id="graph-minimap-nodes" class="graph-layer" data-items="graph-minimap-nodes" data-item-template="graph-minimap-row"></div>
         <div id="graph-minimap-viewport"></div>
       </button>
       <div id="graph-marquee" data-bind-visible="graph-marquee"></div>
+      <div id="graph-menu-anchor"></div>
+      <context-menu id="graph-create-popup" class="editor-menu" popup-placement="bottom" modal="true">
+        <input id="graph-create-filter" placeholder="Search nodes…" data-bind-value="graph-create-filter" default-focus="true">
+        <div id="graph-create-options" data-items="graph-create-options" data-item-template="graph-create-option-row"></div>
+        <label data-bind-visible="graph-create-empty">Enter a node kind and press Enter.</label>
+      </context-menu>
+      <context-menu id="graph-enum-popup" class="editor-menu" popup-placement="bottom" modal="true" data-items="graph-enum-options" data-item-template="graph-enum-option-row"></context-menu>
+      <context-menu id="graph-context" class="editor-menu" popup-placement="bottom" modal="true" data-items="graph-context" data-item-template="graph-context-row"></context-menu>
     </div>
     <div class="graph-footer"><label data-bind-text="graph-name"></label><label class="graph-status" data-bind-text="graph-status"></label></div>
   </div>

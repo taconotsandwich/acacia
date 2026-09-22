@@ -67,6 +67,7 @@ impl EditorShell {
             dock_frame.as_ref(),
             &self.authoring,
         );
+        self.graph.configure_menu(&mut menu_model, session);
         let native_menus = cx
             .resource::<acacia_window::WindowMenus>()
             .is_some_and(|menus| menus.native());

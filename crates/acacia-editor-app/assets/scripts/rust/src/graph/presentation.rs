@@ -45,6 +45,9 @@ impl Graph {
             self.items.clear(commands);
             self.document = Some((document, generation));
         }
+        self.editing.publish(commands);
+        self.menus
+            .publish(commands, document, elements, collections, self.clipboard);
         for (element, captured) in self.input.access.drain(..) {
             if captured {
                 commands.declare_access(element);
@@ -125,6 +128,7 @@ impl Graph {
                 "graph-grid",
                 "graph-backdrops",
                 "graph-wires",
+                "graph-guides",
                 "graph-items",
                 "graph-minimap-nodes",
             ] {
@@ -133,7 +137,9 @@ impl Graph {
             self.items.retain(commands, |_, _, _| false);
             return;
         };
-        let projection = &panel.projection;
+        let mut projection = panel.projection.clone();
+        self.editing.preserve(&mut projection);
+        let projection = &projection;
         let pan = self.input.preview.pan.unwrap_or(panel.pan);
         if let Some(surface) = elements.get("graph-surface") {
             geometry::length(
@@ -208,35 +214,79 @@ impl Graph {
             paints.push(paint);
         }
         frame.publish("graph-backdrops", backdrops, paints);
-        frame.publish(
-            "graph-wires",
-            projection
-                .wires
-                .iter()
-                .map(|wire| {
-                    UiCollectionRow::new(wire.id.to_string())
-                        .text("path", &wire.path)
-                        .number("stroke", if wire.selected { 3.0 } else { 2.0 })
-                })
-                .collect(),
-            projection
-                .wires
-                .iter()
-                .map(|wire| {
-                    let mut paint = Paint::new(wire.id.to_string(), "graph-wire");
-                    let [r, g, b] = wire.tint;
-                    paint.colors.push((
-                        "color",
-                        if wire.selected {
-                            [238, 238, 238, 255]
-                        } else {
-                            [r, g, b, 255]
-                        },
-                    ));
-                    paint
-                })
-                .collect(),
-        );
+        let mut wires = projection
+            .wires
+            .iter()
+            .map(|wire| {
+                UiCollectionRow::new(wire.id.to_string())
+                    .text("path", &wire.path)
+                    .number("stroke", if wire.selected { 3.0 } else { 2.0 })
+            })
+            .collect::<Vec<_>>();
+        let mut wire_paints = projection
+            .wires
+            .iter()
+            .map(|wire| {
+                let mut paint = Paint::new(wire.id.to_string(), "graph-wire");
+                let [r, g, b] = wire.tint;
+                paint.colors.push((
+                    "color",
+                    if wire.selected {
+                        [238, 238, 238, 255]
+                    } else {
+                        [r, g, b, 255]
+                    },
+                ));
+                paint
+            })
+            .collect::<Vec<_>>();
+        if let Some(wire) = &self.input.preview.wire {
+            let (start, end) = if wire.output {
+                (wire.origin, wire.cursor)
+            } else {
+                (wire.cursor, wire.origin)
+            };
+            wires.push(
+                UiCollectionRow::new("preview")
+                    .text(
+                        "path",
+                        &acacia_editor_host::graph_projection::graph_wire_segment(start, end),
+                    )
+                    .number("stroke", 2.0),
+            );
+            let mut paint = Paint::new("preview", "graph-wire");
+            let [r, g, b] = wire.tint;
+            paint.colors.push(("color", [r, g, b, 255]));
+            wire_paints.push(paint);
+        }
+        frame.publish("graph-wires", wires, wire_paints);
+        let mut guides = Vec::new();
+        let mut guide_paints = Vec::new();
+        for (index, guide) in self.input.preview.guides.iter().enumerate() {
+            let (start, end) = if guide.orientation == "vertical" {
+                (
+                    [guide.position, guide.span_from],
+                    [guide.position, guide.span_to],
+                )
+            } else {
+                (
+                    [guide.span_from, guide.position],
+                    [guide.span_to, guide.position],
+                )
+            };
+            guides.push(
+                UiCollectionRow::new(index.to_string())
+                    .text(
+                        "path",
+                        &format!("M {} {} L {} {}", start[0], start[1], end[0], end[1]),
+                    )
+                    .number("stroke", 1.0 / panel.zoom as f64),
+            );
+            let mut paint = Paint::new(index.to_string(), "graph-wire");
+            paint.colors.push(("color", [238, 238, 238, 160]));
+            guide_paints.push(paint);
+        }
+        frame.publish("graph-guides", guides, guide_paints);
 
         let mut records = Vec::new();
         let mut paints = Vec::new();

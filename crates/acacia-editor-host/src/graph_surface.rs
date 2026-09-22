@@ -189,7 +189,9 @@ pub mod gesture;
 mod menus;
 pub use menus::{ContextAction, GraphMenuView};
 mod project;
-pub use project::{project_graph_snapshot, reconcile_graph_origin_shift, GraphPanel};
+pub use project::{
+    project_graph_snapshot, project_node_preview, reconcile_graph_origin_shift, GraphPanel,
+};
 
 #[cfg(test)]
 #[path = "tests/graph_surface/mod.rs"]

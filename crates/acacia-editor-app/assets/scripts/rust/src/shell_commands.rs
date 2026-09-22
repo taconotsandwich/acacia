@@ -50,6 +50,8 @@ impl EditorShell {
                 return Some(result);
             }
         }
-        actions::execute(action, session)
+        self.graph
+            .command(action, session)
+            .or_else(|| actions::execute(action, session))
     }
 }

@@ -35,6 +35,7 @@ pub struct GraphWirePreview {
 #[derive(Default)]
 pub struct GraphGestureEnd {
     pub command: Option<EditorCommandResult>,
+    pub canvas_click: bool,
     pub context_menu: bool,
     pub rejected_port: String,
 }
@@ -220,6 +221,7 @@ impl GraphGesture {
                     });
                     Some(session.select_graph_elements(elements, capture.additive))
                 } else if !capture.moved {
+                    end.canvas_click = true;
                     Some(session.select_graph_element_by_id(hit.kind, &hit.id, capture.additive))
                 } else {
                     None

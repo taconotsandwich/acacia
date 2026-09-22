@@ -6,10 +6,26 @@ const RICH: &[u8] = include_bytes!(concat!(
     "/../../../../acacia-graph/tests/fixtures/rich.acaciadata"
 ));
 
+#[path = "graph/menus.rs"]
+mod context_menus;
+#[path = "graph/editing.rs"]
+mod editing;
 #[path = "graph/navigation.rs"]
 mod navigation;
 
 fn project_fixture() -> (
+    tempfile::TempDir,
+    App,
+    SessionThread,
+    acacia_core::Entity,
+    std::path::PathBuf,
+) {
+    project_fixture_source(RICH)
+}
+
+fn project_fixture_source(
+    bytes: &[u8],
+) -> (
     tempfile::TempDir,
     App,
     SessionThread,
@@ -32,7 +48,7 @@ fn project_fixture() -> (
     let (_, mut session) = acacia_editor_host::project_init::open_project(&root).unwrap();
     let source = root.join("assets/graphs/example.acaciadata");
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
-    std::fs::write(&source, RICH).unwrap();
+    std::fs::write(&source, bytes).unwrap();
     let registered = session.register_asset("assets/graphs/example.acaciadata");
     assert!(registered.is_success(), "{registered:?}");
     let asset = session
@@ -174,6 +190,54 @@ fn graph_controls_rebind_after_document_reload() {
     );
     assert_eq!(std::fs::read(&source).unwrap(), before);
     drop(store);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn graph_queries_publish_only_origin_compensation_and_discard_stale_previews() {
+    let (_temp, mut app, thread, _entity, source) = project_fixture();
+    let handle = thread.handle();
+    let version = handle.version();
+    let frame = handle
+        .graph_frame(None, None)
+        .unwrap()
+        .panel
+        .unwrap()
+        .unwrap();
+    assert_eq!(handle.version(), version);
+    handle
+        .command(|session| session.move_graph_node(SOURCE, -1000.0, -1000.0).0)
+        .unwrap();
+    let after = std::fs::read(&source).unwrap();
+    let version = handle.version();
+    let current = handle
+        .graph_frame(
+            None,
+            Some(acacia_editor_host::session_thread::GraphNodePreview {
+                asset: frame.asset,
+                revision: frame.revision,
+                node: SOURCE.into(),
+                position: [100.0, 100.0],
+            }),
+        )
+        .unwrap()
+        .panel
+        .unwrap()
+        .unwrap();
+    assert_eq!(handle.version(), version + 1);
+    assert_ne!(current.projection.origin, frame.projection.origin);
+    let projected = current
+        .projection
+        .nodes
+        .iter()
+        .find(|node| node.id.to_string() == SOURCE)
+        .unwrap();
+    assert_eq!(projected.rect.x, current.projection.origin[0] - 1000.0);
+    let version = handle.version();
+    handle.graph_frame(None, None).unwrap();
+    assert_eq!(handle.version(), version);
+    assert_eq!(std::fs::read(&source).unwrap(), after);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

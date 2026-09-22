@@ -7,8 +7,11 @@ use acacia_ui_api::UiElementId;
 
 use crate::{collection_elements::CollectionElements, elements::Elements};
 
+mod commands;
+mod editing;
 mod geometry;
 mod input;
+mod menus;
 mod presentation;
 mod rows;
 
@@ -21,6 +24,10 @@ pub struct Graph {
     error: String,
     bounds: [f32; 4],
     input: input::Input,
+    editing: editing::Editing,
+    menus: menus::Menus,
+    edit_target: Option<acacia_core::AssetId>,
+    clipboard: bool,
 }
 
 impl Graph {
@@ -44,22 +51,41 @@ impl Graph {
             .unwrap_or_default();
         let changed = self.bounds != bounds;
         self.bounds = bounds;
+        if bounds[2] <= 0.0 || bounds[3] <= 0.0 {
+            self.edit_target = None;
+        }
         let cancelled = self.input.observe(snapshot, frames, session, changed);
-        changed || cancelled
+        let edit_cancelled =
+            self.editing
+                .observe(snapshot, session, bounds[2] <= 0.0 || bounds[3] <= 0.0);
+        changed || cancelled || edit_cancelled
     }
 
     pub fn refresh(&mut self, session: &SessionHandle) {
-        let Some((result, view)) = session.with_services(|services| {
-            let surface = services.graph_surface();
-            let panel = surface.project_session(&mut services.session().borrow_mut());
-            (panel, surface.view())
-        }) else {
+        let node = self
+            .input
+            .preview
+            .node
+            .clone()
+            .zip(self.panel.as_ref())
+            .map(|((node, position), panel)| {
+                acacia_editor_host::session_thread::GraphNodePreview {
+                    asset: panel.asset,
+                    revision: panel.revision,
+                    node,
+                    position,
+                }
+            });
+        let owner = self.menus.owner.clone();
+        let Some(frame) = session.graph_frame(owner, node) else {
             self.panel = None;
             self.error.clear();
             return;
         };
-        self.view = view;
-        match result {
+        self.view = frame.view;
+        self.clipboard = frame.clipboard;
+        self.menus.view = frame.menus.unwrap_or_default();
+        match frame.panel {
             Ok(panel) => {
                 self.panel = panel;
                 self.error.clear();

@@ -45,6 +45,8 @@ mod state;
 use state::SessionState;
 mod frame;
 pub use frame::SessionFrame;
+mod graph;
+pub use graph::{GraphFrame, GraphNodePreview};
 mod control;
 mod thumbnails;
 pub use thumbnails::AssetThumbnail;

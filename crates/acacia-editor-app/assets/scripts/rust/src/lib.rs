@@ -281,6 +281,7 @@ impl Update for EditorShell {
                 continue;
             }
             self.last_action = event.sequence();
+            changed |= self.graph.observe_event(event);
             if let Some(result) = self.modal_event(event, cx, &session, metrics) {
                 self.graph.cancel(&session);
                 self.viewport.release(&session);
@@ -333,6 +334,7 @@ impl Update for EditorShell {
                         &snapshot,
                         &self.elements,
                         &session,
+                        cx.elapsed(),
                     )
                 })
             {

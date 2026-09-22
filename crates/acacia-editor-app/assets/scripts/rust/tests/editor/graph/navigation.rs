@@ -108,7 +108,15 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
                 .graph_focused(&acacia_editor::dock::controller::DockWindow::Main)
         })
         .unwrap());
-    viewport::keys(&mut app, &[("A", true), ("A", false)]);
+    viewport::keys(
+        &mut app,
+        &[
+            ("LeftCtrl", true),
+            ("A", true),
+            ("A", false),
+            ("LeftCtrl", false),
+        ],
+    );
     assert!(
         thread
             .handle()

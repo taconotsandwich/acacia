@@ -18,12 +18,12 @@ mod bounds;
 mod interaction;
 
 pub use bounds::{graph_bounds, minimap_fit_region, minimap_transform, MinimapTransform};
-use interaction::graph_wire_segment;
 #[cfg(test)]
 use interaction::{cubic_point, graph_wire_at};
 pub use interaction::{
-    graph_drag_snap, graph_elements_in_rect, graph_hit_at, rank_graph_create_options,
-    GraphCreateCandidate, GraphGuide, GraphHit, GraphSnap, GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID,
+    graph_drag_snap, graph_elements_in_rect, graph_hit_at, graph_wire_segment,
+    rank_graph_create_options, GraphCreateCandidate, GraphGuide, GraphHit, GraphSnap,
+    GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID,
 };
 
 const NODE_WIDTH: f32 = 216.0;
@@ -179,6 +179,16 @@ impl GraphProjector {
     ) -> Result<GraphProjection, String> {
         let bounds = graph_bounds(graph);
         let origin = [GRAPH_MARGIN - bounds.x, GRAPH_MARGIN - bounds.y];
+        self.project_at_origin(graph, selected, origin)
+    }
+
+    pub fn project_at_origin(
+        &self,
+        graph: &GraphDocument,
+        selected: &HashSet<GraphElementId>,
+        origin: [f32; 2],
+    ) -> Result<GraphProjection, String> {
+        let bounds = graph_bounds(graph);
         let surface_width = (bounds.width + GRAPH_MARGIN * 2.0)
             .clamp(MIN_SURFACE_WIDTH, MAX_SURFACE_EXTENT)
             .ceil() as u32;
