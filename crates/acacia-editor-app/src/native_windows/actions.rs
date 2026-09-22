@@ -3,6 +3,9 @@ use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_ui::dock::DockAction;
 use acacia_window::{WindowId, WindowState, PRIMARY_WINDOW_ID};
 
+#[cfg(test)]
+mod tests;
+
 pub(super) fn translate(
     action: &mut DockAction,
     source: u64,
@@ -59,8 +62,8 @@ pub(super) fn apply(services: &EditorServices, owner: &DockWindow, action: DockA
             false
         }
         DockAction::FinishPanelDrag(position) => {
-            dock.finish_panel_drag(owner, position);
-            true
+            dock.finish_panel_drag(owner, position)
+                != acacia_editor::dock::controller::PanelDrop::None
         }
         DockAction::CancelPanelDrag => {
             dock.cancel_panel_drag(owner);

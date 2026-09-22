@@ -456,6 +456,8 @@ fn inspector_draft_cannot_edit_a_new_selection() {
 
 #[path = "editor/dock.rs"]
 mod dock;
+#[path = "editor/dock_gestures.rs"]
+mod dock_gestures;
 
 #[path = "editor/activity.rs"]
 mod activity;

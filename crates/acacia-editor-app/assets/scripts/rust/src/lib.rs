@@ -156,10 +156,12 @@ impl Update for EditorShell {
         changed |= cx
             .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.inspector.fields.observe(&snapshot, &self.elements));
+        let mut cancel_dock = false;
         if let (Some(snapshot), Some(frames)) = (
             cx.resource::<UiPresentationSnapshot>(),
             cx.resource::<WindowInputFrames>(),
         ) {
+            cancel_dock = self.dock.lost_capture(&snapshot, &frames);
             changed |= self
                 .graph
                 .observe(&snapshot, &frames, &self.elements, &session);
@@ -192,6 +194,11 @@ impl Update for EditorShell {
             changed |=
                 self.animation
                     .observe(&snapshot, &frames, &self.elements, visible, &session);
+        }
+        if cancel_dock {
+            if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
+                changed |= self.dock.cancel(&mut dock);
+            }
         }
         let incoming = if dock_bounds.is_some_and(|(window, _)| window == 0) {
             cx.resource_mut::<EditorPlatform>()
@@ -300,6 +307,9 @@ impl Update for EditorShell {
             }
             changed |= self.graph.observe_event(event);
             if let Some(result) = self.modal_event(event, cx, &session, metrics) {
+                if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
+                    self.dock.cancel(&mut dock);
+                }
                 self.graph.cancel(&session);
                 self.viewport.release(&session);
                 self.asset_preview.cancel();
@@ -506,6 +516,9 @@ impl Update for EditorShell {
                 .is_some_and(|workflow| workflow.rebuild.is_some());
         if modal_open {
             self.pending_native_context = None;
+            if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
+                changed |= self.dock.cancel(&mut dock);
+            }
             changed |= self.graph.cancel(&session);
             changed |= self.animation.cancel(&session);
             self.notifications
@@ -543,6 +556,9 @@ impl Update for EditorShell {
 
 impl acacia_script_rs::OnDisable for EditorShell {
     fn on_disable(&mut self, cx: &mut ScriptCtx) {
+        if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
+            self.dock.cancel(&mut dock);
+        }
         self.asset_drag.cancel();
         let canvas = cx.entity();
         if let Some(mut thumbnails) = cx.resource_mut::<EditorThumbnails>() {

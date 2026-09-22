@@ -17,6 +17,7 @@ pub struct DockView {
     frame: Option<DockFrame>,
     items: crate::collection_elements::CollectionElements,
     gesture: PointerGesture,
+    capture: Option<(UiElementId, u64)>,
     splitter: Option<bool>,
     pointer_terminal: bool,
 }
@@ -24,6 +25,43 @@ pub struct DockView {
 impl DockView {
     pub fn begin_frame(&mut self) {
         self.pointer_terminal = false;
+    }
+
+    pub fn cancel(&mut self, dock: &mut EditorDock) -> bool {
+        let Some((_, window)) = self.capture.take() else {
+            return false;
+        };
+        let action = if self.splitter.take().is_some() {
+            DockAction::FinishSplitterDrag
+        } else {
+            DockAction::CancelPanelDrag
+        };
+        self.gesture = PointerGesture::default();
+        dock.requests.push(DockRequest { window, action });
+        true
+    }
+
+    pub fn lost_capture(
+        &self,
+        snapshot: &UiPresentationSnapshot,
+        frames: &acacia_window::WindowInputFrames,
+    ) -> bool {
+        let Some((element, window)) = self.capture else {
+            return false;
+        };
+        snapshot
+            .element(element)
+            .is_none_or(|element| !element.visible.get())
+            || frames
+                .get(acacia_window::WindowId(window))
+                .is_none_or(|frame| {
+                    !frame.focused()
+                        || frame.focus_lost()
+                        || frame
+                            .key_transitions()
+                            .iter()
+                            .any(|key| key.pressed && key.control_path == "Keyboard/Escape")
+                })
     }
 
     pub fn matches(&self, frame: Option<&DockFrame>) -> bool {
@@ -35,6 +73,16 @@ impl DockView {
     }
 
     pub fn handle(&mut self, event: &UiActionEvent, dock: &mut EditorDock) -> bool {
+        if self
+            .capture
+            .is_some_and(|(source, _)| source == event.source())
+            && matches!(
+                event.kind(),
+                UiActionKind::PointerCancel | UiActionKind::Unmounted
+            )
+        {
+            return self.cancel(dock);
+        }
         let action = match (event.authored_id(), event.payload()) {
             ("dock-tab", Some(UiActionPayloadData::Pointer(pointer))) => {
                 let transition = match event.kind() {
@@ -57,6 +105,15 @@ impl DockView {
                 };
                 let position = [pointer.window_x, pointer.window_y];
                 self.pointer_terminal = transition == Event::Release;
+                if transition == Event::Press {
+                    self.cancel(dock);
+                    self.capture = Some((event.source(), event.window()));
+                } else if self.capture != Some((event.source(), event.window())) {
+                    return true;
+                }
+                if transition == Event::Release {
+                    self.capture = None;
+                }
                 match self
                     .gesture
                     .transition(transition, panel, position, true, Policy::DOCK)
@@ -99,8 +156,9 @@ impl DockView {
                 let index = event
                     .item_text_key()
                     .and_then(|key| key.parse::<usize>().ok());
-                let Some(splitter) =
-                    index.and_then(|index| self.frame.as_ref()?.splitters.get(index))
+                let Some(vertical) = index
+                    .and_then(|index| self.frame.as_ref()?.splitters.get(index))
+                    .map(|splitter| splitter.vertical)
                 else {
                     return false;
                 };
@@ -109,7 +167,7 @@ impl DockView {
                     .get(&event.window())
                     .copied()
                     .unwrap_or_default();
-                let cursor = if splitter.vertical {
+                let cursor = if vertical {
                     pointer.window_x - origin[0]
                 } else {
                     pointer.window_y - origin[1]
@@ -118,18 +176,26 @@ impl DockView {
                     UiActionKind::PointerDown
                         if pointer.button == acacia_ui_api::UiPointerButton::Primary =>
                     {
-                        self.splitter = Some(splitter.vertical);
+                        self.cancel(dock);
+                        self.capture = Some((event.source(), event.window()));
+                        self.splitter = Some(vertical);
                         Some(DockAction::BeginSplitterDrag {
                             index: index.unwrap(),
                             cursor,
                         })
                     }
-                    UiActionKind::PointerMove if self.splitter.is_some() => {
+                    UiActionKind::PointerMove
+                        if self.splitter.is_some()
+                            && self.capture == Some((event.source(), event.window())) =>
+                    {
                         Some(DockAction::MoveSplitterDrag(cursor))
                     }
-                    UiActionKind::PointerUp | UiActionKind::PointerCancel
-                        if self.splitter.take().is_some() =>
+                    UiActionKind::PointerUp
+                        if pointer.button == acacia_ui_api::UiPointerButton::Primary
+                            && self.capture == Some((event.source(), event.window()))
+                            && self.splitter.take().is_some() =>
                     {
+                        self.capture = None;
                         Some(DockAction::FinishSplitterDrag)
                     }
                     _ => None,
