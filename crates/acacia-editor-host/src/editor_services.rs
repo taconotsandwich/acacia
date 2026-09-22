@@ -47,6 +47,7 @@ pub struct EditorServices {
     #[cfg(feature = "editor-package-acacia-graph")]
     graph_surface: crate::graph_surface::GraphSurfaceState,
     extensions_active: Cell<bool>,
+    extension_invocations: RefCell<crate::managed_editor::ExtensionInvocations>,
     shut_down: Cell<bool>,
 }
 
@@ -83,6 +84,7 @@ impl EditorServices {
             #[cfg(feature = "editor-package-acacia-graph")]
             graph_surface: crate::graph_surface::GraphSurfaceState::new(),
             extensions_active: Cell::new(false),
+            extension_invocations: RefCell::default(),
             shut_down: Cell::new(false),
         })
     }

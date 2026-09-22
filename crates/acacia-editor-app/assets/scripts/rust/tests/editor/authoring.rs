@@ -104,3 +104,73 @@ fn a_rebuild_prompt_blocks_an_already_queued_creation() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn unavailable_extension_commands_are_disabled_and_removed_commands_cannot_reach_coreclr() {
+    use acacia_editor_host::managed_editor::{
+        CommandDeclaration, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations,
+        MenuItemDeclaration,
+    };
+    let (mut app, thread, entity) = service_fixture();
+    let declarations = thread
+        .handle()
+        .with_services(|services| {
+            services
+                .install_extensions(LoadedEditorDeclarations::from_provider(
+                    ManagedEditorDeclarations {
+                        commands: vec![CommandDeclaration {
+                            id: "fixture.command".into(),
+                            display_name: "Fixture".into(),
+                            category: "Test".into(),
+                            description: String::new(),
+                        }],
+                        menu_items: vec![MenuItemDeclaration {
+                            path: "Test/Fixture".into(),
+                            command_id: "fixture.command".into(),
+                            order: 0,
+                        }],
+                        ..Default::default()
+                    },
+                    ExtensionProvider::Rust,
+                ))
+                .unwrap();
+            EditorDeclarationSnapshot::from_services(services)
+        })
+        .unwrap();
+    app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
+    settle(&mut app);
+    assert!(!app.world.resource_mut::<WindowMenus>().activate(
+        PRIMARY_WINDOW_ID,
+        "managed:fixture.command",
+        false
+    ));
+    menus::open(&mut app, entity, "menu-managed");
+    let point = menus::point(
+        &app,
+        entity,
+        "menu-managed",
+        Some("managed:fixture.command"),
+    );
+    click_at(&mut app, point);
+    let error = acacia_editor_ui::authoring::execute("managed:fixture.command", &thread.handle())
+        .unwrap()
+        .unwrap_err();
+    assert!(
+        error.contains("no executable Rust command handler"),
+        "{error}"
+    );
+    thread
+        .handle()
+        .with_services(|services| {
+            services
+                .install_extensions(LoadedEditorDeclarations::default())
+                .unwrap()
+        })
+        .unwrap();
+    let error = acacia_editor_ui::authoring::execute("managed:fixture.command", &thread.handle())
+        .unwrap()
+        .unwrap_err();
+    assert!(error.contains("not registered"), "{error}");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

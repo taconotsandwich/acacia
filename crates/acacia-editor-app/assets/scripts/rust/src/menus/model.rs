@@ -239,8 +239,11 @@ pub fn build(
                 .map(|entry| {
                     item(
                         &format!("managed:{}", entry.command_id),
-                        &entry.title,
-                        editing,
+                        &entry.unavailable.as_ref().map_or_else(
+                            || entry.title.clone(),
+                            |reason| format!("{} ({reason})", entry.title),
+                        ),
+                        editing && entry.unavailable.is_none(),
                         None,
                         true,
                     )

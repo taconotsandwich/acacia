@@ -15,10 +15,7 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
         let command = command.to_owned();
         return Some(
             session
-                .with_services(move |_| {
-                    acacia_editor_host::managed_editor::execute_command(&command)
-                        .map_err(|error| error.to_string())
-                })
+                .with_services(move |services| services.execute_extension_command(&command))
                 .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
         );
     }

@@ -56,7 +56,17 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
         .commands
         .iter()
         .any(|entry| entry.id == "fixture.reload.removed"));
-    execute_command("fixture.reload.keep").unwrap();
+    let services =
+        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            first,
+            ExtensionProvider::CoreClr,
+        ))
+        .unwrap();
+    services
+        .execute_extension_command("fixture.reload.keep")
+        .unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "Before rebuild");
 
     write(
@@ -79,7 +89,15 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
             .title,
         "After rebuild"
     );
-    execute_command("fixture.reload.keep").unwrap();
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            next,
+            ExtensionProvider::CoreClr,
+        ))
+        .unwrap();
+    services
+        .execute_extension_command("fixture.reload.keep")
+        .unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
 
     write(
@@ -106,7 +124,9 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     assert!(error.to_string().contains("managed editor"));
     assert!(error.to_string().contains("Rust editor"));
     std::fs::remove_file(&marker).unwrap();
-    execute_command("fixture.reload.keep").unwrap();
+    services
+        .execute_extension_command("fixture.reload.keep")
+        .unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
 
     write(
@@ -118,7 +138,9 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
         .startup_declarations(Some(&assembly), &|_| Ok(()))
         .is_err());
     std::fs::remove_file(&marker).unwrap();
-    execute_command("fixture.reload.keep").unwrap();
+    services
+        .execute_extension_command("fixture.reload.keep")
+        .unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
 
     write(
@@ -131,7 +153,9 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
         .startup_declarations(Some(&assembly), &|_| Ok(()))
         .is_err());
     std::fs::remove_file(&marker).unwrap();
-    execute_command("fixture.reload.keep").unwrap();
+    services
+        .execute_extension_command("fixture.reload.keep")
+        .unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
 
     write(
@@ -146,7 +170,9 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
         .startup_declarations(Some(&assembly), &|_| Ok(()))
         .is_err());
     std::fs::remove_file(&marker).unwrap();
-    execute_command("fixture.reload.keep").unwrap();
+    services
+        .execute_extension_command("fixture.reload.keep")
+        .unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
 
     let without_plugin = producer.startup_declarations(None, &|_| Ok(())).unwrap();
@@ -158,7 +184,16 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
         .windows
         .iter()
         .any(|entry| entry.id == "fixture.reload.window"));
-    assert!(execute_command("fixture.reload.keep").is_err());
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            without_plugin,
+            ExtensionProvider::CoreClr,
+        ))
+        .unwrap();
+    assert!(services
+        .execute_extension_command("fixture.reload.keep")
+        .unwrap_err()
+        .contains("not registered"));
     assert_eq!(
         std::fs::read_to_string(marker.with_extension("disabled")).unwrap(),
         "Before rebuild\nConflicting candidate\nFailed candidate\nInvalid declaration\nNull declaration\nAfter rebuild\n",

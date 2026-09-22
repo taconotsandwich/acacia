@@ -1,7 +1,8 @@
 use super::*;
 use crate::managed_editor::{
     apply_startup_inspector_editors, load_builtin_editor_declarations,
-    load_project_editor_declarations, ManagedEditorLoadError,
+    load_project_editor_declarations, ExtensionProvider, LoadedEditorDeclarations,
+    ManagedEditorLoadError,
 };
 
 impl EditorServices {
@@ -78,8 +79,8 @@ impl EditorServices {
         Ok(manifest)
     }
 
-    fn install_extensions(&self, declarations: ManagedEditorDeclarations) -> Result<(), String> {
-        self.extensions_active.set(true);
+    pub fn install_extensions(&self, loaded: LoadedEditorDeclarations) -> Result<(), String> {
+        let declarations = loaded.document;
         let result = apply_startup_inspector_editors(&mut self.session.borrow_mut(), &declarations);
         if !result.is_success() {
             return Err(result.message);
@@ -88,8 +89,39 @@ impl EditorServices {
             crate::managed_editor::presentation::managed_window_panels(&declarations),
         );
         *self.managed_editor.borrow_mut() = declarations;
+        *self.extension_invocations.borrow_mut() = loaded.invocations;
+        self.extensions_active.set(true);
         self.session.borrow_mut().publish_snapshot();
         Ok(())
+    }
+
+    pub fn extension_command_availability(&self, id: &str) -> Result<(), String> {
+        if !self
+            .managed_editor
+            .borrow()
+            .commands
+            .iter()
+            .any(|command| command.id == id)
+        {
+            return Err(format!(
+                "Editor command '{id}' is not registered in this session."
+            ));
+        }
+        match self.extension_invocations.borrow().command(id)? {
+            ExtensionProvider::CoreClr => Ok(()),
+            ExtensionProvider::Rust => Err(format!(
+                "Editor command '{id}' has Rust metadata but no executable Rust command handler."
+            )),
+        }
+    }
+
+    pub fn execute_extension_command(self: &Rc<Self>, id: &str) -> Result<(), String> {
+        self.extension_command_availability(id)?;
+        if self.session.borrow().play_session_state().is_active() {
+            return Err("Stop Play before running editor extension commands.".into());
+        }
+        let _host = self.extension_scope();
+        crate::managed_editor::execute_command(id).map_err(|error| error.to_string())
     }
 
     pub fn shutdown_with_host(self: &Rc<Self>) {
@@ -98,7 +130,9 @@ impl EditorServices {
     }
 
     pub(super) fn shutdown_extensions(&self) {
-        if !self.extensions_active.replace(false) {
+        if !self.extensions_active.replace(false)
+            || !self.extension_invocations.borrow().uses_coreclr()
+        {
             return;
         }
         #[cfg(all(
@@ -115,3 +149,7 @@ impl EditorServices {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/editor_services/extensions.rs"]
+mod tests;

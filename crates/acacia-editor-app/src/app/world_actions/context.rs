@@ -23,7 +23,10 @@ pub(super) fn wire_world_context_actions(surface: ActionSurface<'_>, context: &A
                 return;
             };
             let command_id = command_id.to_string();
-            if let Err(err) = crate::managed_editor::execute_command(command_id.as_str()) {
+            if let Err(err) = context
+                .services()
+                .execute_extension_command(command_id.as_str())
+            {
                 push_console_error(
                     &window,
                     context.session(),

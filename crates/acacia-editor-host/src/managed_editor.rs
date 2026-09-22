@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 mod bootstrap;
 #[path = "managed_editor/declarations.rs"]
 mod declarations;
+mod invocations;
 pub(crate) mod live_host;
 mod node_creation;
 #[path = "managed_editor/paths.rs"]
@@ -13,6 +14,7 @@ mod paths;
 #[path = "managed_editor/producer.rs"]
 mod producer;
 mod project;
+pub use invocations::{ExtensionInvocations, ExtensionProvider, LoadedEditorDeclarations};
 pub use node_creation::create_node_from_declaration;
 #[path = "managed_editor/rust_producer.rs"]
 mod rust_producer;

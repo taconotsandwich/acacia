@@ -93,7 +93,9 @@ fn main() {
 }
 
 fn load(project: &Path) -> ManagedEditorDeclarations {
-    load_project_startup_declarations(project, None, None).unwrap()
+    load_project_startup_declarations(project, None, None)
+        .unwrap()
+        .document
 }
 
 #[test]

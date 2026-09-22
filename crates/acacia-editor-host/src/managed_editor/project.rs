@@ -1,21 +1,24 @@
 use std::path::Path;
 
 use super::{
-    DeclarationProducer, ManagedEditorDeclarations, ManagedEditorLoadError, RustDeclarationProducer,
+    DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations,
+    ManagedEditorLoadError, RustDeclarationProducer,
 };
 
-pub fn load_builtin_editor_declarations(
-) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+pub fn load_builtin_editor_declarations() -> Result<LoadedEditorDeclarations, ManagedEditorLoadError>
+{
     #[cfg(all(
         feature = "editor-package-acacia-rendering",
         feature = "editor-package-acacia-ui"
     ))]
-    return super::bootstrap::coreclr_builtin_declarations();
+    return super::bootstrap::coreclr_builtin_declarations().map(|document| {
+        LoadedEditorDeclarations::from_provider(document, ExtensionProvider::CoreClr)
+    });
     #[cfg(not(all(
         feature = "editor-package-acacia-rendering",
         feature = "editor-package-acacia-ui"
     )))]
-    Ok(ManagedEditorDeclarations::default())
+    Ok(LoadedEditorDeclarations::default())
 }
 
 /// Load one complete startup set. Rust artifacts are validated before asking
@@ -24,20 +27,27 @@ pub fn load_project_startup_declarations(
     project_root: &Path,
     managed: Option<&dyn DeclarationProducer>,
     extra_plugin_assembly: Option<&Path>,
-) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+) -> Result<LoadedEditorDeclarations, ManagedEditorLoadError> {
     let rust = match RustDeclarationProducer::for_project(project_root)? {
         Some(producer) => producer.startup_declarations(None, &|_| Ok(()))?,
         None => ManagedEditorDeclarations::default(),
     };
     let mut declarations = match managed {
-        Some(producer) => producer.startup_declarations(extra_plugin_assembly, &|candidate| {
-            let mut composed = candidate.clone();
-            composed.append(rust.clone(), "managed editor", "Rust editor")?;
-            Ok(())
-        })?,
-        None => ManagedEditorDeclarations::default(),
+        Some(producer) => LoadedEditorDeclarations::from_provider(
+            producer.startup_declarations(extra_plugin_assembly, &|candidate| {
+                let mut composed = candidate.clone();
+                composed.append(rust.clone(), "managed editor", "Rust editor")?;
+                Ok(())
+            })?,
+            ExtensionProvider::CoreClr,
+        ),
+        None => LoadedEditorDeclarations::default(),
     };
-    declarations.append(rust, "managed editor", "Rust editor")?;
+    declarations.append(
+        LoadedEditorDeclarations::from_provider(rust, ExtensionProvider::Rust),
+        "managed editor",
+        "Rust editor",
+    )?;
     Ok(declarations)
 }
 
@@ -64,7 +74,7 @@ pub fn apply_startup_inspector_editors(
 pub fn load_project_editor_declarations(
     project_root: &Path,
     extra_plugin_assembly: Option<&Path>,
-) -> Result<ManagedEditorDeclarations, super::ManagedEditorLoadError> {
+) -> Result<LoadedEditorDeclarations, super::ManagedEditorLoadError> {
     let assembly = match extra_plugin_assembly {
         Some(path) => Some(path.to_path_buf()),
         None => acacia_editor::project::built_script_assembly(project_root)

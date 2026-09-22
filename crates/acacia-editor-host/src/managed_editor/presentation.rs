@@ -11,6 +11,7 @@ pub struct NodeCreateMenuEntry {
 pub struct ManagedMenuEntry {
     pub title: String,
     pub command_id: String,
+    pub unavailable: Option<String>,
 }
 
 pub fn node_create_menu_entries(
@@ -85,6 +86,7 @@ pub fn managed_menu_entries(declarations: &ManagedEditorDeclarations) -> Vec<Man
                         ManagedMenuEntry {
                             title: String::from(item.path.as_str()),
                             command_id: String::from(command.id.as_str()),
+                            unavailable: None,
                         },
                     )
                 })
@@ -147,7 +149,15 @@ impl EditorDeclarationSnapshot {
                 .component_manifest()
                 .map(|manifest| node_create_menu_entries(&declarations, manifest))
                 .unwrap_or_default(),
-            menus: managed_menu_entries(&declarations),
+            menus: managed_menu_entries(&declarations)
+                .into_iter()
+                .map(|mut entry| {
+                    entry.unavailable = services
+                        .extension_command_availability(&entry.command_id)
+                        .err();
+                    entry
+                })
+                .collect(),
         }
     }
 }
