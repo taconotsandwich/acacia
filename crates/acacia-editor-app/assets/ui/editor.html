@@ -7,14 +7,17 @@
     <ui-param name="minimum" default="0"></ui-param>
     <ui-param name="maximum" default="1"></ui-param>
     <ui-param name="label"></ui-param>
+    <ui-param name="sliding"></ui-param>
+    <ui-param name="editing"></ui-param>
+    <ui-param name="draft"></ui-param>
     <div id="$id-host" class="slider-host">
-      <slider id="$id" class="flat-slider" min="$minimum" max="$maximum" data-bind-value="$binding" data-bind-visible="$id-sliding" accessibility-label="$label">
+      <slider id="$id" class="flat-slider" min="$minimum" max="$maximum" data-bind-value="$binding" data-bind-visible="$sliding" accessibility-label="$label">
         <div class="slider-track">
           <div id="$id-fill" class="slider-fill"></div>
           <div id="$id-knob" class="slider-knob"></div>
         </div>
       </slider>
-      <input id="$id-input" class="slider-input" data-bind-visible="$id-editing" data-bind-value="$id-draft" accessibility-label="$label">
+      <input id="$id-input" class="slider-input" data-bind-visible="$editing" data-bind-value="$draft" accessibility-label="$label">
     </div>
   </ui-component>
   <ui-template name="notification">
@@ -270,7 +273,7 @@
             <tree-view id="folders" data-items="folders" data-item-template="folder-row" selection-mode="single" item-height="20" overscan="3"></tree-view>
             <div id="asset-content">
               <div id="asset-scroll"><div id="assets" data-items="assets" data-item-template="asset-row"></div></div>
-              <div class="asset-footer"><label data-bind-text="asset-path"></label><ui-use component="flat-slider" id="asset-zoom" minimum="0.7" maximum="2" binding="asset-zoom" label="Asset thumbnail size"></ui-use></div>
+              <div class="asset-footer"><label data-bind-text="asset-path"></label><ui-use component="flat-slider" id="asset-zoom" minimum="0.7" maximum="2" binding="asset-zoom" sliding="asset-zoom-sliding" editing="asset-zoom-editing" draft="asset-zoom-draft" label="Asset thumbnail size"></ui-use></div>
             </div>
           </split-view>
         </div>

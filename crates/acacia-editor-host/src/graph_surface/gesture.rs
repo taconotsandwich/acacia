@@ -247,14 +247,18 @@ impl GraphGesture {
             }
             Gesture::Port { id, .. } => {
                 if capture.moved {
-                    let hit =
-                        surface.hit_at(surface_point(capture.cursor, capture.pan, capture.zoom));
-                    if hit.kind == "port" && session.graph_ports_can_connect(&id, &hit.id) {
-                        Some(session.connect_graph_ports(&id, &hit.id).0)
-                    } else {
-                        if hit.kind == "port" && hit.id != id {
-                            end.rejected_port = hit.id;
+                    let hit = surface.port_at(
+                        surface_point(capture.cursor, capture.pan, capture.zoom),
+                        capture.zoom,
+                    );
+                    if let Some(hit) = hit.filter(|hit| hit != &id) {
+                        if session.graph_ports_can_connect(&id, &hit) {
+                            Some(session.connect_graph_ports(&id, &hit).0)
+                        } else {
+                            end.rejected_port = hit;
+                            None
                         }
+                    } else {
                         None
                     }
                 } else {

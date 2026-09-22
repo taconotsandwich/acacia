@@ -14,6 +14,7 @@ mod input;
 mod menus;
 mod presentation;
 mod rows;
+mod sliders;
 
 #[derive(Clone, Default)]
 pub struct Graph {
@@ -25,9 +26,11 @@ pub struct Graph {
     bounds: [f32; 4],
     input: input::Input,
     editing: editing::Editing,
+    sliders: sliders::Sliders,
     menus: menus::Menus,
     edit_target: Option<acacia_core::AssetId>,
     clipboard: bool,
+    compatible_ports: Vec<String>,
 }
 
 impl Graph {
@@ -96,6 +99,7 @@ impl Graph {
         frames: &acacia_window::WindowInputFrames,
         elements: &Elements,
         session: &SessionHandle,
+        now: f64,
     ) -> bool {
         let bounds = elements
             .get("graph-canvas")
@@ -109,11 +113,18 @@ impl Graph {
         if bounds[2] <= 0.0 || bounds[3] <= 0.0 {
             self.edit_target = None;
         }
-        let cancelled = self.input.observe(snapshot, frames, session, changed);
+        let cancelled = self.input.observe(snapshot, frames, session, changed, now);
         let edit_cancelled =
             self.editing
                 .observe(snapshot, session, bounds[2] <= 0.0 || bounds[3] <= 0.0);
-        changed || cancelled || edit_cancelled
+        let slider_cancelled = self.sliders.observe(
+            snapshot,
+            frames,
+            &self.items,
+            session,
+            bounds[2] <= 0.0 || bounds[3] <= 0.0,
+        );
+        changed || cancelled || edit_cancelled || slider_cancelled
     }
 
     pub fn refresh(&mut self, session: &SessionHandle) {
@@ -132,13 +143,20 @@ impl Graph {
                 }
             });
         let owner = self.menus.owner.clone();
-        let Some(frame) = session.graph_frame(owner, node) else {
+        let wire_source = self
+            .input
+            .preview
+            .wire
+            .as_ref()
+            .map(|wire| wire.source.clone());
+        let Some(frame) = session.graph_frame(owner, node, wire_source) else {
             self.panel = None;
             self.error.clear();
             return;
         };
         self.view = frame.view;
         self.clipboard = frame.clipboard;
+        self.compatible_ports = frame.compatible_ports;
         self.menus.view = frame.menus.unwrap_or_default();
         match frame.panel {
             Ok(panel) => {

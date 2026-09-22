@@ -6,20 +6,20 @@ use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiElementId, UiValueData}
 use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
 
 #[derive(Clone)]
-struct Target {
-    asset: AssetId,
-    revision: u64,
-    node: String,
-    property: String,
-    component: i32,
+pub(super) struct Target {
+    pub asset: AssetId,
+    pub revision: u64,
+    pub node: String,
+    pub property: String,
+    pub component: i32,
 }
 
 impl Target {
-    fn current(&self, snapshot: &GraphEditorSnapshot) -> bool {
+    pub fn current(&self, snapshot: &GraphEditorSnapshot) -> bool {
         self.asset == snapshot.asset_id && self.revision == snapshot.revision
     }
 
-    fn stamp(&self) -> String {
+    pub fn stamp(&self) -> String {
         format!(
             "{}:{}:{}:{}:{}",
             self.asset, self.revision, self.node, self.property, self.component
@@ -241,21 +241,29 @@ impl Editing {
 }
 
 fn commit(draft: Draft, session: &SessionHandle) -> Result<(), String> {
+    commit_value(draft.target, draft.value, session)
+}
+
+pub(super) fn commit_value(
+    target: Target,
+    value: String,
+    session: &SessionHandle,
+) -> Result<(), String> {
     session
         .with_services(move |services| {
             let mut session = services.session().borrow_mut();
             if !session
                 .graph_snapshot()
-                .is_some_and(|snapshot| draft.target.current(&snapshot))
+                .is_some_and(|snapshot| target.current(&snapshot))
             {
                 return Err("The graph changed; the property edit was discarded.".into());
             }
             let result = acacia_editor_host::graph_surface::commands::commit_property(
                 &mut session,
-                &draft.target.node,
-                &draft.target.property,
-                draft.target.component,
-                &draft.value,
+                &target.node,
+                &target.property,
+                target.component,
+                &value,
             );
             services
                 .render()

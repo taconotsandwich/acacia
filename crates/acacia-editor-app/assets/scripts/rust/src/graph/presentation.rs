@@ -17,6 +17,8 @@ struct Paint {
     colors: Vec<(&'static str, [u8; 4])>,
     selected: bool,
     output: bool,
+    lengths: Vec<(&'static str, f32)>,
+    dim: bool,
 }
 
 impl Paint {
@@ -28,6 +30,8 @@ impl Paint {
             colors: Vec::new(),
             selected: false,
             output: false,
+            lengths: Vec::new(),
+            dim: false,
         }
     }
 }
@@ -290,21 +294,71 @@ impl Graph {
 
         let mut records = Vec::new();
         let mut paints = Vec::new();
-        for item in rows::items(projection) {
-            records.push(item.row);
+        for item in rows::items(projection, panel.zoom) {
+            let property = projection.properties.iter().find(|property| {
+                item.key == format!("property:{}:{}", property.node, property.property)
+                    && property.control_kind == "slider"
+            });
+            records.push(self.sliders.row(&item.key, property, item.row));
+            if property.is_some() {
+                for local in super::sliders::ELEMENTS {
+                    paints.push(Paint::new(&item.key, local));
+                }
+            }
             let mut paint = Paint::new(&item.key, "graph-item");
             paint.rect = Some(item.rect);
             paint.selected = item.selected
                 || item.key.strip_prefix("port:") == Some(self.view.pending_port.as_str());
             paint.output = item.output;
+            paint.dim = item.port.is_some()
+                && self.input.preview.wire.as_ref().is_some_and(|wire| {
+                    item.key != format!("port:{}", wire.source)
+                        && !self
+                            .compatible_ports
+                            .iter()
+                            .any(|port| item.key == format!("port:{port}"))
+                });
             paints.push(paint);
             if let Some(([r, g, b], connected)) = item.port {
                 let mut paint = Paint::new(&item.key, "graph-port-dot");
-                let selected = item.selected
-                    || item.key.strip_prefix("port:") == Some(self.view.pending_port.as_str());
+                let id = item.key.strip_prefix("port:").unwrap();
+                let source = self
+                    .input
+                    .preview
+                    .wire
+                    .as_ref()
+                    .is_some_and(|wire| wire.source == id);
+                let compatible = self.compatible_ports.iter().any(|port| port == id);
+                let hovered = self.input.hovered_port.as_deref() == Some(id);
+                let rejected = self
+                    .input
+                    .rejected_port
+                    .as_ref()
+                    .is_some_and(|(port, _)| port == id);
+                let armed = self.view.pending_port == id || source;
+                let selected = item.selected || armed || compatible || hovered;
+                let size = 12.0_f32.max(10.0 / panel.zoom);
+                paint.lengths.extend([("width", size), ("height", size)]);
+                let border = if rejected {
+                    3.0
+                } else if hovered || compatible {
+                    2.0
+                } else {
+                    1.5
+                } / panel.zoom;
+                for edge in [
+                    "border-top-width",
+                    "border-right-width",
+                    "border-bottom-width",
+                    "border-left-width",
+                ] {
+                    paint.lengths.push((edge, border));
+                }
                 paint.colors.push((
                     "border-top-color",
-                    if selected {
+                    if rejected {
+                        [255, 107, 107, 255]
+                    } else if selected {
                         [238, 238, 238, 255]
                     } else {
                         [r, g, b, 255]
@@ -319,10 +373,12 @@ impl Graph {
                 }
                 paint.colors.push((
                     "background-color",
-                    if connected {
+                    if armed {
+                        [238, 238, 238, 255]
+                    } else if connected {
                         [r, g, b, 255]
                     } else {
-                        [10, 10, 10, 255]
+                        [12, 12, 12, 255]
                     },
                 ));
                 paints.push(paint);
@@ -334,6 +390,18 @@ impl Graph {
             }
         }
         frame.publish("graph-items", records, paints);
+        for property in projection
+            .properties
+            .iter()
+            .filter(|property| property.control_kind == "slider")
+        {
+            self.sliders.paint(
+                &format!("property:{}:{}", property.node, property.property),
+                property,
+                frame.commands,
+                frame.graph,
+            );
+        }
 
         let viewport = GraphRect {
             x: -pan[0] / panel.zoom,
@@ -387,8 +455,7 @@ struct Frame<'a> {
 
 impl Frame<'_> {
     fn publish(&mut self, name: &'static str, rows: Vec<UiCollectionRow>, paints: Vec<Paint>) {
-        let changed = self
-            .collections
+        self.collections
             .publish(self.commands, self.document, name, rows);
         let Some(view) = self.elements.get(name) else {
             return;
@@ -396,13 +463,15 @@ impl Frame<'_> {
         for paint in paints {
             let slot = format!("{name}/{}/{}", paint.key, paint.local);
             self.keep.insert(slot.clone());
+            // These keyed views keep every row mounted. Value changes must not
+            // release handles that an in-progress control gesture still owns.
             self.graph.request(
                 self.commands,
                 view,
                 slot.clone(),
                 &paint.key,
                 paint.local,
-                changed,
+                false,
             );
             let Some(element) = self.graph.get(&slot) else {
                 continue;
@@ -413,6 +482,10 @@ impl Frame<'_> {
             for (name, color) in paint.colors {
                 geometry::color(self.commands, element, name, color);
             }
+            for (name, value) in paint.lengths {
+                geometry::length(self.commands, element, name, value);
+            }
+            self.commands.set_class(element, "dim", paint.dim);
             self.commands.set_class(element, "selected", paint.selected);
             self.commands.set_class(element, "output", paint.output);
         }

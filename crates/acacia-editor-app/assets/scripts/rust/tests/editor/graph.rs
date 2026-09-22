@@ -8,6 +8,8 @@ const RICH: &[u8] = include_bytes!(concat!(
 
 #[path = "graph/menus.rs"]
 mod context_menus;
+#[path = "graph/controls.rs"]
+mod controls;
 #[path = "graph/editing.rs"]
 mod editing;
 #[path = "graph/navigation.rs"]
@@ -125,7 +127,14 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
             acacia_ui::presentation_text(document, property).as_deref(),
             Ok("0.5")
         );
-        for element in [source_node, property, wire, minimap] {
+        let slider = item(
+            &app,
+            entity,
+            "graph-items",
+            &format!("property:{SOURCE}:factor"),
+            "graph-property-slider",
+        );
+        for element in [source_node, slider, wire, minimap] {
             assert!(acacia_ui::presentation_visible(document, element).unwrap());
         }
         let canvas = acacia_ui::presentation_element_rect(
@@ -200,7 +209,7 @@ fn graph_queries_publish_only_origin_compensation_and_discard_stale_previews() {
     let handle = thread.handle();
     let version = handle.version();
     let frame = handle
-        .graph_frame(None, None)
+        .graph_frame(None, None, None)
         .unwrap()
         .panel
         .unwrap()
@@ -220,6 +229,7 @@ fn graph_queries_publish_only_origin_compensation_and_discard_stale_previews() {
                 node: SOURCE.into(),
                 position: [100.0, 100.0],
             }),
+            None,
         )
         .unwrap()
         .panel
@@ -235,7 +245,7 @@ fn graph_queries_publish_only_origin_compensation_and_discard_stale_previews() {
         .unwrap();
     assert_eq!(projected.rect.x, current.projection.origin[0] - 1000.0);
     let version = handle.version();
-    handle.graph_frame(None, None).unwrap();
+    handle.graph_frame(None, None, None).unwrap();
     assert_eq!(handle.version(), version);
     assert_eq!(std::fs::read(&source).unwrap(), after);
     app.shutdown().unwrap();

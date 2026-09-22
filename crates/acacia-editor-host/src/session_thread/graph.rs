@@ -8,6 +8,7 @@ pub struct GraphFrame {
     pub view: GraphView,
     pub menus: Option<GraphMenuView>,
     pub clipboard: bool,
+    pub compatible_ports: Vec<String>,
 }
 
 pub struct GraphNodePreview {
@@ -24,6 +25,7 @@ impl SessionHandle {
         &self,
         owner: Option<DockWindow>,
         preview: Option<GraphNodePreview>,
+        wire_source: Option<String>,
     ) -> Option<GraphFrame> {
         let (produced, values) = mpsc::channel();
         self.run_state(move |state| {
@@ -54,11 +56,26 @@ impl SessionHandle {
                     }
                     Ok(panel)
                 });
+                let compatible_ports = wire_source
+                    .as_ref()
+                    .and_then(|source| {
+                        panel.as_ref().ok().and_then(Option::as_ref).map(|panel| {
+                            panel
+                                .projection
+                                .ports
+                                .iter()
+                                .map(|port| port.id.to_string())
+                                .filter(|port| session.graph_ports_can_connect(source, port))
+                                .collect()
+                        })
+                    })
+                    .unwrap_or_default();
                 let _ = produced.send(GraphFrame {
                     panel,
                     view: surface.view(),
                     menus: owner.map(|owner| surface.menu_view(&owner)),
                     clipboard: session.has_graph_clipboard(),
+                    compatible_ports,
                 });
             }
             EditorHostResponse::success(None)

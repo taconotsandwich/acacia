@@ -12,7 +12,7 @@ pub(super) struct Item {
     pub swatch: Option<[u8; 4]>,
 }
 
-pub(super) fn items(projection: &GraphProjection) -> Vec<Item> {
+pub(super) fn items(projection: &GraphProjection, zoom: f32) -> Vec<Item> {
     let mut items = Vec::new();
     for node in &projection.nodes {
         let key = format!("node:{}", node.id);
@@ -28,19 +28,21 @@ pub(super) fn items(projection: &GraphProjection) -> Vec<Item> {
         for port in &projection.ports[node.port_start..node.port_start + node.port_count] {
             let key = format!("port:{}", port.id);
             let output = port.direction == PortDirection::Output;
-            let width = node.rect.width * 0.5 + 6.0;
+            let radius = 6.0_f32.max(5.0 / zoom);
+            let width = node.rect.width * 0.5 + radius;
+            let height = 22.0_f32.max(2.0 * radius);
             items.push(Item {
                 row: row(&key, &port.label, "", "port", None),
                 key,
                 rect: GraphRect {
                     x: if output {
-                        port.anchor[0] + 6.0 - width
+                        port.anchor[0] + radius - width
                     } else {
-                        port.anchor[0] - 6.0
+                        port.anchor[0] - radius
                     },
-                    y: port.anchor[1] - 11.0,
+                    y: port.anchor[1] - height / 2.0,
                     width,
-                    height: 22.0,
+                    height,
                 },
                 selected: port.selected,
                 output,
@@ -84,7 +86,8 @@ fn row(
         .flag("graph-node", category == "node")
         .flag("graph-port", category == "port")
         .flag("graph-property", category == "property")
-        .flag("scalar", matches!(control, "text" | "slider"))
+        .flag("scalar", control == "text")
+        .flag("slider", control == "slider")
         .flag("toggle", control == "bool")
         .flag("enum", control == "enum")
         .flag("vector", count >= 2)

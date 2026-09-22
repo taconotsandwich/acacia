@@ -1,4 +1,17 @@
 <html><head><style>
+.graph-toolbar { display: flex; align-items: center; flex-shrink: 0; height: 30px; padding: 0 8px; gap: 4px; background-color: #111111; border-bottom-width: 1px; border-color: #343434; }
+.graph-toolbar button, .graph-toolbar toggle { display: flex; align-items: center; justify-content: center; gap: 4px; height: 22px; padding: 0 8px; flex-shrink: 0; }
+.graph-toolbar img { width: 14px; height: 14px; pointer-events: none; }
+.graph-toolbar .graph-icon { width: 26px; padding: 0; }
+.graph-toolbar toggle { appearance: none; background-color: transparent; border-width: 1px; border-color: transparent; border-radius: 2px; }
+.graph-toolbar toggle::before, .graph-toolbar toggle::after { display: none; }
+.graph-toolbar toggle:checked { background-color: #2b2b2b; border-color: #505050; }
+.graph-toolbar toggle:hover { background-color: #222222; }
+.graph-toolbar .graph-add { background-color: #282828; border-color: #505050; }
+.graph-toolbar .graph-zoom-label { width: 48px; padding: 0; background-color: transparent; border-color: transparent; color: #9a9a9a; }
+.graph-toolbar .graph-separator { width: 1px; height: 22px; background-color: #343434; flex-shrink: 0; }
+.graph-toolbar > label { flex-grow: 1; min-width: 0; text-align: right; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; }
+.graph-item.dim { opacity: 0.4; }
 #graph-canvas { position: relative; flex-grow: 1; min-height: 0; overflow: hidden; background-color: #050505; }
 .graph-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: box-none; }
 #graph-surface { transform-origin: 0 0; }
@@ -24,6 +37,8 @@
 .graph-property-controls { position: relative; display: flex; align-items: center; gap: 2px; flex-grow: 1; min-width: 0; height: 22px; }
 .graph-property-controls > input, .graph-property-controls > button { flex-grow: 1; width: 0; min-width: 0; height: 22px; padding: 2px 4px; background-color: #0c0c0c; border-width: 1px; border-color: #202020; border-radius: 2px; font-size: 10px; }
 .graph-property-controls > input:focus { border-color: #ffffff; }
+.graph-property-controls > .graph-slider { flex-grow: 1; min-width: 0; height: 22px; }
+.graph-slider .slider-host { width: 100%; }
 .graph-property-controls > .graph-swatch { width: 14px; height: 18px; flex-shrink: 0; border-width: 1px; border-color: #343434; border-radius: 2px; }
 .graph-backdrop { background-color: #080808; border-width: 1px; border-color: #343434; border-radius: 4px; }
 .graph-backdrop.selected { border-color: #eeeeee; }
@@ -69,6 +84,7 @@
       <div class="graph-property-controls">
         <div id="graph-property-swatch" class="graph-swatch" data-bind-visible="$item.color"></div>
         <input id="graph-property-value" data-bind-visible="$item.scalar" data-bind-value="$item.value">
+        <div class="graph-slider" data-bind-visible="$item.slider"><ui-use component="flat-slider" id="graph-property-slider" binding="$item.slider-value" sliding="$item.slider-sliding" editing="$item.slider-editing" draft="$item.slider-draft" label="Graph property value"></ui-use></div>
         <toggle id="graph-property-toggle" data-bind-visible="$item.toggle" data-bind-checked="$item.checked"></toggle>
         <button id="graph-property-enum" data-action="graph-property-enum" data-bind-visible="$item.enum" data-bind-text="$item.value"></button>
         <input id="graph-property-0" data-bind-visible="$item.vector" data-bind-value="$item.x">
@@ -93,16 +109,18 @@
 </ui-template>
 <ui-component name="graph-panel">
   <div id="graph-panel" class="panel">
-    <div class="timeline-toolbar">
+    <div class="graph-toolbar">
+      <button id="graph-create" class="graph-add" data-action="graph-create" data-bind-enabled="graph-selected" title="Create a node at the view centre (Space)"><img src="project://assets/ui/icons/plus.png">Node</button>
+      <button id="graph-delete" class="graph-icon destructive" data-action="graph-delete" data-bind-enabled="graph-selected" title="Delete selected graph elements"><img src="project://assets/ui/icons/trash.png"></button>
+      <div class="graph-separator"></div>
+      <button id="graph-zoom-out" class="graph-icon" data-action="graph-zoom-out" data-bind-enabled="graph-selected" title="Zoom out"><img src="project://assets/ui/icons/minus.png"></button>
+      <button id="graph-zoom-reset" class="graph-zoom-label" data-action="graph-zoom-reset" data-bind-enabled="graph-selected" data-bind-text="graph-zoom" title="Reset zoom"></button>
+      <button id="graph-zoom-in" class="graph-icon" data-action="graph-zoom-in" data-bind-enabled="graph-selected" title="Zoom in"><img src="project://assets/ui/icons/plus.png"></button>
+      <button id="graph-frame" data-action="graph-frame" data-bind-enabled="graph-selected" title="Frame selection (F)"><img src="project://assets/ui/icons/arrows-pointing-out.png">Frame</button>
+      <div class="graph-separator"></div>
+      <toggle id="graph-snap" class="graph-icon" data-bind-checked="graph-snap" data-bind-enabled="graph-selected" title="Snap to grid" accessibility-label="Snap to grid"><img src="project://assets/ui/icons/squares-2x2.png"></toggle>
+      <toggle id="graph-map" class="graph-icon" data-bind-checked="graph-map" data-bind-enabled="graph-selected" title="Minimap" accessibility-label="Minimap"><img src="project://assets/ui/icons/map.png"></toggle>
       <label data-bind-text="graph-domain"></label>
-      <button id="graph-create" data-action="graph-create" data-bind-enabled="graph-selected" title="Create node (Space)">Create</button>
-      <button id="graph-delete" data-action="graph-delete" data-bind-enabled="graph-selected" title="Delete selection">Delete</button>
-      <button id="graph-frame" data-action="graph-frame" data-bind-enabled="graph-selected" title="Frame selection (F)">Frame</button>
-      <toggle id="graph-snap" data-bind-checked="graph-snap">Snap</toggle>
-      <toggle id="graph-map" data-bind-checked="graph-map">Map</toggle>
-      <button id="graph-zoom-out" data-action="graph-zoom-out" data-bind-enabled="graph-selected" title="Zoom out">−</button>
-      <button id="graph-zoom-reset" data-action="graph-zoom-reset" data-bind-enabled="graph-selected" data-bind-text="graph-zoom"></button>
-      <button id="graph-zoom-in" data-action="graph-zoom-in" data-bind-enabled="graph-selected" title="Zoom in">+</button>
     </div>
     <div id="graph-canvas" tab-index="0" accessibility-label="Graph canvas">
       <label class="empty-state" data-bind-visible="graph-empty">Select a type = "Graph" .acaciadata asset to begin authoring.</label>

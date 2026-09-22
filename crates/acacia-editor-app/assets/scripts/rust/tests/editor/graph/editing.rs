@@ -15,7 +15,7 @@ fn property(app: &App, entity: acacia_core::Entity) -> acacia_ui_api::UiElementI
         entity,
         "graph-items",
         &format!("property:{SOURCE}:factor"),
-        "graph-property-value",
+        "graph-property-slider-input",
     )
 }
 
@@ -43,6 +43,17 @@ fn type_at(app: &mut App, position: [f32; 2], value: &str) {
 }
 
 fn type_property(app: &mut App, entity: acacia_core::Entity, value: &str) {
+    let knob = item(
+        app,
+        entity,
+        "graph-items",
+        &format!("property:{SOURCE}:factor"),
+        "graph-property-slider-knob",
+    );
+    let bounds = rect(app, entity, knob);
+    let point = [bounds[0] + bounds[2] / 2.0, bounds[1] + bounds[3] / 2.0];
+    click_at(app, point);
+    click_at(app, point);
     let field = property(app, entity);
     let rect = rect(app, entity, field);
     type_at(

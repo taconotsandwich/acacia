@@ -94,6 +94,21 @@ impl GraphSurfaceState {
             .unwrap_or_default()
     }
 
+    fn port_at(&self, point: [f32; 2], zoom: f32) -> Option<String> {
+        let projection = self.hit_projection.borrow();
+        let radius = 6.0_f32.max(5.0 / zoom);
+        projection
+            .as_ref()?
+            .ports
+            .iter()
+            .filter(|port| {
+                (point[0] - port.anchor[0]).abs() <= radius
+                    && (point[1] - port.anchor[1]).abs() <= radius
+            })
+            .max_by_key(|port| port.id)
+            .map(|port| port.id.to_string())
+    }
+
     pub fn elements_in_rect(&self, band: GraphRect) -> Vec<GraphElementId> {
         self.hit_projection
             .borrow()

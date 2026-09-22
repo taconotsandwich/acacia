@@ -99,7 +99,7 @@ impl AssetBrowser {
             &zoom_context(&session.read().snapshot),
             snapshot,
             frames,
-            elements,
+            |id| elements.get(id),
         ) {
             apply_zoom(effect, session);
             changed = true;

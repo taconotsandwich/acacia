@@ -44,6 +44,8 @@ pub(super) struct Input {
     pub preview: GraphGesturePreview,
     pub access: Vec<(UiElementId, bool)>,
     pub focus_canvas: Option<UiElementId>,
+    pub hovered_port: Option<String>,
+    pub rejected_port: Option<(String, f64)>,
 }
 
 impl Input {
@@ -96,7 +98,15 @@ impl Input {
         frames: &WindowInputFrames,
         session: &SessionHandle,
         changed: bool,
+        now: f64,
     ) -> bool {
+        let expired = self
+            .rejected_port
+            .as_ref()
+            .is_some_and(|(_, until)| now >= *until);
+        if expired || changed {
+            self.rejected_port = None;
+        }
         let context = session
             .read()
             .snapshot
@@ -132,20 +142,24 @@ impl Input {
         });
         if lost {
             self.release_focus(session);
+            self.hovered_port = None;
         }
-        cancelled || lost
+        cancelled || lost || expired
     }
 }
 
 impl Graph {
     pub fn cancel(&mut self, session: &SessionHandle) -> bool {
         self.input.hovered = None;
+        self.input.hovered_port = None;
+        self.input.rejected_port = None;
         self.edit_target = None;
         self.input.last_click = None;
         let cancelled = self.input.cancel_capture();
         let edited = self.editing.cancel();
+        let slider = self.sliders.cancel();
         let menu = self.menus.cancel(session);
-        self.input.release_focus(session) || cancelled || edited || menu
+        self.input.release_focus(session) || cancelled || edited || slider || menu
     }
 
     pub fn handle(
@@ -161,7 +175,11 @@ impl Graph {
         if let Some(owner) = owner {
             self.menus.owner = Some(owner.clone());
         }
-        if let Some(result) = self.editing.handle(event, session) {
+        if let Some(result) = self
+            .sliders
+            .handle(event, session, now, snapshot, &self.items)
+            .or_else(|| self.editing.handle(event, session))
+        {
             if matches!(
                 event.kind(),
                 UiActionKind::Focus | UiActionKind::PointerDown
@@ -179,11 +197,20 @@ impl Graph {
         );
         if event.kind() == UiActionKind::PointerEnter && canvas_control {
             self.input.hovered = Some((event.window(), event.source()));
+            self.input.hovered_port = (id == "graph-port")
+                .then(|| {
+                    event
+                        .item_text_key()?
+                        .strip_prefix("port:")
+                        .map(str::to_owned)
+                })
+                .flatten();
         }
         if event.kind() == UiActionKind::PointerExit
             && self.input.hovered == Some((event.window(), event.source()))
         {
             self.input.hovered = None;
+            self.input.hovered_port = None;
         }
         if matches!(
             event.kind(),
@@ -276,6 +303,14 @@ impl Graph {
         ];
         if canvas_control {
             self.input.cursor = point;
+        }
+        if canvas_control
+            && matches!(
+                event.kind(),
+                UiActionKind::PointerEnter | UiActionKind::PointerExit
+            )
+        {
+            return Some(Ok(()));
         }
         if event.kind() == UiActionKind::Click
             && id == "graph-canvas"
@@ -418,6 +453,8 @@ impl Graph {
             })?;
             self.input.cancel_capture();
             self.input.canvas_click = end.canvas_click;
+            self.input.rejected_port =
+                (!end.rejected_port.is_empty()).then_some((end.rejected_port, now + 0.24));
             if end.context_menu {
                 self.menus.open_context(session, point);
             }

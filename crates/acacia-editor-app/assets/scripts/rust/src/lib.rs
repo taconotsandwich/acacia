@@ -164,9 +164,9 @@ impl Update for EditorShell {
             cx.resource::<WindowInputFrames>(),
         ) {
             cancel_dock = self.dock.lost_capture(&snapshot, &frames);
-            changed |= self
-                .graph
-                .observe(&snapshot, &frames, &self.elements, &session);
+            changed |=
+                self.graph
+                    .observe(&snapshot, &frames, &self.elements, &session, cx.elapsed());
             changed |= self
                 .assets
                 .observe(&snapshot, &frames, &self.elements, &session);

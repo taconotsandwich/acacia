@@ -22,6 +22,10 @@ pub struct Slider {
     cancelled: bool,
     draft: String,
     focus: Option<String>,
+    knob: Option<[f32; 4]>,
+    hold_value: bool,
+    press_point: [f32; 2],
+    restore: Option<(UiElementId, f32)>,
 }
 
 impl Slider {
@@ -36,10 +40,15 @@ impl Slider {
             cancelled: false,
             draft: String::new(),
             focus: None,
+            knob: None,
+            hold_value: false,
+            press_point: [0.0; 2],
+            restore: None,
         }
     }
 
     pub fn cancel(&mut self, context: &ValueContext<'_>) -> Option<ValueEffect> {
+        self.restore = None;
         if !self.edit.dragging && !self.edit.editing {
             return None;
         }
@@ -50,13 +59,26 @@ impl Slider {
         Some(self.edit.transition(ValueEvent::Cancel, context))
     }
 
+    pub fn measure(
+        &mut self,
+        snapshot: &UiPresentationSnapshot,
+        element: impl Fn(&str) -> Option<UiElementId>,
+    ) {
+        self.knob = element(&format!("{}-knob", self.id))
+            .and_then(|element| snapshot.element(element))
+            .filter(|element| element.visible.get())
+            .and_then(|element| element.rect.get())
+            .map(|rect| [rect.x, rect.y, rect.width.get(), rect.height.get()]);
+    }
+
     pub fn observe(
         &mut self,
         context: &ValueContext<'_>,
         snapshot: &UiPresentationSnapshot,
         frames: &WindowInputFrames,
-        elements: &Elements,
+        element: impl Fn(&str) -> Option<UiElementId>,
     ) -> Option<ValueEffect> {
+        self.measure(snapshot, &element);
         let (source, window) = self.capture?;
         let frame = frames.get(WindowId(window));
         if self.cancelled
@@ -64,8 +86,7 @@ impl Slider {
         {
             self.cancelled = false;
         }
-        let hidden = elements
-            .get(&format!("{}-host", self.id))
+        let hidden = element(&format!("{}-host", self.id))
             .and_then(|element| snapshot.element(element))
             .is_none_or(|element| !element.visible.get());
         let cancelled = frame.is_none_or(|frame| {
@@ -79,7 +100,7 @@ impl Slider {
         });
         if hidden
             || cancelled
-            || elements.get(self.id) != Some(source)
+            || element(self.id) != Some(source)
             || self.edit.target != context.target
         {
             return self.cancel(context);
@@ -136,6 +157,10 @@ impl Slider {
                 return None;
             };
             let value = value as f32;
+            if self.edit.dragging && self.hold_value {
+                self.restore = Some((event.source(), context.value));
+                return Some(ValueEffect::default());
+            }
             return Some(if self.edit.dragging {
                 self.edit.transition(ValueEvent::Move(value), context)
             } else {
@@ -154,6 +179,13 @@ impl Slider {
                 self.cancelled = false;
                 self.clicked = false;
                 self.capture = Some((event.source(), event.window()));
+                self.press_point = point;
+                self.hold_value = self.knob.is_some_and(|[x, y, width, height]| {
+                    point[0] >= x
+                        && point[0] <= x + width
+                        && point[1] >= y
+                        && point[1] <= y + height
+                });
                 self.gesture
                     .transition(Event::Press, context.target, point, true, Policy::DOCK);
                 Some(
@@ -162,6 +194,9 @@ impl Slider {
                 )
             }
             UiActionKind::PointerMove if self.edit.dragging => {
+                if point != self.press_point {
+                    self.hold_value = false;
+                }
                 self.gesture
                     .transition(Event::Move, context.target, point, true, Policy::DOCK);
                 Some(ValueEffect::default())
@@ -207,11 +242,7 @@ impl Slider {
         context: &ValueContext<'_>,
         elements: &Elements,
     ) {
-        let value = if self.edit.dragging {
-            self.edit.preview
-        } else {
-            context.value
-        };
+        let value = self.value(context);
         commands.set_binding(
             document,
             UiBindingId::from_name(self.id),
@@ -235,22 +266,59 @@ impl Slider {
             &format!("{}-draft", self.id),
             &self.draft,
         );
-        let fraction =
-            acacia_ui_controls::fraction_of_value(context.minimum, context.maximum, value);
-        for (suffix, property) in [("fill", "width"), ("knob", "left")] {
-            if let Some(element) = elements.get(&format!("{}-{suffix}", self.id)) {
-                commands.set_style(
-                    element,
-                    acacia_ui::longhand_id(property).unwrap(),
-                    UiStyleValue::new(UiStyleValueData::LengthPercentage(
-                        UiLengthPercentage::percent(fraction * 100.0),
-                    )),
-                );
-            }
+        self.paint(commands, context, |id| elements.get(id));
+    }
+
+    pub fn value(&self, context: &ValueContext<'_>) -> f32 {
+        if self.edit.dragging {
+            self.edit.preview
+        } else {
+            context.value
         }
-        if let Some(element) = self.focus.as_ref().and_then(|id| elements.get(id)) {
+    }
+
+    pub fn editing(&self) -> bool {
+        self.edit.editing
+    }
+
+    pub fn draft(&self) -> &str {
+        &self.draft
+    }
+
+    pub fn paint(
+        &mut self,
+        commands: &mut UiPresentationCommands,
+        context: &ValueContext<'_>,
+        element: impl Fn(&str) -> Option<UiElementId>,
+    ) {
+        if let Some((element, value)) = self.restore.take() {
+            commands.set_number(element, value.into());
+        }
+        paint_value(commands, self.id, self.value(context), context, &element);
+        if let Some(element) = self.focus.as_ref().and_then(|id| element(id)) {
             commands.focus(element);
             self.focus = None;
+        }
+    }
+}
+
+pub fn paint_value(
+    commands: &mut UiPresentationCommands,
+    id: &str,
+    value: f32,
+    context: &ValueContext<'_>,
+    element: impl Fn(&str) -> Option<UiElementId>,
+) {
+    let fraction = acacia_ui_controls::fraction_of_value(context.minimum, context.maximum, value);
+    for (suffix, property) in [("fill", "width"), ("knob", "left")] {
+        if let Some(element) = element(&format!("{id}-{suffix}")) {
+            commands.set_style(
+                element,
+                acacia_ui::longhand_id(property).unwrap(),
+                UiStyleValue::new(UiStyleValueData::LengthPercentage(
+                    UiLengthPercentage::percent(fraction * 100.0),
+                )),
+            );
         }
     }
 }
