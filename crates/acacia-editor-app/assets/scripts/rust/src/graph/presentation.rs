@@ -1,0 +1,348 @@
+use std::collections::BTreeSet;
+
+use acacia_editor_host::graph_projection::{minimap_fit_region, minimap_transform, GraphRect};
+use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_api::UiDocumentInstanceId;
+
+use super::{geometry, rows, Graph};
+use crate::{
+    elements::Elements,
+    presentation::{flag, text},
+};
+
+struct Paint {
+    key: String,
+    local: &'static str,
+    rect: Option<GraphRect>,
+    colors: Vec<(&'static str, [u8; 4])>,
+    selected: bool,
+    output: bool,
+}
+
+impl Paint {
+    fn new(key: impl Into<String>, local: &'static str) -> Self {
+        Self {
+            key: key.into(),
+            local,
+            rect: None,
+            colors: Vec::new(),
+            selected: false,
+            output: false,
+        }
+    }
+}
+
+impl Graph {
+    pub fn publish(
+        &mut self,
+        commands: &mut UiPresentationCommands,
+        document: UiDocumentInstanceId,
+        generation: u32,
+        elements: &Elements,
+        collections: &mut UiCollectionRows,
+    ) {
+        if self.document != Some((document, generation)) {
+            self.items.clear(commands);
+            self.document = Some((document, generation));
+        }
+        let panel = self.panel.as_ref();
+        for (name, value) in [
+            ("graph-selected", panel.is_some()),
+            ("graph-empty", panel.is_none()),
+            ("graph-snap", self.view.snap_enabled),
+            ("graph-map", self.view.minimap_visible),
+            (
+                "graph-map-visible",
+                panel.is_some() && self.view.minimap_visible,
+            ),
+        ] {
+            flag(commands, document, name, value);
+        }
+        for (name, value) in [
+            (
+                "graph-name",
+                panel.map_or("Graph", |panel| panel.name.as_str()),
+            ),
+            (
+                "graph-domain",
+                panel.map_or("Graph", |panel| panel.domain.as_str()),
+            ),
+            (
+                "graph-status",
+                panel.map_or(self.error.as_str(), |panel| {
+                    if panel.diagnostic.is_empty() {
+                        &panel.status
+                    } else {
+                        &panel.diagnostic
+                    }
+                }),
+            ),
+        ] {
+            text(commands, document, name, value);
+        }
+        text(
+            commands,
+            document,
+            "graph-zoom",
+            &format!(
+                "{}%",
+                (panel.map_or(1.0, |panel| panel.zoom) * 100.0).round()
+            ),
+        );
+
+        let mut keep = BTreeSet::new();
+        let mut frame = Frame {
+            graph: &mut self.items,
+            commands,
+            document,
+            elements,
+            collections,
+            keep: &mut keep,
+        };
+        let Some(panel) = panel else {
+            for name in [
+                "graph-grid",
+                "graph-backdrops",
+                "graph-wires",
+                "graph-items",
+                "graph-minimap-nodes",
+            ] {
+                frame.publish(name, Vec::new(), Vec::new());
+            }
+            self.items.retain(commands, |_, _, _| false);
+            return;
+        };
+        let projection = &panel.projection;
+        if let Some(surface) = elements.get("graph-surface") {
+            geometry::length(
+                frame.commands,
+                surface,
+                "width",
+                projection.surface_size[0] as f32,
+            );
+            geometry::length(
+                frame.commands,
+                surface,
+                "height",
+                projection.surface_size[1] as f32,
+            );
+            geometry::transform(frame.commands, surface, panel.pan, panel.zoom);
+        }
+
+        let grid = geometry::grid_paths(panel.pan, panel.zoom, [self.bounds[2], self.bounds[3]]);
+        frame.publish(
+            "graph-grid",
+            grid.iter()
+                .map(|path| {
+                    UiCollectionRow::new(path.key)
+                        .text("path", &path.path)
+                        .number("stroke", 2.0)
+                })
+                .collect(),
+            grid.iter()
+                .map(|path| {
+                    let mut paint = Paint::new(path.key, "graph-wire");
+                    paint.colors.push(("color", path.color));
+                    paint
+                })
+                .collect(),
+        );
+
+        let mut backdrops = Vec::new();
+        let mut paints = Vec::new();
+        for (key, title, description, rect, selected, class) in projection
+            .groups
+            .iter()
+            .map(|group| {
+                (
+                    format!("group:{}", group.id),
+                    group.title.as_str(),
+                    "",
+                    group.rect,
+                    group.selected,
+                    "group",
+                )
+            })
+            .chain(projection.notes.iter().map(|note| {
+                (
+                    format!("note:{}", note.id),
+                    note.title.as_str(),
+                    note.text.as_str(),
+                    note.rect,
+                    note.selected,
+                    "note",
+                )
+            }))
+        {
+            backdrops.push(
+                UiCollectionRow::new(&key)
+                    .text("title", title)
+                    .text("description", description)
+                    .text("class", class),
+            );
+            let mut paint = Paint::new(key, "graph-backdrop");
+            paint.rect = Some(rect);
+            paint.selected = selected;
+            paints.push(paint);
+        }
+        frame.publish("graph-backdrops", backdrops, paints);
+        frame.publish(
+            "graph-wires",
+            projection
+                .wires
+                .iter()
+                .map(|wire| {
+                    UiCollectionRow::new(wire.id.to_string())
+                        .text("path", &wire.path)
+                        .number("stroke", if wire.selected { 3.0 } else { 2.0 })
+                })
+                .collect(),
+            projection
+                .wires
+                .iter()
+                .map(|wire| {
+                    let mut paint = Paint::new(wire.id.to_string(), "graph-wire");
+                    let [r, g, b] = wire.tint;
+                    paint.colors.push((
+                        "color",
+                        if wire.selected {
+                            [238, 238, 238, 255]
+                        } else {
+                            [r, g, b, 255]
+                        },
+                    ));
+                    paint
+                })
+                .collect(),
+        );
+
+        let mut records = Vec::new();
+        let mut paints = Vec::new();
+        for item in rows::items(projection) {
+            records.push(item.row);
+            let mut paint = Paint::new(&item.key, "graph-item");
+            paint.rect = Some(item.rect);
+            paint.selected = item.selected
+                || item.key.strip_prefix("port:") == Some(self.view.pending_port.as_str());
+            paint.output = item.output;
+            paints.push(paint);
+            if let Some(([r, g, b], connected)) = item.port {
+                let mut paint = Paint::new(&item.key, "graph-port-dot");
+                let selected = item.selected
+                    || item.key.strip_prefix("port:") == Some(self.view.pending_port.as_str());
+                paint.colors.push((
+                    "border-top-color",
+                    if selected {
+                        [238, 238, 238, 255]
+                    } else {
+                        [r, g, b, 255]
+                    },
+                ));
+                for edge in [
+                    "border-right-color",
+                    "border-bottom-color",
+                    "border-left-color",
+                ] {
+                    paint.colors.push((edge, paint.colors[0].1));
+                }
+                paint.colors.push((
+                    "background-color",
+                    if connected {
+                        [r, g, b, 255]
+                    } else {
+                        [10, 10, 10, 255]
+                    },
+                ));
+                paints.push(paint);
+            }
+            if let Some(swatch) = item.swatch {
+                let mut paint = Paint::new(&item.key, "graph-property-swatch");
+                paint.colors.push(("background-color", swatch));
+                paints.push(paint);
+            }
+        }
+        frame.publish("graph-items", records, paints);
+
+        let viewport = GraphRect {
+            x: -panel.pan[0] / panel.zoom,
+            y: -panel.pan[1] / panel.zoom,
+            width: self.bounds[2] / panel.zoom,
+            height: self.bounds[3] / panel.zoom,
+        };
+        let transform =
+            minimap_transform(minimap_fit_region(panel.content, viewport), [158.0, 106.0]);
+        frame.publish(
+            "graph-minimap-nodes",
+            projection
+                .nodes
+                .iter()
+                .map(|node| {
+                    UiCollectionRow::new(node.id.to_string())
+                        .text("class", if node.selected { "selected" } else { "" })
+                })
+                .collect(),
+            projection
+                .nodes
+                .iter()
+                .map(|node| {
+                    let mut paint = Paint::new(node.id.to_string(), "graph-minimap-node");
+                    paint.rect = Some(geometry::minimap_rect(transform, node.rect));
+                    paint.selected = node.selected;
+                    paint
+                })
+                .collect(),
+        );
+        if let Some(element) = elements.get("graph-minimap-viewport") {
+            geometry::rect(
+                frame.commands,
+                element,
+                geometry::minimap_rect(transform, viewport),
+            );
+        }
+        self.items
+            .retain(commands, |slot, _, _| keep.contains(slot));
+    }
+}
+
+struct Frame<'a> {
+    graph: &'a mut crate::collection_elements::CollectionElements,
+    commands: &'a mut UiPresentationCommands,
+    document: UiDocumentInstanceId,
+    elements: &'a Elements,
+    collections: &'a mut UiCollectionRows,
+    keep: &'a mut BTreeSet<String>,
+}
+
+impl Frame<'_> {
+    fn publish(&mut self, name: &'static str, rows: Vec<UiCollectionRow>, paints: Vec<Paint>) {
+        let changed = self
+            .collections
+            .publish(self.commands, self.document, name, rows);
+        let Some(view) = self.elements.get(name) else {
+            return;
+        };
+        for paint in paints {
+            let slot = format!("{name}/{}/{}", paint.key, paint.local);
+            self.keep.insert(slot.clone());
+            self.graph.request(
+                self.commands,
+                view,
+                slot.clone(),
+                &paint.key,
+                paint.local,
+                changed,
+            );
+            let Some(element) = self.graph.get(&slot) else {
+                continue;
+            };
+            if let Some(rect) = paint.rect {
+                geometry::rect(self.commands, element, rect);
+            }
+            for (name, color) in paint.colors {
+                geometry::color(self.commands, element, name, color);
+            }
+            self.commands.set_class(element, "selected", paint.selected);
+            self.commands.set_class(element, "output", paint.output);
+        }
+    }
+}

@@ -4,6 +4,7 @@ use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use acacia_editor::session::EditorSession;
 use std::collections::HashSet;
 
+#[derive(Clone)]
 pub struct GraphPanel {
     pub projection: GraphProjection,
     pub pan: [f32; 2],

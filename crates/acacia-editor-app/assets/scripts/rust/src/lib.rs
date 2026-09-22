@@ -24,6 +24,7 @@ mod browser;
 mod collection_elements;
 pub mod dock;
 mod elements;
+mod graph;
 mod hierarchy;
 mod inspector;
 mod menus;
@@ -93,6 +94,7 @@ pub struct EditorShell {
     asset_drag: asset_drag::AssetDrag,
     timeline: timeline::Timeline,
     animation: animation::Animation,
+    graph: graph::Graph,
 }
 
 impl Update for EditorShell {
@@ -112,6 +114,7 @@ impl Update for EditorShell {
             found.extend(self.inspector.fields.poll(&snapshot));
             found.extend(self.timeline.poll(&snapshot));
             found.extend(self.animation.poll(&snapshot));
+            found.extend(self.graph.poll(&snapshot));
         }
         let dock_bounds = cx
             .resource::<UiPresentationSnapshot>()
@@ -148,6 +151,9 @@ impl Update for EditorShell {
         changed |= cx
             .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.inspector.fields.observe(&snapshot, &self.elements));
+        changed |= cx
+            .resource::<UiPresentationSnapshot>()
+            .is_some_and(|snapshot| self.graph.observe(&snapshot, &self.elements));
         if let (Some(snapshot), Some(frames)) = (
             cx.resource::<UiPresentationSnapshot>(),
             cx.resource::<WindowInputFrames>(),

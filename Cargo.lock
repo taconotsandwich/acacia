@@ -1045,6 +1045,7 @@ dependencies = [
  "acacia-editor-host",
  "acacia-editor-protocol",
  "acacia-editor-theme",
+ "acacia-graph",
  "acacia-input",
  "acacia-loader",
  "acacia-profiler",

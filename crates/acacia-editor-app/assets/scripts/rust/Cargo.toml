@@ -6,10 +6,11 @@ publish = false
 
 [dependencies]
 acacia-core = { path = "../../../../acacia-core" }
-acacia-editor = { path = "../../../../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui", "editor-package-acacia-timeline", "editor-package-acacia-animation2d"] }
-acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui", "editor-package-acacia-timeline", "editor-package-acacia-animation2d"] }
+acacia-editor = { path = "../../../../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui", "editor-package-acacia-timeline", "editor-package-acacia-animation2d", "editor-package-acacia-graph"] }
+acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui", "editor-package-acacia-timeline", "editor-package-acacia-animation2d", "editor-package-acacia-graph"] }
 acacia-editor-protocol = { path = "../../../../acacia-editor-protocol" }
 acacia-editor-theme = { path = "../../../../acacia-editor-theme" }
+acacia-graph = { path = "../../../../acacia-graph" }
 acacia-script-rs = { path = "../../../../acacia-script-rs" }
 acacia-ui = { path = "../../../../acacia-ui" }
 acacia-ui-api = { path = "../../../../acacia-ui-api" }
@@ -17,6 +18,7 @@ acacia-ui-controls = { path = "../../../../acacia-ui-controls" }
 acacia-window = { path = "../../../../acacia-window" }
 
 [dev-dependencies]
+acacia-editor = { path = "../../../../acacia-editor", default-features = false, features = ["import-worker-fixtures"] }
 acacia-api-manifest = { path = "../../../../acacia-api-manifest" }
 acacia-api-desc = { path = "../../../../acacia-api-desc" }
 tempfile.workspace = true

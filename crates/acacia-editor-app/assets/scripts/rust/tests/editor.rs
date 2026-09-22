@@ -23,9 +23,10 @@ fn load_document(markup: &str) -> acacia_ui::CompiledUiDocument {
         &format!("<style>{}</style>", include_str!("../../../ui/editor.css")),
     );
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
+    let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/editor.html");
+    let source = acacia_ui_compiler::source::resolve_ui_source(&entry, &markup).unwrap();
     let compiled =
-        acacia_ui_compiler::compile_ui_document("assets/ui/editor.html", &markup, &manifest)
-            .unwrap();
+        acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
     CompiledUiDocumentLoader
         .load(
             &compiled.to_bytes(),
@@ -519,3 +520,6 @@ mod timeline;
 
 #[path = "editor/animation.rs"]
 mod animation;
+
+#[path = "editor/graph.rs"]
+mod graph;

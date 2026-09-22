@@ -1,5 +1,5 @@
 <html>
-<head><link rel="stylesheet" href="editor.css"></head>
+<head><link rel="ui-component" href="graph.html"><link rel="stylesheet" href="editor.css"></head>
 <body>
   <ui-component name="flat-slider">
     <ui-param name="id"></ui-param>
@@ -296,6 +296,7 @@
         <textarea id="preview-source" readonly data-bind-value="preview-source" data-bind-visible="preview-source-visible" accessibility-label="Stylesheet source"></textarea>
         <label class="empty-state" data-bind-visible="preview-empty">No preview available</label>
       </div>
+      <ui-use component="graph-panel"></ui-use>
       <div id="inspector-panel" class="panel">
         <div class="inspector-heading">
           <label class="panel-title">Inspector</label>

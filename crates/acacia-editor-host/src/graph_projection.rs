@@ -17,9 +17,7 @@ use acacia_graph::{
 mod bounds;
 mod interaction;
 
-pub use bounds::graph_bounds;
-#[cfg(test)]
-use bounds::{minimap_fit_region, minimap_transform};
+pub use bounds::{graph_bounds, minimap_fit_region, minimap_transform, MinimapTransform};
 use interaction::graph_wire_segment;
 #[cfg(test)]
 use interaction::{cubic_point, graph_wire_at};

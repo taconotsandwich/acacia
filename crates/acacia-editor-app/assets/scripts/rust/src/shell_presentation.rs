@@ -58,6 +58,7 @@ impl EditorShell {
         {
             return;
         }
+        self.graph.refresh(session);
         let snapshot = session.read();
         let mut menu_model = menus::model::build(
             &snapshot.snapshot,
@@ -177,6 +178,13 @@ impl EditorShell {
             document,
             generation,
             &snapshot.snapshot,
+            &self.elements,
+            &mut self.collections,
+        );
+        self.graph.publish(
+            &mut commands,
+            document,
+            generation,
             &self.elements,
             &mut self.collections,
         );
