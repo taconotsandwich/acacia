@@ -45,7 +45,9 @@ mod state;
 use state::SessionState;
 mod frame;
 pub use frame::SessionFrame;
+#[cfg(feature = "editor-package-acacia-graph")]
 mod graph;
+#[cfg(feature = "editor-package-acacia-graph")]
 pub use graph::{GraphFrame, GraphNodePreview};
 mod control;
 mod thumbnails;
