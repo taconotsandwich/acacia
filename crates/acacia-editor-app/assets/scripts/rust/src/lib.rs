@@ -21,6 +21,7 @@ mod asset_drag;
 mod asset_preview;
 mod asset_structure;
 mod browser;
+mod build;
 mod collection_elements;
 pub mod dock;
 mod elements;
@@ -452,6 +453,14 @@ impl Update for EditorShell {
                 continue;
             }
             if let Some(result) = self.activity.handle(event, &session) {
+                self.notifications.report(cx.elapsed(), result);
+                changed = true;
+                continue;
+            }
+            if let Some(result) = cx
+                .resource::<EditorWorkflow>()
+                .and_then(|workflow| build::handle(event, &session, &workflow))
+            {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;

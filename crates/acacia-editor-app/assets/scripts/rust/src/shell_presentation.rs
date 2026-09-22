@@ -198,6 +198,13 @@ impl EditorShell {
             &self.elements,
         );
         presentation::publish_workflow(&mut commands, document, &workflow);
+        build::publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &workflow,
+            &mut self.collections,
+        );
         self.activity.publish(
             &mut commands,
             document,

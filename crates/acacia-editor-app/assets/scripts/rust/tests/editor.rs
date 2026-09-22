@@ -523,3 +523,6 @@ mod animation;
 
 #[path = "editor/graph.rs"]
 mod graph;
+
+#[path = "editor/build.rs"]
+mod build;

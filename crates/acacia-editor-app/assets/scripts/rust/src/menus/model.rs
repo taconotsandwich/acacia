@@ -102,6 +102,17 @@ pub fn build(
                 Some(("B", false)),
                 true,
             ),
+            item(
+                "open-build",
+                if capabilities.can_open_build_window {
+                    "Build…"
+                } else {
+                    "Build… (enable a platform-build package in Project Settings)"
+                },
+                capabilities.can_open_build_window && editing && !workflow.is_building,
+                None,
+                true,
+            ),
             Entry::Separator,
             item("new-project", "New Project…", true, None, true),
             item("open-project", "Open Project…", true, None, true),

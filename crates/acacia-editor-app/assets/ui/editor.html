@@ -1,5 +1,5 @@
 <html>
-<head><link rel="ui-component" href="graph.html"><link rel="stylesheet" href="editor.css"></head>
+<head><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="stylesheet" href="editor.css"></head>
 <body>
   <ui-component name="flat-slider">
     <ui-param name="id"></ui-param>
@@ -297,6 +297,7 @@
         <label class="empty-state" data-bind-visible="preview-empty">No preview available</label>
       </div>
       <ui-use component="graph-panel"></ui-use>
+      <ui-use component="build-panel"></ui-use>
       <div id="inspector-panel" class="panel">
         <div class="inspector-heading">
           <label class="panel-title">Inspector</label>

@@ -42,6 +42,34 @@ impl EditorShell {
         {
             return Some(Ok(()));
         }
+        if action == acacia_ui_api::UiActionId::from_name("open-build") {
+            let snapshot = session.read();
+            let capabilities =
+                acacia_editor::project_capabilities::editor_package_capabilities_for_project(
+                    std::path::Path::new(&snapshot.snapshot.project_path),
+                );
+            if capabilities.can_open_build_window
+                && !snapshot.snapshot.play_session_state.is_active()
+                && !cx
+                    .resource::<EditorWorkflow>()
+                    .is_some_and(|workflow| workflow.is_building)
+            {
+                session.with_session(|session| session.presentation_mut().build.error.clear());
+                if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
+                    dock.requests.push(dock::DockRequest {
+                        window,
+                        action: dock::DockAction::Select("build".into()),
+                    });
+                }
+            }
+            return Some(Ok(()));
+        }
+        if let Some(result) = cx
+            .resource_mut::<EditorWorkflow>()
+            .and_then(|mut workflow| build::command(action, session, &mut workflow))
+        {
+            return Some(result);
+        }
         if let Some(metrics) = metrics {
             if let Some(result) = cx
                 .resource_mut::<EditorWorkflow>()

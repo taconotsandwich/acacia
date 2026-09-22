@@ -1,0 +1,40 @@
+<html><head><style>
+.build-heading { display: flex; align-items: center; height: 20px; flex-shrink: 0; padding: 0 8px; background-color: #111111; gap: 8px; }
+.build-heading-detail { flex-grow: 1; text-align: right; color: #9a9a9a; }
+.build-body { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; padding: 8px; overflow-y: auto; }
+.build-label { height: 22px; color: #9a9a9a; font-size: 10px; }
+#build-target { height: 22px; flex-shrink: 0; }
+.build-profile-label { margin-top: 12px; }
+.build-profiles { display: flex; gap: 6px; height: 40px; flex-shrink: 0; }
+.build-profile { display: flex; flex-direction: column; align-items: flex-start; flex-grow: 1; width: 0; min-width: 0; padding: 4px 8px; border-width: 1px; border-color: #343434; border-radius: 2px; }
+.build-profile.selected { border-color: #eeeeee; background-color: #181818; }
+.build-profile-detail { color: #9a9a9a; font-size: 10px; }
+.build-error { margin-top: 34px; padding: 8px; border-width: 1px; border-color: #ff6b6b; border-radius: 2px; background-color: #0c0c0c; color: #ff6b6b; white-space: pre-wrap; }
+.build-footer { display: flex; align-items: center; gap: 6px; height: 26px; flex-shrink: 0; padding: 0 8px; border-top-width: 1px; border-color: #343434; background-color: #111111; }
+.build-status { flex-grow: 1; min-width: 0; color: #9a9a9a; overflow: hidden; white-space: nowrap; }
+.build-footer button { height: 22px; padding: 2px 8px; }
+.build-footer .build-primary { background-color: #eeeeee; color: #050505; }
+.build-footer .build-primary:disabled { background-color: #181818; color: #838383; }
+</style></head><body>
+<ui-template name="build-target-option"><option id="build-target-option" data-item-key="$key" data-bind-text="$item.label"></option></ui-template>
+<ui-component name="build-panel">
+  <div id="build-panel" class="panel">
+    <div class="build-heading"><label>Build</label><label class="build-heading-detail" data-bind-text="build-detail"></label></div>
+    <div class="build-body">
+      <label class="build-label">Platform</label>
+      <select id="build-target" data-items="build-targets" data-item-template="build-target-option" data-bind-selected-key="build-target" data-bind-enabled="build-enabled" placeholder="No platform targets enabled" title="Choose the platform to build for"></select>
+      <label class="build-label build-profile-label">Profile</label>
+      <div class="build-profiles">
+        <button id="build-dev" class="build-profile" data-action="build-dev" data-bind-class="build-dev" data-bind-enabled="build-configure"><label>Dev</label><label class="build-profile-detail">Debug, fast iteration</label></button>
+        <button id="build-release" class="build-profile" data-action="build-release" data-bind-class="build-release" data-bind-enabled="build-configure"><label>Release</label><label class="build-profile-detail">Optimized shipping build</label></button>
+      </div>
+      <label id="build-error" class="build-error" data-bind-text="build-error" data-bind-visible="build-error-visible"></label>
+    </div>
+    <div class="build-footer">
+      <div class="build-status"><label data-bind-visible="build-running">Build running in Tasks</label></div>
+      <button id="build-player-run" class="build-primary" data-action="build-player-run" data-bind-enabled="build-run-enabled" title="Build and launch the selected target when supported">Build &amp; Run</button>
+      <button id="build-player" data-action="build-player" data-bind-enabled="build-enabled" title="Build for the selected target without launching">Build</button>
+    </div>
+  </div>
+</ui-component>
+</body></html>
