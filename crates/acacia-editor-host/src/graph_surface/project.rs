@@ -6,6 +6,8 @@ use std::collections::HashSet;
 
 #[derive(Clone)]
 pub struct GraphPanel {
+    pub asset: acacia_core::AssetId,
+    pub revision: u64,
     pub projection: GraphProjection,
     pub pan: [f32; 2],
     pub zoom: f32,
@@ -69,6 +71,8 @@ impl GraphSurfaceState {
         };
         self.set_projection(&projection);
         Ok(Some(GraphPanel {
+            asset: snapshot.asset_id,
+            revision: snapshot.revision,
             projection,
             pan,
             zoom: snapshot.view.zoom,

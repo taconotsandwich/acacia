@@ -34,6 +34,7 @@
 .graph-minimap-node { background-color: #343434; border-width: 1px; border-color: #505050; }
 .graph-minimap-node.selected { background-color: #707070; border-color: #eeeeee; }
 #graph-minimap-viewport { position: absolute; background-color: #ffffff08; border-width: 1px; border-color: #eeeeee; pointer-events: none; }
+#graph-marquee { position: absolute; background-color: #ffffff18; border-width: 1px; border-color: #eeeeee; pointer-events: none; }
 .graph-footer { display: flex; gap: 8px; height: 20px; flex-shrink: 0; padding: 0 8px; background-color: #080808; border-top-width: 1px; border-color: #343434; color: #9a9a9a; font-size: 10px; }
 .graph-footer label { overflow: hidden; white-space: nowrap; }
 .graph-footer .graph-status { flex-grow: 1; text-align: right; }
@@ -78,14 +79,14 @@
     <div class="timeline-toolbar">
       <label data-bind-text="graph-domain"></label>
       <button id="graph-create" data-bind-enabled="graph-selected" title="Create node (Space)">Create</button>
-      <button id="graph-frame" data-bind-enabled="graph-selected" title="Frame selection (F)">Frame</button>
+      <button id="graph-frame" data-action="graph-frame" data-bind-enabled="graph-selected" title="Frame selection (F)">Frame</button>
       <toggle id="graph-snap" data-bind-checked="graph-snap">Snap</toggle>
       <toggle id="graph-map" data-bind-checked="graph-map">Map</toggle>
-      <button id="graph-zoom-out" data-bind-enabled="graph-selected" title="Zoom out">−</button>
-      <button id="graph-zoom-reset" data-bind-enabled="graph-selected" data-bind-text="graph-zoom"></button>
-      <button id="graph-zoom-in" data-bind-enabled="graph-selected" title="Zoom in">+</button>
+      <button id="graph-zoom-out" data-action="graph-zoom-out" data-bind-enabled="graph-selected" title="Zoom out">−</button>
+      <button id="graph-zoom-reset" data-action="graph-zoom-reset" data-bind-enabled="graph-selected" data-bind-text="graph-zoom"></button>
+      <button id="graph-zoom-in" data-action="graph-zoom-in" data-bind-enabled="graph-selected" title="Zoom in">+</button>
     </div>
-    <div id="graph-canvas" tabindex="0" accessibility-label="Graph canvas">
+    <div id="graph-canvas" tab-index="0" accessibility-label="Graph canvas">
       <label class="empty-state" data-bind-visible="graph-empty">Select a type = "Graph" .acaciadata asset to begin authoring.</label>
       <div id="graph-grid" class="graph-layer" data-items="graph-grid" data-item-template="graph-wire-row"></div>
       <div id="graph-surface" class="graph-layer" data-bind-visible="graph-selected">
@@ -97,6 +98,7 @@
         <div id="graph-minimap-nodes" class="graph-layer" data-items="graph-minimap-nodes" data-item-template="graph-minimap-row"></div>
         <div id="graph-minimap-viewport"></div>
       </button>
+      <div id="graph-marquee" data-bind-visible="graph-marquee"></div>
     </div>
     <div class="graph-footer"><label data-bind-text="graph-name"></label><label class="graph-status" data-bind-text="graph-status"></label></div>
   </div>

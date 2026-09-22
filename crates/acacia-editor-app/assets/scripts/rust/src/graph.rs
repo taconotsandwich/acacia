@@ -8,6 +8,7 @@ use acacia_ui_api::UiElementId;
 use crate::{collection_elements::CollectionElements, elements::Elements};
 
 mod geometry;
+mod input;
 mod presentation;
 mod rows;
 
@@ -19,6 +20,7 @@ pub struct Graph {
     view: GraphView,
     error: String,
     bounds: [f32; 4],
+    input: input::Input,
 }
 
 impl Graph {
@@ -26,7 +28,13 @@ impl Graph {
         self.items.poll(snapshot)
     }
 
-    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, elements: &Elements) -> bool {
+    pub fn observe(
+        &mut self,
+        snapshot: &UiPresentationSnapshot,
+        frames: &acacia_window::WindowInputFrames,
+        elements: &Elements,
+        session: &SessionHandle,
+    ) -> bool {
         let bounds = elements
             .get("graph-canvas")
             .and_then(|element| snapshot.element(element))
@@ -36,7 +44,8 @@ impl Graph {
             .unwrap_or_default();
         let changed = self.bounds != bounds;
         self.bounds = bounds;
-        changed
+        let cancelled = self.input.observe(snapshot, frames, session, changed);
+        changed || cancelled
     }
 
     pub fn refresh(&mut self, session: &SessionHandle) {

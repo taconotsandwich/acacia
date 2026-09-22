@@ -14,7 +14,7 @@ pub enum GraphPress {
     Port(String),
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct GraphGesturePreview {
     pub pan: Option<[f32; 2]>,
     pub node: Option<(String, [f32; 2])>,
@@ -23,6 +23,7 @@ pub struct GraphGesturePreview {
     pub wire: Option<GraphWirePreview>,
 }
 
+#[derive(Clone)]
 pub struct GraphWirePreview {
     pub source: String,
     pub origin: [f32; 2],
@@ -38,6 +39,7 @@ pub struct GraphGestureEnd {
     pub rejected_port: String,
 }
 
+#[derive(Clone)]
 struct Capture {
     document: AssetId,
     revision: u64,
@@ -51,6 +53,7 @@ struct Capture {
     gesture: Gesture,
 }
 
+#[derive(Clone)]
 enum Gesture {
     Canvas(GraphHit),
     Pan {
@@ -73,7 +76,7 @@ enum Gesture {
 
 /// One window's pointer capture. Motion produces only transient geometry;
 /// release is the only path that can author a graph or change selection.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct GraphGesture {
     capture: Option<Capture>,
 }

@@ -35,6 +35,7 @@ impl EditorShell {
             return;
         };
         if self.document != Some((document, generation)) {
+            changed |= self.graph.cancel(session);
             changed |= self.assets.cancel(&session);
             changed |= self.animation.cancel(session);
             self.notifications

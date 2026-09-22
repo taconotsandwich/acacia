@@ -6,6 +6,9 @@ const RICH: &[u8] = include_bytes!(concat!(
     "/../../../../acacia-graph/tests/fixtures/rich.acaciadata"
 ));
 
+#[path = "graph/navigation.rs"]
+mod navigation;
+
 fn project_fixture() -> (
     tempfile::TempDir,
     App,

@@ -45,6 +45,27 @@ impl Graph {
             self.items.clear(commands);
             self.document = Some((document, generation));
         }
+        for (element, captured) in self.input.access.drain(..) {
+            if captured {
+                commands.declare_access(element);
+            } else {
+                commands.release_access(element);
+            }
+        }
+        if let Some(canvas) = self.input.focus_canvas.take() {
+            commands.focus(canvas);
+        }
+        flag(
+            commands,
+            document,
+            "graph-marquee",
+            self.input.preview.marquee.is_some(),
+        );
+        if let (Some(element), Some(rect)) =
+            (elements.get("graph-marquee"), self.input.preview.marquee)
+        {
+            geometry::rect(commands, element, rect);
+        }
         let panel = self.panel.as_ref();
         for (name, value) in [
             ("graph-selected", panel.is_some()),
@@ -113,6 +134,7 @@ impl Graph {
             return;
         };
         let projection = &panel.projection;
+        let pan = self.input.preview.pan.unwrap_or(panel.pan);
         if let Some(surface) = elements.get("graph-surface") {
             geometry::length(
                 frame.commands,
@@ -126,10 +148,10 @@ impl Graph {
                 "height",
                 projection.surface_size[1] as f32,
             );
-            geometry::transform(frame.commands, surface, panel.pan, panel.zoom);
+            geometry::transform(frame.commands, surface, pan, panel.zoom);
         }
 
-        let grid = geometry::grid_paths(panel.pan, panel.zoom, [self.bounds[2], self.bounds[3]]);
+        let grid = geometry::grid_paths(pan, panel.zoom, [self.bounds[2], self.bounds[3]]);
         frame.publish(
             "graph-grid",
             grid.iter()
@@ -264,8 +286,8 @@ impl Graph {
         frame.publish("graph-items", records, paints);
 
         let viewport = GraphRect {
-            x: -panel.pan[0] / panel.zoom,
-            y: -panel.pan[1] / panel.zoom,
+            x: -pan[0] / panel.zoom,
+            y: -pan[1] / panel.zoom,
             width: self.bounds[2] / panel.zoom,
             height: self.bounds[3] / panel.zoom,
         };

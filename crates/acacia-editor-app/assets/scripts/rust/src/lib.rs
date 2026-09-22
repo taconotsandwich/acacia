@@ -151,13 +151,13 @@ impl Update for EditorShell {
         changed |= cx
             .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.inspector.fields.observe(&snapshot, &self.elements));
-        changed |= cx
-            .resource::<UiPresentationSnapshot>()
-            .is_some_and(|snapshot| self.graph.observe(&snapshot, &self.elements));
         if let (Some(snapshot), Some(frames)) = (
             cx.resource::<UiPresentationSnapshot>(),
             cx.resource::<WindowInputFrames>(),
         ) {
+            changed |= self
+                .graph
+                .observe(&snapshot, &frames, &self.elements, &session);
             changed |= self
                 .assets
                 .observe(&snapshot, &frames, &self.elements, &session);
@@ -282,6 +282,7 @@ impl Update for EditorShell {
             }
             self.last_action = event.sequence();
             if let Some(result) = self.modal_event(event, cx, &session, metrics) {
+                self.graph.cancel(&session);
                 self.viewport.release(&session);
                 self.asset_preview.cancel();
                 self.tree_drag.cancel(&session);
@@ -318,6 +319,22 @@ impl Update for EditorShell {
                 });
             if let Some(result) =
                 viewport_result.or_else(|| viewport::toolbar::handle(event, &session))
+            {
+                self.notifications.report(cx.elapsed(), result);
+                changed = true;
+                continue;
+            }
+            if let Some(result) = cx
+                .resource::<UiPresentationSnapshot>()
+                .and_then(|snapshot| {
+                    self.graph.handle(
+                        event,
+                        dock_frame.as_ref().map(|frame| &frame.owner),
+                        &snapshot,
+                        &self.elements,
+                        &session,
+                    )
+                })
             {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
@@ -461,6 +478,7 @@ impl Update for EditorShell {
                 .resource::<EditorWorkflow>()
                 .is_some_and(|workflow| workflow.rebuild.is_some());
         if modal_open {
+            changed |= self.graph.cancel(&session);
             changed |= self.animation.cancel(&session);
             self.notifications
                 .report(cx.elapsed(), self.timeline.cancel(&session));
@@ -473,6 +491,10 @@ impl Update for EditorShell {
             cx.resource::<UiPresentationSnapshot>(),
         ) {
             self.viewport.keyboard(&frames, &snapshot, &session);
+            if let Some(result) = self.graph.keyboard(&frames, &snapshot, &session) {
+                self.notifications.report(cx.elapsed(), result);
+                changed = true;
+            }
         }
         self.publish_shell(
             cx,
@@ -499,6 +521,7 @@ impl acacia_script_rs::OnDisable for EditorShell {
             surfaces.targets.retain(|target| target.canvas != canvas);
         }
         if let Some(session) = cx.resource::<SessionHandle>() {
+            self.graph.cancel(&session);
             self.animation.cancel(&session);
             self.notifications
                 .report(cx.elapsed(), self.timeline.cancel(&session));
