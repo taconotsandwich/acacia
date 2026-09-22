@@ -73,11 +73,11 @@ pub(crate) fn validate_clock(frame_delta_secs: f32, fixed_delta_secs: f32) -> Re
 
 fn validate_input(command: &TestCommand) -> Result<(), String> {
     let valid = match command {
-        TestCommand::Press { key } | TestCommand::Release { key } => !key.is_empty(),
-        TestCommand::PressMouse { button } | TestCommand::ReleaseMouse { button } => {
+        TestCommand::Press { key, .. } | TestCommand::Release { key, .. } => !key.is_empty(),
+        TestCommand::PressMouse { button, .. } | TestCommand::ReleaseMouse { button, .. } => {
             !button.is_empty()
         }
-        TestCommand::MovePointer { x, y } | TestCommand::Scroll { x, y } => {
+        TestCommand::MovePointer { x, y, .. } | TestCommand::Scroll { x, y, .. } => {
             x.is_finite() && y.is_finite()
         }
         TestCommand::SetGamepadAxis { value, .. } => {

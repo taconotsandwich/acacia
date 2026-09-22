@@ -21,7 +21,7 @@ pub use faults::{
 pub use input::TestInput;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
-pub use ui::TestUiElement;
+pub use ui::{TestUiElement, TestUiWindow};
 
 pub type EditorRouteCallback =
     std::rc::Rc<dyn Fn(&str, serde_json::Value) -> Result<serde_json::Value, TestFailure>>;

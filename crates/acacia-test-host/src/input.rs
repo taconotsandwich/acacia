@@ -5,7 +5,43 @@ use acacia_input::{
     InputResource,
 };
 
+#[cfg(feature = "window")]
+mod windows;
+#[cfg(feature = "window")]
+pub use windows::report_frame;
+
 pub fn queue(
+    world: &mut acacia_ecs::World,
+    pending: &mut PendingInput,
+    command: &TestCommand,
+) -> Result<(), String> {
+    #[cfg(feature = "window")]
+    {
+        windows::queue(world, pending, command)
+    }
+    #[cfg(not(feature = "window"))]
+    {
+        if window_id(command) != 0 {
+            return Err("the test host has no window package".into());
+        }
+        queue_pending(world, pending, command)
+    }
+}
+
+fn window_id(command: &TestCommand) -> u64 {
+    match command {
+        TestCommand::Press { window, .. }
+        | TestCommand::Release { window, .. }
+        | TestCommand::TypeText { window, .. }
+        | TestCommand::MovePointer { window, .. }
+        | TestCommand::PressMouse { window, .. }
+        | TestCommand::ReleaseMouse { window, .. }
+        | TestCommand::Scroll { window, .. } => *window,
+        _ => 0,
+    }
+}
+
+fn queue_pending(
     world: &acacia_ecs::World,
     pending: &mut PendingInput,
     command: &TestCommand,
@@ -14,20 +50,20 @@ pub fn queue(
         .get_resource::<InputResource>()
         .ok_or("the test host has no input state")?;
     match command {
-        TestCommand::Press { key } | TestCommand::Release { key } => {
+        TestCommand::Press { key, .. } | TestCommand::Release { key, .. } => {
             controls::validate_key(key)?;
             pending.queue_key(key, matches!(command, TestCommand::Press { .. }));
         }
-        TestCommand::TypeText { text } => pending.queue_keyboard_text(text),
-        TestCommand::MovePointer { x, y } => {
+        TestCommand::TypeText { text, .. } => pending.queue_keyboard_text(text),
+        TestCommand::MovePointer { x, y, .. } => {
             controls::validate_pointer(pending, Some(&input), [*x, *y])?;
             pending.queue_pointer([*x, *y]);
         }
-        TestCommand::PressMouse { button } | TestCommand::ReleaseMouse { button } => {
+        TestCommand::PressMouse { button, .. } | TestCommand::ReleaseMouse { button, .. } => {
             controls::validate_mouse_button(button)?;
             pending.queue_mouse_button(button, matches!(command, TestCommand::PressMouse { .. }));
         }
-        TestCommand::Scroll { x, y } => {
+        TestCommand::Scroll { x, y, .. } => {
             controls::validate_finite([*x, *y], "scroll delta")?;
             controls::validate_finite(pending.scroll_after([*x, *y]), "accumulated scroll delta")?;
             pending.queue_scroll([*x, *y]);

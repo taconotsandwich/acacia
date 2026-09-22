@@ -305,15 +305,18 @@ impl TestSession {
                     self.fail(failure);
                 }
             } else if let acacia_test::TestCommand::Ui {
-                canvas,
-                element,
+                target,
                 action,
                 source,
             } = command
             {
-                if let Err(mut failure) = host.execute_ui(&self.aliases, &canvas, &element, action)
-                {
+                if let Err(mut failure) = host.execute_ui(&self.aliases, &target, action) {
                     failure.source = source;
+                    self.fail(failure);
+                }
+            } else if let acacia_test::TestCommand::Window { ref source, .. } = command {
+                if let Err(mut failure) = host.queue_input(&command) {
+                    failure.source = source.clone();
                     self.fail(failure);
                 }
             } else if crate::evidence::is_input(&command) {

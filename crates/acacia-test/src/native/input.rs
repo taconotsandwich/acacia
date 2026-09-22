@@ -5,6 +5,7 @@ use crate::{FailureKind, InputRecording, RecordedInput, TestCommand, TestFailure
 pub struct TestInput {
     commands: CommandQueue,
     frame: u64,
+    window: u64,
     clock: Option<(f32, f32)>,
     recording: Option<RecordingSession>,
     replay: Option<ReplaySession>,
@@ -180,30 +181,53 @@ impl TestInput {
         self.commands.push(command);
     }
 
+    pub fn set_window(&mut self, window: u64) {
+        self.window = window;
+    }
+
     pub fn press(&mut self, key: impl Into<String>) {
-        self.enqueue(TestCommand::Press { key: key.into() });
+        self.enqueue(TestCommand::Press {
+            window: self.window,
+            key: key.into(),
+        });
     }
     pub fn release(&mut self, key: impl Into<String>) {
-        self.enqueue(TestCommand::Release { key: key.into() });
+        self.enqueue(TestCommand::Release {
+            window: self.window,
+            key: key.into(),
+        });
     }
     pub fn type_text(&mut self, text: impl Into<String>) {
-        self.enqueue(TestCommand::TypeText { text: text.into() });
+        self.enqueue(TestCommand::TypeText {
+            window: self.window,
+            text: text.into(),
+        });
     }
     pub fn move_pointer(&mut self, x: f32, y: f32) {
-        self.enqueue(TestCommand::MovePointer { x, y });
+        self.enqueue(TestCommand::MovePointer {
+            window: self.window,
+            x,
+            y,
+        });
     }
     pub fn press_mouse(&mut self, button: impl Into<String>) {
         self.enqueue(TestCommand::PressMouse {
+            window: self.window,
             button: button.into(),
         });
     }
     pub fn release_mouse(&mut self, button: impl Into<String>) {
         self.enqueue(TestCommand::ReleaseMouse {
+            window: self.window,
             button: button.into(),
         });
     }
     pub fn scroll(&mut self, x: f32, y: f32) {
-        self.enqueue(TestCommand::Scroll { x, y });
+        self.enqueue(TestCommand::Scroll {
+            window: self.window,
+            x,
+            y,
+        });
     }
     pub fn set_gamepad_button(&mut self, device: u32, button: u32, pressed: bool) {
         self.enqueue(TestCommand::SetGamepadButton {

@@ -101,8 +101,7 @@ impl acacia_test_host::Host for RuntimePlayBackend {
     fn execute_ui(
         &mut self,
         aliases: &BTreeMap<String, NodeRef>,
-        canvas: &str,
-        element: &str,
+        target: &acacia_test::UiTestTarget,
         action: UiTestAction,
     ) -> Result<(), TestFailure> {
         self.require_gameplay_host()?;
@@ -112,13 +111,8 @@ impl acacia_test_host::Host for RuntimePlayBackend {
                 .session
                 .as_ref()
                 .ok_or_else(|| TestFailure::assertion("test host is not active"))?;
-            let commands = acacia_test_host::ui::resolve(
-                &session.app.world,
-                aliases,
-                canvas,
-                element,
-                action,
-            )?;
+            let commands =
+                acacia_test_host::ui::resolve(&session.app.world, aliases, target, action)?;
             for command in commands {
                 self.queue_input(&command)?;
             }
@@ -126,7 +120,7 @@ impl acacia_test_host::Host for RuntimePlayBackend {
         }
         #[cfg(not(feature = "editor-package-acacia-ui"))]
         {
-            let _ = (aliases, canvas, element, action);
+            let _ = (aliases, target, action);
             Err(TestFailure::new(
                 acacia_test::FailureKind::Capability,
                 "this test host has no UI package",

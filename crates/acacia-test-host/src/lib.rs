@@ -13,6 +13,8 @@ pub mod rendering;
 pub mod runtime_host;
 #[cfg(feature = "ui")]
 pub mod ui;
+#[cfg(feature = "window")]
+mod windows;
 pub mod worker;
 
 pub mod managed;
@@ -30,8 +32,7 @@ pub trait Host {
     fn execute_ui(
         &mut self,
         aliases: &std::collections::BTreeMap<String, acacia_script_rs::NodeRef>,
-        canvas: &str,
-        element: &str,
+        target: &acacia_test::UiTestTarget,
         action: acacia_test::UiTestAction,
     ) -> Result<(), acacia_test::TestFailure>;
     fn step(&mut self) -> Result<(), String>;

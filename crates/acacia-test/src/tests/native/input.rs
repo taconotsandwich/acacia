@@ -44,7 +44,7 @@ fn native_input_and_evidence_keep_callback_order_and_teardown_releases() {
     acacia_script_rs::run_native_update(&mut world, &registry);
     let commands = drain_commands();
     assert_eq!(commands.len(), 8);
-    assert!(matches!(&commands[0], TestCommand::Press { key } if key == "Space"));
+    assert!(matches!(&commands[0], TestCommand::Press { key, .. } if key == "Space"));
     assert!(matches!(&commands[1], TestCommand::Observe { name, .. } if name == "checkpoint"));
     assert_eq!(
         commands[6],
@@ -74,9 +74,11 @@ fn native_input_and_evidence_keep_callback_order_and_teardown_releases() {
         drain_commands(),
         vec![
             TestCommand::Release {
+                window: 0,
                 key: "Space".into()
             },
             TestCommand::ReleaseMouse {
+                window: 0,
                 button: "Left".into()
             },
             TestCommand::ReleaseAll

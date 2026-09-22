@@ -77,6 +77,8 @@ impl ApplicationHost {
             let queue = acacia_input::injection::InputQueue::install(input);
             app.world.insert_resource(queue);
         }
+        #[cfg(feature = "window")]
+        crate::windows::apply_commands(&mut app.world);
         Ok(())
     }
 }
@@ -100,15 +102,12 @@ impl Host for ApplicationHost {
                 queue.queue(&self.pending, input.raw_state.mouse.position);
             }
             #[cfg(feature = "window")]
-            if let Some(frames) = app
-                .world
-                .get_resource_mut::<acacia_window::WindowInputFrames>()
-            {
-                acacia_window::injection::report_frame(frames, self.pending.events());
-            }
+            crate::input::report_frame(&mut app.world, &self.pending);
             self.pending.finish_frame();
         }
         let outcome = app.update_guarded().map_err(|panic| panic.message);
+        #[cfg(feature = "window")]
+        crate::windows::apply_commands(&mut app.world);
         crate::evidence::capture_logs(&mut app.world);
         outcome
     }
@@ -162,9 +161,9 @@ impl Host for ApplicationHost {
         {
             let app = self
                 .app
-                .as_ref()
+                .as_mut()
                 .ok_or_else(|| TestFailure::assertion("application test is not active"))?;
-            crate::input::queue(&app.world, &mut self.pending, command)
+            crate::input::queue(&mut app.world, &mut self.pending, command)
                 .map_err(TestFailure::assertion)
         }
         #[cfg(not(feature = "input"))]
@@ -196,8 +195,7 @@ impl Host for ApplicationHost {
     fn execute_ui(
         &mut self,
         aliases: &BTreeMap<String, NodeRef>,
-        canvas: &str,
-        element: &str,
+        target: &acacia_test::UiTestTarget,
         action: UiTestAction,
     ) -> Result<(), TestFailure> {
         #[cfg(feature = "ui")]
@@ -206,7 +204,7 @@ impl Host for ApplicationHost {
                 .app
                 .as_ref()
                 .ok_or_else(|| capability("application test is not active"))?;
-            let commands = crate::ui::resolve(&app.world, aliases, canvas, element, action)?;
+            let commands = crate::ui::resolve(&app.world, aliases, target, action)?;
             for command in commands {
                 self.queue_input(&command)?;
             }
@@ -214,7 +212,7 @@ impl Host for ApplicationHost {
         }
         #[cfg(not(feature = "ui"))]
         {
-            let _ = (aliases, canvas, element, action);
+            let _ = (aliases, target, action);
             Err(capability("application has no UI package"))
         }
     }

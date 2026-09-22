@@ -7,7 +7,7 @@ pub(super) fn queue_test_input(
     session: &mut PlaySession,
     command: &acacia_test::TestCommand,
 ) -> Result<(), PlayError> {
-    acacia_test_host::input::queue(&session.app.world, &mut session.pending_input, command)
+    acacia_test_host::input::queue(&mut session.app.world, &mut session.pending_input, command)
         .map_err(PlayError::backend)
 }
 
@@ -88,12 +88,21 @@ pub(super) fn apply_pending_input(session: &mut PlaySession) -> Result<(), PlayE
     feature = "editor-package-acacia-window"
 ))]
 fn report_input_to_window(session: &mut PlaySession) {
+    #[cfg(feature = "project-tests")]
+    acacia_test_host::input::report_frame(&mut session.app.world, &session.pending_input);
+    #[cfg(not(feature = "project-tests"))]
     if let Some(frames) = session
         .app
         .world
         .get_resource_mut::<acacia_window::WindowInputFrames>()
     {
-        acacia_window::injection::report_frame(frames, session.pending_input.events());
+        frames.begin_frame();
+        for event in acacia_window::injection::window_events(
+            acacia_window::PRIMARY_WINDOW_ID,
+            session.pending_input.events(),
+        ) {
+            frames.ingest(&event);
+        }
     }
 }
 

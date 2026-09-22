@@ -107,10 +107,12 @@ fn commands_reach_normal_gameplay_polling_with_edges_and_held_state() {
     let mut host =
         ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
     host.queue_input(&TestCommand::Press {
+        window: 0,
         key: "Space".into(),
     })
     .unwrap();
     host.queue_input(&TestCommand::TypeText {
+        window: 0,
         text: "hello".into(),
     })
     .unwrap();
@@ -138,4 +140,91 @@ fn rejected_start_preserves_shutdown_failure() {
     assert_eq!(error.kind, acacia_test::FailureKind::Teardown);
     assert!(error.message.contains("headless or offscreen"));
     assert!(error.message.contains("cleanup failed"));
+}
+
+#[cfg(all(feature = "window", feature = "input"))]
+#[test]
+fn authored_window_commands_and_deferred_close_share_the_application_lifecycle() {
+    use acacia_test::WindowTestAction;
+    use acacia_window::*;
+    let mut app = App::new();
+    app.add_plugins(acacia_app::DefaultPlugins);
+    app.add_plugin(acacia_input::InputPlugin);
+    let descriptor = WindowDescriptor {
+        title: "Panel".into(),
+        width: 800,
+        height: 600,
+        ..Default::default()
+    };
+    let mut commands = WindowCommands::default();
+    commands.create_for(WindowId(4), descriptor);
+    app.add_resource(commands);
+    let mut close = WindowCloseRequests::default();
+    close.defer(WindowId(4));
+    app.add_resource(close);
+    let mut host =
+        ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
+    let action = |host: &mut ApplicationHost, action| {
+        host.queue_input(&TestCommand::Window {
+            window: "Panel".into(),
+            action,
+            source: None,
+        })
+        .unwrap()
+    };
+    action(&mut host, WindowTestAction::ExpectOpen { value: true });
+    action(
+        &mut host,
+        WindowTestAction::Resize {
+            width: 300,
+            height: 200,
+        },
+    );
+    host.step().unwrap();
+    {
+        let windows = host.app.as_mut().unwrap().world.resource::<Windows>();
+        let panel = windows.get(WindowId(4)).unwrap();
+        assert_eq!((panel.width, panel.height), (300, 200));
+        assert!(!panel.close_requested);
+    }
+    action(&mut host, WindowTestAction::Close);
+    action(&mut host, WindowTestAction::ExpectOpen { value: true });
+    assert!(host
+        .app
+        .as_mut()
+        .unwrap()
+        .world
+        .resource_mut::<WindowCloseRequests>()
+        .take(WindowId(4)));
+    host.step().unwrap();
+    action(&mut host, WindowTestAction::ExpectOpen { value: true });
+    host.app
+        .as_mut()
+        .unwrap()
+        .world
+        .resource_mut::<WindowCommands>()
+        .request_close_for(WindowId(4));
+    host.step().unwrap();
+    action(&mut host, WindowTestAction::ExpectOpen { value: false });
+    assert!(host
+        .queue_input(&TestCommand::Press {
+            window: 4,
+            key: "Space".into()
+        })
+        .unwrap_err()
+        .message
+        .contains("not open"));
+    host.queue_input(&TestCommand::Window {
+        window: 0.into(),
+        action: WindowTestAction::Close,
+        source: None,
+    })
+    .unwrap();
+    assert!(host
+        .app
+        .as_mut()
+        .unwrap()
+        .world
+        .resource::<acacia_app::AppExit>()
+        .is_requested());
 }

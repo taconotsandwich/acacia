@@ -1,14 +1,13 @@
-use crate::WindowInputFrames;
 use acacia_input::injection::PendingInputEvent;
 
-pub fn report_frame(frames: &mut WindowInputFrames, events: &[PendingInputEvent]) {
-    frames.begin_frame();
+pub fn window_events(
+    window: crate::WindowId,
+    events: &[PendingInputEvent],
+) -> impl Iterator<Item = crate::WindowEvent> + '_ {
     use crate::{
         WindowEvent, WindowEventKind, WindowPointerId, WindowPointerKind, WindowTextEvent,
-        PRIMARY_WINDOW_ID,
     };
-    for event in events {
-        use acacia_input::injection::PendingInputEvent;
+    events.iter().filter_map(move |event| {
         let kind = match event {
             PendingInputEvent::Key { name, pressed } => WindowEventKind::KeyboardInput {
                 control_path: format!("Keyboard/{name}"),
@@ -24,19 +23,12 @@ pub fn report_frame(frames: &mut WindowInputFrames, events: &[PendingInputEvent]
                 y: position[1],
                 pressure: None,
             },
-            PendingInputEvent::MouseButton { name, pressed } => {
-                let Some(button) = crate::WindowMouseButton::from_control_name(name) else {
-                    // Extra mouse buttons remain available through gameplay input.
-                    // Window UI has no corresponding semantic button.
-                    continue;
-                };
-                WindowEventKind::PointerButton {
-                    pointer: WindowPointerId::MOUSE,
-                    kind: WindowPointerKind::Mouse,
-                    button,
-                    pressed: *pressed,
-                }
-            }
+            PendingInputEvent::MouseButton { name, pressed } => WindowEventKind::PointerButton {
+                pointer: WindowPointerId::MOUSE,
+                kind: WindowPointerKind::Mouse,
+                button: crate::WindowMouseButton::from_control_name(name)?,
+                pressed: *pressed,
+            },
             PendingInputEvent::Wheel(delta) => WindowEventKind::PointerWheel {
                 pointer: WindowPointerId::MOUSE,
                 kind: WindowPointerKind::Mouse,
@@ -44,14 +36,11 @@ pub fn report_frame(frames: &mut WindowInputFrames, events: &[PendingInputEvent]
                 delta_y: delta[1],
             },
             PendingInputEvent::GamepadButton { .. } | PendingInputEvent::GamepadAxis { .. } => {
-                continue
+                return None
             }
         };
-        frames.ingest(&WindowEvent {
-            id: PRIMARY_WINDOW_ID,
-            kind,
-        });
-    }
+        Some(WindowEvent { id: window, kind })
+    })
 }
 
 #[cfg(test)]

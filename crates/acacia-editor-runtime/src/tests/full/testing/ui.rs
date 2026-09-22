@@ -55,7 +55,12 @@ toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
         acacia_ui::systems::ui_layout_system(&mut app.world);
     }
     let perform = |backend: &mut RuntimePlayBackend, action| {
-        acacia_test_host::Host::execute_ui(backend, &aliases, "TestRoot", "choice", action)
+        acacia_test_host::Host::execute_ui(
+            backend,
+            &aliases,
+            &acacia_test::UiTestTarget::fixture("TestRoot", "choice"),
+            action,
+        )
     };
     perform(
         &mut backend,
@@ -88,8 +93,7 @@ toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
     assert!(acacia_test_host::Host::execute_ui(
         &mut backend,
         &aliases,
-        "TestRoot",
-        "missing",
+        &acacia_test::UiTestTarget::fixture("TestRoot", "missing"),
         acacia_test::UiTestAction::Click
     )
     .is_err());
