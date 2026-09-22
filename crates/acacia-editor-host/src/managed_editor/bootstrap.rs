@@ -83,14 +83,9 @@ fn coreclr_declarations(
         i32::try_from(bytes.len()).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
     let rc = unsafe { load(bytes.as_ptr(), bytes_len, &mut result_ptr, &mut result_len) };
     if rc != 0 {
+        let detail = read_error(host.runtime(), &editor_dll);
         unsafe { free() };
-        return Err(ManagedEditorLoadError::BootstrapFailed {
-            code: rc,
-            detail: std::env::var("ACACIA_EDITOR_PLUGIN_LOAD_ERROR")
-                .ok()
-                .filter(|value| !value.trim().is_empty())
-                .unwrap_or_else(|| "no managed error detail was provided".to_string()),
-        });
+        return Err(ManagedEditorLoadError::BootstrapFailed { code: rc, detail });
     }
 
     let declarations = (|| {
@@ -129,4 +124,27 @@ pub(super) fn resolve_callback<T>(
     );
     let ptr = runtime.get_function_pointer(editor_dll, BOOTSTRAP_TYPE, method)?;
     Ok(unsafe { std::mem::transmute_copy::<*mut c_void, T>(&ptr) })
+}
+
+pub(super) fn read_error(
+    runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
+    assembly: &Path,
+) -> String {
+    let read = match resolve_callback::<unsafe extern "C" fn(*mut u8, i32) -> i32>(
+        runtime,
+        assembly,
+        "ReadStartupError",
+    ) {
+        Ok(read) => read,
+        Err(error) => return format!("Could not read managed error: {error}"),
+    };
+    let size = unsafe { read(std::ptr::null_mut(), 0) };
+    if !(1..=16 * 1024 * 1024).contains(&size) {
+        return "No valid managed error buffer was provided".into();
+    }
+    let mut bytes = vec![0; size as usize];
+    if unsafe { read(bytes.as_mut_ptr(), size) } != size {
+        return "Managed error changed during transfer".into();
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
 }

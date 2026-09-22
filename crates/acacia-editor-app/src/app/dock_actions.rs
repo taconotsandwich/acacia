@@ -50,6 +50,7 @@ pub(super) fn rollback_failed_float(
         panel,
         Err(error),
     );
+    actions.services().sync_extension_windows();
     let rollback = before.effects(&actions.dock().borrow());
     apply_effects(actions, window, rollback);
     with_dock(actions, window, |_| {});
@@ -63,6 +64,7 @@ fn with_dock_save_result<T>(
 ) -> T {
     let before = acacia_editor_host::dock_windows::DockSnapshot::capture(&actions.dock().borrow());
     let result = f(&mut actions.dock().borrow_mut());
+    actions.services().sync_extension_windows();
     let effects = before.effects(&actions.dock().borrow());
     apply_effects(actions, window, effects);
     with_dock(actions, window, |_| {});
@@ -118,27 +120,6 @@ fn apply_effects(
             .graph_surface()
             .close_window_menus(&DockWindow::Floating(panel.clone()));
         actions.ui().floating_windows().remove_panel(&panel);
-    }
-    for (panel, open) in effects
-        .close_extensions
-        .into_iter()
-        .map(|id| (id, false))
-        .chain(effects.open_extensions.into_iter().map(|id| (id, true)))
-    {
-        let result = if open {
-            crate::managed_editor::open_window(&panel)
-        } else {
-            crate::managed_editor::close_window(&panel)
-        };
-        if let Err(error) = result {
-            super::console::push_console_error(
-                window,
-                actions.session(),
-                actions.ui().floating_windows(),
-                format!("managed window '{panel}' lifecycle failed: {error}"),
-                "managed editor",
-            );
-        }
     }
     for panel in effects.create_windows {
         if let Err(error) = actions

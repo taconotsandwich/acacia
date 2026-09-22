@@ -80,3 +80,54 @@ fn replacement_removes_previous_routes_and_conflicting_ids_are_rejected() {
             .is_empty()
     );
 }
+
+#[test]
+fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
+    use crate::managed_editor::EditorWindowDeclaration;
+    let services =
+        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            ManagedEditorDeclarations {
+                windows: vec![EditorWindowDeclaration {
+                    id: "rust.window".into(),
+                    title: "Rust window".into(),
+                    category: "Test".into(),
+                    default_dock_area: "Right".into(),
+                }],
+                ..Default::default()
+            },
+            ExtensionProvider::Rust,
+        ))
+        .unwrap();
+    services
+        .dock()
+        .borrow_mut()
+        .open_or_select_panel("rust.window");
+    let count = || services.session().borrow().snapshot().console_entries.len();
+    let before = count();
+    services.sync_extension_windows();
+    assert_eq!(count(), before + 1);
+    assert!(services
+        .extension_window_error("rust.window")
+        .unwrap()
+        .contains("no executable Rust window handler"));
+    services.sync_extension_windows();
+    assert_eq!(count(), before + 1);
+    services.dock().borrow_mut().float_panel("rust.window");
+    services.sync_extension_windows();
+    assert_eq!(count(), before + 1);
+    services.dock().borrow_mut().toggle_panel("rust.window");
+    services.sync_extension_windows();
+    services
+        .dock()
+        .borrow_mut()
+        .open_or_select_panel("rust.window");
+    services.sync_extension_windows();
+    assert_eq!(count(), before + 2);
+    services
+        .install_extensions(LoadedEditorDeclarations::default())
+        .unwrap();
+    services.sync_extension_windows();
+    assert!(!services.dock().borrow().is_panel_mounted("rust.window"));
+}

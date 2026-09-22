@@ -92,35 +92,11 @@ fn sync(world: &mut World) {
             actions::translate(&mut request.action, request.window, &windows);
             save |= actions::apply(services, owner, request.action);
         }
+        save |= services.sync_extension_windows();
         let effects = before.effects(&services.dock().borrow());
         for owner in effects.reset_input {
             services.clear_window_input(&owner);
             services.dock().borrow_mut().cancel_panel_drag(&owner);
-        }
-        for (panel, open) in effects
-            .open_extensions
-            .into_iter()
-            .map(|panel| (panel, true))
-            .chain(
-                effects
-                    .close_extensions
-                    .into_iter()
-                    .map(|panel| (panel, false)),
-            )
-        {
-            let result = if open {
-                acacia_editor_host::managed_editor::open_window(&panel)
-            } else {
-                acacia_editor_host::managed_editor::close_window(&panel)
-            };
-            if let Err(error) = result {
-                services.session().borrow_mut().push_console_entry(
-                    acacia_editor::state::ConsoleEntry::error(
-                        format!("Managed window '{panel}': {error}"),
-                        "managed editor",
-                    ),
-                );
-            }
         }
         let mut dock = services.dock().borrow_mut();
         dock.resolve();
@@ -218,6 +194,12 @@ fn sync(world: &mut World) {
             .find(|(panel, _)| panel == &window.panel)
             .map(|(_, title)| title.clone())
             .unwrap_or_default();
+        let native_title = format!("{title} — Acacia");
+        if native.title != native_title {
+            world
+                .resource_mut::<WindowCommands>()
+                .set_title_for(*id, native_title);
+        }
         frames.insert(
             id.0,
             DockFrame {

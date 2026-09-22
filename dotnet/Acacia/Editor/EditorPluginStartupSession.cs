@@ -69,6 +69,17 @@ public static partial class EditorPluginBootstrap
             bridge = null;
             try
             {
+                foreach (var id in Windows.EditorWindowRegistry.GetOpenWindows())
+                {
+                    try
+                    {
+                        Windows.EditorWindowRegistry.Close(id);
+                    }
+                    catch (Exception error)
+                    {
+                        Console.Error.WriteLine("Acacia editor window shutdown failed: " + error);
+                    }
+                }
                 for (var i = plugins.Count - 1; i >= 0; i--)
                 {
                     try

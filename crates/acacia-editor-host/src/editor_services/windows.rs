@@ -1,0 +1,151 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
+
+use super::EditorServices;
+use crate::managed_editor::{self, ExtensionProvider};
+
+#[derive(Default)]
+pub(super) struct ExtensionWindows {
+    attempted: BTreeMap<String, Result<(), String>>,
+    managed_open: Option<BTreeSet<String>>,
+}
+
+impl EditorServices {
+    pub fn extension_window_error(&self, id: &str) -> Option<String> {
+        self.extension_windows
+            .borrow()
+            .attempted
+            .get(id)
+            .and_then(|result| result.as_ref().err())
+            .cloned()
+            .or_else(|| self.extension_window_provider(id).err())
+    }
+
+    fn extension_window_provider(&self, id: &str) -> Result<(), String> {
+        if !self
+            .managed_editor
+            .borrow()
+            .windows
+            .iter()
+            .any(|window| window.id == id)
+        {
+            return Err(format!(
+                "Editor window '{id}' is not registered in this session."
+            ));
+        }
+        match self.extension_invocations.borrow().window(id)? {
+            ExtensionProvider::CoreClr => Ok(()),
+            ExtensionProvider::Rust => Err(format!(
+                "Editor window '{id}' has Rust metadata but no executable Rust window handler."
+            )),
+        }
+    }
+
+    /// Reconcile mounts, not tab visibility: moving a panel keeps its instance alive.
+    pub fn sync_extension_windows(self: &Rc<Self>) -> bool {
+        let before = self.dock.borrow().mounted_extension_panels();
+        if self.extension_windows.borrow().managed_open.is_none() {
+            if let Err(error) = self.refresh_managed_windows() {
+                self.report_window_error(error);
+                self.extension_windows.borrow_mut().managed_open = Some(BTreeSet::new());
+            }
+        }
+        let mounted = self.dock.borrow().mounted_extension_panels();
+        let removed = self
+            .extension_windows
+            .borrow()
+            .attempted
+            .keys()
+            .filter(|id| !mounted.contains(id))
+            .cloned()
+            .collect::<Vec<_>>();
+        let mut invoked = false;
+        for id in removed {
+            let previous = self.extension_windows.borrow_mut().attempted.remove(&id);
+            if previous.is_some_and(|result| result.is_ok())
+                && self.extension_window_provider(&id).is_ok()
+            {
+                let _scope = self.extension_scope();
+                if let Err(error) = managed_editor::close_window(&id) {
+                    self.report_window_error(format!(
+                        "Editor window '{id}' could not close: {error}"
+                    ));
+                }
+                invoked = true;
+            }
+        }
+        for id in mounted {
+            if self.extension_windows.borrow().attempted.contains_key(&id) {
+                continue;
+            }
+            let result = self.extension_window_provider(&id).and_then(|_| {
+                invoked = true;
+                let _scope = self.extension_scope();
+                managed_editor::open_window(&id).map_err(|error| error.to_string())
+            });
+            if let Err(error) = &result {
+                self.report_window_error(format!("Editor window '{id}' could not open: {error}"));
+            } else {
+                // Include this mount in the next comparison even if OnEnable
+                // immediately closed it. The managed instance owns that decision.
+                self.extension_windows
+                    .borrow_mut()
+                    .managed_open
+                    .get_or_insert_default()
+                    .insert(id.clone());
+            }
+            self.extension_windows
+                .borrow_mut()
+                .attempted
+                .insert(id, result);
+        }
+        if invoked {
+            if let Err(error) = self.refresh_managed_windows() {
+                self.report_window_error(error);
+            }
+        }
+        before != self.dock.borrow().mounted_extension_panels()
+    }
+
+    pub(super) fn refresh_managed_windows(self: &Rc<Self>) -> Result<(), String> {
+        if !self.extension_invocations.borrow().uses_coreclr() {
+            self.extension_windows.borrow_mut().managed_open = Some(BTreeSet::new());
+            return Ok(());
+        }
+        let _scope = self.extension_scope();
+        let open = managed_editor::open_windows().map_err(|error| error.to_string())?;
+        let previous = self
+            .extension_windows
+            .borrow_mut()
+            .managed_open
+            .replace(open.clone())
+            .unwrap_or_default();
+        let mut dock = self.dock.borrow_mut();
+        for id in open.difference(&previous) {
+            if self.extension_window_provider(id).is_ok() {
+                dock.open_or_select_panel(id);
+                self.extension_windows
+                    .borrow_mut()
+                    .attempted
+                    .insert(id.clone(), Ok(()));
+            }
+        }
+        for id in previous.difference(&open) {
+            if dock.is_panel_mounted(id) {
+                dock.toggle_panel(id);
+            }
+            self.extension_windows.borrow_mut().attempted.remove(id);
+        }
+        dock.resolve();
+        Ok(())
+    }
+
+    fn report_window_error(&self, error: String) {
+        self.session
+            .borrow_mut()
+            .push_console_entry(acacia_editor::state::ConsoleEntry::error(
+                error,
+                "editor windows",
+            ));
+    }
+}

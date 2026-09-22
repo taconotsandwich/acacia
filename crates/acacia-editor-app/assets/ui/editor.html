@@ -148,6 +148,12 @@
       <label data-bind-text="$item.title"></label>
     </div>
   </ui-template>
+  <ui-template name="dock-extension">
+    <div id="dock-extension" class="dock-extension" data-item-key="$key">
+      <label data-bind-text="$item.id"></label>
+      <label id="dock-extension-error" class="dock-extension-error" data-bind-text="$item.error" data-bind-visible="$item.failed"></label>
+    </div>
+  </ui-template>
   <ui-template name="profiler-frame">
     <button id="profiler-frame" class="profiler-frame" data-item-key="$key" data-action="profiler-frame" data-bind-class="$item.class">
       <div id="profiler-bar" class="profiler-bar"></div>
@@ -425,6 +431,7 @@
           <label data-bind-visible="animation-no-keys" data-bind-text="animation-footer"></label>
         </div>
       </div>
+      <div id="dock-extensions" class="dock-layer" data-items="dock-extensions" data-item-template="dock-extension"></div>
       <div id="dock-tabs" class="dock-layer" data-items="dock-tabs" data-item-template="dock-tab"></div>
       <div id="dock-splitters" class="dock-layer" data-items="dock-splitters" data-item-template="dock-splitter"></div>
       <div id="dock-drop"></div>

@@ -7,6 +7,8 @@ mod bootstrap;
 #[path = "managed_editor/declarations.rs"]
 mod declarations;
 mod invocations;
+mod windows;
+pub use windows::open_windows;
 pub(crate) mod live_host;
 mod node_creation;
 #[path = "managed_editor/paths.rs"]
@@ -160,10 +162,7 @@ fn invoke_startup_string(method: &str, value: &str) -> Result<(), ManagedEditorI
     if rc != 0 {
         return Err(ManagedEditorInvokeError::BootstrapFailed {
             code: rc,
-            detail: std::env::var("ACACIA_EDITOR_PLUGIN_INVOKE_ERROR")
-                .ok()
-                .filter(|value| !value.trim().is_empty())
-                .unwrap_or_else(|| "no managed error detail was provided".to_string()),
+            detail: bootstrap::read_error(host.runtime(), &editor_dll),
         });
     }
 

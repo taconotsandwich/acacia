@@ -85,7 +85,7 @@ fn insert(
             entry.insert(provider);
         }
         std::collections::btree_map::Entry::Occupied(mut entry) => {
-            entry.insert(Err(format!(
+            let _ = entry.insert(Err(format!(
                 "Editor extension '{id}' has more than one declaration; its provider is ambiguous."
             )));
         }

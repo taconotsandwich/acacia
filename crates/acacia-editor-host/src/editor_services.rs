@@ -20,6 +20,7 @@ use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_input::ViewportInput;
 
 mod extensions;
+mod windows;
 
 /// The frontend supplies its renderer contexts and panel composition. Services
 /// own the shared editor session and the workers that operate on it.
@@ -48,6 +49,7 @@ pub struct EditorServices {
     graph_surface: crate::graph_surface::GraphSurfaceState,
     extensions_active: Cell<bool>,
     extension_invocations: RefCell<crate::managed_editor::ExtensionInvocations>,
+    extension_windows: RefCell<windows::ExtensionWindows>,
     shut_down: Cell<bool>,
 }
 
@@ -85,6 +87,7 @@ impl EditorServices {
             graph_surface: crate::graph_surface::GraphSurfaceState::new(),
             extensions_active: Cell::new(false),
             extension_invocations: RefCell::default(),
+            extension_windows: RefCell::default(),
             shut_down: Cell::new(false),
         })
     }

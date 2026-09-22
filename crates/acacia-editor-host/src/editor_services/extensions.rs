@@ -6,7 +6,7 @@ use crate::managed_editor::{
 };
 
 impl EditorServices {
-    fn extension_scope(self: &Rc<Self>) -> crate::managed_editor::live_host::HostScope {
+    pub(super) fn extension_scope(self: &Rc<Self>) -> crate::managed_editor::live_host::HostScope {
         crate::managed_editor::live_host::HostScope::enter(
             self,
             Rc::new(Cell::new(
@@ -85,11 +85,21 @@ impl EditorServices {
         if !result.is_success() {
             return Err(result.message);
         }
-        self.dock.borrow_mut().set_managed_panels(
-            crate::managed_editor::presentation::managed_window_panels(&declarations),
-        );
+        {
+            let mut dock = self.dock.borrow_mut();
+            for id in dock.mounted_extension_panels() {
+                if !declarations.windows.iter().any(|window| window.id == id) {
+                    dock.toggle_panel(&id);
+                }
+            }
+            dock.set_managed_panels(crate::managed_editor::presentation::managed_window_panels(
+                &declarations,
+            ));
+            dock.resolve();
+        }
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
+        *self.extension_windows.borrow_mut() = Default::default();
         self.extensions_active.set(true);
         self.session.borrow_mut().publish_snapshot();
         Ok(())
@@ -121,7 +131,9 @@ impl EditorServices {
             return Err("Stop Play before running editor extension commands.".into());
         }
         let _host = self.extension_scope();
-        crate::managed_editor::execute_command(id).map_err(|error| error.to_string())
+        let result = crate::managed_editor::execute_command(id).map_err(|error| error.to_string());
+        let windows = self.refresh_managed_windows();
+        result.and(windows)
     }
 
     pub fn shutdown_with_host(self: &Rc<Self>) {

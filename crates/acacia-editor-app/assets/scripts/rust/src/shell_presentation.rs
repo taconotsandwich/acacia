@@ -227,6 +227,7 @@ impl EditorShell {
                 document,
                 generation,
                 frame,
+                &self.authoring.declarations.windows,
                 &self.elements,
                 &mut self.collections,
             );

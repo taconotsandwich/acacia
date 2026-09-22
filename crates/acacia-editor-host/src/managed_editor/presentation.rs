@@ -138,6 +138,13 @@ fn managed_window_dock_defaults(area: &str) -> (acacia_editor::dock::registry::R
 pub struct EditorDeclarationSnapshot {
     pub nodes: Vec<NodeCreateMenuEntry>,
     pub menus: Vec<ManagedMenuEntry>,
+    pub windows: Vec<RegisteredWindowView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RegisteredWindowView {
+    pub id: String,
+    pub error: Option<String>,
 }
 
 impl EditorDeclarationSnapshot {
@@ -145,6 +152,14 @@ impl EditorDeclarationSnapshot {
         let session = services.session().borrow();
         let declarations = services.managed_editor().borrow();
         Self {
+            windows: declarations
+                .windows
+                .iter()
+                .map(|window| RegisteredWindowView {
+                    id: window.id.clone(),
+                    error: services.extension_window_error(&window.id),
+                })
+                .collect(),
             nodes: session
                 .component_manifest()
                 .map(|manifest| node_create_menu_entries(&declarations, manifest))

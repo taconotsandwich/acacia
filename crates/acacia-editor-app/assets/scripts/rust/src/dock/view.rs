@@ -152,6 +152,7 @@ impl DockView {
         document: UiDocumentInstanceId,
         generation: u32,
         frame: &DockFrame,
+        windows: &[acacia_editor_host::managed_editor::presentation::RegisteredWindowView],
         elements: &Elements,
         collections: &mut UiCollectionRows,
     ) {
@@ -240,6 +241,53 @@ impl DockView {
                     key,
                     &index.to_string(),
                     "dock-splitter",
+                    changed,
+                );
+            }
+        }
+        let extensions = frame
+            .leaves
+            .iter()
+            .filter(|leaf| {
+                !leaf.empty
+                    && !super::PANEL_ELEMENTS
+                        .iter()
+                        .any(|(id, _)| *id == leaf.selected_panel)
+            })
+            .collect::<Vec<_>>();
+        let rows = extensions
+            .iter()
+            .map(|leaf| {
+                let id = &leaf.selected_panel;
+                positions.insert(
+                    format!("extension:{id}"),
+                    [
+                        leaf.x,
+                        leaf.y + acacia_editor_theme::TAB_HEIGHT,
+                        leaf.w,
+                        (leaf.h - acacia_editor_theme::TAB_HEIGHT).max(0.0),
+                    ],
+                );
+                let error = windows
+                    .iter()
+                    .find(|window| &window.id == id)
+                    .and_then(|window| window.error.as_deref());
+                UiCollectionRow::new(id)
+                    .text("id", id)
+                    .text("error", error.unwrap_or_default())
+                    .flag("failed", error.is_some())
+            })
+            .collect();
+        let changed = collections.publish(commands, document, "dock-extensions", rows);
+        if let Some(view) = elements.get("dock-extensions") {
+            for leaf in extensions {
+                let id = &leaf.selected_panel;
+                self.items.request(
+                    commands,
+                    view,
+                    format!("extension:{id}"),
+                    id,
+                    "dock-extension",
                     changed,
                 );
             }

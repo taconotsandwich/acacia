@@ -2,9 +2,18 @@ use std::collections::HashSet;
 use std::hash::Hash;
 use std::sync::OnceLock;
 
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
 mod live_lifecycle;
 mod managed_reload;
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
 mod recovery;
+mod windows;
 
 static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 

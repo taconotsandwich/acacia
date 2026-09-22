@@ -17,6 +17,7 @@ internal sealed class ManagedEditorWindowHost
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => EditorHostResponse.Success(GetRegisteredWindows()),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN => Open(request),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE => Close(request),
+                EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE => CloseInstance(request),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS => EditorHostResponse.Success(GetOpenWindows()),
                 _ => EditorHostResponse.Success(),
             };
@@ -36,6 +37,7 @@ internal sealed class ManagedEditorWindowHost
             or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS
             or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN
             or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE
+            or EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE
             or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS;
     }
 
@@ -98,8 +100,31 @@ internal sealed class ManagedEditorWindowHost
 
         var window = CreateWindow(registration);
         openWindows[id] = window;
-        window.OnEnable();
-        window.CreateGUI();
+        try
+        {
+            window.OnEnable();
+            if (openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, window))
+                window.CreateGUI();
+        }
+        catch (Exception error)
+        {
+            if (openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, window))
+            {
+                openWindows.Remove(id);
+                try { window.OnDisable(); }
+                catch (Exception cleanup) { Console.Error.WriteLine("Acacia editor window cleanup failed: " + cleanup); }
+            }
+            throw new InvalidOperationException($"Editor window '{id}' failed to open: {error.Message}", error);
+        }
+        return EditorHostResponse.Success();
+    }
+
+    private EditorHostResponse CloseInstance(EditorHostRequest request)
+    {
+        var window = RequiredArgument<EditorWindow>(request, "window");
+        var id = openWindows.FirstOrDefault(entry => ReferenceEquals(entry.Value, window)).Key;
+        if (id is not null && openWindows.Remove(id))
+            window.OnDisable();
         return EditorHostResponse.Success();
     }
 

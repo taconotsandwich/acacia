@@ -42,8 +42,7 @@ public static partial class EditorPluginBootstrap
 
         try
         {
-            Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_LOAD_ERROR", null);
-            Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_INVOKE_ERROR", null);
+            startupError = null;
             var pluginPaths = DecodePluginPaths(pluginPathsJsonPtr, pluginPathsJsonLen);
             var snapshot = PrepareStartupSession(pluginPaths);
             var json = JsonSerializer.Serialize(snapshot, JsonOptions);
@@ -58,7 +57,7 @@ public static partial class EditorPluginBootstrap
         catch (Exception ex)
         {
             var message = ex.ToString();
-            Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_LOAD_ERROR", message);
+            startupError = Encoding.UTF8.GetBytes(message);
             Console.Error.WriteLine("Acacia editor plugin bootstrap failed: " + message);
             return -2;
         }
@@ -146,7 +145,7 @@ public static partial class EditorPluginBootstrap
     {
         try
         {
-            Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_INVOKE_ERROR", null);
+            startupError = null;
             var value = DecodeString(valuePtr, valueLen);
             lock (StartupGate)
             {
@@ -163,7 +162,7 @@ public static partial class EditorPluginBootstrap
         catch (Exception ex)
         {
             var message = ex.ToString();
-            Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_INVOKE_ERROR", message);
+            startupError = Encoding.UTF8.GetBytes(message);
             Console.Error.WriteLine("Acacia editor plugin invocation failed: " + message);
             return -2;
         }

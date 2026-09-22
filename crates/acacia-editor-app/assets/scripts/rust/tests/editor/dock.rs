@@ -107,3 +107,83 @@ fn dock_projection_hides_unselected_panels_without_destroying_documents() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
+    use acacia_editor_host::managed_editor::presentation::RegisteredWindowView;
+    use acacia_editor_ui::authoring::EditorAuthoring;
+    let (mut app, thread, entity) = fixture();
+    let error = "Fixture window failed during CreateGUI";
+    app.world
+        .resource_mut::<EditorAuthoring>()
+        .declarations
+        .windows
+        .push(RegisteredWindowView {
+            id: "fixture.window".into(),
+            error: Some(error.into()),
+        });
+    let rect = {
+        let frame = app
+            .world
+            .resource_mut::<EditorDock>()
+            .frames
+            .get_mut(&0)
+            .unwrap();
+        let leaf = frame
+            .leaves
+            .iter_mut()
+            .find(|leaf| leaf.selected_panel == "viewport")
+            .unwrap();
+        leaf.selected_panel = "fixture.window".into();
+        leaf.selected_panel_known = false;
+        [
+            leaf.x,
+            leaf.y + acacia_editor_theme::TAB_HEIGHT,
+            leaf.w,
+            leaf.h - acacia_editor_theme::TAB_HEIGHT,
+        ]
+    };
+    settle(&mut app);
+    let (panel, message) = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let collection = document.element_handle("dock-extensions").unwrap();
+        let key = acacia_ui::UiSelectionKey::Text("fixture.window".into());
+        let panel = document
+            .collection_item_handle(collection, &key, "dock-extension")
+            .unwrap();
+        let message = document
+            .collection_item_handle(collection, &key, "dock-extension-error")
+            .unwrap();
+        let bounds = acacia_ui::presentation_element_rect(&app.world, document, panel).unwrap();
+        let area = acacia_ui::presentation_element_rect(
+            &app.world,
+            document,
+            document.element_handle("dock-area").unwrap(),
+        )
+        .unwrap();
+        assert!((bounds.x - area.x - rect[0]).abs() < 1.0);
+        assert!((bounds.y - area.y - rect[1]).abs() < 1.0);
+        assert!((bounds.width.get() - rect[2]).abs() < 1.0);
+        assert!((bounds.height.get() - rect[3]).abs() < 1.0);
+        assert_eq!(
+            acacia_ui::presentation_text(document, message).as_deref(),
+            Ok(error)
+        );
+        assert!(document.is_visible_at(document.resolve(message).unwrap()));
+        (panel, message)
+    };
+    app.world
+        .resource_mut::<EditorAuthoring>()
+        .declarations
+        .windows[0]
+        .error = None;
+    settle(&mut app);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    assert!(document.resolve(panel).is_ok());
+    assert!(!document.is_visible_at(document.resolve(message).unwrap()));
+    drop(store);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

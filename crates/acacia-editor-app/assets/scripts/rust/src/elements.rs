@@ -118,6 +118,7 @@ impl Elements {
             "game-surface",
             "dock-area",
             "dock-tabs",
+            "dock-extensions",
             "dock-splitters",
             "dock-drop",
             "menu-file",
