@@ -185,6 +185,49 @@ fn preview_zoom_keeps_render_resolution_stable_and_resets_for_a_new_asset() {
 }
 
 #[test]
+fn preview_wheel_zoom_is_owned_by_the_hovered_focused_window() {
+    let (_temp, mut app, thread, entity) = project_fixture();
+    show(&mut app, "viewport", "asset-preview");
+    let point = menus::point(&app, entity, "asset-preview-input", None);
+    pointer_frame(&mut app, point, false);
+    settle(&mut app);
+    let wheel = |app: &mut App, window| {
+        let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+        frames.begin_frame();
+        frames.ingest(&acacia_window::WindowEvent {
+            id: window,
+            kind: acacia_window::WindowEventKind::PointerWheel {
+                pointer: acacia_window::WindowPointerId::MOUSE,
+                kind: acacia_window::WindowPointerKind::Mouse,
+                delta_x: 0.0,
+                delta_y: 1.0,
+            },
+        });
+        app.update();
+        app.world
+            .resource_mut::<acacia_window::WindowInputFrames>()
+            .begin_frame();
+        settle(app);
+    };
+    let scale = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        acacia_ui::presentation_text(document, document.element_handle("preview-reset").unwrap())
+            .unwrap()
+    };
+    wheel(&mut app, acacia_window::WindowId(9));
+    assert_eq!(scale(&app), "100%");
+    wheel(&mut app, PRIMARY_WINDOW_ID);
+    assert_eq!(scale(&app), "112%");
+    pointer_frame(&mut app, [1.0, 1.0], false);
+    settle(&mut app);
+    wheel(&mut app, PRIMARY_WINDOW_ID);
+    assert_eq!(scale(&app), "112%");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
 fn stylesheet_preview_displays_read_only_source_without_a_render_surface() {
     let (temp, mut app, thread, entity) = project_fixture();
     let stylesheet = temp.path().join("preview/assets/ui/preview.css");

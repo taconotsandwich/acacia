@@ -4,7 +4,7 @@ use acacia_editor::presentation::{
     inspector::{InspectorPanel, InspectorRow},
 };
 
-fn panel(thread: &SessionThread) -> InspectorPanel {
+pub(super) fn panel(thread: &SessionThread) -> InspectorPanel {
     let snapshot = thread.handle().read().snapshot;
     InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
 }
@@ -119,7 +119,7 @@ fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
     thread.stop().unwrap();
 }
 
-fn element(
+pub(super) fn element(
     app: &App,
     entity: acacia_core::Entity,
     row: &InspectorRow,
@@ -136,7 +136,7 @@ fn element(
         .unwrap()
 }
 
-fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
+pub(super) fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
     let view = app
         .world
         .resource::<UiDocumentStore>()

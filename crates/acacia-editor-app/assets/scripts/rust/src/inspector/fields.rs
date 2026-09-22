@@ -46,6 +46,7 @@ impl Fields {
         feedback: &FieldFeedback,
         collections: &mut UiCollectionRows,
         elements: &Elements,
+        single_selection: bool,
     ) {
         let rows = panel
             .rows
@@ -56,15 +57,23 @@ impl Fields {
             commands,
             document,
             "inspector-fields",
-            rows.iter().map(|row| field_row(row, feedback)).collect(),
+            rows.iter()
+                .map(|row| {
+                    field_row(
+                        row,
+                        feedback,
+                        panel.target.target_type == "node" && single_selection,
+                    )
+                })
+                .collect(),
         );
         let mut visible = Vec::new();
         if let (Some(view), Some([scroll, height])) =
             (elements.get("inspector-fields"), self.viewport)
         {
-            // Match the authored list's row height and overscan. Virtual rows
-            // acquire new element handles after scrolling or changing targets.
-            let first = (scroll.max(0.0) / 26.0).floor() as usize;
+            // Unmeasured rows use the 26px estimate; section headers measure
+            // 34px. Cover either bound while virtualization settles its cache.
+            let first = (scroll.max(0.0) / 34.0).floor() as usize;
             let end = ((scroll.max(0.0) + height) / 26.0).ceil() as usize + 3;
             for row in rows
                 .iter()
@@ -102,7 +111,7 @@ impl Fields {
     }
 }
 
-fn field_row(row: &InspectorRow, feedback: &FieldFeedback) -> UiCollectionRow {
+fn field_row(row: &InspectorRow, feedback: &FieldFeedback, editable_node: bool) -> UiCollectionRow {
     let kind = row.editor_kind.as_str();
     let channels = match kind {
         "vec2" => 2,
@@ -123,11 +132,19 @@ fn field_row(row: &InspectorRow, feedback: &FieldFeedback) -> UiCollectionRow {
         .text("name", &row.name)
         .text(
             "class",
-            if feedback.stamp == row.stamp && !feedback.message.is_empty() {
-                "invalid"
-            } else {
-                ""
-            },
+            [
+                (kind == "section-header", "section"),
+                (row.is_modified, "modified"),
+                (row.is_overridden, "overridden"),
+                (
+                    feedback.stamp == row.stamp && !feedback.message.is_empty(),
+                    "invalid",
+                ),
+            ]
+            .into_iter()
+            .filter_map(|(enabled, class)| enabled.then_some(class))
+            .collect::<Vec<_>>()
+            .join(" "),
         )
         .text("axis-x", if kind == "rgba" { "R" } else { "X" })
         .text("axis-y", if kind == "rgba" { "G" } else { "Y" })
@@ -143,10 +160,9 @@ fn field_row(row: &InspectorRow, feedback: &FieldFeedback) -> UiCollectionRow {
             },
         )
         .text("value", &row.value)
-        .text(
-            "section-title",
-            format!("{} {}", if row.collapsed { ">" } else { "v" }, row.group),
-        )
+        .text("section-title", &row.group)
+        .flag("collapsed", row.collapsed)
+        .flag("expanded", !row.collapsed)
         .text("x", &row.value_x)
         .text("y", &row.value_y)
         .text("z", &row.value_z)
@@ -155,6 +171,10 @@ fn field_row(row: &InspectorRow, feedback: &FieldFeedback) -> UiCollectionRow {
         .flag("readonly", !row.editable)
         .flag("digits-only", kind == "int")
         .flag("section", section)
+        .flag("script", row.script && section)
+        .flag("script-toggle", row.script && section && editable_node)
+        .flag("script-enabled", row.enabled)
+        .flag("modified", row.is_modified && !row.script)
         .flag("field", !section)
         .flag(
             "scalar",
@@ -170,7 +190,7 @@ fn field_row(row: &InspectorRow, feedback: &FieldFeedback) -> UiCollectionRow {
         .flag("z-visible", channels >= 3)
         .flag("w-visible", channels == 4)
         .flag("revert", row.is_overridden)
-        .flag("removable", row.is_removable)
+        .flag("removable", row.is_removable && editable_node)
         .flag("array-add", array && !row.fixed_size)
         .flag("array-element", row.array_index >= 0 && !row.fixed_size)
 }

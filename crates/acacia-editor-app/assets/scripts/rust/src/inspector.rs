@@ -17,11 +17,13 @@ use crate::{
 use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
 
 mod fields;
+mod menus;
 mod picker;
 
 #[derive(Clone)]
 enum Edit {
     Name(String),
+    Labels(String),
     Field {
         stamp: String,
         channel: Option<usize>,
@@ -50,7 +52,7 @@ impl Draft {
 
     fn transition(&mut self, event: FieldEvent) -> acacia_ui_controls::field::FieldEffect {
         let target = match &self.edit {
-            Edit::Name(stamp) | Edit::Field { stamp, .. } => stamp,
+            Edit::Name(stamp) | Edit::Labels(stamp) | Edit::Field { stamp, .. } => stamp,
         };
         self.state.transition(
             event,
@@ -70,6 +72,7 @@ impl Draft {
 #[derive(Clone, Default)]
 pub struct Inspector {
     pub fields: fields::Fields,
+    pub menus: menus::Menus,
     panel: Option<InspectorPanel>,
     draft: Option<(UiElementId, Draft)>,
     picker: Option<picker::Picker>,
@@ -132,6 +135,28 @@ impl Inspector {
         };
         for (name, value) in [
             ("inspector-name", panel.target.name.as_str()),
+            ("inspector-target-class", panel.target.target_type.as_str()),
+            (
+                "inspector-icon",
+                if panel.target.target_type == "node" {
+                    "node"
+                } else if panel.target.icon.is_empty() {
+                    "info"
+                } else {
+                    panel.target.icon.as_str()
+                },
+            ),
+            ("inspector-labels", panel.target.asset_labels.as_str()),
+            ("inspector-path", panel.target.asset_path.as_str()),
+            ("inspector-state", panel.target.asset_state.as_str()),
+            (
+                "inspector-type",
+                if panel.target.data_type.is_empty() {
+                    panel.target.kind.as_str()
+                } else {
+                    panel.target.data_type.as_str()
+                },
+            ),
             ("inspector-source", panel.target.source.as_str()),
             ("inspector-error", field_error),
         ] {
@@ -139,6 +164,20 @@ impl Inspector {
         }
         for (name, value) in [
             ("inspector-has-selection", panel.target.has_selection),
+            ("inspector-asset", panel.target.target_type == "asset"),
+            (
+                "inspector-source-visible",
+                matches!(
+                    panel.target.target_type.as_str(),
+                    "ui-element" | "node-asset" | "project-settings"
+                ),
+            ),
+            (
+                "inspector-overrides",
+                panel.target.target_type == "node"
+                    && snapshot.selected_is_node_instance
+                    && snapshot.inspector_selection_count <= 1,
+            ),
             ("inspector-has-error", !field_error.is_empty()),
             ("inspector-name-readonly", !panel.target.can_rename),
             ("inspector-enabled-visible", panel.target.has_enabled_toggle),
@@ -164,6 +203,7 @@ impl Inspector {
                 &snapshot.presentation.inspector.field_feedback,
                 collections,
                 elements,
+                snapshot.inspector_selection_count <= 1,
             );
         }
         picker::publish(
@@ -173,6 +213,8 @@ impl Inspector {
             snapshot,
             collections,
         );
+        self.menus
+            .publish(commands, document, snapshot, collections);
         if let Some(picker) = &self.picker {
             if let Some(popup) = elements.get("field-picker-popup") {
                 if self.reset_picker || self.picker_popup != Some(popup) {
@@ -208,16 +250,28 @@ impl Inspector {
         &mut self,
         event: &UiActionEvent,
         session: &SessionHandle,
+        elements: &crate::elements::Elements,
+        commands: &mut UiPresentationCommands,
     ) -> Option<Result<(), String>> {
         if self.picker.is_some() {
             return picker::handle(&mut self.picker, event, session);
         }
+        if let Some(result) = self
+            .panel
+            .as_ref()
+            .and_then(|panel| self.menus.handle(event, panel, session, elements, commands))
+        {
+            return Some(result);
+        }
         let id = event.authored_id();
         if event.kind() == UiActionKind::TextChanged
-            && (id == "inspector-name" || id == "field-value" || id.starts_with("field-channel-"))
+            && (matches!(id, "inspector-name" | "inspector-labels" | "field-value")
+                || id.starts_with("field-channel-"))
         {
             let edit = if id == "inspector-name" {
                 Edit::Name(self.panel.as_ref()?.target.stamp.clone())
+            } else if id == "inspector-labels" {
+                Edit::Labels(self.panel.as_ref()?.target.stamp.clone())
             } else {
                 Edit::Field {
                     stamp: event.item_text_key()?.to_owned(),
@@ -229,6 +283,7 @@ impl Inspector {
             let panel = self.panel.as_ref()?;
             let bound = match &edit {
                 Edit::Name(_) => panel.target.name.clone(),
+                Edit::Labels(_) => panel.target.asset_labels.clone(),
                 Edit::Field { stamp, channel } => {
                     let row = panel.rows.iter().find(|row| &row.stamp == stamp)?;
                     match channel {
@@ -291,6 +346,25 @@ impl Inspector {
             };
             let value = value.get();
             let result = match id {
+                "field-script-enabled" => {
+                    let panel = self.panel.as_ref()?;
+                    let row = panel.rows.iter().find(|row| {
+                        row.script
+                            && row.editor_kind == "section-header"
+                            && Some(row.stamp.as_str()) == event.item_text_key()
+                    })?;
+                    let stamp = panel.target.stamp.clone();
+                    let script = row.component.clone();
+                    session.command(move |session| {
+                        session.act_on_inspector_node(
+                            &stamp,
+                            InspectorNodeAction::SetScriptEnabled {
+                                script: &script,
+                                enabled: value,
+                            },
+                        )
+                    })?
+                }
                 "field-toggle" => {
                     let stamp = event.item_text_key()?.to_owned();
                     return Some(commit(
@@ -383,19 +457,6 @@ impl Inspector {
                     )
                 })?))
             }
-            "field-remove" => {
-                let stamp = self.panel.as_ref()?.target.stamp.clone();
-                Some(actions::result(session.command(move |session| {
-                    session.act_on_inspector_node(
-                        &stamp,
-                        if row.script {
-                            InspectorNodeAction::DetachScript(&row.component)
-                        } else {
-                            InspectorNodeAction::RemoveComponent(&row.component)
-                        },
-                    )
-                })?))
-            }
             "field-array-add" | "field-array-remove" | "field-array-up" | "field-array-down" => {
                 let operation = match id {
                     "field-array-add" => "insert",
@@ -420,10 +481,11 @@ fn commit(session: &SessionHandle, draft: Draft) -> Result<(), String> {
     session
         .command(move |session| {
             let stamp = match &draft.edit {
-                Edit::Name(stamp) | Edit::Field { stamp, .. } => stamp,
+                Edit::Name(stamp) | Edit::Labels(stamp) | Edit::Field { stamp, .. } => stamp,
             };
             let result = match &draft.edit {
                 Edit::Name(stamp) => session.rename_inspector_target(stamp, &draft.value),
+                Edit::Labels(stamp) => session.set_inspector_asset_labels(stamp, &draft.value),
                 Edit::Field {
                     stamp,
                     channel: None,

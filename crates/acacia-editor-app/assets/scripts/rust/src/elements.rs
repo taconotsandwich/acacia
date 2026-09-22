@@ -74,6 +74,8 @@ impl Elements {
             "picker-filter",
             "inspector-add",
             "inspector-fields",
+            "inspector-component-menu",
+            "inspector-overrides-menu",
             "project-name",
             "logs",
             "console-command",

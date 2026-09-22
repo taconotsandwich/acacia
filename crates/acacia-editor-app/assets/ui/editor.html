@@ -77,9 +77,16 @@
   </ui-template>
   <ui-template name="inspector-row">
     <div class="inspector-row" data-item-key="$key" data-bind-class="$item.class">
-      <div class="inspector-section" data-bind-visible="$item.section">
-        <button id="field-section" data-action="inspector-section" data-bind-text="$item.section-title"></button>
-        <button id="field-remove" data-action="inspector-remove" data-bind-visible="$item.removable">Remove</button>
+      <div id="field-header" class="inspector-section" data-bind-visible="$item.section">
+        <button id="field-section" data-action="inspector-section" pointer-events="box-only">
+          <img src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.collapsed">
+          <img src="project://assets/ui/icons/chevron-down.png" data-bind-visible="$item.expanded">
+          <label data-bind-text="$item.section-title"></label>
+        </button>
+        <label class="field-badge" data-bind-visible="$item.script">Script</label>
+        <label class="field-modified" data-bind-visible="$item.modified">Modified</label>
+        <toggle id="field-script-enabled" data-bind-visible="$item.script-toggle" data-bind-checked="$item.script-enabled" title="Enable script"></toggle>
+        <button id="field-menu" data-action="inspector-component-menu" data-bind-visible="$item.removable" title="Component actions">…</button>
       </div>
       <div class="inspector-field" data-bind-visible="$item.field">
         <label class="field-name" data-bind-text="$item.name"></label>
@@ -299,17 +306,21 @@
       <ui-use component="graph-panel"></ui-use>
       <ui-use component="build-panel"></ui-use>
       <div id="inspector-panel" class="panel">
-        <div class="inspector-heading">
-          <label class="panel-title">Inspector</label>
-          <toggle id="inspector-lock" data-bind-checked="inspector-locked">Lock</toggle>
-          <toggle id="inspector-debug" data-bind-checked="inspector-debug">Debug</toggle>
-        </div>
-        <div class="inspector-target" data-bind-visible="inspector-has-selection">
+        <div class="inspector-target" data-bind-class="inspector-target-class">
           <toggle id="inspector-enabled" data-bind-visible="inspector-enabled-visible" data-bind-checked="inspector-enabled"></toggle>
-          <input id="inspector-name" data-bind-readonly="inspector-name-readonly" data-bind-value="inspector-name">
+          <div class="asset-icon inspector-icon" data-bind-class="inspector-icon"></div>
+          <input id="inspector-name" data-bind-visible="inspector-has-selection" data-bind-readonly="inspector-name-readonly" data-bind-value="inspector-name">
+          <button id="inspector-overrides" data-action="inspector-overrides" data-bind-visible="inspector-overrides">Overrides</button>
+          <toggle id="inspector-lock" class="inspector-icon-toggle" data-bind-visible="inspector-has-selection" data-bind-checked="inspector-locked" title="Lock Inspector" accessibility-label="Lock Inspector"><img src="project://assets/ui/icons/lock-closed.png"></toggle>
+          <toggle id="inspector-debug" class="inspector-icon-toggle" data-bind-visible="inspector-has-selection" data-bind-checked="inspector-debug" title="Debug Inspector" accessibility-label="Debug Inspector"><img src="project://assets/ui/icons/information-circle.png"></toggle>
         </div>
-        <label class="inspector-source" data-bind-text="inspector-source"></label>
-        <list-view id="inspector-fields" data-items="inspector-fields" data-item-template="inspector-row" item-height="26" overscan="3"></list-view>
+        <div class="inspector-asset-meta" data-bind-visible="inspector-asset">
+          <div class="inspector-meta-row"><label class="inspector-meta-label">Type</label><input id="inspector-type" readonly data-bind-value="inspector-type"></div>
+          <div class="inspector-meta-row"><label class="inspector-meta-label">Labels</label><input id="inspector-labels" data-bind-value="inspector-labels" placeholder="comma-separated"><label class="inspector-meta-state">State: <span data-bind-text="inspector-state"></span></label></div>
+          <label class="inspector-source" data-bind-text="inspector-path"></label>
+        </div>
+        <label class="inspector-source" data-bind-visible="inspector-source-visible" data-bind-text="inspector-source"></label>
+        <list-view id="inspector-fields" data-items="inspector-fields" data-item-template="inspector-row" estimated-item-height="26" overscan="3"></list-view>
         <label class="error" data-bind-visible="inspector-has-error" data-bind-text="inspector-error"></label>
         <button id="inspector-add" data-action="inspector-add" data-bind-visible="inspector-can-add">Add Component</button>
       </div>
@@ -484,6 +495,8 @@
   <context-menu id="structure-menu" class="editor-menu" context-menu-for="asset-structure" data-items="structure-menu" data-item-template="menu-row"></context-menu>
   <context-menu id="structure-add-menu" class="editor-menu" popup-placement="right" data-items="structure-add-menu" data-item-template="menu-row"></context-menu>
   <context-menu id="hierarchy-menu" class="editor-menu" context-menu-for="hierarchy" data-items="hierarchy-menu" data-item-template="menu-row"></context-menu>
+  <context-menu id="inspector-component-menu" class="editor-menu" data-items="inspector-component-menu" data-item-template="menu-row"></context-menu>
+  <context-menu id="inspector-overrides-menu" class="editor-menu" data-items="inspector-overrides-menu" data-item-template="menu-row"></context-menu>
   <context-menu id="hierarchy-create-menu" class="editor-menu" popup-placement="right" data-items="hierarchy-create-menu" data-item-template="menu-row"></context-menu>
   <context-menu id="asset-context" class="editor-menu" context-menu-for="asset-scroll" data-items="asset-context" data-item-template="menu-row"></context-menu>
   <context-menu id="asset-context-create" class="editor-menu" popup-placement="right" data-items="asset-context-create" data-item-template="menu-row"></context-menu>

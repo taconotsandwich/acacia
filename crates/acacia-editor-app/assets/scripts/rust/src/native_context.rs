@@ -49,6 +49,8 @@ impl crate::EditorShell {
                 | "asset-context"
                 | "graph-context"
                 | "graph-enum-popup"
+                | "inspector-component-menu"
+                | "inspector-overrides-menu"
         ) {
             return false;
         }
@@ -72,6 +74,8 @@ impl crate::EditorShell {
             "asset-context" => "asset-context",
             "graph-context" => "graph-context",
             "graph-enum-popup" => "graph-enum-popup",
+            "inspector-component-menu" => "inspector-component-menu",
+            "inspector-overrides-menu" => "inspector-overrides-menu",
             _ => return false,
         };
         let snapshot = session.read().snapshot;
@@ -79,6 +83,9 @@ impl crate::EditorShell {
             "hierarchy-menu" => Some(self.hierarchy.menu(&snapshot, &self.authoring)),
             "structure-menu" => Some(self.structure_authoring.menu(&snapshot)),
             "asset-context" => Some(self.asset_actions.menu(&snapshot)),
+            "inspector-component-menu" | "inspector-overrides-menu" => {
+                self.inspector.menus.menu(&snapshot, popup)
+            }
             _ => {
                 self.graph.refresh(session);
                 self.graph.native_menu(popup)
@@ -157,6 +164,9 @@ impl crate::EditorShell {
                         .structure_authoring
                         .choose(&command, session)
                         .unwrap_or_else(|| Err("Unknown asset structure command.".into())),
+                    "inspector-component-menu" | "inspector-overrides-menu" => {
+                        self.inspector.menus.choose(&command, session)
+                    }
                     "asset-context" => {
                         self.asset_actions.choose(&command, session).map(|request| {
                             if let Some(request) = request {
@@ -177,6 +187,9 @@ impl crate::EditorShell {
                         "hierarchy-menu" => self.hierarchy.cancel(),
                         "structure-menu" => self.structure_authoring.cancel(),
                         "asset-context" => self.asset_actions.cancel(),
+                        "inspector-component-menu" | "inspector-overrides-menu" => {
+                            self.inspector.menus.cancel()
+                        }
                         _ => self.graph.cancel_native_menu(session),
                     }
                     result.map(|_| ())

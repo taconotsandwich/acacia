@@ -505,7 +505,13 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some(result) = self.inspector.handle(event, &session) {
+            if let Some(result) =
+                cx.resource_mut::<UiPresentationCommands>()
+                    .and_then(|mut commands| {
+                        self.inspector
+                            .handle(event, &session, &self.elements, &mut commands)
+                    })
+            {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
@@ -538,6 +544,10 @@ impl Update for EditorShell {
                 cx.resource::<UiPresentationSnapshot>(),
             ) {
                 self.viewport.keyboard(&frames, &snapshot, &session);
+                if let Some(result) = self.asset_preview.input(&frames, &session) {
+                    self.notifications.report(cx.elapsed(), result);
+                    changed = true;
+                }
                 if let Some(result) = self.tree_input.keyboard(&frames, &snapshot, &session) {
                     self.notifications.report(cx.elapsed(), result);
                     changed = true;

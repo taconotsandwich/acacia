@@ -59,8 +59,13 @@ impl EditorShell {
                 metrics,
             );
         }
-        self.inspector
-            .picker_open()
-            .then(|| self.inspector.handle(event, session).unwrap_or(Ok(())))
+        self.inspector.picker_open().then(|| {
+            cx.resource_mut::<UiPresentationCommands>()
+                .and_then(|mut commands| {
+                    self.inspector
+                        .handle(event, session, &self.elements, &mut commands)
+                })
+                .unwrap_or(Ok(()))
+        })
     }
 }

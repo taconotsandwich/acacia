@@ -25,6 +25,8 @@ pub struct AssetPreview {
     bounds: [f32; 4],
     selectable: bool,
     has_image: bool,
+    hovered: Option<u64>,
+    window: Option<u64>,
 }
 
 impl AssetPreview {
@@ -47,6 +49,32 @@ impl AssetPreview {
     pub fn cancel(&mut self) {
         self.control.last = None;
         self.control.dragged = false;
+        self.hovered = None;
+        self.window = None;
+    }
+
+    pub fn input(
+        &mut self,
+        frames: &acacia_window::WindowInputFrames,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        if self
+            .window
+            .and_then(|window| frames.get(acacia_window::WindowId(window)))
+            .is_some_and(|frame| !frame.focused() || frame.focus_lost())
+        {
+            self.cancel();
+            return Some(Ok(()));
+        }
+        let frame = frames.get(acacia_window::WindowId(self.hovered?))?;
+        let wheel = frame.wheel()[1];
+        if !frame.focused() || frame.focus_lost() || wheel == 0.0 || self.control.last.is_some() {
+            return None;
+        }
+        Some(self.transition(
+            Event::Zoom(if wheel > 0.0 { 1.12 } else { 1.0 / 1.12 }),
+            session,
+        ))
     }
 
     pub fn handle(
@@ -54,6 +82,16 @@ impl AssetPreview {
         event: &UiActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
+        if event.authored_id() == "asset-preview-input" {
+            if event.kind() == UiActionKind::PointerEnter {
+                self.hovered = Some(event.window());
+                self.window = Some(event.window());
+            } else if event.kind() == UiActionKind::PointerExit {
+                self.hovered = None;
+            } else if event.kind() == UiActionKind::PointerDown {
+                self.window = Some(event.window());
+            }
+        }
         if event.authored_id() == "asset-preview-mode"
             && event.kind() == UiActionKind::SelectionChanged
         {
@@ -86,15 +124,6 @@ impl AssetPreview {
                 (UiActionKind::PointerCancel | UiActionKind::Blur | UiActionKind::Unmounted, _) => {
                     Event::Cancel
                 }
-                (UiActionKind::Scroll, Some(UiActionPayloadData::Scroll(scroll)))
-                    if scroll.delta_y != 0.0 =>
-                {
-                    Event::Zoom(if scroll.delta_y > 0.0 {
-                        1.12
-                    } else {
-                        1.0 / 1.12
-                    })
-                }
                 (kind, Some(UiActionPayloadData::Pointer(pointer))) => {
                     let point = [
                         pointer.window_x - self.bounds[0],
@@ -116,8 +145,12 @@ impl AssetPreview {
         } else {
             return None;
         };
+        Some(self.transition(transition, session))
+    }
+
+    fn transition(&mut self, transition: Event, session: &SessionHandle) -> Result<(), String> {
         if !self.has_image {
-            return Some(Ok(()));
+            return Ok(());
         }
         let image = session
             .with_services(|services| services.render().asset_preview_size())
@@ -137,12 +170,13 @@ impl AssetPreview {
                 .with_services(move |services| services.render().pick_asset_preview_element(point))
                 .flatten()
             {
-                return Some(crate::actions::result(
-                    session.command(move |session| session.select_asset_structure_row(&id))?,
-                ));
+                return session
+                    .command(move |session| session.select_asset_structure_row(&id))
+                    .map(crate::actions::result)
+                    .unwrap_or_else(|| Err("Editor session has stopped.".into()));
             }
         }
-        Some(Ok(()))
+        Ok(())
     }
 
     pub fn publish(
