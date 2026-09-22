@@ -170,6 +170,16 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         ],
     },
     Scenario {
+        assert: core::vector_paths,
+        entries: &[
+            (Element, "vector-path"),
+            (Attribute, "d"),
+            (Attribute, "stroke-width"),
+            (Attribute, "data-bind-path"),
+            (Attribute, "data-bind-stroke-width"),
+        ],
+    },
+    Scenario {
         assert: core::document_images,
         entries: &[(Attribute, "alt"), (Attribute, "src"), (Element, "img")],
     },

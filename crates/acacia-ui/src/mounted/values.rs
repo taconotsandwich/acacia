@@ -181,7 +181,10 @@ impl MountedUiInstance {
         self.nodes[idx as usize]
             .dirty
             .insert(DirtyFlags::SEMANTICS_DIRTY);
-        if name == "indeterminate" {
+        if name == "indeterminate"
+            || (self.dom().nodes[idx as usize].tag == "vector-path"
+                && matches!(name, "d" | "stroke-width"))
+        {
             self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
         }
         // These five are the values a selector asks about, so writing one is a

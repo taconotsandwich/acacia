@@ -3,6 +3,7 @@ use super::*;
 impl UiGpuBuffers {
     pub fn new() -> Self {
         Self {
+            path: super::path::UiPathGpuBuffer::default(),
             view_buffer: None,
             rect_buffer: None,
             text_buffer: None,
@@ -239,6 +240,7 @@ impl UiGpuBuffers {
         }
 
         if changed {
+            self.path.group = None;
             self.upload_cache
                 .lock()
                 .expect("ui upload cache poisoned")

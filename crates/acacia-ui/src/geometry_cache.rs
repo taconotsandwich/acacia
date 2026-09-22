@@ -27,6 +27,7 @@ pub struct NineSliceGeometry {
 pub struct NodeGeometry {
     pub shadows: Vec<UiShadowInstance>,
     pub rects: Vec<UiRectInstance>,
+    pub path_vertices: Vec<acacia_ui_paint::UiPathVertex>,
     /// Authored gradient backgrounds, drawn after the background colour and
     /// before any image, which is the order CSS paints an element's background
     /// layers in.
@@ -51,6 +52,7 @@ impl NodeGeometry {
     pub(crate) fn append(&mut self, mut other: NodeGeometry) {
         self.shadows.append(&mut other.shadows);
         self.rects.append(&mut other.rects);
+        self.path_vertices.append(&mut other.path_vertices);
         self.gradients.append(&mut other.gradients);
         self.images.append(&mut other.images);
         self.nine_slices.append(&mut other.nine_slices);
@@ -150,6 +152,15 @@ impl NodeGeometry {
         NodeGeometry {
             shadows,
             rects,
+            path_vertices: self
+                .path_vertices
+                .iter()
+                .map(|vertex| {
+                    let mut vertex = *vertex;
+                    vertex.color[3] *= opacity;
+                    vertex
+                })
+                .collect(),
             gradients,
             images,
             nine_slices,

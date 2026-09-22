@@ -9,6 +9,7 @@ use crate::clip::UiClipMaskUniform;
 use crate::instance::UiCompositeUniform;
 
 mod layouts;
+mod path;
 mod planar;
 mod stencil;
 
@@ -22,6 +23,7 @@ pub struct UiPipelineRes {
     pub text_pipeline: acacia_gpu::api::RenderPipeline,
     pub shadow_pipeline: acacia_gpu::api::RenderPipeline,
     pub planar: planar::UiPlanarPipelines,
+    pub path: path::UiPathPipelines,
     pub image_pipeline: acacia_gpu::api::RenderPipeline,
     /// The authored-gradient pipeline. It shares the image pipeline's two
     /// layouts -- a view plus a sampled texture -- because a gradient is also
@@ -485,7 +487,10 @@ impl UiPipelineRes {
             ..Default::default()
         })?;
 
+        let path =
+            path::UiPathPipelines::new(gpu, shaders, &view_bg_layout, target_format, depth_format)?;
         Ok(Self {
+            path,
             target_format,
             depth_format,
             view_matrix_stride,

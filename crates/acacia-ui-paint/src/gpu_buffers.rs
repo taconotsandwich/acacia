@@ -16,6 +16,7 @@ mod allocation;
 mod dynamic;
 mod gradients;
 pub(crate) mod images;
+mod path;
 mod planar;
 mod uploads;
 
@@ -147,6 +148,7 @@ pub struct UiGpuBuffers {
     pub text_buffer: Option<acacia_gpu::api::Buffer>,
     pub shadow_buffer: Option<acacia_gpu::api::Buffer>,
     pub image_buffer: Option<acacia_gpu::api::Buffer>,
+    pub path: path::UiPathGpuBuffer,
     pub gradient_buffer: Option<acacia_gpu::api::Buffer>,
     /// The uniforms every isolated layer of the frame is resolved through --
     /// its composite, and the two halves of the blur that may precede it --

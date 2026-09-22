@@ -178,6 +178,7 @@ fn emit_cached_node_geometry(
             replaced,
             selected,
         );
+        super::path::append_path(&mut geometry, view, idx, absolute_layout, opacity);
         if let (true, Some(shaped), Some(node)) =
             (own_text, shaped, view.nodes[idx as usize].taffy_node)
         {
@@ -434,6 +435,10 @@ pub(super) fn paint_node_cached(
     // subtree comes to the union of the boxes it drew.
     builder.grow_layers(coordinates.canvas_border_box());
 
+    if let Some(bounds) = painted.and_then(|geometry| super::path::bounds(&geometry.path_vertices))
+    {
+        builder.grow_layers(coordinates.transform.map_rect(bounds));
+    }
     let shape = clip_path_shape(style, border_box);
     let shape_pushed = shape.is_some();
     if let Some(shape) = shape {

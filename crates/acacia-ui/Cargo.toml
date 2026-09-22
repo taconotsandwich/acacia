@@ -48,6 +48,8 @@ glam = { workspace = true }
 taffy = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
+svgtypes = "0.16"
+lyon_tessellation = "1.0"
 
 [dev-dependencies]
 acacia-input = { path = "../acacia-input", default-features = false, features = ["action-maps"] }

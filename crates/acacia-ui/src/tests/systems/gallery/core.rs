@@ -55,6 +55,10 @@ pub(super) fn document_images() {
     assert_eq!(named(&tree, "Mountain").role, crate::UiSemanticRole::Image);
 }
 
+pub(super) fn vector_paths() {
+    vector_path::authored_path_repaints_after_attribute_changes_and_keeps_canvas_state();
+}
+
 pub(super) fn accessibility() {
     an_author_states_the_meaning_the_engine_cannot_derive();
     control_state_and_value_are_the_mounted_state_input_drives();

@@ -11,6 +11,7 @@ pub mod instance;
 pub mod layer;
 pub mod paint_list;
 pub mod painter;
+pub mod path;
 pub mod pipeline;
 pub mod renderer;
 #[cfg(feature = "shader-authoring")]
@@ -54,6 +55,7 @@ pub use layer::{
 };
 pub use paint_list::PaintList;
 pub use painter::UiPainter;
+pub use path::UiPathVertex;
 pub use pipeline::UiPipelineRes;
 pub use renderer::{
     collect_ui_camera_viewports, current_ui_view_projection, ensure_ui_camera_viewports,

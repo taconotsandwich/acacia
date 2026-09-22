@@ -12,6 +12,8 @@ use crate::layer::UiLayerTree;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BatchKind {
     Rect,
+    /// Triangle-list vertices of stroked paths. Ranges count vertices.
+    Path,
     Text,
     Shadow,
     Image,
@@ -82,6 +84,7 @@ pub struct UiDrawList {
     /// what the layer draws and where its surface goes back.
     pub layers: UiLayerTree,
     pub rect_instances: Vec<UiRectInstance>,
+    pub path_vertices: Vec<crate::UiPathVertex>,
     pub text_instances: Vec<UiTextInstance>,
     pub shadow_instances: Vec<UiShadowInstance>,
     pub image_instances: Vec<UiImageDrawInstance>,
@@ -209,6 +212,7 @@ impl UiDrawList {
             clips: ClipTree::new(),
             layers: UiLayerTree::new(),
             rect_instances: Vec::new(),
+            path_vertices: Vec::new(),
             text_instances: Vec::new(),
             shadow_instances: Vec::new(),
             image_instances: Vec::new(),
@@ -222,6 +226,7 @@ impl UiDrawList {
         self.clips.clear();
         self.layers.clear();
         self.rect_instances.clear();
+        self.path_vertices.clear();
         self.text_instances.clear();
         self.shadow_instances.clear();
         self.image_instances.clear();

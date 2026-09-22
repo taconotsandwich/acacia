@@ -221,6 +221,9 @@ pub(crate) fn writable(
             "foldout" | "split-view"
         ),
         CompiledBindingTarget::Image => state.view().node(element).tag == "img",
+        CompiledBindingTarget::PathData | CompiledBindingTarget::StrokeWidth => {
+            state.view().node(element).tag == "vector-path"
+        }
         CompiledBindingTarget::Visible
         | CompiledBindingTarget::Enabled
         | CompiledBindingTarget::Class => state.dom().nodes[element as usize].is_element(),
@@ -273,6 +276,12 @@ pub(crate) fn drive(
     previous: Option<&UiBindingValue>,
 ) -> bool {
     match (target, value) {
+        (CompiledBindingTarget::PathData, UiBindingValue::Text(data)) => {
+            state.set_value_at(element, "d", data)
+        }
+        (CompiledBindingTarget::StrokeWidth, UiBindingValue::Number(width)) => {
+            state.set_value_at(element, "stroke-width", &width.to_string())
+        }
         (
             CompiledBindingTarget::Text | CompiledBindingTarget::Value,
             UiBindingValue::Text(text),

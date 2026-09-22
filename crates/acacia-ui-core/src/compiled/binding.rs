@@ -39,11 +39,15 @@ pub enum CompiledBindingTarget {
     ReadOnly,
     /// Whether a text field restricts its draft to ASCII digits.
     DigitsOnly,
+    /// SVG stroke geometry of a vector-path element.
+    PathData,
+    /// Width of a vector-path stroke, in local pixels.
+    StrokeWidth,
 }
 
 impl CompiledBindingTarget {
     /// Every target, in declaration order.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::Text,
         Self::Value,
         Self::Checked,
@@ -57,6 +61,8 @@ impl CompiledBindingTarget {
         Self::Class,
         Self::ReadOnly,
         Self::DigitsOnly,
+        Self::PathData,
+        Self::StrokeWidth,
     ];
 
     /// The authored attribute that declares this target.
@@ -75,6 +81,8 @@ impl CompiledBindingTarget {
             Self::Class => "data-bind-class",
             Self::ReadOnly => "data-bind-readonly",
             Self::DigitsOnly => "data-bind-digits-only",
+            Self::PathData => "data-bind-path",
+            Self::StrokeWidth => "data-bind-stroke-width",
         }
     }
 
@@ -109,6 +117,10 @@ impl CompiledBindingTarget {
         }
         match self {
             Self::Text | Self::Class => Some(CompiledBindingKind::Text),
+            Self::PathData => (element.tag == "vector-path").then_some(CompiledBindingKind::Text),
+            Self::StrokeWidth => {
+                (element.tag == "vector-path").then_some(CompiledBindingKind::Number)
+            }
             Self::Visible | Self::Enabled => Some(CompiledBindingKind::Boolean),
             Self::ReadOnly | Self::DigitsOnly => {
                 matches!(element.tag, "input" | "textarea").then_some(CompiledBindingKind::Boolean)

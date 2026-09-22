@@ -18,6 +18,7 @@ pub(super) struct DrawListBuilder {
     current_batch_kind: Option<BatchKind>,
     shadow_batch_start: u32,
     rect_batch_start: u32,
+    path_batch_start: u32,
     text_batch_start: u32,
     image_batch_start: u32,
     gradient_batch_start: u32,
@@ -54,6 +55,7 @@ impl DrawListBuilder {
             current_batch_kind: None,
             shadow_batch_start: 0,
             rect_batch_start: 0,
+            path_batch_start: 0,
             text_batch_start: 0,
             image_batch_start: 0,
             gradient_batch_start: 0,
@@ -224,6 +226,11 @@ impl DrawListBuilder {
         self.draw_list.shadow_instances.push(shadow);
     }
 
+    pub(super) fn push_path_vertex(&mut self, vertex: acacia_ui_paint::UiPathVertex) {
+        self.ensure_batch(BatchKind::Path);
+        self.draw_list.path_vertices.push(vertex);
+    }
+
     pub(super) fn push_rect(&mut self, rect: UiRectInstance) {
         self.ensure_batch(BatchKind::Rect);
         self.draw_list.rect_instances.push(rect);
@@ -327,6 +334,12 @@ impl DrawListBuilder {
                 let start = self.shadow_batch_start;
                 self.shadow_batch_start = end;
                 (start, count, None, sampler)
+            }
+            BatchKind::Path => {
+                let end = self.draw_list.path_vertices.len() as u32;
+                let start = self.path_batch_start;
+                self.path_batch_start = end;
+                (start, end - start, None, sampler)
             }
             BatchKind::Rect => {
                 let end = self.draw_list.rect_instances.len() as u32;

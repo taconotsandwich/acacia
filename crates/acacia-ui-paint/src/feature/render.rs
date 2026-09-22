@@ -120,8 +120,9 @@ pub(super) fn render_ui_batches(
             }
         }
 
-        let first_vertex = batch.instance_start * 6;
-        let vertex_count = batch.instance_count * 6;
+        let vertices_per_instance = if batch.kind == BatchKind::Path { 1 } else { 6 };
+        let first_vertex = batch.instance_start * vertices_per_instance;
+        let vertex_count = batch.instance_count * vertices_per_instance;
         // A transformed batch samples a view matrix of its own, which is the
         // canvas's view with the batch's transform already folded in. That is
         // the whole of how a transform reaches the GPU: the instances are the
@@ -149,6 +150,20 @@ pub(super) fn render_ui_batches(
                     stencil,
                 ));
                 pass.set_bind_group(0, bg, &[view_offset]);
+                pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
+            }
+            BatchKind::Path => {
+                let Some(ref group) = gpu_buffers.path.group else {
+                    continue;
+                };
+                pass.set_pipeline(batch_pipeline(
+                    pipeline_res,
+                    BatchKind::Path,
+                    depth_test,
+                    depth_attachment,
+                    stencil,
+                ));
+                pass.set_bind_group(0, group, &[view_offset]);
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
             }
             BatchKind::Rect => {

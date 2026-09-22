@@ -388,6 +388,11 @@ pub(super) fn replay_geometry_with_opacity(
         }
         builder.push_rect(r);
     }
+    for vertex in &geo.path_vertices {
+        let mut vertex = *vertex;
+        vertex.color[3] *= opacity;
+        builder.push_path_vertex(vertex);
+    }
     for g in &geo.gradients {
         let mut g = g.clone();
         if apply {

@@ -359,3 +359,45 @@ fn dynamic_image_gpu_lifecycle_rejects_oversized_frames_and_retires_recycled_han
     );
     assert_pixel(&pixels, [24, 24], [0, 128, 0, 255], 2);
 }
+
+#[test]
+fn authored_vector_path_has_fractional_edge_coverage_and_round_caps() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let css = "#image { display: none; } vector-path { position: absolute; width: 64px; height: 64px; color: red; }";
+    let mut world = authored(
+        css,
+        r#"<vector-path d="M 8 16.25 L 56 16.25" stroke-width="2"></vector-path>"#,
+        false,
+        SIZE,
+    );
+    let pixels = draw(&gpu, &mut world);
+    assert_pixel(&pixels, [32, 16], [255, 0, 0, 255], 2);
+    assert_pixel(&pixels, [32, 15], [191, 0, 0, 255], 3);
+    assert_pixel(&pixels, [32, 17], [64, 0, 0, 255], 3);
+    assert_pixel(&pixels, [32, 18], [0, 0, 0, 255], 1);
+    assert!(
+        super::pixel(&pixels, [7, 16])[0] > 128,
+        "round cap extends past endpoint"
+    );
+    assert_pixel(&pixels, [5, 16], [0, 0, 0, 255], 1);
+}
+
+#[test]
+fn authored_vector_curve_keeps_opacity_inside_shaped_clips() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let css = "#image { display: none; } vector-path { position: absolute; width: 64px; height: 64px; color: red; opacity: 0.5; clip-path: circle(20px at 32px 32px); }";
+    let mut world = authored(
+        css,
+        r#"<vector-path d="M 8 16 C 24 16 40 48 56 48" stroke-width="4"></vector-path>"#,
+        false,
+        SIZE,
+    );
+    let pixels = draw(&gpu, &mut world);
+    assert_pixel(&pixels, [32, 32], [128, 0, 0, 255], 3);
+    assert_pixel(&pixels, [8, 16], [0, 0, 0, 255], 1);
+    assert_pixel(&pixels, [32, 16], [0, 0, 0, 255], 1);
+}

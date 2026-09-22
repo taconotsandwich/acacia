@@ -49,6 +49,7 @@ mod geometry;
 pub(crate) mod image_values;
 mod nine_slice;
 mod outline;
+mod path;
 mod selection;
 mod system;
 
