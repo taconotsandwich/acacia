@@ -1,5 +1,8 @@
 extern crate acacia_editor_ui;
 
+#[path = "editor/framework.rs"]
+mod framework;
+
 #[path = "editor/inspector_actions.rs"]
 mod inspector_actions;
 #[path = "editor/tree_input.rs"]

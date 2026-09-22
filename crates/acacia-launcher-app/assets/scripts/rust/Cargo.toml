@@ -12,6 +12,9 @@ acacia-ui = { path = "../../../../acacia-ui" }
 acacia-ui-api = { path = "../../../../acacia-ui-api" }
 
 [dev-dependencies]
+acacia-test = { path = "../../../../acacia-test" }
+acacia-test-host = { path = "../../../../acacia-test-host", features = ["application", "ui"] }
+pollster.workspace = true
 acacia-app = { path = "../../../../acacia-app" }
 acacia-input = { path = "../../../../acacia-input" }
 acacia-loader = { path = "../../../../acacia-loader" }

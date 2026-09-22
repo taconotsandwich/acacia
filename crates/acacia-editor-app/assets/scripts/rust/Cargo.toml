@@ -18,6 +18,9 @@ acacia-ui-controls = { path = "../../../../acacia-ui-controls" }
 acacia-window = { path = "../../../../acacia-window" }
 
 [dev-dependencies]
+acacia-test = { path = "../../../../acacia-test" }
+acacia-test-host = { path = "../../../../acacia-test-host", features = ["application", "ui"] }
+pollster.workspace = true
 acacia-editor = { path = "../../../../acacia-editor", default-features = false, features = ["import-worker-fixtures"] }
 acacia-api-manifest = { path = "../../../../acacia-api-manifest" }
 acacia-api-desc = { path = "../../../../acacia-api-desc" }

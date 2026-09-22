@@ -1,5 +1,8 @@
 extern crate acacia_launcher_ui;
 
+#[path = "launcher/framework.rs"]
+mod framework;
+
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_launcher::{

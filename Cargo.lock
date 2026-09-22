@@ -1052,11 +1052,14 @@ dependencies = [
  "acacia-runtime",
  "acacia-script-rs",
  "acacia-scripting-core",
+ "acacia-test",
+ "acacia-test-host",
  "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-controls",
  "acacia-window",
+ "pollster 1.0.1",
  "tempfile",
  "toml_edit",
 ]
@@ -1476,10 +1479,13 @@ dependencies = [
  "acacia-runtime",
  "acacia-script-rs",
  "acacia-scripting-core",
+ "acacia-test",
+ "acacia-test-host",
  "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-window",
+ "pollster 1.0.1",
  "tempfile",
 ]
 

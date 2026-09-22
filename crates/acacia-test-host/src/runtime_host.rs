@@ -1,8 +1,14 @@
 #[cfg(any(feature = "player", feature = "web"))]
 pub(crate) mod fixtures;
+#[cfg(feature = "native")]
+mod native;
 use acacia_app::{App, ControlledClock, Time};
 use acacia_ecs::FixedTimestep;
 use acacia_test::{TestCommand, TestFailure, TestPresentation, UiTestAction};
+#[cfg(feature = "player")]
+pub(crate) use native::append_driver;
+#[cfg(feature = "native")]
+pub use native::run_native;
 
 use crate::Host;
 use acacia_script_rs::NodeRef;
