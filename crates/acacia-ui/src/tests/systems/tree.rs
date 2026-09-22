@@ -12,7 +12,23 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
     );
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
+    for button in ["RightButton", "MiddleButton"] {
+        super::pointer_frame(&mut world, [8.0, 10.0], &[button]);
+        super::pointer_frame(&mut world, [8.0, 10.0], &[]);
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(entity).unwrap();
+        assert_eq!(
+            crate::presentation_tree_expanded(
+                state,
+                state.element_handle("tree").unwrap(),
+                &key(1)
+            ),
+            Ok(false),
+            "{button} must not invoke the tree row"
+        );
+    }
     for expanded in [true, false] {
+        let cursor = world.resource::<crate::UiActionStream>().next_cursor();
         super::click_at(&mut world, [8.0, 10.0]);
         ui_style_resolution_system(&mut world);
         ui_layout_system(&mut world);
@@ -28,7 +44,7 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
         );
         let bytes = world
             .resource::<crate::UiActionStream>()
-            .read(acacia_ui_api::UiActionCursor::new(0), Some(entity))
+            .read(acacia_ui_api::UiActionCursor::new(cursor), Some(entity))
             .unwrap();
         let message = acacia_ui_api::UiMessage::parse(&bytes).unwrap();
         let batch = message.root::<acacia_ui_api::UiActionBatch>().unwrap();

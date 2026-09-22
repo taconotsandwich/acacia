@@ -5,7 +5,7 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
 use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiPointerButton};
 
-use crate::{actions, elements::Elements, presentation};
+use crate::{actions, elements::Elements};
 
 #[derive(Clone)]
 struct Target {
@@ -57,21 +57,46 @@ impl Authoring {
             }
             return Some(actions::result(result));
         }
-        if id == "structure-add"
-            && matches!(
-                event.kind(),
-                UiActionKind::PointerEnter | UiActionKind::Command
-            )
-        {
-            if let Some(popup) = elements.get("structure-add-menu") {
-                commands.declare_access(event.source());
-                commands.open_popup(popup, Some(event.source()));
-            }
-            return Some(Ok(()));
-        }
-        if !matches!(event.payload(), Some(UiActionPayloadData::Command(_))) {
+        let in_menu = event.action.collection_view.get().is_some_and(|view| {
+            ["structure-menu", "structure-add-menu"]
+                .iter()
+                .any(|id| elements.get(id) == Some(view))
+        });
+        if !in_menu || id != "menu-command" {
             return None;
         }
+        let key = event.item_text_key()?;
+        if let Some(popup) = key.strip_prefix("submenu:") {
+            if matches!(
+                event.kind(),
+                UiActionKind::PointerEnter | UiActionKind::Command
+            ) {
+                if let Some(popup) = elements.get(popup) {
+                    commands.declare_access(event.source());
+                    commands.open_popup(popup, Some(event.source()));
+                }
+                return Some(Ok(()));
+            }
+            return None;
+        }
+        if event.kind() != UiActionKind::Command {
+            return None;
+        }
+        if let Some(popup) = elements.get("structure-menu") {
+            commands.close_popup(popup);
+        }
+        self.choose(key, session)
+    }
+
+    pub(crate) fn cancel(&mut self) {
+        self.target = None;
+    }
+
+    pub(crate) fn choose(
+        &mut self,
+        id: &str,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
         let template = id.strip_prefix("structure-insert-").map(str::to_owned);
         if template.is_none()
             && !matches!(
@@ -80,9 +105,6 @@ impl Authoring {
             )
         {
             return None;
-        }
-        if let Some(popup) = elements.get("structure-menu") {
-            commands.close_popup(popup);
         }
         let Some(target) = self.target.take() else {
             return Some(Err(
@@ -121,12 +143,9 @@ impl Authoring {
         })?))
     }
 
-    pub fn publish(
-        &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
-        snapshot: &EditorPanelSnapshot,
-    ) {
+    pub(crate) fn menu(&self, snapshot: &EditorPanelSnapshot) -> acacia_window::WindowMenu {
+        use crate::menus::model::item;
+        use acacia_window::{WindowMenu, WindowMenuEntry as Entry};
         let panel = AssetStructurePanel::from_snapshot(snapshot);
         let valid = self.target.as_ref().is_some_and(|target| {
             target.project == snapshot.project_path
@@ -134,16 +153,69 @@ impl Authoring {
                 && panel.authorable
                 && !snapshot.play_session_state.is_active()
         });
-        presentation::flag(commands, document, "structure-can-insert", valid);
-        presentation::flag(
-            commands,
-            document,
-            "structure-can-edit",
-            valid
-                && self
-                    .target
-                    .as_ref()
-                    .is_some_and(|target| !target.element.is_empty()),
+        let editable = valid
+            && self
+                .target
+                .as_ref()
+                .is_some_and(|target| !target.element.is_empty());
+        let mut add = WindowMenu::new(
+            "structure-add-menu",
+            "Add Element",
+            [
+                ("panel", "Panel"),
+                ("label", "Label"),
+                ("button", "Button"),
+                ("image", "Image"),
+                ("input", "Input"),
+                ("toggle", "Toggle"),
+                ("slider", "Slider"),
+                ("video", "Video"),
+            ]
+            .into_iter()
+            .map(|(template, label)| {
+                item(
+                    &format!("structure-insert-{template}"),
+                    label,
+                    valid,
+                    None,
+                    true,
+                )
+            })
+            .collect(),
         );
+        add.enabled = valid;
+        WindowMenu::new(
+            "structure-menu",
+            "Asset Structure",
+            vec![
+                Entry::Menu(add),
+                Entry::Separator,
+                item("structure-rename", "Rename", editable, None, true),
+                item("structure-duplicate", "Duplicate", editable, None, true),
+                item("structure-delete", "Delete", editable, None, true),
+            ],
+        )
+    }
+
+    pub fn publish(
+        &self,
+        commands: &mut UiPresentationCommands,
+        document: UiDocumentInstanceId,
+        snapshot: &EditorPanelSnapshot,
+        rows: &mut acacia_ui::script::UiCollectionRows,
+    ) {
+        let root = self.menu(snapshot);
+        for popup in ["structure-menu", "structure-add-menu"] {
+            let entries = crate::menus::find(std::slice::from_ref(&root), popup)
+                .map(|menu| {
+                    menu.entries
+                        .iter()
+                        .enumerate()
+                        .map(|(index, entry)| crate::menus::row(index, entry, false))
+                        .collect()
+                })
+                .unwrap_or_default();
+            rows.publish(commands, document, popup, entries);
+        }
     }
 }

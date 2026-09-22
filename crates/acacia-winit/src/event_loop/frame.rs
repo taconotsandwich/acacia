@@ -94,6 +94,7 @@ impl AcaciaApp {
 
         self.process_window_commands(event_loop);
         self.sync_native_menu();
+        self.sync_native_contexts();
         self.apply_cursor_state();
 
         // Simulation/input are independent of native drawable availability.

@@ -1,0 +1,193 @@
+use acacia_editor_host::session_thread::SessionHandle;
+use acacia_script_rs::ScriptCtx;
+use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_api::UiActionKind;
+use acacia_window::{WindowContextMenuId, WindowId, WindowInputFrames, WindowMenus, Windows};
+
+#[derive(Clone)]
+pub(super) struct NativeContext {
+    id: WindowContextMenuId,
+    window: WindowId,
+    popup: &'static str,
+}
+
+impl crate::EditorShell {
+    pub(super) fn native_context_event(
+        &mut self,
+        event: &UiActionEvent,
+        cx: &mut ScriptCtx,
+    ) -> bool {
+        if event.kind() == UiActionKind::PopupClosed
+            && self
+                .pending_native_context
+                .as_ref()
+                .is_some_and(|pending| pending.source() == event.source())
+        {
+            self.pending_native_context = None;
+        }
+        if event.kind() == UiActionKind::PopupClosed
+            && self
+                .native_context
+                .as_ref()
+                .is_some_and(|active| active.popup == event.authored_id())
+        {
+            // Closing the authored popup transfers presentation to the OS;
+            // preserve the captured command target until its result arrives.
+            return true;
+        }
+        if event.kind() != UiActionKind::PopupOpened
+            || !cx
+                .resource::<WindowMenus>()
+                .is_some_and(|menus| menus.native())
+        {
+            return false;
+        }
+        if !matches!(
+            event.authored_id(),
+            "hierarchy-menu"
+                | "structure-menu"
+                | "asset-context"
+                | "graph-context"
+                | "graph-enum-popup"
+        ) {
+            return false;
+        }
+        // PopupOpened can precede the pointer event that captures the edit
+        // target. Build the immutable native menu after this input batch.
+        self.pending_native_context = Some(event.clone());
+        true
+    }
+
+    pub(super) fn open_native_context(
+        &mut self,
+        cx: &mut ScriptCtx,
+        session: &SessionHandle,
+    ) -> bool {
+        let Some(event) = self.pending_native_context.take() else {
+            return false;
+        };
+        let popup = match event.authored_id() {
+            "hierarchy-menu" => "hierarchy-menu",
+            "structure-menu" => "structure-menu",
+            "asset-context" => "asset-context",
+            "graph-context" => "graph-context",
+            "graph-enum-popup" => "graph-enum-popup",
+            _ => return false,
+        };
+        let snapshot = session.read().snapshot;
+        let menu = match popup {
+            "hierarchy-menu" => Some(self.hierarchy.menu(&snapshot, &self.authoring)),
+            "structure-menu" => Some(self.structure_authoring.menu(&snapshot)),
+            "asset-context" => Some(self.asset_actions.menu(&snapshot)),
+            _ => {
+                self.graph.refresh(session);
+                self.graph.native_menu(popup)
+            }
+        };
+        let Some(menu) = menu else {
+            return false;
+        };
+        let window = WindowId(event.window());
+        let scale = cx
+            .resource::<Windows>()
+            .and_then(|windows| windows.get(window).map(|state| state.scale_factor))
+            .unwrap_or(1.0);
+        let position = if popup.starts_with("graph-") {
+            self.graph.native_menu_position()
+        } else {
+            cx.resource::<WindowInputFrames>()
+                .and_then(|frames| frames.get(window).and_then(|frame| frame.cursor_position()))
+                .map(|point| [point[0] as f64 / scale, point[1] as f64 / scale])
+                .unwrap_or([0.0, 0.0])
+        };
+        let id = cx
+            .resource_mut::<WindowMenus>()
+            .and_then(|mut menus| menus.open_context(window, position, menu, false));
+        let Some(id) = id else {
+            return false;
+        };
+        self.native_context = Some(NativeContext { id, window, popup });
+        if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
+            commands.declare_access(event.source());
+            commands.close_popup(event.source());
+        }
+        true
+    }
+
+    pub(super) fn poll_native_context(
+        &mut self,
+        cx: &mut ScriptCtx,
+        session: &SessionHandle,
+        window: WindowId,
+    ) -> bool {
+        let results = cx
+            .resource_mut::<WindowMenus>()
+            .map(|mut menus| menus.take_context_results(window))
+            .unwrap_or_default();
+        let mut changed = false;
+        for result in results {
+            if !self
+                .native_context
+                .as_ref()
+                .is_some_and(|active| active.id == result.id && active.window == window)
+            {
+                continue;
+            }
+            let active = self.native_context.take().unwrap();
+            let blocked = session.read().snapshot.play_session_state.is_active()
+                || self.inspector.picker_open()
+                || cx
+                    .resource::<crate::platform::EditorPlatform>()
+                    .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+                || cx
+                    .resource::<crate::workflow::EditorWorkflow>()
+                    .is_some_and(|workflow| workflow.rebuild.is_some());
+            let result = if blocked && matches!(result.result, Ok(Some(_))) {
+                Err("The editor state changed; the menu action was discarded.".into())
+            } else {
+                result.result
+            };
+            let outcome = match result {
+                Ok(Some(command)) => match active.popup {
+                    "hierarchy-menu" => self
+                        .hierarchy
+                        .choose(&command, session)
+                        .unwrap_or_else(|| Err("The hierarchy menu has no target.".into())),
+                    "structure-menu" => self
+                        .structure_authoring
+                        .choose(&command, session)
+                        .unwrap_or_else(|| Err("Unknown asset structure command.".into())),
+                    "asset-context" => {
+                        self.asset_actions.choose(&command, session).map(|request| {
+                            if let Some(request) = request {
+                                if let Some(mut platform) =
+                                    cx.resource_mut::<crate::platform::EditorPlatform>()
+                                {
+                                    platform.requests.push(request);
+                                }
+                            }
+                        })
+                    }
+                    _ => self
+                        .graph
+                        .native_menu_action(active.popup, &command, session),
+                },
+                result => {
+                    match active.popup {
+                        "hierarchy-menu" => self.hierarchy.cancel(),
+                        "structure-menu" => self.structure_authoring.cancel(),
+                        "asset-context" => self.asset_actions.cancel(),
+                        _ => self.graph.cancel_native_menu(session),
+                    }
+                    result.map(|_| ())
+                }
+            };
+            if self.hierarchy.take_component_picker() {
+                self.inspector.open_components();
+            }
+            self.notifications.report(cx.elapsed(), outcome);
+            changed = true;
+        }
+        changed
+    }
+}

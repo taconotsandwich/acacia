@@ -31,6 +31,61 @@ pub struct Graph {
 }
 
 impl Graph {
+    pub(crate) fn native_menu(&self, popup: &str) -> Option<acacia_window::WindowMenu> {
+        if self.menus.current != Some(popup) {
+            return None;
+        }
+        match popup {
+            "graph-context" => Some(self.menus.context_menu(self.clipboard)),
+            "graph-enum-popup" => Some(acacia_window::WindowMenu::new(
+                popup,
+                "Value",
+                self.menus
+                    .view
+                    .enum_options
+                    .iter()
+                    .enumerate()
+                    .map(|(index, option)| {
+                        let mut item =
+                            acacia_window::WindowMenuItem::new(&option.value, &option.label, true);
+                        item.checked = Some(index == self.menus.view.enum_highlight);
+                        acacia_window::WindowMenuEntry::Item(item)
+                    })
+                    .collect(),
+            )),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn native_menu_position(&self) -> [f64; 2] {
+        [
+            (self.bounds[0] + self.menus.point[0]) as f64,
+            (self.bounds[1] + self.menus.point[1]) as f64,
+        ]
+    }
+
+    pub(crate) fn native_menu_action(
+        &mut self,
+        popup: &str,
+        command: &str,
+        session: &SessionHandle,
+    ) -> Result<(), String> {
+        if self.menus.current != Some(popup) {
+            return Err("The graph menu changed; the action was discarded.".into());
+        }
+        if popup == "graph-enum-popup" {
+            self.menus.choose(session, Some(command.into()))
+        } else {
+            self.menus
+                .choose_context(command, session, self.bounds)
+                .unwrap_or_else(|| Err("Unknown graph menu command.".into()))
+        }
+    }
+
+    pub(crate) fn cancel_native_menu(&mut self, session: &SessionHandle) {
+        self.menus.cancel(session);
+    }
+
     pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
         self.items.poll(snapshot)
     }

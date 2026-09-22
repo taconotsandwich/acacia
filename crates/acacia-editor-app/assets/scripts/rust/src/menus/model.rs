@@ -254,7 +254,7 @@ pub fn build(
     menus
 }
 
-pub(super) fn item(
+pub(crate) fn item(
     id: &str,
     label: &str,
     enabled: bool,

@@ -81,7 +81,13 @@ impl Menus {
             }
             return true;
         }
-        if event.authored_id() != "menu-command" {
+        if event.authored_id() != "menu-command"
+            || !event.action.collection_view.get().is_some_and(|view| {
+                model::GROUPS
+                    .iter()
+                    .any(|(_, group)| elements.get(group) == Some(view))
+            })
+        {
             return false;
         }
         let Some(key) = event.item_text_key() else {

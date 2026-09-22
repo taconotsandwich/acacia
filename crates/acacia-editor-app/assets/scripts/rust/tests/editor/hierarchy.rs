@@ -54,8 +54,89 @@ fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
 }
 
 fn command(app: &mut App, entity: acacia_core::Entity, id: &str) {
-    let point = menus::point(app, entity, id, None);
+    let key = if id == "hierarchy-create" {
+        "submenu:hierarchy-create-menu"
+    } else {
+        id
+    };
+    let point = menus::point(app, entity, "hierarchy-menu", Some(key));
     click_at(app, point);
+}
+
+#[test]
+fn native_hierarchy_menu_uses_the_captured_selection_and_rejects_stale_results() {
+    let (mut app, thread, entity) = fixture();
+    let (first, second) = roots(&thread);
+    app.world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .set_native(true);
+    settle(&mut app);
+    let before = thread.handle().read().snapshot.nodes.len();
+    context(&mut app, entity, &first);
+    let request = app
+        .world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .take_context_requests()
+        .pop()
+        .unwrap();
+    assert_eq!(request.window, PRIMARY_WINDOW_ID);
+    assert_eq!(request.menu.id, "hierarchy-menu");
+    assert!(request.menu.item("hierarchy-duplicate").unwrap().enabled);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        assert!(!document.view().is_open_popup(
+            document
+                .resolve(document.element_handle("hierarchy-menu").unwrap())
+                .unwrap()
+        ));
+    }
+    assert!(app
+        .world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .finish_context(
+            request.window,
+            request.id,
+            Ok(Some("hierarchy-duplicate".into()))
+        ));
+    settle(&mut app);
+    assert_eq!(thread.handle().read().snapshot.nodes.len(), before + 1);
+    thread.handle().command(|session| session.undo()).unwrap();
+    settle(&mut app);
+    context(&mut app, entity, &first);
+    let request = app
+        .world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .take_context_requests()
+        .pop()
+        .unwrap();
+    thread
+        .handle()
+        .command(move |session| session.select_node(&second))
+        .unwrap();
+    app.world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .finish_context(
+            request.window,
+            request.id,
+            Ok(Some("hierarchy-delete".into())),
+        );
+    settle(&mut app);
+    assert_eq!(thread.handle().read().snapshot.nodes.len(), before);
+    context(&mut app, entity, &first);
+    let request = app
+        .world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .take_context_requests()
+        .pop()
+        .unwrap();
+    app.world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .finish_context(request.window, request.id, Ok(None));
+    settle(&mut app);
+    assert_eq!(thread.handle().read().snapshot.nodes.len(), before);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
 }
 
 #[test]
@@ -214,7 +295,7 @@ fn hierarchy_creation_submenu_uses_registered_node_declarations() {
             .collection_item_handle(
                 menu,
                 &acacia_ui::UiSelectionKey::Text("node:test-node".into()),
-                "hierarchy-preset",
+                "menu-command",
             )
             .unwrap();
         center(&app, entity, preset)

@@ -1,6 +1,8 @@
 use super::*;
 use acacia_window::WindowMenus;
 
+mod context;
+
 impl AcaciaApp {
     pub(super) fn route_menu_shortcuts(&mut self) {
         #[cfg(not(target_os = "macos"))]
@@ -48,6 +50,18 @@ impl AcaciaApp {
 
     #[cfg(target_os = "macos")]
     pub(super) fn activate_native_menu(&mut self, event: muda::MenuEvent) {
+        if let Some((window, request, command)) =
+            self.native_menu.context_actions.get(&event.id).cloned()
+        {
+            if self.windows.contains_key(&window) {
+                if let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>() {
+                    if menus.finish_context(window, request, Ok(Some(command))) {
+                        self.request_frame();
+                    }
+                }
+            }
+            return;
+        }
         let Some((window, command)) = self.native_menu.actions.get(&event.id).cloned() else {
             return;
         };
@@ -81,6 +95,8 @@ mod macos {
         text_focused: bool,
         menu: Option<Menu>,
         pub(in super::super) actions: HashMap<muda::MenuId, (AcaciaWindowId, String)>,
+        pub(in super::super) context_actions:
+            HashMap<muda::MenuId, (AcaciaWindowId, acacia_window::WindowContextMenuId, String)>,
     }
 
     impl NativeMenu {
@@ -132,7 +148,7 @@ mod macos {
         }
     }
 
-    fn submenu(
+    pub(super) fn submenu(
         source: &WindowMenu,
         window: AcaciaWindowId,
         text_focused: bool,

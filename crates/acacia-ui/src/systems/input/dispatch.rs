@@ -430,14 +430,16 @@ pub(super) fn route_step(
                                     [0.0, 0.0],
                                 )),
                             );
-                            super::publish::invoke_pointer(
-                                state,
-                                stream.as_deref_mut(),
-                                entity,
-                                window,
-                                modifiers,
-                                target,
-                            );
+                            if button == UiPointerButton::Primary {
+                                super::publish::invoke_pointer(
+                                    state,
+                                    stream.as_deref_mut(),
+                                    entity,
+                                    window,
+                                    modifiers,
+                                    target,
+                                );
+                            }
                         }
                     }
                 }

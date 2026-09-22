@@ -478,6 +478,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             AcaciaEvent::IosSceneChanged => self.sync_ios_scene(event_loop),
             #[cfg(target_os = "macos")]
             AcaciaEvent::Menu(event) => self.activate_native_menu(event),
+            #[cfg(target_os = "macos")]
+            AcaciaEvent::ContextMenuClosed(window, request) => {
+                self.close_native_context(window, request)
+            }
             #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             AcaciaEvent::Clipboard(id, result) => {
                 if self.windows.contains_key(&id) {

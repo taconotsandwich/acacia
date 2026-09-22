@@ -32,16 +32,77 @@ fn context(app: &mut App, entity: acacia_core::Entity, asset: Option<&str>) {
     settle(app);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    assert!(document.view().is_open_popup(
-        document
-            .resolve(document.element_handle("asset-context").unwrap())
-            .unwrap()
-    ));
+    assert_eq!(
+        document.view().is_open_popup(
+            document
+                .resolve(document.element_handle("asset-context").unwrap())
+                .unwrap()
+        ),
+        !app.world.resource::<acacia_window::WindowMenus>().native()
+    );
 }
 
 fn command(app: &mut App, entity: acacia_core::Entity, popup: &str, key: &str) {
     let point = menus::point(app, entity, popup, Some(key));
     click_at(app, point);
+}
+
+#[test]
+fn native_asset_menu_forwards_file_requests_and_respects_modal_ownership() {
+    use acacia_window::WindowMenus;
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    app.world.resource_mut::<WindowMenus>().set_native(true);
+    settle(&mut app);
+    let snapshot = thread.handle().read().snapshot;
+    let asset = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == snapshot.selected_asset_id)
+        .unwrap();
+    let source = std::path::Path::new(&snapshot.project_path).join(&asset.path);
+    for blocked in [false, true] {
+        context(&mut app, entity, Some(&asset.id));
+        let request = app
+            .world
+            .resource_mut::<WindowMenus>()
+            .take_context_requests()
+            .pop()
+            .unwrap();
+        assert_eq!(request.menu.id, "asset-context");
+        app.world.resource_mut::<EditorPlatform>().dialog_open = blocked;
+        assert!(app.world.resource_mut::<WindowMenus>().finish_context(
+            request.window,
+            request.id,
+            Ok(Some("asset-reveal".into()))
+        ));
+        settle(&mut app);
+        let result = app.world.resource_mut::<EditorPlatform>().requests.pop();
+        if blocked {
+            assert!(result.is_none());
+        } else {
+            assert!(
+                matches!(result, Some(PlatformRequest::AssetSource { path, reveal: true }) if path == source)
+            );
+        }
+    }
+    app.world.resource_mut::<EditorPlatform>().dialog_open = false;
+    context(&mut app, entity, Some(&asset.id));
+    let request = app
+        .world
+        .resource_mut::<WindowMenus>()
+        .take_context_requests()
+        .pop()
+        .unwrap();
+    assert!(app.world.resource_mut::<WindowMenus>().finish_context(
+        request.window,
+        request.id,
+        Ok(None)
+    ));
+    settle(&mut app);
+    assert!(source.exists());
+    assert!(app.world.resource::<EditorPlatform>().requests.is_empty());
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
 }
 
 #[test]

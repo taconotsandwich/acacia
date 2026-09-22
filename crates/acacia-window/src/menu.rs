@@ -4,6 +4,9 @@ use acacia_ecs::Resource;
 
 use crate::{WindowId, WindowInputFrame};
 
+mod context;
+pub use context::{WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult};
+
 /// An application command shortcut, using the window input control names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowShortcut {
@@ -150,6 +153,7 @@ pub struct WindowMenus {
     native: bool,
     menus: BTreeMap<WindowId, Vec<WindowMenu>>,
     actions: BTreeMap<WindowId, Vec<String>>,
+    contexts: context::ContextMenus,
 }
 impl Resource for WindowMenus {}
 
@@ -172,6 +176,7 @@ impl WindowMenus {
     pub fn remove(&mut self, window: WindowId) {
         self.menus.remove(&window);
         self.actions.remove(&window);
+        self.contexts.remove(window);
     }
     pub fn activate(&mut self, window: WindowId, id: &str, text_focused: bool) -> bool {
         if !self

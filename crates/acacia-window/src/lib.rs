@@ -33,7 +33,8 @@ pub use input::{
     WindowPointerSample,
 };
 pub use menu::{
-    WindowMenu, WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut, WindowSystemMenuItem,
+    WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult, WindowMenu,
+    WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut, WindowSystemMenuItem,
 };
 pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use text::{WindowCandidateArea, WindowComposition, WindowTextEvent};

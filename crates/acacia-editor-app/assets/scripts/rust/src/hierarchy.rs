@@ -1,14 +1,13 @@
 use acacia_editor::{session::AssetCreation, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui::script::{UiActionEvent, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiPointerButton};
-use acacia_window::WindowMenuEntry;
 
 use crate::{
     actions,
     authoring::{self, EditorAuthoring},
     elements::Elements,
-    menus, presentation,
+    menus,
 };
 
 #[derive(Clone)]
@@ -72,23 +71,51 @@ impl Hierarchy {
             }
             return Some(actions::result(result));
         }
-        if id == "hierarchy-create"
-            && matches!(
+        let in_menu = event.action.collection_view.get().is_some_and(|view| {
+            ["hierarchy-menu", "hierarchy-create-menu"]
+                .iter()
+                .any(|id| elements.get(id) == Some(view))
+        });
+        if !in_menu || id != "menu-command" {
+            return None;
+        }
+        let key = event.item_text_key()?;
+        if let Some(popup) = key.strip_prefix("submenu:") {
+            if matches!(
                 event.kind(),
                 UiActionKind::PointerEnter | UiActionKind::Command
-            )
-        {
-            if let Some(popup) = elements.get("hierarchy-create-menu") {
-                commands.declare_access(event.source());
-                commands.open_popup(popup, Some(event.source()));
+            ) {
+                if let Some(popup) = elements.get(popup) {
+                    commands.declare_access(event.source());
+                    commands.open_popup(popup, Some(event.source()));
+                }
+                return Some(Ok(()));
             }
-            return Some(Ok(()));
+            return None;
         }
-        if event.kind() != UiActionKind::Command
-            || !matches!(
+        if event.kind() != UiActionKind::Command {
+            return None;
+        }
+        if let Some(menu) = elements.get("hierarchy-menu") {
+            commands.close_popup(menu);
+        }
+        self.choose(key, session)
+    }
+
+    pub(crate) fn cancel(&mut self) {
+        self.target = None;
+    }
+
+    pub(crate) fn choose(
+        &mut self,
+        id: &str,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        if !id.starts_with("node:")
+            && !id.starts_with("primitive-node:")
+            && !matches!(
                 id,
-                "hierarchy-preset"
-                    | "hierarchy-component"
+                "hierarchy-component"
                     | "hierarchy-rename"
                     | "hierarchy-duplicate"
                     | "hierarchy-save-asset"
@@ -99,17 +126,14 @@ impl Hierarchy {
         {
             return None;
         }
-        if let Some(menu) = elements.get("hierarchy-menu") {
-            commands.close_popup(menu);
-        }
         let target = self.target.take()?;
         if !target.matches(&session.read().snapshot) {
             return Some(Err(
                 "The hierarchy selection changed; the menu action was discarded.".into(),
             ));
         }
-        if id == "hierarchy-preset" {
-            return authoring::execute(event.item_text_key()?, session);
+        if id.starts_with("node:") || id.starts_with("primitive-node:") {
+            return authoring::execute(id, session);
         }
         if id == "hierarchy-component" {
             self.component_picker = true;
@@ -141,6 +165,78 @@ impl Hierarchy {
         )?))
     }
 
+    pub(crate) fn menu(
+        &self,
+        snapshot: &EditorPanelSnapshot,
+        authoring: &EditorAuthoring,
+    ) -> acacia_window::WindowMenu {
+        use crate::menus::model::item;
+        use acacia_window::{WindowMenu, WindowMenuEntry as Entry};
+        let valid = self
+            .target
+            .as_ref()
+            .is_some_and(|target| target.matches(snapshot));
+        let selected = valid && !snapshot.selected_node_ids.is_empty();
+        let single = selected && snapshot.selected_node_ids.len() == 1;
+        let (_, mark) = acacia_editor::presentation::hierarchy::reparent_mark(snapshot);
+        let capabilities =
+            acacia_editor::project_capabilities::editor_package_capabilities_for_project(
+                std::path::Path::new(&snapshot.project_path),
+            );
+        let mut create = WindowMenu::new(
+            "hierarchy-create-menu",
+            "Create Child Node",
+            menus::nodes::create_entries(snapshot, capabilities, authoring),
+        );
+        create.enabled = valid && snapshot.can_save_world;
+        WindowMenu::new(
+            "hierarchy-menu",
+            "Hierarchy",
+            vec![
+                Entry::Menu(create),
+                item(
+                    "hierarchy-component",
+                    "Add Component…",
+                    single
+                        && snapshot.inspector_target_type == "node"
+                        && snapshot.inspector_selection_count == 1,
+                    None,
+                    true,
+                ),
+                Entry::Separator,
+                item("hierarchy-rename", "Rename", single, None, true),
+                item("hierarchy-duplicate", "Duplicate", selected, None, true),
+                item(
+                    "hierarchy-save-asset",
+                    "Save as Node Asset",
+                    single,
+                    None,
+                    true,
+                ),
+                item(
+                    "hierarchy-mark",
+                    "Mark for Reparent (or drag a row)",
+                    single,
+                    None,
+                    true,
+                ),
+                item(
+                    "hierarchy-reparent",
+                    &if mark.is_empty() {
+                        "Move Marked Here (nothing marked)".into()
+                    } else {
+                        format!("Move Marked Here ({mark})")
+                    },
+                    single && !mark.is_empty(),
+                    None,
+                    true,
+                ),
+                Entry::Separator,
+                item("hierarchy-delete", "Delete", selected, None, true),
+            ],
+        )
+    }
+
     pub fn publish(
         &self,
         commands: &mut UiPresentationCommands,
@@ -149,60 +245,18 @@ impl Hierarchy {
         authoring: &EditorAuthoring,
         rows: &mut UiCollectionRows,
     ) {
-        let valid = self
-            .target
-            .as_ref()
-            .is_some_and(|target| target.matches(snapshot));
-        let selected = valid && !snapshot.selected_node_ids.is_empty();
-        let single = selected && snapshot.selected_node_ids.len() == 1;
-        let (_, mark) = acacia_editor::presentation::hierarchy::reparent_mark(snapshot);
-        for (key, value) in [
-            ("hierarchy-can-create", valid && snapshot.can_save_world),
-            ("hierarchy-can-edit", selected),
-            ("hierarchy-can-edit-single", single),
-            ("hierarchy-can-rename", single),
-            (
-                "hierarchy-can-add-component",
-                single
-                    && snapshot.inspector_target_type == "node"
-                    && snapshot.inspector_selection_count == 1,
-            ),
-            ("hierarchy-can-reparent", single && !mark.is_empty()),
-            ("hierarchy-has-mark", !mark.is_empty()),
-        ] {
-            presentation::flag(commands, document, key, value);
+        let root = self.menu(snapshot, authoring);
+        for popup in ["hierarchy-menu", "hierarchy-create-menu"] {
+            let entries = menus::find(std::slice::from_ref(&root), popup)
+                .map(|menu| {
+                    menu.entries
+                        .iter()
+                        .enumerate()
+                        .map(|(index, entry)| menus::row(index, entry, false))
+                        .collect()
+                })
+                .unwrap_or_default();
+            rows.publish(commands, document, popup, entries);
         }
-        presentation::text(commands, document, "hierarchy-mark", &mark);
-        presentation::text(
-            commands,
-            document,
-            "hierarchy-reparent-label",
-            &if mark.is_empty() {
-                "Move Marked Here (nothing marked)".into()
-            } else {
-                format!("Move Marked Here ({mark})")
-            },
-        );
-        let capabilities =
-            acacia_editor::project_capabilities::editor_package_capabilities_for_project(
-                std::path::Path::new(&snapshot.project_path),
-            );
-        let entries = menus::nodes::create_entries(snapshot, capabilities, authoring)
-            .into_iter()
-            .enumerate()
-            .map(|(index, entry)| match entry {
-                WindowMenuEntry::Item(item) => UiCollectionRow::new(&item.id)
-                    .text("name", &item.label)
-                    .flag("enabled", valid && item.enabled_for(false))
-                    .flag("item", true)
-                    .flag("separator", false),
-                _ => UiCollectionRow::new(format!("separator:{index}"))
-                    .text("name", "")
-                    .flag("enabled", false)
-                    .flag("item", false)
-                    .flag("separator", true),
-            })
-            .collect();
-        rows.publish(commands, document, "hierarchy-create", entries);
     }
 }

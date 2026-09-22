@@ -110,6 +110,18 @@ impl AssetActions {
         if let Some(popup) = elements.get("asset-context") {
             commands.close_popup(popup);
         }
+        Some(self.choose(key, session))
+    }
+
+    pub(crate) fn cancel(&mut self) {
+        self.target = None;
+    }
+
+    pub(crate) fn choose(
+        &mut self,
+        key: &str,
+        session: &SessionHandle,
+    ) -> Result<Option<PlatformRequest>, String> {
         let snapshot = session.read().snapshot;
         let allowed = self
             .target
@@ -121,11 +133,9 @@ impl AssetActions {
                 .is_some_and(|item| item.enabled);
         self.target = None;
         if !allowed {
-            return Some(Err(
-                "The asset context changed; the menu action was discarded.".into(),
-            ));
+            return Err("The asset context changed; the menu action was discarded.".into());
         }
-        Some(execute(key, session))
+        execute(key, session)
     }
 
     pub fn publish(
@@ -150,7 +160,7 @@ impl AssetActions {
         }
     }
 
-    fn menu(&self, snapshot: &EditorPanelSnapshot) -> WindowMenu {
+    pub(crate) fn menu(&self, snapshot: &EditorPanelSnapshot) -> WindowMenu {
         let valid = self
             .target
             .as_ref()

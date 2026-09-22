@@ -145,8 +145,12 @@ impl EditorShell {
             &self.elements,
             &mut self.collections,
         );
-        self.structure_authoring
-            .publish(&mut commands, document, &snapshot.snapshot);
+        self.structure_authoring.publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &mut self.collections,
+        );
         self.asset_actions.publish(
             &mut commands,
             document,

@@ -85,6 +85,8 @@ enum AcaciaEvent {
     IosSceneChanged,
     #[cfg(target_os = "macos")]
     Menu(muda::MenuEvent),
+    #[cfg(target_os = "macos")]
+    ContextMenuClosed(AcaciaWindowId, acacia_window::WindowContextMenuId),
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     Clipboard(AcaciaWindowId, WindowClipboardResult),
     #[cfg(not(target_arch = "wasm32"))]

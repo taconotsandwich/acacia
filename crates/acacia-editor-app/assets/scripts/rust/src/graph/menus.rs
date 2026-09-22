@@ -18,15 +18,48 @@ pub(super) struct Menus {
     pub owner: Option<DockWindow>,
     pub view: GraphMenuView,
     window: u64,
-    current: Option<&'static str>,
+    pub(super) current: Option<&'static str>,
     shown: Option<&'static str>,
-    point: [f32; 2],
+    pub(super) point: [f32; 2],
     context: Option<(acacia_core::AssetId, u64)>,
     kind: String,
     enum_focus: Option<String>,
 }
 
 impl Menus {
+    pub(super) fn context_menu(&self, clipboard: bool) -> acacia_window::WindowMenu {
+        let context = match self.kind.as_str() {
+            "node" => vec![
+                ("copy", "Copy"),
+                ("duplicate", "Duplicate"),
+                ("delete", "Delete"),
+                ("disconnect", "Disconnect All"),
+            ],
+            "edge" => vec![("delete", "Delete Wire")],
+            "port" => vec![("disconnect", "Disconnect All")],
+            _ => vec![
+                ("create", "Create Node"),
+                ("frame", "Frame Selection"),
+                ("paste", "Paste"),
+                ("select-all", "Select All"),
+            ],
+        };
+        acacia_window::WindowMenu::new(
+            "graph-context",
+            "Graph",
+            context
+                .into_iter()
+                .map(|(key, label)| {
+                    acacia_window::WindowMenuEntry::Item(acacia_window::WindowMenuItem::new(
+                        key,
+                        label,
+                        key != "paste" || clipboard,
+                    ))
+                })
+                .collect(),
+        )
+    }
+
     pub fn cancel(&mut self, session: &SessionHandle) -> bool {
         let changed = self.current.take().is_some();
         self.context = None;
@@ -175,76 +208,84 @@ impl Menus {
                 self.current = Some("graph-enum-popup");
                 Some(Ok(()))
             }
-            "graph-context-command" => {
-                let key = event.item_text_key()?;
-                if self.context
-                    != session
-                        .read()
-                        .snapshot
-                        .graph_editor
-                        .as_ref()
-                        .map(|graph| (graph.asset_id, graph.revision))
-                {
-                    self.cancel(session);
-                    return Some(Err("The graph changed; the menu edit was discarded.".into()));
-                }
-                if key == "create" {
-                    self.open_create(session, self.point);
-                    return Some(Ok(()));
-                }
-                let context = self.context.take()?;
-                let point = self.point;
-                let action = match key {
-                    "copy" => Some(ContextAction::Copy),
-                    "duplicate" => Some(ContextAction::Duplicate),
-                    "delete" => Some(ContextAction::Delete),
-                    "disconnect" => Some(ContextAction::Disconnect),
-                    "paste" | "frame" | "select-all" => None,
-                    _ => return None,
-                };
-                self.current = None;
-                let key = key.to_owned();
-                Some(session.with_services(move |services| {
-                    let mut session = services.session().borrow_mut();
-                    let Some(snapshot) = session
-                        .graph_snapshot()
-                        .filter(|graph| (graph.asset_id, graph.revision) == context)
-                    else {
-                        return Err("The graph changed; the menu edit was discarded.".into());
-                    };
-                    let result = if let Some(action) = action {
-                        services
-                            .graph_surface()
-                            .context_command(&mut session, &owner, action)
-                    } else if key == "frame" {
-                        services
-                            .graph_surface()
-                            .frame_selection(&mut session, [bounds[2], bounds[3]])
-                    } else if key == "select-all" {
-                        session.select_graph_elements(
-                            services.graph_surface().selectable_elements(),
-                            false,
-                        )
-                    } else {
-                        services.graph_surface().paste_at(
-                            &mut session,
-                            [
-                                (point[0] - snapshot.view.pan[0]) / snapshot.view.zoom,
-                                (point[1] - snapshot.view.pan[1]) / snapshot.view.zoom,
-                            ],
-                        )
-                    };
-                    services
-                        .render()
-                        .refresh_editor(&mut session, &result.refresh_hints);
-                    crate::actions::result(result)
-                })?)
-            }
+            "graph-context-command" => self.choose_context(event.item_text_key()?, session, bounds),
             _ => None,
         }
     }
 
-    fn choose(&mut self, session: &SessionHandle, key: Option<String>) -> Result<(), String> {
+    pub(super) fn choose_context(
+        &mut self,
+        key: &str,
+        session: &SessionHandle,
+        bounds: [f32; 4],
+    ) -> Option<Result<(), String>> {
+        let owner = self.owner.clone()?;
+        if self.context
+            != session
+                .read()
+                .snapshot
+                .graph_editor
+                .as_ref()
+                .map(|graph| (graph.asset_id, graph.revision))
+        {
+            self.cancel(session);
+            return Some(Err("The graph changed; the menu edit was discarded.".into()));
+        }
+        if key == "create" {
+            self.open_create(session, self.point);
+            return Some(Ok(()));
+        }
+        let context = self.context.take()?;
+        let point = self.point;
+        let action = match key {
+            "copy" => Some(ContextAction::Copy),
+            "duplicate" => Some(ContextAction::Duplicate),
+            "delete" => Some(ContextAction::Delete),
+            "disconnect" => Some(ContextAction::Disconnect),
+            "paste" | "frame" | "select-all" => None,
+            _ => return None,
+        };
+        self.current = None;
+        let key = key.to_owned();
+        Some(session.with_services(move |services| {
+            let mut session = services.session().borrow_mut();
+            let Some(snapshot) = session
+                .graph_snapshot()
+                .filter(|graph| (graph.asset_id, graph.revision) == context)
+            else {
+                return Err("The graph changed; the menu edit was discarded.".into());
+            };
+            let result = if let Some(action) = action {
+                services
+                    .graph_surface()
+                    .context_command(&mut session, &owner, action)
+            } else if key == "frame" {
+                services
+                    .graph_surface()
+                    .frame_selection(&mut session, [bounds[2], bounds[3]])
+            } else if key == "select-all" {
+                session.select_graph_elements(services.graph_surface().selectable_elements(), false)
+            } else {
+                services.graph_surface().paste_at(
+                    &mut session,
+                    [
+                        (point[0] - snapshot.view.pan[0]) / snapshot.view.zoom,
+                        (point[1] - snapshot.view.pan[1]) / snapshot.view.zoom,
+                    ],
+                )
+            };
+            services
+                .render()
+                .refresh_editor(&mut session, &result.refresh_hints);
+            crate::actions::result(result)
+        })?)
+    }
+
+    pub(super) fn choose(
+        &mut self,
+        session: &SessionHandle,
+        key: Option<String>,
+    ) -> Result<(), String> {
         let owner = self.owner.clone().ok_or("The graph window closed")?;
         let current = self.current.take();
         session
@@ -378,33 +419,15 @@ impl Menus {
                 commands.try_focus_collection_item(popup, key, "graph-enum-option");
             }
         }
-        let context = match self.kind.as_str() {
-            "node" => vec![
-                ("copy", "Copy"),
-                ("duplicate", "Duplicate"),
-                ("delete", "Delete"),
-                ("disconnect", "Disconnect All"),
-            ],
-            "edge" => vec![("delete", "Delete Wire")],
-            "port" => vec![("disconnect", "Disconnect All")],
-            _ => vec![
-                ("create", "Create Node"),
-                ("frame", "Frame Selection"),
-                ("paste", "Paste"),
-                ("select-all", "Select All"),
-            ],
-        };
         collections.publish(
             commands,
             document,
             "graph-context",
-            context
-                .into_iter()
-                .map(|(key, label)| {
-                    UiCollectionRow::new(key)
-                        .text("label", label)
-                        .flag("enabled", key != "paste" || clipboard)
-                })
+            self.context_menu(clipboard)
+                .entries
+                .iter()
+                .enumerate()
+                .map(|(index, entry)| crate::menus::row(index, entry, false))
                 .collect(),
         );
         if self.shown != self.current {

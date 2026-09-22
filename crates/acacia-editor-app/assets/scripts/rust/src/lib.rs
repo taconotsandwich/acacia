@@ -30,6 +30,7 @@ mod hierarchy;
 mod inspector;
 mod menus;
 mod modal;
+mod native_context;
 mod notifications;
 pub mod platform;
 mod presentation;
@@ -81,6 +82,9 @@ pub struct EditorShell {
     profiler: profiler::Profiler,
     notifications: notifications::Notifications,
     menus: menus::Menus,
+    native_context: Option<native_context::NativeContext>,
+    native_menus: bool,
+    pending_native_context: Option<UiActionEvent>,
     menu_text_focused: bool,
     projects: projects::Projects,
     authoring: EditorAuthoring,
@@ -208,6 +212,14 @@ impl Update for EditorShell {
             .resource::<EditorSurfaces>()
             .map(|surfaces| surfaces.metrics);
         let window = dock_bounds.map(|(window, _)| acacia_window::WindowId(window));
+        let native_menus = cx
+            .resource::<acacia_window::WindowMenus>()
+            .is_some_and(|menus| menus.native());
+        changed |= self.native_menus != native_menus;
+        self.native_menus = native_menus;
+        if let Some(window) = window {
+            changed |= self.poll_native_context(cx, &session, window);
+        }
         let text_focused = window
             .and_then(|window| {
                 cx.resource::<acacia_window::Windows>()
@@ -282,6 +294,10 @@ impl Update for EditorShell {
                 continue;
             }
             self.last_action = event.sequence();
+            if self.native_context_event(event, cx) {
+                changed = true;
+                continue;
+            }
             changed |= self.graph.observe_event(event);
             if let Some(result) = self.modal_event(event, cx, &session, metrics) {
                 self.graph.cancel(&session);
@@ -489,6 +505,7 @@ impl Update for EditorShell {
                 .resource::<EditorWorkflow>()
                 .is_some_and(|workflow| workflow.rebuild.is_some());
         if modal_open {
+            self.pending_native_context = None;
             changed |= self.graph.cancel(&session);
             changed |= self.animation.cancel(&session);
             self.notifications
@@ -497,14 +514,17 @@ impl Update for EditorShell {
             self.asset_preview.cancel();
             changed |= self.tree_drag.cancel(&session);
             changed |= self.assets.cancel(&session);
-        } else if let (Some(frames), Some(snapshot)) = (
-            cx.resource::<WindowInputFrames>(),
-            cx.resource::<UiPresentationSnapshot>(),
-        ) {
-            self.viewport.keyboard(&frames, &snapshot, &session);
-            if let Some(result) = self.graph.keyboard(&frames, &snapshot, &session) {
-                self.notifications.report(cx.elapsed(), result);
-                changed = true;
+        } else {
+            changed |= self.open_native_context(cx, &session);
+            if let (Some(frames), Some(snapshot)) = (
+                cx.resource::<WindowInputFrames>(),
+                cx.resource::<UiPresentationSnapshot>(),
+            ) {
+                self.viewport.keyboard(&frames, &snapshot, &session);
+                if let Some(result) = self.graph.keyboard(&frames, &snapshot, &session) {
+                    self.notifications.report(cx.elapsed(), result);
+                    changed = true;
+                }
             }
         }
         self.publish_shell(

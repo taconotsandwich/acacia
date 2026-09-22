@@ -62,12 +62,6 @@
   <ui-template name="folder-row">
     <div class="node-row" data-item-key="$key"><label class="asset-name" data-bind-text="$item.name"></label><label class="folder-count" data-bind-text="$item.count"></label></div>
   </ui-template>
-  <ui-template name="hierarchy-preset">
-    <div data-item-key="$key">
-      <button id="hierarchy-preset" class="menu-command" data-action="hierarchy-preset" data-bind-text="$item.name" data-bind-enabled="$item.enabled" data-bind-visible="$item.item"></button>
-      <div class="menu-separator" data-bind-visible="$item.separator"></div>
-    </div>
-  </ui-template>
   <ui-template name="structure-row">
     <div id="structure-row" class="node-row" data-bind-class="$item.class" data-item-key="$key">
       <label data-bind-visible="$item.label-visible" data-bind-text="$item.name"></label>
@@ -487,36 +481,10 @@
   <context-menu id="menu-assets" class="editor-menu" popup-placement="bottom" data-items="menu-assets" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-asset-create" class="editor-menu" popup-placement="right" data-items="menu-asset-create" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-data-assets" class="editor-menu" popup-placement="right" data-items="menu-data-assets" data-item-template="menu-row"></context-menu>
-  <context-menu id="structure-menu" class="editor-menu" context-menu-for="asset-structure">
-    <button id="structure-add" class="menu-command" data-action="structure-add" data-bind-enabled="structure-can-insert">Add Element &gt;</button>
-    <div class="menu-separator"></div>
-    <button id="structure-rename" class="menu-command" data-action="structure-rename" data-bind-enabled="structure-can-edit">Rename</button>
-    <button id="structure-duplicate" class="menu-command" data-action="structure-duplicate" data-bind-enabled="structure-can-edit">Duplicate</button>
-    <button id="structure-delete" class="menu-command" data-action="structure-delete" data-bind-enabled="structure-can-edit">Delete</button>
-  </context-menu>
-  <context-menu id="structure-add-menu" class="editor-menu" popup-placement="right">
-    <button id="structure-insert-panel" class="menu-command" data-action="structure-insert-panel">Panel</button>
-    <button id="structure-insert-label" class="menu-command" data-action="structure-insert-label">Label</button>
-    <button id="structure-insert-button" class="menu-command" data-action="structure-insert-button">Button</button>
-    <button id="structure-insert-image" class="menu-command" data-action="structure-insert-image">Image</button>
-    <button id="structure-insert-input" class="menu-command" data-action="structure-insert-input">Input</button>
-    <button id="structure-insert-toggle" class="menu-command" data-action="structure-insert-toggle">Toggle</button>
-    <button id="structure-insert-slider" class="menu-command" data-action="structure-insert-slider">Slider</button>
-    <button id="structure-insert-video" class="menu-command" data-action="structure-insert-video">Video</button>
-  </context-menu>
-  <context-menu id="hierarchy-menu" class="editor-menu" context-menu-for="hierarchy">
-    <button id="hierarchy-create" class="menu-command" data-action="hierarchy-create" data-bind-enabled="hierarchy-can-create">Create Child Node &gt;</button>
-    <button id="hierarchy-component" class="menu-command" data-action="hierarchy-component" data-bind-enabled="hierarchy-can-add-component">Add Component…</button>
-    <div class="menu-separator"></div>
-    <button id="hierarchy-rename" class="menu-command" data-action="hierarchy-rename" data-bind-enabled="hierarchy-can-rename">Rename</button>
-    <button id="hierarchy-duplicate" class="menu-command" data-action="hierarchy-duplicate" data-bind-enabled="hierarchy-can-edit">Duplicate</button>
-    <button id="hierarchy-save-asset" class="menu-command" data-action="hierarchy-save-asset" data-bind-enabled="hierarchy-can-edit-single">Save as Node Asset</button>
-    <button id="hierarchy-mark" class="menu-command" data-action="hierarchy-mark" data-bind-enabled="hierarchy-can-edit-single">Mark for Reparent (or drag a row)</button>
-    <button id="hierarchy-reparent" class="menu-command" data-action="hierarchy-reparent" data-bind-enabled="hierarchy-can-reparent" data-bind-text="hierarchy-reparent-label"></button>
-    <div class="menu-separator"></div>
-    <button id="hierarchy-delete" class="menu-command" data-action="hierarchy-delete" data-bind-enabled="hierarchy-can-edit">Delete</button>
-  </context-menu>
-  <context-menu id="hierarchy-create-menu" class="editor-menu" popup-placement="right" data-items="hierarchy-create" data-item-template="hierarchy-preset"></context-menu>
+  <context-menu id="structure-menu" class="editor-menu" context-menu-for="asset-structure" data-items="structure-menu" data-item-template="menu-row"></context-menu>
+  <context-menu id="structure-add-menu" class="editor-menu" popup-placement="right" data-items="structure-add-menu" data-item-template="menu-row"></context-menu>
+  <context-menu id="hierarchy-menu" class="editor-menu" context-menu-for="hierarchy" data-items="hierarchy-menu" data-item-template="menu-row"></context-menu>
+  <context-menu id="hierarchy-create-menu" class="editor-menu" popup-placement="right" data-items="hierarchy-create-menu" data-item-template="menu-row"></context-menu>
   <context-menu id="asset-context" class="editor-menu" context-menu-for="asset-scroll" data-items="asset-context" data-item-template="menu-row"></context-menu>
   <context-menu id="asset-context-create" class="editor-menu" popup-placement="right" data-items="asset-context-create" data-item-template="menu-row"></context-menu>
   <context-menu id="asset-context-data" class="editor-menu" popup-placement="right" data-items="asset-context-data" data-item-template="menu-row"></context-menu>

@@ -37,19 +37,80 @@ fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
 }
 
 fn command(app: &mut App, entity: acacia_core::Entity, id: &str) {
-    let point = menus::point(app, entity, id, None);
+    let (popup, key) = if id == "structure-add" {
+        ("structure-menu", "submenu:structure-add-menu")
+    } else if id.starts_with("structure-insert-") {
+        ("structure-add-menu", id)
+    } else {
+        ("structure-menu", id)
+    };
+    let point = menus::point(app, entity, popup, Some(key));
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let target = acacia_ui::hit_test_canvas_at(document, point);
         assert_eq!(
             target,
-            document.resolve(document.element_handle(id).unwrap()).ok(),
+            document
+                .resolve(
+                    document
+                        .collection_item_handle(
+                            document.element_handle(popup).unwrap(),
+                            &acacia_ui::UiSelectionKey::Text(key.into()),
+                            "menu-command"
+                        )
+                        .unwrap()
+                )
+                .ok(),
             "{id} is not clickable at {point:?}: {:?}",
             target.map(|node| document.view().node(node).id.clone())
         );
     }
     click_at(app, point);
+}
+
+#[test]
+fn native_structure_menu_inserts_through_document_history() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    asset_preview::show(&mut app, "world-hierarchy", "asset-structure");
+    app.world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .set_native(true);
+    settle(&mut app);
+    let panel = AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot);
+    let before = panel.rows.len();
+    context(&mut app, entity, &panel.rows[0].id);
+    let request = app
+        .world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .take_context_requests()
+        .pop()
+        .unwrap();
+    assert!(request.menu.item("structure-insert-label").unwrap().enabled);
+    app.world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .finish_context(
+            request.window,
+            request.id,
+            Ok(Some("structure-insert-label".into())),
+        );
+    settle(&mut app);
+    assert_eq!(
+        AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot)
+            .rows
+            .len(),
+        before + 1
+    );
+    thread.handle().command(|session| session.undo()).unwrap();
+    settle(&mut app);
+    assert_eq!(
+        AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot)
+            .rows
+            .len(),
+        before
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
 }
 
 #[test]
