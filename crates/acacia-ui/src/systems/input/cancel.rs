@@ -37,6 +37,7 @@ pub(super) fn window(
         };
         focus::drop_disabled(state, stream.as_deref_mut(), entity, window, modifiers);
         let routed = RoutedFrame {
+            positions: &[],
             canvas: entity,
             window,
             modifiers,

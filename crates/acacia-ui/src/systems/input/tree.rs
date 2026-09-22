@@ -6,20 +6,41 @@ pub(super) enum Navigation {
     Expanded(u32, bool),
 }
 
-pub(super) fn invoke(state: &mut MountedUiInstance, target: u32) -> bool {
+pub(super) fn disclosure(state: &MountedUiInstance, target: u32, point: [f32; 2]) -> Option<u32> {
     let Some((view, item)) = state.tree_item(target) else {
-        return false;
+        return None;
     };
     let projection = state.collections.projection(view).expect("projected tree");
     let root = projection.items[item].root;
     if super::nearest_interactive_control(state.view(), target)
         .is_some_and(|control| control != root)
     {
-        return false;
+        return None;
     }
-    let Some(expanded) = state.nodes[root as usize].item_expanded else {
-        return false;
-    };
+    state.nodes[root as usize].item_expanded?;
+    let coordinates = crate::systems::coordinates::absolute_node_coordinates(
+        state.view(),
+        &state.layout_tree,
+        &state.inline_layout,
+        root,
+    )?;
+    let point = coordinates.transform.inverse()?.apply(point);
+    let rect = coordinates.border_box;
+    // Only the disclosure gutter folds a row. Its label selects the record,
+    // and keyboard invocation keeps selection separate from left/right folding.
+    if point[0] < rect.x
+        || point[0] >= rect.x + 16.0
+        || point[1] < rect.y
+        || point[1] >= rect.y + rect.height
+    {
+        return None;
+    }
+    Some(root)
+}
+
+pub(super) fn invoke(state: &mut MountedUiInstance, root: u32) -> Option<bool> {
+    let (view, _) = state.tree_item(root)?;
+    let expanded = state.nodes[root as usize].item_expanded?;
     let key = state.nodes[root as usize]
         .item_key
         .clone()
@@ -27,6 +48,7 @@ pub(super) fn invoke(state: &mut MountedUiInstance, target: u32) -> bool {
     let element = state.collection_views[view].element;
     crate::set_presentation_tree_expanded(state, state.identify(element), &key, !expanded)
         .unwrap_or(false)
+        .then_some(!expanded)
 }
 
 /// Tree left/right keys expand a branch or move between child and parent.

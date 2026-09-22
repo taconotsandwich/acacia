@@ -264,6 +264,7 @@ pub struct MountedUiInstance {
     pub focused_node: Option<u32>,
     pub(crate) logical_focus: Option<keyed_focus::CollectionFocus>,
     pub(crate) pending_selections: Vec<keyed::PendingSelection>,
+    pub(crate) pending_focus: Option<keyed_focus::PendingFocus>,
     /// Whether the focus that is seated is focus the control should advertise.
     /// Focus that arrived by keyboard or from the platform always is; focus a
     /// pointer seated is only when the control takes typed text, because a
@@ -382,6 +383,7 @@ impl MountedUiInstance {
             focused_node: None,
             logical_focus: None,
             pending_selections: Vec::new(),
+            pending_focus: None,
             focus_visible: false,
             focus_modality: UiFocusModality::default(),
             focus_scopes: Vec::new(),

@@ -140,6 +140,7 @@ pub(super) fn route_step(
                 window,
                 modifiers,
                 pointers: pointers.all(),
+                positions: &canvas_positions,
                 targets: &targets,
             };
             let canvas_position = canvas_positions
@@ -173,6 +174,10 @@ pub(super) fn route_step(
                         entity,
                         target,
                         state.identify(target),
+                        routed
+                            .position(frame.pointer)
+                            .and_then(|point| super::tree::disclosure(state, target, point))
+                            .is_some(),
                     );
                 }
             }
@@ -438,6 +443,8 @@ pub(super) fn route_step(
                                     window,
                                     modifiers,
                                     target,
+                                    canvas_position,
+                                    captures.disclosure_on(window, pointer.pointer, entity),
                                 );
                             }
                         }

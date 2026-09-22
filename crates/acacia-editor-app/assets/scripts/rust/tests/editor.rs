@@ -1,5 +1,8 @@
 extern crate acacia_editor_ui;
 
+#[path = "editor/tree_input.rs"]
+mod tree_input;
+
 use acacia_app::App;
 use acacia_editor_host::{
     project_init::empty_editor,

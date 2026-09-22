@@ -35,6 +35,7 @@ impl EditorShell {
             return;
         };
         if self.document != Some((document, generation)) {
+            self.tree_input = tree_input::TreeInput::default();
             changed |= self.graph.cancel(session);
             changed |= self.assets.cancel(&session);
             changed |= self.animation.cancel(session);
@@ -68,6 +69,8 @@ impl EditorShell {
             &self.authoring,
         );
         self.graph.configure_menu(&mut menu_model, session);
+        self.tree_input
+            .configure_menu(&mut menu_model, &snapshot.snapshot);
         let native_menus = cx
             .resource::<acacia_window::WindowMenus>()
             .is_some_and(|menus| menus.native());

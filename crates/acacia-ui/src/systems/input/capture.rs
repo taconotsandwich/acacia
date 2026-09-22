@@ -41,6 +41,7 @@ pub(super) struct Capture {
     /// The element itself, as a node index into that canvas.
     pub(super) node: u32,
     element: UiElementId,
+    disclosure: bool,
 }
 
 impl UiPointerCapture {
@@ -70,6 +71,7 @@ impl UiPointerCapture {
         canvas: Entity,
         node: u32,
         element: UiElementId,
+        disclosure: bool,
     ) {
         self.held.insert(
             (window, pointer),
@@ -77,8 +79,20 @@ impl UiPointerCapture {
                 canvas,
                 node,
                 element,
+                disclosure,
             },
         );
+    }
+
+    pub(super) fn disclosure_on(
+        &self,
+        window: WindowId,
+        pointer: UiPointerId,
+        canvas: Entity,
+    ) -> bool {
+        self.held
+            .get(&(window, pointer))
+            .is_some_and(|capture| capture.canvas == canvas && capture.disclosure)
     }
 
     /// The element `pointer` is bound to on `canvas`, where `canvas` is the one

@@ -140,6 +140,9 @@ impl MountedUiInstance {
         geometry: Option<ProjectionGeometry>,
     ) -> (bool, bool) {
         self.remember_collection_focus();
+        let previous_focus = self
+            .focused_node
+            .map(|node| crate::UiActionSource::new(self, node));
         let Some(slot) = self.collections.projection_mut(index) else {
             return (false, false);
         };
@@ -237,6 +240,7 @@ impl MountedUiInstance {
         }
         self.refresh_collection_selection(element);
         self.restore_collection_focus(index);
+        self.record_collection_focus(previous_focus);
         let wrote = self.write_items(index, template, records, &indices);
         (moved, wrote || geometry_changed)
     }

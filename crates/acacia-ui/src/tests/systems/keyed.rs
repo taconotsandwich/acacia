@@ -63,6 +63,64 @@ fn focused_key(state: &MountedUiInstance) -> Option<UiSelectionKey> {
 }
 
 #[test]
+fn removing_a_focused_record_publishes_its_replacement_once() {
+    let (mut world, canvas) = input_canvas(&markup("single"), 300, 300);
+    fill(
+        world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(canvas)
+            .unwrap(),
+        3,
+    );
+    layout(&mut world);
+    focus_key(
+        world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(canvas)
+            .unwrap(),
+        canvas,
+        1,
+        "",
+    );
+    crate::systems::selection_actions::flush_world(&world);
+    let cursor = world.resource::<crate::UiActionStream>().next_cursor();
+    crate::apply_presentation_collection_diff(
+        world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(canvas)
+            .unwrap(),
+        collection(),
+        &[crate::UiCollectionChange::Remove { key: key(1) }],
+    )
+    .unwrap();
+    layout(&mut world);
+    crate::systems::selection_actions::flush_world(&world);
+    crate::systems::selection_actions::flush_world(&world);
+    let stream = world.resource::<crate::UiActionStream>();
+    let changes: Vec<_> = stream
+        .iter_with_arena()
+        .filter(|(record, _)| {
+            record.event.sequence >= cursor
+                && matches!(record.event.kind, UiActionKind::Focus | UiActionKind::Blur)
+        })
+        .map(|(record, _)| (record.event.kind, record.event.collection_key.get()))
+        .collect();
+    assert_eq!(
+        changes,
+        vec![
+            (
+                UiActionKind::Blur,
+                Some(acacia_ui_api::UiCollectionKey::integer(1))
+            ),
+            (
+                UiActionKind::Focus,
+                Some(acacia_ui_api::UiCollectionKey::integer(2))
+            ),
+        ]
+    );
+}
+
+#[test]
 pub(super) fn keyed_focus_restores_the_local_control_after_recycling_and_respects_new_focus() {
     let (mut world, canvas) = input_canvas(&markup("single"), 300, 300);
     fill(

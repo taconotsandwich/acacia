@@ -45,6 +45,7 @@ pub mod surfaces;
 pub mod thumbnails;
 mod timeline;
 mod tree_drag;
+mod tree_input;
 mod viewport;
 pub mod workflow;
 
@@ -92,6 +93,7 @@ pub struct EditorShell {
     asset_preview: asset_preview::AssetPreview,
     structure_authoring: asset_structure::authoring::Authoring,
     tree_drag: tree_drag::TreeDrag,
+    tree_input: tree_input::TreeInput,
     rename: rename::Rename,
     hierarchy: hierarchy::Hierarchy,
     assets: asset_browser::AssetBrowser,
@@ -301,6 +303,7 @@ impl Update for EditorShell {
                 continue;
             }
             self.last_action = event.sequence();
+            changed |= self.tree_input.observe_event(event, &session);
             if self.native_context_event(event, cx) {
                 changed = true;
                 continue;
@@ -469,6 +472,7 @@ impl Update for EditorShell {
             if let Some(result) = self
                 .rename
                 .handle(event, &session)
+                .or_else(|| tree_input::TreeInput::blank_click(event, &session))
                 .or_else(|| browser::handle(event, &session))
                 .or_else(|| self.assets.handle(event, &session, cx.elapsed()))
                 .or_else(|| asset_structure::handle(event, &session))
@@ -534,6 +538,10 @@ impl Update for EditorShell {
                 cx.resource::<UiPresentationSnapshot>(),
             ) {
                 self.viewport.keyboard(&frames, &snapshot, &session);
+                if let Some(result) = self.tree_input.keyboard(&frames, &snapshot, &session) {
+                    self.notifications.report(cx.elapsed(), result);
+                    changed = true;
+                }
                 if let Some(result) = self.graph.keyboard(&frames, &snapshot, &session) {
                     self.notifications.report(cx.elapsed(), result);
                     changed = true;

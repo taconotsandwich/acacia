@@ -57,6 +57,7 @@ struct Contact {
     node: u32,
     /// Where it landed, in logical window units.
     origin: [f32; 2],
+    disclosure: bool,
     /// Where it is now, in logical window units.
     position: [f32; 2],
     /// What the element it landed on, and every ancestor above it, permit.
@@ -252,6 +253,10 @@ fn open_contacts(state: &MountedUiInstance, frame: &RoutedFrame<'_>, gestures: &
             .contacts
             .retain(|contact| contact.pointer != pointer.pointer);
         gestures.contacts.push(Contact {
+            disclosure: frame
+                .position(pointer.pointer)
+                .and_then(|point| super::tree::disclosure(state, node, point))
+                .is_some(),
             pointer: pointer.pointer,
             kind: pointer.pointer_type,
             node,
@@ -554,6 +559,8 @@ fn close_contacts(
             frame.window,
             frame.modifiers,
             contact.node,
+            frame.position(contact.pointer),
+            contact.disclosure,
         );
     }
 }

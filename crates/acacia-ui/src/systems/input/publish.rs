@@ -74,8 +74,20 @@ pub(super) fn invoke_pointer(
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
     target: u32,
+    position: Option<[f32; 2]>,
+    pressed_disclosure: bool,
 ) {
     if controls::split::is_split(state.view(), target) {
+        return;
+    }
+    let disclosure = position.and_then(|point| super::tree::disclosure(state, target, point));
+    if disclosure.is_some() != pressed_disclosure {
+        return;
+    }
+    if let Some(root) = disclosure {
+        if let Some(expanded) = super::tree::invoke(state, root) {
+            tree_expansion(state, stream, canvas, window, modifiers, root, expanded);
+        }
         return;
     }
     invoke(state, stream, canvas, window, modifiers, target);
@@ -135,19 +147,6 @@ pub(super) fn invoke(
         target,
         false,
     );
-    if super::tree::invoke(state, target) {
-        if let Some((view, item)) = state.tree_item(target) {
-            let root = state
-                .collections
-                .projection(view)
-                .expect("projected tree")
-                .items[item]
-                .root;
-            let expanded = state.nodes[root as usize].item_expanded.unwrap_or(false);
-            tree_expansion(state, stream, canvas, window, modifiers, root, expanded);
-        }
-        return;
-    }
     // Native toggle: invoking a two-state control flips it.
     let Some(control) = nearest_interactive_control(state.view(), target) else {
         return;

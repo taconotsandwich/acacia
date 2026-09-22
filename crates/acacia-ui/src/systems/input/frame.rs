@@ -148,12 +148,22 @@ pub(super) struct RoutedFrame<'a> {
     pub(super) modifiers: UiActionModifiers,
     /// Every pointer the window reported this frame.
     pub(super) pointers: &'a [PointerFrame],
+    /// The same pointers in the canvas coordinate space, including world canvases.
+    pub(super) positions: &'a [Option<[f32; 2]>],
     /// The element each pointer is over, in `pointers` order, or `None` where
     /// the pointer is off this canvas.
     pub(super) targets: &'a [Option<u32>],
 }
 
 impl RoutedFrame<'_> {
+    pub(super) fn position(&self, pointer: UiPointerId) -> Option<[f32; 2]> {
+        let index = self
+            .pointers
+            .iter()
+            .position(|frame| frame.pointer == pointer)?;
+        self.positions.get(index).copied().flatten()
+    }
+
     /// This frame's facts for `pointer`, while the window still reports it.
     pub(super) fn pointer(&self, pointer: UiPointerId) -> Option<PointerFrame> {
         self.pointers
