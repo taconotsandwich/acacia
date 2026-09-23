@@ -184,7 +184,7 @@ fn inspection_reads_the_requested_import_target_without_changing_its_generation(
     let mut state = EditorState::default();
     state.set_project("Synthetic skeleton", project.path().to_str().unwrap(), "");
     state.set_assets(vec![AssetEntry::new(
-        &id.to_string(),
+        id.to_string(),
         "Skeleton",
         Skeleton::TYPE_NAME,
         path,

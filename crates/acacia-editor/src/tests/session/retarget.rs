@@ -2,8 +2,8 @@ use super::*;
 use crate::retarget_authoring::RetargetMapDocument;
 use acacia_animation3d::retarget::{RetargetMapDescriptor, UnmappedBonePolicy};
 
-fn session_with_draft() -> EditorSession {
-    let document = RetargetMapDocument::new(RetargetMapDescriptor {
+fn document() -> RetargetMapDocument {
+    RetargetMapDocument::new(RetargetMapDescriptor {
         source_skeleton: AssetId::new(),
         target_skeleton: AssetId::new(),
         mappings: vec![],
@@ -12,29 +12,29 @@ fn session_with_draft() -> EditorSession {
         translation_scale: 1.0,
         root_motion: None,
     })
-    .unwrap();
-    let mut draft = RetargetEditorSession::new(AssetId::new(), "map.acaciadata".into(), document);
+    .unwrap()
+}
+
+fn session_with(draft: RetargetEditorSession) -> EditorSession {
+    let mut session = EditorSession::default();
+    session.install_retarget_draft(draft);
+    session
+}
+
+fn session_with_draft() -> EditorSession {
+    let mut draft = RetargetEditorSession::new(AssetId::new(), "map.acaciadata".into(), document());
     let changed = draft
         .document()
         .edited(RetargetMapEdit::TranslationScale(2.0))
         .unwrap();
     draft.replace_draft(changed);
-    let mut session = EditorSession::default();
-    session.workspace.retarget = Some(draft);
-    session
+    session_with(draft)
 }
 
 #[test]
 fn selection_and_failed_reload_cannot_drop_unsaved_mapping_work() {
     let mut session = session_with_draft();
-    let saved_draft = session
-        .workspace
-        .retarget
-        .as_ref()
-        .unwrap()
-        .document()
-        .source_bytes()
-        .to_vec();
+    let saved_draft = session.retarget_snapshot().unwrap().source_sha256;
     session.clear_selection();
     assert!(session.has_unsaved_retarget());
     assert!(!session.open_retarget_map(AssetId::new()).is_success());
@@ -42,13 +42,7 @@ fn selection_and_failed_reload_cannot_drop_unsaved_mapping_work() {
     assert!(!session.reload_retarget_map(true).is_success());
     assert!(!session.close_retarget_map(false).is_success());
     assert_eq!(
-        session
-            .workspace
-            .retarget
-            .as_ref()
-            .unwrap()
-            .document()
-            .source_bytes(),
+        session.retarget_snapshot().unwrap().source_sha256,
         saved_draft
     );
     assert!(session.close_retarget_map(true).is_success());
@@ -90,14 +84,11 @@ fn missing_preview_dependencies_report_failure_without_discarding_the_draft() {
 fn undoing_creation_closes_a_clean_map_but_retains_an_unsaved_draft() {
     let directory = tempfile::tempdir().unwrap();
     let missing_path = directory.path().join("created.acaciadata");
-    let mut session = session_with_draft();
-    let draft = session.workspace.retarget.as_mut().unwrap();
-    let asset_id = draft.asset_id();
-    let document = draft.document().clone();
-    session.workspace.retarget = Some(RetargetEditorSession::new(
+    let asset_id = AssetId::new();
+    let mut session = session_with(RetargetEditorSession::new(
         asset_id,
         missing_path.clone(),
-        document,
+        document(),
     ));
     let mut replay = crate::EditorHistoryReplay::command(
         crate::EditorTransactionId::default(),

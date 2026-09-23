@@ -17,6 +17,13 @@ const REFRESH: &[EditorRefreshHint] = &[
 #[path = "../tests/session/retarget.rs"]
 mod tests;
 
+#[cfg(test)]
+impl EditorSession {
+    fn install_retarget_draft(&mut self, draft: RetargetEditorSession) {
+        self.workspace.retarget = Some(draft);
+    }
+}
+
 impl EditorSession {
     /// A read-only, in-memory projection; rendering it does not reopen the import store.
     pub fn retarget_snapshot(&self) -> Option<RetargetEditorSnapshot> {

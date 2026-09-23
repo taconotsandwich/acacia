@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_animation3d::clip_source::{ClipSamplingScratch, LoadedClipSource};
+use acacia_animation3d::clip_source::{ClipSampleError, ClipSamplingScratch, LoadedClipSource};
 use acacia_animation3d::{AnimationClip3D, PoseBuffer, Skeleton};
 use acacia_core::AssetId;
 use glam::{Mat4, Vec3};
@@ -101,7 +101,7 @@ impl RetargetPreviewState {
 
 /// An isolated scrub preview. Sampling never advances gameplay clocks or emits events.
 pub struct RetargetMotionPreview {
-    clip: LoadedClipSource,
+    clip: LoadedClipSource<'static>,
     source: Arc<Skeleton>,
     target: Skeleton,
     source_pose: PoseBuffer,
@@ -161,7 +161,8 @@ impl RetargetMotionPreview {
             .clone_from(&self.source.rest_pose);
         self.clip
             .clip
-            .sample(time, &self.source, &mut self.source_pose);
+            .sample(time, &self.source, &mut self.source_pose)
+            .map_err(ClipSampleError::from)?;
         self.clip
             .sample(&self.target, time, &mut self.target_pose, &mut self.scratch)?;
         let source = pose_frame(&self.source, &self.source_pose)?;
