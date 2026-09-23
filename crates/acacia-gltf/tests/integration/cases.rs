@@ -554,7 +554,10 @@ mod mesh_feature {
         .unwrap();
         assert_eq!(clip.tracks.resident().unwrap().morphs.len(), 2);
         let mut scopes: Vec<u16> = clip
-            .morph_tracks
+            .tracks
+            .resident()
+            .unwrap()
+            .morphs
             .iter()
             .map(|track| {
                 let (bone, name) = parse_scoped_morph_target_name(&track.target_name).unwrap();

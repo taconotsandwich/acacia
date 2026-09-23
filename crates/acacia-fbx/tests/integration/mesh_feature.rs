@@ -100,7 +100,7 @@ fn skinned_skeleton_skin_and_clips() {
         "clip1 dur {}",
         clip1.duration
     );
-    assert!(!clip0.tracks.is_empty());
+    assert!(!clip0.tracks.resident().unwrap().bones.is_empty());
 
     // The graph wires the skeleton and clip 0.
     let graph = by_subasset(&result, "animation/graph.acaciadata");
