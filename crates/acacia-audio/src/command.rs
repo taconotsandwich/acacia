@@ -204,6 +204,13 @@ pub enum AudioCommand {
         slot: usize,
         bypass: bool,
     },
+    /// Install or clear an analysis tap on the bus's post-fader output.
+    /// The analyzer it replaces is reclaimed off the callback.
+    SetBusAnalyzer {
+        bus: BusId,
+        slot: usize,
+        analyzer: Option<Box<dyn crate::mixer::analysis::BusAnalyzer>>,
+    },
     SetBusSend {
         source: BusId,
         target: BusId,

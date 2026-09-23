@@ -1,3 +1,4 @@
+use super::analysis::{BusAnalyzer, MAX_BUS_ANALYZERS};
 use super::bus::Bus;
 use super::limits::RenderLimits;
 use super::topology::GraphLayout;
@@ -108,6 +109,23 @@ impl BusGraph {
         self.layout.index(id).map(|index| &mut self.buses[index])
     }
 
+    /// Put `analyzer` in the bus's slot and return what was there. An
+    /// unknown bus or slot returns `analyzer` itself, for the caller to
+    /// reclaim.
+    pub(crate) fn set_analyzer(
+        &mut self,
+        bus: BusId,
+        slot: usize,
+        analyzer: Option<Box<dyn BusAnalyzer>>,
+    ) -> Option<Box<dyn BusAnalyzer>> {
+        match self.find_bus_mut(bus) {
+            Some(bus) if slot < MAX_BUS_ANALYZERS => {
+                std::mem::replace(&mut bus.analyzers[slot], analyzer)
+            }
+            _ => analyzer,
+        }
+    }
+
     pub(crate) fn paused(&self, id: BusId) -> bool {
         let mut index = self.layout.index(id).unwrap_or(0);
         loop {
@@ -134,11 +152,7 @@ impl BusGraph {
             let paused = self.paused(route.id);
             if paused {
                 self.buses[index].mix_buffer[..samples].fill(0.0);
-                self.buses[index].meter.update(
-                    &self.buses[index].mix_buffer[..samples],
-                    channels,
-                    rate,
-                );
+                self.buses[index].observe(samples, channels, rate, start_sample);
                 continue;
             }
             let duck = route.sidechain.map(|duck| {
@@ -189,7 +203,7 @@ impl BusGraph {
                         }
                     }
                 }
-                bus.meter.update(&bus.mix_buffer[..samples], channels, rate);
+                bus.observe(samples, channels, rate, start_sample);
             }
             self.route_sends(index, samples, SendTap::PostFader);
             if let Some(parent) = route.parent {
@@ -230,6 +244,9 @@ impl BusGraph {
             bus.effects.reset();
             bus.effects.bypass.fill(false);
             bus.meter.reset();
+            for analyzer in bus.analyzers.iter_mut().flatten() {
+                analyzer.reset();
+            }
             bus.clear_buffer();
         }
         for (vca, volume) in self.vcas.iter_mut().zip(&self.vca_defaults) {

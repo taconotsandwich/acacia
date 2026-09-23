@@ -267,6 +267,15 @@ impl MixerEngine {
                     *flag = bypass;
                 }
             }
+            AudioCommand::SetBusAnalyzer {
+                bus,
+                slot,
+                analyzer,
+            } => {
+                if let Some(retired) = self.graph.set_analyzer(bus, slot, analyzer) {
+                    self.reclaimer.defer(Reclaim::Analyzer(retired));
+                }
+            }
             AudioCommand::SetBusSend {
                 source,
                 target,

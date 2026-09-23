@@ -1,3 +1,4 @@
+use super::analysis::{AnalyzerSlots, empty_slots};
 use super::meter::BusMeter;
 use crate::BusId;
 use crate::dsp::chain::EffectChain;
@@ -14,6 +15,7 @@ pub struct Bus {
     pub(crate) fade: FadeState,
     pub(crate) snapshot: super::snapshot_ramp::SnapshotRamp,
     pub(crate) effects: EffectChain,
+    pub(crate) analyzers: AnalyzerSlots,
     pub meter: Arc<BusMeter>,
     pub(crate) duck_gain: f32,
     pub muted: bool,
@@ -32,11 +34,27 @@ impl Bus {
             fade: FadeState::new_instant(1.0),
             snapshot: Default::default(),
             effects: EffectChain::default(),
+            analyzers: empty_slots(),
             meter: Arc::new(BusMeter::default()),
             duck_gain: 1.0,
             muted: false,
             paused: false,
             mix_buffer: vec![0.0; buffer_size],
+        }
+    }
+
+    /// Let the meter and the analyzers see the finished block.
+    pub(crate) fn observe(
+        &mut self,
+        samples: usize,
+        channels: usize,
+        rate: u32,
+        start_sample: u64,
+    ) {
+        self.meter
+            .update(&self.mix_buffer[..samples], channels, rate);
+        for analyzer in self.analyzers.iter_mut().flatten() {
+            analyzer.analyze(&self.mix_buffer[..samples], channels, rate, start_sample);
         }
     }
 

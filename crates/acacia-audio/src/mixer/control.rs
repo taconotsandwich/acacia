@@ -58,6 +58,8 @@ pub struct BusInfo {
     pub paused: bool,
     pub effects: [Option<EffectControl>; MAX_BUS_EFFECTS],
     meter: Arc<BusMeter>,
+    #[cfg(feature = "analysis")]
+    spectrum: Option<Arc<crate::analysis::SpectrumShared>>,
 }
 
 impl BusInfo {
@@ -149,6 +151,8 @@ impl AudioMixer {
                         })
                     }),
                     meter: Arc::clone(&resources.meters[index]),
+                    #[cfg(feature = "analysis")]
+                    spectrum: None,
                 }
             })
             .collect();
@@ -299,5 +303,7 @@ pub use handles::EffectSlot;
 #[cfg(feature = "convolution")]
 mod impulse_response;
 mod snapshots;
+#[cfg(feature = "analysis")]
+mod spectrum;
 #[cfg(feature = "convolution")]
 pub(crate) use impulse_response::audio_impulse_response_update;

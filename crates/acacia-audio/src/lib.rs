@@ -1,3 +1,5 @@
+#[cfg(feature = "analysis")]
+pub mod analysis;
 pub mod clip;
 pub mod clock;
 pub mod command;
@@ -64,6 +66,8 @@ impl fmt::Display for BusId {
     }
 }
 
+#[cfg(feature = "analysis")]
+pub use analysis::{SpectrumOptions, SpectrumSnapshot, SpectrumWindow};
 pub use clip::{AudioClip, AudioClipData, AudioClipLoadType, AudioCodec};
 pub use clock::{BeatClock, DspClock, Quantization};
 pub use command::{AudioCommand, SpatialParams, VoiceStart};

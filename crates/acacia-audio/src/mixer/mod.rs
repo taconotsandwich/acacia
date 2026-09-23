@@ -1,3 +1,4 @@
+pub mod analysis;
 pub(crate) mod bus;
 pub mod control;
 pub use control::AudioMixer;
