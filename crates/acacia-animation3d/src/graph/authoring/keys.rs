@@ -19,6 +19,37 @@ impl AnimationGraphDescriptorKeys {
     pub const TYPE_INT: &'static str = "acacia.animation3d.type.int";
     pub const TYPE_TRIGGER: &'static str = "acacia.animation3d.type.trigger";
     pub const TYPE_VEC3: &'static str = "acacia.animation3d.type.vec3";
+    pub const TYPE_STRING: &'static str = "acacia.animation3d.type.string";
+    pub const TYPE_BONE: &'static str = "acacia.animation3d.type.bone";
+    /// Exactly three bones, root to tip, as a list of [`Self::TYPE_BONE`].
+    pub const TYPE_TWO_BONE_CHAIN: &'static str = "acacia.animation3d.type.two_bone_chain";
+    pub const TYPE_FLOAT_PARAMETER: &'static str = "acacia.animation3d.type.float_parameter";
+    pub const TYPE_INT_PARAMETER: &'static str = "acacia.animation3d.type.int_parameter";
+    pub const TYPE_VEC3_PARAMETER: &'static str = "acacia.animation3d.type.vec3_parameter";
+    pub const TYPE_BLEND_ENTRY_1D: &'static str = "acacia.animation3d.type.blend_entry_1d";
+    pub const TYPE_BLEND_ENTRY_2D: &'static str = "acacia.animation3d.type.blend_entry_2d";
+    pub const TYPE_STATE: &'static str = "acacia.animation3d.type.state";
+    pub const TYPE_TRANSITION: &'static str = "acacia.animation3d.type.transition";
+    pub const TYPE_EFFECTOR: &'static str = "acacia.animation3d.type.effector";
+    pub const TYPE_BONE_SETTING: &'static str = "acacia.animation3d.type.bone_setting";
+    pub const TYPE_FLOAT_LIST: &'static str = "acacia.animation3d.type.float_list";
+    pub const TYPE_BONE_LIST: &'static str = "acacia.animation3d.type.bone_list";
+    pub const TYPE_BLEND_ENTRY_1D_LIST: &'static str =
+        "acacia.animation3d.type.blend_entry_1d_list";
+    pub const TYPE_BLEND_ENTRY_2D_LIST: &'static str =
+        "acacia.animation3d.type.blend_entry_2d_list";
+    pub const TYPE_STATE_LIST: &'static str = "acacia.animation3d.type.state_list";
+    pub const TYPE_TRANSITION_LIST: &'static str = "acacia.animation3d.type.transition_list";
+    pub const TYPE_EFFECTOR_LIST: &'static str = "acacia.animation3d.type.effector_list";
+    pub const TYPE_BONE_SETTING_LIST: &'static str = "acacia.animation3d.type.bone_setting_list";
+    pub const TYPE_CLIP: &'static str =
+        <crate::clip::AnimationClip3D as acacia_core::Asset>::TYPE_NAME;
+    pub const TYPE_RETARGET_MAP: &'static str =
+        <crate::retarget::RetargetMap as acacia_core::Asset>::TYPE_NAME;
+    pub const TYPE_MIRROR_MAP: &'static str =
+        <crate::graph::node::MirrorMapping as acacia_core::Asset>::TYPE_NAME;
+    pub const TYPE_MOTION_DATABASE: &'static str =
+        <crate::motion_matching::database::MotionDatabase as acacia_core::Asset>::TYPE_NAME;
 
     pub const NODE_PLAY_CLIP: &'static str = "acacia.animation3d.node.play_clip";
     pub const NODE_REST_POSE: &'static str = "acacia.animation3d.node.rest_pose";

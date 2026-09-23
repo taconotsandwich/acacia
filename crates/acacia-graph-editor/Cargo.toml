@@ -16,8 +16,11 @@ behavior = [
     "dep:base64",
     "dep:serde_json",
 ]
+# The Animation Graph schema, which the acacia-animation3d package enables.
+animation3d = ["dep:acacia-animation3d", "acacia-animation3d/graph-authoring"]
 
 [dependencies]
+acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-core = { path = "../acacia-core" }
 acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"] }

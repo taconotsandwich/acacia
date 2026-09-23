@@ -69,10 +69,7 @@ pub(super) fn blend_entries_2d(node: &GraphNode) -> ValueResult<Vec<AnimationBle
 }
 
 pub(super) fn states(node: &GraphNode) -> ValueResult<Vec<AnimationStateDescriptor>> {
-    let Some(values) = optional_list(node, Keys::PROPERTY_STATES)? else {
-        return Ok(Vec::new());
-    };
-    values
+    required_list(node, Keys::PROPERTY_STATES)?
         .iter()
         .enumerate()
         .map(|(index, value)| {

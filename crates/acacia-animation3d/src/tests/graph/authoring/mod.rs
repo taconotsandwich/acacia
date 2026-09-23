@@ -1,5 +1,9 @@
 mod builders;
+mod catalogue;
 mod errors;
+mod mapping;
 mod nodes_advanced;
 mod nodes_basic;
 mod nodes_together;
+mod parity;
+mod schema;

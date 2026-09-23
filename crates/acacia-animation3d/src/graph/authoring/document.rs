@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphDiagnostic, GraphDocument, GraphElementId, GraphNode, GraphValue, NodeId, VariableId,
+    GraphDiagnostic, GraphDocument, GraphElementId, GraphValue, NodeId, VariableId,
 };
 
 use crate::graph::descriptor::{
@@ -85,19 +85,6 @@ pub(super) fn lower_slots(
         slot_by_node.insert(node.id, id);
     }
     Ok((slots, slot_by_node))
-}
-
-pub(super) fn node_version_error(node: &GraphNode) -> Box<GraphDiagnostic> {
-    Box::new(
-        GraphDiagnostic::error(
-            "animation3d.node_version",
-            format!(
-                "node kind '{}': unsupported version {}; expected 1",
-                node.kind.key, node.kind_version
-            ),
-        )
-        .with_element(GraphElementId::Node(node.id)),
-    )
 }
 
 fn parameter_default(

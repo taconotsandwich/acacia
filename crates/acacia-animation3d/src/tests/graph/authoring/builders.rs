@@ -5,8 +5,8 @@ use acacia_graph::{
     DescriptorKey, GraphAssetResolveError, GraphAssetResolver, GraphAssetValue,
     GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDocument,
     GraphEdge, GraphEndpoint, GraphId, GraphListValue, GraphMapValue, GraphNode, GraphPort,
-    GraphTargetProfile, GraphValue, GraphVariable, NodeId, OpaqueTable, PortCapacity,
-    PortDirection, PortId, PropertyMap, VariableId, VariableScope, descriptor,
+    GraphTargetProfile, GraphValue, GraphVariable, NodeId, NodeKindDescriptor, OpaqueTable,
+    PortCapacity, PortDirection, PortId, PropertyMap, VariableId, VariableScope, descriptor,
 };
 
 use crate::graph::authoring::{
@@ -112,6 +112,38 @@ impl GraphBuilder {
             output: output_id,
             inputs: input_ids,
         }
+    }
+
+    /// Add a node the way an editor does: instantiated from its catalogued
+    /// kind, with the kind's ports and default property values.
+    pub(super) fn instantiate(&mut self, kind: &NodeKindDescriptor) -> NodeHandle {
+        let node = kind
+            .instantiate([0.0, 0.0], None)
+            .expect("instantiate catalogued node kind");
+        let handle = NodeHandle {
+            id: node.id,
+            output: node
+                .ports
+                .iter()
+                .find(|port| port.direction == PortDirection::Output)
+                .map(|port| port.id),
+            inputs: node
+                .ports
+                .iter()
+                .filter(|port| port.direction == PortDirection::Input)
+                .map(|port| (port.definition.key.as_str().to_string(), port.id))
+                .collect(),
+        };
+        self.graph.nodes.push(node);
+        handle
+    }
+
+    pub(super) fn node_mut(&mut self, id: NodeId) -> &mut GraphNode {
+        self.graph
+            .nodes
+            .iter_mut()
+            .find(|node| node.id == id)
+            .expect("node belongs to the graph")
     }
 
     pub(super) fn connect(

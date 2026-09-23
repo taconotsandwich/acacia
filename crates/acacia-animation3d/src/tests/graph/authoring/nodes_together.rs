@@ -300,7 +300,27 @@ fn every_kind_graph() -> (GraphBuilder, Vec<AssetId>) {
         Keys::NODE_FOOT_PLACEMENT,
         Keys::PORT_FOOT_PLACEMENT_POSE,
         Keys::PORT_FOOT_PLACEMENT_INPUT,
-        props([]),
+        props([
+            (Keys::PROPERTY_LEFT_FOOT_BONE, GraphValue::U64(4)),
+            (Keys::PROPERTY_RIGHT_FOOT_BONE, GraphValue::U64(7)),
+            (
+                Keys::PROPERTY_LEFT_IK_CHAIN,
+                list(vec![
+                    GraphValue::U64(2),
+                    GraphValue::U64(3),
+                    GraphValue::U64(4),
+                ]),
+            ),
+            (
+                Keys::PROPERTY_RIGHT_IK_CHAIN,
+                list(vec![
+                    GraphValue::U64(5),
+                    GraphValue::U64(6),
+                    GraphValue::U64(7),
+                ]),
+            ),
+            (Keys::PROPERTY_HIP_BONE, GraphValue::U64(1)),
+        ]),
         &look,
     );
     let full_body = single_input_node(

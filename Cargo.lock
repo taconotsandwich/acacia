@@ -1467,6 +1467,7 @@ dependencies = [
 name = "acacia-graph-editor"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation3d",
  "acacia-behavior",
  "acacia-core",
  "acacia-editor-build",

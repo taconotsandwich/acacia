@@ -164,6 +164,7 @@ editor-package-acacia-animation3d = [
     "acacia-editor?/editor-package-acacia-animation3d",
     "acacia-editor-host/editor-package-acacia-animation3d",
     "acacia-editor-runtime/editor-package-acacia-animation3d",
+    "acacia-graph-editor?/animation3d",
 ]
 editor-package-acacia-timeline = [
     "editor-package-acacia-animation3d",

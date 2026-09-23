@@ -15,13 +15,19 @@ use crate::graph::node::{
 };
 
 use super::complex;
-use super::document::{lower_parameters, lower_slots, node_version_error, skeleton_id};
+use super::document::{lower_parameters, lower_slots, skeleton_id};
 use super::keys::AnimationGraphDescriptorKeys as Keys;
+use super::schema::{conform, node_unsupported};
 use super::values::*;
 
+/// A lowered descriptor plus the authored element behind each descriptor id,
+/// so runtime compile errors can name what the author has to fix.
 pub(super) struct LoweredAnimationGraph {
     pub(super) descriptor: AnimationGraphDescriptor,
     pub(super) source_node_by_id: HashMap<AnimationNodeId, NodeId>,
+    pub(super) variable_by_parameter: HashMap<AnimationParameterId, VariableId>,
+    /// The first montage node, in document order, that names each slot.
+    pub(super) source_node_by_slot: HashMap<AnimationSlotId, NodeId>,
 }
 
 pub(super) fn lower(graph: &GraphDocument) -> Result<LoweredAnimationGraph, GraphCompileFailure> {
@@ -36,9 +42,20 @@ pub(super) fn lower(graph: &GraphDocument) -> Result<LoweredAnimationGraph, Grap
 }
 
 fn lower_inner(graph: &GraphDocument) -> ValueResult<LoweredAnimationGraph> {
+    conform(graph)?;
     let skeleton_id = skeleton_id(graph)?;
     let (parameters, parameter_ids) = lower_parameters(graph)?;
     let (slots, slot_by_node) = lower_slots(graph)?;
+    let variable_by_parameter = parameter_ids
+        .iter()
+        .map(|(variable, parameter)| (*parameter, *variable))
+        .collect();
+    let mut source_node_by_slot = HashMap::new();
+    for node in &graph.nodes {
+        if let Some(slot) = slot_by_node.get(&node.id) {
+            source_node_by_slot.entry(*slot).or_insert(node.id);
+        }
+    }
 
     let output_nodes = graph
         .nodes
@@ -91,14 +108,9 @@ fn lower_inner(graph: &GraphDocument) -> ValueResult<LoweredAnimationGraph> {
     };
     let mut nodes = Vec::with_capacity(node_ids.len());
     for node in &graph.nodes {
-        if node.kind.key.as_str() == Keys::NODE_OUTPUT {
-            if node.kind_version != 1 {
-                return Err(node_version_error(node));
-            }
-            continue;
+        if let Some(id) = node_ids.get(&node.id) {
+            nodes.push(lower_node(node, *id, &context)?);
         }
-        let id = node_ids[&node.id];
-        nodes.push(lower_node(node, id, &context)?);
     }
 
     let output = context.single_input(output_node, Keys::PORT_OUTPUT_INPUT)?;
@@ -111,6 +123,8 @@ fn lower_inner(graph: &GraphDocument) -> ValueResult<LoweredAnimationGraph> {
             output,
         },
         source_node_by_id,
+        variable_by_parameter,
+        source_node_by_slot,
     })
 }
 
@@ -119,9 +133,6 @@ fn lower_node(
     id: AnimationNodeId,
     context: &LoweringContext<'_>,
 ) -> ValueResult<AnimationNodeDescriptor> {
-    if node.kind_version != 1 {
-        return Err(node_version_error(node));
-    }
     Ok(match node.kind.key.as_str() {
         Keys::NODE_PLAY_CLIP => AnimationNodeDescriptor::Clip {
             id,
@@ -233,15 +244,7 @@ fn lower_node(
             source: context.single_input(node, Keys::PORT_MONTAGE_SLOT_SOURCE)?,
             mask: bone_mask(node, Keys::PROPERTY_MASK_WEIGHTS)?,
         },
-        _ => {
-            return Err(Box::new(
-                GraphDiagnostic::error(
-                    "animation3d.node_unsupported",
-                    format!("unsupported Animation Graph node kind '{}'", node.kind.key),
-                )
-                .with_element(GraphElementId::Node(node.id)),
-            ));
-        }
+        _ => return Err(node_unsupported(node)),
     })
 }
 
@@ -280,13 +283,6 @@ fn lower_ik_chain(
     id: AnimationNodeId,
     context: &LoweringContext<'_>,
 ) -> ValueResult<AnimationNodeDescriptor> {
-    if property(node, Keys::PROPERTY_POLE_PARAM).is_some() {
-        return Err(property_error(
-            node,
-            Keys::PROPERTY_POLE_PARAM,
-            "ACAG v1 does not encode IK-chain pole parameters",
-        ));
-    }
     let solver = match string_or(node, Keys::PROPERTY_SOLVER, "FABRIK")?.as_str() {
         "CCD" => ChainIKSolver::CCD,
         "FABRIK" => ChainIKSolver::FABRIK,
@@ -358,11 +354,11 @@ fn lower_foot_placement(
         id,
         input: context.single_input(node, Keys::PORT_FOOT_PLACEMENT_INPUT)?,
         config: FootPlacementConfig {
-            left_foot_bone: u16_or(node, Keys::PROPERTY_LEFT_FOOT_BONE, 0)?,
-            right_foot_bone: u16_or(node, Keys::PROPERTY_RIGHT_FOOT_BONE, 0)?,
-            left_ik_chain: fixed_u16_3_or(node, Keys::PROPERTY_LEFT_IK_CHAIN, [0; 3])?,
-            right_ik_chain: fixed_u16_3_or(node, Keys::PROPERTY_RIGHT_IK_CHAIN, [0; 3])?,
-            hip_bone: u16_or(node, Keys::PROPERTY_HIP_BONE, 0)?,
+            left_foot_bone: required_u16(node, Keys::PROPERTY_LEFT_FOOT_BONE)?,
+            right_foot_bone: required_u16(node, Keys::PROPERTY_RIGHT_FOOT_BONE)?,
+            left_ik_chain: required_u16_3(node, Keys::PROPERTY_LEFT_IK_CHAIN)?,
+            right_ik_chain: required_u16_3(node, Keys::PROPERTY_RIGHT_IK_CHAIN)?,
+            hip_bone: required_u16(node, Keys::PROPERTY_HIP_BONE)?,
             raycast_height: f32_or(node, Keys::PROPERTY_RAYCAST_HEIGHT, 1.5)?,
             raycast_distance: f32_or(node, Keys::PROPERTY_RAYCAST_DISTANCE, 2.0)?,
             foot_offset: f32_or(node, Keys::PROPERTY_FOOT_OFFSET, 0.05)?,
@@ -490,15 +486,6 @@ impl LoweringContext<'_> {
         edges
             .into_iter()
             .map(|(_, edge)| {
-                if edge.kind.key.as_str() != Keys::EDGE_POSE {
-                    return Err(Box::new(
-                        GraphDiagnostic::error(
-                            "animation3d.edge_kind",
-                            format!("unsupported Animation Graph edge kind '{}'", edge.kind.key),
-                        )
-                        .with_element(GraphElementId::Edge(edge.id)),
-                    ));
-                }
                 let source = self.node_ids.get(&edge.from.node).copied().ok_or_else(|| {
                     Box::new(
                         GraphDiagnostic::error(

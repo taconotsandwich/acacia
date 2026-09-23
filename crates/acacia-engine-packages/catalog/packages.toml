@@ -604,7 +604,7 @@ scripting_ffi_feature_entries = ["dep:acacia-animation3d", "acacia-animation3d/r
 editor_feature_entries = ["dep:acacia-animation3d", "acacia-import/acacia-animation3d"]
 editor_manifest_feature_entries = ["dep:acacia-animation3d", "acacia-animation3d/authoring"]
 editor_runtime_feature_entries = ["dep:acacia-animation3d", "acacia-animation3d/runtime", "acacia-runtime/acacia-animation3d", "acacia-world-hydrate?/animation3d", "acacia-editor?/editor-package-acacia-animation3d", "acacia-editor-manifest?/editor-package-acacia-animation3d", "acacia-editor-host?/editor-package-acacia-animation3d"]
-editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-animation3d", "acacia-editor-host/editor-package-acacia-animation3d", "acacia-editor-runtime/editor-package-acacia-animation3d"]
+editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-animation3d", "acacia-editor-host/editor-package-acacia-animation3d", "acacia-editor-runtime/editor-package-acacia-animation3d", "acacia-graph-editor?/animation3d"]
 facade_features = ["acacia-animation3d"]
 facade_feature_entries = ["dep:acacia-animation3d", "acacia-animation3d/runtime"]
 

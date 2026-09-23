@@ -1,7 +1,10 @@
 use std::collections::{BTreeMap, HashMap};
 
 use acacia_core::AssetId;
-use acacia_graph::{GraphDiagnostic, GraphElementId, GraphNode, GraphValue, VariableId};
+use acacia_graph::{
+    DescriptorKey, DescriptorRef, GraphDiagnostic, GraphElementId, GraphNode, GraphValue,
+    VariableId,
+};
 
 use crate::graph::descriptor::AnimationParameterId;
 use crate::pose::BoneMask;
@@ -53,13 +56,6 @@ pub(super) fn f32_or(node: &GraphNode, key: &str, default: f32) -> ValueResult<f
         .map(|value| value.unwrap_or(default))
 }
 
-pub(super) fn u16_or(node: &GraphNode, key: &str, default: u16) -> ValueResult<u16> {
-    property(node, key)
-        .map(|value| value_u16(value, node, key))
-        .transpose()
-        .map(|value| value.unwrap_or(default))
-}
-
 pub(super) fn required_u16(node: &GraphNode, key: &str) -> ValueResult<u16> {
     value_u16(required_property(node, key)?, node, key)
 }
@@ -95,30 +91,21 @@ pub(super) fn f32_list(node: &GraphNode, key: &str) -> ValueResult<Vec<f32>> {
 }
 
 pub(super) fn u16_list(node: &GraphNode, key: &str) -> ValueResult<Vec<u16>> {
-    optional_list(node, key)?
-        .unwrap_or_default()
+    u16_values(optional_list(node, key)?.unwrap_or_default(), node, key)
+}
+
+pub(super) fn required_u16_3(node: &GraphNode, key: &str) -> ValueResult<[u16; 3]> {
+    u16_values(required_list(node, key)?, node, key)?
+        .try_into()
+        .map_err(|_| property_error(node, key, "expected exactly three bone indices"))
+}
+
+fn u16_values(values: &[GraphValue], node: &GraphNode, key: &str) -> ValueResult<Vec<u16>> {
+    values
         .iter()
         .enumerate()
         .map(|(index, value)| value_u16(value, node, &format!("{key}[{index}]")))
         .collect()
-}
-
-pub(super) fn fixed_u16_3_or(
-    node: &GraphNode,
-    key: &str,
-    default: [u16; 3],
-) -> ValueResult<[u16; 3]> {
-    if property(node, key).is_none() {
-        return Ok(default);
-    }
-    let values = u16_list(node, key)?;
-    values.try_into().map_err(|_| {
-        property_error(
-            node,
-            key,
-            "expected a list containing exactly three bone indices",
-        )
-    })
 }
 
 pub(super) fn bone_mask(node: &GraphNode, key: &str) -> ValueResult<Option<BoneMask>> {
@@ -130,11 +117,13 @@ pub(super) fn optional_list<'a>(
     node: &'a GraphNode,
     key: &str,
 ) -> ValueResult<Option<&'a [GraphValue]>> {
-    match property(node, key) {
-        None => Ok(None),
-        Some(GraphValue::List(list)) => Ok(Some(&list.values)),
-        Some(_) => Err(property_error(node, key, "expected a list")),
-    }
+    property(node, key)
+        .map(|value| value_list(value, node, key))
+        .transpose()
+}
+
+pub(super) fn required_list<'a>(node: &'a GraphNode, key: &str) -> ValueResult<&'a [GraphValue]> {
+    value_list(required_property(node, key)?, node, key)
 }
 
 pub(super) fn value_map<'a>(
@@ -335,12 +324,11 @@ pub(super) fn value_parameter(
         return Err(property_error(node, path, "expected a variable reference"));
     };
     parameters.get(variable).copied().ok_or_else(|| {
-        Box::new(
-            GraphDiagnostic::error(
-                "animation3d.parameter_missing",
-                format!("property '{path}' references unknown variable {variable}"),
-            )
-            .with_element(GraphElementId::Node(node.id)),
+        node_diagnostic(
+            node,
+            path,
+            "animation3d.parameter_missing",
+            format!("property '{path}' references unknown variable {variable}"),
         )
     })
 }
@@ -350,13 +338,29 @@ pub(super) fn property_error(
     path: &str,
     reason: impl Into<String>,
 ) -> Box<GraphDiagnostic> {
-    Box::new(
-        GraphDiagnostic::error(
-            "animation3d.property_invalid",
-            format!("property '{path}' is invalid: {}", reason.into()),
-        )
-        .with_element(GraphElementId::Node(node.id)),
+    node_diagnostic(
+        node,
+        path,
+        "animation3d.property_invalid",
+        format!("property '{path}' is invalid: {}", reason.into()),
     )
+}
+
+/// An error on `node` that names the property at the root of `path`, so
+/// `entries[2].clip` reports the `entries` property.
+fn node_diagnostic(
+    node: &GraphNode,
+    path: &str,
+    code: &str,
+    message: String,
+) -> Box<GraphDiagnostic> {
+    let diagnostic =
+        GraphDiagnostic::error(code, message).with_element(GraphElementId::Node(node.id));
+    let key = path.split_once('[').map_or(path, |(key, _)| key);
+    Box::new(match DescriptorKey::new(key) {
+        Ok(key) => diagnostic.with_property(DescriptorRef::new(key)),
+        Err(_) => diagnostic,
+    })
 }
 
 fn required_property<'a>(node: &'a GraphNode, key: &str) -> ValueResult<&'a GraphValue> {
