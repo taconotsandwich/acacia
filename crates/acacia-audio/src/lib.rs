@@ -1,4 +1,3 @@
-#[cfg(feature = "analysis")]
 pub mod analysis;
 pub mod clip;
 pub mod clock;
@@ -66,6 +65,7 @@ impl fmt::Display for BusId {
     }
 }
 
+pub use analysis::LoudnessSnapshot;
 #[cfg(feature = "analysis")]
 pub use analysis::{SpectrumOptions, SpectrumSnapshot, SpectrumWindow};
 pub use clip::{AudioClip, AudioClipData, AudioClipLoadType, AudioCodec};

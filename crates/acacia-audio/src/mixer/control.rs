@@ -60,6 +60,7 @@ pub struct BusInfo {
     meter: Arc<BusMeter>,
     #[cfg(feature = "analysis")]
     spectrum: Option<Arc<crate::analysis::SpectrumShared>>,
+    loudness: Option<Arc<crate::analysis::LoudnessShared>>,
 }
 
 impl BusInfo {
@@ -153,6 +154,7 @@ impl AudioMixer {
                     meter: Arc::clone(&resources.meters[index]),
                     #[cfg(feature = "analysis")]
                     spectrum: None,
+                    loudness: None,
                 }
             })
             .collect();
@@ -299,6 +301,7 @@ mod effects;
 mod routing;
 pub use routing::Sidechain;
 mod handles;
+mod loudness;
 pub use handles::EffectSlot;
 #[cfg(feature = "convolution")]
 mod impulse_response;

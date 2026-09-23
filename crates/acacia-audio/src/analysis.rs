@@ -5,11 +5,17 @@
 //! result at its own pace and the callback never waits. They are started
 //! and stopped through [`AudioMixer`](crate::AudioMixer).
 
+mod loudness;
+#[cfg(feature = "analysis")]
 mod spectrum;
 
+pub use loudness::LoudnessSnapshot;
+pub(crate) use loudness::{LoudnessAnalyzer, LoudnessShared};
+#[cfg(feature = "analysis")]
 pub use spectrum::{
     MAX_SPECTRUM_WINDOW, MIN_SPECTRUM_WINDOW, SpectrumOptions, SpectrumSnapshot, SpectrumWindow,
 };
+#[cfg(feature = "analysis")]
 pub(crate) use spectrum::{SpectrumAnalyzer, SpectrumShared};
 
 #[cfg(test)]
