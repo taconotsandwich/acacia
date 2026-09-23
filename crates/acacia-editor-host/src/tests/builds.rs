@@ -126,3 +126,7 @@ fn shutdown_cancels_and_joins_the_active_worker() {
         .expect("shutdown must wait for the cancelled worker");
     assert!(work.active.is_none());
 }
+
+#[cfg(unix)]
+#[path = "builds/declaration_reload.rs"]
+mod declaration_reload;
