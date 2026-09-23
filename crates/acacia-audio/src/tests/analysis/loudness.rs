@@ -325,9 +325,12 @@ fn measuring_resetting_and_reading_never_allocate() {
 #[test]
 fn readers_never_see_two_publications_mixed() {
     let shared = Arc::new(LoudnessShared::default());
+    let gate = Arc::new(std::sync::Barrier::new(2));
     let writer = {
         let shared = Arc::clone(&shared);
+        let gate = Arc::clone(&gate);
         std::thread::spawn(move || {
+            gate.wait();
             for publication in 1..=20_000_u64 {
                 shared.publish(
                     &[publication as f32; 6],
@@ -337,8 +340,13 @@ fn readers_never_see_two_publications_mixed() {
             }
         })
     };
+    // The writer waits for the reader to reach its loop, so the two overlap
+    // whenever the scheduler allows; the last read comes after the writer is
+    // done, so a run without overlap still sees the final publication.
+    gate.wait();
     let mut consistent = 0;
-    while !writer.is_finished() {
+    loop {
+        let finished = writer.is_finished();
         if let Some(snapshot) = shared.read() {
             let level = snapshot.sequence as f32;
             let levels = [
@@ -353,6 +361,9 @@ fn readers_never_see_two_publications_mixed() {
             assert_eq!(u64::from(snapshot.sample_rate), snapshot.sequence);
             assert_eq!(snapshot.dsp_sample, snapshot.sequence * 4800);
             consistent += 1;
+        }
+        if finished {
+            break;
         }
     }
     writer.join().unwrap();
