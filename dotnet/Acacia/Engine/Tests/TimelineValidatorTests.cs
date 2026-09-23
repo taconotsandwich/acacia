@@ -299,4 +299,107 @@ public class TimelineValidatorTests
             d.Code == "UnknownGroupTrack"
             && d.TrackId == new TimelineTrackId("Missing"));
     }
+
+    // ---------------------------------------------------------------------
+    // Extrapolation (gap conflicts: TimelineExtrapolationTests)
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public void Validate_PostExtrapolationWithBlendOut_EmitsErrorNamingTrackAndClip()
+    {
+        var clip = CurveClip("rise", 1f, 2f, ZeroCurveVec3);
+        clip.PostExtrapolation = ClipExtrapolation.Hold;
+        clip.BlendOutDuration = 0.5f;
+
+        var error = SingleExtrapolationError(clip, "ExtrapolationWithBlendRamp");
+        Assert.Contains("track 'Lane' clip 'rise'", error.Message);
+        Assert.Contains("post-extrapolation 'Hold' and a blend-out ramp", error.Message);
+    }
+
+    [Fact]
+    public void Validate_PreExtrapolationWithBlendIn_EmitsErrorNamingTrackAndClip()
+    {
+        var clip = CurveClip("rise", 1f, 2f, ZeroCurveVec3);
+        clip.PreExtrapolation = ClipExtrapolation.Loop;
+        clip.BlendInDuration = 0.5f;
+
+        var error = SingleExtrapolationError(clip, "ExtrapolationWithBlendRamp");
+        Assert.Contains("track 'Lane' clip 'rise'", error.Message);
+        Assert.Contains("pre-extrapolation 'Loop' and a blend-in ramp", error.Message);
+    }
+
+    [Fact]
+    public void Validate_RampsOnSidesNoClipFillsFrom_NoError()
+    {
+        // Nothing precedes time 0, so 'lead' never fills a gap before it and its blend-in
+        // stands; 'next' ramps on both sides but leaves the gap before it to 'lead'.
+        var lead = CurveClip("lead", 0f, 2f, ZeroCurveVec3);
+        lead.PreExtrapolation = ClipExtrapolation.Hold;
+        lead.PostExtrapolation = ClipExtrapolation.Loop;
+        lead.BlendInDuration = 0.5f;
+        var next = CurveClip("next", 4f, 2f, ZeroCurveVec3);
+        next.BlendInDuration = 0.5f;
+        next.BlendOutDuration = 0.5f;
+        var track = Track("Lane", BoundId);
+        track.AddClip(lead);
+        track.AddClip(next);
+
+        var diagnostics = TimelineValidator.Validate(Asset(10f, new[] { track }));
+        Assert.DoesNotContain(diagnostics, d => d.Severity == TimelineDiagnosticSeverity.Error);
+    }
+
+    [Theory]
+    [InlineData("activation")]
+    [InlineData("override")]
+    [InlineData("method call")]
+    public void Validate_ExtrapolationOnNonCurveClip_EmitsErrorNamingTrackAndClip(string kind)
+    {
+        TimelineClip clip = kind switch
+        {
+            "activation" => ActivationClip("show", 1f, 2f),
+            "override" => AnimationOverrideClip("show", 1f, 2f, OneKey(1f), "Speed"),
+            _ => MethodCallClip("show", 1f, "Door", "Open"),
+        };
+        clip.PostExtrapolation = ClipExtrapolation.Hold;
+
+        var error = SingleExtrapolationError(clip, "ExtrapolationOnNonCurveClip");
+        Assert.Contains("track 'Lane' clip 'show'", error.Message);
+        Assert.Contains("not a curve clip", error.Message);
+    }
+
+    [Theory]
+    [InlineData(0f, 1f)]
+    [InlineData(2f, 0f)]
+    [InlineData(2f, -1f)]
+    public void Validate_ExtrapolationOnZeroLengthCurveClip_EmitsErrorNamingTrackAndClip(
+        float duration, float speed)
+    {
+        var clip = CurveClip("blink", 1f, duration, ZeroCurveVec3);
+        clip.SpeedMultiplier = speed;
+        clip.PreExtrapolation = ClipExtrapolation.PingPong;
+
+        var error = SingleExtrapolationError(clip, "ExtrapolationOnZeroLengthClip");
+        Assert.Contains("track 'Lane' clip 'blink'", error.Message);
+        Assert.Contains($"duration {duration} x speed {speed}", error.Message);
+    }
+
+    /// <summary>
+    /// Validate a track 'Lane' holding only <paramref name="clip"/> and return its one
+    /// extrapolation diagnostic, checked to be an error with <paramref name="code"/> that names
+    /// the track and the clip.
+    /// </summary>
+    private static TimelineValidationDiagnostic SingleExtrapolationError(TimelineClip clip, string code)
+    {
+        var track = Track("Lane", BoundId);
+        track.AddClip(clip);
+
+        var diagnostics = TimelineValidator.Validate(Asset(10f, new[] { track }));
+
+        var error = Assert.Single(diagnostics, d => d.Code.StartsWith("Extrapolation", StringComparison.Ordinal));
+        Assert.Equal(code, error.Code);
+        Assert.Equal(TimelineDiagnosticSeverity.Error, error.Severity);
+        Assert.Equal(track.Id, error.TrackId);
+        Assert.Equal(clip.Id, error.ClipId);
+        return error;
+    }
 }

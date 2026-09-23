@@ -12,15 +12,19 @@ namespace Acacia.Engine.Timeline;
 public interface ITrackBinder
 {
     /// <summary>
-    /// Called once per frame when the track has an active clip. The clip is passed so
+    /// Called once per frame when the track has an active clip, or a curve clip that fills the
+    /// current time through its <see cref="ClipExtrapolation"/>. The clip is passed so
     /// typed binders can cast to their concrete subtype (e.g. <see cref="TimelineCurveClip{T}"/>)
     /// and sample their own payload without the player having to know the value type.
     /// </summary>
     /// <param name="entity">The entity owning the <c>TimelinePlayer</c>'s resolved target.</param>
-    /// <param name="clip">The currently active clip.</param>
-    /// <param name="localTime">Time in seconds relative to the active clip's start, scaled by speed.</param>
+    /// <param name="clip">The active or extrapolating clip.</param>
+    /// <param name="localTime">
+    /// Time in seconds relative to the clip's start, scaled by speed, and mapped by the clip's
+    /// extrapolation outside its range.
+    /// </param>
     /// <param name="normalizedTime">
-    /// <paramref name="localTime"/> divided by the clip's duration, clamped to <c>[0, 1]</c>.
+    /// Progress through the clip in <c>[0, 1]</c>, mapped the same way outside its range.
     /// </param>
     void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime);
 

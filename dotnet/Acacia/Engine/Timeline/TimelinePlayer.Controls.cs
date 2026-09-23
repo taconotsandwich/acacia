@@ -293,16 +293,19 @@ public partial class TimelinePlayer {
             var track = Timeline.Tracks[i];
             if (track.Muted) continue;
 
+            // A time no clip covers is filled by the clip extrapolating into that gap, if any;
+            // the sampler maps its local and normalized time and gives it full weight there.
             var active = TimelineSampler.FindActiveClips(track, timelineTime);
-            if (active.Primary is null) continue;
+            var primary = active.Primary ?? TimelineSampler.FindExtrapolatingClip(track, timelineTime);
+            if (primary is null) continue;
 
             var binder = RequireBinder(i, track);
             if (binder is ITimelineContextTrackBinder contextBinder)
             {
                 var context = CreateEvaluationContext(track, timelineTime);
-                float primaryLocal = TimelineSampler.ClipLocalTime(active.Primary, timelineTime);
-                float primaryNorm = TimelineSampler.ClipNormalizedTime(active.Primary, timelineTime);
-                contextBinder.Evaluate(context, active.Primary, primaryLocal, primaryNorm);
+                float primaryLocal = TimelineSampler.ClipLocalTime(primary, timelineTime);
+                float primaryNorm = TimelineSampler.ClipNormalizedTime(primary, timelineTime);
+                contextBinder.Evaluate(context, primary, primaryLocal, primaryNorm);
                 if (active.Secondary is not null)
                 {
                     float secondaryLocal = TimelineSampler.ClipLocalTime(active.Secondary, timelineTime);
@@ -321,16 +324,16 @@ public partial class TimelinePlayer {
             // still works alongside per-player blending. When two clips on the same track
             // overlap (spec 5.2), both contribute to the per-(entity, type) pool so the
             // crossfade math is handled by the coordinator's normalization.
-            bool posted = TryPostClipToBlendPool(targetEntity, binder, active.Primary, timelineTime);
+            bool posted = TryPostClipToBlendPool(targetEntity, binder, primary, timelineTime);
             if (active.Secondary is not null)
                 posted |= TryPostClipToBlendPool(targetEntity, binder, active.Secondary, timelineTime);
             if (posted) continue;
 
             // Tracks that don't participate in blending (activation, method call, audio, the
             // animation override) fall through to direct binder dispatch on the primary clip.
-            float directPrimaryLocal = TimelineSampler.ClipLocalTime(active.Primary, timelineTime);
-            float directPrimaryNorm = TimelineSampler.ClipNormalizedTime(active.Primary, timelineTime);
-            binder.Evaluate(targetEntity, active.Primary, directPrimaryLocal, directPrimaryNorm);
+            float directPrimaryLocal = TimelineSampler.ClipLocalTime(primary, timelineTime);
+            float directPrimaryNorm = TimelineSampler.ClipNormalizedTime(primary, timelineTime);
+            binder.Evaluate(targetEntity, primary, directPrimaryLocal, directPrimaryNorm);
         }
     }
 

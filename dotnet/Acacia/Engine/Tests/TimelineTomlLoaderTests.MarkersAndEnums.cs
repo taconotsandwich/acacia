@@ -363,4 +363,37 @@ public partial class TimelineTomlLoaderTests
                     ("clips", new List<object> { clip })),
             }));
     }
+
+    [Fact]
+    public void Load_PingPongExtrapolation_LoadsFromTomlText()
+    {
+        var document = TimelineTomlText.Parse("""
+            schema = "acacia.timeline.v1"
+            duration = 4.0
+
+            [[bindings]]
+            id = "Root"
+            kind = "Entity"
+            required = true
+
+            [[tracks]]
+            id = "T"
+            name = "T"
+            type = "TransformPosition"
+            binding = "Root"
+
+            [[tracks.clips]]
+            id = "Sway"
+            start = 1.0
+            duration = 2.0
+            pre_extrapolation = "PingPong"
+            post_extrapolation = "PingPong"
+            keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 2.0, value = [1.0, 0.0, 0.0] }]
+            """);
+
+        var clip = TimelineTomlLoader.Load(document).Tracks[0].Clips[0];
+
+        Assert.Equal(ClipExtrapolation.PingPong, clip.PreExtrapolation);
+        Assert.Equal(ClipExtrapolation.PingPong, clip.PostExtrapolation);
+    }
 }
