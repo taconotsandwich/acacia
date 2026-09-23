@@ -1,0 +1,171 @@
+use std::sync::Arc;
+
+use acacia_app::App;
+use acacia_ecs::Phase;
+use acacia_loader::AssetLoaderPlugin;
+
+use crate::clock::DspClock;
+use crate::mixer::diagnostics::AudioDiagnostics;
+use crate::mixer::reclaim::reclaim_channel;
+use crate::output::AudioOutputFormat;
+use crate::state::AudioRuntimeControl;
+use crate::transport::{RuntimeReceiver, runtime_channel};
+use crate::{
+    AudioCommand, AudioConfig, AudioError, AudioNotice, AudioPlugin, AudioState,
+    switch_audio_output_device,
+};
+
+use super::audio_output_switch;
+
+/// The failures the frame just sent; a frame's events sit in the back
+/// buffer until the next frame swaps them in.
+fn failed_notices(app: &mut App) -> usize {
+    app.world.swap_events();
+    app.world.read_events::<AudioNotice>().map_or(0, |events| {
+        events
+            .iter()
+            .filter(|notice| **notice == AudioNotice::OutputDeviceFailed)
+            .count()
+    })
+}
+
+fn offline_app() -> App {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_plugin(AudioPlugin::without_output());
+    app
+}
+
+/// An app whose state owns a runtime that never opened a device, the way
+/// the plugin leaves it when the host has no output. The receiver keeps
+/// the command channel connected.
+fn app_with_dead_runtime() -> (App, AudioRuntimeControl, u64, RuntimeReceiver) {
+    let config = AudioConfig::default();
+    let control = AudioRuntimeControl::new();
+    let generation = control.begin_generation();
+    let (command_tx, command_rx) = runtime_channel(4);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+    let state = AudioState::from_runtime(
+        command_tx,
+        Arc::new(DspClock::new(config.sample_rate)),
+        AudioDiagnostics::default(),
+        reclaim_rx,
+        control.clone(),
+        generation,
+        true,
+        &config,
+    );
+    let mut app = App::new();
+    app.add_resource(state);
+    (app, control, generation, command_rx)
+}
+
+#[test]
+fn switching_needs_an_installed_output() {
+    let mut bare = App::new();
+    assert!(matches!(
+        switch_audio_output_device(&mut bare.world, None),
+        Err(AudioError::Device(message)) if message == "audio is not installed"
+    ));
+
+    let mut offline = offline_app();
+    assert!(matches!(
+        switch_audio_output_device(&mut offline.world, Some("any")),
+        Err(AudioError::Device(message)) if message == "audio output is disabled"
+    ));
+    let state = offline.world.resource::<AudioState>();
+    assert_eq!(
+        state.output_error(),
+        Some("audio device error: audio output is disabled")
+    );
+    assert!(state.output_format().is_none());
+    drop(state);
+
+    let (sender, _receiver) = crossbeam_channel::bounded(1);
+    let mut state = AudioState::new(sender, &AudioConfig::default());
+    assert!(matches!(
+        state.switch_output_device(None),
+        Err(AudioError::Device(message)) if message == "audio has no output runtime"
+    ));
+    assert!(state.output_error().is_none(), "nothing was queued");
+}
+
+#[test]
+fn a_blank_device_id_is_refused() {
+    let mut offline = offline_app();
+    for blank in ["", "  "] {
+        assert!(matches!(
+            switch_audio_output_device(&mut offline.world, Some(blank)),
+            Err(AudioError::InvalidParameter { name: "device", .. })
+        ));
+        let state = offline.world.resource_mut::<AudioState>();
+        assert!(matches!(
+            state.switch_output_device(Some(blank)),
+            Err(AudioError::InvalidParameter { name: "device", .. })
+        ));
+    }
+}
+
+#[test]
+fn a_queued_request_fails_between_frames_with_a_notice() {
+    let mut app = offline_app();
+    app.world
+        .resource_mut::<AudioState>()
+        .switch_output_device(Some("any"))
+        .expect("the request queues");
+    app.update();
+    assert_eq!(failed_notices(&mut app), 1);
+    assert_eq!(
+        app.world.resource::<AudioState>().output_error(),
+        Some("audio device error: audio output is disabled")
+    );
+
+    // The request was consumed: a quiet frame follows.
+    app.update();
+    assert_eq!(failed_notices(&mut app), 0);
+}
+
+#[test]
+fn asking_for_the_open_device_changes_nothing() {
+    let (mut app, control, generation, _rx) = app_with_dead_runtime();
+    let format = AudioOutputFormat {
+        device_id: "acacia-test:open".into(),
+        device_name: "Open".into(),
+        sample_rate: 48_000,
+        channels: 2,
+    };
+    app.world
+        .resource_mut::<AudioState>()
+        .set_output_format(Some(format.clone()));
+
+    switch_audio_output_device(&mut app.world, Some("acacia-test:open")).expect("a no-op");
+
+    let state = app.world.resource::<AudioState>();
+    assert_eq!(state.output_format(), Some(&format));
+    assert_eq!(state.output_error(), None);
+    assert_eq!(control.current_generation(), generation);
+}
+
+#[test]
+fn a_missing_device_fails_with_a_notice_and_leaves_the_state_usable() {
+    let (mut app, control, generation, mut rx) = app_with_dead_runtime();
+    app.add_event::<AudioNotice>();
+    app.add_system(Phase::EarlyUpdate, audio_output_switch);
+    app.world
+        .resource_mut::<AudioState>()
+        .switch_output_device(Some("acacia-test:no-such-device"))
+        .expect("the request queues");
+
+    app.update();
+
+    assert_eq!(failed_notices(&mut app), 1);
+    let state = app.world.resource::<AudioState>();
+    let error = state.output_error().expect("the failure is kept");
+    assert!(error.contains("acacia-test:no-such-device"), "{error}");
+    assert!(state.output_format().is_none());
+    assert_eq!(control.current_generation(), generation);
+    state
+        .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
+        .expect("the runtime that never opened stays as it was");
+    assert_eq!(rx.pop().unwrap().generation, generation);
+}

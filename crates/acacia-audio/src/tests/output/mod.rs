@@ -504,11 +504,65 @@ fn audio_output_device_smoke_honors_requested_sample_rate() {
     let diagnostics = AudioDiagnostics::default();
     let runtime_control = AudioRuntimeControl::new();
     runtime_control.begin_generation();
-    let (stream, resources) = AudioOutputStream::open(&config, diagnostics, runtime_control)
+    let (stream, resources) = AudioOutputStream::open(&config, diagnostics, runtime_control, None)
         .expect("44100 Hz default audio output stream should open");
 
     assert_eq!(resources.clock.sample_rate(), config.sample_rate);
     drop(stream);
+}
+
+#[test]
+fn a_missing_output_device_is_refused_by_id() {
+    let host = cpal::default_host();
+    let Err(error) = find_output_device(&host, Some("acacia-test:no-such-device")) else {
+        panic!("no such device");
+    };
+    assert!(error.contains("acacia-test:no-such-device"), "{error}");
+    let Err(error) = find_output_device(&host, Some("no-colon")) else {
+        panic!("an id without a host");
+    };
+    assert!(error.contains("no-colon"), "{error}");
+}
+
+#[test]
+#[ignore = "requires a real default audio output device"]
+fn a_reopened_output_keeps_counting_on_the_inherited_clock() {
+    let config = AudioConfig::default();
+    let diagnostics = AudioDiagnostics::default();
+    let control = AudioRuntimeControl::new();
+    control.begin_generation();
+    let (owner, resources) =
+        open_output(&config, diagnostics.clone(), control, None).expect("open the default device");
+    let clock = std::sync::Arc::clone(&resources.clock);
+    std::thread::sleep(Duration::from_millis(150));
+    drop(owner);
+    let before = clock.current_samples();
+    assert!(before > 0, "the first output counted");
+
+    let config = AudioConfig {
+        sample_rate: clock.sample_rate(),
+        output_device: Some(resources.format.device_id.clone()).filter(|id| !id.is_empty()),
+        ..config
+    };
+    let control = AudioRuntimeControl::new();
+    control.begin_generation();
+    let (owner, reopened) = open_output(
+        &config,
+        diagnostics,
+        control,
+        Some(std::sync::Arc::clone(&clock)),
+    )
+    .expect("reopen the device on the inherited clock");
+    assert!(std::sync::Arc::ptr_eq(&reopened.clock, &clock));
+    assert_eq!(reopened.format.sample_rate, clock.sample_rate());
+    assert_eq!(reopened.format.device_id, resources.format.device_id);
+    std::thread::sleep(Duration::from_millis(150));
+    let after = clock.current_samples();
+    assert!(
+        after > before,
+        "the clock kept counting: {before} -> {after}"
+    );
+    drop(owner);
 }
 
 #[test]

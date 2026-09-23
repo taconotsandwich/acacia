@@ -54,8 +54,10 @@ use spatial_systems::{
     update_source_spatial,
 };
 
+mod output;
 mod process;
 mod runtime;
+pub use output::switch_audio_output_device;
 use process::process_lifetime_audio_runtime;
 use runtime::{drain_audio_reclaims, drain_no_output_audio_commands};
 
@@ -109,6 +111,7 @@ struct AudioRuntimeHandles {
     runtime_control: AudioRuntimeControl,
     generation: u64,
     effective_config: AudioConfig,
+    output: Option<crate::output::AudioOutputFormat>,
 }
 
 impl AudioPlugin {
@@ -202,6 +205,9 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
             &effective_config,
         ));
         app.add_resource(AudioClock(runtime.clock));
+        app.world
+            .resource_mut::<AudioState>()
+            .set_output_format(runtime.output);
     } else if output_mode == AudioOutputMode::ProcessLifetime
         && app.world.get_resource::<AudioOutputDisabled>().is_some()
     {
@@ -219,6 +225,7 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
                 true,
                 &effective_config,
             );
+            state.set_output_format(runtime.output);
         }
         if let Some(audio_clock) = app.world.get_resource_mut::<AudioClock>() {
             audio_clock.0 = runtime.clock;
@@ -275,6 +282,7 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
             acacia_ecs::Phase::EarlyUpdate,
             crate::devices::audio_device_watch,
         );
+        app.add_system(acacia_ecs::Phase::EarlyUpdate, output::audio_output_switch);
         if app.world.get_resource::<crate::AudioInput>().is_none() {
             app.add_resource(crate::AudioInput::new());
         }
@@ -415,6 +423,7 @@ fn audio_runtime(
                 runtime_control,
                 generation,
                 effective_config: config.clone(),
+                output: None,
             }
         }
     }

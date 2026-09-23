@@ -31,18 +31,18 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
     let generation = runtime_control.begin_generation();
     let diagnostics = AudioDiagnostics::default();
     let mut effective_config = config.clone();
-    let opened = crate::output::open_output(config, diagnostics.clone(), runtime_control.clone());
-    #[cfg(not(target_arch = "wasm32"))]
-    let opened = opened.and_then(|(stream, resources)| {
-        runtime_control
-            .stream_driver(
-                config.max_stream_voices as usize,
-                diagnostics.clone(),
-                resources.reclaims.clone(),
-            )
-            .map_err(|error| error.to_string())?;
-        Ok((stream, resources))
-    });
+    let opened = match open_process_output(config, &diagnostics, &runtime_control, None) {
+        // A configured device that is gone falls back to the host default.
+        Err(error) if config.output_device.is_some() => {
+            eprintln!(
+                "warning: audio output {:?} unavailable, using the host default: {error}",
+                config.output_device.as_deref().unwrap_or_default()
+            );
+            effective_config.output_device = None;
+            open_process_output(&effective_config, &diagnostics, &runtime_control, None)
+        }
+        opened => opened,
+    };
     match opened {
         Ok((stream, resources)) => {
             effective_config.sample_rate = resources.clock.sample_rate();
@@ -54,6 +54,7 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
                 runtime_control,
                 generation,
                 effective_config,
+                output: Some(resources.format),
             };
             *process = Some(ProcessRuntime {
                 handles: runtime.clone(),
@@ -73,29 +74,103 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
                 runtime_control,
                 generation,
                 effective_config,
+                output: None,
             }
         }
     }
 }
 
+/// Open the output `config` names and, on native hosts, the stream driver
+/// that feeds it.
+fn open_process_output(
+    config: &AudioConfig,
+    diagnostics: &AudioDiagnostics,
+    runtime_control: &AudioRuntimeControl,
+    clock: Option<Arc<DspClock>>,
+) -> Result<(OutputLifetime, crate::output::OutputResources), String> {
+    let (stream, resources) =
+        crate::output::open_output(config, diagnostics.clone(), runtime_control.clone(), clock)?;
+    #[cfg(not(target_arch = "wasm32"))]
+    runtime_control
+        .stream_driver(
+            config.max_stream_voices as usize,
+            diagnostics.clone(),
+            resources.reclaims.clone(),
+        )
+        .map_err(|error| error.to_string())?;
+    Ok((stream, resources))
+}
+
+/// Close the process output that `control` and `generation` own, if one is
+/// open, and open the one `config` names on `clock`, so the samples keep
+/// counting where the closed output left them. A failed open leaves no
+/// output behind.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn reopen_output(
+    control: &AudioRuntimeControl,
+    generation: u64,
+    config: &AudioConfig,
+    clock: Arc<DspClock>,
+) -> Result<AudioRuntimeHandles, String> {
+    let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
+    if let Some(runtime) = process.as_ref() {
+        if !owns(runtime, control, generation) {
+            return Err("the audio output belongs to another runtime".to_string());
+        }
+        control.retire(generation);
+        close_runtime(control, process.take().expect("matched runtime"));
+    }
+    let runtime_control = AudioRuntimeControl::new();
+    let generation = runtime_control.begin_generation();
+    let diagnostics = AudioDiagnostics::default();
+    let (stream, resources) =
+        open_process_output(config, &diagnostics, &runtime_control, Some(clock))?;
+    let mut effective_config = config.clone();
+    effective_config.sample_rate = resources.clock.sample_rate();
+    let handles = AudioRuntimeHandles {
+        command_tx: resources.commands,
+        clock: resources.clock,
+        diagnostics,
+        reclaim_rx: resources.reclaims,
+        runtime_control,
+        generation,
+        effective_config,
+        output: Some(resources.format),
+    };
+    *process = Some(ProcessRuntime {
+        handles: handles.clone(),
+        output: stream,
+    });
+    Ok(handles)
+}
+
+// Compare the installed owner's generation: request_stop_all may already
+// have advanced the control generation before the shutdown hook runs.
+fn owns(runtime: &ProcessRuntime, control: &AudioRuntimeControl, generation: u64) -> bool {
+    runtime.handles.generation == generation
+        && runtime.handles.runtime_control.is_same_runtime(control)
+}
+
+/// Stop the output thread and the streams that fed it.
+fn close_runtime(control: &AudioRuntimeControl, runtime: ProcessRuntime) {
+    // Keep initialization serialized with teardown. The output thread only
+    // touches its runtime control and never takes the process mutex.
+    drop(runtime.output);
+    #[cfg(not(target_arch = "wasm32"))]
+    control.shutdown_streams();
+    control
+        .autoplay_resumed
+        .store(false, std::sync::atomic::Ordering::Release);
+    drain_reclaims(&runtime.handles.reclaim_rx);
+}
+
 pub(super) fn retire_runtime(control: &AudioRuntimeControl, generation: u64) {
     control.retire(generation);
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
-    // Compare the installed owner's generation: request_stop_all may already
-    // have advanced the control generation before the shutdown hook runs.
-    if process.as_ref().is_some_and(|runtime| {
-        runtime.handles.generation == generation
-            && runtime.handles.runtime_control.is_same_runtime(control)
-    }) {
-        let runtime = process.take().expect("matched runtime");
-        // Keep initialization serialized with teardown. The output thread only
-        // touches its runtime control and never takes the process mutex.
-        drop(runtime.output);
-        #[cfg(not(target_arch = "wasm32"))]
-        control.shutdown_streams();
-        control
-            .autoplay_resumed
-            .store(false, std::sync::atomic::Ordering::Release);
-        drain_reclaims(&runtime.handles.reclaim_rx);
+    if process
+        .as_ref()
+        .is_some_and(|runtime| owns(runtime, control, generation))
+    {
+        close_runtime(control, process.take().expect("matched runtime"));
     }
 }

@@ -189,3 +189,61 @@ fn db_to_linear_minus_6_is_approximately_half() {
     let linear = db_to_linear(-6.0);
     assert!((linear - 0.501_187).abs() < 1e-4, "got {linear}");
 }
+
+#[test]
+fn output_device_defaults_to_the_host_default() {
+    assert_eq!(AudioConfig::default().output_device, None);
+    assert!(
+        !AudioConfig::default()
+            .to_value_table()
+            .unwrap()
+            .contains_key("output_device")
+    );
+}
+
+#[test]
+fn output_device_round_trips_through_serde_and_settings() {
+    let config = AudioConfig {
+        output_device: Some("host:dev".into()),
+        ..AudioConfig::default()
+    };
+    let json = serde_json::to_string(&config).unwrap();
+    let deserialized: AudioConfig = serde_json::from_str(&json).unwrap();
+    assert_eq!(deserialized.output_device.as_deref(), Some("host:dev"));
+
+    let table = config.to_value_table().unwrap();
+    assert_eq!(
+        table.get("output_device"),
+        Some(&Value::String("host:dev".into()))
+    );
+    assert_eq!(
+        AudioConfig::from_value_table(&table).unwrap().output_device,
+        config.output_device
+    );
+}
+
+#[test]
+fn an_empty_output_device_in_settings_means_the_host_default() {
+    let mut blank = Table::new();
+    blank.insert("output_device".to_string(), Value::String("  ".to_string()));
+    assert_eq!(
+        AudioConfig::from_value_table(&blank).unwrap().output_device,
+        None
+    );
+
+    let mut wrong_type = Table::new();
+    wrong_type.insert("output_device".to_string(), Value::Integer(3));
+    assert!(AudioConfig::from_value_table(&wrong_type).is_err());
+}
+
+#[test]
+fn validation_rejects_a_blank_output_device() {
+    let config = AudioConfig {
+        output_device: Some(String::new()),
+        ..AudioConfig::default()
+    };
+    assert!(matches!(
+        config.validate(),
+        Err(SettingsError::InvalidValue { field, .. }) if field == "output_device"
+    ));
+}

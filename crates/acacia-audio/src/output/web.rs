@@ -35,10 +35,11 @@ impl OutputLifetime {
         config: &AudioConfig,
         diagnostics: AudioDiagnostics,
         control: AudioRuntimeControl,
+        clock: Option<Arc<crate::clock::DspClock>>,
     ) -> Result<(Self, OutputResources), String> {
         let window = web_sys::window()
             .ok_or_else(|| "audio output must be opened on the browser main thread".to_string())?;
-        let (output, resources) = AudioOutputStream::open(config, diagnostics, control)?;
+        let (output, resources) = AudioOutputStream::open(config, diagnostics, control, clock)?;
         let output = Rc::new(output);
         let id = NEXT_OUTPUT.fetch_add(1, Ordering::Relaxed);
         let closed = Arc::new(AtomicBool::new(false));

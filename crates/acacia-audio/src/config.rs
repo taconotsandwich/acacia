@@ -44,6 +44,10 @@ pub struct AudioConfig {
     pub sends: Vec<SendConfig>,
     #[serde(default)]
     pub vcas: Vec<VcaConfig>,
+    /// The `AudioDeviceInfo::id` of the output to open; `None` opens the
+    /// host default. The web has one output and ignores it.
+    #[serde(default)]
+    pub output_device: Option<String>,
 }
 
 impl Default for AudioConfig {
@@ -61,6 +65,7 @@ impl Default for AudioConfig {
             master: MasterConfig::default(),
             sends: Vec::new(),
             vcas: Vec::new(),
+            output_device: None,
             buses: vec![
                 BusConfig {
                     name: "Music".into(),
@@ -105,6 +110,8 @@ struct AudioConfigTable {
     master: MasterConfig,
     sends: Vec<SendConfig>,
     vcas: Vec<VcaConfig>,
+    #[serde(deserialize_with = "deserialize_device_id")]
+    output_device: Option<String>,
 }
 
 impl Default for AudioConfigTable {
@@ -124,6 +131,7 @@ impl Default for AudioConfigTable {
             master: config.master,
             sends: config.sends,
             vcas: config.vcas,
+            output_device: config.output_device,
         }
     }
 }
@@ -144,6 +152,7 @@ impl From<AudioConfigTable> for AudioConfig {
             master: table.master,
             sends: table.sends,
             vcas: table.vcas,
+            output_device: table.output_device,
         }
     }
 }
@@ -164,6 +173,7 @@ impl From<&AudioConfig> for AudioConfigTable {
             master: config.master.clone(),
             sends: config.sends.clone(),
             vcas: config.vcas.clone(),
+            output_device: config.output_device.clone(),
         }
     }
 }
@@ -184,6 +194,16 @@ where
             "{raw} is outside the finite f32 range"
         )))
     }
+}
+
+/// The editor writes an empty string for a cleared field; it means the
+/// host default, as an absent field does.
+fn deserialize_device_id<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let device = Option::<String>::deserialize(deserializer)?;
+    Ok(device.filter(|id| !id.trim().is_empty()))
 }
 
 impl AudioConfig {
@@ -253,6 +273,16 @@ impl AudioConfig {
             return Err(SettingsError::InvalidValue {
                 field: "sample_rate".into(),
                 message: "Hrtf requires a sample rate between 8 and 192 kHz".into(),
+            });
+        }
+        if self
+            .output_device
+            .as_deref()
+            .is_some_and(|id| id.trim().is_empty())
+        {
+            return Err(SettingsError::InvalidValue {
+                field: "output_device".into(),
+                message: "must name a device or be absent".into(),
             });
         }
         let mut names = HashSet::with_capacity(self.buses.len());
@@ -365,6 +395,17 @@ impl AuthoringSettingsProvider for AudioConfig {
                             label: "Command Queue Capacity".to_string(),
                             field_type: SettingsFieldType::Int,
                             tooltip: Some("Maximum pending game-thread audio commands".to_string()),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "output_device".to_string(),
+                            label: "Output Device".to_string(),
+                            field_type: SettingsFieldType::String,
+                            tooltip: Some(
+                                "Device id from the audio device list; empty for the host default"
+                                    .to_string(),
+                            ),
                             range: None,
                             variants: None,
                         },

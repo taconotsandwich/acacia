@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -19,6 +20,7 @@ pub(crate) use lifetime::ThreadOwner;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) type OutputLifetime = ThreadOwner;
 
+use crate::clock::DspClock;
 use crate::config::AudioConfig;
 use crate::mixer::MixerEngine;
 use crate::mixer::diagnostics::AudioDiagnostics;
@@ -27,10 +29,22 @@ use crate::mixer::reclaim::reclaim_channel;
 use crate::state::{AudioRuntimeControl, RuntimeAudioCommand};
 use crate::transport::{RuntimeReceiver, RuntimeSender, runtime_channel};
 
+/// The device an open output runs on and the format it delivers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioOutputFormat {
+    /// The host's id of the device, as `AudioDeviceInfo::id` lists it;
+    /// empty when the host reports none.
+    pub device_id: String,
+    pub device_name: String,
+    pub sample_rate: u32,
+    pub channels: u16,
+}
+
 pub(crate) struct OutputResources {
     pub(crate) clock: std::sync::Arc<crate::DspClock>,
     pub(crate) commands: RuntimeSender,
     pub(crate) reclaims: ReclaimReceiver,
+    pub(crate) format: AudioOutputFormat,
 }
 
 static AUDIO_ERROR_FLAG: AtomicBool = AtomicBool::new(false);
@@ -47,16 +61,18 @@ pub fn audio_has_error() -> bool {
     AUDIO_ERROR_FLAG.load(Ordering::Acquire)
 }
 
-/// Open the default output on the thread that will own it for its lifetime.
+/// Open the output `config` names on the thread that will own it for its
+/// lifetime. With `clock`, the stream counts on it instead of a new clock.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn open_output(
     config: &AudioConfig,
     diagnostics: AudioDiagnostics,
     control: AudioRuntimeControl,
+    clock: Option<Arc<DspClock>>,
 ) -> Result<(OutputLifetime, OutputResources), String> {
     let config = config.clone();
     ThreadOwner::spawn("acacia-audio-output", move || {
-        AudioOutputStream::open(&config, diagnostics, control)
+        AudioOutputStream::open(&config, diagnostics, control, clock)
     })
 }
 
@@ -65,8 +81,9 @@ pub(crate) fn open_output(
     config: &AudioConfig,
     diagnostics: AudioDiagnostics,
     control: AudioRuntimeControl,
+    clock: Option<Arc<DspClock>>,
 ) -> Result<(OutputLifetime, OutputResources), String> {
-    OutputLifetime::open(config, diagnostics, control)
+    OutputLifetime::open(config, diagnostics, control, clock)
 }
 
 /// Holds the cpal output stream and keeps it alive.
@@ -184,6 +201,25 @@ pub(crate) fn should_retry_with_default(err: &cpal::Error) -> bool {
     err.kind() == cpal::ErrorKind::UnsupportedConfig
 }
 
+/// The device `requested` names by its `AudioDeviceInfo::id`, or the host
+/// default when it names none.
+#[cfg(not(target_arch = "wasm32"))]
+fn find_output_device(host: &cpal::Host, requested: Option<&str>) -> Result<cpal::Device, String> {
+    use std::str::FromStr;
+
+    match requested {
+        Some(id) => {
+            let parsed = cpal::DeviceId::from_str(id)
+                .map_err(|error| format!("output device {id:?}: {error}"))?;
+            host.device_by_id(&parsed)
+                .ok_or_else(|| format!("output device {id:?} is not present"))
+        }
+        None => host
+            .default_output_device()
+            .ok_or_else(|| "no default audio output device found".to_string()),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_output_attempt(
     device: &cpal::Device,
@@ -192,6 +228,8 @@ fn build_output_attempt(
     max_callback_frames: usize,
     diagnostics: AudioDiagnostics,
     runtime_control: AudioRuntimeControl,
+    clock: Option<Arc<DspClock>>,
+    format: &AudioOutputFormat,
 ) -> Result<(OutputStream, OutputResources, RenderWorker), cpal::Error> {
     let (command_tx, command_rx) = runtime_channel(config.command_queue_capacity);
     let (reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
@@ -202,7 +240,11 @@ fn build_output_attempt(
     mixer_config.validate().map_err(|error| {
         cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error.to_string())
     })?;
-    let mixer = MixerEngine::new_realtime(&mixer_config, diagnostics.clone(), reclaim_tx);
+    let mut mixer = MixerEngine::new_realtime(&mixer_config, diagnostics.clone(), reclaim_tx);
+    if let Some(clock) = clock {
+        // The stream keeps counting where the output it replaces stopped.
+        mixer.clock = clock;
+    }
     let (producer, mut consumer, clock) = prepared::RenderProducer::new(
         mixer,
         command_rx,
@@ -244,6 +286,7 @@ fn build_output_attempt(
             clock,
             commands: command_tx,
             reclaims: reclaim_rx,
+            format: format.clone(),
         },
         renderer,
     ))
@@ -316,7 +359,9 @@ unsafe extern "C" {
 }
 
 impl AudioOutputStream {
-    /// Open the default audio output device and build a cpal output stream.
+    /// Open the output device `config` names, or the host default, and
+    /// build a cpal output stream. With `clock`, the stream counts on it
+    /// and the device has to run at its rate.
     ///
     /// The renderer prepares PCM on a worker (a main-thread timer on web).
     /// The device callback copies prepared blocks and advances the public clock.
@@ -324,11 +369,15 @@ impl AudioOutputStream {
         config: &AudioConfig,
         diagnostics: AudioDiagnostics,
         runtime_control: AudioRuntimeControl,
+        clock: Option<Arc<DspClock>>,
     ) -> Result<(Self, OutputResources), String> {
         let web_autoplay_resumed = std::sync::Arc::clone(&runtime_control.autoplay_resumed);
         let host = cpal::default_host();
         #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
         let host = web_output_host(host);
+        #[cfg(not(target_arch = "wasm32"))]
+        let device = find_output_device(&host, config.output_device.as_deref())?;
+        #[cfg(target_arch = "wasm32")]
         let device = host
             .default_output_device()
             .ok_or_else(|| "no default audio output device found".to_string())?;
@@ -360,15 +409,32 @@ impl AudioOutputStream {
             )
         })?;
 
-        if selected_config.sample_rate() != config.sample_rate {
+        let sample_rate = selected_config.sample_rate();
+        let format = AudioOutputFormat {
+            device_id: device.id().map(|id| id.to_string()).unwrap_or_default(),
+            device_name: device.description().map_or_else(
+                |_| device.to_string(),
+                |description| description.name().to_owned(),
+            ),
+            sample_rate,
+            channels: selected_config.channels(),
+        };
+        if let Some(clock) = &clock
+            && clock.sample_rate() != sample_rate
+        {
+            return Err(format!(
+                "output device {:?} runs at {sample_rate} Hz but the audio clock counts at {} Hz",
+                format.device_name,
+                clock.sample_rate()
+            ));
+        }
+        if sample_rate != config.sample_rate {
             eprintln!(
                 "audio device does not support the configured f32 output rate of {} Hz; using the device default rate of {} Hz",
-                config.sample_rate,
-                selected_config.sample_rate()
+                config.sample_rate, sample_rate
             );
         }
 
-        let sample_rate = selected_config.sample_rate();
         let supported_buffer_size = *selected_config.buffer_size();
         let requested_buffer_size =
             requested_stream_buffer_size(config.buffer_size, supported_buffer_size);
@@ -387,6 +453,8 @@ impl AudioOutputStream {
             warm_callback_frames(requested_buffer_size, supported_buffer_size),
             diagnostics.clone(),
             runtime_control.clone(),
+            clock.clone(),
+            &format,
         );
         let (stream, resources, renderer) = match first_attempt {
             Ok(output) => output,
@@ -402,6 +470,8 @@ impl AudioOutputStream {
                     warm_callback_frames(cpal::BufferSize::Default, supported_buffer_size),
                     diagnostics,
                     runtime_control,
+                    clock,
+                    &format,
                 ) {
                     Ok(output) => {
                         eprintln!(
@@ -463,7 +533,7 @@ pub fn probe_default_audio_output_device() -> Result<(), String> {
     let diagnostics = AudioDiagnostics::default();
     let runtime_control = AudioRuntimeControl::new();
     runtime_control.begin_generation();
-    let (stream, resources) = AudioOutputStream::open(&config, diagnostics, runtime_control)
+    let (stream, resources) = AudioOutputStream::open(&config, diagnostics, runtime_control, None)
         .map_err(|err| {
             format!("default audio output device probe could not open and start: {err}")
         })?;

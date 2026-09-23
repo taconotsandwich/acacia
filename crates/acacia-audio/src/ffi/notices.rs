@@ -102,6 +102,8 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                 // rejects unknown ones.
                 AudioNotice::DeviceListChanged
                 | AudioNotice::InputDeviceLost
+                | AudioNotice::OutputDeviceChanged
+                | AudioNotice::OutputDeviceFailed
                 | AudioNotice::Subdivision { .. } => continue,
             }
             out[count].write(value);

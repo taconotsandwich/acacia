@@ -83,8 +83,9 @@ fn check_device_cycles(buffer_size: u32, check_deadlines: bool) {
         let diagnostics = AudioDiagnostics::default();
         let control = AudioRuntimeControl::new();
         let generation = control.begin_generation();
-        let (owner, resources) = crate::output::open_output(&config, diagnostics.clone(), control)
-            .expect("open the default device on its owner thread");
+        let (owner, resources) =
+            crate::output::open_output(&config, diagnostics.clone(), control, None)
+                .expect("open the default device on its owner thread");
         let samples: Arc<[f32]> = vec![0.0; 96_000].into();
         let weak = Arc::downgrade(&samples);
         let monitor = crate::VoiceMonitor::default();

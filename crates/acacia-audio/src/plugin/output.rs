@@ -1,0 +1,166 @@
+//! Moving the process output to another device while the clock keeps
+//! counting.
+
+use super::*;
+use crate::state::output::validate_device_request;
+use crate::{AudioError, AudioNotice};
+use acacia_ecs::{Command, Commands, ResMut, World};
+
+/// Move the output to `device`, an `AudioDeviceInfo::id`, or to the host
+/// default, and start the mixer over on it: every voice stops, taps and bus
+/// settings restart from the configuration, and the clock keeps counting.
+/// When the device cannot open, the output goes back to the previous device
+/// and the error names the one that failed; without a previous device there
+/// is no output until the next request. `AudioState::output_error` keeps
+/// the error.
+pub fn switch_audio_output_device(
+    world: &mut World,
+    device: Option<&str>,
+) -> Result<(), AudioError> {
+    let result = switch_output(world, device);
+    if let Err(error) = &result
+        && let Some(state) = world.get_resource_mut::<AudioState>()
+    {
+        state.set_output_error(Some(error.to_string()));
+    }
+    result
+}
+
+#[cfg(target_arch = "wasm32")]
+fn switch_output(world: &mut World, device: Option<&str>) -> Result<(), AudioError> {
+    validate_device_request(device)?;
+    if world.get_resource::<AudioState>().is_none() {
+        return Err(AudioError::Device("audio is not installed".into()));
+    }
+    Err(crate::state::output::web_error())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn switch_output(world: &mut World, device: Option<&str>) -> Result<(), AudioError> {
+    validate_device_request(device)?;
+    let (control, generation, mut config, clock, previous) = {
+        let Some(state) = world.get_resource::<AudioState>() else {
+            return Err(AudioError::Device("audio is not installed".into()));
+        };
+        if world.get_resource::<AudioOutputDisabled>().is_some() {
+            return Err(AudioError::Device("audio output is disabled".into()));
+        }
+        let Some((control, generation)) = state.runtime_lifecycle() else {
+            return Err(AudioError::Device("audio has no output runtime".into()));
+        };
+        let previous = state.output_format().cloned();
+        if let (Some(requested), Some(current)) = (device, &previous)
+            && requested == current.device_id
+        {
+            return Ok(());
+        }
+        let config = state.runtime_config().clone();
+        (control, generation, config, state.clock_handle(), previous)
+    };
+    stop_active_audio_voices(world);
+    config.output_device = device.map(str::to_owned);
+    let opened = process::reopen_output(&control, generation, &config, Arc::clone(&clock));
+    let (handles, requested_error) = match opened {
+        Ok(handles) => (handles, None),
+        Err(error) => {
+            let fallback = previous
+                .as_ref()
+                .map(|format| format.device_id.as_str())
+                .filter(|id| !id.is_empty() && Some(*id) != device);
+            let Some(fallback) = fallback else {
+                return fail(world, error);
+            };
+            config.output_device = Some(fallback.to_owned());
+            match process::reopen_output(&control, generation, &config, clock) {
+                Ok(handles) => (handles, Some(error)),
+                Err(fallback_error) => {
+                    return fail(
+                        world,
+                        format!("{error}; the previous output failed too: {fallback_error}"),
+                    );
+                }
+            }
+        }
+    };
+    install(world, handles);
+    match requested_error {
+        None => Ok(()),
+        Some(error) => Err(AudioError::Device(error)),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn fail(world: &mut World, error: String) -> Result<(), AudioError> {
+    if let Some(state) = world.get_resource_mut::<AudioState>() {
+        state.set_output_format(None);
+    }
+    Err(AudioError::Device(error))
+}
+
+/// Put the reopened runtime behind the state, the lifecycle guard, and the
+/// mixer controls; the clock is the one the state already holds.
+#[cfg(not(target_arch = "wasm32"))]
+fn install(world: &mut World, handles: AudioRuntimeHandles) {
+    let effective_config = handles.effective_config.clone();
+    if let Some(state) = world.get_resource_mut::<AudioState>() {
+        state.replace_runtime(
+            handles.command_tx,
+            Arc::clone(&handles.clock),
+            handles.diagnostics,
+            handles.reclaim_rx,
+            handles.runtime_control.clone(),
+            handles.generation,
+            true,
+            &effective_config,
+        );
+        state.set_output_format(handles.output);
+    }
+    if let Some(lifecycle) = world.get_resource_mut::<ProcessAudioRuntimeLifecycle>() {
+        lifecycle.control = handles.runtime_control;
+        lifecycle.generation = handles.generation;
+    } else {
+        world.insert_resource(ProcessAudioRuntimeLifecycle {
+            control: handles.runtime_control,
+            generation: handles.generation,
+        });
+    }
+    refresh_audio_mixer_state_with_config(world, &effective_config);
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    {
+        spatial_systems::clear_source_instances(world);
+        if let Some(cache) = world.get_resource_mut::<crate::state::AudioSourceVelocityCache>() {
+            cache.voice_updates.clear();
+        }
+    }
+}
+
+/// Apply the request `AudioState::switch_output_device` queued, before the
+/// frame's update.
+pub(super) fn audio_output_switch(
+    state: Option<ResMut<'_, AudioState>>,
+    mut commands: Commands<'_>,
+) {
+    if let Some(mut state) = state
+        && let Some(device) = state.take_output_request()
+    {
+        commands.add(SwitchOutputDevice { device });
+    }
+}
+
+struct SwitchOutputDevice {
+    device: Option<String>,
+}
+
+impl Command for SwitchOutputDevice {
+    fn apply(self: Box<Self>, world: &mut World) {
+        let notice = match switch_audio_output_device(world, self.device.as_deref()) {
+            Ok(()) => AudioNotice::OutputDeviceChanged,
+            Err(_) => AudioNotice::OutputDeviceFailed,
+        };
+        world.send_event(notice);
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/plugin/output.rs"]
+mod tests;

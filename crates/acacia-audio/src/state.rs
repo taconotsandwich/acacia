@@ -61,6 +61,11 @@ pub struct AudioState {
     runtime_config: AudioConfig,
     runtime_config_frozen: bool,
     streams: Option<Arc<crate::stream::worker::StreamDriver>>,
+    output: Option<crate::output::AudioOutputFormat>,
+    /// A device asked for and not yet applied: `Some(None)` is the host
+    /// default.
+    pending_output_device: Option<Option<String>>,
+    output_error: Option<String>,
 }
 
 #[derive(Debug)]
@@ -241,6 +246,9 @@ impl AudioState {
             runtime_config: config.clone(),
             runtime_config_frozen,
             streams: None,
+            output: None,
+            pending_output_device: None,
+            output_error: None,
         }
     }
 
@@ -369,6 +377,7 @@ pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
     delta / dt
 }
 
+pub(crate) mod output;
 mod play;
 mod playback;
 mod playhead;

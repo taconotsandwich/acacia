@@ -39,6 +39,13 @@ pub enum AudioNotice {
     /// The device behind `AudioInput` stopped delivering and the capture
     /// closed; `AudioInput::error` has the host's message.
     InputDeviceLost,
+    /// An output device request completed; `AudioState::output_format`
+    /// describes the output in use.
+    OutputDeviceChanged,
+    /// An output device request failed; `AudioState::output_error` has the
+    /// message. The output is back on the previous device when that
+    /// reopened, otherwise there is none.
+    OutputDeviceFailed,
 }
 
 impl acacia_ecs::Event for AudioNotice {}
