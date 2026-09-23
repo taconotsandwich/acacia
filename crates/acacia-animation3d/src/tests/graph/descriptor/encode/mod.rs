@@ -10,6 +10,7 @@ use crate::graph::descriptor::{
 };
 use crate::graph::node::{AxisLimit, FBIKBoneSetting, FBIKSolverSettings, FootPlacementConfig};
 
+mod ik;
 mod motion_match;
 
 fn asset(name: &str) -> AssetId {
@@ -555,27 +556,21 @@ fn assigned_empty_retarget_maps_fail_graph_compilation() {
 }
 
 #[test]
-fn ik_chain_pole_parameter_does_not_survive_v1_round_trip() {
+fn ik_chain_pole_parameter_survives_round_trip() {
     let mut graph = descriptor(vec![chain_ik_node()]);
-    let mut expected = graph.clone();
     let AnimationNodeDescriptor::IKChain { config, .. } = &mut graph.nodes[0] else {
         unreachable!();
     };
     config.pole_parameter = Some(AnimationParameterId(5));
-    let AnimationNodeDescriptor::IKChain { config, .. } = &mut expected.nodes[0] else {
-        unreachable!();
-    };
-    config.pole_parameter = None;
 
     let decoded = decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph))
         .expect("decode encoded IK chain");
-    assert_eq!(decoded, expected);
+    assert_eq!(decoded, graph);
 }
 
 #[test]
-fn full_body_ik_axis_limits_do_not_survive_v1_round_trip() {
+fn full_body_ik_axis_limits_survive_round_trip() {
     let mut graph = descriptor(vec![full_body_ik_node()]);
-    let mut expected = graph.clone();
     let AnimationNodeDescriptor::FullBodyIK { bone_settings, .. } = &mut graph.nodes[0] else {
         unreachable!();
     };
@@ -588,16 +583,10 @@ fn full_body_ik_axis_limits_do_not_survive_v1_round_trip() {
         min: -10.0,
         max: 15.0,
     };
-    let AnimationNodeDescriptor::FullBodyIK { bone_settings, .. } = &mut expected.nodes[0] else {
-        unreachable!();
-    };
-    bone_settings[0].x_limit = AxisLimit::Free;
-    bone_settings[0].y_limit = AxisLimit::Free;
-    bone_settings[0].z_limit = AxisLimit::Free;
 
     let decoded = decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph))
         .expect("decode encoded full-body IK");
-    assert_eq!(decoded, expected);
+    assert_eq!(decoded, graph);
 }
 
 #[test]

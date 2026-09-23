@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
 use glam::Vec3;
 
-use crate::graph::node::{ChainIKSolver, FBIKRootBehavior};
+use crate::graph::node::{AxisLimit, ChainIKSolver, FBIKRootBehavior};
 use crate::pose::BoneMask;
 
 use super::{
@@ -256,6 +256,7 @@ fn write_node_descriptor(writer: &mut GraphWriter, node: &AnimationNodeDescripto
                 writer.write_u16(*bone);
             }
             write_parameter_id(writer, config.target_parameter);
+            write_optional_parameter(writer, config.pole_parameter);
             write_parameter_id(writer, config.weight_parameter);
             write_chain_solver(writer, config.solver);
             writer.write_u8(config.max_iterations);
@@ -317,6 +318,9 @@ fn write_node_descriptor(writer: &mut GraphWriter, node: &AnimationNodeDescripto
                 writer.write_f32(setting.position_stiffness);
                 write_vec3(writer, setting.preferred_angles);
                 writer.write_bool(setting.use_preferred_angles);
+                for limit in [setting.x_limit, setting.y_limit, setting.z_limit] {
+                    write_axis_limit(writer, limit);
+                }
             }
             writer.write_u8(solver.iterations);
             writer.write_f32(solver.mass_multiplier);
@@ -507,6 +511,18 @@ fn write_root_behavior(writer: &mut GraphWriter, behavior: FBIKRootBehavior) {
         FBIKRootBehavior::Pinned => 1,
         FBIKRootBehavior::Free => 2,
     });
+}
+
+fn write_axis_limit(writer: &mut GraphWriter, limit: AxisLimit) {
+    match limit {
+        AxisLimit::Free => writer.write_u8(0),
+        AxisLimit::Limited { min, max } => {
+            writer.write_u8(1);
+            writer.write_f32(min);
+            writer.write_f32(max);
+        }
+        AxisLimit::Locked => writer.write_u8(2),
+    }
 }
 
 #[cfg(test)]

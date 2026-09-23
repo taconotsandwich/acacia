@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use acacia_graph::{GraphNode, GraphValue, VariableId};
 
@@ -182,12 +182,49 @@ pub(super) fn bone_settings(node: &GraphNode) -> ValueResult<Vec<FBIKBoneSetting
                 position_stiffness: map_f32(setting, "position_stiffness", node, &path)?,
                 preferred_angles: map_vec3(setting, "preferred_angles", node, &path)?,
                 use_preferred_angles: map_bool(setting, "use_preferred_angles", node, &path)?,
-                x_limit: AxisLimit::Free,
-                y_limit: AxisLimit::Free,
-                z_limit: AxisLimit::Free,
+                x_limit: axis_limit(setting, "x_limit", node, &path)?,
+                y_limit: axis_limit(setting, "y_limit", node, &path)?,
+                z_limit: axis_limit(setting, "z_limit", node, &path)?,
             })
         })
         .collect()
+}
+
+/// An optional `{ kind = "free" | "locked" | "limited", min, max }` field of a
+/// bone setting; `min` and `max` are degrees. An absent field leaves the axis
+/// free.
+fn axis_limit(
+    setting: &BTreeMap<String, GraphValue>,
+    field: &str,
+    node: &GraphNode,
+    path: &str,
+) -> ValueResult<AxisLimit> {
+    let Some(value) = setting.get(field) else {
+        return Ok(AxisLimit::Free);
+    };
+    let path = format!("{path}.{field}");
+    let limit = value_map(value, node, &path)?;
+    match map_string(limit, "kind", node, &path)?.as_str() {
+        "free" => Ok(AxisLimit::Free),
+        "locked" => Ok(AxisLimit::Locked),
+        "limited" => {
+            let min = map_f32(limit, "min", node, &path)?;
+            let max = map_f32(limit, "max", node, &path)?;
+            if min > max {
+                return Err(property_error(
+                    node,
+                    &path,
+                    format!("min {min} is greater than max {max}"),
+                ));
+            }
+            Ok(AxisLimit::Limited { min, max })
+        }
+        kind => Err(property_error(
+            node,
+            &path,
+            format!("unknown axis limit kind '{kind}'; expected free, locked, or limited"),
+        )),
+    }
 }
 
 fn condition(

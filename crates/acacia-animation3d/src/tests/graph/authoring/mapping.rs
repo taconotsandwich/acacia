@@ -225,20 +225,28 @@ fn nested_value_errors_name_the_enclosing_property() {
 }
 
 #[test]
-fn chain_ik_pole_is_not_an_authorable_property() {
+fn chain_ik_pole_of_the_wrong_kind_points_at_its_property() {
     let mut graph = KindGraph::complete(&kind(Keys::NODE_IK_CHAIN));
     let node = graph.node;
+    let pole = graph
+        .builder
+        .variable("pole", Keys::TYPE_FLOAT, Some(GraphValue::F64(1.0)));
     graph
         .builder
         .node_mut(node)
         .properties
-        .insert(key(Keys::PROPERTY_POLE_PARAM), GraphValue::Bool(true));
+        .insert(key(Keys::PROPERTY_POLE_PARAM), variable_value(pole));
 
-    let diagnostic = error(&graph.builder, "animation3d.property_unknown");
+    let diagnostic = error(&graph.builder, "animation3d.property_invalid");
     assert_eq!(diagnostic.element, Some(GraphElementId::Node(node)));
     assert_eq!(
         diagnostic.property,
         Some(reference(Keys::PROPERTY_POLE_PARAM))
+    );
+    assert!(
+        diagnostic.message.contains("expected a Vec3 variable"),
+        "{}",
+        diagnostic.message
     );
 }
 

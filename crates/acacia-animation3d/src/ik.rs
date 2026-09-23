@@ -191,11 +191,15 @@ pub fn solve_two_bone_ik(
 /// Iteratively rotates each joint in the `chain` (ordered root to tip) to
 /// minimise the distance between the tip and `target`. Stops early when the
 /// tip is within `tolerance` of the target or after `max_iterations` passes.
+/// A model-space `pole` then turns the solved chain about its root-to-end
+/// axis so the interior joints bend toward it.
+#[allow(clippy::too_many_arguments)]
 pub fn solve_ccd_ik(
     skeleton: &Skeleton,
     pose: &mut PoseBuffer,
     chain: &[u16],
     target: Vec3,
+    pole: Option<Vec3>,
     max_iterations: u8,
     tolerance: f32,
     weight: f32,
@@ -261,6 +265,10 @@ pub fn solve_ccd_ik(
         }
     }
 
+    if let Some(pole) = pole {
+        bend_chain_toward_pole(skeleton, pose, chain, pole);
+    }
+
     // Blend solved pose with original.
     if weight < 1.0 - 1e-6 {
         for (k, &bone_idx) in chain.iter().enumerate() {
@@ -287,11 +295,15 @@ pub fn solve_ccd_ik(
 /// Performs alternating forward and backward passes to move joints in `chain`
 /// (ordered root to tip) so the tip reaches `target`, maintaining bone lengths.
 /// Converges when the tip is within `tolerance` or after `max_iterations`.
+/// A model-space `pole` then turns the solved chain about its root-to-end
+/// axis so the interior joints bend toward it.
+#[allow(clippy::too_many_arguments)]
 pub fn solve_fabrik(
     skeleton: &Skeleton,
     pose: &mut PoseBuffer,
     chain: &[u16],
     target: Vec3,
+    pole: Option<Vec3>,
     max_iterations: u8,
     tolerance: f32,
     weight: f32,
@@ -389,6 +401,10 @@ pub fn solve_fabrik(
         pose.transforms[bone].rotation = local.rotation;
     }
 
+    if let Some(pole) = pole {
+        bend_chain_toward_pole(skeleton, pose, chain, pole);
+    }
+
     // Blend solved pose with original.
     if weight < 1.0 - 1e-6 {
         for (k, &bone_idx) in chain.iter().enumerate() {
@@ -404,6 +420,52 @@ pub fn solve_fabrik(
             };
         }
     }
+}
+
+/// Turns a solved chain about its root-to-end axis so that its interior joints
+/// bend toward `pole`, a model-space point projected onto the plane
+/// perpendicular to that axis like the pole of [`solve_two_bone_ik`]. The end
+/// joint lies on the axis, so its position does not move.
+fn bend_chain_toward_pole(skeleton: &Skeleton, pose: &mut PoseBuffer, chain: &[u16], pole: Vec3) {
+    let model = compute_model_transforms(skeleton, pose);
+    let root = chain[0] as usize;
+    let root_pos = position_from_mat4(&model[root]);
+    let end_pos = position_from_mat4(&model[chain[chain.len() - 1] as usize]);
+    let axis = (end_pos - root_pos).normalize_or_zero();
+    let off_axis = |point: Vec3| {
+        let offset = point - root_pos;
+        offset - axis * offset.dot(axis)
+    };
+    let bend = chain[1..chain.len() - 1]
+        .iter()
+        .map(|&bone| off_axis(position_from_mat4(&model[bone as usize])))
+        .sum::<Vec3>()
+        .normalize_or_zero();
+    let toward_pole = off_axis(pole).normalize_or_zero();
+    if axis.length_squared() < 1e-6
+        || bend.length_squared() < 1e-6
+        || toward_pole.length_squared() < 1e-6
+    {
+        return;
+    }
+
+    // Signed angle about the axis; a half turn keeps the axis, unlike
+    // `Quat::from_rotation_arc`.
+    let angle = axis
+        .dot(bend.cross(toward_pole))
+        .atan2(bend.dot(toward_pole));
+    let rotation = Quat::from_axis_angle(axis, angle) * rotation_from_model_mat4(&model[root]);
+    let parent = skeleton.parent_indices[root];
+    let parent_model = if parent < 0 {
+        Mat4::IDENTITY
+    } else {
+        model[parent as usize]
+    };
+    let local = model_to_local(
+        &Mat4::from_rotation_translation(rotation, root_pos),
+        &parent_model,
+    );
+    pose.transforms[root].rotation = local.rotation;
 }
 
 // ---------------------------------------------------------------------------

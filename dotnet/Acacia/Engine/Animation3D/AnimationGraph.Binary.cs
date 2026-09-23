@@ -208,6 +208,7 @@ internal static class AnimationGraphBinary
                 foreach (var bone in ik.Chain)
                     writer.Write(bone.Value);
                 writer.Write(ik.Target.Value);
+                WriteOptionalParameter(writer, ik.Pole);
                 writer.Write(ik.Weight.Value);
                 EnumGuards.ThrowIfUndefined(ik.Solver, nameof(ik));
                 if (ik.MaxIterations == 0)
@@ -296,11 +297,17 @@ internal static class AnimationGraphBinary
                     AnimationGraph.RequireNonNegative(setting.RotationStiffness, nameof(fbik));
                     AnimationGraph.RequireNonNegative(setting.PositionStiffness, nameof(fbik));
                     AnimationGraph.RequireFinite(setting.PreferredAngles, nameof(fbik));
+                    AnimationGraph.RequireAxisLimit(setting.XLimit, nameof(fbik));
+                    AnimationGraph.RequireAxisLimit(setting.YLimit, nameof(fbik));
+                    AnimationGraph.RequireAxisLimit(setting.ZLimit, nameof(fbik));
                     writer.Write(setting.Bone.Value);
                     writer.Write(setting.RotationStiffness);
                     writer.Write(setting.PositionStiffness);
                     WriteVector3(writer, setting.PreferredAngles);
                     writer.Write((byte)(setting.UsePreferredAngles ? 1 : 0));
+                    WriteAxisLimit(writer, setting.XLimit);
+                    WriteAxisLimit(writer, setting.YLimit);
+                    WriteAxisLimit(writer, setting.ZLimit);
                 }
                 if (fbik.Solver.Iterations == 0)
                     throw new InvalidOperationException("FullBodyIK iterations must be greater than zero.");
@@ -523,6 +530,15 @@ internal static class AnimationGraphBinary
         writer.Write(value.X);
         writer.Write(value.Y);
         writer.Write(value.Z);
+    }
+
+    private static void WriteAxisLimit(BinaryWriter writer, AnimationAxisLimit limit)
+    {
+        writer.Write((byte)limit.Kind);
+        if (limit.Kind != AnimationAxisLimitKind.Limited)
+            return;
+        writer.Write(limit.MinDegrees);
+        writer.Write(limit.MaxDegrees);
     }
 
     private static void WriteAsset(BinaryWriter writer, AssetId id)

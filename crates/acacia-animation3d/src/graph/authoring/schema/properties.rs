@@ -88,6 +88,11 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
         Keys::NODE_IK_CHAIN => vec![
             bone_chain(),
             target(),
+            optional(
+                Keys::PROPERTY_POLE_PARAM,
+                "Pole Parameter",
+                Keys::TYPE_VEC3_PARAMETER,
+            ),
             weight(),
             integer(Keys::PROPERTY_MAX_ITERATIONS, "Maximum Iterations", 10),
             float(

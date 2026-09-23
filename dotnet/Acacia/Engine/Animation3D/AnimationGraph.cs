@@ -77,6 +77,20 @@ public enum FullBodyIKRootBehavior : byte
     Free = 2,
 }
 
+public enum AnimationAxisLimitKind : byte
+{
+    Free = 0,
+    Limited = 1,
+    Locked = 2,
+}
+
+public readonly record struct AnimationAxisLimit(AnimationAxisLimitKind Kind, float MinDegrees = 0f, float MaxDegrees = 0f)
+{
+    public static AnimationAxisLimit Free => default;
+    public static AnimationAxisLimit Locked => new(AnimationAxisLimitKind.Locked);
+    public static AnimationAxisLimit Limited(float minDegrees, float maxDegrees) => new(AnimationAxisLimitKind.Limited, minDegrees, maxDegrees);
+}
+
 public readonly record struct AnimationFloat(AnimationParameterId Id, string Name)
 {
     public AnimationCondition GreaterThan(float value) => AnimationCondition.Float(this, AnimationCompareOp.Greater, value);
@@ -234,6 +248,7 @@ public sealed record AnimationIKChainNodeDescriptor(
     AnimationNodeId Input,
     IReadOnlyList<BoneIndex> Chain,
     AnimationParameterId Target,
+    AnimationParameterId? Pole,
     AnimationParameterId Weight,
     ChainIKSolver Solver,
     byte MaxIterations,
@@ -280,7 +295,10 @@ public sealed record AnimationFullBodyIKBoneSetting(
     float RotationStiffness = 0f,
     float PositionStiffness = 0f,
     Vector3 PreferredAngles = default,
-    bool UsePreferredAngles = false);
+    bool UsePreferredAngles = false,
+    AnimationAxisLimit XLimit = default,
+    AnimationAxisLimit YLimit = default,
+    AnimationAxisLimit ZLimit = default);
 
 public sealed record AnimationFullBodyIKSolverSettings(
     byte Iterations = 8,

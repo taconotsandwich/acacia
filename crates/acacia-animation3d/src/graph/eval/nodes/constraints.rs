@@ -86,6 +86,7 @@ impl Evaluation<'_, '_, '_, '_> {
             GraphNode::IKChain { input, config, out } => {
                 copy_pose_slot(arena, *input, *out);
                 let target = params.vec3(config.target_param);
+                let pole = config.pole_param.map(|pole| params.vec3(pole));
                 let weight = params.float(config.blend_weight);
                 // A chain is atomic: omitting any member bypasses the solver.
                 if let Some(chain) = ctx.bone_chain(&config.bone_chain) {
@@ -95,6 +96,7 @@ impl Evaluation<'_, '_, '_, '_> {
                             arena.slot_mut(*out),
                             &chain,
                             target,
+                            pole,
                             config.max_iterations,
                             config.convergence_threshold,
                             weight,
@@ -104,6 +106,7 @@ impl Evaluation<'_, '_, '_, '_> {
                             arena.slot_mut(*out),
                             &chain,
                             target,
+                            pole,
                             config.max_iterations,
                             config.convergence_threshold,
                             weight,

@@ -51,6 +51,8 @@
           Link="Fixtures/cell_orientations.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../../crates/acacia-animation3d/tests/fixtures/animation-graph-motion-match.bin"
           Link="Fixtures/animation-graph-motion-match.bin" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../../crates/acacia-animation3d/tests/fixtures/animation-graph-ik.bin"
+          Link="Fixtures/animation-graph-ik.bin" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Timeline/*.cs"
           Link="Fixtures/TimelineSources/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

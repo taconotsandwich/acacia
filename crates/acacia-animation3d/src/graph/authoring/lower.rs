@@ -305,7 +305,7 @@ fn lower_ik_chain(
                 Keys::PROPERTY_TARGET_PARAM,
                 context.parameter_ids,
             )?,
-            pole_parameter: None,
+            pole_parameter: context.optional_vec3_parameter(node, Keys::PROPERTY_POLE_PARAM)?,
             weight_parameter: required_parameter(
                 node,
                 Keys::PROPERTY_BLEND_WEIGHT,

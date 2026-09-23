@@ -202,6 +202,7 @@ public class AnimationGraphApiTests
         Assert.Throws<ArgumentNullException>(() => graph.IKChain(pose, null!, target, weight));
         Assert.Throws<ArgumentOutOfRangeException>(() => graph.IKChain(pose, new[] { new BoneIndex(0), new BoneIndex(1) }, target, weight, (ChainIKSolver)255));
         Assert.Throws<ArgumentOutOfRangeException>(() => graph.IKChain(pose, new[] { new BoneIndex(0), new BoneIndex(1) }, target, weight, maxIterations: 0));
+        Assert.Throws<ArgumentException>(() => graph.IKChain(pose, new[] { new BoneIndex(0), new BoneIndex(1) }, target, weight, pole: default(AnimationVector3)));
         Assert.Throws<ArgumentOutOfRangeException>(() => graph.LookAt(pose, new[] { new BoneIndex(0) }, target, chainWeights: new[] { float.NaN }));
         Assert.Throws<ArgumentOutOfRangeException>(() => graph.FullBodyIKEffector(0, target, pole, positionAlpha: 1.1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => graph.MotionMatch(database, queryRate: 0));
@@ -354,6 +355,75 @@ public class AnimationGraphApiTests
             descriptor.Slots,
             new AnimationNodeDescriptor[] { node with { SteeringHalfLife = halfLife } },
             node.Id);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => AnimationGraphBinary.Write(malformed));
+    }
+
+    [Fact]
+    public void AnimationGraph_IKPoleAndAxisLimitsWriteTheSharedFixture()
+    {
+        var skeleton = AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:ik"));
+        var clip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:ik"));
+        var graph = AnimationGraph.Create("IK", skeleton);
+        var target = graph.Vector3("target", new Vector3(0.5f, 1.5f, 0.25f));
+        var pole = graph.Vector3("pole", new Vector3(0f, 1f, 2f));
+        var weight = graph.Float("weight", 1f);
+        var targetRotation = graph.Vector3("targetRotation");
+        var chain = graph.IKChain(
+            graph.Clip(clip),
+            new BoneIndex[] { 1, 2, 3, 4 },
+            target,
+            weight,
+            ChainIKSolver.Ccd,
+            maxIterations: 12,
+            convergenceThreshold: 0.002f,
+            pole: pole);
+        var boneSetting = new AnimationFullBodyIKBoneSetting(
+            2,
+            RotationStiffness: 0.25f,
+            PositionStiffness: 0.1f,
+            PreferredAngles: new Vector3(10f, 0f, -5f),
+            UsePreferredAngles: true,
+            XLimit: AnimationAxisLimit.Free,
+            YLimit: AnimationAxisLimit.Locked,
+            ZLimit: AnimationAxisLimit.Limited(-30f, 45f));
+        graph.Output(graph.FullBodyIK(
+            chain,
+            new[] { graph.FullBodyIKEffector(4, target, targetRotation, 0.9f, 0.5f, 0.75f, 3) },
+            new[] { boneSetting },
+            new AnimationFullBodyIKSolverSettings(10, 1.2f, false, 60f, 1.1f, FullBodyIKRootBehavior.Pinned)));
+
+        // The Rust decoder test reads the same file: both writers must agree byte for byte.
+        var fixture = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "animation-graph-ik.bin"));
+        Assert.Equal(fixture, AnimationGraphBinary.Write(graph.Build()));
+    }
+
+    [Theory]
+    [InlineData(AnimationAxisLimitKind.Limited, 10f, -10f)]
+    [InlineData(AnimationAxisLimitKind.Limited, float.NaN, 5f)]
+    [InlineData(AnimationAxisLimitKind.Limited, 0f, float.PositiveInfinity)]
+    [InlineData((AnimationAxisLimitKind)3, 0f, 0f)]
+    public void AnimationGraph_FullBodyIKRejectsInvalidAxisLimits(AnimationAxisLimitKind kind, float minDegrees, float maxDegrees)
+    {
+        var limit = new AnimationAxisLimit(kind, minDegrees, maxDegrees);
+        var graph = AnimationGraph.Create("BadAxisLimit");
+        var target = graph.Vector3("target");
+        var rotation = graph.Vector3("rotation");
+        var pose = graph.Clip(AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:ik")));
+        var effectors = new[] { graph.FullBodyIKEffector(2, target, rotation) };
+        Assert.Throws<ArgumentOutOfRangeException>(() => graph.FullBodyIK(pose, effectors, new[] { new AnimationFullBodyIKBoneSetting(0, YLimit: limit) }));
+
+        graph.Output(graph.FullBodyIK(pose, effectors, new[] { new AnimationFullBodyIKBoneSetting(0) }));
+        var descriptor = graph.Build();
+        var node = Assert.IsType<AnimationFullBodyIKNodeDescriptor>(descriptor.Nodes[1]);
+        var malformedNode = node with { BoneSettings = new[] { node.BoneSettings[0] with { YLimit = limit } } };
+        var malformed = new AnimationGraphDescriptor(
+            "MalformedAxisLimit",
+            default,
+            descriptor.Parameters,
+            descriptor.Slots,
+            new AnimationNodeDescriptor[] { descriptor.Nodes[0], malformedNode },
+            malformedNode.Id);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => AnimationGraphBinary.Write(malformed));
     }

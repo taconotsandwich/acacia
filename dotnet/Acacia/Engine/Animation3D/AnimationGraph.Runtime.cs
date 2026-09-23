@@ -177,11 +177,14 @@ public sealed class AnimationGraph
         AnimationFloat weight,
         ChainIKSolver solver = ChainIKSolver.Fabrik,
         byte maxIterations = 10,
-        float convergenceThreshold = 0.001f)
+        float convergenceThreshold = 0.001f,
+        AnimationVector3? pole = null)
     {
         ArgumentNullException.ThrowIfNull(chain);
         RequirePose(input, nameof(input));
         RequireParameter(target.Id, nameof(target));
+        if (pole.HasValue)
+            RequireParameter(pole.Value.Id, nameof(pole));
         RequireParameter(weight.Id, nameof(weight));
         EnumGuards.ThrowIfUndefined(solver, nameof(solver));
         if (chain.Count < 2)
@@ -194,6 +197,7 @@ public sealed class AnimationGraph
             input.Id,
             chain.ToArray(),
             target.Id,
+            pole?.Id,
             weight.Id,
             solver,
             maxIterations,
@@ -513,6 +517,18 @@ public sealed class AnimationGraph
             RequireWeight(weight, name);
     }
 
+    internal static void RequireAxisLimit(AnimationAxisLimit limit, string name)
+    {
+        EnumGuards.ThrowIfUndefined(limit.Kind, name);
+        if (limit.Kind != AnimationAxisLimitKind.Limited)
+            return;
+
+        RequireFinite(limit.MinDegrees, name);
+        RequireFinite(limit.MaxDegrees, name);
+        if (limit.MinDegrees > limit.MaxDegrees)
+            throw new ArgumentOutOfRangeException(name, limit, "Axis limit minimum must not exceed its maximum.");
+    }
+
     private static void RequireFootPlacementSettings(AnimationFootPlacementSettings settings, string name)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -541,6 +557,9 @@ public sealed class AnimationGraph
         RequireNonNegative(setting.RotationStiffness, name);
         RequireNonNegative(setting.PositionStiffness, name);
         RequireFinite(setting.PreferredAngles, name);
+        RequireAxisLimit(setting.XLimit, name);
+        RequireAxisLimit(setting.YLimit, name);
+        RequireAxisLimit(setting.ZLimit, name);
     }
 
     private static void RequireFullBodyIKSolver(AnimationFullBodyIKSolverSettings solver, string name)

@@ -251,11 +251,11 @@ pub(super) fn emit_node(
             })
         }
         AnimationNodeDescriptor::FullBodyIK {
+            id,
             input,
             effectors,
             bone_settings,
             solver,
-            ..
         } => Ok(GraphNode::FullBodyIK {
             input: node_slot(slot_by_node, *input)?,
             config: FullBodyIKConfig {
@@ -281,7 +281,7 @@ pub(super) fn emit_node(
                         })
                     })
                     .collect::<Result<_, DescriptorCompileError>>()?,
-                bone_settings: bone_settings.clone(),
+                bone_settings: checked_bone_settings(*id, bone_settings)?,
                 solver: solver.clone(),
             },
             out,
@@ -491,6 +491,30 @@ fn resolve_parameter(
         });
     }
     Ok(binding.index)
+}
+
+/// The solver clamps limited axes with `f32::clamp`, which needs finite bounds
+/// in order.
+fn checked_bone_settings(
+    node: AnimationNodeId,
+    settings: &[FBIKBoneSetting],
+) -> Result<Vec<FBIKBoneSetting>, DescriptorCompileError> {
+    let limits = settings
+        .iter()
+        .flat_map(|setting| [setting.x_limit, setting.y_limit, setting.z_limit]);
+    for limit in limits {
+        if let AxisLimit::Limited { min, max } = limit
+            && !(min.is_finite() && max.is_finite() && min <= max)
+        {
+            return Err(DescriptorCompileError::InvalidNodeInput {
+                node: node.0,
+                reason: format!(
+                    "full-body IK axis limit [{min}, {max}] must be finite with min <= max"
+                ),
+            });
+        }
+    }
+    Ok(settings.to_vec())
 }
 
 fn node_slot(

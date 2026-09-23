@@ -45,6 +45,8 @@ pub(crate) enum AnimationGraphDecodeError {
     UnknownChainSolver(u8),
     #[error("unknown full-body IK root behavior {0}")]
     UnknownRootBehavior(u8),
+    #[error("unknown full-body IK axis limit {0}")]
+    UnknownAxisLimit(u8),
 }
 
 mod reader;
@@ -305,6 +307,7 @@ fn read_pose_constraint_node(
                 bone_chain.push(reader.read_u16()?);
             }
             let target_parameter = read_parameter_id(reader)?;
+            let pole_parameter = read_optional_parameter(reader)?;
             let weight_parameter = read_parameter_id(reader)?;
             let solver = read_chain_solver(reader.read_u8()?)?;
             let max_iterations = reader.read_u8()?;
@@ -315,7 +318,7 @@ fn read_pose_constraint_node(
                 config: AnimationChainIKDescriptor {
                     bone_chain,
                     target_parameter,
-                    pole_parameter: None,
+                    pole_parameter,
                     weight_parameter,
                     max_iterations,
                     convergence_threshold,
@@ -389,9 +392,9 @@ fn read_pose_constraint_node(
                     position_stiffness: reader.read_f32()?,
                     preferred_angles: read_vec3(reader)?,
                     use_preferred_angles: reader.read_bool()?,
-                    x_limit: AxisLimit::Free,
-                    y_limit: AxisLimit::Free,
-                    z_limit: AxisLimit::Free,
+                    x_limit: read_axis_limit(reader)?,
+                    y_limit: read_axis_limit(reader)?,
+                    z_limit: read_axis_limit(reader)?,
                 });
             }
 
@@ -564,5 +567,17 @@ fn read_root_behavior(value: u8) -> Result<FBIKRootBehavior, AnimationGraphDecod
         1 => Ok(FBIKRootBehavior::Pinned),
         2 => Ok(FBIKRootBehavior::Free),
         value => Err(AnimationGraphDecodeError::UnknownRootBehavior(value)),
+    }
+}
+
+fn read_axis_limit(reader: &mut GraphReader<'_>) -> Result<AxisLimit, AnimationGraphDecodeError> {
+    match reader.read_u8()? {
+        0 => Ok(AxisLimit::Free),
+        1 => Ok(AxisLimit::Limited {
+            min: reader.read_f32()?,
+            max: reader.read_f32()?,
+        }),
+        2 => Ok(AxisLimit::Locked),
+        value => Err(AnimationGraphDecodeError::UnknownAxisLimit(value)),
     }
 }
