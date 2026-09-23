@@ -154,8 +154,7 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
 #[test]
 fn gpu_probe_test_source_inventory_is_derived_and_exact() {
     let root = gpu_workspace_root();
-    let mut rust_sources = Vec::new();
-    collect_rust_sources(&root.join("crates"), &mut rust_sources);
+    let rust_sources = collect_rust_sources(&root);
     let companions = redirect_companions(&root);
     let discovered = rust_sources
         .iter()
@@ -350,23 +349,24 @@ fn gpu_workspace_root() -> std::path::PathBuf {
         .to_path_buf()
 }
 
-fn collect_rust_sources(directory: &std::path::Path, output: &mut Vec<std::path::PathBuf>) {
-    let mut entries = std::fs::read_dir(directory)
-        .unwrap_or_else(|error| panic!("read {}: {error}", directory.display()))
-        .collect::<Result<Vec<_>, _>>()
-        .unwrap_or_else(|error| panic!("read entry under {}: {error}", directory.display()));
-    entries.sort_by_key(std::fs::DirEntry::file_name);
-    for entry in entries {
-        let path = entry.path();
-        let file_type = entry
-            .file_type()
-            .unwrap_or_else(|error| panic!("inspect {}: {error}", path.display()));
-        if file_type.is_dir() {
-            collect_rust_sources(&path, output);
-        } else if file_type.is_file() && path.extension() == Some(std::ffi::OsStr::new("rs")) {
-            output.push(path);
-        }
-    }
+fn collect_rust_sources(root: &std::path::Path) -> Vec<std::path::PathBuf> {
+    crate::git_source_files::enumerate(
+        root,
+        ["crates"],
+        "list workspace files",
+        "git returned a non-UTF-8 workspace path",
+        |command| command.output(),
+        |relative| {
+            let relative = std::path::PathBuf::from(relative);
+            (root.join(&relative).is_file()
+                && relative.extension() == Some(std::ffi::OsStr::new("rs")))
+            .then_some(relative)
+        },
+    )
+    .unwrap_or_else(|error| panic!("{error}"))
+    .into_iter()
+    .map(|relative| root.join(relative))
+    .collect()
 }
 
 fn source_contains_gpu_probe_test(path: &std::path::Path, companions: &RedirectCompanions) -> bool {
