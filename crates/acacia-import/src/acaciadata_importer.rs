@@ -52,6 +52,7 @@ impl AcaciaDataImporter {
         typed.insert(animation_clips::animation_clip_3d(animation3d_enabled));
         typed.insert(retarget::retarget_map(animation3d_enabled));
         typed.insert(motion_database::motion_database(animation3d_enabled));
+        typed.insert(Arc::new(timeline::TimelineImporter));
         #[cfg(feature = "acacia-graph")]
         typed.insert(Arc::new(crate::acaciadata_graph::GraphImporter::new(
             GraphCompilerRegistry::new(),
@@ -147,4 +148,5 @@ mod shape_profile;
 mod source;
 mod tiledata3d;
 mod tilesets3d;
+mod timeline;
 mod typed;

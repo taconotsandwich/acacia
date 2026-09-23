@@ -24,6 +24,7 @@ mod retarget;
 mod shape_profile;
 #[cfg(feature = "acacia-tilemap3d")]
 mod tile_data3d;
+mod timeline;
 
 #[test]
 fn importer_rejects_untyped_acaciadata() {
