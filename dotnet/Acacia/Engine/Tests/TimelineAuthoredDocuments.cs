@@ -1,0 +1,169 @@
+using Acacia.Engine.Serialization;
+using Acacia.Engine.Timeline;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+/// <summary>
+/// Timeline <c>.acaciadata</c> documents as the editor writes them, and the importer's bake of
+/// them: the whole TOML document, <c>type</c> tag included, encoded as one binary value table.
+/// </summary>
+internal static class TimelineAuthoredDocuments
+{
+    /// <summary>
+    /// <c>create_timeline_asset</c>, then <c>timeline_add_track</c> and <c>timeline_add_clip</c> for
+    /// each transform track type, in the exact text the editor's <c>toml_edit</c> writer produces.
+    /// </summary>
+    internal const string EditorAuthored = """
+        type = "Timeline"
+        schema = "acacia.timeline.v1"
+        duration = 4
+        markers = []
+        groups = []
+
+        [[bindings]]
+        id = "Cube"
+        kind = "Entity"
+        required = true
+
+        [[tracks]]
+        id = "track-1a2b3c4d"
+        name = "Position"
+        type = "TransformPosition"
+        binding = "Cube"
+        muted = false
+        locked = false
+
+        [[tracks.clips]]
+        id = "clip-5e6f7a8b"
+        start = 0.0
+        duration = 2.0
+        interpolation = "Linear"
+        keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 2.0, value = [0.0, 2.0, 0.0] }]
+
+        [[tracks]]
+        id = "track-2b3c4d5e"
+        name = "Rotation"
+        type = "TransformRotation"
+        binding = "Cube"
+        muted = false
+        locked = false
+
+        [[tracks.clips]]
+        id = "clip-6f7a8b9c"
+        start = 1.0
+        duration = 2.5
+        interpolation = "Linear"
+        keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0, 1.0] }, { time = 2.5, value = [0.0, 0.7071067690849304, 0.0, 0.7071067690849304] }]
+
+        [[tracks]]
+        id = "track-3c4d5e6f"
+        name = "Scale"
+        type = "TransformScale"
+        binding = "Cube"
+        muted = false
+        locked = false
+
+        [[tracks.clips]]
+        id = "clip-7a8b9c0d"
+        start = 0.5
+        duration = 3.0
+        interpolation = "Linear"
+        keyframes = [{ time = 0.0, value = [1.0, 1.0, 1.0] }, { time = 3.0, value = [1.5, 1.5, 1.5] }]
+        """;
+
+    /// <summary>
+    /// The editor-authored tracks plus a slot of every binding kind, clip timing options, a marker
+    /// and a group. The editor does not author markers, groups or non-entity slots yet, so those
+    /// use the loader schema.
+    /// </summary>
+    internal const string FullSchema = """
+        type = "Timeline"
+        schema = "acacia.timeline.v1"
+        duration = 4
+
+        [[bindings]]
+        id = "Cube"
+        kind = "Entity"
+        required = true
+
+        [[bindings]]
+        id = "Rig"
+        kind = "CameraRig"
+        required = true
+
+        [[bindings]]
+        id = "Director"
+        kind = "TimeControl"
+        required = true
+
+        [[bindings]]
+        id = "Prop"
+        kind = "Asset"
+        required = true
+
+        [[bindings]]
+        id = "Intro"
+        kind = "Timeline"
+        required = true
+
+        [[tracks]]
+        id = "track-1a2b3c4d"
+        name = "Position"
+        type = "TransformPosition"
+        binding = "Cube"
+        muted = false
+        locked = false
+
+        [[tracks.clips]]
+        id = "clip-5e6f7a8b"
+        start = 0.0
+        duration = 2.0
+        speed = 1.5
+        blend_in = 0.5
+        blend_in_curve = "InOutQuad"
+        pre_extrapolation = "Hold"
+        post_extrapolation = "Loop"
+        interpolation = "Linear"
+        keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 2.0, value = [0.0, 2.0, 0.0] }]
+
+        [[tracks]]
+        id = "track-2b3c4d5e"
+        name = "Rotation"
+        type = "TransformRotation"
+        binding = "Cube"
+        muted = true
+        locked = true
+
+        [[tracks.clips]]
+        id = "clip-6f7a8b9c"
+        start = 1.0
+        duration = 2.5
+        interpolation = "Linear"
+        keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0, 1.0] }, { time = 2.5, value = [0.0, 0.7071067690849304, 0.0, 0.7071067690849304] }]
+
+        [[markers]]
+        id = "marker-0c1d2e3f"
+        type = "Signal"
+        time = 1.5
+        binding = "Cube"
+        payload = { cue = "door" }
+
+        [[groups]]
+        id = "group-4a5b6c7d"
+        name = "Cube transform"
+        tracks = ["track-1a2b3c4d", "track-2b3c4d5e"]
+        """;
+
+    /// <summary>Encode <paramref name="toml"/> the way the importer bakes a typed data asset.</summary>
+    internal static byte[] Bake(string toml) =>
+        BinaryValueWriter.EncodeTable(TimelineTomlText.Parse(toml)!);
+
+    /// <summary>Hand the baked document to the data-asset reader under a new asset id.</summary>
+    internal static AssetId Cache(string toml)
+    {
+        var id = AssetId.New();
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, Bake(toml)));
+        return id;
+    }
+}

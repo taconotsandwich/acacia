@@ -746,9 +746,11 @@
     <Compile Include="Timeline/TimelineClip.cs" />
     <Compile Include="Timeline/TimelineClipBuilderRegistry.cs" />
     <Compile Include="Timeline/TimelineCurveClip.cs" />
+    <Compile Include="Timeline/TimelineDataAsset.cs" />
     <Compile Include="Timeline/TimelineIds.cs" />
     <Compile Include="Timeline/TimelineMarker.cs" />
     <Compile Include="Timeline/TimelineMethodCallClip.cs" />
+    <Compile Include="Timeline/TimelinePlayer.Authoring.cs" />
     <Compile Include="Timeline/TimelinePlayer.Controls.cs" />
     <Compile Include="Timeline/TimelinePlayer.cs" />
     <Compile Include="Timeline/TimelineRegistry.cs" />

@@ -32,10 +32,6 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// <summary>Playback direction for PingPong mode. +1 forward, -1 backward.</summary>
     private int _direction = 1;
 
-    // -----------------------------------------------------------------
-    // Serialized fields
-    // -----------------------------------------------------------------
-
     private TimelineAsset? _timeline;
 
     /// <summary>
@@ -115,9 +111,6 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         }
     }
 
-    /// <summary>If true, calls <see cref="Play"/> automatically when the script first starts.</summary>
-    public bool PlayOnStart { get; set; }
-
     /// <summary>How playback wraps at the end of the timeline.</summary>
     public WrapMode WrapMode { get; set; } = WrapMode.Once;
 
@@ -170,12 +163,6 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     // -----------------------------------------------------------------
     // Lifecycle
     // -----------------------------------------------------------------
-
-    /// <summary>Implements <see cref="IStart"/>. Honors <see cref="PlayOnStart"/>.</summary>
-    public void Start()
-    {
-        if (PlayOnStart) Play();
-    }
 
     /// <summary>Implements <see cref="IUpdate"/>. Delegates to <see cref="Tick"/>.</summary>
     public void Update() => Tick(Time.DeltaTime);

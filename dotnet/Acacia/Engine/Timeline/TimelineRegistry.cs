@@ -25,13 +25,9 @@ public static class TimelineRegistry
 {
     private static readonly ConcurrentDictionary<uint, Func<ITrackBinder>> _factories = new();
     private static readonly ConditionalWeakTable<ITrackBinder, object?> _issuedBinders = new();
-#if ACACIA_EDITOR
     private static readonly ConcurrentDictionary<string, TrackTypeId> _typeNames = new(StringComparer.Ordinal);
-#endif
     private static readonly ConcurrentDictionary<uint, Func<ITimelineMarkerHandler>> _markerFactories = new();
-#if ACACIA_EDITOR
     private static readonly ConcurrentDictionary<string, MarkerTypeId> _markerTypeNames = new(StringComparer.Ordinal);
-#endif
 
     /// <summary>
     /// Register a binder factory by <see cref="TrackTypeId"/>. The factory must construct a new
@@ -45,10 +41,9 @@ public static class TimelineRegistry
         _factories[id.Value] = factory;
     }
 
-#if ACACIA_EDITOR
     /// <summary>
-    /// Register a binder factory and associate it with a TOML track-type name. Custom track
-    /// types loaded from text use this name mapping to resolve their <see cref="TrackTypeId"/>.
+    /// Register a binder factory and associate it with an authored track-type name. Custom track
+    /// types in loaded timeline documents use this name mapping to resolve their <see cref="TrackTypeId"/>.
     /// </summary>
     public static void Register(string typeName, TrackTypeId id, Func<ITrackBinder> factory)
     {
@@ -60,7 +55,6 @@ public static class TimelineRegistry
         Register(id, factory);
         _typeNames[typeName] = id;
     }
-#endif
 
     /// <summary>
     /// Convenience overload for binder types with a parameterless constructor; equivalent to
@@ -71,7 +65,6 @@ public static class TimelineRegistry
         Register(id, static () => new TBinder());
     }
 
-#if ACACIA_EDITOR
     /// <summary>
     /// Convenience overload for named custom track types with a parameterless binder
     /// constructor.
@@ -97,7 +90,6 @@ public static class TimelineRegistry
         TimelineClipBuilderRegistry.Register(typeName, (clipId, start, duration, trackEntry, clipEntry) =>
             readClip(clipId, start, duration, trackEntry, clipEntry));
     }
-#endif
 
     /// <summary>
     /// Try to construct a fresh binder for the given track type id. Every successful call
@@ -139,14 +131,12 @@ public static class TimelineRegistry
     public static bool IsRegistered(TrackTypeId id) =>
         !id.IsUnbound && _factories.ContainsKey(id.Value);
 
-#if ACACIA_EDITOR
     /// <summary>Try to resolve a TOML track-type name registered by user code or a plugin.</summary>
     public static bool TryResolveTrackType(string typeName, out TrackTypeId id)
     {
         ArgumentException.ThrowIfNullOrEmpty(typeName);
         return _typeNames.TryGetValue(typeName, out id);
     }
-#endif
 
     /// <summary>Register a marker handler factory by marker type id.</summary>
     public static void RegisterMarker(MarkerTypeId id, Func<ITimelineMarkerHandler> factory)
@@ -157,7 +147,6 @@ public static class TimelineRegistry
         _markerFactories[id.Value] = factory;
     }
 
-#if ACACIA_EDITOR
     /// <summary>Register a marker type name and handler factory.</summary>
     public static void RegisterMarker(string typeName, MarkerTypeId id, Func<ITimelineMarkerHandler> factory)
     {
@@ -176,7 +165,6 @@ public static class TimelineRegistry
     {
         RegisterMarker(typeName, id, static () => new THandler());
     }
-#endif
 
     /// <summary>Try to construct a fresh handler for the given marker type id.</summary>
     public static bool TryCreateMarkerHandler(MarkerTypeId id, out ITimelineMarkerHandler? handler)
@@ -194,14 +182,12 @@ public static class TimelineRegistry
     public static bool IsMarkerRegistered(MarkerTypeId id) =>
         !id.IsUnbound && _markerFactories.ContainsKey(id.Value);
 
-#if ACACIA_EDITOR
     /// <summary>Try to resolve a TOML marker-type name registered by user code or a plugin.</summary>
     public static bool TryResolveMarkerType(string typeName, out MarkerTypeId id)
     {
         ArgumentException.ThrowIfNullOrEmpty(typeName);
         return _markerTypeNames.TryGetValue(typeName, out id);
     }
-#endif
 
     /// <summary>
     /// Remove every registration. Intended for test isolation; calling this in production
@@ -212,33 +198,24 @@ public static class TimelineRegistry
     internal static void Reset()
     {
         ClearRegistrations();
-#if ACACIA_EDITOR
         TimelineClipBuilderRegistry.ResetForTests();
-#endif
     }
 
     internal static void ResetForPlayExit()
     {
         ClearRegistrations();
-#if ACACIA_EDITOR
         TimelineClipBuilderRegistry.ResetForPlayExit();
-#endif
         GeneratedTrackBinders.Register();
     }
 
     private static void ClearRegistrations()
     {
         _factories.Clear();
-#if ACACIA_EDITOR
         _typeNames.Clear();
-#endif
         _markerFactories.Clear();
-#if ACACIA_EDITOR
         _markerTypeNames.Clear();
-#endif
     }
 
-#if ACACIA_EDITOR
     private static bool IsBuiltInTrackTypeName(string typeName) =>
         TryBuiltInTypeName<BuiltinTrackTypeId>(typeName, out _);
 
@@ -257,11 +234,9 @@ public static class TimelineRegistry
         id = declared ? Enum.Parse<TEnum>(typeName) : default;
         return declared;
     }
-#endif
 }
 
-#if ACACIA_EDITOR
-/// <summary>Reads a typed custom timeline clip from the pre-deserialized TOML view.</summary>
+/// <summary>Reads a typed custom timeline clip from the pre-deserialized timeline document.</summary>
 public delegate TClip TimelineClipReader<out TClip>(
     TimelineClipId id,
     float startTime,
@@ -269,4 +244,3 @@ public delegate TClip TimelineClipReader<out TClip>(
     IReadOnlyDictionary<string, object?> trackEntry,
     IReadOnlyDictionary<string, object?> clipEntry)
     where TClip : TimelineClip;
-#endif

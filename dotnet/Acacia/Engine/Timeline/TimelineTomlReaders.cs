@@ -1,4 +1,3 @@
-#if ACACIA_EDITOR
 using System.Numerics;
 using Acacia.Engine.Animation;
 using Acacia.Engine.Serialization;
@@ -146,4 +145,3 @@ public static class TimelineTomlReaders
             $"timeline TOML: '{field}' cannot be converted to float (got {raw.GetType()})"),
     };
 }
-#endif
