@@ -137,7 +137,7 @@ fn fixture() -> Fixture {
         .collect();
     let config = MotionDatabaseBuildConfig {
         sample_rate: SAMPLE_RATE,
-        pose_bones: vec![RIGHT_FOOT, LEFT_FOOT],
+        pose_bones: vec!["right_foot".into(), "left_foot".into()],
         trajectory_times: vec![0.1, 0.3],
         weights: FeatureWeights {
             pose_positions: 1.0,
@@ -146,7 +146,13 @@ fn fixture() -> Fixture {
             trajectory_facings: 1.5,
         },
     };
-    let database = build_database(skeleton_id, &skeleton, &sources, &server, &config).unwrap();
+    let database = {
+        let clips: Vec<_> = sources
+            .iter()
+            .map(|source| (*source, source.resolve(&server, skeleton_id).unwrap()))
+            .collect();
+        build_database(skeleton_id, &skeleton, &clips, &config).unwrap()
+    };
     let database_id = AssetId::new();
     load(&mut server, database_id, &database);
     Fixture {

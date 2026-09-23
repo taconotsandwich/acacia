@@ -12,6 +12,8 @@ use crate::motion_matching::builder::{MotionDatabaseBuildConfig, build_database}
 #[cfg(feature = "authoring")]
 use crate::motion_matching::database::MotionDatabase;
 use crate::motion_matching::database::MotionDatabaseLoader;
+#[cfg(feature = "authoring")]
+use crate::motion_matching::features::FeatureWeights;
 use crate::pose::{PoseArena, PoseBuffer};
 use crate::skeleton::SkeletonLoader;
 use crate::test_assets::load;
@@ -208,15 +210,16 @@ fn retargeted_database_features_and_runtime_sampling_use_target_space() {
     let mut fixture = fixture();
     let config = MotionDatabaseBuildConfig {
         sample_rate: 2.0,
-        pose_bones: vec![0, 1, 2],
+        pose_bones: vec!["root".into(), "arm".into(), "finger".into()],
         trajectory_times: vec![0.5],
-        ..MotionDatabaseBuildConfig::default()
+        weights: FeatureWeights::default(),
     };
+    let target_id = fixture.descriptor.target_skeleton;
+    let loaded = fixture.clip.resolve(&fixture.server, target_id).unwrap();
     let database = build_database(
-        fixture.descriptor.target_skeleton,
+        target_id,
         &fixture.target,
-        &[fixture.clip],
-        &fixture.server,
+        &[(fixture.clip, loaded)],
         &config,
     )
     .unwrap();

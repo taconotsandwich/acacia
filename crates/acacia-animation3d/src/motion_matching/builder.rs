@@ -1,53 +1,46 @@
-//! Motion database builder: construct MotionDatabase from a set of AnimationClip3D assets.
+//! Motion database builder: sample resolved clips into a MotionDatabase.
 
-use acacia_core::AssetId;
-use acacia_loader::AssetServer;
+use acacia_core::{Asset, AssetId};
+use serde::{Deserialize, Serialize};
 
 use crate::clip::AnimationClip3D;
 use crate::clip_source::{ClipSampleError, ClipSamplingScratch, ClipSource, LoadedClipSource};
 use crate::motion_matching::database::{MotionDatabase, TagMask};
 use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema, TrajectoryPoint};
+use crate::motion_matching::source::MOTION_DATABASE_SOURCE_SCHEMA;
 use crate::pose::PoseBuffer;
 use crate::skeleton::Skeleton;
 
-/// Configuration for database building.
-#[derive(Debug, Clone)]
+/// Revision of what the builder bakes. Import actions name it, so bump it
+/// whenever the same inputs would bake different bytes.
+pub const BUILDER_VERSION: u32 = 1;
+
+/// Feature settings of a database bake, as authored in its source.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MotionDatabaseBuildConfig {
     /// Sample rate in Hz.
     pub sample_rate: f32,
-    /// Bones contributing a character-space position and velocity.
-    pub pose_bones: Vec<u16>,
+    /// Names of the bones contributing a character-space position and velocity.
+    pub pose_bones: Vec<String>,
     /// Seconds ahead of each frame for the trajectory samples.
     pub trajectory_times: Vec<f32>,
     pub weights: FeatureWeights,
 }
 
-impl Default for MotionDatabaseBuildConfig {
-    fn default() -> Self {
-        Self {
-            sample_rate: 30.0,
-            pose_bones: vec![0, 1, 2, 3, 4, 5],
-            trajectory_times: vec![0.2, 0.4, 0.6, 1.0],
-            weights: FeatureWeights::default(),
-        }
-    }
-}
-
-/// Build a MotionDatabase by sampling concrete clips against a skeleton.
+/// Build a MotionDatabase by sampling clips bound to `skeleton`.
+///
+/// Each clip pairs the reference the database stores with its loaded assets.
+/// A frame's previous pose is sampled one step earlier through the clip's own
+/// time wrapping, so a looping clip's first frame sees its last one. Trajectory
+/// samples past the end of a non-looping clip stop at its last root position.
 pub fn build_database(
     skeleton_id: AssetId,
     skeleton: &Skeleton,
-    clips: &[ClipSource],
-    server: &AssetServer,
+    clips: &[(ClipSource, LoadedClipSource)],
     config: &MotionDatabaseBuildConfig,
 ) -> Result<MotionDatabase, MotionDatabaseBuildError> {
-    let bones = skeleton.bone_count as usize;
-    if bones == 0
-        || skeleton.rest_pose.len() != bones
-        || skeleton.parent_indices.len() != bones
-        || !skeleton.validate_parent_ordering()
-        || skeleton.parent_indices.iter().any(|parent| *parent < -1)
-    {
+    if skeleton.bone_count == 0 || skeleton.validate().is_err() {
         return Err(MotionDatabaseBuildError::InvalidConfig(
             "target skeleton has an invalid hierarchy or pose length",
         ));
@@ -62,27 +55,33 @@ pub fn build_database(
             "clip count exceeds the database range",
         ));
     }
+    let pose_bones = config
+        .pose_bones
+        .iter()
+        .map(|name| bone_index(skeleton, name))
+        .collect::<Result<_, _>>()?;
     let schema = MotionFeatureSchema::new(
         skeleton_id,
         skeleton,
-        config.pose_bones.clone(),
+        pose_bones,
         config.trajectory_times.clone(),
         config.weights,
     )
     .map_err(MotionDatabaseBuildError::InvalidConfig)?;
-    let loaded = clips
-        .iter()
-        .map(|clip| clip.resolve(server, skeleton_id))
-        .collect::<Result<Vec<_>, _>>()?;
     let sample_rate = config.sample_rate;
     let dt = 1.0 / sample_rate;
     let mut db = MotionDatabase::new(schema, sample_rate);
-    db.clips = clips.to_vec();
+    db.clips = clips.iter().map(|(source, _)| *source).collect();
     let mut features = Vec::new();
     let mut trajectory = Vec::with_capacity(db.schema.trajectory_times.len());
     let mut scratch = ClipSamplingScratch::default();
 
-    for (clip_index, loaded) in loaded.iter().enumerate() {
+    for (clip_index, (source, loaded)) in clips.iter().enumerate() {
+        let clip_error = |error| MotionDatabaseBuildError::Clip {
+            clip: source.clip_id,
+            error,
+        };
+        source.validate().map_err(clip_error)?;
         let clip = &loaded.clip;
         let frames = (f64::from(clip.duration) * f64::from(sample_rate))
             .ceil()
@@ -98,11 +97,14 @@ pub fn build_database(
         }
         for frame in 0..frames as usize {
             let time = (frame as f32 * dt).min(clip.duration.max(0.0));
-            let pose = sample_pose(skeleton, loaded, time, &mut scratch)?;
-            let previous = sample_pose(skeleton, loaded, (time - dt).max(0.0), &mut scratch)?;
+            let pose = sample_pose(skeleton, loaded, time, &mut scratch).map_err(clip_error)?;
+            let previous =
+                sample_pose(skeleton, loaded, time - dt, &mut scratch).map_err(clip_error)?;
             trajectory.clear();
             for &offset in &db.schema.trajectory_times {
-                let delta = loaded.root_motion_delta(time, time + offset)?;
+                let delta = loaded
+                    .root_motion_delta(time, time + offset)
+                    .map_err(clip_error)?;
                 trajectory.push(TrajectoryPoint::from_root_motion(delta));
             }
             db.schema.extract(
@@ -130,8 +132,35 @@ pub fn build_database(
 pub enum MotionDatabaseBuildError {
     #[error("invalid motion-database configuration: {0}")]
     InvalidConfig(&'static str),
-    #[error(transparent)]
-    Clip(#[from] ClipSampleError),
+    #[error(
+        "authored source must declare type = \"{type_name}\" and schema = \"{schema}\"",
+        type_name = MotionDatabase::TYPE_NAME,
+        schema = MOTION_DATABASE_SOURCE_SCHEMA
+    )]
+    Header,
+    #[error("pose bone '{0}' is not in the skeleton")]
+    MissingBone(String),
+    #[error("pose bone '{0}' names more than one bone of the skeleton")]
+    AmbiguousBone(String),
+    #[error("clip {clip}: {error}")]
+    Clip {
+        clip: AssetId,
+        #[source]
+        error: ClipSampleError,
+    },
+}
+
+fn bone_index(skeleton: &Skeleton, name: &str) -> Result<u16, MotionDatabaseBuildError> {
+    let mut matches = skeleton
+        .bone_names
+        .iter()
+        .enumerate()
+        .filter(|(_, bone)| *bone == name);
+    match (matches.next(), matches.next()) {
+        (Some((index, _)), None) => Ok(index as u16),
+        (None, _) => Err(MotionDatabaseBuildError::MissingBone(name.into())),
+        (Some(_), Some(_)) => Err(MotionDatabaseBuildError::AmbiguousBone(name.into())),
+    }
 }
 
 fn sample_pose(

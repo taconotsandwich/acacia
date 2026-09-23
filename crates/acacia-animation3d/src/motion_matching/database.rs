@@ -12,7 +12,7 @@ pub type TagMask = u64;
 const FORMAT_VERSION: u32 = 1;
 
 /// Pre-processed motion matching database. Asset type.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MotionDatabase {
     format_version: u32,
     pub schema: MotionFeatureSchema,

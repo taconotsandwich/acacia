@@ -17,6 +17,7 @@ const GROUPS: usize = 4;
 
 /// Relative weight of each feature group in the matching cost.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FeatureWeights {
     pub pose_positions: f32,
     pub pose_velocities: f32,

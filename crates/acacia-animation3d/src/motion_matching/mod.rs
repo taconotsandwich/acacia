@@ -7,3 +7,5 @@ pub mod trajectory;
 
 #[cfg(feature = "authoring")]
 pub mod builder;
+#[cfg(feature = "authoring")]
+pub mod source;
