@@ -84,10 +84,16 @@ namespace Acacia.SourceGenerator
                 Reject("the member must be a public readable and writable instance property or mutable field");
                 return;
             }
-            if (!IsCurveValueType(valueType, compilation))
+            if (ValueSupport(valueType, compilation) is not { } support)
             {
                 Reject("unsupported curve value type '" + valueType.ToDisplayString() +
-                    "'; use float, Vector2, Vector3, Vector4, Quaternion or Color");
+                    "'; use float, Vector2, Vector3, Vector4, Quaternion, Color, bool, int, an enum or AssetRef<T>");
+                return;
+            }
+            if (valueType.TypeKind == TypeKind.Enum && valueType.GetMembers().FirstOrDefault(enumMember =>
+                    enumMember is IFieldSymbol { HasConstantValue: true } && ReadsAsAssetReference(enumMember.Name)) is { } clash)
+            {
+                Reject("enum member '" + clash.ToDisplayString() + "' reads as an asset reference and cannot be a timeline key");
                 return;
             }
             if (!compilation.IsSymbolAccessibleWithin(component, track))
@@ -121,7 +127,7 @@ namespace Acacia.SourceGenerator
             source.AppendLine("if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext)");
             source.Append("global::Acacia.Engine.Timeline.TimelineRegistry.RegisterPropertyTrack<")
                 .Append(track.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)).Append(", ").Append(value)
-                .AppendLine(">(AcaciaTrackTypeName, AcaciaTrackTypeId); }");
+                .Append(">(AcaciaTrackTypeName, AcaciaTrackTypeId").Append(support.Reader).AppendLine("); }");
             source.Append("public string PropertyPath => ").Append(pathLiteral).AppendLine(";");
             source.Append("public string? ValidateClip(global::Acacia.Engine.Timeline.TimelineClip clip) => ")
                 .Append("clip is global::Acacia.Engine.Timeline.TimelineCurveClip<").Append(value)
@@ -129,7 +135,7 @@ namespace Acacia.SourceGenerator
             source.AppendLine("public void Evaluate(global::Acacia.Engine.EntityRef entity, global::Acacia.Engine.Timeline.TimelineClip clip, float localTime, float normalizedTime) {");
             source.Append("if (clip is not global::Acacia.Engine.Timeline.TimelineCurveClip<").Append(value)
                 .Append("> typed) throw new global::System.ArgumentException(").Append(diagnostic).AppendLine(", nameof(clip));");
-            source.AppendLine("Apply(entity, typed.Curve.Sample(localTime)); }");
+            source.Append("Apply(entity, typed.Curve.").Append(support.Sample).AppendLine("(localTime)); }");
             source.Append("public void Apply(global::Acacia.Engine.EntityRef entity, ").Append(value).AppendLine(" value) {");
             source.Append("var target = entity.Node?.Require<").Append(componentType)
                 .Append(">() ?? throw new global::System.InvalidOperationException(")
@@ -165,10 +171,29 @@ namespace Acacia.SourceGenerator
             "System.Numerics.Quaternion", "Acacia.Engine.Mathematics.Color",
         };
 
-        private static bool IsCurveValueType(ITypeSymbol type, Compilation compilation) =>
-            type.SpecialType == SpecialType.System_Single ||
-            CurveValueTypes.Any(name =>
-                SymbolEqualityComparer.Default.Equals(type, compilation.GetTypeByMetadataName(name)));
+        // The curve method a generated binder samples a supported value type with, and the key
+        // reader argument its registration passes; null for a type a property track cannot key.
+        // Discrete values (bool, int, enums, asset references) step and are never blended.
+        private static (string Sample, string Reader)? ValueSupport(ITypeSymbol type, Compilation compilation)
+        {
+            if (type.SpecialType == SpecialType.System_Single ||
+                CurveValueTypes.Any(name => SymbolEqualityComparer.Default.Equals(type, compilation.GetTypeByMetadataName(name))))
+                return ("Sample", "");
+            if (type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Int32)
+                return ("SampleStep", "");
+            const string keyReader = ", global::Acacia.Engine.Timeline.TimelineKeyReader.";
+            if (type.TypeKind == TypeKind.Enum)
+                return ("SampleStep", keyReader + "ForEnum<" + type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + ">()");
+            if (type is INamedTypeSymbol { TypeArguments: { Length: 1 } arguments } named &&
+                SymbolEqualityComparer.Default.Equals(named.OriginalDefinition, compilation.GetTypeByMetadataName("Acacia.Engine.AssetRef`1")))
+                return ("SampleStep", keyReader + "ForAsset<" + arguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + ">()");
+            return null;
+        }
+
+        // In a property track's keys only asset references may be strings that parse as an
+        // asset id (a GUID) or contain "://", so an enum member name must not look like one.
+        private static bool ReadsAsAssetReference(string name) =>
+            Guid.TryParse(name, out _) || name.Contains("://");
 
         private static bool DerivesFrom(INamedTypeSymbol type, INamedTypeSymbol? expected)
         {

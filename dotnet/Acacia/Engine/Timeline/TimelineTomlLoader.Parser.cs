@@ -204,7 +204,7 @@ public static partial class TimelineTomlLoader
     /// Read an asset reference from a document string: empty is <c>Empty</c>, an asset id is
     /// that asset, and anything else fails the load naming <paramref name="field"/>.
     /// </summary>
-    private static AssetRef<T> ParseAssetRef<T>(string raw, string field) where T : Asset
+    internal static AssetRef<T> ParseAssetRef<T>(string raw, string field) where T : Asset
     {
         if (string.IsNullOrEmpty(raw)) return AssetRef<T>.Empty;
         return AssetRef<T>.TryParse(raw, out var parsed)

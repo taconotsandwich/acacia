@@ -414,7 +414,9 @@ public partial class TimelinePlayer {
                 return true;
 
             default:
-                return false;
+                // Discrete values (bool, int, enums, asset references) post a selection instead.
+                return clip is ITimelineCurveClip curveClip
+                    && curveClip.TryPostDiscrete(targetEntity, binder, localTime, weight);
         }
     }
 }

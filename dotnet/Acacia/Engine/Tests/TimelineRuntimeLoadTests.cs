@@ -68,6 +68,32 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         Assert.Equal(new Color(1f, 0.5f, 0.25f, 1f), tint.Curve.Keyframes[^1].Value);
     }
 
+    [Fact]
+    public void DiscreteTrackDocument_LoadsSteppedThroughAssetSystemLikeTomlText()
+    {
+        TimelineAsset runtime = AssertLoadsLikeTomlText(TimelineAuthoredDocuments.DiscreteTracks);
+
+        Assert.Equal(
+            new[]
+            {
+                typeof(TimelineCurveClip<bool>), typeof(TimelineCurveClip<int>),
+                typeof(TimelineCurveClip<PropertyTrackLampMode>), typeof(TimelineCurveClip<AssetRef<PropertyTrackGlow>>),
+            },
+            runtime.Tracks.Select(track => Assert.Single(track.Clips).GetType()));
+        // The document leaves the interpolation mode out.
+        Assert.All(runtime.Tracks, track =>
+            Assert.Equal(InterpolationMode.Step, ((ITimelineCurveClip)track.Clips[0]).Interpolation));
+        var glow = (TimelineCurveClip<AssetRef<PropertyTrackGlow>>)runtime.Tracks[3].Clips[0];
+        Assert.Equal(
+            new[]
+            {
+                AssetRef<PropertyTrackGlow>.Parse("5f0c6a52-3d1e-4b8a-9c47-2e61d0f3a9b1"),
+                AssetRef<PropertyTrackGlow>.Empty,
+                AssetRef<PropertyTrackGlow>.Parse("0b7e9d24-6a13-4c5f-8e21-9d3a4b5c6d7e"),
+            },
+            glow.Curve.Keyframes.Select(key => key.Value));
+    }
+
     [Theory]
     [InlineData("Acacia.Engine.Tests.LampOffsetTrack", "[1.0, 2.0, 3.0]", 2)]
     [InlineData("Acacia.Engine.Tests.LampDriftTrack", "[1.0, 2.0]", 3)]
@@ -285,6 +311,18 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
                 break;
             case TimelineCurveClip<Color> curve:
                 AssertCurveEqual(curve.Curve, ((TimelineCurveClip<Color>)actual).Curve);
+                break;
+            case TimelineCurveClip<bool> curve:
+                AssertCurveEqual(curve.Curve, ((TimelineCurveClip<bool>)actual).Curve);
+                break;
+            case TimelineCurveClip<int> curve:
+                AssertCurveEqual(curve.Curve, ((TimelineCurveClip<int>)actual).Curve);
+                break;
+            case TimelineCurveClip<PropertyTrackLampMode> curve:
+                AssertCurveEqual(curve.Curve, ((TimelineCurveClip<PropertyTrackLampMode>)actual).Curve);
+                break;
+            case TimelineCurveClip<AssetRef<PropertyTrackGlow>> curve:
+                AssertCurveEqual(curve.Curve, ((TimelineCurveClip<AssetRef<PropertyTrackGlow>>)actual).Curve);
                 break;
             case TimelineAudioClip audio:
                 Assert.Equal(audio.Sound, ((TimelineAudioClip)actual).Sound);

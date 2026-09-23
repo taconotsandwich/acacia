@@ -64,6 +64,27 @@ public static class TimelineTomlReaders
         return false;
     }
 
+    /// <summary>Read a required TOML boolean.</summary>
+    public static bool ReadBool(IReadOnlyDictionary<string, object?> entry, string key) => RequireKey(entry, key) switch
+    {
+        bool value => value,
+        var raw => throw new FormatException($"timeline TOML: '{key}' must be a boolean (got {raw.GetType()})"),
+    };
+
+    /// <summary>Read a required TOML integer within the <see cref="int"/> range.</summary>
+    public static int ReadInt32(IReadOnlyDictionary<string, object?> entry, string key) => RequireKey(entry, key) switch
+    {
+        int value => value,
+        long value when value is >= int.MinValue and <= int.MaxValue => (int)value,
+        long value => throw new FormatException($"timeline TOML: '{key}' must be within the Int32 range (got {value})"),
+        var raw => throw new FormatException($"timeline TOML: '{key}' must be an integer (got {raw.GetType()})"),
+    };
+
+    private static object RequireKey(IReadOnlyDictionary<string, object?> entry, string key) =>
+        entry.TryGetValue(key, out var raw) && raw is not null
+            ? raw
+            : throw new FormatException($"timeline TOML: missing required key '{key}'");
+
     /// <summary>Read a fixed-length 2-element vector array.</summary>
     public static Vector2 ReadVector2(IReadOnlyDictionary<string, object?> entry, string key)
     {

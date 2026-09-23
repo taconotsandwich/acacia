@@ -301,6 +301,59 @@ public class TimelineValidatorTests
     }
 
     // ---------------------------------------------------------------------
+    // Discrete values
+    // ---------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(InterpolationMode.Linear)]
+    [InlineData(InterpolationMode.CubicSpline)]
+    public void Validate_DiscreteClipThatDoesNotStep_EmitsErrorNamingTrackAndClip(InterpolationMode mode)
+    {
+        // Only code builds these; a document's discrete clips always load as Step.
+        TimelineClip[] clips =
+        {
+            CurveClip("lit", 0f, 1f, Keys(mode, false, true)),
+            CurveClip("level", 1f, 1f, Keys(mode, 1, 2)),
+            CurveClip("mode", 2f, 1f, Keys(mode, PropertyTrackLampMode.Off, PropertyTrackLampMode.On)),
+            CurveClip("glow", 3f, 1f, Keys(mode, AssetRef<PropertyTrackGlow>.Empty,
+                AssetRef<PropertyTrackGlow>.Parse("5f0c6a52-3d1e-4b8a-9c47-2e61d0f3a9b1"))),
+        };
+        var track = Track("lane-1", BoundId, name: "Lamp keys");
+        foreach (var clip in clips)
+            track.AddClip(clip);
+
+        var errors = TimelineValidator.Validate(Asset(5f, new[] { track }))
+            .Where(d => d.Code == "DiscreteClipNotStepped")
+            .ToList();
+
+        Assert.Equal(clips.Length, errors.Count);
+        foreach (var (clip, error) in clips.Zip(errors))
+        {
+            Assert.Equal(TimelineDiagnosticSeverity.Error, error.Severity);
+            Assert.Equal(track.Id, error.TrackId);
+            Assert.Equal(clip.Id, error.ClipId);
+            Assert.Contains($"track 'Lamp keys' clip '{clip.Id}'", error.Message);
+            Assert.Contains($"'{mode}' interpolation", error.Message);
+        }
+    }
+
+    [Fact]
+    public void Validate_SteppedDiscreteClipsAndInterpolatedContinuousClip_NoDiscreteError()
+    {
+        var track = Track("lane-1", BoundId, name: "Lamp keys");
+        track.AddClip(CurveClip("lit", 0f, 1f, Keys(InterpolationMode.Step, false, true)));
+        track.AddClip(CurveClip("mode", 1f, 1f,
+            Keys(InterpolationMode.Step, PropertyTrackLampMode.Off, PropertyTrackLampMode.Blinking)));
+        track.AddClip(CurveClip("fade", 2f, 1f, Keys(InterpolationMode.Linear, 0f, 1f)));
+
+        var diagnostics = TimelineValidator.Validate(Asset(5f, new[] { track }));
+        Assert.DoesNotContain(diagnostics, d => d.Code == "DiscreteClipNotStepped");
+    }
+
+    private static AnimationCurve<T> Keys<T>(InterpolationMode mode, T first, T second) =>
+        new(new[] { new Keyframe<T>(0f, first), new Keyframe<T>(0.5f, second) }, mode);
+
+    // ---------------------------------------------------------------------
     // Extrapolation (gap conflicts: TimelineExtrapolationTests)
     // ---------------------------------------------------------------------
 

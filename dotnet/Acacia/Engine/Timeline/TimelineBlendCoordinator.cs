@@ -26,6 +26,8 @@ namespace Acacia.Engine.Timeline;
 /// <item><description><c>Quaternion</c>: chained weighted slerp -- start with the first quat,
 /// slerp toward each subsequent quat with alpha = newWeight / (accumWeight + newWeight),
 /// then accumWeight += newWeight. Matches Unreal's animation-layer blend order.</description></item>
+/// <item><description><c>bool</c>, <c>int</c>, enums and <see cref="AssetRef{T}"/>: not blended.
+/// The post with the highest weight is applied; an equal weight goes to the later post.</description></item>
 /// </list>
 /// </para>
 /// </remarks>
@@ -137,6 +139,14 @@ public static class TimelineBlendCoordinator
             if (TotalWeight <= 0f || !HasFirst || Binder is null) return;
             Binder.Apply(Entity, Current);
         }
+    }
+
+    private sealed class DiscreteSelection<T>(EntityRef entity, T value, float weight, ITrackBinder<T> binder)
+        : IBlendAccumulator
+    {
+        public float Weight => weight;
+
+        public void Apply() => binder.Apply(entity, value);
     }
 
     private static readonly Dictionary<BlendKey, IBlendAccumulator> Pending = new();
@@ -286,6 +296,24 @@ public static class TimelineBlendCoordinator
                 TotalWeight = weight,
             };
         }
+    }
+
+    /// <summary>
+    /// Post a discrete value (<c>bool</c>, <c>int</c>, an enum or an <see cref="AssetRef{T}"/>).
+    /// Discrete posts sharing a <c>(entity, propertyPath)</c> pair are not blended: the post with
+    /// the highest weight is applied through its own <paramref name="binder"/>, and an equal
+    /// weight goes to the later post.
+    /// </summary>
+    public static void PostDiscrete<T>(
+        EntityRef entity, string propertyPath, T value, float weight, ITrackBinder<T> binder)
+    {
+        if (weight <= 0f) return;
+        ArgumentNullException.ThrowIfNull(propertyPath);
+        ArgumentNullException.ThrowIfNull(binder);
+        var key = new BlendKey(entity.Inner.Bits, propertyPath);
+        if (Pending.TryGetValue(key, out var entry) && entry is DiscreteSelection<T> held && held.Weight > weight)
+            return;
+        Pending[key] = new DiscreteSelection<T>(entity, value, weight, binder);
     }
 
     /// <summary>

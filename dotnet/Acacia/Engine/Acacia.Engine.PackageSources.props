@@ -748,6 +748,7 @@
     <Compile Include="Timeline/TimelineCurveClip.cs" />
     <Compile Include="Timeline/TimelineDataAsset.cs" />
     <Compile Include="Timeline/TimelineIds.cs" />
+    <Compile Include="Timeline/TimelineKeyReader.cs" />
     <Compile Include="Timeline/TimelineMarker.cs" />
     <Compile Include="Timeline/TimelineMethodCallClip.cs" />
     <Compile Include="Timeline/TimelinePlayer.Authoring.cs" />
@@ -760,6 +761,7 @@
     <Compile Include="Timeline/TimelineTomlReaders.cs" />
     <Compile Include="Timeline/TimelineTomlText.cs" />
     <Compile Include="Timeline/TimelineTrack.cs" />
+    <Compile Include="Timeline/TimelineValidator.Clips.cs" />
     <Compile Include="Timeline/TimelineValidator.cs" />
     <Compile Include="Timeline/TrackGroup.cs" />
     <Compile Include="Timeline/TrackTypeId.cs" />

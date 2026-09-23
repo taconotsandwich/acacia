@@ -131,6 +131,21 @@ public class PropertyTrackLamp : AcaciaScript
     public Vector4 Channels { get; set; }
     public Quaternion Spin { get; set; }
     public Color Tint { get; set; }
+    public bool Lit { get; set; }
+    public int Level { get; set; }
+    public PropertyTrackLampMode Mode { get; set; }
+    public AssetRef<PropertyTrackGlow> Glow { get; set; }
+}
+
+public enum PropertyTrackLampMode
+{
+    Off,
+    On,
+    Blinking,
+}
+
+public sealed class PropertyTrackGlow : Asset
+{
 }
 
 /// <summary>
@@ -182,5 +197,33 @@ public sealed partial class LampSpinTrack
 public sealed partial class LampTintTrack
 {
     void ITrackBinder<Color>.Apply(EntityRef entity, Color value) =>
+        Apply(PropertyTrackLamps.Placed[entity], value);
+}
+
+[AnimationProperty(typeof(PropertyTrackLamp), nameof(PropertyTrackLamp.Lit))]
+public sealed partial class LampLitTrack
+{
+    void ITrackBinder<bool>.Apply(EntityRef entity, bool value) =>
+        Apply(PropertyTrackLamps.Placed[entity], value);
+}
+
+[AnimationProperty(typeof(PropertyTrackLamp), nameof(PropertyTrackLamp.Level))]
+public sealed partial class LampLevelTrack
+{
+    void ITrackBinder<int>.Apply(EntityRef entity, int value) =>
+        Apply(PropertyTrackLamps.Placed[entity], value);
+}
+
+[AnimationProperty(typeof(PropertyTrackLamp), nameof(PropertyTrackLamp.Mode))]
+public sealed partial class LampModeTrack
+{
+    void ITrackBinder<PropertyTrackLampMode>.Apply(EntityRef entity, PropertyTrackLampMode value) =>
+        Apply(PropertyTrackLamps.Placed[entity], value);
+}
+
+[AnimationProperty(typeof(PropertyTrackLamp), nameof(PropertyTrackLamp.Glow))]
+public sealed partial class LampGlowTrack
+{
+    void ITrackBinder<AssetRef<PropertyTrackGlow>>.Apply(EntityRef entity, AssetRef<PropertyTrackGlow> value) =>
         Apply(PropertyTrackLamps.Placed[entity], value);
 }

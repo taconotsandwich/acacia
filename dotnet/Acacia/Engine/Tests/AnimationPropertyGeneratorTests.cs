@@ -53,6 +53,27 @@ public class AnimationPropertyGeneratorTests
         Assert.Contains("component.@" + target + " = value;", source);
         Assert.Contains("entity.Node?.Require<global::Game.Lamp>()", source);
         Assert.Contains("RegisterPropertyTrack<global::Game.LampTrack, ", source);
+        Assert.Contains("Apply(entity, typed.Curve.Sample(localTime));", source);
+    }
+
+    [Theory]
+    [InlineData("public bool Lit;", "Lit", "bool>(AcaciaTrackTypeName, AcaciaTrackTypeId);")]
+    [InlineData("public int Level { get; set; }", "Level", "int>(AcaciaTrackTypeName, AcaciaTrackTypeId);")]
+    [InlineData("public enum Mode { Off, On } public Mode Current;", "Current",
+        "global::Game.Lamp.Mode>(AcaciaTrackTypeName, AcaciaTrackTypeId, " +
+        "global::Acacia.Engine.Timeline.TimelineKeyReader.ForEnum<global::Game.Lamp.Mode>());")]
+    [InlineData("public sealed class Glow : Asset { } public AssetRef<Glow> Halo { get; set; }", "Halo",
+        "global::Acacia.Engine.AssetRef<global::Game.Lamp.Glow>>(AcaciaTrackTypeName, AcaciaTrackTypeId, " +
+        "global::Acacia.Engine.Timeline.TimelineKeyReader.ForAsset<global::Game.Lamp.Glow>());")]
+    public void GeneratesSteppedBinderForDiscreteValueTypes(string member, string target, string registration)
+    {
+        var result = Generate(member, target, "public sealed partial class LampTrack { }", out var compiled);
+        Assert.Empty(result.Diagnostics);
+        Assert.DoesNotContain(compiled.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
+        Assert.Contains("RegisterPropertyTrack<global::Game.LampTrack, " + registration, source);
+        Assert.Contains("Apply(entity, typed.Curve.SampleStep(localTime));", source);
+        Assert.Contains("component.@" + target + " = value;", source);
     }
 
     [Theory]
@@ -78,7 +99,11 @@ public class AnimationPropertyGeneratorTests
     }
 
     [Theory]
+    [InlineData("public string Intensity = string.Empty;", "string")]
+    [InlineData("public long Intensity;", "long")]
     [InlineData("public double Intensity;", "double")]
+    [InlineData("public bool? Intensity;", "bool?")]
+    [InlineData("public sealed class Shade { } public Shade Intensity = new();", "Game.Lamp.Shade")]
     [InlineData("public System.Numerics.Matrix4x4 Intensity;", "System.Numerics.Matrix4x4")]
     public void RejectsUnsupportedCurveValueType(string member, string valueType)
     {
@@ -86,7 +111,21 @@ public class AnimationPropertyGeneratorTests
         var error = Assert.Single(result.Diagnostics);
         Assert.Equal("ACACIA601", error.Id);
         Assert.Contains("unsupported curve value type '" + valueType + "'", error.GetMessage());
-        Assert.Contains("use float, Vector2, Vector3, Vector4, Quaternion or Color", error.GetMessage());
+        Assert.Contains("use float, Vector2, Vector3, Vector4, Quaternion, Color, bool, int, an enum or AssetRef<T>",
+            error.GetMessage());
+        Assert.Empty(result.GeneratedSources);
+    }
+
+    [Fact]
+    public void RejectsAnEnumWithAMemberThatReadsAsAnAssetReference()
+    {
+        // A 32-digit hex name parses as an asset id, so its keys could not be told apart.
+        var result = Generate("public enum Mode { Off, abcdefabcdefabcdefabcdefabcdefab } public Mode Current;",
+            "Current", "public partial class LampTrack { }", out _);
+        var error = Assert.Single(result.Diagnostics);
+        Assert.Equal("ACACIA601", error.Id);
+        Assert.Contains("enum member 'Game.Lamp.Mode.abcdefabcdefabcdefabcdefabcdefab' reads as an asset reference " +
+            "and cannot be a timeline key", error.GetMessage());
         Assert.Empty(result.GeneratedSources);
     }
 

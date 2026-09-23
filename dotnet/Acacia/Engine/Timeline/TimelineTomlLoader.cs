@@ -1,6 +1,7 @@
 using System.Numerics;
 using Acacia.Engine.Animation;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Serialization;
 using Acacia.Engine.Tweening;
 using static Acacia.Engine.Timeline.TimelineTomlReaders;
 
@@ -146,9 +147,9 @@ public static partial class TimelineTomlLoader
             clip = trackTypeName switch
             {
                 "TransformPosition" or "TransformScale" =>
-                    BuildCurveClip<Vector3>(id, startTime, duration, clipEntry),
+                    BuildCurveClip<Vector3>(TimelineTomlReaders.ReadVector3, id, startTime, duration, clipEntry),
                 "TransformRotation" =>
-                    BuildCurveClip<Quaternion>(id, startTime, duration, clipEntry),
+                    BuildCurveClip<Quaternion>(TimelineTomlReaders.ReadQuaternion, id, startTime, duration, clipEntry),
                 "AnimationOverride" =>
                     BuildAnimationOverrideClip(id, startTime, duration, trackEntry, clipEntry),
                 "Activation" => BuildActivationClip(id, startTime, duration, trackEntry, clipEntry),
@@ -252,7 +253,7 @@ public static partial class TimelineTomlLoader
             new TimelineBindingId(ReadString(clipEntry, "binding")));
     }
 
-    private delegate T CurveValueReader<T>(IReadOnlyDictionary<string, object?> entry, string key);
+    internal delegate T CurveValueReader<T>(IReadOnlyDictionary<string, object?> entry, string key);
 
     private static readonly Dictionary<Type, Delegate> CurveValueReaders = new()
     {
@@ -262,16 +263,20 @@ public static partial class TimelineTomlLoader
         [typeof(Vector4)] = (CurveValueReader<Vector4>)TimelineTomlReaders.ReadVector4,
         [typeof(Quaternion)] = (CurveValueReader<Quaternion>)TimelineTomlReaders.ReadQuaternion,
         [typeof(Color)] = (CurveValueReader<Color>)TimelineTomlReaders.ReadColor,
+        [typeof(bool)] = (CurveValueReader<bool>)TimelineTomlReaders.ReadBool,
+        [typeof(int)] = (CurveValueReader<int>)TimelineTomlReaders.ReadInt32,
     };
 
-    /// <summary>Whether a curve clip of <paramref name="valueType"/> has a keyframe reader.</summary>
-    internal static bool IsCurveValueType(Type valueType) => CurveValueReaders.ContainsKey(valueType);
+    /// <summary>The keyframe reader built in for <typeparamref name="T"/>, or null when there is none.</summary>
+    internal static TimelineKeyReader<T>? BuiltInKeyReader<T>() =>
+        CurveValueReaders.TryGetValue(typeof(T), out var read) ? new((CurveValueReader<T>)read) : null;
 
     /// <summary>
     /// Clip builder of a property track: the same keys and keyframe shape as a built-in curve
-    /// track, with values read as <typeparamref name="T"/>.
+    /// track, with values read by <paramref name="readKey"/>.
     /// </summary>
     internal static TimelineClip BuildPropertyClip<T>(
+        TimelineKeyReader<T> readKey,
         TimelineClipId id,
         float startTime,
         float duration,
@@ -280,14 +285,19 @@ public static partial class TimelineTomlLoader
     {
         RejectUnknownKeys(trackEntry, TrackKeys);
         RejectUnknownKeys(clipEntry, CurveClipKeys);
-        return BuildCurveClip<T>(id, startTime, duration, clipEntry);
+        return BuildCurveClip(readKey.Read, id, startTime, duration, clipEntry);
     }
 
     private static TimelineCurveClip<T> BuildCurveClip<T>(
-        TimelineClipId id, float startTime, float duration, IReadOnlyDictionary<string, object?> clipEntry)
+        CurveValueReader<T> readValue,
+        TimelineClipId id,
+        float startTime,
+        float duration,
+        IReadOnlyDictionary<string, object?> clipEntry)
     {
-        var readValue = (CurveValueReader<T>)CurveValueReaders[typeof(T)];
-        InterpolationMode interpolation = ReadInterpolationMode(clipEntry);
+        InterpolationMode interpolation = TimelineCurveClip<T>.IsDiscreteValue
+            ? ReadDiscreteInterpolation(clipEntry)
+            : ReadInterpolationMode(clipEntry);
         var keyframes = new List<Keyframe<T>>();
         foreach (var keyframe in ReadTableList(clipEntry, "keyframes"))
         {
@@ -297,6 +307,16 @@ public static partial class TimelineTomlLoader
         return new TimelineCurveClip<T>(id, startTime, duration, new AnimationCurve<T>(keyframes, interpolation));
     }
 
+    // A discrete value only steps, so its clips may leave the mode out.
+    private static InterpolationMode ReadDiscreteInterpolation(IReadOnlyDictionary<string, object?> clipEntry)
+    {
+        if (!clipEntry.TryGetValue("interpolation", out var raw) || raw is null) return InterpolationMode.Step;
+        if (raw is string name && DataValueReader.TryParseEnum(name, out InterpolationMode mode)
+            && mode == InterpolationMode.Step)
+            return mode;
+        throw new FormatException($"timeline TOML: 'interpolation' must be Step for a discrete value (got '{raw}')");
+    }
+
     private static TimelineAnimationOverrideClip BuildAnimationOverrideClip(
         TimelineClipId id,
         float startTime,
@@ -304,7 +324,7 @@ public static partial class TimelineTomlLoader
         IReadOnlyDictionary<string, object?> trackEntry,
         IReadOnlyDictionary<string, object?> clipEntry)
     {
-        var curveClip = BuildCurveClip<float>(id, startTime, duration, clipEntry);
+        var curveClip = BuildCurveClip<float>(TimelineTomlReaders.ReadFloat, id, startTime, duration, clipEntry);
         string parameterName = ReadString(trackEntry, "parameter");
         return new TimelineAnimationOverrideClip(id, startTime, duration, curveClip.Curve, parameterName);
     }

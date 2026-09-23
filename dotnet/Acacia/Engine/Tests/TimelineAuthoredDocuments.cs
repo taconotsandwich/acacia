@@ -263,8 +263,89 @@ internal static class TimelineAuthoredDocuments
         keyframes = [{ time = 0.0, value = [1.0, 0.5, 0.25, 0.0] }, { time = 2.0, value = [1.0, 0.5, 0.25, 1.0] }]
         """;
 
-    /// <summary>A document with one <paramref name="trackType"/> track holding one keyframe of <paramref name="value"/>.</summary>
-    internal static string OneKeyframe(string trackType, string value) => $$"""
+    /// <summary>
+    /// One track of each discrete generated property track type in <see cref="TimelinePropertyTrackTests"/>,
+    /// laid out like <see cref="PropertyTracks"/>. Every clip covers [0, 2) with keys at 0, 1 and 1.5
+    /// and leaves the interpolation mode out, as a discrete value only steps.
+    /// </summary>
+    internal const string DiscreteTracks = """
+        type = "Timeline"
+        schema = "acacia.timeline.v1"
+        duration = 2
+        markers = []
+        groups = []
+
+        [[bindings]]
+        id = "Lamp"
+        kind = "Entity"
+        required = true
+
+        [[tracks]]
+        id = "track-lit"
+        name = "Lit"
+        type = "Acacia.Engine.Tests.LampLitTrack"
+        binding = "Lamp"
+        muted = false
+        locked = false
+
+        [[tracks.clips]]
+        id = "clip-lit"
+        start = 0.0
+        duration = 2.0
+        keyframes = [{ time = 0.0, value = true }, { time = 1.0, value = false }, { time = 1.5, value = true }]
+
+        [[tracks]]
+        id = "track-level"
+        name = "Level"
+        type = "Acacia.Engine.Tests.LampLevelTrack"
+        binding = "Lamp"
+        muted = false
+        locked = false
+
+        [[tracks.clips]]
+        id = "clip-level"
+        start = 0.0
+        duration = 2.0
+        keyframes = [{ time = 0.0, value = 3 }, { time = 1.0, value = -2147483648 }, { time = 1.5, value = 2147483647 }]
+
+        [[tracks]]
+        id = "track-mode"
+        name = "Mode"
+        type = "Acacia.Engine.Tests.LampModeTrack"
+        binding = "Lamp"
+        muted = false
+        locked = false
+
+        [[tracks.clips]]
+        id = "clip-mode"
+        start = 0.0
+        duration = 2.0
+        keyframes = [{ time = 0.0, value = "On" }, { time = 1.0, value = "Off" }, { time = 1.5, value = "Blinking" }]
+
+        [[tracks]]
+        id = "track-glow"
+        name = "Glow"
+        type = "Acacia.Engine.Tests.LampGlowTrack"
+        binding = "Lamp"
+        muted = false
+        locked = false
+
+        [[tracks.clips]]
+        id = "clip-glow"
+        start = 0.0
+        duration = 2.0
+        keyframes = [
+            { time = 0.0, value = "5f0c6a52-3d1e-4b8a-9c47-2e61d0f3a9b1" },
+            { time = 1.0, value = "" },
+            { time = 1.5, value = "0b7e9d24-6a13-4c5f-8e21-9d3a4b5c6d7e" },
+        ]
+        """;
+
+    /// <summary>
+    /// A document with one <paramref name="trackType"/> track holding one keyframe of
+    /// <paramref name="value"/>, and <paramref name="clipSetting"/> as one more line of its clip.
+    /// </summary>
+    internal static string OneKeyframe(string trackType, string value, string clipSetting = "") => $$"""
         type = "Timeline"
         schema = "acacia.timeline.v1"
         duration = 1
@@ -284,6 +365,7 @@ internal static class TimelineAuthoredDocuments
         id = "clip-lamp"
         start = 0.0
         duration = 1.0
+        {{clipSetting}}
         keyframes = [{ time = 0.0, value = {{value}} }]
         """;
 

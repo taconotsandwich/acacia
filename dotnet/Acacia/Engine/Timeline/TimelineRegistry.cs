@@ -98,16 +98,31 @@ public static class TimelineRegistry
     /// <summary>
     /// Register a property track: <typeparamref name="TBinder"/> writes a component member and
     /// its clips are read like a built-in curve track's, with keyframe values of
-    /// <typeparamref name="TValue"/>. A class marked <see cref="AnimationPropertyAttribute"/>
-    /// calls this from a generated module initializer with its full type name and the id the
-    /// generator derives from that name.
+    /// <typeparamref name="TValue"/>, which must have a built-in reader: <c>float</c>,
+    /// <c>Vector2</c>, <c>Vector3</c>, <c>Vector4</c>, <c>Quaternion</c>, <c>Color</c>,
+    /// <c>bool</c> or <c>int</c>. A class marked <see cref="AnimationPropertyAttribute"/> calls
+    /// this, or the overload taking a reader, from a generated module initializer with its full
+    /// type name and the id the generator derives from that name.
     /// </summary>
     public static void RegisterPropertyTrack<TBinder, TValue>(string typeName, TrackTypeId id)
+        where TBinder : ITrackBinder<TValue>, new() =>
+        RegisterPropertyTrack<TBinder, TValue>(typeName, id, TimelineTomlLoader.BuiltInKeyReader<TValue>()
+            ?? throw new ArgumentException(
+                $"'{typeof(TValue)}' has no built-in timeline key reader; an enum or asset reference track takes one from TimelineKeyReader.",
+                nameof(TValue)));
+
+    /// <summary>
+    /// Register a property track whose keyframe values <paramref name="readKey"/> reads, such as
+    /// an enum or an asset reference with a reader from <see cref="TimelineKeyReader"/>.
+    /// </summary>
+    public static void RegisterPropertyTrack<TBinder, TValue>(
+        string typeName, TrackTypeId id, TimelineKeyReader<TValue> readKey)
         where TBinder : ITrackBinder<TValue>, new()
     {
-        if (!TimelineTomlLoader.IsCurveValueType(typeof(TValue)))
-            throw new ArgumentException($"'{typeof(TValue)}' is not a timeline curve value type.", nameof(TValue));
-        var track = new PropertyTrack(typeName, id, static () => new TBinder(), TimelineTomlLoader.BuildPropertyClip<TValue>);
+        ArgumentNullException.ThrowIfNull(readKey);
+        var track = new PropertyTrack(typeName, id, static () => new TBinder(),
+            (clipId, start, duration, trackEntry, clipEntry) =>
+                TimelineTomlLoader.BuildPropertyClip(readKey, clipId, start, duration, trackEntry, clipEntry));
         bool collectible = typeof(TBinder).IsCollectible;
         lock (Gate)
         {
