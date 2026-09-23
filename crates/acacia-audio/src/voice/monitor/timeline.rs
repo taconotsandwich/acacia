@@ -130,6 +130,16 @@ impl PlaybackTimeline {
             .map_or(0, |markers| markers.dropped.load(Ordering::Relaxed))
     }
 
+    /// Report a jump to `position` (clip seconds) and let the next block fire
+    /// a marker sitting exactly on it, as the first block does.
+    pub(super) fn rebase(&self, position: f64) {
+        self.position
+            .store((position + self.offset).to_bits(), Ordering::Release);
+        if let Some(markers) = &self.markers {
+            markers.started.store(false, Ordering::Relaxed);
+        }
+    }
+
     pub(super) fn record(&self, progress: RenderProgress, writer: Option<&mut MarkerWriter>) {
         let advanced = if progress.looping {
             progress.frames as f64 * progress.step

@@ -42,6 +42,9 @@ impl ActiveVoice {
         self.playback_position = frame.saturating_mul(channels);
         self.resample_phase = 0.0;
         self.resample_history.clear();
+        if let Some(monitor) = &self.monitor {
+            monitor.rebase(frame as f64 / f64::from(self.clip_sample_rate));
+        }
     }
 
     /// Replace the loop settings of a buffered voice. A region outside the

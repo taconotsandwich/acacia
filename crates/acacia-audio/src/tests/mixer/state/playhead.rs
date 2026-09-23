@@ -140,21 +140,108 @@ fn seek_to_the_end_finishes_a_one_shot_voice() {
 fn seek_on_a_scheduled_voice_moves_the_start_without_a_ramp() {
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     let clip = ramp_clip(4_800);
+    let monitor = crate::VoiceMonitor::new(&[], 48_000, 0.0, 0.0);
     play_ramp(
         &mut mixer,
         &clip,
         VoiceStart {
+            monitor: Some(monitor.clone()),
             start_at: Some(1_000),
             ..VoiceStart::default()
         },
     );
 
     seek(&mut mixer, 500);
+    assert_eq!(monitor.position_seconds(), 500.0 / 48_000.0);
     mixer.advance_clock(1_000);
     let output = render_mono(&mut mixer, 8);
 
     assert_close(output[0], clip[500]);
     assert_close(output[7], clip[507]);
+}
+
+#[test]
+fn seek_onto_a_marker_fires_it_at_the_jump() {
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let clip = ramp_clip(4_800);
+    let markers = [0.0, 2_000.0 / 48_000.0, 3_000.0 / 48_000.0];
+    let monitor = crate::VoiceMonitor::new(&markers, 48_000, 0.0, 0.0);
+    play_ramp(
+        &mut mixer,
+        &clip,
+        VoiceStart {
+            monitor: Some(monitor.clone()),
+            ..VoiceStart::default()
+        },
+    );
+    render_mono(&mut mixer, 256);
+    assert_eq!(
+        monitor.poll_marker(),
+        Some(crate::VoiceMarker {
+            index: 0,
+            dsp_sample: 0
+        })
+    );
+    assert_eq!(monitor.poll_marker(), None);
+
+    seek(&mut mixer, 2_000);
+    render_mono(&mut mixer, 512);
+
+    // The marker sitting on the landing frame fires at the jump sample.
+    assert_eq!(
+        monitor.poll_marker(),
+        Some(crate::VoiceMarker {
+            index: 1,
+            dsp_sample: 352
+        })
+    );
+    assert_eq!(monitor.poll_marker(), None);
+
+    render_mono(&mut mixer, 1_024);
+    assert_eq!(
+        monitor.poll_marker(),
+        Some(crate::VoiceMarker {
+            index: 2,
+            dsp_sample: 1_352
+        })
+    );
+}
+
+#[test]
+fn seek_moves_the_reported_position_even_while_the_bus_is_paused() {
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let clip = ramp_clip(4_800);
+    let monitor = crate::VoiceMonitor::new(&[], 48_000, 0.0, 0.0);
+    play_ramp(
+        &mut mixer,
+        &clip,
+        VoiceStart {
+            monitor: Some(monitor.clone()),
+            bus: BusId(1),
+            ..VoiceStart::default()
+        },
+    );
+    render_mono(&mut mixer, 10);
+    mixer
+        .apply_command(AudioCommand::SetBusPause {
+            bus_id: BusId(1),
+            paused: true,
+        })
+        .unwrap();
+
+    seek(&mut mixer, 2_000);
+    render_mono(&mut mixer, 200);
+    assert_eq!(monitor.position_seconds(), 2_000.0 / 48_000.0);
+
+    mixer
+        .apply_command(AudioCommand::SetBusPause {
+            bus_id: BusId(1),
+            paused: false,
+        })
+        .unwrap();
+    let output = render_mono(&mut mixer, 96);
+    assert_close(output[95], clip[2_095]);
+    assert_eq!(monitor.position_seconds(), 2_096.0 / 48_000.0);
 }
 
 #[test]
