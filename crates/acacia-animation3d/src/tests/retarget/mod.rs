@@ -4,6 +4,7 @@ use glam::{Mat4, Vec3};
 
 mod binding;
 mod chains;
+mod goals;
 mod lod;
 mod runtime;
 mod sampling;

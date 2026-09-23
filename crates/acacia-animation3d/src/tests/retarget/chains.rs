@@ -35,7 +35,7 @@ fn chain_skeleton(segments: &[f32]) -> Skeleton {
 }
 
 /// The path of chain joint `c{index}`.
-fn joint(index: usize) -> BonePath {
+pub(super) fn joint(index: usize) -> BonePath {
     BonePath::new(
         std::iter::once("root".to_string()).chain((0..=index).map(|joint| format!("c{joint}"))),
     )
@@ -60,7 +60,10 @@ fn bone_mapping(path: BonePath) -> RetargetBoneMapping {
 
 /// Maps the root and the tail bone to bone and the source chain onto the
 /// target chain.
-fn chain_descriptor(source_joints: usize, target_joints: usize) -> RetargetMapDescriptor {
+pub(super) fn chain_descriptor(
+    source_joints: usize,
+    target_joints: usize,
+) -> RetargetMapDescriptor {
     RetargetMapDescriptor {
         mappings: vec![
             bone_mapping(BonePath::new(["root"])),
@@ -72,12 +75,13 @@ fn chain_descriptor(source_joints: usize, target_joints: usize) -> RetargetMapDe
             optional: false,
             translation: RetargetTranslation::RestPose,
             relative_scale: false,
+            goal: None,
         }],
         ..descriptor()
     }
 }
 
-fn retarget(
+pub(super) fn retarget(
     map: &RetargetMap,
     source: &Skeleton,
     target: &Skeleton,
@@ -91,7 +95,7 @@ fn retarget(
     output
 }
 
-fn model_rotations(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Quat> {
+pub(super) fn model_rotations(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Quat> {
     let mut rotations: Vec<Quat> = Vec::with_capacity(pose.transforms.len());
     for (transform, &parent) in pose.transforms.iter().zip(&skeleton.parent_indices) {
         let parent = usize::try_from(parent).map_or(Quat::IDENTITY, |parent| rotations[parent]);
@@ -111,11 +115,11 @@ fn model_deltas(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Quat> {
 }
 
 /// `q` and `-q` are the same rotation.
-fn same_rotation(actual: Quat, expected: Quat, tolerance: f32) -> bool {
+pub(super) fn same_rotation(actual: Quat, expected: Quat, tolerance: f32) -> bool {
     actual.abs_diff_eq(expected, tolerance) || actual.abs_diff_eq(-expected, tolerance)
 }
 
-fn keys<T: Serialize>(start: T, end: T) -> Vec<Keyframe<T>> {
+pub(super) fn keys<T: Serialize>(start: T, end: T) -> Vec<Keyframe<T>> {
     vec![
         Keyframe {
             time: 0.0,

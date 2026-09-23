@@ -1,4 +1,4 @@
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 
 use crate::pose::PoseBuffer;
 use crate::root_motion::RootMotionDelta;
@@ -6,6 +6,8 @@ use crate::skeleton::BoneTransform;
 
 use super::validation::unit_rotation;
 use super::*;
+
+mod goals;
 
 /// A validated pairing. Hold this for repeated samples against the same assets.
 pub struct RetargetBinding<'a> {
@@ -19,6 +21,10 @@ pub struct RetargetScratch {
     source_rotations: Vec<Quat>,
     target_rotations: Vec<Quat>,
     target_pose: Vec<BoneTransform>,
+    source_models: Vec<Mat4>,
+    target_models: Vec<Mat4>,
+    /// A goal chain's local transforms before its solve.
+    chain: Vec<BoneTransform>,
 }
 
 impl RetargetMap {
@@ -145,6 +151,7 @@ impl RetargetBinding<'_> {
                 .target_rotations
                 .push((parent_rotation * output.rotation).normalize());
         }
+        self.solve_goals(source_pose, scratch)?;
         output.transforms.clone_from(&scratch.target_pose);
         Ok(())
     }

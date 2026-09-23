@@ -81,6 +81,32 @@ pub struct RetargetChainMapping {
     pub optional: bool,
     pub translation: RetargetTranslation,
     pub relative_scale: bool,
+    /// Needs a target chain of at least three bones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal: Option<RetargetGoal>,
+}
+
+/// Where a chain goal puts the target chain's tip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RetargetGoalSpace {
+    /// The source tip's model-space position, through `rest_alignment`, times
+    /// `translation_scale`.
+    Model,
+    /// The target chain root's retargeted position plus the source root-to-tip
+    /// offset, through `rest_alignment`, times the target-to-source chain rest
+    /// length ratio.
+    ChainRoot,
+}
+
+/// After the rotation pass, turns a mapped target chain so its tip reaches a
+/// position taken from the source chain. The tip keeps its retargeted
+/// model-space rotation.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetargetGoal {
+    pub space: RetargetGoalSpace,
+    /// Blends from the rotation pass (0) to the solved chain (1).
+    pub weight: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -153,6 +179,22 @@ pub(crate) struct RootMotionTransfer {
     pub scale: f32,
 }
 
+/// A compiled chain goal, solved on the target pose after the rotation pass.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct ChainGoal {
+    /// Target chain bones root to tip, each the parent of the next.
+    pub chain: Vec<u16>,
+    pub source_root: u16,
+    pub source_tip: u16,
+    pub space: RetargetGoalSpace,
+    pub weight: f32,
+    /// `translation_scale` for `Model`; the target over the source chain rest
+    /// length for `ChainRoot`.
+    pub scale: f32,
+    /// The FABRIK tolerance: 1e-4 times the target chain's rest length.
+    pub tolerance: f32,
+}
+
 /// Compiled, index-addressed map. Source clips and skeletons remain immutable.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RetargetMap {
@@ -166,6 +208,8 @@ pub struct RetargetMap {
     rest_alignment: Quat,
     bones: Vec<RetargetBone>,
     root_motion: Option<RootMotionTransfer>,
+    /// Sorted by chain root, so a parent chain solves before its children.
+    goals: Vec<ChainGoal>,
 }
 
 impl Asset for RetargetMap {
@@ -212,6 +256,17 @@ impl RetargetMap {
             {
                 return Err(RetargetError::SkeletonChanged { side });
             }
+        }
+        let parents = &target.parent_indices;
+        if self
+            .goals
+            .iter()
+            .flat_map(|goal| goal.chain.windows(2))
+            .any(|link| parents[link[1] as usize] as i32 != link[0] as i32)
+        {
+            return Err(RetargetError::InvalidMap(
+                "each goal chain bone must be the parent of the next".into(),
+            ));
         }
         Ok(())
     }
@@ -281,6 +336,12 @@ pub enum RetargetError {
     #[error("invalid retarget setting '{field}': {reason}")]
     InvalidSetting {
         field: &'static str,
+        reason: &'static str,
+    },
+    #[error("the goal of target chain {root} to {tip} is invalid: {reason}")]
+    InvalidGoal {
+        root: BonePath,
+        tip: BonePath,
         reason: &'static str,
     },
     #[error("{side} skeleton changed; recompile the retarget map against the current asset")]

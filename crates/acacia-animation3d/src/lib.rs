@@ -91,8 +91,9 @@ pub use plugin::AnimationPlugin3D;
 pub use pose::{BoneMask, PoseArena, PoseBuffer};
 #[cfg(feature = "runtime")]
 pub use retarget::{
-    BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetError, RetargetMap,
-    RetargetMapDescriptor, RetargetRootMotion, RetargetTranslation, UnmappedBonePolicy,
+    BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetError,
+    RetargetGoal, RetargetGoalSpace, RetargetMap, RetargetMapDescriptor, RetargetRootMotion,
+    RetargetTranslation, UnmappedBonePolicy,
 };
 #[cfg(feature = "runtime")]
 pub use runtime_plugin::AnimationRuntimePlugin;

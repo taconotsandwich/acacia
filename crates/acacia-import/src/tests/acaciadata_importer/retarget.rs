@@ -2,9 +2,9 @@ use super::*;
 use crate::acaciadata_importer::retarget::{RETARGET_MAP_ACTION, RETARGET_MAP_TYPE_NAME};
 use acacia_animation3d::pose::PoseBuffer;
 use acacia_animation3d::retarget::{
-    BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetMap,
-    RetargetMapDescriptor, RetargetMapSource, RetargetScratch, RetargetTranslation,
-    UnmappedBonePolicy,
+    BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetGoal,
+    RetargetGoalSpace, RetargetMap, RetargetMapDescriptor, RetargetMapSource, RetargetScratch,
+    RetargetTranslation, UnmappedBonePolicy,
 };
 use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
 use acacia_asset::{
@@ -235,6 +235,7 @@ fn authored_chains_round_trip_through_toml_and_blend_after_import() {
             optional: false,
             translation: RetargetTranslation::RestPose,
             relative_scale: false,
+            goal: None,
         }],
         unmapped_bones: UnmappedBonePolicy::Reject,
         rest_alignment: glam::Quat::IDENTITY,
@@ -281,4 +282,93 @@ fn authored_chains_round_trip_through_toml_and_blend_after_import() {
             "bone {bone}: {rotation:?}"
         );
     }
+}
+
+fn model_position(skeleton: &Skeleton, pose: &PoseBuffer, mut bone: usize) -> glam::Vec3 {
+    let mut position = glam::Vec3::ZERO;
+    loop {
+        position = pose.transforms[bone].to_mat4().transform_point3(position);
+        match usize::try_from(skeleton.parent_indices[bone]) {
+            Ok(parent) => bone = parent,
+            Err(_) => return position,
+        }
+    }
+}
+
+#[test]
+fn authored_chain_goals_round_trip_through_toml_and_reach_after_import() {
+    let names = ["root", "hip", "knee", "foot"];
+    let source = chain_skeleton(&names);
+    let mut target = chain_skeleton(&names);
+    target.rest_pose[2].translation = glam::Vec3::Y * 0.6;
+    target.rest_pose[3].translation = glam::Vec3::Y * 1.4;
+    let leg = RetargetChain {
+        root: BonePath::new(["root", "hip"]),
+        tip: BonePath::new(names),
+    };
+    let descriptor = RetargetMapDescriptor {
+        source_skeleton: AssetId::new(),
+        target_skeleton: AssetId::new(),
+        mappings: vec![RetargetBoneMapping {
+            source: BonePath::new(["root"]),
+            target: BonePath::new(["root"]),
+            optional: false,
+            translation: RetargetTranslation::RestPose,
+            relative_scale: false,
+        }],
+        chains: vec![RetargetChainMapping {
+            source: leg.clone(),
+            target: leg,
+            optional: false,
+            translation: RetargetTranslation::RestPose,
+            relative_scale: false,
+            goal: Some(RetargetGoal {
+                space: RetargetGoalSpace::Model,
+                weight: 1.0,
+            }),
+        }],
+        unmapped_bones: UnmappedBonePolicy::Reject,
+        rest_alignment: glam::Quat::IDENTITY,
+        translation_scale: 1.0,
+        root_motion: None,
+    };
+    let text = toml::to_string(&RetargetMapSource::new(descriptor.clone())).unwrap();
+    assert!(text.contains("goal"), "{text}");
+    assert_eq!(
+        toml::from_str::<RetargetMapSource>(&text).unwrap().map,
+        descriptor
+    );
+    let mut plain = descriptor.clone();
+    plain.chains[0].goal = None;
+    let text = toml::to_string(&RetargetMapSource::new(plain.clone())).unwrap();
+    assert!(!text.contains("goal"), "{text}");
+    assert_eq!(
+        toml::from_str::<RetargetMapSource>(&text).unwrap().map,
+        plain
+    );
+
+    let fixture = fixture_with(descriptor, &source, &target);
+    let result = AcaciaDataImporter::default()
+        .execute(&fixture.request, &mut ())
+        .unwrap();
+    fixture.request.validate_result(&result).unwrap();
+    let map: RetargetMap =
+        acacia_animation3d::asset_codec::decode(&fs::read(&result.outputs[0].output_path).unwrap())
+            .unwrap();
+    let mut pose = PoseBuffer::from_rest_pose(&source);
+    pose.transforms[1].rotation = glam::Quat::from_rotation_z(0.4);
+    pose.transforms[2].rotation = glam::Quat::from_rotation_z(-1.2);
+    let goal = model_position(&source, &pose, 3);
+    let foot = |map: &RetargetMap| {
+        let mut output = PoseBuffer::new(0);
+        map.bind(&source, &target)
+            .unwrap()
+            .apply(&pose, &mut output, &mut RetargetScratch::default())
+            .unwrap();
+        model_position(&target, &output, 3)
+    };
+    assert!(foot(&map).distance(goal) < 1e-4, "{}", foot(&map));
+    // The copied rotations alone miss the source foot.
+    let plain = plain.compile(&source, &target).unwrap();
+    assert!(foot(&plain).distance(goal) > 0.1, "{}", foot(&plain));
 }

@@ -15,6 +15,13 @@ impl RetargetMap {
         target: &SkeletonLod,
     ) -> Result<(SkeletonLod, Self), RetargetError> {
         self.validate_skeletons(source, target.source())?;
+        // A goal stays only with its whole chain, which retaining its tip
+        // guarantees; a dropped goal leaves the rotation pass result.
+        let goals: Vec<_> = self
+            .goals
+            .iter()
+            .filter(|goal| goal.chain.iter().all(|&bone| target.index(bone).is_some()))
+            .collect();
         let source_lod = SkeletonLod::compile(
             source,
             self.bones
@@ -23,11 +30,28 @@ impl RetargetMap {
                 .flat_map(|bone| {
                     std::iter::once(bone.source)
                         .chain(bone.blend.as_ref().map(|blend| blend.source))
-                }),
+                })
+                .chain(
+                    goals
+                        .iter()
+                        .flat_map(|goal| [goal.source_root, goal.source_tip]),
+                ),
         )
         .map_err(|error| RetargetError::InvalidMap(error.to_string()))?;
         let source_index = |bone| source_lod.index(bone).unwrap();
         let mut map = self.clone();
+        map.goals = goals
+            .into_iter()
+            .map(|goal| {
+                let mut goal = goal.clone();
+                for bone in &mut goal.chain {
+                    *bone = target.index(*bone).unwrap();
+                }
+                goal.source_root = source_index(goal.source_root);
+                goal.source_tip = source_index(goal.source_tip);
+                goal
+            })
+            .collect();
         map.bones = self
             .bones
             .iter()

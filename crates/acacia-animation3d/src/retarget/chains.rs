@@ -14,8 +14,12 @@ pub(super) struct ChainSample {
 }
 
 pub(super) enum ResolvedChain {
-    /// Every target chain bone, root first, with the source joints it samples.
-    Mapped(Vec<ChainSample>),
+    /// Every target chain bone, root first, with the source joints it samples,
+    /// and the source chain bones, root first.
+    Mapped {
+        samples: Vec<ChainSample>,
+        sources: Vec<u16>,
+    },
     /// An optional chain whose source is missing: these targets stay at rest.
     Unmapped(Vec<u16>),
     /// An optional chain whose target is missing.
@@ -48,7 +52,10 @@ impl RetargetChainMapping {
                 }
             })
             .collect();
-        Ok(ResolvedChain::Mapped(samples))
+        Ok(ResolvedChain::Mapped {
+            samples,
+            sources: source_bones,
+        })
     }
 }
 
@@ -99,6 +106,15 @@ pub(super) fn parameters(lookup: &SkeletonLookup, bones: &[u16]) -> Vec<f32> {
     } else {
         (0..=last).map(|index| index as f32 / last as f32).collect()
     }
+}
+
+/// The summed model-space rest distances between consecutive chain joints.
+pub(super) fn rest_length(lookup: &SkeletonLookup, bones: &[u16]) -> f32 {
+    let position = |bone: u16| lookup.models[bone as usize].w_axis.truncate();
+    bones
+        .windows(2)
+        .map(|pair| position(pair[0]).distance(position(pair[1])))
+        .sum()
 }
 
 /// The source joint at or before `parameter` and, strictly between two joints,

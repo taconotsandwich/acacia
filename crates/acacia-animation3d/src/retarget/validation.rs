@@ -240,6 +240,27 @@ impl RetargetMap {
                 "root motion must reference a single-source mapped pair and have a valid basis and positive scale",
             ));
         }
+        let mut last_root = None;
+        for goal in &self.goals {
+            // Written positively so a NaN setting fails too. Parent links are
+            // checked against the skeleton in `validate_skeletons`.
+            let valid = goal.chain.len() >= 3
+                && goal.chain.windows(2).all(|link| link[0] < link[1])
+                && goal.chain[goal.chain.len() - 1] < self.target_bone_count
+                && last_root.is_none_or(|last| last < goal.chain[0])
+                && goal.source_root < self.source_bone_count
+                && goal.source_tip < self.source_bone_count
+                && (0.0..=1.0).contains(&goal.weight)
+                && goal.scale.is_finite()
+                && goal.tolerance.is_finite()
+                && goal.tolerance >= 0.0;
+            if !valid {
+                return Err(invalid(
+                    "chain goals need in-range chains of at least three bones in hierarchy order, sorted by root, a weight within [0, 1] and finite settings",
+                ));
+            }
+            last_root = Some(goal.chain[0]);
+        }
         Ok(())
     }
 }

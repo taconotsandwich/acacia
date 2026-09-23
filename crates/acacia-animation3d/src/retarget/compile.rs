@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use glam::{Mat3, Mat4};
 
-use super::chains::ResolvedChain;
+use super::chains::{ResolvedChain, rest_length};
 use super::validation::{SkeletonLookup, skeleton_signature, unit_rotation};
 use super::*;
 
@@ -61,7 +61,18 @@ impl RetargetMapDescriptor {
                 mapping.relative_scale,
             ));
         }
+        let mut goals = Vec::new();
         for chain in &self.chains {
+            // Checked before resolving, so a skipped chain does not hide it.
+            if chain
+                .goal
+                .is_some_and(|goal| !(0.0..=1.0).contains(&goal.weight))
+            {
+                return Err(RetargetError::InvalidSetting {
+                    field: "goal.weight",
+                    reason: "must be finite and within [0, 1]",
+                });
+            }
             match chain.resolve(&rest.source, &rest.target)? {
                 ResolvedChain::Skipped => {}
                 ResolvedChain::Unmapped(targets) => {
@@ -70,7 +81,11 @@ impl RetargetMapDescriptor {
                         optional_targets.insert(target_bone);
                     }
                 }
-                ResolvedChain::Mapped(samples) => {
+                ResolvedChain::Mapped { samples, sources } => {
+                    if let Some(goal) = chain.goal {
+                        let targets = samples.iter().map(|sample| sample.target).collect();
+                        goals.push(rest.goal(chain, goal, targets, &sources)?);
+                    }
                     for sample in samples {
                         declare(&mut declared_targets, sample.target)?;
                         let mut bone = rest.bone(
@@ -91,6 +106,7 @@ impl RetargetMapDescriptor {
             }
         }
         bones.sort_by_key(|bone| bone.target);
+        goals.sort_by_key(|goal| goal.chain[0]);
         if self.unmapped_bones == UnmappedBonePolicy::Reject {
             let mapped: HashSet<_> = bones.iter().map(|bone| bone.target).collect();
             for bone in 0..target.bone_count {
@@ -136,6 +152,7 @@ impl RetargetMapDescriptor {
             rest_alignment: rest.alignment,
             bones,
             root_motion,
+            goals,
         };
         map.validate()?;
         Ok(map)
@@ -195,5 +212,48 @@ impl RestCorrections {
                 * Mat4::from_quat(self.alignment)
                 * self.source.parent_model(source),
         ) * self.translation_scale
+    }
+
+    /// `mapping`'s goal over its resolved target chain and source chain, both
+    /// root first.
+    fn goal(
+        &self,
+        mapping: &RetargetChainMapping,
+        goal: RetargetGoal,
+        chain: Vec<u16>,
+        sources: &[u16],
+    ) -> Result<ChainGoal, RetargetError> {
+        let invalid = |reason| RetargetError::InvalidGoal {
+            root: mapping.target.root.clone(),
+            tip: mapping.target.tip.clone(),
+            reason,
+        };
+        if chain.len() < 3 {
+            return Err(invalid(
+                "a goal needs a target chain of at least three bones",
+            ));
+        }
+        let length = rest_length(&self.target, &chain);
+        let scale = match goal.space {
+            RetargetGoalSpace::Model => self.translation_scale,
+            RetargetGoalSpace::ChainRoot => {
+                let ratio = length / rest_length(&self.source, sources);
+                if !ratio.is_finite() {
+                    return Err(invalid(
+                        "a chain-root goal needs a source chain with a rest length",
+                    ));
+                }
+                ratio
+            }
+        };
+        Ok(ChainGoal {
+            chain,
+            source_root: sources[0],
+            source_tip: sources[sources.len() - 1],
+            space: goal.space,
+            weight: goal.weight,
+            scale,
+            tolerance: 1e-4 * length,
+        })
     }
 }
