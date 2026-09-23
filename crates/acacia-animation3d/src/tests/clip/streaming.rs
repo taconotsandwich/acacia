@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use super::*;
 use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
 use crate::{
@@ -7,7 +9,7 @@ use crate::{
 use acacia_loader::AssetServer;
 use glam::{Mat4, Quat, Vec3};
 
-fn fixture(mode: InterpolationMode) -> (Skeleton, AnimationClip3D) {
+fn fixture(mode: InterpolationMode) -> (Arc<Skeleton>, AnimationClip3D) {
     let skeleton = Skeleton::new(
         vec!["root".into()],
         vec![-1],
@@ -66,7 +68,10 @@ fn fixture(mode: InterpolationMode) -> (Skeleton, AnimationClip3D) {
         translations: vector,
         rotations: rotation,
     });
-    (skeleton, clip.compressed(&Default::default()).unwrap())
+    (
+        Arc::new(skeleton),
+        clip.compressed(&Default::default()).unwrap(),
+    )
 }
 
 #[test]

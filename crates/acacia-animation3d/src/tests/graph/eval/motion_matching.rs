@@ -13,6 +13,7 @@ use crate::skeleton::SkeletonLoader;
 use crate::test_assets::load;
 use serde::Serialize;
 use std::f32::consts::{FRAC_PI_2, PI};
+use std::sync::Arc;
 
 mod steering;
 
@@ -193,7 +194,7 @@ impl Fixture {
         let mut pose = PoseBuffer::from_rest_pose(&self.skeleton);
         source
             .sample(
-                &self.skeleton,
+                &Arc::new(self.skeleton.clone()),
                 time,
                 &mut pose,
                 &mut ClipSamplingScratch::default(),

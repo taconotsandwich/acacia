@@ -18,6 +18,7 @@ pub(crate) fn create_retarget_map(
         source_skeleton: source,
         target_skeleton: target,
         mappings: Vec::new(),
+        chains: Vec::new(),
         unmapped_bones: UnmappedBonePolicy::RestPose,
         rest_alignment: glam::Quat::IDENTITY,
         translation_scale: 1.0,

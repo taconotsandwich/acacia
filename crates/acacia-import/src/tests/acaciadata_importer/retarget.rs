@@ -1,8 +1,10 @@
 use super::*;
 use crate::acaciadata_importer::retarget::{RETARGET_MAP_ACTION, RETARGET_MAP_TYPE_NAME};
+use acacia_animation3d::pose::PoseBuffer;
 use acacia_animation3d::retarget::{
-    BonePath, RetargetBoneMapping, RetargetMap, RetargetMapDescriptor, RetargetMapSource,
-    RetargetTranslation, UnmappedBonePolicy,
+    BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetMap,
+    RetargetMapDescriptor, RetargetMapSource, RetargetScratch, RetargetTranslation,
+    UnmappedBonePolicy,
 };
 use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
 use acacia_asset::{
@@ -26,6 +28,23 @@ fn skeleton(length: f32) -> Skeleton {
     )
 }
 
+/// A single chain of `names` with unit segments up +Y.
+fn chain_skeleton(names: &[&str]) -> Skeleton {
+    let count = names.len();
+    Skeleton::new(
+        names.iter().map(|name| name.to_string()).collect(),
+        (-1..count as i16 - 1).collect(),
+        vec![
+            BoneTransform {
+                translation: glam::Vec3::Y,
+                ..BoneTransform::IDENTITY
+            };
+            count
+        ],
+        vec![glam::Mat4::IDENTITY; count],
+    )
+}
+
 struct Fixture {
     _dir: tempfile::TempDir,
     request: ImportExecuteRequest,
@@ -33,15 +52,9 @@ struct Fixture {
 }
 
 fn fixture(missing_joint: bool) -> Fixture {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
-    let path = root.join("retarget.acaciadata");
-    let map_id = AssetId::new();
-    let source_id = AssetId::new();
-    let target_id = AssetId::new();
-    let source = RetargetMapSource::new(RetargetMapDescriptor {
-        source_skeleton: source_id,
-        target_skeleton: target_id,
+    let descriptor = RetargetMapDescriptor {
+        source_skeleton: AssetId::new(),
+        target_skeleton: AssetId::new(),
         mappings: [vec!["root"], vec!["root", "joint"]]
             .into_iter()
             .map(|names| RetargetBoneMapping {
@@ -56,22 +69,39 @@ fn fixture(missing_joint: bool) -> Fixture {
                 relative_scale: false,
             })
             .collect(),
+        chains: Vec::new(),
         unmapped_bones: UnmappedBonePolicy::Reject,
         rest_alignment: glam::Quat::IDENTITY,
         translation_scale: 2.0,
         root_motion: None,
-    });
-    fs::write(&path, toml::to_string(&source).unwrap()).unwrap();
+    };
+    fixture_with(descriptor, &skeleton(1.0), &skeleton(2.0))
+}
+
+/// Imports `descriptor` against pinned objects of `source` and `target`.
+fn fixture_with(
+    descriptor: RetargetMapDescriptor,
+    source: &Skeleton,
+    target: &Skeleton,
+) -> Fixture {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let path = root.join("retarget.acaciadata");
+    let map_id = AssetId::new();
+    let source_id = descriptor.source_skeleton;
+    let target_id = descriptor.target_skeleton;
+    let authored = RetargetMapSource::new(descriptor);
+    fs::write(&path, toml::to_string(&authored).unwrap()).unwrap();
     let source_path = root.join("source-object");
     let target_path = root.join("target-object");
     fs::write(
         &source_path,
-        acacia_animation3d::asset_codec::encode(&skeleton(1.0)).unwrap(),
+        acacia_animation3d::asset_codec::encode(source).unwrap(),
     )
     .unwrap();
     fs::write(
         &target_path,
-        acacia_animation3d::asset_codec::encode(&skeleton(2.0)).unwrap(),
+        acacia_animation3d::asset_codec::encode(target).unwrap(),
     )
     .unwrap();
     let key = AssetKey::project("assets/retarget.acaciadata").unwrap();
@@ -185,4 +215,70 @@ fn retarget_import_requires_the_animation_package() {
         .execute(&fixture.request, &mut ())
         .unwrap_err();
     assert!(error.to_string().contains("acacia-animation3d"), "{error}");
+}
+
+#[test]
+fn authored_chains_round_trip_through_toml_and_blend_after_import() {
+    let source = chain_skeleton(&["root", "spine", "head"]);
+    let target = chain_skeleton(&["root", "spine", "chest", "head"]);
+    let chain = |tip: &[&str]| RetargetChain {
+        root: BonePath::new(["root"]),
+        tip: BonePath::new(tip.iter().copied()),
+    };
+    let descriptor = RetargetMapDescriptor {
+        source_skeleton: AssetId::new(),
+        target_skeleton: AssetId::new(),
+        mappings: Vec::new(),
+        chains: vec![RetargetChainMapping {
+            source: chain(&["root", "spine", "head"]),
+            target: chain(&["root", "spine", "chest", "head"]),
+            optional: false,
+            translation: RetargetTranslation::RestPose,
+            relative_scale: false,
+        }],
+        unmapped_bones: UnmappedBonePolicy::Reject,
+        rest_alignment: glam::Quat::IDENTITY,
+        translation_scale: 1.0,
+        root_motion: None,
+    };
+    let text = toml::to_string(&RetargetMapSource::new(descriptor.clone())).unwrap();
+    assert_eq!(
+        toml::from_str::<RetargetMapSource>(&text).unwrap().map,
+        descriptor
+    );
+    let mut plain = descriptor.clone();
+    plain.chains.clear();
+    let text = toml::to_string(&RetargetMapSource::new(plain.clone())).unwrap();
+    assert!(!text.contains("chains"), "{text}");
+    assert_eq!(
+        toml::from_str::<RetargetMapSource>(&text).unwrap().map,
+        plain
+    );
+
+    let fixture = fixture_with(descriptor, &source, &target);
+    let result = AcaciaDataImporter::default()
+        .execute(&fixture.request, &mut ())
+        .unwrap();
+    fixture.request.validate_result(&result).unwrap();
+    let map: RetargetMap =
+        acacia_animation3d::asset_codec::decode(&fs::read(&result.outputs[0].output_path).unwrap())
+            .unwrap();
+    assert_eq!(map.bindings().len(), 4);
+    // Source rest parameters are 0, 1/2, 1 and target ones 0, 1/3, 2/3, 1,
+    // so the spine takes 2/3 of the source spine and the chest the rest.
+    let mut pose = PoseBuffer::from_rest_pose(&source);
+    pose.transforms[1].rotation = glam::Quat::from_rotation_z(0.6);
+    let mut output = PoseBuffer::new(0);
+    map.bind(&source, &target)
+        .unwrap()
+        .apply(&pose, &mut output, &mut RetargetScratch::default())
+        .unwrap();
+    for (bone, angle) in [(0, 0.0), (1, 0.4), (2, 0.2), (3, 0.0)] {
+        let expected = glam::Quat::from_rotation_z(angle);
+        let rotation = output.transforms[bone].rotation;
+        assert!(
+            rotation.abs_diff_eq(expected, 1e-3) || rotation.abs_diff_eq(-expected, 1e-3),
+            "bone {bone}: {rotation:?}"
+        );
+    }
 }

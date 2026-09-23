@@ -23,7 +23,9 @@ impl Evaluation<'_, '_, '_, '_> {
                 // A database baked for another hierarchy is unbound: same as a missing one.
                 let database =
                     resolve_motion_database(ctx.asset_server, *db_id).filter(|database| {
-                        let bound = database.schema.matches(ctx.full_skeleton());
+                        let bound = ctx
+                            .sampling
+                            .motion_database_matches(database, ctx.full_skeleton());
                         if !bound {
                             ctx.sampling
                                 .report(ClipSampleError::MotionDatabaseSkeleton {

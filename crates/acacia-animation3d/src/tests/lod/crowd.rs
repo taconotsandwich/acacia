@@ -5,6 +5,7 @@ use acacia_ecs::{IntoSystem, System};
 #[test]
 fn shared_bindings_keep_entity_clocks_parameters_and_lod_switches_independent() {
     let (skeleton, graph, server) = workload::workload(64);
+    let skeleton = Arc::new(skeleton);
     let graph_handle = acacia_loader::Handle::new(AssetId::new());
     graph_handle.set_loading();
     assert!(graph_handle.set_loaded(graph.clone()));

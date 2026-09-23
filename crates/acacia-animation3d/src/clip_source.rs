@@ -6,10 +6,11 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::clip::AnimationClip3D;
+use crate::motion_matching::database::MotionDatabase;
 use crate::pose::PoseBuffer;
 use crate::retarget::{RetargetError, RetargetMap, RetargetScratch};
 use crate::root_motion::RootMotionDelta;
-use crate::skeleton::Skeleton;
+use crate::skeleton::{Skeleton, SkeletonLod};
 
 mod context;
 mod held;
@@ -101,7 +102,72 @@ pub struct ClipSamplingScratch {
     held: held::HeldPoses,
     source_pose: Vec<crate::skeleton::BoneTransform>,
     retarget: RetargetScratch,
-    lod_retarget: Option<lod::RetargetLodSampling>,
+    /// Whether each map binds its source to a target skeleton.
+    bindings: IdentityCache<BindingKey<Skeleton>, Result<(), RetargetError>>,
+    /// Each map projected onto the bones a target LOD retains.
+    lod_bindings:
+        IdentityCache<BindingKey<SkeletonLod>, Result<lod::RetargetLodBinding, RetargetError>>,
+    /// Whether each motion database was baked for a full target skeleton.
+    motion_schemas: IdentityCache<(Arc<MotionDatabase>, Arc<Skeleton>), bool>,
+}
+
+type BindingKey<T> = (Arc<RetargetMap>, Arc<Skeleton>, Arc<T>);
+
+/// Results computed once per identity of immutable assets. Entries hold the
+/// `Arc`s they are keyed on, so a reloaded asset cannot reuse a cached
+/// address. The oldest entry is evicted past a few; a graph blending clips of
+/// different maps still fits.
+struct IdentityCache<K, V> {
+    entries: Vec<(K, V)>,
+}
+
+impl<K, V> Default for IdentityCache<K, V> {
+    fn default() -> Self {
+        Self {
+            entries: Vec::new(),
+        }
+    }
+}
+
+impl<K, V> IdentityCache<K, V> {
+    const CAPACITY: usize = 4;
+
+    fn get_or_insert_with(
+        &mut self,
+        matches: impl Fn(&K) -> bool,
+        insert: impl FnOnce() -> (K, V),
+    ) -> &V {
+        let index = match self.entries.iter().position(|(key, _)| matches(key)) {
+            Some(index) => index,
+            None => {
+                if self.entries.len() == Self::CAPACITY {
+                    self.entries.remove(0);
+                }
+                self.entries.push(insert());
+                self.entries.len() - 1
+            }
+        };
+        &self.entries[index].1
+    }
+}
+
+impl<T, V> IdentityCache<BindingKey<T>, V> {
+    fn binding(
+        &mut self,
+        map: &Arc<RetargetMap>,
+        source: &Arc<Skeleton>,
+        target: &Arc<T>,
+        compute: impl FnOnce() -> V,
+    ) -> &V {
+        self.get_or_insert_with(
+            |(cached_map, cached_source, cached_target)| {
+                Arc::ptr_eq(cached_map, map)
+                    && Arc::ptr_eq(cached_source, source)
+                    && Arc::ptr_eq(cached_target, target)
+            },
+            || ((map.clone(), source.clone(), target.clone()), compute()),
+        )
+    }
 }
 
 impl LoadedClipSource<'_> {
@@ -125,9 +191,11 @@ impl LoadedClipSource<'_> {
         })
     }
 
+    /// A retargeted source validates its map against both skeletons once per
+    /// map, source and target identity in `scratch`, not on every sample.
     pub fn sample(
         &self,
-        target: &Skeleton,
+        target: &Arc<Skeleton>,
         time: f32,
         output: &mut PoseBuffer,
         scratch: &mut ClipSamplingScratch,
@@ -137,7 +205,13 @@ impl LoadedClipSource<'_> {
             .resolve_tracks(self.server, time, &mut scratch.streams)?;
         let time = self.clip.wrap_time(time);
         if let Some((map, source)) = &self.retarget {
-            let binding = map.bind(source, target)?;
+            scratch
+                .bindings
+                .binding(map, source, target, || {
+                    map.validate_skeletons(source, target)
+                })
+                .clone()?;
+            let binding = map.bind_validated(source, target);
             scratch.source_pose.clone_from(&source.rest_pose);
             let mut source_pose = PoseBuffer {
                 transforms: std::mem::take(&mut scratch.source_pose),

@@ -1,6 +1,6 @@
 #[test]
 fn settled_static_graph_waits_for_parameter_revision() {
-    let skeleton = make_test_skeleton(1);
+    let skeleton = Arc::new(make_test_skeleton(1));
     let mut layout = ParameterLayout::default();
     layout.vec3_names.insert("target".to_string(), 0);
     let graph = AnimationGraph {

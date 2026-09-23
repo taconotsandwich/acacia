@@ -7,6 +7,7 @@ use thiserror::Error;
 use crate::skeleton::Skeleton;
 
 mod apply;
+mod chains;
 mod compile;
 mod lod;
 #[cfg(feature = "authoring")]
@@ -62,6 +63,26 @@ pub struct RetargetBoneMapping {
     pub relative_scale: bool,
 }
 
+/// The bones from `root` down its hierarchy to `tip`, both included.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetargetChain {
+    pub root: BonePath,
+    pub tip: BonePath,
+}
+
+/// Maps chains whose bone counts may differ. Each target bone samples the
+/// source chain at its normalized rest length along its own chain.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetargetChainMapping {
+    pub source: RetargetChain,
+    pub target: RetargetChain,
+    pub optional: bool,
+    pub translation: RetargetTranslation,
+    pub relative_scale: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RetargetRootMotion {
@@ -76,10 +97,13 @@ pub struct RetargetMapDescriptor {
     pub source_skeleton: AssetId,
     pub target_skeleton: AssetId,
     pub mappings: Vec<RetargetBoneMapping>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chains: Vec<RetargetChainMapping>,
     pub unmapped_bones: UnmappedBonePolicy,
     pub rest_alignment: Quat,
     pub translation_scale: f32,
-    /// None discards source root motion; transferring it requires an explicit pair.
+    /// None discards source root motion; transferring it requires an explicit
+    /// single-source pair.
     pub root_motion: Option<RetargetRootMotion>,
 }
 
@@ -91,6 +115,19 @@ pub struct RetargetBone {
     pub(crate) translation_basis: Mat3,
     pub(crate) translation: RetargetTranslation,
     pub(crate) relative_scale: bool,
+    /// A chain bone between two source joints blends toward this second source.
+    pub(crate) blend: Option<RetargetBlend>,
+}
+
+/// The second source of a chain bone and its corrections, compiled like the
+/// first source's.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct RetargetBlend {
+    pub source: u16,
+    /// Strictly between 0 and 1.
+    pub weight: f32,
+    pub rotation_offset: Quat,
+    pub translation_basis: Mat3,
 }
 
 impl RetargetBone {
@@ -231,6 +268,12 @@ pub enum RetargetError {
     MissingBone { side: SkeletonSide, path: BonePath },
     #[error("{side} bone path {path} is ambiguous")]
     AmbiguousBone { side: SkeletonSide, path: BonePath },
+    #[error("{side} chain tip {tip} is neither its root {root} nor a descendant of it")]
+    ChainTipOutsideRoot {
+        side: SkeletonSide,
+        root: BonePath,
+        tip: BonePath,
+    },
     #[error("target bone {bone} has more than one mapping")]
     DuplicateTarget { bone: u16 },
     #[error("target bone {bone} is not mapped and is not explicitly optional")]

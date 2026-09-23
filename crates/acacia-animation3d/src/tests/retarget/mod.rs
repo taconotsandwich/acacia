@@ -2,9 +2,19 @@ use super::*;
 use crate::skeleton::BoneTransform;
 use glam::{Mat4, Vec3};
 
+mod binding;
+mod chains;
 mod lod;
 mod runtime;
 mod sampling;
+
+/// Skeletons hashed on this thread while `work` runs.
+fn hashes_during(work: impl FnOnce()) -> usize {
+    let hashed = || super::validation::SIGNATURES_COMPUTED.with(std::cell::Cell::get);
+    let before = hashed();
+    work();
+    hashed() - before
+}
 
 fn skeleton() -> Skeleton {
     Skeleton::new(
@@ -44,6 +54,7 @@ fn descriptor() -> RetargetMapDescriptor {
                 relative_scale: false,
             })
             .collect(),
+        chains: Vec::new(),
         unmapped_bones: UnmappedBonePolicy::Reject,
         rest_alignment: Quat::IDENTITY,
         translation_scale: 1.0,

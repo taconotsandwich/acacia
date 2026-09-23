@@ -1,5 +1,7 @@
 //! Motion database builder: sample resolved clips into a MotionDatabase.
 
+use std::sync::Arc;
+
 use acacia_core::{Asset, AssetId};
 use serde::{Deserialize, Serialize};
 
@@ -75,6 +77,8 @@ pub fn build_database(
     let mut features = Vec::new();
     let mut trajectory = Vec::with_capacity(db.schema.trajectory_times.len());
     let mut scratch = ClipSamplingScratch::default();
+    // One identity for the whole bake, so each retarget map binds once.
+    let target = Arc::new(skeleton.clone());
 
     for (clip_index, (source, loaded)) in clips.iter().enumerate() {
         let clip_error = |error| MotionDatabaseBuildError::Clip {
@@ -97,9 +101,9 @@ pub fn build_database(
         }
         for frame in 0..frames as usize {
             let time = (frame as f32 * dt).min(clip.duration.max(0.0));
-            let pose = sample_pose(skeleton, loaded, time, &mut scratch).map_err(clip_error)?;
+            let pose = sample_pose(&target, loaded, time, &mut scratch).map_err(clip_error)?;
             let previous =
-                sample_pose(skeleton, loaded, time - dt, &mut scratch).map_err(clip_error)?;
+                sample_pose(&target, loaded, time - dt, &mut scratch).map_err(clip_error)?;
             trajectory.clear();
             for &offset in &db.schema.trajectory_times {
                 let delta = loaded
@@ -164,7 +168,7 @@ fn bone_index(skeleton: &Skeleton, name: &str) -> Result<u16, MotionDatabaseBuil
 }
 
 fn sample_pose(
-    skeleton: &Skeleton,
+    skeleton: &Arc<Skeleton>,
     clip: &LoadedClipSource,
     time: f32,
     scratch: &mut ClipSamplingScratch,

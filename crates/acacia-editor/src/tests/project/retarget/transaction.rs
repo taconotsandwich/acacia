@@ -54,6 +54,7 @@ impl Fixture {
                     relative_scale: false,
                 })
                 .collect(),
+            chains: Vec::new(),
             unmapped_bones: UnmappedBonePolicy::Reject,
             rest_alignment: glam::Quat::IDENTITY,
             translation_scale: 1.0,

@@ -1,3 +1,5 @@
+use glam::Vec3;
+
 use crate::pose::PoseBuffer;
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::BoneTransform;
@@ -26,11 +28,22 @@ impl RetargetMap {
         target: &'a Skeleton,
     ) -> Result<RetargetBinding<'a>, RetargetError> {
         self.validate_skeletons(source, target)?;
-        Ok(RetargetBinding {
+        Ok(self.bind_validated(source, target))
+    }
+
+    /// Binds skeletons that already passed [`Self::validate_skeletons`] with
+    /// this map. Samplers cache that result per asset identity instead of
+    /// hashing both skeletons on every sample.
+    pub(crate) fn bind_validated<'a>(
+        &'a self,
+        source: &'a Skeleton,
+        target: &'a Skeleton,
+    ) -> RetargetBinding<'a> {
+        RetargetBinding {
             map: self,
             source,
             target,
-        })
+        }
     }
 
     /// Change basis before blending or accumulating deltas, preserving composition.
@@ -97,20 +110,33 @@ impl RetargetBinding<'_> {
                 .peek()
                 .filter(|mapping| mapping.target as usize == bone)
             {
-                let source_bone = mapping.source as usize;
-                let source = source_pose.transforms[source_bone];
-                let rest = self.source.rest_pose[source_bone];
-                let desired_model_rotation = self.map.rest_alignment
-                    * scratch.source_rotations[source_bone]
-                    * mapping.rotation_offset;
-                output.rotation =
-                    (parent_rotation.conjugate() * desired_model_rotation).normalize();
+                let rotations = &scratch.source_rotations;
+                let first = self.sample_source(
+                    source_pose,
+                    rotations,
+                    mapping.source,
+                    mapping.rotation_offset,
+                    mapping.translation_basis,
+                );
+                let sample = match &mapping.blend {
+                    None => first,
+                    Some(blend) => first.blend(
+                        self.sample_source(
+                            source_pose,
+                            rotations,
+                            blend.source,
+                            blend.rotation_offset,
+                            blend.translation_basis,
+                        ),
+                        blend.weight,
+                    ),
+                };
+                output.rotation = (parent_rotation.conjugate() * sample.rotation).normalize();
                 if mapping.translation == RetargetTranslation::ScaledDelta {
-                    output.translation +=
-                        mapping.translation_basis * (source.translation - rest.translation);
+                    output.translation += sample.translation;
                 }
                 if mapping.relative_scale {
-                    output.scale *= source.scale / rest.scale;
+                    output.scale *= sample.scale;
                 }
                 mappings.next();
             }
@@ -121,6 +147,44 @@ impl RetargetBinding<'_> {
         }
         output.transforms.clone_from(&scratch.target_pose);
         Ok(())
+    }
+
+    fn sample_source(
+        &self,
+        source_pose: &PoseBuffer,
+        source_rotations: &[Quat],
+        bone: u16,
+        rotation_offset: Quat,
+        translation_basis: Mat3,
+    ) -> SourceSample {
+        let bone = bone as usize;
+        let pose = source_pose.transforms[bone];
+        let rest = self.source.rest_pose[bone];
+        SourceSample {
+            rotation: self.map.rest_alignment * source_rotations[bone] * rotation_offset,
+            translation: translation_basis * (pose.translation - rest.translation),
+            scale: pose.scale / rest.scale,
+        }
+    }
+}
+
+/// What one source joint asks of a target bone: the desired model rotation,
+/// the translation delta in the target parent space and the scale ratio.
+struct SourceSample {
+    rotation: Quat,
+    translation: Vec3,
+    scale: Vec3,
+}
+
+impl SourceSample {
+    /// Slerping the desired rotations equals slerping the source model-space
+    /// deltas: both sides differ only by the same outer rotations.
+    fn blend(self, other: Self, weight: f32) -> Self {
+        Self {
+            rotation: self.rotation.slerp(other.rotation, weight),
+            translation: self.translation.lerp(other.translation, weight),
+            scale: self.scale.lerp(other.scale, weight),
+        }
     }
 }
 

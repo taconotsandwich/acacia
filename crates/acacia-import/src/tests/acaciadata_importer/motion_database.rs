@@ -172,6 +172,7 @@ impl Fixture {
                 relative_scale: false,
             })
             .collect(),
+            chains: Vec::new(),
             unmapped_bones: UnmappedBonePolicy::Reject,
             rest_alignment: Quat::IDENTITY,
             translation_scale: 1.0,

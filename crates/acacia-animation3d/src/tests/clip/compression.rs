@@ -87,6 +87,7 @@ fn ordinary_clip_loader_and_retarget_sampling_context_consume_compressed_keys() 
     );
     let mut skeleton = make_skeleton(1);
     skeleton.rest_pose[0].scale = Vec3::splat(2.0);
+    let skeleton = Arc::new(skeleton);
     let resolved =
         LoadedClipSource::from_assets(Arc::new(loaded), source.skeleton_id, None).unwrap();
     let mut scratch = ClipSamplingScratch::default();

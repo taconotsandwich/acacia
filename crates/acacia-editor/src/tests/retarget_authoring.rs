@@ -18,6 +18,7 @@ fn document() -> RetargetMapDocument {
         source_skeleton: AssetId::new(),
         target_skeleton: AssetId::new(),
         mappings: vec![mapping()],
+        chains: Vec::new(),
         unmapped_bones: UnmappedBonePolicy::Reject,
         rest_alignment: Quat::IDENTITY,
         translation_scale: 1.0,

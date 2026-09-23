@@ -7,6 +7,7 @@ fn document() -> RetargetMapDocument {
         source_skeleton: AssetId::new(),
         target_skeleton: AssetId::new(),
         mappings: vec![],
+        chains: Vec::new(),
         unmapped_bones: UnmappedBonePolicy::RestPose,
         rest_alignment: glam::Quat::IDENTITY,
         translation_scale: 1.0,

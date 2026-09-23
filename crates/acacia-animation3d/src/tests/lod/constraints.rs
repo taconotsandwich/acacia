@@ -31,7 +31,7 @@ fn run_constraint(
     let mut animator = Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
     animator.lod_level = lod;
     let (pose, _) = evaluate(
-        skeleton,
+        &Arc::new(skeleton.clone()),
         graph,
         &mut animator,
         &mut Default::default(),
@@ -163,7 +163,7 @@ fn fabrik_chain_node_reaches_a_general_target() {
 
 #[test]
 fn layer_masks_address_original_bones_not_compact_slots() {
-    let skeleton = skeleton();
+    let skeleton = Arc::new(skeleton());
     let id = AssetId::new();
     let mut server = server(&skeleton, id);
     let a = crate::test_assets::load(&mut server, AssetId::new(), &clip(id, 0.0));

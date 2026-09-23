@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use glam::{Mat3, Mat4};
 
+use super::chains::ResolvedChain;
 use super::validation::{SkeletonLookup, skeleton_signature, unit_rotation};
 use super::*;
 
@@ -29,41 +30,65 @@ impl RetargetMapDescriptor {
                 reason: "must be finite and positive",
             });
         }
-        let source_lookup = SkeletonLookup::new(source, SkeletonSide::Source)?;
-        let target_lookup = SkeletonLookup::new(target, SkeletonSide::Target)?;
-        let alignment = self.rest_alignment.normalize();
-        let alignment_matrix = Mat4::from_quat(alignment);
+        let rest = RestCorrections {
+            source: SkeletonLookup::new(source, SkeletonSide::Source)?,
+            target: SkeletonLookup::new(target, SkeletonSide::Target)?,
+            alignment: self.rest_alignment.normalize(),
+            translation_scale: self.translation_scale,
+        };
         let mut declared_targets = HashSet::new();
         let mut optional_targets = HashSet::new();
         let mut bones = Vec::with_capacity(self.mappings.len());
         for mapping in &self.mappings {
-            let target_bone = resolve_optional(&target_lookup, &mapping.target, mapping.optional)?;
-            let source_bone = resolve_optional(&source_lookup, &mapping.source, mapping.optional)?;
+            let target_bone = rest
+                .target
+                .resolve_optional(&mapping.target, mapping.optional)?;
+            let source_bone = rest
+                .source
+                .resolve_optional(&mapping.source, mapping.optional)?;
             let Some(target_bone) = target_bone else {
                 continue;
             };
-            if !declared_targets.insert(target_bone) {
-                return Err(RetargetError::DuplicateTarget { bone: target_bone });
-            }
+            declare(&mut declared_targets, target_bone)?;
             let Some(source_bone) = source_bone else {
                 optional_targets.insert(target_bone);
                 continue;
             };
-            let source_parent = parent_model(source, &source_lookup, source_bone);
-            let target_parent = parent_model(target, &target_lookup, target_bone);
-            bones.push(RetargetBone {
-                source: source_bone,
-                target: target_bone,
-                rotation_offset: (source_lookup.rotations[source_bone as usize].conjugate()
-                    * alignment.conjugate()
-                    * target_lookup.rotations[target_bone as usize])
-                    .normalize(),
-                translation_basis: Mat3::from_mat4(
-                    target_parent.inverse() * alignment_matrix * source_parent,
-                ) * self.translation_scale,
-                translation: mapping.translation,
-                relative_scale: mapping.relative_scale,
-            });
+            bones.push(rest.bone(
+                source_bone,
+                target_bone,
+                mapping.translation,
+                mapping.relative_scale,
+            ));
+        }
+        for chain in &self.chains {
+            match chain.resolve(&rest.source, &rest.target)? {
+                ResolvedChain::Skipped => {}
+                ResolvedChain::Unmapped(targets) => {
+                    for target_bone in targets {
+                        declare(&mut declared_targets, target_bone)?;
+                        optional_targets.insert(target_bone);
+                    }
+                }
+                ResolvedChain::Mapped(samples) => {
+                    for sample in samples {
+                        declare(&mut declared_targets, sample.target)?;
+                        let mut bone = rest.bone(
+                            sample.source,
+                            sample.target,
+                            chain.translation,
+                            chain.relative_scale,
+                        );
+                        bone.blend = sample.blend.map(|(source, weight)| RetargetBlend {
+                            source,
+                            weight,
+                            rotation_offset: rest.rotation_offset(source, sample.target),
+                            translation_basis: rest.translation_basis(source, sample.target),
+                        });
+                        bones.push(bone);
+                    }
+                }
+            }
         }
         bones.sort_by_key(|bone| bone.target);
         if self.unmapped_bones == UnmappedBonePolicy::Reject {
@@ -78,12 +103,12 @@ impl RetargetMapDescriptor {
             .root_motion
             .as_ref()
             .map(|root| {
-                let source_bone = source_lookup.resolve(&root.source)?;
-                let target_bone = target_lookup.resolve(&root.target)?;
-                if !bones
-                    .iter()
-                    .any(|bone| bone.source == source_bone && bone.target == target_bone)
-                {
+                let source_bone = rest.source.resolve(&root.source)?;
+                let target_bone = rest.target.resolve(&root.target)?;
+                // A blended chain bone has no single source to carry motion.
+                if !bones.iter().any(|bone| {
+                    bone.source == source_bone && bone.target == target_bone && bone.blend.is_none()
+                }) {
                     return Err(RetargetError::InvalidSetting {
                         field: "root_motion",
                         reason: "source and target must be an explicitly mapped pair",
@@ -92,9 +117,9 @@ impl RetargetMapDescriptor {
                 Ok(RootMotionTransfer {
                     source: source_bone,
                     target: target_bone,
-                    basis: (target_lookup.rotations[target_bone as usize].conjugate()
-                        * alignment
-                        * source_lookup.rotations[source_bone as usize])
+                    basis: (rest.target.rotations[target_bone as usize].conjugate()
+                        * rest.alignment
+                        * rest.source.rotations[source_bone as usize])
                         .normalize(),
                     scale: self.translation_scale,
                 })
@@ -108,7 +133,7 @@ impl RetargetMapDescriptor {
             target_signature: skeleton_signature(target),
             source_bone_count: source.bone_count,
             target_bone_count: target.bone_count,
-            rest_alignment: alignment,
+            rest_alignment: rest.alignment,
             bones,
             root_motion,
         };
@@ -117,23 +142,58 @@ impl RetargetMapDescriptor {
     }
 }
 
-fn resolve_optional(
-    lookup: &SkeletonLookup,
-    path: &BonePath,
-    optional: bool,
-) -> Result<Option<u16>, RetargetError> {
-    match lookup.resolve(path) {
-        Ok(bone) => Ok(Some(bone)),
-        Err(RetargetError::MissingBone { .. }) if optional => Ok(None),
-        Err(error) => Err(error),
+fn declare(declared: &mut HashSet<u16>, bone: u16) -> Result<(), RetargetError> {
+    if declared.insert(bone) {
+        Ok(())
+    } else {
+        Err(RetargetError::DuplicateTarget { bone })
     }
 }
 
-fn parent_model(skeleton: &Skeleton, lookup: &SkeletonLookup, bone: u16) -> Mat4 {
-    let parent = skeleton.parent_indices[bone as usize];
-    if parent < 0 {
-        Mat4::IDENTITY
-    } else {
-        lookup.models[parent as usize]
+/// Rest-pose corrections of one source joint for one target bone. Bone
+/// mappings and chain bones share them, so a chain bone on a single source is
+/// the same entry as a bone mapping of that pair.
+struct RestCorrections {
+    source: SkeletonLookup,
+    target: SkeletonLookup,
+    alignment: Quat,
+    translation_scale: f32,
+}
+
+impl RestCorrections {
+    fn bone(
+        &self,
+        source: u16,
+        target: u16,
+        translation: RetargetTranslation,
+        relative_scale: bool,
+    ) -> RetargetBone {
+        RetargetBone {
+            source,
+            target,
+            rotation_offset: self.rotation_offset(source, target),
+            translation_basis: self.translation_basis(source, target),
+            translation,
+            relative_scale,
+            blend: None,
+        }
+    }
+
+    /// Carries the source joint's model-space delta from rest, conjugated by
+    /// the alignment, onto the target rest rotation.
+    fn rotation_offset(&self, source: u16, target: u16) -> Quat {
+        (self.source.rotations[source as usize].conjugate()
+            * self.alignment.conjugate()
+            * self.target.rotations[target as usize])
+            .normalize()
+    }
+
+    /// Maps a source local translation delta into the target bone's parent space.
+    fn translation_basis(&self, source: u16, target: u16) -> Mat3 {
+        Mat3::from_mat4(
+            self.target.parent_model(target).inverse()
+                * Mat4::from_quat(self.alignment)
+                * self.source.parent_model(source),
+        ) * self.translation_scale
     }
 }

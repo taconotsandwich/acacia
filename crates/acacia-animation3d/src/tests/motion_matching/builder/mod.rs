@@ -161,7 +161,7 @@ fn pose_bones_resolve_by_unique_name() {
 #[test]
 fn looping_clip_first_frame_moves_from_its_last_pose() {
     let skeleton_id = AssetId::new();
-    let skeleton = test_skeleton();
+    let skeleton = Arc::new(test_skeleton());
     let clips = bind(skeleton_id, vec![moving_clip(skeleton_id, LoopMode::Loop)]);
     let db = build_database(skeleton_id, &skeleton, &clips, &config(vec![0.5])).unwrap();
     let loaded = &clips[0].1;

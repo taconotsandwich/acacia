@@ -224,7 +224,7 @@ pub fn evaluate_single_entity_with_outputs(
 ) {
     let mut scratch = AnimationEntityEvaluationScratch::default();
     evaluate_single_entity_with_runtime(
-        skeleton,
+        &Arc::new(skeleton.clone()),
         graph,
         animator,
         targets,
@@ -244,7 +244,7 @@ pub fn evaluate_single_entity_with_outputs(
 }
 
 fn evaluate_single_entity_with_runtime(
-    skeleton: &Skeleton,
+    shared_skeleton: &Arc<Skeleton>,
     graph: &AnimationGraph,
     animator: &mut Animator3D,
     targets: AnimationEvalTargets<'_>,
@@ -252,6 +252,7 @@ fn evaluate_single_entity_with_runtime(
     entity: Entity,
     runtime: AnimationRuntimeInputs<'_, '_>,
 ) {
+    let skeleton: &Skeleton = shared_skeleton;
     let AnimationRuntimeInputs {
         skeleton_id,
         physics_world,
@@ -305,6 +306,7 @@ fn evaluate_single_entity_with_runtime(
             skeleton_id,
             std::mem::take(&mut scratch.clip_sampling),
         )
+        .with_skeleton(Arc::clone(shared_skeleton))
         .with_lod(lod.clone()),
         delta_time: effective_dt,
         skeleton: evaluation_skeleton,

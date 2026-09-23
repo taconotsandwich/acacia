@@ -39,6 +39,7 @@ fn fixture() -> (RetargetMapDocument, Skeleton, Skeleton, AnimationClip3D) {
             translation: RetargetTranslation::ScaledDelta,
             relative_scale: false,
         }],
+        chains: Vec::new(),
         unmapped_bones: UnmappedBonePolicy::RestPose,
         rest_alignment: Quat::IDENTITY,
         translation_scale: 2.0,

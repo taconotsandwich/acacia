@@ -53,7 +53,15 @@ pub(super) fn unit_rotation(rotation: Quat) -> bool {
     rotation.is_finite() && (rotation.length_squared() - 1.0).abs() <= 1e-3
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Skeletons hashed on this thread; tests count validation work with it.
+    pub(crate) static SIGNATURES_COMPUTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 pub(crate) fn skeleton_signature(skeleton: &Skeleton) -> u64 {
+    #[cfg(test)]
+    SIGNATURES_COMPUTED.with(|count| count.set(count.get() + 1));
     let mut bytes = b"Acacia.RetargetSkeleton\0".to_vec();
     bytes.extend_from_slice(&skeleton.bone_count.to_le_bytes());
     for ((name, parent), pose) in skeleton
@@ -80,9 +88,10 @@ pub(crate) fn skeleton_signature(skeleton: &Skeleton) -> u64 {
 
 pub(super) struct SkeletonLookup {
     children: HashMap<(Option<u16>, String), Vec<u16>>,
+    pub parents: Vec<Option<u16>>,
     pub models: Vec<Mat4>,
     pub rotations: Vec<Quat>,
-    side: SkeletonSide,
+    pub side: SkeletonSide,
 }
 
 impl SkeletonLookup {
@@ -91,6 +100,7 @@ impl SkeletonLookup {
         let count = skeleton.bone_count as usize;
         let mut lookup = Self {
             children: HashMap::new(),
+            parents: Vec::with_capacity(count),
             models: Vec::with_capacity(count),
             rotations: Vec::with_capacity(count),
             side,
@@ -121,10 +131,15 @@ impl SkeletonLookup {
                     ),
                 });
             }
+            lookup.parents.push(parent);
             lookup.models.push(model);
             lookup.rotations.push(rotation);
         }
         Ok(lookup)
+    }
+
+    pub fn parent_model(&self, bone: u16) -> Mat4 {
+        self.parents[bone as usize].map_or(Mat4::IDENTITY, |parent| self.models[parent as usize])
     }
 
     pub fn resolve(&self, path: &BonePath) -> Result<u16, RetargetError> {
@@ -147,6 +162,19 @@ impl SkeletonLookup {
             parent = Some(matches[0]);
         }
         parent.ok_or_else(missing)
+    }
+
+    /// `None` for a missing optional path; an ambiguous path fails regardless.
+    pub fn resolve_optional(
+        &self,
+        path: &BonePath,
+        optional: bool,
+    ) -> Result<Option<u16>, RetargetError> {
+        match self.resolve(path) {
+            Ok(bone) => Ok(Some(bone)),
+            Err(RetargetError::MissingBone { .. }) if optional => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 }
 
@@ -184,21 +212,33 @@ impl RetargetMap {
                     "bone correction is non-finite or has an invalid rotation",
                 ));
             }
+            if let Some(blend) = &bone.blend {
+                if blend.source >= self.source_bone_count {
+                    return Err(invalid("bone index is outside its skeleton"));
+                }
+                // Written positively so a NaN weight fails too.
+                let valid = blend.weight > 0.0
+                    && blend.weight < 1.0
+                    && unit_rotation(blend.rotation_offset)
+                    && blend.translation_basis.is_finite();
+                if !valid {
+                    return Err(invalid(
+                        "chain blend needs a weight strictly between 0 and 1 and valid corrections",
+                    ));
+                }
+            }
             last_target = Some(bone.target);
         }
-        if let Some(root) = &self.root_motion {
-            if !self
-                .bones
-                .iter()
-                .any(|bone| bone.source == root.source && bone.target == root.target)
-                || !unit_rotation(root.basis)
+        if let Some(root) = &self.root_motion
+            && (!self.bones.iter().any(|bone| {
+                bone.source == root.source && bone.target == root.target && bone.blend.is_none()
+            }) || !unit_rotation(root.basis)
                 || !root.scale.is_finite()
-                || root.scale <= 0.0
-            {
-                return Err(invalid(
-                    "root motion must reference a mapped pair and have a valid basis and positive scale",
-                ));
-            }
+                || root.scale <= 0.0)
+        {
+            return Err(invalid(
+                "root motion must reference a single-source mapped pair and have a valid basis and positive scale",
+            ));
         }
         Ok(())
     }

@@ -13,6 +13,7 @@ fn compact_retarget_preserves_ancestor_rotations_rest_offsets_and_scale() {
     target.rest_pose[0].rotation = Quat::from_rotation_z(0.4);
     target.rest_pose[1].translation *= 3.0;
     target.rest_pose[1].rotation = Quat::from_rotation_y(-0.6);
+    let target = Arc::new(target);
     let mut descriptor = descriptor();
     descriptor.translation_scale = 2.0;
     descriptor.rest_alignment = Quat::from_rotation_x(0.3);

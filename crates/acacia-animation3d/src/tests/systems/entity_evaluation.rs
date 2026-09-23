@@ -459,7 +459,7 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
 
 #[test]
 fn test_runtime_motion_match_uses_lod_query_rate() {
-    let skeleton = make_test_skeleton(1);
+    let skeleton = Arc::new(make_test_skeleton(1));
     let clip_id = AssetId::new();
     let db_id = AssetId::new();
     let clip = make_translation_clip(AssetId::NIL, 4.0);

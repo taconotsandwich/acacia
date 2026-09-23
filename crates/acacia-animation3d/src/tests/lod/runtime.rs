@@ -97,7 +97,7 @@ fn server(skeleton: &Skeleton, id: AssetId) -> AssetServer {
 }
 
 fn evaluate(
-    skeleton: &Skeleton,
+    skeleton: &Arc<Skeleton>,
     graph: &AnimationGraph,
     animator: &mut Animator3D,
     scratch: &mut AnimationEntityEvaluationScratch,
@@ -156,7 +156,7 @@ fn parent_closed_layout_is_ordered_and_rejects_invalid_inputs() {
 
 #[test]
 fn runtime_samples_compact_pose_and_expands_only_at_output() {
-    let skeleton = skeleton();
+    let skeleton = Arc::new(skeleton());
     let id = AssetId::new();
     let mut server = server(&skeleton, id);
     let clip = crate::test_assets::load(&mut server, AssetId::new(), &clip(id, 0.0));
@@ -209,7 +209,7 @@ fn runtime_samples_compact_pose_and_expands_only_at_output() {
 
 #[test]
 fn equal_sized_lod_switch_remaps_history_by_identity_without_restarting_clock() {
-    let skeleton = skeleton();
+    let skeleton = Arc::new(skeleton());
     let id = AssetId::new();
     let mut server = server(&skeleton, id);
     let clip = crate::test_assets::load(&mut server, AssetId::new(), &clip(id, 0.0));
@@ -267,6 +267,7 @@ fn equal_sized_lod_switch_remaps_history_by_identity_without_restarting_clock() 
 fn empty_lod_and_missing_segments_do_not_restore_full_pose_work() {
     let mut skeleton = skeleton();
     skeleton.bone_lods[0].required_bones.clear();
+    let skeleton = Arc::new(skeleton);
     let graph = graph(AssetId::new(), AssetId::new());
     let mut animator = Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
     animator.lod_level = 1;

@@ -103,7 +103,7 @@ impl RetargetPreviewState {
 pub struct RetargetMotionPreview {
     clip: LoadedClipSource<'static>,
     source: Arc<Skeleton>,
-    target: Skeleton,
+    target: Arc<Skeleton>,
     source_pose: PoseBuffer,
     target_pose: PoseBuffer,
     scratch: ClipSamplingScratch,
@@ -131,6 +131,7 @@ impl RetargetMotionPreview {
         }
         let map = document.validate(&source, &target)?;
         let source = Arc::new(source);
+        let target = Arc::new(target);
         let clip = LoadedClipSource::from_assets(
             Arc::new(clip),
             document.descriptor().target_skeleton,

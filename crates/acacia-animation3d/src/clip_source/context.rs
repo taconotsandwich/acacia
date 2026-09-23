@@ -25,7 +25,10 @@ impl std::fmt::Display for ClipSampleDiagnostic {
 /// Scratch and diagnostics for one evaluation. Never shared between characters.
 pub struct ClipSamplingContext {
     target_skeleton: AssetId,
-    lod: Option<Arc<crate::skeleton::SkeletonLod>>,
+    /// The evaluation's full target skeleton. Its identity keys the binding
+    /// and motion database caches of the scratch.
+    skeleton: Option<Arc<Skeleton>>,
+    lod: Option<Arc<SkeletonLod>>,
     scratch: RefCell<ClipSamplingScratch>,
     diagnostics: RefCell<Vec<ClipSampleDiagnostic>>,
 }
@@ -42,19 +45,48 @@ impl ClipSamplingContext {
         scratch.held.begin_frame();
         Self {
             target_skeleton,
+            skeleton: None,
             lod: None,
             scratch: RefCell::new(scratch),
             diagnostics: RefCell::new(Vec::new()),
         }
     }
 
-    pub(crate) fn with_lod(mut self, lod: Option<Arc<crate::skeleton::SkeletonLod>>) -> Self {
+    /// `skeleton` is the full skeleton the evaluation targets; a bone LOD set
+    /// with [`Self::with_lod`] must be compiled from it.
+    pub(crate) fn with_skeleton(mut self, skeleton: Arc<Skeleton>) -> Self {
+        self.skeleton = Some(skeleton);
+        self
+    }
+
+    pub(crate) fn with_lod(mut self, lod: Option<Arc<SkeletonLod>>) -> Self {
         self.lod = lod;
         self
     }
 
-    pub(crate) fn lod(&self) -> Option<&crate::skeleton::SkeletonLod> {
+    pub(crate) fn lod(&self) -> Option<&SkeletonLod> {
         self.lod.as_deref()
+    }
+
+    /// Whether `database` was baked for `full_skeleton`, the evaluation's full
+    /// skeleton. Hashes each database and skeleton identity once per scratch.
+    pub(crate) fn motion_database_matches(
+        &self,
+        database: &Arc<MotionDatabase>,
+        full_skeleton: &Skeleton,
+    ) -> bool {
+        let Some(skeleton) = &self.skeleton else {
+            return database.schema.matches(full_skeleton);
+        };
+        *self.scratch.borrow_mut().motion_schemas.get_or_insert_with(
+            |(cached_database, cached_skeleton)| {
+                Arc::ptr_eq(cached_database, database) && Arc::ptr_eq(cached_skeleton, skeleton)
+            },
+            || {
+                let matches = database.schema.matches(skeleton);
+                ((database.clone(), skeleton.clone()), matches)
+            },
+        )
     }
 
     /// Root motion and the sampled range need only the resident clip header, so
@@ -122,9 +154,13 @@ impl ClipSamplingContext {
             .root_motion_delta(previous, cursor)
             .map_err(|error| (None, error))?;
         let scratch = &mut self.scratch.borrow_mut();
-        let sampled = match &self.lod {
-            Some(lod) => loaded.sample_lod(lod, cursor, output, scratch),
-            None => loaded.sample(skeleton, cursor, output, scratch),
+        let sampled = match (&self.lod, &self.skeleton) {
+            (Some(lod), _) => loaded.sample_lod(lod, cursor, output, scratch),
+            (None, Some(target)) if std::ptr::eq(target.as_ref(), skeleton) => {
+                loaded.sample(target, cursor, output, scratch)
+            }
+            // Without the evaluation's skeleton, each sample binds a new identity.
+            (None, _) => loaded.sample(&Arc::new(skeleton.clone()), cursor, output, scratch),
         };
         match sampled {
             Ok(()) => Ok(delta),

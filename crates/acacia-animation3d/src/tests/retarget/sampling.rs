@@ -1,5 +1,7 @@
 use super::*;
 use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
+#[cfg(feature = "authoring")]
+use crate::clip_source::ClipSamplingScratch;
 use crate::clip_source::{ClipSampleError, ClipSamplingContext, ClipSource};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::eval::{ActiveMontageSample, EvalContext, evaluate_detailed};
@@ -20,9 +22,10 @@ use crate::test_assets::load;
 use acacia_ecs::Entity;
 use acacia_loader::AssetServer;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 struct Fixture {
-    target: Skeleton,
+    target: Arc<Skeleton>,
     descriptor: RetargetMapDescriptor,
     server: AssetServer,
     clip: ClipSource,
@@ -89,7 +92,7 @@ fn fixture() -> Fixture {
     load(&mut server, map_id, &map);
     load(&mut server, clip_id, &clip);
     Fixture {
-        target,
+        target: Arc::new(target),
         descriptor,
         server,
         clip: ClipSource::retargeted(clip_id, map_id),
@@ -101,7 +104,8 @@ fn context<'a>(
     montages: Option<&'a HashMap<String, ActiveMontageSample>>,
 ) -> EvalContext<'a> {
     EvalContext {
-        sampling: ClipSamplingContext::new(fixture.descriptor.target_skeleton, Default::default()),
+        sampling: ClipSamplingContext::new(fixture.descriptor.target_skeleton, Default::default())
+            .with_skeleton(fixture.target.clone()),
         delta_time: 0.5,
         skeleton: &fixture.target,
         asset_server: Some(&fixture.server),
@@ -204,10 +208,9 @@ fn clips_blend_spaces_and_montages_retarget_before_blending() {
     );
 }
 
-#[test]
+/// A motion database baked from the fixture's retargeted clip, loaded as `id`.
 #[cfg(feature = "authoring")]
-fn retargeted_database_features_and_runtime_sampling_use_target_space() {
-    let mut fixture = fixture();
+fn motion_database(fixture: &mut Fixture, id: AssetId) -> MotionDatabase {
     let config = MotionDatabaseBuildConfig {
         sample_rate: 2.0,
         pose_bones: vec!["root".into(), "arm".into(), "finger".into()],
@@ -223,6 +226,39 @@ fn retargeted_database_features_and_runtime_sampling_use_target_space() {
         &config,
     )
     .unwrap();
+    load::<MotionDatabase>(&mut fixture.server, id, &database);
+    database
+}
+
+#[cfg(feature = "authoring")]
+fn motion_match(db_id: AssetId) -> [GraphNode; 2] {
+    [
+        GraphNode::MotionMatch {
+            db_id,
+            config: MotionMatchConfig {
+                pose_weight: 1.0,
+                trajectory_weight: 0.0,
+                query_rate: 1,
+                inertialize_duration: 0.0,
+                change_threshold: 0.0,
+                async_queries: false,
+                desired_velocity_param: None,
+                desired_facing_param: None,
+                steering_half_life: DEFAULT_STEERING_HALF_LIFE,
+            },
+            state_offset: 0,
+            out: 0,
+        },
+        GraphNode::Output { input: 0 },
+    ]
+}
+
+#[test]
+#[cfg(feature = "authoring")]
+fn retargeted_database_features_and_runtime_sampling_use_target_space() {
+    let mut fixture = fixture();
+    let id = AssetId::new();
+    let database = motion_database(&mut fixture, id);
     assert_eq!(database.clips, [fixture.clip]);
     assert!(database.schema.matches(&fixture.target));
     // Raw target-space values: bone 0 x and bone 1 y at 0.5 s, then the
@@ -232,29 +268,9 @@ fn retargeted_database_features_and_runtime_sampling_use_target_space() {
             + database.schema.mean[dimension];
         assert!((raw - expected).abs() < 1e-4, "{raw} != {expected}");
     }
-    let id = AssetId::new();
-    load::<MotionDatabase>(&mut fixture.server, id, &database);
     let mut arena = PoseArena::new(1, 3);
     let result = evaluate_detailed(
-        &[
-            GraphNode::MotionMatch {
-                db_id: id,
-                config: MotionMatchConfig {
-                    pose_weight: 1.0,
-                    trajectory_weight: 0.0,
-                    query_rate: 1,
-                    inertialize_duration: 0.0,
-                    change_threshold: 0.0,
-                    async_queries: false,
-                    desired_velocity_param: None,
-                    desired_facing_param: None,
-                    steering_half_life: DEFAULT_STEERING_HALF_LIFE,
-                },
-                state_offset: 0,
-                out: 0,
-            },
-            GraphNode::Output { input: 0 },
-        ],
+        &motion_match(id),
         &mut [0; 16],
         &AnimationParameters::new(&ParameterLayout::default()),
         &mut arena,
@@ -262,6 +278,38 @@ fn retargeted_database_features_and_runtime_sampling_use_target_space() {
     );
     assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
     assert_eq!(arena.slot(0).transforms[0].translation.x, 14.0);
+}
+
+#[test]
+#[cfg(feature = "authoring")]
+fn motion_matching_frames_hash_skeletons_only_on_first_use() {
+    let mut fixture = fixture();
+    let id = AssetId::new();
+    motion_database(&mut fixture, id);
+    let nodes = motion_match(id);
+    let params = AnimationParameters::new(&ParameterLayout::default());
+    let mut state = [0; 16];
+    let mut arena = PoseArena::new(1, 3);
+    let mut scratch = ClipSamplingScratch::default();
+    let mut frame = || {
+        // The entity's scratch carries over between frames, as in the systems.
+        let context = EvalContext {
+            sampling: ClipSamplingContext::new(
+                fixture.descriptor.target_skeleton,
+                std::mem::take(&mut scratch),
+            )
+            .with_skeleton(fixture.target.clone()),
+            ..context(&fixture, None)
+        };
+        let hashed = hashes_during(|| {
+            let result = evaluate_detailed(&nodes, &mut state, &params, &mut arena, &context);
+            assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+        });
+        scratch = context.sampling.into_scratch();
+        hashed
+    };
+    // The schema check and both retarget skeletons, on the first frame only.
+    assert_eq!([frame(), frame(), frame(), frame()], [3, 0, 0, 0]);
 }
 
 #[test]
@@ -319,9 +367,10 @@ fn reloaded_map_is_used_and_stale_target_is_rejected_without_partial_pose_writes
         .unwrap();
     assert_eq!(pose.transforms[0].translation.x, 16.0);
     let before = pose.transforms.clone();
-    fixture.target.rest_pose[1].translation.y = 4.0;
+    let mut changed = (*fixture.target).clone();
+    changed.rest_pose[1].translation.y = 4.0;
     assert!(matches!(
-        loaded.sample(&fixture.target, 0.5, &mut pose, &mut scratch),
+        loaded.sample(&Arc::new(changed), 0.5, &mut pose, &mut scratch),
         Err(ClipSampleError::Retarget(RetargetError::SkeletonChanged {
             side: SkeletonSide::Target
         }))

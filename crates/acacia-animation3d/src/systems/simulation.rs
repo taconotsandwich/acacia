@@ -139,7 +139,7 @@ pub fn animation_evaluate<const FIXED: bool>(
 
         let lod_level = animator.lod_level;
         evaluate_single_entity_with_runtime(
-            skeleton,
+            &skeleton_arc,
             &graph,
             animator,
             AnimationEvalTargets {
