@@ -63,7 +63,7 @@ fn server_image_projects_stage_with_resolvable_native_dependencies() {
                     "--format-version",
                     "1",
                     "--manifest-path",
-                    "native-scripts/Cargo.toml",
+                    "assets/scripts/rust/Cargo.toml",
                 ],
             );
         }

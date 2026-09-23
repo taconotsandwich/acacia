@@ -298,7 +298,7 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
     assert_eq!(
         identities,
         [
-            "acacia-net:integration-test:test:managed_play_admission:source=+managed-replication",
+            "acacia-net:integration-test:test:managed_play_admission:source=+script-replication",
             "acacia-play-child:integration-test:test:integration:source=+play-backend",
             "acacia-script-cs:integration-test:test:dotnet_hosting:source=+dotnet",
             "acacia-script-cs:integration-test:test:script_lifecycle:source=+dotnet",

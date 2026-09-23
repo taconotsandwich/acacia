@@ -3,12 +3,10 @@ use std::{fs, path::Path};
 use toml::{Table, Value};
 
 pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
-    for authored in ["assets", "native-scripts"] {
-        let path = project.join(authored);
-        if path.exists() {
-            fs::remove_dir_all(&path)
-                .unwrap_or_else(|error| panic!("replace {}: {error}", path.display()));
-        }
+    let assets = project.join("assets");
+    if assets.exists() {
+        fs::remove_dir_all(&assets)
+            .unwrap_or_else(|error| panic!("replace {}: {error}", assets.display()));
     }
     copy_dir_recursive(&fixture_root("backend-conformance"), project);
     let native = variant != "coreclr";
@@ -35,7 +33,7 @@ pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
     );
     if native {
         let plugin = Table::from_iter([
-            ("path".into(), Value::String("native-scripts".into())),
+            ("path".into(), Value::String("assets/scripts/rust".into())),
             ("importers".into(), Value::Boolean(false)),
         ]);
         manifest.as_table_mut().expect("manifest table").insert(
@@ -45,7 +43,7 @@ pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
                 Value::Table(plugin),
             )])),
         );
-        let cargo_path = project.join("native-scripts/Cargo.toml");
+        let cargo_path = project.join("assets/scripts/rust/Cargo.toml");
         let mut cargo = read_toml(&cargo_path);
         for dependency in [
             "acacia-ecs",
@@ -67,7 +65,7 @@ pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
         }
         write_toml(&cargo_path, &cargo);
     } else {
-        fs::remove_dir_all(project.join("native-scripts"))
+        fs::remove_dir_all(project.join("assets/scripts/rust"))
             .expect("remove unused native source from staged project");
     }
     if !managed {
@@ -75,7 +73,7 @@ pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
             .as_table_mut()
             .expect("manifest table")
             .remove("scripting");
-        fs::remove_dir_all(project.join("assets/scripts"))
+        fs::remove_dir_all(project.join("assets/scripts/csharp"))
             .expect("remove unused managed source from staged project");
     }
     write_toml(&manifest_path, &manifest);

@@ -39,7 +39,7 @@ impl Gameplay {
             &[],
             Duration::from_secs(3600),
         );
-        let bundle = project.join("build/web/dev/bundle");
+        let bundle = project.join("builds/web/dev/bundle");
         assert!(
             bundle.join("index.html").is_file(),
             "compiled browser bundle"
