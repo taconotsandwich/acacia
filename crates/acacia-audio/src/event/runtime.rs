@@ -148,7 +148,7 @@ impl AudioEvents {
         instance.requested_start = Some(quantization);
         instance.start_sample = None;
         instance.last_sample = None;
-        instance.timeline = 0.0;
+        instance.timeline = instance.seek.unwrap_or(0.0);
         instance.played_seconds = 0.0;
         instance.initial_markers_sent = false;
         instance.pending_clip = None;
@@ -257,6 +257,26 @@ impl AudioEvents {
             return Err(invalid("programmer instrument already playing"));
         }
         instance.programmer_clip = Some(clip.clone());
+        Ok(())
+    }
+    /// Move the timeline cursor to `seconds`. A playing event seeks its
+    /// voices on the next update and its markers fire again from there; an
+    /// event that has not started begins at that position. A position past
+    /// the end of the clip ends the event.
+    pub fn set_timeline_position(
+        &mut self,
+        id: AudioEventId,
+        seconds: f64,
+    ) -> Result<(), AudioError> {
+        if !seconds.is_finite() || seconds < 0.0 {
+            return Err(invalid("timeline position must be finite and non-negative"));
+        }
+        let instance = self.instance_mut(id)?;
+        if matches!(instance.definition.instrument, Instrument::Scatterer { .. }) {
+            return Err(invalid("scatterer events have no seekable timeline"));
+        }
+        instance.seek = Some(seconds);
+        instance.timeline = seconds;
         Ok(())
     }
     pub fn timeline_position(&self, id: AudioEventId) -> f64 {

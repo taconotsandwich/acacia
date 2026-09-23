@@ -54,7 +54,9 @@ impl AudioEvents {
         } else {
             let mut played = instance.played_seconds;
             for voice in &mut instance.voices {
-                instance.timeline = voice.monitor.position_seconds();
+                if instance.seek.is_none() {
+                    instance.timeline = voice.monitor.position_seconds();
+                }
                 played = voice.monitor.played_seconds();
                 while let Some(marker) = voice.monitor.poll_marker() {
                     self.notices.push(AudioNotice::Marker {

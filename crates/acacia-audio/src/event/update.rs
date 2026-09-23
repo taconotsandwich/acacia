@@ -126,6 +126,19 @@ impl AudioEvents {
                 }
                 voice.placement = placement;
             }
+            if let Some(seconds) = instance.seek {
+                match audio.seek(voice.id, seconds as f32) {
+                    Ok(()) => {}
+                    Err(AudioError::SeekOutOfRange { .. }) => {
+                        audio.stop(voice.id, Fade::NONE)?;
+                        voice.stop_sent = true;
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
+        }
+        if !instance.voices.is_empty() {
+            instance.seek = None;
         }
         if instance.paused {
             return Ok(());
@@ -155,6 +168,7 @@ impl AudioEvents {
                 bus,
                 volume,
                 pitch,
+                start_seconds: instance.seek.unwrap_or(0.0) as f32,
                 priority: instance.definition.priority,
                 fade_in: instance.definition.fade_in,
                 loop_region: instance
@@ -207,6 +221,7 @@ impl AudioEvents {
             instance.start_sample = Some(start);
             instance.requested_start = None;
             instance.pending_clip = None;
+            instance.seek = None;
             instance.spawned += 1;
             if let Instrument::Scatterer {
                 interval_seconds: (min, max),
@@ -283,6 +298,7 @@ impl AudioEvents {
     fn finish_instance(&mut self, id: AudioEventId, instance: &mut EventInstance) {
         instance.state = EventState::Stopped;
         instance.pending_clip = None;
+        instance.seek = None;
         instance.programmer_clip = None;
         instance.reset_parameters();
         self.notices.push(AudioNotice::EventStopped { event: id });

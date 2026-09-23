@@ -46,6 +46,9 @@ pub struct EventInstance {
     pub(super) start_sample: Option<u64>,
     pub(super) last_sample: Option<u64>,
     pub(super) timeline: f64,
+    /// A timeline position the game asked for, applied to the voices on the
+    /// next update or used as the start offset of the first voice.
+    pub(super) seek: Option<f64>,
     pub(super) played_seconds: f64,
     pub(super) initial_markers_sent: bool,
     pub(super) spawned: u32,
@@ -82,6 +85,7 @@ impl EventInstance {
             start_sample: None,
             last_sample: None,
             timeline: 0.0,
+            seek: None,
             played_seconds: 0.0,
             initial_markers_sent: false,
             spawned: 0,
