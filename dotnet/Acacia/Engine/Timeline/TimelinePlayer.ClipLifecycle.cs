@@ -1,5 +1,3 @@
-using System.Runtime.ExceptionServices;
-
 namespace Acacia.Engine.Timeline;
 
 public partial class TimelinePlayer : IOnDisable, IOnDestroy
@@ -31,25 +29,28 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
     }
 
     /// <summary>
-    /// Implements <see cref="IOnDisable"/>. Exits every entered clip and keeps the playback state,
-    /// so a playing player that is enabled again re-enters the clips at its head on its next update.
+    /// Implements <see cref="IOnDisable"/>. Exits every entered clip and releases every property it
+    /// drives, keeping the playback state, so a playing player that is enabled again re-enters the
+    /// clips at its head on its next update.
     /// </summary>
     public void OnDisable()
     {
         var failures = new CallbackFailures();
         ExitAllClips(ref failures);
+        ReleaseAllProperties(ref failures);
         _reconcilePending = true;
         failures.ThrowIfAny();
     }
 
     /// <summary>
-    /// Implements <see cref="IOnDestroy"/>. Exits every entered clip, then releases the assets the
-    /// binders hold.
+    /// Implements <see cref="IOnDestroy"/>. Exits every entered clip and releases every property it
+    /// drives, then releases the assets the binders hold.
     /// </summary>
     public void OnDestroy()
     {
         var failures = new CallbackFailures();
         ExitAllClips(ref failures);
+        ReleaseAllProperties(ref failures);
         ReleaseBinderAssets();
         failures.ThrowIfAny();
     }
@@ -213,24 +214,5 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
         if (order == 0) order = b.Exit.CompareTo(a.Exit);
         if (order == 0) order = a.TrackIndex.CompareTo(b.TrackIndex);
         return order != 0 ? order : a.ClipIndex.CompareTo(b.ClipIndex);
-    }
-
-    /// <summary>
-    /// The exceptions callbacks throw during one operation. The operation still runs every
-    /// callback it owes and commits its state, then rethrows them.
-    /// </summary>
-    private struct CallbackFailures
-    {
-        private List<Exception>? _exceptions;
-
-        public void Add(Exception exception) => (_exceptions ??= new List<Exception>()).Add(exception);
-
-        /// <summary>Rethrow one failure with its original stack, or several as an <see cref="AggregateException"/>.</summary>
-        public readonly void ThrowIfAny()
-        {
-            if (_exceptions is null) return;
-            if (_exceptions.Count == 1) ExceptionDispatchInfo.Throw(_exceptions[0]);
-            throw new AggregateException(_exceptions);
-        }
     }
 }

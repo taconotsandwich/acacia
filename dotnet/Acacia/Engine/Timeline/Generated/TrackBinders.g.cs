@@ -34,6 +34,19 @@ public sealed class TransformPositionBinder : ITrackBinder<Vector3>
             throw new InvalidOperationException("Timeline transform target requires Transform3D.");
         transform.LocalPosition = value;
     }
+
+    public bool TryRead(EntityRef entity, out Vector3 value)
+    {
+        if (entity.Inner.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform)
+            && transform is not null)
+        {
+            value = transform.LocalPosition;
+            return true;
+        }
+        value = default;
+        return false;
+    }
 }
 
 /// <summary>
@@ -61,6 +74,19 @@ public sealed class TransformRotationBinder : ITrackBinder<Quaternion>
             throw new InvalidOperationException("Timeline transform target requires Transform3D.");
         transform.LocalRotation = value;
     }
+
+    public bool TryRead(EntityRef entity, out Quaternion value)
+    {
+        if (entity.Inner.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform)
+            && transform is not null)
+        {
+            value = transform.LocalRotation;
+            return true;
+        }
+        value = default;
+        return false;
+    }
 }
 
 /// <summary>
@@ -87,6 +113,19 @@ public sealed class TransformScaleBinder : ITrackBinder<Vector3>
         if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform) || transform is null)
             throw new InvalidOperationException("Timeline transform target requires Transform3D.");
         transform.LocalScale = value;
+    }
+
+    public bool TryRead(EntityRef entity, out Vector3 value)
+    {
+        if (entity.Inner.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform)
+            && transform is not null)
+        {
+            value = transform.LocalScale;
+            return true;
+        }
+        value = default;
+        return false;
     }
 }
 

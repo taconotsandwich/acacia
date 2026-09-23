@@ -35,10 +35,12 @@ public sealed class TimelineCurveClip<T> : TimelineClip, ITimelineCurveClip
 
     InterpolationMode ITimelineCurveClip.Interpolation => Curve.Interpolation;
 
-    bool ITimelineCurveClip.TryPostDiscrete(EntityRef entity, ITrackBinder binder, float localTime, float weight)
+    bool ITimelineCurveClip.TryPostDiscrete(
+        TimelinePlayer owner, EntityRef entity, ITrackBinder binder, float localTime, float weight)
     {
         if (!IsDiscreteValue || binder is not ITrackBinder<T> typed) return false;
-        TimelineBlendCoordinator.PostDiscrete(entity, typed.PropertyPath, Curve.SampleStep(localTime)!, weight, typed);
+        if (owner.ClaimProperty(entity, typed, weight))
+            TimelineBlendCoordinator.PostDiscrete(entity, typed.PropertyPath, Curve.SampleStep(localTime)!, weight, typed);
         return true;
     }
 }
@@ -56,9 +58,10 @@ internal interface ITimelineCurveClip
     InterpolationMode Interpolation { get; }
 
     /// <summary>
-    /// Post the stepped value at <paramref name="localTime"/> to <see cref="TimelineBlendCoordinator"/>
-    /// when the clip keys a discrete value and <paramref name="binder"/> writes its type. Returns
-    /// false, posting nothing, otherwise.
+    /// Claim the property for <paramref name="owner"/> and post the stepped value at
+    /// <paramref name="localTime"/> to <see cref="TimelineBlendCoordinator"/> when the clip keys a
+    /// discrete value and <paramref name="binder"/> writes its type. Returns false, posting nothing,
+    /// otherwise.
     /// </summary>
-    bool TryPostDiscrete(EntityRef entity, ITrackBinder binder, float localTime, float weight);
+    bool TryPostDiscrete(TimelinePlayer owner, EntityRef entity, ITrackBinder binder, float localTime, float weight);
 }

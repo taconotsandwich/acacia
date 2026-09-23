@@ -157,6 +157,19 @@ fn transform_value_binder(class_name: &str, value_type: &str, property: &str) ->
          \x20           throw new InvalidOperationException(\"Timeline transform target requires Transform3D.\");\n\
          \x20       transform.{property} = value;\n\
          \x20   }}\n\
+         \n\
+         \x20   public bool TryRead(EntityRef entity, out {value_type} value)\n\
+         \x20   {{\n\
+         \x20       if (entity.Inner.Bits != 0\n\
+         \x20           && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform)\n\
+         \x20           && transform is not null)\n\
+         \x20       {{\n\
+         \x20           value = transform.{property};\n\
+         \x20           return true;\n\
+         \x20       }}\n\
+         \x20       value = default;\n\
+         \x20       return false;\n\
+         \x20   }}\n\
          }}\n"
     )
 }

@@ -110,6 +110,15 @@ fn binder_class_uses_typed_curve_clip_for_value_tracks() {
 }
 
 #[test]
+fn transform_binder_reads_the_property_it_writes() {
+    let binders = files_by_name(&emit(&sample_api()), "TrackBinders.g.cs");
+    assert!(binders.contains("public bool TryRead(EntityRef entity, out Vector3 value)"));
+    assert!(binders.contains("value = transform.LocalPosition;"));
+    // A dead entity or a missing component reads as absent instead of throwing.
+    assert!(binders.contains("value = default;\n        return false;"));
+}
+
+#[test]
 fn activation_binder_uses_node_enabled_with_respect_to_active_when_in_clip() {
     let binders = activation_binders();
     assert!(binders.contains("TimelineActivationClip"));

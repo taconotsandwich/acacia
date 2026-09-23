@@ -112,8 +112,9 @@ public partial class TimelinePlayer {
     }
 
     /// <summary>
-    /// Stop playback, exit every entered clip and clear the fired sets. Does not move the
-    /// playback head.
+    /// Stop playback, exit every entered clip, release every property the player drives and clear
+    /// the fired sets. A property no other player drives gets back the value it had before the
+    /// timeline drove it. Does not move the playback head.
     /// </summary>
     public void Stop()
     {
@@ -122,6 +123,7 @@ public partial class TimelinePlayer {
         _firedMethodCallClips.Clear();
         var failures = new CallbackFailures();
         ExitAllClips(ref failures);
+        ReleaseAllProperties(ref failures);
         failures.ThrowIfAny();
     }
 
@@ -303,7 +305,7 @@ public partial class TimelinePlayer {
         // TimelinePlayers driving the same property and calls Apply once during LateUpdate.
         // The clip's own blend ramps are folded into the weight so per-clip blend-in/out
         // still works alongside per-player blending. When two clips on the same track
-        // overlap (spec 5.2), both contribute to the per-(entity, type) pool so the
+        // overlap (spec 5.2), both contribute to the per-(entity, property path) pool so the
         // crossfade math is handled by the coordinator's normalization.
         bool posted = TryPostClipToBlendPool(targetEntity, binder, primary, timelineTime);
         if (active.Secondary is not null)
@@ -359,44 +361,50 @@ public partial class TimelinePlayer {
         {
             case TimelineCurveClip<System.Numerics.Vector3> vec3Clip
                 when binder is ITrackBinder<System.Numerics.Vector3> vec3Binder:
-                TimelineBlendCoordinator.PostVec3(
-                    targetEntity, vec3Binder.PropertyPath, vec3Clip.Curve.Sample(localTime), weight, vec3Binder);
+                if (ClaimProperty(targetEntity, vec3Binder, weight))
+                    TimelineBlendCoordinator.PostVec3(
+                        targetEntity, vec3Binder.PropertyPath, vec3Clip.Curve.Sample(localTime), weight, vec3Binder);
                 return true;
 
             case TimelineCurveClip<System.Numerics.Quaternion> quatClip
                 when binder is ITrackBinder<System.Numerics.Quaternion> quatBinder:
-                TimelineBlendCoordinator.PostQuaternion(
-                    targetEntity, quatBinder.PropertyPath, quatClip.Curve.Sample(localTime), weight, quatBinder);
+                if (ClaimProperty(targetEntity, quatBinder, weight))
+                    TimelineBlendCoordinator.PostQuaternion(
+                        targetEntity, quatBinder.PropertyPath, quatClip.Curve.Sample(localTime), weight, quatBinder);
                 return true;
 
             case TimelineCurveClip<float> floatClip
                 when binder is ITrackBinder<float> floatBinder:
-                TimelineBlendCoordinator.PostFloat(
-                    targetEntity, floatBinder.PropertyPath, floatClip.Curve.Sample(localTime), weight, floatBinder);
+                if (ClaimProperty(targetEntity, floatBinder, weight))
+                    TimelineBlendCoordinator.PostFloat(
+                        targetEntity, floatBinder.PropertyPath, floatClip.Curve.Sample(localTime), weight, floatBinder);
                 return true;
 
             case TimelineCurveClip<System.Numerics.Vector2> vec2Clip
                 when binder is ITrackBinder<System.Numerics.Vector2> vec2Binder:
-                TimelineBlendCoordinator.PostVec2(
-                    targetEntity, vec2Binder.PropertyPath, vec2Clip.Curve.Sample(localTime), weight, vec2Binder);
+                if (ClaimProperty(targetEntity, vec2Binder, weight))
+                    TimelineBlendCoordinator.PostVec2(
+                        targetEntity, vec2Binder.PropertyPath, vec2Clip.Curve.Sample(localTime), weight, vec2Binder);
                 return true;
 
             case TimelineCurveClip<System.Numerics.Vector4> vec4Clip
                 when binder is ITrackBinder<System.Numerics.Vector4> vec4Binder:
-                TimelineBlendCoordinator.PostVec4(
-                    targetEntity, vec4Binder.PropertyPath, vec4Clip.Curve.Sample(localTime), weight, vec4Binder);
+                if (ClaimProperty(targetEntity, vec4Binder, weight))
+                    TimelineBlendCoordinator.PostVec4(
+                        targetEntity, vec4Binder.PropertyPath, vec4Clip.Curve.Sample(localTime), weight, vec4Binder);
                 return true;
 
             case TimelineCurveClip<Color> colorClip
                 when binder is ITrackBinder<Color> colorBinder:
-                TimelineBlendCoordinator.PostColor(
-                    targetEntity, colorBinder.PropertyPath, colorClip.Curve.Sample(localTime), weight, colorBinder);
+                if (ClaimProperty(targetEntity, colorBinder, weight))
+                    TimelineBlendCoordinator.PostColor(
+                        targetEntity, colorBinder.PropertyPath, colorClip.Curve.Sample(localTime), weight, colorBinder);
                 return true;
 
             default:
                 // Discrete values (bool, int, enums, asset references) post a selection instead.
                 return clip is ITimelineCurveClip curveClip
-                    && curveClip.TryPostDiscrete(targetEntity, binder, localTime, weight);
+                    && curveClip.TryPostDiscrete(this, targetEntity, binder, localTime, weight);
         }
     }
 }

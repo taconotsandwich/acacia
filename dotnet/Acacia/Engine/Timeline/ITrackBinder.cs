@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
@@ -69,6 +71,17 @@ public interface ITrackBinder<T> : ITrackBinder
 {
     /// <summary>Apply a sampled value to the target component field.</summary>
     void Apply(EntityRef entity, T value);
+
+    /// <summary>
+    /// Read the target's current value, so the timeline can restore it once no player drives the
+    /// property. Return false, without throwing, when the entity is dead or lacks the component. A
+    /// binder that keeps this default is never restored: the property keeps its last timeline value.
+    /// </summary>
+    bool TryRead(EntityRef entity, [MaybeNullWhen(false)] out T value)
+    {
+        value = default;
+        return false;
+    }
 }
 
 /// <summary>

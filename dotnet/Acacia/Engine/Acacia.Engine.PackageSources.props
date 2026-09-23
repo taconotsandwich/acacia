@@ -727,6 +727,7 @@
     <Compile Include="Timeline/AnimationOverrideBinder.cs" />
     <Compile Include="Timeline/AnimationPropertyAttribute.cs" />
     <Compile Include="Timeline/AudioTrackBinder.cs" />
+    <Compile Include="Timeline/CallbackFailures.cs" />
     <Compile Include="Timeline/ClipExtrapolation.cs" />
     <Compile Include="Timeline/Generated/TimelineValidator.g.cs" />
     <Compile Include="Timeline/Generated/TrackBinders.g.cs" />
@@ -742,6 +743,7 @@
     <Compile Include="Timeline/TimelineAsset.cs" />
     <Compile Include="Timeline/TimelineAudioClip.cs" />
     <Compile Include="Timeline/TimelineBindingSet.cs" />
+    <Compile Include="Timeline/TimelineBlendCoordinator.Ownership.cs" />
     <Compile Include="Timeline/TimelineBlendCoordinator.cs" />
     <Compile Include="Timeline/TimelineClip.cs" />
     <Compile Include="Timeline/TimelineClipBuilderRegistry.cs" />
@@ -754,6 +756,7 @@
     <Compile Include="Timeline/TimelinePlayer.Authoring.cs" />
     <Compile Include="Timeline/TimelinePlayer.ClipLifecycle.cs" />
     <Compile Include="Timeline/TimelinePlayer.Controls.cs" />
+    <Compile Include="Timeline/TimelinePlayer.PropertyOwnership.cs" />
     <Compile Include="Timeline/TimelinePlayer.cs" />
     <Compile Include="Timeline/TimelineRegistry.cs" />
     <Compile Include="Timeline/TimelineSampler.cs" />

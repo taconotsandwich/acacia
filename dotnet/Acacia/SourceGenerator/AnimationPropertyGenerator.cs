@@ -144,6 +144,10 @@ namespace Acacia.SourceGenerator
             source.Append("public void Apply(").Append(componentType).Append(" component, ").Append(value).AppendLine(" value) {");
             source.AppendLine("global::System.ArgumentNullException.ThrowIfNull(component);");
             source.Append("component.@").Append(memberName).AppendLine(" = value; }");
+            source.Append("public bool TryRead(global::Acacia.Engine.EntityRef entity, out ").Append(value).AppendLine(" value) {");
+            source.Append("if (entity.Node?.Get<").Append(componentType).Append(">() is { } target) { value = target.@")
+                .Append(memberName).AppendLine("; return true; }");
+            source.AppendLine("value = default; return false; }");
             source.AppendLine("}");
             if (!track.ContainingNamespace.IsGlobalNamespace) source.AppendLine("}");
             output.AddSource(track.ToDisplayString().Replace('.', '_') + ".AnimationProperty.g.cs",

@@ -61,8 +61,9 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// Assign the reusable timeline asset and the runtime binding values used to play it. The
     /// player creates its own binder for every track, so players sharing one asset never share
     /// binder state. Binders start loading the assets their tracks reference here. The binders
-    /// this call replaces exit their entered clips and then release their assets; the new
-    /// timeline's clips at the playback head enter on the next <see cref="Tick"/>.
+    /// this call replaces exit their entered clips, the player releases every property it drives,
+    /// and then the binders release their assets; the new timeline's clips at the playback head
+    /// enter on the next <see cref="Tick"/>.
     /// </summary>
     public void SetTimeline(TimelineAsset asset, TimelineBindingSet bindings)
     {
@@ -78,6 +79,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         }
         var failures = new CallbackFailures();
         ExitAllClips(ref failures);
+        ReleaseAllProperties(ref failures);
         ReleaseBinderAssets();
         Timeline = asset;
         Bindings = bindings;
@@ -97,10 +99,11 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         }
     }
 
-    /// <summary>Validate the assigned asset and binding set. Returns errors when either is absent.</summary>
+    /// <summary>Validate the assigned asset and binding set. Returns an error when none is assigned.</summary>
     public IReadOnlyList<TimelineValidationDiagnostic> Validate()
     {
-        if (Timeline is null)
+        // SetTimeline assigns both together and rejects a null binding set.
+        if (Timeline is not { } timeline || Bindings is not { } bindings)
         {
             return new[]
             {
@@ -111,9 +114,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
             };
         }
 
-        return Bindings is null
-            ? TimelineValidator.Validate(Timeline, _binders)
-            : TimelineValidator.Validate(Timeline, Bindings, _binders);
+        return TimelineValidator.Validate(timeline, bindings, _binders);
     }
 
     /// <summary>Validate the assigned timeline and throw when any error is present.</summary>
@@ -252,6 +253,11 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         _previousTime = _currentTime;
         _currentTime = newTime;
 
+        // A callback that stopped the player leaves it owning nothing; a finished timeline holds
+        // its last values until the player stops.
+        if (State == PlaybackState.Stopped) ReleaseAllProperties(ref failures);
+        else if (finished) _claimedProperties.Clear();
+        else ReleaseUnclaimedProperties(ref failures);
         if (finished) State = PlaybackState.Stopped;
         // Also covers a callback that stopped the player during this tick.
         if (State == PlaybackState.Stopped) ExitAllClips(ref failures);
