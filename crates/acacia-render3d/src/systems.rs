@@ -47,6 +47,18 @@ fn sync_mesh_handle(server: &AssetServer, handle: &mut acacia_loader::Handle<aca
     }
 }
 
+type CullRenderableQuery<'w> = Query<
+    'w,
+    (
+        Entity,
+        &'static GlobalTransform3D,
+        &'static MeshFilter3D,
+        Option<&'static RenderLayers>,
+        Option<&'static crate::SkinnedMeshRenderer3D>,
+    ),
+    Active,
+>;
+
 /// Frustum culling system. Runs in PreRender after transform propagation.
 ///
 /// Finds the highest-priority enabled camera an [`ExclusiveCamera3D`] admits,
@@ -56,17 +68,7 @@ fn sync_mesh_handle(server: &AssetServer, handle: &mut acacia_loader::Handle<aca
 pub fn frustum_cull_system(
     cameras: Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
     exclusive: Option<Res<'_, ExclusiveCamera3D>>,
-    renderables: Query<
-        '_,
-        (
-            Entity,
-            &GlobalTransform3D,
-            &MeshFilter3D,
-            Option<&RenderLayers>,
-            Option<&crate::SkinnedMeshRenderer3D>,
-        ),
-        Active,
-    >,
+    renderables: CullRenderableQuery<'_>,
     mut visibility: ResMut<VisibilityBitset3D>,
 ) {
     visibility.clear();
