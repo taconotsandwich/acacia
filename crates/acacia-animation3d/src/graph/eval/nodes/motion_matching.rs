@@ -169,8 +169,14 @@ impl Evaluation<'_, '_, '_, '_> {
                     return true;
                 };
                 let next_cursor = cursor + ctx.delta_time;
-                let sample =
-                    sample_clip_at_cursor(clip, cursor, next_cursor, ctx, arena.slot_mut(*out));
+                let sample = sample_clip_at_cursor(
+                    clip,
+                    ClipSampler::Cursor(cursor_offset),
+                    cursor,
+                    next_cursor,
+                    ctx,
+                    arena.slot_mut(*out),
+                );
                 if sample.range.is_none() {
                     set_slot_root_motion(slot_root_motion, *out, RootMotionDelta::default());
                     set_slot_sampled_clips(slot_sampled_clips, *out, Vec::new());

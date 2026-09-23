@@ -3,9 +3,11 @@ use super::*;
 mod motion_replay;
 mod rollback;
 mod rollback_assets;
+mod streaming;
 
 #[cfg(feature = "runtime-render")]
 mod render;
+use crate::clip::streaming::{BakedClipSegment, ClipSegment};
 use crate::clip::{BoneTrack, LoopMode, RootMotionTrack};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::node::GraphNode;
@@ -15,18 +17,74 @@ use crate::tags::{AnimationTag, TagPayload};
 use acacia_app::{App, DefaultPlugins, MinimalPlugins};
 use acacia_core::{Asset, Resource};
 use acacia_ecs::{FrameExecution, IntoSystem, System};
-use acacia_loader::Handle;
+use acacia_loader::{Handle, TomlCatalog};
 use acacia_node::DescriptorField;
 use glam::Quat;
 
+/// Asset ids of a timing scene. Scenes built from the same ids produce
+/// comparable animator state and events.
+#[derive(Clone, Copy)]
+struct SceneIds {
+    skeleton: AssetId,
+    clip: AssetId,
+    graph: AssetId,
+}
+
+impl SceneIds {
+    fn new() -> Self {
+        Self {
+            skeleton: AssetId::new(),
+            clip: AssetId::new(),
+            graph: AssetId::new(),
+        }
+    }
+}
+
 fn loaded<T: Asset + Resource>(value: T) -> Handle<T> {
-    let handle = Handle::new(AssetId::new());
+    loaded_as(AssetId::new(), value)
+}
+
+fn loaded_as<T: Asset + Resource>(id: AssetId, value: T) -> Handle<T> {
+    let handle = Handle::new(id);
     handle.set_loading();
     assert!(handle.set_loaded(value));
     handle
 }
 
+/// Load one baked pose segment. A segment that waits for a loaded asset stays
+/// loading until the next dependency pass, which these apps never run.
+fn load_segment(
+    server: &mut AssetServer,
+    segment: &BakedClipSegment,
+    waits_for: Option<AssetId>,
+) -> Handle<ClipSegment> {
+    let dependencies = waits_for
+        .map(|id| format!("dependencies = ['{id}']\n"))
+        .unwrap_or_default();
+    let catalog = format!(
+        "schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n\
+        [[entries]]\nasset_id = '{id}'\ntype_name = '{}'\ncontent_group = 1\noffset = 0\n\
+        compressed_size = 0\nuncompressed_size = 0\n{dependencies}\
+        keys = ['project://assets/{id}.acaciadata']\n",
+        ClipSegment::TYPE_NAME,
+        id = segment.id,
+    );
+    server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
+    let handle = server.load_from_bytes::<ClipSegment>(segment.id, &segment.bytes);
+    let expected = if waits_for.is_some() {
+        HandleState::Loading
+    } else {
+        HandleState::Loaded
+    };
+    assert_eq!(handle.state(), expected, "{:?}", handle.error());
+    handle
+}
+
 fn scene(mode: AnimationUpdateMode) -> (App, Entity) {
+    scene_with(mode, SceneIds::new())
+}
+
+fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
     let mut app = App::new();
     if mode == AnimationUpdateMode::Fixed {
         app.add_plugins(DefaultPlugins);
@@ -47,7 +105,7 @@ fn scene(mode: AnimationUpdateMode) -> (App, Entity) {
     }
     let skeleton = crate::test_assets::load(
         app.world.resource_mut::<AssetServer>(),
-        AssetId::new(),
+        ids.skeleton,
         &Skeleton::new(
             vec!["root".into()],
             vec![-1],
@@ -113,25 +171,28 @@ fn scene(mode: AnimationUpdateMode) -> (App, Entity) {
         end_time: 0.8,
         payload: TagPayload::None,
     });
-    let clip_id = AssetId::new();
+    let clip_id = ids.clip;
     crate::test_assets::load(app.world.resource_mut::<AssetServer>(), clip_id, &clip);
-    let graph = loaded(AnimationGraph {
-        skeleton_id: skeleton.id(),
-        nodes: vec![
-            GraphNode::SampleClip {
-                clip: clip_id.into(),
-                cursor_offset: 0,
-                speed_param: None,
-                out: 0,
-            },
-            GraphNode::Output { input: 0 },
-        ],
-        parameter_layout: ParameterLayout::default(),
-        clip_references: vec![clip_id],
-        max_concurrent_poses: 1,
-        state_size: 4,
-        state_metadata: Vec::new(),
-    });
+    let graph = loaded_as(
+        ids.graph,
+        AnimationGraph {
+            skeleton_id: skeleton.id(),
+            nodes: vec![
+                GraphNode::SampleClip {
+                    clip: clip_id.into(),
+                    cursor_offset: 0,
+                    speed_param: None,
+                    out: 0,
+                },
+                GraphNode::Output { input: 0 },
+            ],
+            parameter_layout: ParameterLayout::default(),
+            clip_references: vec![clip_id],
+            max_concurrent_poses: 1,
+            state_size: 4,
+            state_metadata: Vec::new(),
+        },
+    );
     let mut animator = Animator3D::from_graph_handle(graph);
     animator.update_mode = mode;
     animator.root_motion_mode = RootMotionMode::Transform;

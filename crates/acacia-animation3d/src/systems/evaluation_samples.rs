@@ -135,9 +135,8 @@ fn apply_sampled_clip_morph_tracks(
     let Some(morph_weights) = morph_weights else {
         return;
     };
-    morph_weights.weights.clear();
-
     let Some(server) = asset_server else {
+        morph_weights.weights.clear();
         return;
     };
 
@@ -145,8 +144,14 @@ fn apply_sampled_clip_morph_tracks(
         let Some(clip) = resolve_animation_clip_asset(server, range.clip_id) else {
             continue;
         };
-        let Ok(tracks) = clip.resolve_tracks(Some(server), range.cursor, streams) else {
-            continue;
+        let tracks = match clip.resolve_tracks(Some(server), range.cursor, streams) {
+            Ok(tracks) => tracks,
+            // A pose segment is still loading: keep last frame's weights.
+            Err(crate::ClipSampleError::Unavailable { .. }) => {
+                combined.clear();
+                return;
+            }
+            Err(_) => continue,
         };
         let time = clip.wrap_time(range.cursor);
         for track in &tracks.tracks().morphs {
@@ -157,6 +162,7 @@ fn apply_sampled_clip_morph_tracks(
         }
     }
 
+    morph_weights.weights.clear();
     morph_weights.weights.extend(
         combined
             .drain()

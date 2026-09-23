@@ -9,8 +9,9 @@ use acacia_core::Asset;
 use acacia_loader::UntypedHandle;
 use std::collections::BTreeMap;
 
-/// Checkpoints keep all reachable segments resident. Live streaming still has
-/// its normal fallback; a rollback checkpoint must start from a ready boundary.
+/// Checkpoints record the revision of every reachable asset. Simulation reads
+/// only resident clip data, so streamed pose segments are required and pinned
+/// only where the pose feeds simulation: ragdoll coupling and motion matching.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(super) struct SnapshotAssets {
     revisions: BTreeMap<uuid::Uuid, Revision>,
@@ -38,22 +39,30 @@ struct Revision {
 impl SnapshotAssets {
     pub(super) fn capture(
         world: &World,
+        entity: Entity,
         animator: &Animator3D,
         graph: &AnimationGraph,
     ) -> Result<Self, AnimationStateError> {
         let server = world.get_resource::<AssetServer>();
+        let segments = world.get_component::<RagdollMapping>(entity).is_some()
+            || graph
+                .nodes
+                .iter()
+                .any(|node| matches!(node, GraphNode::MotionMatch { .. }));
         let mut assets = Self::default();
         for node in &graph.nodes {
             match node {
-                GraphNode::SampleClip { clip, .. } => assets.clip(server.as_deref(), *clip)?,
+                GraphNode::SampleClip { clip, .. } => {
+                    assets.clip(server.as_deref(), *clip, segments)?
+                }
                 GraphNode::BlendSpace1D { entries, .. } => {
                     for entry in entries {
-                        assets.clip(server.as_deref(), entry.clip)?;
+                        assets.clip(server.as_deref(), entry.clip, segments)?;
                     }
                 }
                 GraphNode::BlendSpace2D { entries, .. } => {
                     for entry in entries {
-                        assets.clip(server.as_deref(), entry.clip)?;
+                        assets.clip(server.as_deref(), entry.clip, segments)?;
                     }
                 }
                 GraphNode::MotionMatch { db_id, .. } => {
@@ -63,7 +72,7 @@ impl SnapshotAssets {
                         Kind::MotionDatabase,
                     )?;
                     for clip in &database.clips {
-                        assets.clip(server.as_deref(), *clip)?;
+                        assets.clip(server.as_deref(), *clip, segments)?;
                     }
                 }
                 GraphNode::Mirror { mirror_map_id, .. } => {
@@ -80,7 +89,7 @@ impl SnapshotAssets {
             let montage =
                 assets.asset::<Montage>(server.as_deref(), instance.montage_id, Kind::Montage)?;
             for section in &montage.sections {
-                assets.clip(server.as_deref(), section.clip)?;
+                assets.clip(server.as_deref(), section.clip, segments)?;
             }
         }
         Ok(assets)
@@ -94,14 +103,17 @@ impl SnapshotAssets {
         &mut self,
         server: Option<&AssetServer>,
         source: ClipSource,
+        segments: bool,
     ) -> Result<(), AnimationStateError> {
         let clip = self.asset::<AnimationClip3D>(server, source.clip_id, Kind::Clip)?;
-        if let ClipTrackStorage::Segmented(index) = &clip.tracks {
-            for reference in index.segments() {
-                let segment = self.asset::<ClipSegment>(server, reference.id, Kind::Segment)?;
-                if !segment.matches(reference) {
-                    return invalid("rollback clip segment does not match its clip");
-                }
+        let references = match &clip.tracks {
+            ClipTrackStorage::Segmented(index) if segments => index.segments(),
+            _ => &[],
+        };
+        for reference in references {
+            let segment = self.asset::<ClipSegment>(server, reference.id, Kind::Segment)?;
+            if !segment.matches(reference) {
+                return invalid("rollback clip segment does not match its clip");
             }
         }
         if let Some(id) = source.retarget_map {

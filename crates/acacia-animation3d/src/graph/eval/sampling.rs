@@ -1,4 +1,5 @@
 use super::*;
+pub(super) use crate::clip_source::ClipSampler;
 
 pub(super) struct ClipSample {
     pub(super) delta: RootMotionDelta,
@@ -194,6 +195,7 @@ pub(super) fn transition_blend_pose_and_delta(
 
 pub(super) fn sample_clip_at_cursor(
     source: ClipSource,
+    sampler: ClipSampler<'_>,
     previous_cursor: f32,
     cursor: f32,
     ctx: &EvalContext<'_>,
@@ -202,6 +204,7 @@ pub(super) fn sample_clip_at_cursor(
     copy_rest_pose_to_buffer(ctx.skeleton, out);
 
     let Some(delta) = ctx.sampling.sample(
+        sampler,
         source,
         ctx.asset_server,
         ctx.skeleton,
@@ -235,7 +238,8 @@ pub(super) fn sample_clip_pose(
 ) -> ClipSample {
     let cursor = read_f32(state, cursor_offset);
     let new_cursor = cursor + ctx.delta_time;
-    let sample = sample_clip_at_cursor(source, cursor, new_cursor, ctx, out);
+    let sampler = ClipSampler::Cursor(cursor_offset);
+    let sample = sample_clip_at_cursor(source, sampler, cursor, new_cursor, ctx, out);
     if sample.range.is_some() {
         write_f32(state, cursor_offset, new_cursor);
     }
@@ -252,7 +256,8 @@ pub(super) fn sample_clip_pose_with_speed(
 ) -> ClipSample {
     let cursor = read_f32(state, cursor_offset);
     let new_cursor = cursor + ctx.delta_time * speed;
-    let sample = sample_clip_at_cursor(source, cursor, new_cursor, ctx, out);
+    let sampler = ClipSampler::Cursor(cursor_offset);
+    let sample = sample_clip_at_cursor(source, sampler, cursor, new_cursor, ctx, out);
     if sample.range.is_some() {
         write_f32(state, cursor_offset, new_cursor);
     }

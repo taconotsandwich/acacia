@@ -29,6 +29,7 @@ impl Evaluation<'_, '_, '_, '_> {
                 let mut montage_pose = PoseBuffer::from_rest_pose(ctx.skeleton);
                 let sampled = sample_clip_at_cursor(
                     sample.clip,
+                    ClipSampler::Montage(slot_name),
                     sample.previous_cursor,
                     sample.cursor,
                     ctx,

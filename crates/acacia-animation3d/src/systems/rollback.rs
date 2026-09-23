@@ -11,8 +11,10 @@ use assets::SnapshotAssets;
 /// Animation-owned state at a completed simulation boundary. Restore the rest
 /// of the world (including parents and the physics backend) to the same tick
 /// before applying this snapshot. Entity identities and bound assets must match.
-/// All reachable clips (including streamed segments) must already be loaded.
-/// Keep this checkpoint alive during replay to retain their residency pins.
+/// All reachable clips must already be loaded, and so must their streamed pose
+/// segments when the pose feeds simulation (a `RagdollMapping` or a
+/// motion-matching node). Keep this checkpoint alive during replay to retain
+/// their residency pins.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnimationSnapshot {
     version: u16,
@@ -82,7 +84,7 @@ impl AnimationSnapshot {
             .graph
             .get()
             .ok_or(AnimationStateError::GraphNotReady)?;
-        let assets = SnapshotAssets::capture(world, &controller, &graph)?;
+        let assets = SnapshotAssets::capture(world, entity, &controller, &graph)?;
         let result = Self {
             version: 1,
             entity,
@@ -164,7 +166,7 @@ impl AnimationSnapshot {
         self.animator
             .validate_skeleton(&graph, skeleton.bone_count)?;
         self.validate(&skeleton)?;
-        let assets = SnapshotAssets::capture(world, &animator, &graph)?;
+        let assets = SnapshotAssets::capture(world, entity, &animator, &graph)?;
         if !self.assets.matches(&assets) {
             return invalid("animation snapshot dependency revisions changed");
         }

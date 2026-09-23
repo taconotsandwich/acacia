@@ -1,8 +1,9 @@
 use super::*;
-use crate::clip::streaming::{ClipSegment, SegmentedClip};
+use crate::clip::streaming::SegmentedClip;
+use crate::ragdoll::RagdollMapping;
 
-fn segmented_scene() -> (App, Entity, SegmentedClip) {
-    let (mut app, entity) = scene(AnimationUpdateMode::Frame);
+/// Split the entity's clip into half-second pose segments, none of them loaded.
+fn segment_clip(app: &mut App, entity: Entity) -> SegmentedClip {
     let id = app
         .world
         .get::<Animator3D>(entity)
@@ -19,6 +20,15 @@ fn segmented_scene() -> (App, Entity, SegmentedClip) {
         .unwrap();
     let baked = handle.get().unwrap().segmented(id, "", 0.5).unwrap();
     assert!(handle.reload_with(baked.clip.clone()));
+    baked
+}
+
+/// A ragdoll-coupled animator, whose pose feeds simulation, one frame into a
+/// segmented clip.
+fn segmented_scene() -> (App, Entity, SegmentedClip) {
+    let (mut app, entity) = scene(AnimationUpdateMode::Frame);
+    app.world.insert(entity, RagdollMapping::default());
+    let baked = segment_clip(&mut app, entity);
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     (app, entity, baked)
 }
@@ -26,17 +36,7 @@ fn segmented_scene() -> (App, Entity, SegmentedClip) {
 fn load_segments(app: &mut App, baked: &SegmentedClip) {
     let server = app.world.resource_mut::<AssetServer>();
     for segment in &baked.segments {
-        let key = format!("project://assets/{}.acaciadata", segment.id);
-        crate::test_assets::add_asset_catalog(
-            server,
-            &[(&key, segment.id, ClipSegment::TYPE_NAME)],
-        );
-        assert!(
-            server
-                .load_from_bytes::<ClipSegment>(segment.id, &segment.bytes)
-                .get()
-                .is_some()
-        );
+        load_segment(server, segment, None);
     }
 }
 
@@ -155,4 +155,55 @@ fn reloaded_clip_rejects_restore_before_any_world_mutation() {
             .unwrap(),
         before
     );
+}
+
+#[test]
+fn uncoupled_checkpoint_needs_no_pose_segment_and_replays_across_a_pending_one() {
+    let ids = SceneIds::new();
+    let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
+    let baked = segment_clip(&mut app, entity);
+    let server = app.world.resource_mut::<AssetServer>();
+    load_segment(server, &baked.segments[0], None);
+    let pending = load_segment(server, &baked.segments[1], Some(ids.clip));
+    for _ in 0..2 {
+        tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+    }
+    let mut saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
+    let mut expected = Vec::new();
+    for _ in 0..6 {
+        tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+        expected.push(
+            AnimationSnapshot::capture(&app.world, entity)
+                .unwrap()
+                .to_bytes()
+                .unwrap(),
+        );
+    }
+    assert!(
+        cursor(&app, entity) > 0.5,
+        "the run crosses into the second segment"
+    );
+    saved.restore(&mut app.world).unwrap();
+    for expected in expected {
+        tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+        assert_eq!(
+            AnimationSnapshot::capture(&app.world, entity)
+                .unwrap()
+                .to_bytes()
+                .unwrap(),
+            expected
+        );
+    }
+    assert_eq!(pending.state(), HandleState::Loading);
+}
+
+#[test]
+fn motion_matching_checkpoint_still_requires_its_pose_segments() {
+    let (mut app, entity, _) = motion_replay::motion_scene();
+    segment_clip(&mut app, entity);
+    tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+    let error = AnimationSnapshot::capture(&app.world, entity)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("must be loaded"), "{error}");
 }

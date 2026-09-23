@@ -76,7 +76,8 @@ pub(super) fn sample_synced_entries_1d(
             previous + ctx.delta_time
         };
         let mut pose = PoseBuffer::from_rest_pose(ctx.skeleton);
-        let sample = sample_clip_at_cursor(entry.clip, previous, cursor, ctx, &mut pose);
+        let sampler = ClipSampler::Cursor(entry.cursor_offset);
+        let sample = sample_clip_at_cursor(entry.clip, sampler, previous, cursor, ctx, &mut pose);
         if let Some(range) = sample.range {
             write_f32(state, entry.cursor_offset, cursor);
             ranges.push((vec![range], *weight));
@@ -129,7 +130,8 @@ pub(super) fn sample_synced_entries_2d(
             previous + ctx.delta_time
         };
         let mut pose = PoseBuffer::from_rest_pose(ctx.skeleton);
-        let sample = sample_clip_at_cursor(entry.clip, previous, cursor, ctx, &mut pose);
+        let sampler = ClipSampler::Cursor(entry.cursor_offset);
+        let sample = sample_clip_at_cursor(entry.clip, sampler, previous, cursor, ctx, &mut pose);
         if let Some(range) = sample.range {
             write_f32(state, entry.cursor_offset, cursor);
             ranges.push((vec![range], *weight));

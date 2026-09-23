@@ -39,6 +39,7 @@ impl Default for ClipSamplingContext {
 impl ClipSamplingContext {
     pub fn new(target_skeleton: AssetId, mut scratch: ClipSamplingScratch) -> Self {
         scratch.streams.begin_frame();
+        scratch.held.begin_frame();
         Self {
             target_skeleton,
             lod: None,
@@ -56,8 +57,13 @@ impl ClipSamplingContext {
         self.lod.as_deref()
     }
 
+    /// Root motion and the sampled range need only the resident clip header, so
+    /// while `sampler`'s pose segment is still loading this returns the delta
+    /// and holds the last pose that sampler produced (rest pose if none).
+    #[allow(clippy::too_many_arguments)]
     pub fn sample(
         &self,
+        sampler: ClipSampler<'_>,
         source: ClipSource,
         server: Option<&AssetServer>,
         skeleton: &Skeleton,
@@ -65,29 +71,72 @@ impl ClipSamplingContext {
         cursor: f32,
         output: &mut PoseBuffer,
     ) -> Option<RootMotionDelta> {
-        let result = (|| {
-            let server = server.ok_or(ClipSampleError::Unavailable {
+        let (delta, error) =
+            match self.sample_pose(source, server, skeleton, previous, cursor, output) {
+                Ok(delta) => {
+                    self.scratch
+                        .borrow_mut()
+                        .held
+                        .store(sampler, skeleton, output);
+                    return Some(delta);
+                }
+                Err(failure) => failure,
+            };
+        let held = delta.is_some()
+            && self
+                .scratch
+                .borrow_mut()
+                .held
+                .restore(sampler, skeleton, output);
+        if !held {
+            output.transforms.clone_from(&skeleton.rest_pose);
+        }
+        self.diagnostics.borrow_mut().push(ClipSampleDiagnostic {
+            clip: Some(source),
+            error,
+        });
+        delta
+    }
+
+    /// A failure carries the root motion delta when only the pose segment is
+    /// pending.
+    fn sample_pose(
+        &self,
+        source: ClipSource,
+        server: Option<&AssetServer>,
+        skeleton: &Skeleton,
+        previous: f32,
+        cursor: f32,
+        output: &mut PoseBuffer,
+    ) -> Result<RootMotionDelta, (Option<RootMotionDelta>, ClipSampleError)> {
+        let server = server.ok_or((
+            None,
+            ClipSampleError::Unavailable {
                 asset: source.clip_id,
-            })?;
-            let loaded = source.resolve(server, self.target_skeleton)?;
-            let delta = loaded.root_motion_delta(previous, cursor)?;
-            if let Some(lod) = &self.lod {
-                loaded.sample_lod(lod, cursor, output, &mut self.scratch.borrow_mut())?;
-            } else {
-                loaded.sample(skeleton, cursor, output, &mut self.scratch.borrow_mut())?;
-            }
-            Ok(delta)
-        })();
-        match result {
-            Ok(delta) => Some(delta),
-            Err(error) => {
-                output.transforms.clone_from(&skeleton.rest_pose);
-                self.diagnostics.borrow_mut().push(ClipSampleDiagnostic {
-                    clip: Some(source),
-                    error,
-                });
-                None
-            }
+            },
+        ))?;
+        let loaded = source
+            .resolve(server, self.target_skeleton)
+            .map_err(|error| (None, error))?;
+        let delta = loaded
+            .root_motion_delta(previous, cursor)
+            .map_err(|error| (None, error))?;
+        let scratch = &mut self.scratch.borrow_mut();
+        let sampled = match &self.lod {
+            Some(lod) => loaded.sample_lod(lod, cursor, output, scratch),
+            None => loaded.sample(skeleton, cursor, output, scratch),
+        };
+        match sampled {
+            Ok(()) => Ok(delta),
+            // With the header resolved, only a segment still loading is unavailable.
+            Err(ClipSampleError::Unavailable { asset }) => Err((
+                Some(delta),
+                ClipSampleError::SegmentPending {
+                    clip: source.clip_id,
+                    segment: asset,
+                },
+            )),
+            Err(error) => Err((None, error)),
         }
     }
 
@@ -105,6 +154,7 @@ impl ClipSamplingContext {
     pub fn into_scratch(self) -> ClipSamplingScratch {
         let mut scratch = self.scratch.into_inner();
         scratch.streams.finish_frame();
+        scratch.held.finish_frame();
         scratch
     }
 }

@@ -7,7 +7,7 @@ use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
 /// A fixed-step scene whose graph is one asynchronous motion-matching node over
 /// a one-frame database baked for the scene's skeleton. Returns the database
 /// dimension as well.
-fn motion_scene() -> (App, Entity, usize) {
+pub(super) fn motion_scene() -> (App, Entity, usize) {
     let (mut app, entity) = scene(AnimationUpdateMode::Fixed);
     let mut graph = app
         .world

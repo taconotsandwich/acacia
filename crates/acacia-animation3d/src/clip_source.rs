@@ -12,9 +12,11 @@ use crate::root_motion::RootMotionDelta;
 use crate::skeleton::Skeleton;
 
 mod context;
+mod held;
 mod lod;
 mod streaming;
 pub use context::{ClipSampleDiagnostic, ClipSamplingContext};
+pub use held::ClipSampler;
 pub use streaming::ClipStreamCache;
 
 /// A clip reference and its explicit source-to-target conversion, if required.
@@ -96,6 +98,7 @@ pub struct ClipSamplingScratch {
     /// call begin_frame/finish_frame here; ClipSamplingContext owns that lifecycle
     /// automatically for graph evaluation.
     pub streams: ClipStreamCache,
+    held: held::HeldPoses,
     source_pose: Vec<crate::skeleton::BoneTransform>,
     retarget: RetargetScratch,
     lod_retarget: Option<lod::RetargetLodSampling>,
@@ -221,6 +224,10 @@ pub enum ClipSampleError {
     InvalidAssetReference,
     #[error("animation dependency {asset} is not loaded")]
     Unavailable { asset: AssetId },
+    #[error(
+        "pose segment {segment} of clip {clip} is still loading; its sampler holds the last pose it produced"
+    )]
+    SegmentPending { clip: AssetId, segment: AssetId },
     #[error("animation dependency {asset} is absent from the loaded assets and catalogs")]
     Missing { asset: AssetId },
     #[error("animation dependency {asset} failed to load: {reason}")]
