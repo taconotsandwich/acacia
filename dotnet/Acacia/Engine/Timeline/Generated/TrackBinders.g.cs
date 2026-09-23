@@ -91,12 +91,26 @@ public sealed class TransformScaleBinder : ITrackBinder<Vector3>
 }
 
 /// <summary>
-/// Toggles <c>Node.Enabled</c> at clip boundaries. Respects
-/// <see cref="TimelineActivationClip.ActiveWhenInClip"/> so a clip can represent
-/// either an "enabled window" (default) or a "disabled window".
+/// Sets <c>Node.Enabled</c> to <see cref="TimelineActivationClip.ActiveWhenInClip"/> while a
+/// clip is entered, so a clip can represent either an "enabled window" (default) or a
+/// "disabled window". The first clip entered on a target captures its enabled state and
+/// the last exit restores it.
 /// </summary>
 public sealed class ActivationBinder : ITrackBinder
 {
+    private readonly Dictionary<EntityRef, (bool Enabled, List<TimelineActivationClip> Clips)> _captures = new();
+    private readonly Func<EntityRef, bool> _getEnabled;
+    private readonly Action<EntityRef, bool> _setEnabled;
+
+    public ActivationBinder() : this(GetEnabled, SetEnabled) { }
+
+    // Engine tests have no live world, so they replace the two Node.Enabled calls.
+    internal ActivationBinder(Func<EntityRef, bool> getEnabled, Action<EntityRef, bool> setEnabled)
+    {
+        _getEnabled = getEnabled;
+        _setEnabled = setEnabled;
+    }
+
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         // Activation state is applied via OnClipEnter / OnClipExit; per-frame Evaluate is a no-op.
@@ -108,19 +122,34 @@ public sealed class ActivationBinder : ITrackBinder
             throw new ArgumentException("ActivationBinder requires a TimelineActivationClip.", nameof(clip));
         if (entity.Inner.Bits == 0)
             throw new InvalidOperationException("Timeline activation target is empty.");
-        bool activate = activationClip.ActiveWhenInClip;
-        new Node(entity.Inner).Enabled = activate;
+        if (!_captures.TryGetValue(entity, out var capture))
+        {
+            capture = (_getEnabled(entity), new List<TimelineActivationClip>());
+            _captures.Add(entity, capture);
+        }
+        capture.Clips.Add(activationClip);
+        _setEnabled(entity, activationClip.ActiveWhenInClip);
     }
 
     public void OnClipExit(EntityRef entity, TimelineClip clip)
     {
         if (clip is not TimelineActivationClip activationClip)
             throw new ArgumentException("ActivationBinder requires a TimelineActivationClip.", nameof(clip));
-        if (entity.Inner.Bits == 0)
-            throw new InvalidOperationException("Timeline activation target is empty.");
-        bool activate = activationClip.ActiveWhenInClip;
-        new Node(entity.Inner).Enabled = !activate;
+        if (!_captures.TryGetValue(entity, out var capture) || !capture.Clips.Remove(activationClip))
+            return;
+        if (capture.Clips.Count > 0)
+        {
+            // Another clip on this target is still entered: the latest one decides.
+            _setEnabled(entity, capture.Clips[^1].ActiveWhenInClip);
+            return;
+        }
+        _captures.Remove(entity);
+        _setEnabled(entity, capture.Enabled);
     }
+
+    private static bool GetEnabled(EntityRef entity) => new Node(entity.Inner).Enabled;
+
+    private static void SetEnabled(EntityRef entity, bool enabled) => new Node(entity.Inner).Enabled = enabled;
 }
 
 /// <summary>

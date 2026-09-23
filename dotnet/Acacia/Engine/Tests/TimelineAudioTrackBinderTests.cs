@@ -5,8 +5,8 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// The audio binder loads its track's sounds when a player assigns the timeline, keeps the
-/// handles until the player replaces its binders, and starts an entered clip once its sound is
-/// loaded, at the clip's local time.
+/// handles until the player replaces its binders or is destroyed, and starts an entered clip
+/// once its sound is loaded, at the clip's local time.
 /// </summary>
 /// <remarks>
 /// Engine tests have no live world, so no <see cref="AudioSource3D"/> exists: the binder records
@@ -91,18 +91,37 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
     public void ClipThatExitsBeforeItsSoundLoads_NeverStarts()
     {
         _loader.Hold(Door);
-        var player = Player(Cue("door", 1f, Door, duration: 2f));
+        var door = Cue("door", 1f, Door, duration: 2f);
+        var player = Player(door);
         player.Play();
         player.Tick(1.25f);
         player.Tick(2f);
         _loader.Complete(Door);
 
-        // Back inside the clip without crossing its start, so only a start left pending would play.
-        player.Seek(1.5f);
-        player.Tick(0.25f);
+        // Only a start left pending would play on a later evaluation of the clip.
+        player.Binders[0]!.Evaluate(Speaker, door, 0.5f, 0.25f);
 
         Assert.Empty(_starts);
         Assert.Equal(new[] { 0.5f }, _stops);
+    }
+
+    [Fact]
+    public void DestroyingThePlayer_StopsItsClipAndReleasesTheSounds()
+    {
+        _loader.Hold(Door);
+        var door = Cue("door", 1f, Door, duration: 2f);
+        var player = Player(door);
+        player.Play();
+        player.Tick(1.25f);
+
+        ((IOnDestroy)player).OnDestroy();
+        _loader.Complete(Door);
+        player.Binders[0]!.Evaluate(Speaker, door, 0.5f, 0.25f);
+
+        Assert.Empty(_starts);
+        Assert.Equal(new[] { 0.5f }, _stops);
+        Assert.Equal(new[] { $"load {Door}", $"release {Door}" }, _loader.Log);
+        Assert.Empty(player.EnteredClips);
     }
 
     [Theory]

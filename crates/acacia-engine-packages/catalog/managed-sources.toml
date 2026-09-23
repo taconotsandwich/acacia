@@ -871,6 +871,7 @@ files = [
   "Timeline/TimelineMarker.cs",
   "Timeline/TimelineMethodCallClip.cs",
   "Timeline/TimelinePlayer.Authoring.cs",
+  "Timeline/TimelinePlayer.ClipLifecycle.cs",
   "Timeline/TimelinePlayer.Controls.cs",
   "Timeline/TimelinePlayer.cs",
   "Timeline/TimelineRegistry.cs",

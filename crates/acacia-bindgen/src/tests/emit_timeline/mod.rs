@@ -111,6 +111,27 @@ fn binder_class_uses_typed_curve_clip_for_value_tracks() {
 
 #[test]
 fn activation_binder_uses_node_enabled_with_respect_to_active_when_in_clip() {
+    let binders = activation_binders();
+    assert!(binders.contains("TimelineActivationClip"));
+    assert!(binders.contains("new Node(entity.Inner).Enabled"));
+    assert!(binders.contains("_setEnabled(entity, activationClip.ActiveWhenInClip);"));
+}
+
+#[test]
+fn activation_binder_restores_the_state_its_first_clip_captured() {
+    let binders = activation_binders();
+    assert!(binders.contains(
+        "internal ActivationBinder(Func<EntityRef, bool> getEnabled, Action<EntityRef, bool> setEnabled)"
+    ));
+    assert!(
+        binders.contains("capture = (_getEnabled(entity), new List<TimelineActivationClip>());")
+    );
+    assert!(binders.contains("_setEnabled(entity, capture.Enabled);"));
+    // An exit restores what the first enter found instead of inverting the clip's own state.
+    assert!(!binders.contains("= !activate"));
+}
+
+fn activation_binders() -> String {
     let api = parse(
         r#"
         [[track_types]]
@@ -121,9 +142,7 @@ fn activation_binder_uses_node_enabled_with_respect_to_active_when_in_clip() {
         "test".into(),
     )
     .unwrap();
-    let binders = files_by_name(&emit(&api), "TrackBinders.g.cs");
-    assert!(binders.contains("TimelineActivationClip"));
-    assert!(binders.contains("new Node(entity.Inner).Enabled"));
+    files_by_name(&emit(&api), "TrackBinders.g.cs")
 }
 
 #[test]

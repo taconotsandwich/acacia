@@ -331,8 +331,10 @@ public class TimelineBinderTests
         var player = Player(Asset(1f, new[] { track }));
         player.Play();
 
-        var ex = Assert.Throws<InvalidOperationException>(() => player.Tick(0.5f));
-        Assert.Contains("has no binder", ex.Message);
+        // The clip enter and the evaluation each fail, and the tick reports both.
+        var ex = Assert.Throws<AggregateException>(() => player.Tick(0.5f));
+        Assert.Equal(2, ex.InnerExceptions.Count);
+        Assert.All(ex.InnerExceptions, inner => Assert.Contains("has no binder", inner.Message));
     }
 
     // ---------------------------------------------------------------------
@@ -482,8 +484,10 @@ public class TimelineBinderTests
                 }),
             new TimelineBindingSet());
         player.Play();
-        var ex = Assert.Throws<InvalidOperationException>(() => player.Tick(1f));
-        Assert.Contains("could not be resolved", ex.Message);
+        // The clip enter and the evaluation each fail, and the tick reports both.
+        var ex = Assert.Throws<AggregateException>(() => player.Tick(1f));
+        Assert.Equal(2, ex.InnerExceptions.Count);
+        Assert.All(ex.InnerExceptions, inner => Assert.Contains("could not be resolved", inner.Message));
     }
 
     // ---------------------------------------------------------------------

@@ -752,6 +752,7 @@
     <Compile Include="Timeline/TimelineMarker.cs" />
     <Compile Include="Timeline/TimelineMethodCallClip.cs" />
     <Compile Include="Timeline/TimelinePlayer.Authoring.cs" />
+    <Compile Include="Timeline/TimelinePlayer.ClipLifecycle.cs" />
     <Compile Include="Timeline/TimelinePlayer.Controls.cs" />
     <Compile Include="Timeline/TimelinePlayer.cs" />
     <Compile Include="Timeline/TimelineRegistry.cs" />

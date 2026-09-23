@@ -29,12 +29,17 @@ public interface ITrackBinder
     void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime);
 
     /// <summary>
-    /// Called on the first frame the playback head enters <paramref name="clip"/>.
+    /// Called when the playback head enters <paramref name="clip"/>, by playing into it or by
+    /// jumping into it (play, seek, a loop wrap, a new timeline). Exactly one
+    /// <see cref="OnClipExit"/> follows. A zero-duration clip gets no exit: it is called when
+    /// the head plays forward across its time.
     /// </summary>
     void OnClipEnter(EntityRef entity, TimelineClip clip) { }
 
     /// <summary>
-    /// Called on the first frame the playback head exits <paramref name="clip"/>.
+    /// Called once for every <see cref="OnClipEnter"/> of a clip with a duration: when the
+    /// playback head leaves <paramref name="clip"/>, or when the player stops, finishes, is
+    /// disabled or destroyed, or replaces its timeline.
     /// </summary>
     void OnClipExit(EntityRef entity, TimelineClip clip) { }
 
@@ -68,7 +73,8 @@ public interface ITrackBinder<T> : ITrackBinder
 
 /// <summary>
 /// A track binder that holds assets for its track: <see cref="TimelinePlayer.SetTimeline"/>
-/// starts loading them when it creates the binder and releases them when it replaces it.
+/// starts loading them when it creates the binder, and the player releases them when it
+/// replaces the binder or is destroyed.
 /// </summary>
 internal interface ITrackAssetOwner
 {

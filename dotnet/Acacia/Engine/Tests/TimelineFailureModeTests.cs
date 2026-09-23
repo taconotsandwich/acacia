@@ -50,8 +50,10 @@ public class TimelineFailureModeTests
             new TimelineBindingSet());
         player.Play();
 
-        var ex = Assert.Throws<InvalidOperationException>(() => player.Tick(0.5f));
-        Assert.Contains("binding 'Missing' could not be resolved", ex.Message);
+        // The clip enter and the evaluation each fail, and the tick reports both.
+        var ex = Assert.Throws<AggregateException>(() => player.Tick(0.5f));
+        Assert.Equal(2, ex.InnerExceptions.Count);
+        Assert.All(ex.InnerExceptions, inner => Assert.Contains("binding 'Missing' could not be resolved", inner.Message));
     }
 
     // ---------------------------------------------------------------------

@@ -11,13 +11,14 @@ namespace Acacia.Engine.Tests;
 /// <see cref="TimelineAsset"/>.
 /// </summary>
 /// <remarks>
-/// Spawning a prefab and capturing an animator parameter need the live engine, so the control
-/// and override tests seed the binder-owned state directly and drive only the exit paths that
-/// stay on the managed side.
+/// Spawning a prefab and reading an animator parameter need the live engine, so the control
+/// and override tests give their binders stand-ins for those calls.
 /// </remarks>
 public class TimelinePlayerIsolationTests
 {
     private static readonly TimelineBindingId PrefabBindingId = new("Prefab");
+    private static readonly EntityRef EntityA = new(new Entity { Bits = 0x0000_0001_0000_0901 });
+    private static readonly EntityRef EntityB = new(new Entity { Bits = 0x0000_0001_0000_0902 });
 
     private sealed class ValidatingBinder : ITrackBinder
     {
@@ -26,10 +27,10 @@ public class TimelinePlayerIsolationTests
         public string? ValidateClip(TimelineClip clip) => Rejection;
     }
 
-    private static TimelinePlayer Player(TimelineAsset asset)
+    private static TimelinePlayer Player(TimelineAsset asset, TimelineBindingSet? bindings = null)
     {
         var player = new TimelinePlayer();
-        player.SetTimeline(asset, RootBindings());
+        player.SetTimeline(asset, bindings ?? RootBindings());
         return player;
     }
 
@@ -54,7 +55,13 @@ public class TimelinePlayerIsolationTests
     {
         TimelineRegistry.Reset();
         var id = BuiltinTrackTypeId.Control.AsHandle();
-        TimelineRegistry.Register<ControlTrackBinder>(id);
+        ulong nextSpawn = 0x0000_0001_0000_0030;
+        var destroyed = new List<Node>();
+        TimelineRegistry.Register(id, () => new ControlTrackBinder(
+            _ => true,
+            (_, _) => { },
+            _ => new Node(new Entity { Bits = nextSpawn++ }),
+            destroyed.Add));
         var clip = new TimelineControlClip(
             new TimelineClipId("Spawn"), 0f, 1f, PrefabBindingId, TimelineControlMode.SpawnPrefab);
         var track = Track("Control", id);
@@ -67,18 +74,23 @@ public class TimelinePlayerIsolationTests
                 RootBindingSlot,
                 new TimelineBindingSlot(PrefabBindingId, TimelineBindingKind.Asset, Required: true),
             });
-        var playerA = Player(asset);
-        var playerB = Player(asset);
+        var bindings = RootBindings()
+            .BindAsset(PrefabBindingId, AssetRef<NodeAsset>.Parse("6f9619ff-8b86-d011-b42d-00cf4fc964ff"));
+        var playerA = Player(asset, bindings);
+        var playerB = Player(asset, bindings);
         var binderA = (ControlTrackBinder)playerA.Binders[0]!;
         var binderB = (ControlTrackBinder)playerB.Binders[0]!;
+        playerA.Play();
+        playerB.Play();
+        playerA.Tick(0.5f);
+        playerB.Tick(0.5f);
+        var spawnA = binderA.SpawnedPrefabs[clip.Id];
+        var spawnB = binderB.SpawnedPrefabs[clip.Id];
 
-        // World.Spawn needs the live engine; stand in for player A's successful clip enter.
-        var spawnA = new Node(new Entity { Bits = 0x0000000100000030UL });
-        binderA.SpawnedPrefabs[clip.Id] = spawnA;
-
-        playerB.ProcessClipLifecycleCrossings(0.5f, 1.5f);  // crosses the clip's exit
+        playerB.Tick(1f);  // crosses the clip's exit
         playerB.Stop();
 
+        Assert.Equal(new[] { spawnB }, destroyed);
         Assert.Same(spawnA, binderA.SpawnedPrefabs[clip.Id]);
         Assert.Empty(binderB.SpawnedPrefabs);
     }
@@ -88,26 +100,28 @@ public class TimelinePlayerIsolationTests
     {
         TimelineRegistry.Reset();
         var id = BuiltinTrackTypeId.AnimationOverride.AsHandle();
-        TimelineRegistry.Register<AnimationOverrideBinder>(id);
+        var speeds = new Dictionary<EntityRef, float> { [EntityA] = 1f, [EntityB] = 2f };
+        TimelineRegistry.Register(id, () => new AnimationOverrideBinder(
+            (entity, _) => speeds[entity],
+            (entity, _, value) => speeds[entity] = value));
         var curve = new AnimationCurve<float>(new[] { new Keyframe<float>(0f, 5f) }, InterpolationMode.Linear);
         var clip = AnimationOverrideClip("Override", 0f, 1f, curve, "Speed");
         var track = Track("Override", id);
         track.AddClip(clip);
         var asset = Asset(2f, new[] { track });
-        var playerA = Player(asset);
-        var playerB = Player(asset);
+        var playerA = Player(asset, RootBindings(EntityA));
+        var playerB = Player(asset, RootBindings(EntityB));
         var binderA = (AnimationOverrideBinder)playerA.Binders[0]!;
         var binderB = (AnimationOverrideBinder)playerB.Binders[0]!;
+        playerA.Play();
+        playerB.Play();
+        playerA.Tick(0.5f);
+        playerB.Tick(0.5f);
 
-        // Capturing needs a live Animator3D; stand in for each player's successful clip enter.
-        binderA.Snapshots[clip.Id] = 1f;
-        binderB.Snapshots[clip.Id] = 2f;
+        playerA.Tick(1f);  // crosses the clip's exit
 
-        // Player A's exit consumes its own snapshot; the restore itself fails without an animator.
-        var ex = Assert.Throws<InvalidOperationException>(
-            () => playerA.ProcessClipLifecycleCrossings(0.5f, 1.5f));
-        Assert.Contains("target is empty", ex.Message);
-
+        Assert.Equal(1f, speeds[EntityA]);
+        Assert.Equal(5f, speeds[EntityB]);
         Assert.Empty(binderA.Snapshots);
         Assert.Equal(2f, binderB.Snapshots[clip.Id]);
     }

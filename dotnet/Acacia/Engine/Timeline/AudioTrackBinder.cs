@@ -3,10 +3,10 @@ namespace Acacia.Engine.Timeline;
 /// <summary>
 /// Built-in binder for <see cref="TimelineAudioClip"/>. It starts loading every sound on its
 /// track through <see cref="Assets.Load{T}"/> when the timeline is assigned and keeps the handles
-/// until the player replaces its binders. An entered clip starts on its first evaluation with a
-/// loaded sound, at the clip's local time, so a clip entered late in a frame or whose sound
-/// finishes loading later still plays in sync. On clip exit, it stops all voices on the
-/// target's <see cref="AudioSource3D"/> with the clip's fade-out.
+/// until the player replaces its binders or is destroyed. An entered clip starts on its first
+/// evaluation with a loaded sound, at the clip's local time, so a clip entered late in a frame or
+/// whose sound finishes loading later still plays in sync. On clip exit, it stops all voices on
+/// the target's <see cref="AudioSource3D"/> with the clip's fade-out.
 /// </summary>
 /// <remarks>
 /// <para>

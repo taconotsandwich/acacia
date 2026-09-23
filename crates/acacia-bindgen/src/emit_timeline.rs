@@ -164,12 +164,26 @@ fn transform_value_binder(class_name: &str, value_type: &str, property: &str) ->
 fn activation_binder(class_name: &str) -> String {
     format!(
         "/// <summary>\n\
-         /// Toggles <c>Node.Enabled</c> at clip boundaries. Respects\n\
-         /// <see cref=\"TimelineActivationClip.ActiveWhenInClip\"/> so a clip can represent\n\
-         /// either an \"enabled window\" (default) or a \"disabled window\".\n\
+         /// Sets <c>Node.Enabled</c> to <see cref=\"TimelineActivationClip.ActiveWhenInClip\"/> while a\n\
+         /// clip is entered, so a clip can represent either an \"enabled window\" (default) or a\n\
+         /// \"disabled window\". The first clip entered on a target captures its enabled state and\n\
+         /// the last exit restores it.\n\
          /// </summary>\n\
          public sealed class {class_name} : ITrackBinder\n\
          {{\n\
+         \x20   private readonly Dictionary<EntityRef, (bool Enabled, List<TimelineActivationClip> Clips)> _captures = new();\n\
+         \x20   private readonly Func<EntityRef, bool> _getEnabled;\n\
+         \x20   private readonly Action<EntityRef, bool> _setEnabled;\n\
+         \n\
+         \x20   public {class_name}() : this(GetEnabled, SetEnabled) {{ }}\n\
+         \n\
+         \x20   // Engine tests have no live world, so they replace the two Node.Enabled calls.\n\
+         \x20   internal {class_name}(Func<EntityRef, bool> getEnabled, Action<EntityRef, bool> setEnabled)\n\
+         \x20   {{\n\
+         \x20       _getEnabled = getEnabled;\n\
+         \x20       _setEnabled = setEnabled;\n\
+         \x20   }}\n\
+         \n\
          \x20   public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)\n\
          \x20   {{\n\
          \x20       // Activation state is applied via OnClipEnter / OnClipExit; per-frame Evaluate is a no-op.\n\
@@ -181,19 +195,34 @@ fn activation_binder(class_name: &str) -> String {
          \x20           throw new ArgumentException(\"{class_name} requires a TimelineActivationClip.\", nameof(clip));\n\
          \x20       if (entity.Inner.Bits == 0)\n\
          \x20           throw new InvalidOperationException(\"Timeline activation target is empty.\");\n\
-         \x20       bool activate = activationClip.ActiveWhenInClip;\n\
-         \x20       new Node(entity.Inner).Enabled = activate;\n\
+         \x20       if (!_captures.TryGetValue(entity, out var capture))\n\
+         \x20       {{\n\
+         \x20           capture = (_getEnabled(entity), new List<TimelineActivationClip>());\n\
+         \x20           _captures.Add(entity, capture);\n\
+         \x20       }}\n\
+         \x20       capture.Clips.Add(activationClip);\n\
+         \x20       _setEnabled(entity, activationClip.ActiveWhenInClip);\n\
          \x20   }}\n\
          \n\
          \x20   public void OnClipExit(EntityRef entity, TimelineClip clip)\n\
          \x20   {{\n\
          \x20       if (clip is not TimelineActivationClip activationClip)\n\
          \x20           throw new ArgumentException(\"{class_name} requires a TimelineActivationClip.\", nameof(clip));\n\
-         \x20       if (entity.Inner.Bits == 0)\n\
-         \x20           throw new InvalidOperationException(\"Timeline activation target is empty.\");\n\
-         \x20       bool activate = activationClip.ActiveWhenInClip;\n\
-         \x20       new Node(entity.Inner).Enabled = !activate;\n\
+         \x20       if (!_captures.TryGetValue(entity, out var capture) || !capture.Clips.Remove(activationClip))\n\
+         \x20           return;\n\
+         \x20       if (capture.Clips.Count > 0)\n\
+         \x20       {{\n\
+         \x20           // Another clip on this target is still entered: the latest one decides.\n\
+         \x20           _setEnabled(entity, capture.Clips[^1].ActiveWhenInClip);\n\
+         \x20           return;\n\
+         \x20       }}\n\
+         \x20       _captures.Remove(entity);\n\
+         \x20       _setEnabled(entity, capture.Enabled);\n\
          \x20   }}\n\
+         \n\
+         \x20   private static bool GetEnabled(EntityRef entity) => new Node(entity.Inner).Enabled;\n\
+         \n\
+         \x20   private static void SetEnabled(EntityRef entity, bool enabled) => new Node(entity.Inner).Enabled = enabled;\n\
          }}\n"
     )
 }
