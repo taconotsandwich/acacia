@@ -1,8 +1,8 @@
 use super::*;
 use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
 use crate::{
-    AnimationCurve, BoneTransform, ClipCompressionSettings, ClipSamplingScratch, ClipSource,
-    InterpolationMode, Keyframe, MorphTrack, PoseBuffer, Skeleton,
+    AnimationCurve, BoneTransform, ClipSamplingScratch, ClipSource, InterpolationMode, Keyframe,
+    MorphTrack, PoseBuffer, Skeleton,
 };
 use acacia_loader::AssetServer;
 use glam::{Mat4, Quat, Vec3};
@@ -66,11 +66,7 @@ fn fixture(mode: InterpolationMode) -> (Skeleton, AnimationClip3D) {
         translations: vector,
         rotations: rotation,
     });
-    (
-        skeleton,
-        clip.compressed(&ClipCompressionSettings::default())
-            .unwrap(),
-    )
+    (skeleton, clip.compressed(&Default::default()).unwrap())
 }
 
 #[test]

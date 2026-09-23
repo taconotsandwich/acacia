@@ -1,6 +1,8 @@
 use crate::document::{
-    ModelAnimation, ModelBoneTrack, ModelInterpolation, ModelKeyframe, ModelMorphTrack,
+    ModelAnimation, ModelBoneTrack, ModelDocument, ModelInterpolation, ModelKeyframe,
+    ModelMorphTrack,
 };
+use acacia_animation3d::clip::ResolvedClipCompression;
 use acacia_animation3d::{
     AnimationClip3D, AnimationCurve, BoneTrack, ClipCompressionError, ClipCompressionSettings,
     InterpolationMode, Keyframe, LoopMode, MorphTrack, scoped_morph_target_name,
@@ -25,50 +27,44 @@ pub(super) fn build_clip(animation: &ModelAnimation, skeleton_id: AssetId) -> An
     clip
 }
 
-pub(super) fn validate_compression_targets(
-    animations: &[ModelAnimation],
+/// Bind the model's compression policy to its skeleton's bone names. Every
+/// clip shares the policy, so an override must name a track some clip animates.
+pub(super) fn resolve_compression(
+    doc: &ModelDocument,
     settings: &ClipCompressionSettings,
-) -> Result<(), ClipCompressionError> {
-    settings.validate()?;
-    for bone in settings.bone_tracks.keys() {
-        if !animations.iter().any(|animation| {
-            animation
-                .bone_tracks
-                .iter()
-                .any(|track| track.bone_index == *bone)
-        }) {
-            return Err(ClipCompressionError::UnknownTrack(format!("bone {bone}")));
-        }
-    }
-    for name in settings.morph_tracks.keys() {
-        if !animations.iter().any(|animation| {
-            animation.morph_tracks.iter().any(|track| {
-                scoped_morph_target_name(track.target_bone_index, &track.target_name) == *name
+) -> Result<ResolvedClipCompression, ClipCompressionError> {
+    let bone_names = doc
+        .skeleton
+        .as_ref()
+        .map_or(&[][..], |skeleton| skeleton.bone_names.as_slice());
+    let resolved = settings.resolve(bone_names)?;
+    resolved.require_tracks(
+        |bone| {
+            doc.animations.iter().any(|animation| {
+                animation
+                    .bone_tracks
+                    .iter()
+                    .any(|track| track.bone_index == bone)
             })
-        }) {
-            return Err(ClipCompressionError::UnknownTrack(format!(
-                "morph {name:?}"
-            )));
-        }
-    }
-    Ok(())
+        },
+        |name| {
+            doc.animations.iter().any(|animation| {
+                animation.morph_tracks.iter().any(|track| {
+                    scoped_morph_target_name(track.target_bone_index, &track.target_name) == name
+                })
+            })
+        },
+    )?;
+    Ok(resolved)
 }
 
-/// Model policy is validated against the union of its clips before selecting
-/// the subset for this clip. Sparse clips need not animate every mapped track.
+/// Sparse clips need not animate every overridden track; each clip applies
+/// the overrides for the tracks it has.
 pub(super) fn compress_clip(
     clip: AnimationClip3D,
-    settings: &ClipCompressionSettings,
+    settings: &ResolvedClipCompression,
 ) -> Result<AnimationClip3D, ClipCompressionError> {
-    let mut selected = settings.clone();
-    let tracks = clip.tracks.resident()?;
-    selected
-        .bone_tracks
-        .retain(|bone, _| tracks.bones.iter().any(|track| track.bone_index == *bone));
-    selected
-        .morph_tracks
-        .retain(|name, _| tracks.morphs.iter().any(|track| track.target_name == *name));
-    clip.compressed(&selected)
+    clip.compressed(&settings.for_tracks(clip.tracks.resident()?))
 }
 
 fn build_bone_track(track: &ModelBoneTrack) -> BoneTrack {

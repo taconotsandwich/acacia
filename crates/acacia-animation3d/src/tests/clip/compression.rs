@@ -1,7 +1,10 @@
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::*;
+use crate::clip::MorphTrackKey;
 use crate::curve::CurveValue;
+use crate::morph::scoped_morph_target_name;
 use crate::{ClipCompressionSettings, ClipSamplingScratch, LoadedClipSource, MorphTrack};
 
 fn source_clip() -> AnimationClip3D {
@@ -49,7 +52,7 @@ fn source_clip() -> AnimationClip3D {
 #[test]
 fn ordinary_clip_loader_and_retarget_sampling_context_consume_compressed_keys() {
     let source = source_clip();
-    let settings = ClipCompressionSettings::default();
+    let settings = ClipCompressionSettings::default().resolve(&[]).unwrap();
     let packed = source.compressed(&settings).unwrap();
     assert!(
         packed.tracks.resident().unwrap().bones[0]
@@ -128,19 +131,22 @@ fn ordinary_clip_loader_and_retarget_sampling_context_consume_compressed_keys() 
 #[test]
 fn per_track_error_overrides_and_diagnostics_are_explicit() {
     let source = source_clip();
+    let bones = make_skeleton(2).bone_names;
     let mut settings = ClipCompressionSettings::default();
     settings.bone_tracks.insert(
-        0,
+        "bone_0".into(),
         super::TransformErrorBounds {
             translation: 0.0,
             ..Default::default()
         },
     );
-    settings.morph_tracks.insert("smile".into(), 0.0);
+    settings.morph_tracks.insert("smile".parse().unwrap(), 0.0);
     let authored = acacia_binary::value::to_value(&settings).unwrap();
     let decoded: ClipCompressionSettings = acacia_binary::value::from_value(authored).unwrap();
     assert_eq!(decoded, settings);
-    let packed = source.compressed(&settings).unwrap();
+    let packed = source
+        .compressed(&settings.resolve(&bones).unwrap())
+        .unwrap();
     assert!(
         !packed.tracks.resident().unwrap().bones[0]
             .translations
@@ -156,28 +162,38 @@ fn per_track_error_overrides_and_diagnostics_are_explicit() {
             .weights
             .is_compressed()
     );
-    settings.bone_tracks.insert(40, Default::default());
+    settings
+        .bone_tracks
+        .insert("bone_40".into(), Default::default());
+    let error = settings.resolve(&bones).unwrap_err().to_string();
+    assert!(
+        error.contains(r#"bone_tracks["bone_40"] names bone "bone_40""#),
+        "{error}"
+    );
+    settings.bone_tracks.remove("bone_40");
+    settings
+        .bone_tracks
+        .insert("bone_1".into(), Default::default());
+    let error = source
+        .compressed(&settings.resolve(&bones).unwrap())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains(r#"absent track bone "bone_1""#), "{error}");
+    settings.bone_tracks.remove("bone_1");
+    let typo: MorphTrackKey = "typo".parse().unwrap();
+    settings.morph_tracks.insert(typo.clone(), 0.1);
     assert!(
         source
-            .compressed(&settings)
+            .compressed(&settings.resolve(&bones).unwrap())
             .unwrap_err()
             .to_string()
-            .contains("bone 40")
+            .contains(r#"morph "typo""#)
     );
-    settings.bone_tracks.remove(&40);
-    settings.morph_tracks.insert("typo".into(), 0.1);
-    assert!(
-        source
-            .compressed(&settings)
-            .unwrap_err()
-            .to_string()
-            .contains("typo")
-    );
-    settings.morph_tracks.remove("typo");
+    settings.morph_tracks.remove(&typo);
     settings.default_morph = -1.0;
     assert!(
-        source
-            .compressed(&settings)
+        settings
+            .resolve(&bones)
             .unwrap_err()
             .to_string()
             .contains("default_morph")
@@ -187,17 +203,110 @@ fn per_track_error_overrides_and_diagnostics_are_explicit() {
         AnimationCurve::new(vec![kf(0.0, Vec3::NAN)], InterpolationMode::Linear);
     assert!(
         malformed
-            .compressed(&ClipCompressionSettings::default())
+            .compressed(&Default::default())
             .unwrap_err()
             .to_string()
             .contains("bone[0].translations")
     );
     let lossless = source
-        .compressed(&ClipCompressionSettings::lossless())
+        .compressed(&ClipCompressionSettings::lossless().resolve(&[]).unwrap())
         .unwrap();
     assert!(
         !lossless.tracks.resident().unwrap().bones[0]
             .translations
             .is_compressed()
     );
+}
+
+#[test]
+fn morph_keys_have_one_reading_and_scoped_overrides_resolve_by_bone_name() {
+    for (text, bone, target) in [
+        ("smile", None, "smile"),
+        ("Head/smile", Some("Head"), "smile"),
+        (r"rig\/Head/brow\\up", Some("rig/Head"), r"brow\up"),
+    ] {
+        let key: MorphTrackKey = text.parse().unwrap();
+        assert_eq!(
+            key,
+            MorphTrackKey {
+                bone: bone.map(Into::into),
+                target: target.into(),
+            }
+        );
+        assert_eq!(key.to_string(), text);
+    }
+    for text in ["", "/smile", "Head/", "a/b/c", r"Head\smile", r"smile\"] {
+        let error = text.parse::<MorphTrackKey>().unwrap_err().to_string();
+        assert!(error.contains(&format!("key \"{text}\"")), "{error}");
+    }
+    let authored = acacia_binary::Value::Table(BTreeMap::from([(
+        "morph_tracks".into(),
+        acacia_binary::Value::Table(BTreeMap::from([(
+            "a/b/c".into(),
+            acacia_binary::Value::Float(0.0),
+        )])),
+    )]));
+    let error = acacia_binary::value::from_value::<ClipCompressionSettings>(authored)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("a/b/c"), "{error}");
+
+    let mut source = source_clip();
+    source.tracks.resident_mut().unwrap().morphs[0].target_name =
+        scoped_morph_target_name(1, "smile");
+    let mut settings = ClipCompressionSettings::default();
+    settings
+        .morph_tracks
+        .insert("Head/smile".parse().unwrap(), 0.0);
+    let names = |bones: &[&str]| {
+        bones
+            .iter()
+            .map(|bone| bone.to_string())
+            .collect::<Vec<_>>()
+    };
+    let packed = source
+        .compressed(&settings.resolve(&names(&["Root", "Head"])).unwrap())
+        .unwrap();
+    assert!(
+        !packed.tracks.resident().unwrap().morphs[0]
+            .weights
+            .is_compressed()
+    );
+    // The key follows Head to its new index, which this clip does not animate.
+    let error = source
+        .compressed(&settings.resolve(&names(&["Root", "Neck", "Head"])).unwrap())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(r#"absent track morph "Head/smile""#),
+        "{error}"
+    );
+    let error = settings
+        .resolve(&names(&["Root", "Head", "Head"]))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(r#"morph_tracks["Head/smile"] names bone "Head""#)
+            && error.contains("more than once"),
+        "{error}"
+    );
+    let error = settings.resolve(&names(&["Root"])).unwrap_err().to_string();
+    assert!(
+        error.contains(r#"morph_tracks["Head/smile"] names bone "Head""#)
+            && error.contains("does not have"),
+        "{error}"
+    );
+    settings.morph_tracks.clear();
+    settings.morph_tracks.insert(
+        MorphTrackKey {
+            bone: None,
+            target: scoped_morph_target_name(1, "smile"),
+        },
+        0.0,
+    );
+    let error = settings
+        .resolve(&names(&["Root", "Head"]))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("invalid morph compression key"), "{error}");
 }

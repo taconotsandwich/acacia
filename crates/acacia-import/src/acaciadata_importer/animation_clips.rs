@@ -485,8 +485,9 @@ fn import_animation_clip_3d(
             )?,
         });
     }
+    let compression = resolve_compression(ctx, file.skeleton, &file.compression)?;
     let clip = clip
-        .compressed(&file.compression)
+        .compressed(&compression)
         .map_err(|error| field_error("compression", error.to_string()))?;
     file.streaming
         .validate()
@@ -527,4 +528,35 @@ fn import_animation_clip_3d(
         });
     }
     Ok(result)
+}
+
+/// Bind compression overrides to the clip skeleton's bone names. The skeleton
+/// is read only when an override names a bone.
+#[cfg(feature = "acacia-animation3d")]
+fn resolve_compression(
+    ctx: &ImportExecuteRequest,
+    skeleton: Option<AssetId>,
+    settings: &acacia_animation3d::ClipCompressionSettings,
+) -> Result<acacia_animation3d::clip::ResolvedClipCompression, AssetRegistryError> {
+    let bone_names = if !settings.names_bones() {
+        Vec::new()
+    } else if let Some(skeleton) = skeleton.filter(|id| *id != AssetId::NIL) {
+        let bytes = ctx.read_asset_dependency(skeleton)?;
+        let decoded: acacia_animation3d::Skeleton = acacia_animation3d::asset_codec::decode(&bytes)
+            .map_err(|error| {
+                AssetRegistryError::Import(format!(
+                    "{} skeleton {skeleton}: {error}",
+                    ctx.source_path()
+                ))
+            })?;
+        decoded.bone_names
+    } else {
+        return Err(field_error(
+            "compression",
+            "overrides name skeleton bones; set `skeleton` so they can be resolved",
+        ));
+    };
+    settings
+        .resolve(&bone_names)
+        .map_err(|error| field_error("compression", error.to_string()))
 }

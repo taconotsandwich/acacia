@@ -6,6 +6,9 @@ use super::{AnimationClip3D, BoneTrack, ClipTrackStorage, ClipTracks, RootMotion
 use crate::curve::{AnimationCurve, CurveCompressionError, CurveValue};
 use crate::morph::MorphTrack;
 
+mod overrides;
+pub use overrides::MorphTrackKey;
+
 /// Absolute local-space vector error; rotation uses radians. Zero is lossless.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -41,49 +44,16 @@ impl Default for RootMotionErrorBounds {
     }
 }
 
+/// Authored compression policy. Overrides name their tracks by skeleton bone
+/// name; [`ClipCompressionSettings::resolve`] binds them to one skeleton.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ClipCompressionSettings {
     pub default_transform: TransformErrorBounds,
     pub default_morph: f32,
     pub root_motion: RootMotionErrorBounds,
-    #[serde(with = "bone_settings_serde")]
-    pub bone_tracks: BTreeMap<u16, TransformErrorBounds>,
-    pub morph_tracks: BTreeMap<String, f32>,
-}
-
-mod bone_settings_serde {
-    use super::*;
-
-    pub(super) fn serialize<S: serde::Serializer>(
-        values: &BTreeMap<u16, TransformErrorBounds>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeMap;
-        let mut map = serializer.serialize_map(Some(values.len()))?;
-        for (bone, bounds) in values {
-            map.serialize_entry(&bone.to_string(), bounds)?;
-        }
-        map.end()
-    }
-
-    pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<BTreeMap<u16, TransformErrorBounds>, D::Error> {
-        let values = BTreeMap::<String, TransformErrorBounds>::deserialize(deserializer)?;
-        values
-            .into_iter()
-            .map(|(key, bounds)| {
-                let bone = key.parse::<u16>().map_err(serde::de::Error::custom)?;
-                if bone.to_string() != key {
-                    return Err(serde::de::Error::custom(
-                        "bone override keys must be canonical u16 indices",
-                    ));
-                }
-                Ok((bone, bounds))
-            })
-            .collect()
-    }
+    pub bone_tracks: BTreeMap<String, TransformErrorBounds>,
+    pub morph_tracks: BTreeMap<MorphTrackKey, f32>,
 }
 
 impl Default for ClipCompressionSettings {
@@ -131,12 +101,78 @@ impl ClipCompressionSettings {
             self.root_motion.rotation_radians,
         )?;
         for (bone, bounds) in &self.bone_tracks {
-            transform(&format!("bone_tracks[{bone}]"), *bounds)?;
+            transform(&format!("bone_tracks[\"{bone}\"]"), *bounds)?;
         }
-        for (name, value) in &self.morph_tracks {
-            limit(&format!("morph_tracks[{name:?}]"), *value)?;
+        for (key, value) in &self.morph_tracks {
+            limit(&format!("morph_tracks[\"{key}\"]"), *value)?;
         }
         Ok(())
+    }
+}
+
+/// Compression policy bound to one skeleton: bone overrides by bone index and
+/// morph overrides by runtime track name, each keeping its authored key for
+/// diagnostics. The default applies the default limits without overrides.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedClipCompression {
+    default_transform: TransformErrorBounds,
+    default_morph: f32,
+    root_motion: RootMotionErrorBounds,
+    bone_tracks: BTreeMap<u16, (String, TransformErrorBounds)>,
+    morph_tracks: BTreeMap<String, (MorphTrackKey, f32)>,
+}
+
+impl Default for ResolvedClipCompression {
+    fn default() -> Self {
+        Self::without_overrides(&ClipCompressionSettings::default())
+    }
+}
+
+impl ResolvedClipCompression {
+    fn without_overrides(settings: &ClipCompressionSettings) -> Self {
+        Self {
+            default_transform: settings.default_transform,
+            default_morph: settings.default_morph,
+            root_motion: settings.root_motion,
+            bone_tracks: BTreeMap::new(),
+            morph_tracks: BTreeMap::new(),
+        }
+    }
+
+    /// Reject the first override whose track is absent, naming it as authored.
+    pub fn require_tracks(
+        &self,
+        has_bone: impl Fn(u16) -> bool,
+        has_morph: impl Fn(&str) -> bool,
+    ) -> Result<(), ClipCompressionError> {
+        for (bone, (name, _)) in &self.bone_tracks {
+            if !has_bone(*bone) {
+                return Err(ClipCompressionError::UnknownTrack(format!(
+                    "bone \"{name}\""
+                )));
+            }
+        }
+        for (track, (key, _)) in &self.morph_tracks {
+            if !has_morph(track) {
+                return Err(ClipCompressionError::UnknownTrack(format!(
+                    "morph \"{key}\""
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Only the overrides whose tracks `tracks` animates, so one policy can
+    /// cover clips that each animate a subset of the overridden tracks.
+    pub fn for_tracks(&self, tracks: &ClipTracks) -> Self {
+        let mut selected = self.clone();
+        selected
+            .bone_tracks
+            .retain(|bone, _| tracks.bones.iter().any(|track| track.bone_index == *bone));
+        selected
+            .morph_tracks
+            .retain(|name, _| tracks.morphs.iter().any(|track| track.target_name == *name));
+        selected
     }
 }
 
@@ -146,6 +182,18 @@ pub enum ClipCompressionError {
     Stream(#[from] super::ClipStreamError),
     #[error("invalid clip compression setting {0}: error limit must be finite and nonnegative")]
     InvalidLimit(String),
+    #[error(
+        "invalid morph compression key \"{0}\": expected `target` or `bone/target`, where `\\` escapes `/` and `\\` inside a name"
+    )]
+    InvalidMorphKey(String),
+    #[error(
+        "clip compression setting {setting} names bone \"{bone}\", which the skeleton does not have"
+    )]
+    UnknownBone { setting: String, bone: String },
+    #[error(
+        "clip compression setting {setting} names bone \"{bone}\", which the skeleton has more than once"
+    )]
+    AmbiguousBone { setting: String, bone: String },
     #[error("clip compression setting refers to absent track {0}")]
     UnknownTrack(String),
     #[error("animation track {track}: {source}")]
@@ -181,23 +229,14 @@ impl AnimationClip3D {
     /// absent channels, and event times are preserved; source data is immutable.
     pub fn compressed(
         &self,
-        settings: &ClipCompressionSettings,
+        settings: &ResolvedClipCompression,
     ) -> Result<Self, ClipCompressionError> {
-        settings.validate()?;
         self.validate_tracks()?;
         let source = self.tracks.resident()?;
-        for bone in settings.bone_tracks.keys() {
-            if !source.bones.iter().any(|track| track.bone_index == *bone) {
-                return Err(ClipCompressionError::UnknownTrack(format!("bone {bone}")));
-            }
-        }
-        for name in settings.morph_tracks.keys() {
-            if !source.morphs.iter().any(|track| &track.target_name == name) {
-                return Err(ClipCompressionError::UnknownTrack(format!(
-                    "morph {name:?}"
-                )));
-            }
-        }
+        settings.require_tracks(
+            |bone| source.bones.iter().any(|track| track.bone_index == bone),
+            |name| source.morphs.iter().any(|track| track.target_name == name),
+        )?;
         let tracks = source
             .bones
             .iter()
@@ -206,8 +245,7 @@ impl AnimationClip3D {
                 let bounds = settings
                     .bone_tracks
                     .get(&bone)
-                    .copied()
-                    .unwrap_or(settings.default_transform);
+                    .map_or(settings.default_transform, |(_, bounds)| *bounds);
                 Ok(BoneTrack {
                     bone_index: bone,
                     translations: curve(
@@ -235,8 +273,7 @@ impl AnimationClip3D {
                         settings
                             .morph_tracks
                             .get(&track.target_name)
-                            .copied()
-                            .unwrap_or(settings.default_morph),
+                            .map_or(settings.default_morph, |(_, limit)| *limit),
                         format!("morph[{:?}].weights", track.target_name),
                     )?,
                 })

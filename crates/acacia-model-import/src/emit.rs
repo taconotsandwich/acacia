@@ -73,7 +73,7 @@ pub fn emit_model(
     texture_encoder: &dyn TextureEncoder,
 ) -> Result<ImportResult, AssetRegistryError> {
     #[cfg(feature = "animation")]
-    animation::validate_compression_targets(&doc.animations, &settings.animation_compression)
+    let compression = animation::resolve_compression(doc, &settings.animation_compression)
         .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", ctx.source_path())))?;
     #[cfg(feature = "animation")]
     settings
@@ -250,11 +250,8 @@ pub fn emit_model(
         let mut first_clip_id = None;
         for (index, animation) in doc.animations.iter().enumerate() {
             let fragment = format!("animation/{index}.acaciadata");
-            let clip = animation::compress_clip(
-                build_clip(animation, skeleton_id),
-                &settings.animation_compression,
-            )
-            .map_err(|error| {
+            let clip = build_clip(animation, skeleton_id);
+            let clip = animation::compress_clip(clip, &compression).map_err(|error| {
                 AssetRegistryError::Import(format!(
                     "animation {index} '{}': {error}",
                     animation.name

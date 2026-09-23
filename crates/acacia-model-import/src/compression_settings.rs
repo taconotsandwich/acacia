@@ -150,37 +150,5 @@ fn transform(value: TransformErrorBounds) -> Kind {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use acacia_asset::{ImporterSettings, ImporterSettingsSchema};
-
-    #[test]
-    fn compression_settings_share_defaults_and_accept_typed_per_track_overrides() {
-        let schema = ImporterSettingsSchema::new([("animation_compression", schema())]).unwrap();
-        assert_eq!(
-            decode(schema.defaults().get("animation_compression")).unwrap(),
-            ClipCompressionSettings::default()
-        );
-        let value = acacia_binary::Value::Table(BTreeMap::from([
-            ("default_morph".into(), Value::Float(0.0)),
-            (
-                "bone_tracks".into(),
-                Value::Table(BTreeMap::from([(
-                    "3".into(),
-                    Value::Table(BTreeMap::from([("translation".into(), Value::Float(0.0))])),
-                )])),
-            ),
-        ]));
-        let mut values = schema.defaults().values().clone();
-        values.insert("animation_compression".into(), value);
-        let authored = ImporterSettings::new(values).unwrap();
-        schema.validate(&authored).unwrap();
-        let decoded = decode(authored.get("animation_compression")).unwrap();
-        assert_eq!(decoded.default_morph, 0.0);
-        assert_eq!(decoded.bone_tracks[&3].translation, 0.0);
-        assert_eq!(
-            decoded.bone_tracks[&3].scale,
-            TransformErrorBounds::default().scale
-        );
-    }
-}
+#[path = "tests/compression_settings/mod.rs"]
+mod tests;

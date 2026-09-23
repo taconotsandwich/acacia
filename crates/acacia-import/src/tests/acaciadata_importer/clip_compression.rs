@@ -1,4 +1,11 @@
 use super::*;
+use acacia_animation3d::AnimationClip3D;
+use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
+use acacia_asset::{
+    AssetKey, ImportActionIdentity, ImportAssetDependency, ImportPrimaryInput, ImportTarget,
+    ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
+};
+use std::collections::{BTreeMap, HashMap};
 
 fn source(compression: &str) -> String {
     let keys: String = (0..128)
@@ -36,32 +43,99 @@ value = [1.0, 1.0, 1.0]
     )
 }
 
+/// Import a clip whose `skeleton` names an imported skeleton with
+/// `bone_names`, declared through import analysis as a project import is.
+fn import_with_skeleton(bone_names: &[&str], compression: &str) -> Result<AnimationClip3D, String> {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let (clip_id, skeleton_id) = (AssetId::new(), AssetId::new());
+    let path = root.join("clip.acaciadata");
+    let header = format!("skeleton = \"{skeleton_id}\"\n{compression}");
+    fs::write(&path, source(&header)).unwrap();
+    let bones = bone_names.len();
+    let skeleton = Skeleton::new(
+        bone_names.iter().map(|name| name.to_string()).collect(),
+        (0..bones).map(|bone| bone as i16 - 1).collect(),
+        vec![BoneTransform::IDENTITY; bones],
+        vec![glam::Mat4::IDENTITY; bones],
+    );
+    let object = root.join("skeleton-object");
+    fs::write(
+        &object,
+        acacia_animation3d::asset_codec::encode(&skeleton).unwrap(),
+    )
+    .unwrap();
+    let key = AssetKey::project("assets/clip.acaciadata").unwrap();
+    let importer = AcaciaDataImporter::for_packages(false, true, false, false);
+    let analysis = importer
+        .analyze(
+            &ImportAnalyzeRequest::new(
+                clip_id,
+                key.clone(),
+                path.to_string_lossy().into_owned(),
+                root.to_string_lossy().into_owned(),
+                ImporterSettings::empty(),
+                ImportTarget::default(),
+                BTreeMap::from([
+                    (key.clone(), clip_id),
+                    (
+                        AssetKey::project("assets/rig.fbx#skeleton.acaciadata").unwrap(),
+                        skeleton_id,
+                    ),
+                ]),
+            )
+            .unwrap(),
+        )
+        .map_err(|error| error.to_string())?;
+    assert_eq!(analysis.asset_dependencies(), [skeleton_id]);
+    let identity = ImportActionIdentity::new(
+        ImportPrimaryInput::new(clip_id, key, hash_file(&path).unwrap()).unwrap(),
+        Vec::new(),
+        vec![
+            ImportAssetDependency::new(
+                skeleton_id,
+                Some(hash_file(&object).unwrap()),
+                vec![skeleton_id.to_string()],
+            )
+            .unwrap(),
+        ],
+        ImporterSettings::empty(),
+        ImportTarget::default(),
+        ImporterActionIdentity::new(
+            "acaciadata",
+            ACACIADATA_IMPORTER_ALGORITHM,
+            analysis.action_variant(),
+            "acacia-import",
+            "test",
+            ImporterImplementation::BuiltIn,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let request = ImportExecuteRequest::new(
+        identity,
+        path.to_string_lossy().into_owned(),
+        root.join("output").to_string_lossy().into_owned(),
+        root.to_string_lossy().into_owned(),
+    )
+    .unwrap()
+    .with_dependency_objects(HashMap::from([(skeleton_id, object)]))
+    .unwrap();
+    let result = importer
+        .execute(&request, &mut ())
+        .map_err(|error| error.to_string())?;
+    let bytes = fs::read(&result.outputs[0].output_path).unwrap();
+    Ok(acacia_animation3d::asset_codec::decode(&bytes).unwrap())
+}
+
 #[test]
 fn authored_clip_bakes_compression_and_explicit_lossless_track_overrides() {
-    let dir = tempfile::tempdir().unwrap();
     let mut decoded = Vec::new();
-    for (name, compression, expected) in [
-        ("packed", "", true),
-        (
-            "lossless",
-            "[compression.bone_tracks.\"0\"]\ntranslation = 0.0",
-            false,
-        ),
+    for (compression, expected) in [
+        ("", true),
+        ("[compression.bone_tracks.hips]\ntranslation = 0.0", false),
     ] {
-        let path = dir.path().join(format!("{name}.acaciadata"));
-        fs::write(&path, source(compression)).unwrap();
-        let request = crate::test_support::execute_request(
-            AssetId::new(),
-            path.to_string_lossy().into_owned(),
-            dir.path().join(name).to_string_lossy().into_owned(),
-            acacia_asset::ImporterSettings::empty(),
-        );
-        let result = AcaciaDataImporter::for_packages(false, true)
-            .execute(&request, &mut ())
-            .unwrap();
-        let bytes = fs::read(&result.outputs[0].output_path).unwrap();
-        let clip: acacia_animation3d::AnimationClip3D =
-            acacia_animation3d::asset_codec::decode(&bytes).unwrap();
+        let clip = import_with_skeleton(&["hips", "spine"], compression).unwrap();
         assert_eq!(
             clip.tracks.resident().unwrap().bones[0]
                 .translations
@@ -80,6 +154,96 @@ fn authored_clip_bakes_compression_and_explicit_lossless_track_overrides() {
                 .sample(time))
         .length();
         assert!(error <= 0.001, "{time}: {error}");
+    }
+}
+
+#[test]
+fn authored_overrides_naming_unknown_bones_or_absent_tracks_fail_with_the_source() {
+    for (bone_names, compression, expected) in [
+        (
+            &["hips", "spine"][..],
+            "[compression.bone_tracks.spine]\ntranslation = 0.0",
+            r#"absent track bone "spine""#,
+        ),
+        (
+            &["hips", "spine"],
+            "[compression.bone_tracks.tail]\ntranslation = 0.0",
+            r#"bone_tracks["tail"] names bone "tail", which the skeleton does not have"#,
+        ),
+        (
+            &["hips", "spine"],
+            "[compression.morph_tracks]\n\"Jaw/smile\" = 0.0",
+            r#"morph_tracks["Jaw/smile"] names bone "Jaw", which the skeleton does not have"#,
+        ),
+        (
+            &["hips", "spine"],
+            "[compression.morph_tracks]\n\"spine/smile\" = 0.0",
+            r#"absent track morph "spine/smile""#,
+        ),
+        (
+            &["hips", "hips"],
+            "[compression.bone_tracks.hips]\ntranslation = 0.0",
+            r#"names bone "hips", which the skeleton has more than once"#,
+        ),
+        (
+            &["hips"],
+            "[compression.morph_tracks]\n\"a/b/c\" = 0.0",
+            r#"invalid morph compression key "a/b/c""#,
+        ),
+    ] {
+        let error = import_with_skeleton(bone_names, compression).unwrap_err();
+        assert!(
+            error.contains("clip.acaciadata") && error.contains(expected),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn authored_clips_without_a_skeleton_accept_only_clip_level_morph_overrides() {
+    let dir = tempfile::tempdir().unwrap();
+    let smile = (0..128).fold(
+        "[[morph_tracks]]\ntarget_name = \"smile\"\n[morph_tracks.weights]\n".to_string(),
+        |text, index| {
+            text + &format!(
+                "[[morph_tracks.weights.keyframes]]\ntime = {}\nvalue = {}\n",
+                index as f32 / 127.0,
+                (index as f32 * 0.05).sin()
+            )
+        },
+    );
+    let import = |name: &str, compression: &str| -> Result<bool, String> {
+        let path = dir.path().join(format!("{name}.acaciadata"));
+        fs::write(&path, source(&format!("{smile}{compression}"))).unwrap();
+        let request = crate::test_support::execute_request(
+            AssetId::new(),
+            path.to_string_lossy().into_owned(),
+            dir.path().join(name).to_string_lossy().into_owned(),
+            ImporterSettings::empty(),
+        );
+        let result = AcaciaDataImporter::for_packages(false, true, false, false)
+            .execute(&request, &mut ())
+            .map_err(|error| error.to_string())?;
+        let bytes = fs::read(&result.outputs[0].output_path).unwrap();
+        let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
+        Ok(clip.tracks.resident().unwrap().morphs[0]
+            .weights
+            .is_compressed())
+    };
+    assert_eq!(import("default", ""), Ok(true));
+    assert_eq!(
+        import("unscoped", "[compression.morph_tracks]\nsmile = 0.0"),
+        Ok(false)
+    );
+    for (name, compression) in [
+        ("bone", "[compression.bone_tracks.hips]\ntranslation = 0.0"),
+        ("scoped", "[compression.morph_tracks]\n\"hips/smile\" = 0.0"),
+    ] {
+        let error = import(name, compression).unwrap_err();
+        assert!(
+            error.contains(&format!("{name}.acaciadata")) && error.contains("set `skeleton`"),
+            "{error}"
+        );
     }
 }
 

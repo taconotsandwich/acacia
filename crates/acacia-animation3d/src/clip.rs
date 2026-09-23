@@ -16,7 +16,8 @@ mod compression;
 pub mod streaming;
 mod tracks;
 pub use compression::{
-    ClipCompressionError, ClipCompressionSettings, RootMotionErrorBounds, TransformErrorBounds,
+    ClipCompressionError, ClipCompressionSettings, MorphTrackKey, ResolvedClipCompression,
+    RootMotionErrorBounds, TransformErrorBounds,
 };
 pub use streaming::{ClipStreamError, ClipTrackStorage};
 pub use tracks::ClipTracks;
