@@ -8,9 +8,8 @@ use crate::morph::{
     scoped_morph_target_name, MorphTarget, MorphTargetData, MorphTrack, MorphWeights,
     ScriptedMorphWeights,
 };
-use crate::motion_matching::database::{
-    MotionDatabase, MotionDatabaseLoader, PoseFeature, TrajectoryFeature,
-};
+use crate::motion_matching::database::{MotionDatabase, MotionDatabaseLoader};
+use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
 use crate::plugin::AnimationPlugin3D;
 use crate::skeleton::BoneTransform;
 use crate::sync::SyncGroupConfig;

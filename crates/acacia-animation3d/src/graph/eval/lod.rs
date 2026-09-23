@@ -1,9 +1,29 @@
 use super::EvalContext;
 use crate::graph::node::FullBodyIKConfig;
-use crate::pose::BoneMask;
+use crate::pose::{BoneMask, PoseBuffer};
+use crate::skeleton::Skeleton;
 use std::borrow::Cow;
 
 impl EvalContext<'_> {
+    /// The animator's skeleton before bone LOD; full-index data refers to it.
+    pub(super) fn full_skeleton(&self) -> &Skeleton {
+        self.sampling
+            .lod()
+            .map_or(self.skeleton, |lod| lod.source())
+    }
+
+    /// `pose` in the layout of [`Self::full_skeleton`].
+    pub(super) fn full_pose<'a>(&self, pose: &'a PoseBuffer) -> Cow<'a, PoseBuffer> {
+        match self.sampling.lod() {
+            None => Cow::Borrowed(pose),
+            Some(lod) => {
+                let mut transforms = Vec::new();
+                lod.expand(&pose.transforms, &mut transforms);
+                Cow::Owned(PoseBuffer { transforms })
+            }
+        }
+    }
+
     pub(super) fn bone_index(&self, bone: u16) -> Option<u16> {
         match self.sampling.lod() {
             Some(lod) => lod.index(bone),

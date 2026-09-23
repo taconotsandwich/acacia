@@ -53,7 +53,7 @@ pub(super) fn unit_rotation(rotation: Quat) -> bool {
     rotation.is_finite() && (rotation.length_squared() - 1.0).abs() <= 1e-3
 }
 
-pub(super) fn skeleton_signature(skeleton: &Skeleton) -> u64 {
+pub(crate) fn skeleton_signature(skeleton: &Skeleton) -> u64 {
     let mut bytes = b"Acacia.RetargetSkeleton\0".to_vec();
     bytes.extend_from_slice(&skeleton.bone_count.to_le_bytes());
     for ((name, parent), pose) in skeleton

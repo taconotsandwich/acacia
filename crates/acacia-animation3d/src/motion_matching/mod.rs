@@ -1,5 +1,6 @@
 pub mod async_query;
 pub mod database;
+pub mod features;
 pub mod lod;
 pub mod query;
 pub mod trajectory;

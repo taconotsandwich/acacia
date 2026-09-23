@@ -463,18 +463,21 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
     let clip_id = AssetId::new();
     let db_id = AssetId::new();
     let clip = make_translation_clip(AssetId::NIL, 4.0);
-    let database = MotionDatabase {
-        skeleton_id: AssetId::NIL,
-        clips: vec![clip_id.into()],
-        pose_features: vec![PoseFeature::default()],
-        trajectory_features: vec![TrajectoryFeature::default()],
-        clip_indices: vec![0],
-        clip_times: vec![0.0],
-        tags: vec![0],
-        tag_names: Vec::new(),
-        sample_rate: 30.0,
-        frame_count: 1,
-    };
+    let schema = MotionFeatureSchema::new(
+        AssetId::NIL,
+        &skeleton,
+        vec![0],
+        vec![0.5],
+        FeatureWeights::default(),
+    )
+    .unwrap();
+    let mut database = MotionDatabase::new(schema, 30.0);
+    database.clips = vec![clip_id.into()];
+    database.features = vec![0.0; database.schema.dimension()];
+    database.clip_indices = vec![0];
+    database.clip_times = vec![0.0];
+    database.tags = vec![0];
+    database.frame_count = 1;
 
     let mut server = AssetServer::new();
     server.register_loader(AnimationClipLoader3D);

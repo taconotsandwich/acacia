@@ -2,11 +2,11 @@ use glam::{Mat3, Mat4, Quat, Vec3};
 
 use crate::graph::node::{
     FootPlacementConfig, LOOK_AT_BONE_STATE_BYTES, LookAtConfig, MirrorAxis, MirrorMapping,
-    MotionMatchConfig,
 };
 #[cfg(feature = "physics")]
 use crate::ik;
-use crate::motion_matching::database::{MotionDatabase, PoseFeature, TrajectoryFeature};
+use crate::motion_matching::features::MotionFeatureSchema;
+use crate::motion_matching::trajectory::entity_trajectory;
 use crate::pose::PoseBuffer;
 use crate::skeleton::{BoneTransform, Skeleton};
 
@@ -30,109 +30,31 @@ fn compute_model_transforms(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Mat4>
     model
 }
 
-pub(super) fn extract_runtime_pose_feature(
-    skeleton: &Skeleton,
+/// The motion-matching query for `schema`: the schema bones of `pose` (with
+/// velocities against `previous_pose`) and the entity's extrapolated trajectory,
+/// encoded exactly as the database frames were baked.
+pub(super) fn motion_query(
+    ctx: &EvalContext,
+    schema: &MotionFeatureSchema,
     pose: &PoseBuffer,
     previous_pose: Option<&PoseBuffer>,
-    dt: f32,
-) -> PoseFeature {
-    let model = compute_model_transforms(skeleton, pose);
-    let previous_model = previous_pose.map(|pose| compute_model_transforms(skeleton, pose));
-    let mut feature = PoseFeature::default();
-    for slot in 0..6 {
-        let bone_index = slot.min(skeleton.bone_count.saturating_sub(1) as usize);
-        let position = model
-            .get(bone_index)
-            .map(position_from_mat4)
-            .unwrap_or(Vec3::ZERO);
-        feature.joint_positions[slot] = position;
-        feature.joint_velocities[slot] = previous_model
-            .as_ref()
-            .and_then(|previous| previous.get(bone_index))
-            .map(|previous| {
-                if dt > 0.0 {
-                    (position - position_from_mat4(previous)) / dt
-                } else {
-                    Vec3::ZERO
-                }
-            })
-            .unwrap_or(Vec3::ZERO);
-    }
-    feature
-}
-
-pub(super) fn extract_runtime_trajectory_feature(
-    entity_global: Option<Mat4>,
-    previous_entity_global: Option<Mat4>,
-    dt: f32,
-) -> TrajectoryFeature {
-    let mut feature = TrajectoryFeature::default();
-    let (Some(current), Some(previous)) = (entity_global, previous_entity_global) else {
-        return feature;
-    };
-    let current_position = position_from_mat4(&current);
-    let previous_position = position_from_mat4(&previous);
-    let velocity = if dt > 0.0 {
-        (current_position - previous_position) / dt
-    } else {
-        Vec3::ZERO
-    };
-    let forward = current.z_axis.truncate().normalize_or_zero();
-    let facing = if forward.length_squared() > 1e-8 {
-        glam::Vec2::new(forward.x, forward.z).normalize_or_zero()
-    } else {
-        glam::Vec2::Y
-    };
-    for (slot, horizon) in [0.2_f32, 0.4, 0.6, 1.0].iter().enumerate() {
-        let future = velocity * *horizon;
-        feature.future_positions[slot] = glam::Vec2::new(future.x, future.z);
-        feature.future_facings[slot] = facing;
-    }
-    feature
-}
-
-pub(super) fn motion_frame_cost(
-    database: &MotionDatabase,
-    frame_index: usize,
-    pose: &PoseFeature,
-    trajectory: &TrajectoryFeature,
-    config: &MotionMatchConfig,
-) -> Option<f32> {
-    let db_pose = database.pose_features.get(frame_index)?;
-    let db_trajectory = database.trajectory_features.get(frame_index)?;
-
-    let mut pose_cost = 0.0_f32;
-    for joint in 0..6 {
-        pose_cost += pose.joint_positions[joint].distance_squared(db_pose.joint_positions[joint]);
-        pose_cost += pose.joint_velocities[joint].distance_squared(db_pose.joint_velocities[joint]);
-    }
-
-    let mut trajectory_cost = 0.0_f32;
-    for point in 0..4 {
-        trajectory_cost += trajectory.future_positions[point]
-            .distance_squared(db_trajectory.future_positions[point]);
-        trajectory_cost +=
-            trajectory.future_facings[point].distance_squared(db_trajectory.future_facings[point]);
-    }
-
-    Some(config.pose_weight * pose_cost + config.trajectory_weight * trajectory_cost)
-}
-
-pub(super) fn nearest_motion_frame(
-    database: &MotionDatabase,
-    clip_index: u16,
-    time: f32,
-) -> Option<usize> {
-    database
-        .clip_indices
-        .iter()
-        .zip(database.clip_times.iter())
-        .enumerate()
-        .filter(|(_, (candidate_clip, _))| **candidate_clip == clip_index)
-        .min_by(|(_, (_, a_time)), (_, (_, b_time))| {
-            (*a_time - time).abs().total_cmp(&(*b_time - time).abs())
-        })
-        .map(|(index, _)| index)
+    previous_global: Option<Mat4>,
+) -> Vec<f32> {
+    let trajectory = entity_trajectory(
+        &schema.trajectory_times,
+        ctx.entity_global,
+        previous_global,
+        ctx.delta_time,
+    );
+    let pose = ctx.full_pose(pose);
+    let previous_pose = previous_pose.map(|pose| ctx.full_pose(pose));
+    schema.encode(
+        ctx.full_skeleton(),
+        &pose,
+        previous_pose.as_deref(),
+        ctx.delta_time,
+        &trajectory,
+    )
 }
 
 fn position_from_mat4(matrix: &Mat4) -> Vec3 {

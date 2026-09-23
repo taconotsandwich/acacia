@@ -16,6 +16,7 @@ mod validation;
 pub use apply::{RetargetBinding, RetargetScratch};
 #[cfg(feature = "authoring")]
 pub use source::RetargetMapSource;
+pub(crate) use validation::skeleton_signature;
 
 #[cfg(test)]
 #[path = "tests/retarget/mod.rs"]

@@ -1,51 +1,24 @@
 use crate::clip_source::ClipSource;
-use acacia_core::AssetId;
+use crate::motion_matching::features::MotionFeatureSchema;
+use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
-use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 /// 64-bit bitmask for up to 64 annotation categories.
 pub type TagMask = u64;
 
-/// Compact representation of current pose (key joint positions and velocities).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PoseFeature {
-    pub joint_positions: [Vec3; 6],
-    pub joint_velocities: [Vec3; 6],
-}
-
-impl Default for PoseFeature {
-    fn default() -> Self {
-        Self {
-            joint_positions: [Vec3::ZERO; 6],
-            joint_velocities: [Vec3::ZERO; 6],
-        }
-    }
-}
-
-/// Desired future trajectory (positions and facing directions at fixed time offsets).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TrajectoryFeature {
-    pub future_positions: [Vec2; 4],
-    pub future_facings: [Vec2; 4],
-}
-
-impl Default for TrajectoryFeature {
-    fn default() -> Self {
-        Self {
-            future_positions: [Vec2::ZERO; 4],
-            future_facings: [Vec2::X; 4], // default facing forward
-        }
-    }
-}
+/// Layout and feature-encoding revision. Databases baked with any other
+/// revision are rejected and must be re-baked.
+const FORMAT_VERSION: u32 = 1;
 
 /// Pre-processed motion matching database. Asset type.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MotionDatabase {
-    pub skeleton_id: AssetId,
+    format_version: u32,
+    pub schema: MotionFeatureSchema,
     pub clips: Vec<ClipSource>,
-    pub pose_features: Vec<PoseFeature>,
-    pub trajectory_features: Vec<TrajectoryFeature>,
+    /// Normalized frame features, `frame_count * schema.dimension()` values, frame after frame.
+    pub features: Vec<f32>,
     pub clip_indices: Vec<u16>,
     pub clip_times: Vec<f32>,
     pub tags: Vec<TagMask>,
@@ -55,7 +28,7 @@ pub struct MotionDatabase {
 }
 
 impl acacia_core::Resource for MotionDatabase {}
-impl acacia_core::Asset for MotionDatabase {
+impl Asset for MotionDatabase {
     const TYPE_NAME: &'static str = "acacia.animation3d.motiondatabase";
 }
 
@@ -65,10 +38,9 @@ impl AssetLoader for MotionDatabaseLoader {
     type Asset = MotionDatabase;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<MotionDatabase, AssetError> {
-        let database: MotionDatabase = crate::asset_codec::decode(bytes)
-            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
-        if database.skeleton_id != AssetId::NIL {
-            ctx.add_dependency(database.skeleton_id);
+        let database = MotionDatabase::decode(bytes)?;
+        if database.schema.skeleton_id != AssetId::NIL {
+            ctx.add_dependency(database.schema.skeleton_id);
         }
         for clip in &database.clips {
             for asset in clip.dependencies() {
@@ -86,12 +58,12 @@ impl AssetLoader for MotionDatabaseLoader {
 }
 
 impl MotionDatabase {
-    pub fn new(skeleton_id: AssetId, sample_rate: f32) -> Self {
+    pub fn new(schema: MotionFeatureSchema, sample_rate: f32) -> Self {
         Self {
-            skeleton_id,
+            format_version: FORMAT_VERSION,
+            schema,
             clips: Vec::new(),
-            pose_features: Vec::new(),
-            trajectory_features: Vec::new(),
+            features: Vec::new(),
             clip_indices: Vec::new(),
             clip_times: Vec::new(),
             tags: Vec::new(),
@@ -101,12 +73,76 @@ impl MotionDatabase {
         }
     }
 
+    /// The encoded features of one frame.
+    pub fn frame(&self, index: usize) -> Option<&[f32]> {
+        let dimension = self.schema.dimension();
+        let start = index.checked_mul(dimension)?;
+        self.features.get(start..start.checked_add(dimension)?)
+    }
+
     /// Get the tag mask bit for a named tag. Returns None if not found.
     pub fn tag_bit(&self, name: &str) -> Option<u32> {
         self.tag_names
             .iter()
             .position(|n| n == name)
             .map(|i| i as u32)
+    }
+
+    fn decode(bytes: &[u8]) -> Result<Self, AssetError> {
+        let stale = |detail: String| {
+            AssetError::Deserialize(format!(
+                "{} has an unsupported layout ({detail}); re-bake the motion database",
+                Self::TYPE_NAME
+            ))
+        };
+        let database: Self =
+            crate::asset_codec::decode(bytes).map_err(|err| stale(err.to_string()))?;
+        if database.format_version != FORMAT_VERSION {
+            return Err(stale(format!(
+                "format version {}, expected {FORMAT_VERSION}",
+                database.format_version
+            )));
+        }
+        database.validate().map_err(|reason| {
+            AssetError::Deserialize(format!("invalid {}: {reason}", Self::TYPE_NAME))
+        })?;
+        Ok(database)
+    }
+
+    fn validate(&self) -> Result<(), &'static str> {
+        self.schema.validate()?;
+        let frames = self.frame_count as usize;
+        if [
+            self.clip_indices.len(),
+            self.clip_times.len(),
+            self.tags.len(),
+        ]
+        .iter()
+        .any(|length| *length != frames)
+        {
+            return Err("per-frame arrays do not match the frame count");
+        }
+        if frames.checked_mul(self.schema.dimension()) != Some(self.features.len()) {
+            return Err("feature count does not match the frame count and schema dimension");
+        }
+        if self
+            .clip_indices
+            .iter()
+            .any(|clip| *clip as usize >= self.clips.len())
+        {
+            return Err("a frame references a missing clip");
+        }
+        if !self.sample_rate.is_finite()
+            || self.sample_rate <= 0.0
+            || self
+                .features
+                .iter()
+                .chain(&self.clip_times)
+                .any(|value| !value.is_finite())
+        {
+            return Err("sample rate, frame times and features must be finite");
+        }
+        Ok(())
     }
 }
 

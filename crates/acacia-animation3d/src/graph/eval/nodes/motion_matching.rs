@@ -19,7 +19,20 @@ impl Evaluation<'_, '_, '_, '_> {
                 out,
             } => {
                 copy_rest_pose(ctx.skeleton, arena, *out);
-                let Some(database) = resolve_motion_database(ctx.asset_server, *db_id) else {
+                // A database baked for another hierarchy is unbound: same as a missing one.
+                let database =
+                    resolve_motion_database(ctx.asset_server, *db_id).filter(|database| {
+                        let bound = database.schema.matches(ctx.full_skeleton());
+                        if !bound {
+                            ctx.sampling
+                                .report(ClipSampleError::MotionDatabaseSkeleton {
+                                    database: *db_id,
+                                    skeleton: database.schema.skeleton_id,
+                                });
+                        }
+                        bound
+                    });
+                let Some(database) = database else {
                     set_slot_root_motion(slot_root_motion, *out, RootMotionDelta::default());
                     set_slot_sampled_clips(slot_sampled_clips, *out, Vec::new());
                     return true;
@@ -32,20 +45,17 @@ impl Evaluation<'_, '_, '_, '_> {
                 let previous_reference = runtime
                     .as_deref()
                     .and_then(|runtime| runtime.previous_previous_output_pose.as_ref());
-                let pose_query = extract_runtime_pose_feature(
-                    ctx.skeleton,
-                    &reference_pose,
-                    previous_reference,
-                    ctx.delta_time,
-                );
                 let previous_global = runtime
                     .as_deref()
                     .and_then(|runtime| runtime.previous_entity_global);
-                let trajectory_query = extract_runtime_trajectory_feature(
-                    ctx.entity_global,
+                let query = motion_query(
+                    ctx,
+                    &database.schema,
+                    &reference_pose,
+                    previous_reference,
                     previous_global,
-                    ctx.delta_time,
                 );
+                let dimension = database.schema.dimension();
 
                 let clip_offset = *state_offset + MOTION_MATCH_CLIP_OFFSET;
                 let cursor_offset = *state_offset + MOTION_MATCH_CURSOR_OFFSET;
@@ -89,12 +99,19 @@ impl Evaluation<'_, '_, '_, '_> {
                                 .pending_motion_queries
                                 .remove(state_offset)
                                 .and_then(|request| {
+                                    if request.query.len() != dimension {
+                                        ctx.sampling.report(ClipSampleError::MotionQueryLength {
+                                            database: *db_id,
+                                            expected: dimension,
+                                            found: request.query.len(),
+                                        });
+                                        return None;
+                                    }
                                     async_queries.complete(key, &database, &request)
                                 });
                             let request = crate::motion_matching::async_query::MotionMatchRequest {
                                 database_id: *db_id,
-                                pose: pose_query.clone(),
-                                trajectory: trajectory_query.clone(),
+                                query: query.clone(),
                                 tag_mask: 0,
                                 config: config.clone(),
                             };
@@ -104,29 +121,23 @@ impl Evaluation<'_, '_, '_, '_> {
                                 .insert(*state_offset, request);
                             completed
                         } else {
-                            query_database(&database, &pose_query, &trajectory_query, 0, config)
+                            query_database(&database, &query, 0, config)
                         }
                     } else {
-                        query_database(&database, &pose_query, &trajectory_query, 0, config)
+                        query_database(&database, &query, 0, config)
                     };
 
                     if let Some(result) = result {
                         let should_accept = if selected_out_of_range || uninitialized {
                             true
                         } else if let Some(current_frame) =
-                            nearest_motion_frame(&database, selected_clip_index, cursor)
+                            nearest_frame(&database, selected_clip_index, cursor)
                         {
-                            motion_frame_cost(
-                                &database,
-                                current_frame,
-                                &pose_query,
-                                &trajectory_query,
-                                config,
-                            )
-                            .map(|current_cost| {
-                                current_cost - result.cost >= config.change_threshold
-                            })
-                            .unwrap_or(true)
+                            frame_cost(&database, current_frame, &query, config)
+                                .map(|current_cost| {
+                                    current_cost - result.cost >= config.change_threshold
+                                })
+                                .unwrap_or(true)
                         } else {
                             true
                         };

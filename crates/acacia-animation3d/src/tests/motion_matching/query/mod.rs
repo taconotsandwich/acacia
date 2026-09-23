@@ -1,6 +1,8 @@
 use super::*;
+use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
+use crate::skeleton::{BoneTransform, Skeleton};
 use acacia_core::AssetId;
-use glam::Vec3;
+use glam::Mat4;
 
 fn make_config() -> MotionMatchConfig {
     MotionMatchConfig {
@@ -13,48 +15,46 @@ fn make_config() -> MotionMatchConfig {
     }
 }
 
+/// One clip per frame, sampled every half second; each frame is the six pose
+/// values of the single schema bone.
+fn database(frames: &[[f32; 6]], tags: &[TagMask]) -> MotionDatabase {
+    let skeleton = Skeleton::new(
+        vec!["root".into()],
+        vec![-1],
+        vec![BoneTransform::IDENTITY],
+        vec![Mat4::IDENTITY],
+    );
+    let schema = MotionFeatureSchema::new(
+        AssetId::NIL,
+        &skeleton,
+        vec![0],
+        Vec::new(),
+        FeatureWeights::default(),
+    )
+    .unwrap();
+    let mut db = MotionDatabase::new(schema, 30.0);
+    db.clips = frames.iter().map(|_| AssetId::new().into()).collect();
+    db.features = frames.as_flattened().to_vec();
+    db.clip_indices = (0..frames.len() as u16).collect();
+    db.clip_times = (0..frames.len()).map(|frame| frame as f32 * 0.5).collect();
+    db.tags = tags.to_vec();
+    db.frame_count = frames.len() as u32;
+    db
+}
+
 #[test]
 fn test_query_empty_database() {
-    let db = MotionDatabase::new(AssetId::default(), 30.0);
-    let pose = PoseFeature::default();
-    let traj = TrajectoryFeature::default();
-    let config = make_config();
-
-    let result = query_database(&db, &pose, &traj, 0, &config);
-    assert!(result.is_none());
+    let db = database(&[], &[]);
+    assert!(query_database(&db, &[0.0; 6], 0, &make_config()).is_none());
 }
 
 #[test]
 fn test_query_finds_best_match() {
-    let mut db = MotionDatabase::new(AssetId::default(), 30.0);
-    db.frame_count = 3;
+    let far = [10.0, 10.0, 10.0, 0.0, 0.0, 0.0];
+    let mid = [1.0, 1.0, 1.0, 0.0, 0.0, 0.0];
+    let db = database(&[far, [0.0; 6], mid], &[0, 0, 0]);
 
-    // Frame 0: far from query
-    let mut far_pose = PoseFeature::default();
-    far_pose.joint_positions[0] = Vec3::new(10.0, 10.0, 10.0);
-
-    // Frame 1: close to query (all zeros)
-    let close_pose = PoseFeature::default();
-
-    // Frame 2: medium distance
-    let mut mid_pose = PoseFeature::default();
-    mid_pose.joint_positions[0] = Vec3::new(1.0, 1.0, 1.0);
-
-    db.pose_features = vec![far_pose, close_pose, mid_pose];
-    db.trajectory_features = vec![
-        TrajectoryFeature::default(),
-        TrajectoryFeature::default(),
-        TrajectoryFeature::default(),
-    ];
-    db.clip_indices = vec![0, 1, 2];
-    db.clip_times = vec![0.0, 0.5, 1.0];
-    db.tags = vec![0, 0, 0]; // no tags required
-
-    let pose = PoseFeature::default();
-    let traj = TrajectoryFeature::default();
-    let config = make_config();
-
-    let result = query_database(&db, &pose, &traj, 0, &config).unwrap();
+    let result = query_database(&db, &[0.0; 6], 0, &make_config()).unwrap();
     assert_eq!(result.clip_index, 1);
     assert_eq!(result.time, 0.5);
     assert_eq!(result.cost, 0.0);
@@ -62,28 +62,42 @@ fn test_query_finds_best_match() {
 
 #[test]
 fn test_query_tag_filtering() {
-    let mut db = MotionDatabase::new(AssetId::default(), 30.0);
-    db.frame_count = 2;
-
-    // Frame 0: perfect pose match, but wrong tag
-    db.pose_features = vec![PoseFeature::default(), PoseFeature::default()];
-    db.trajectory_features = vec![TrajectoryFeature::default(), TrajectoryFeature::default()];
-    db.clip_indices = vec![0, 1];
-    db.clip_times = vec![0.0, 1.0];
-
-    // Frame 0 has tag bit 0, frame 1 has tag bits 0 and 1.
-    db.tags = vec![0b01, 0b11];
+    // Frame 0 is the closer match but lacks tag bit 1.
+    let mut db = database(&[[0.0; 6], [0.1, 0.0, 0.0, 0.0, 0.0, 0.0]], &[0b01, 0b11]);
     db.tag_names = vec!["walk".to_string(), "grounded".to_string()];
 
-    // Make frame 1 slightly worse in pose distance so without filtering frame 0 would win.
-    db.pose_features[1].joint_positions[0] = Vec3::new(0.1, 0.0, 0.0);
-
-    let pose = PoseFeature::default();
-    let traj = TrajectoryFeature::default();
-    let config = make_config();
-
-    // Require both tags -- only frame 1 matches.
-    let tag_mask: TagMask = 0b11;
-    let result = query_database(&db, &pose, &traj, tag_mask, &config).unwrap();
+    let result = query_database(&db, &[0.0; 6], 0b11, &make_config()).unwrap();
     assert_eq!(result.clip_index, 1);
+}
+
+#[test]
+fn queries_of_another_dimension_match_nothing() {
+    let db = database(&[[0.0; 6]], &[0]);
+    let config = make_config();
+    for query in [&[0.0; 5][..], &[0.0; 7][..], &[][..]] {
+        assert!(query_database(&db, query, 0, &config).is_none());
+        assert_eq!(frame_cost(&db, 0, query, &config), None);
+    }
+    assert_eq!(frame_cost(&db, 1, &[0.0; 6], &config), None);
+}
+
+#[test]
+fn frame_cost_and_nearest_frame_use_the_query_metric() {
+    let mut db = database(
+        &[[4.0; 6], [2.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0; 6]],
+        &[0, 0, 0],
+    );
+    db.clip_indices = vec![0, 0, 1];
+    db.clip_times = vec![0.0, 0.5, 0.0];
+    let config = make_config();
+    let query = [0.0; 6];
+
+    assert_eq!(nearest_frame(&db, 0, 0.4), Some(1));
+    assert_eq!(nearest_frame(&db, 0, 0.1), Some(0));
+    assert_eq!(nearest_frame(&db, 1, 0.9), Some(2));
+    assert_eq!(nearest_frame(&db, 2, 0.0), None);
+    assert_eq!(frame_cost(&db, 1, &query, &config), Some(4.0));
+    let best = query_database(&db, &query, 0, &config).unwrap();
+    assert_eq!(frame_cost(&db, 2, &query, &config), Some(best.cost));
+    assert_eq!((best.clip_index, best.time), (1, 0.0));
 }

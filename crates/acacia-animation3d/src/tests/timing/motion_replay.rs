@@ -1,9 +1,13 @@
 use super::*;
+use crate::components::AnimatorState;
 use crate::graph::node::MotionMatchConfig;
-use crate::motion_matching::database::{MotionDatabase, PoseFeature, TrajectoryFeature};
+use crate::motion_matching::database::MotionDatabase;
+use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
 
-#[test]
-fn pending_motion_query_replays_at_the_same_tick_without_its_worker() {
+/// A fixed-step scene whose graph is one asynchronous motion-matching node over
+/// a one-frame database baked for the scene's skeleton. Returns the database
+/// dimension as well.
+fn motion_scene() -> (App, Entity, usize) {
     let (mut app, entity) = scene(AnimationUpdateMode::Fixed);
     let mut graph = app
         .world
@@ -16,18 +20,29 @@ fn pending_motion_query_replays_at_the_same_tick_without_its_worker() {
         .as_ref()
         .clone();
     let clip = graph.clip_references[0];
-    let database = MotionDatabase {
-        skeleton_id: graph.skeleton_id,
-        clips: vec![clip.into()],
-        pose_features: vec![PoseFeature::default()],
-        trajectory_features: vec![TrajectoryFeature::default()],
-        clip_indices: vec![0],
-        clip_times: vec![0.5],
-        tags: vec![0],
-        tag_names: vec![],
-        sample_rate: 30.0,
-        frame_count: 1,
-    };
+    let skeleton = app
+        .world
+        .get::<SkeletonRef>(entity)
+        .unwrap()
+        .skeleton
+        .get()
+        .unwrap();
+    let schema = MotionFeatureSchema::new(
+        graph.skeleton_id,
+        &skeleton,
+        vec![0],
+        vec![0.5],
+        FeatureWeights::default(),
+    )
+    .unwrap();
+    let dimension = schema.dimension();
+    let mut database = MotionDatabase::new(schema, 30.0);
+    database.clips = vec![clip.into()];
+    database.features = vec![0.0; dimension];
+    database.clip_indices = vec![0];
+    database.clip_times = vec![0.5];
+    database.tags = vec![0];
+    database.frame_count = 1;
     let database_id = AssetId::new();
     crate::test_assets::load(
         app.world.resource_mut::<AssetServer>(),
@@ -58,6 +73,12 @@ fn pending_motion_query_replays_at_the_same_tick_without_its_worker() {
     app.world
         .resource_mut::<MotionMatchLodConfig>()
         .lod0_query_rate = 3;
+    (app, entity, dimension)
+}
+
+#[test]
+fn pending_motion_query_replays_at_the_same_tick_without_its_worker() {
+    let (mut app, entity, _) = motion_scene();
     let query_cursor = |app: &App| {
         let animator = app.world.get::<Animator3D>(entity).unwrap();
         f32::from_le_bytes(animator.graph_instance.state[2..6].try_into().unwrap())
@@ -107,4 +128,40 @@ fn pending_motion_query_replays_at_the_same_tick_without_its_worker() {
             expected
         );
     }
+}
+
+#[test]
+fn pending_motion_query_round_trips_through_animator_state() {
+    let (mut app, entity, dimension) = motion_scene();
+    tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+    let (pending, bytes) = {
+        let animator = app.world.get::<Animator3D>(entity).unwrap();
+        (
+            animator.graph_instance.runtime.pending_motion_queries[&0].clone(),
+            animator.capture_state().unwrap().to_bytes().unwrap(),
+        )
+    };
+    assert_eq!(pending.query.len(), dimension);
+
+    let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+    animator
+        .graph_instance
+        .runtime
+        .pending_motion_queries
+        .clear();
+    animator
+        .restore_state(&AnimatorState::from_bytes(&bytes).unwrap())
+        .unwrap();
+    let restored = &animator.graph_instance.runtime.pending_motion_queries[&0];
+    assert_eq!(restored.database_id, pending.database_id);
+    assert_eq!(restored.query, pending.query);
+
+    animator
+        .graph_instance
+        .runtime
+        .pending_motion_queries
+        .get_mut(&0)
+        .unwrap()
+        .query[0] = f32::NAN;
+    assert!(animator.capture_state().is_err());
 }

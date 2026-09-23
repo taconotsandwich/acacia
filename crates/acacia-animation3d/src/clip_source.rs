@@ -236,6 +236,21 @@ pub enum ClipSampleError {
     SourceMismatch { clip: AssetId, map: AssetId },
     #[error("target skeleton {target} differs from the retarget map target {map}")]
     TargetMismatch { target: AssetId, map: AssetId },
+    #[error(
+        "motion database {database} was baked for another hierarchy (skeleton {skeleton}) than the animator's skeleton; re-bake the motion database"
+    )]
+    MotionDatabaseSkeleton {
+        database: AssetId,
+        skeleton: AssetId,
+    },
+    #[error(
+        "pending motion query for database {database} has {found} features, the database expects {expected}; the query was dropped"
+    )]
+    MotionQueryLength {
+        database: AssetId,
+        expected: usize,
+        found: usize,
+    },
     #[error(transparent)]
     Retarget(#[from] RetargetError),
     #[error(transparent)]

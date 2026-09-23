@@ -6,7 +6,7 @@ use acacia_core::{AssetId, Entity};
 use serde::{Deserialize, Serialize};
 
 use crate::graph::node::MotionMatchConfig;
-use crate::motion_matching::database::{MotionDatabase, PoseFeature, TagMask, TrajectoryFeature};
+use crate::motion_matching::database::{MotionDatabase, TagMask};
 use crate::motion_matching::query::{MotionMatchResult, query_database};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -21,37 +21,21 @@ pub struct MotionMatchQueryKey {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MotionMatchRequest {
     pub database_id: AssetId,
-    pub pose: PoseFeature,
-    pub trajectory: TrajectoryFeature,
+    /// Query features encoded with the database's schema.
+    pub query: Vec<f32>,
     pub tag_mask: TagMask,
     pub config: MotionMatchConfig,
 }
 
 impl MotionMatchRequest {
     fn run(&self, database: &MotionDatabase) -> Option<MotionMatchResult> {
-        query_database(
-            database,
-            &self.pose,
-            &self.trajectory,
-            self.tag_mask,
-            &self.config,
-        )
+        query_database(database, &self.query, self.tag_mask, &self.config)
     }
 
     pub(crate) fn is_valid(&self) -> bool {
         self.database_id != AssetId::NIL
-            && self
-                .pose
-                .joint_positions
-                .iter()
-                .chain(&self.pose.joint_velocities)
-                .all(|value| value.is_finite())
-            && self
-                .trajectory
-                .future_positions
-                .iter()
-                .chain(&self.trajectory.future_facings)
-                .all(|value| value.is_finite())
+            && !self.query.is_empty()
+            && self.query.iter().all(|value| value.is_finite())
             && [
                 self.config.pose_weight,
                 self.config.trajectory_weight,

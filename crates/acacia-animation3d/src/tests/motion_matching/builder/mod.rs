@@ -2,7 +2,7 @@ use super::*;
 use crate::clip::{BoneTrack, LoopMode};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::skeleton::{BoneTransform, Skeleton};
-use glam::Quat;
+use glam::{Mat4, Quat, Vec3};
 use serde::Serialize;
 
 fn kf<T: Serialize>(time: f32, value: T) -> Keyframe<T> {
@@ -54,8 +54,9 @@ fn test_build_database_samples_clips() {
     let clip_id = AssetId::new();
     let config = MotionDatabaseBuildConfig {
         sample_rate: 2.0,
-        pose_joint_indices: [0, 1, 0, 1, 0, 1],
-        trajectory_time_offsets: [0.25, 0.5, 0.75, 1.0],
+        pose_bones: vec![1],
+        trajectory_times: vec![0.25, 0.5],
+        weights: FeatureWeights::default(),
     };
 
     let mut server = AssetServer::new();
@@ -66,14 +67,65 @@ fn test_build_database_samples_clips() {
     assert!(clip_handle.get().is_some());
     let db = build_database(skeleton_id, &skeleton, &[clip_id.into()], &server, &config).unwrap();
 
-    assert_eq!(db.skeleton_id, skeleton_id);
+    assert_eq!(db.schema.skeleton_id, skeleton_id);
+    assert!(db.schema.matches(&skeleton));
+    assert_eq!(db.schema.pose_bones, [1]);
+    assert_eq!(db.schema.trajectory_times, [0.25, 0.5]);
     assert_eq!(db.clips, vec![clip_id.into()]);
     assert_eq!(db.sample_rate, 2.0);
     assert_eq!(db.frame_count, 2);
-    assert_eq!(db.pose_features.len(), 2);
-    assert_eq!(db.trajectory_features.len(), 2);
+    assert_eq!(db.schema.dimension(), 14);
+    assert_eq!(db.features.len(), 2 * 14);
     assert_eq!(db.clip_indices, vec![0, 0]);
     assert_eq!(db.clip_times, vec![0.0, 0.5]);
-    assert!(db.pose_features[1].joint_positions[0].x > db.pose_features[0].joint_positions[0].x);
-    assert!(db.pose_features[1].joint_velocities[0].x > 0.0);
+
+    // Undo the normalization: group 0 is the foot position, group 1 its velocity.
+    let raw = |frame: usize, dimension: usize, group: usize| {
+        db.frame(frame).unwrap()[dimension] * db.schema.scales[group] + db.schema.mean[dimension]
+    };
+    let close = |actual: f32, expected: f32| {
+        assert!((actual - expected).abs() < 1e-5, "{actual} != {expected}");
+    };
+    close(raw(0, 0, 0), 0.0);
+    close(raw(1, 0, 0), 0.5);
+    close(raw(1, 1, 0), -1.0);
+    close(raw(0, 3, 1), 0.0);
+    close(raw(1, 3, 1), 1.0);
+    // Without root motion the trajectory never moves: that group keeps scale 1.
+    assert_eq!(db.schema.scales[2..], [1.0, 1.0]);
+    for dimension in 0..14 {
+        let mean = (db.frame(0).unwrap()[dimension] + db.frame(1).unwrap()[dimension]) / 2.0;
+        close(mean, 0.0);
+    }
+}
+
+#[test]
+fn build_rejects_invalid_schema_inputs() {
+    let skeleton = test_skeleton();
+    let server = AssetServer::new();
+    for (pose_bones, trajectory_times, message) in [
+        (vec![1, 1], vec![0.5], "pose bones must be unique"),
+        (vec![2], vec![0.5], "pose bone index exceeds the skeleton"),
+        (
+            vec![0],
+            vec![0.5, 0.25],
+            "trajectory times must be finite, positive and strictly increasing",
+        ),
+        (
+            Vec::new(),
+            Vec::new(),
+            "the feature schema has no pose bones or trajectory times",
+        ),
+    ] {
+        let config = MotionDatabaseBuildConfig {
+            pose_bones,
+            trajectory_times,
+            ..MotionDatabaseBuildConfig::default()
+        };
+        let error = build_database(AssetId::new(), &skeleton, &[], &server, &config).unwrap_err();
+        assert!(
+            matches!(error, MotionDatabaseBuildError::InvalidConfig(reason) if reason == message),
+            "{error}"
+        );
+    }
 }

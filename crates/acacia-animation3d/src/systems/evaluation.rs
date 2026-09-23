@@ -497,10 +497,7 @@ fn evaluate_single_entity_with_runtime(
         if matches!(diagnostic.error, crate::ClipSampleError::Unavailable { .. }) {
             continue;
         }
-        let message = format!(
-            "clip {} (retarget {:?}): {}",
-            diagnostic.clip.clip_id, diagnostic.clip.retarget_map, diagnostic.error
-        );
+        let message = diagnostic.to_string();
         if !scratch.reported_sampling_errors.contains(&message) {
             tracing::error!(?entity, graph = %animator.graph_instance.graph_id(), "animation sampling failed: {message}");
         }

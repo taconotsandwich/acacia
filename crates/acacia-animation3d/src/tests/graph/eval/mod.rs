@@ -5,6 +5,8 @@ use crate::skeleton::{BoneTransform, Skeleton};
 use glam::{Mat4, Quat, Vec3};
 
 mod look_at;
+#[cfg(feature = "authoring")]
+mod motion_matching;
 
 fn make_skeleton(bone_count: u16) -> Skeleton {
     Skeleton::new(

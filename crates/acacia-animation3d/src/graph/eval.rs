@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use crate::blend;
 use crate::clip::AnimationClip3D;
-use crate::clip_source::{ClipSampleDiagnostic, ClipSamplingContext, ClipSource};
+use crate::clip_source::{ClipSampleDiagnostic, ClipSampleError, ClipSamplingContext, ClipSource};
 use crate::fbik;
 use crate::graph::node::*;
 use crate::graph::parameter::AnimationParameters;
@@ -20,7 +20,7 @@ use crate::ik;
 use crate::motion_matching::async_query::{MotionMatchAsyncQueries, MotionMatchQueryKey};
 use crate::motion_matching::database::MotionDatabase;
 use crate::motion_matching::lod::{MotionMatchLodConfig, effective_query_rate};
-use crate::motion_matching::query::query_database;
+use crate::motion_matching::query::{frame_cost, nearest_frame, query_database};
 use crate::pose::{PoseArena, PoseBuffer};
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::Skeleton;
@@ -37,10 +37,7 @@ mod state_blob;
 pub use runtime::{GraphInstance, GraphRuntimeState, InertializeRuntimeState};
 
 use blending::*;
-use pose_ops::{
-    apply_foot_placement, apply_look_at, apply_mirror_mapping, extract_runtime_pose_feature,
-    extract_runtime_trajectory_feature, motion_frame_cost, nearest_motion_frame,
-};
+use pose_ops::{apply_foot_placement, apply_look_at, apply_mirror_mapping, motion_query};
 use sampling::*;
 use state_blob::*;
 

@@ -4,8 +4,22 @@ use super::*;
 
 #[derive(Debug, Clone)]
 pub struct ClipSampleDiagnostic {
-    pub clip: ClipSource,
+    /// The clip being sampled; `None` for a failure of another runtime asset.
+    pub clip: Option<ClipSource>,
     pub error: ClipSampleError,
+}
+
+impl std::fmt::Display for ClipSampleDiagnostic {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.clip {
+            Some(clip) => write!(
+                formatter,
+                "clip {} (retarget {:?}): {}",
+                clip.clip_id, clip.retarget_map, self.error
+            ),
+            None => write!(formatter, "{}", self.error),
+        }
+    }
 }
 
 /// Scratch and diagnostics for one evaluation. Never shared between characters.
@@ -69,12 +83,19 @@ impl ClipSamplingContext {
             Err(error) => {
                 output.transforms.clone_from(&skeleton.rest_pose);
                 self.diagnostics.borrow_mut().push(ClipSampleDiagnostic {
-                    clip: source,
+                    clip: Some(source),
                     error,
                 });
                 None
             }
         }
+    }
+
+    /// Record a runtime asset failure that is not tied to sampling one clip.
+    pub(crate) fn report(&self, error: ClipSampleError) {
+        self.diagnostics
+            .borrow_mut()
+            .push(ClipSampleDiagnostic { clip: None, error });
     }
 
     pub fn take_diagnostics(&self) -> Vec<ClipSampleDiagnostic> {

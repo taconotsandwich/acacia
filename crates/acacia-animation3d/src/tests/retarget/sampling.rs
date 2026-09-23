@@ -204,8 +204,9 @@ fn retargeted_database_features_and_runtime_sampling_use_target_space() {
     let mut fixture = fixture();
     let config = MotionDatabaseBuildConfig {
         sample_rate: 2.0,
-        pose_joint_indices: [0, 1, 2, 0, 1, 2],
-        trajectory_time_offsets: [0.5; 4],
+        pose_bones: vec![0, 1, 2],
+        trajectory_times: vec![0.5],
+        ..MotionDatabaseBuildConfig::default()
     };
     let database = build_database(
         fixture.descriptor.target_skeleton,
@@ -216,9 +217,14 @@ fn retargeted_database_features_and_runtime_sampling_use_target_space() {
     )
     .unwrap();
     assert_eq!(database.clips, [fixture.clip]);
-    assert_eq!(database.pose_features[1].joint_positions[0].x, 14.0);
-    assert_eq!(database.pose_features[1].joint_positions[1].y, 3.0);
-    assert_eq!(database.trajectory_features[0].future_positions[0].x, 6.0);
+    assert!(database.schema.matches(&fixture.target));
+    // Raw target-space values: bone 0 x and bone 1 y at 0.5 s, then the
+    // retargeted root motion over the first 0.5 s.
+    for (frame, dimension, group, expected) in [(1, 0, 0, 14.0), (1, 4, 0, 3.0), (0, 18, 2, 2.0)] {
+        let raw = database.frame(frame).unwrap()[dimension] * database.schema.scales[group]
+            + database.schema.mean[dimension];
+        assert!((raw - expected).abs() < 1e-4, "{raw} != {expected}");
+    }
     let id = AssetId::new();
     load::<MotionDatabase>(&mut fixture.server, id, &database);
     let mut arena = PoseArena::new(1, 3);
