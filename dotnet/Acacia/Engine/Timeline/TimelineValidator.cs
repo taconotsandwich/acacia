@@ -57,18 +57,15 @@ public readonly record struct TimelineValidationDiagnostic(
 /// </remarks>
 public static class TimelineValidator
 {
-    /// <summary>Run every check against <paramref name="asset"/>, in stable order.</summary>
+    /// <summary>
+    /// Run every check against <paramref name="asset"/>, in stable order. Clip checks use
+    /// fresh binders from <see cref="TimelineRegistry"/>; a <see cref="TimelinePlayer"/>
+    /// validates with the binders it owns instead.
+    /// </summary>
     public static IReadOnlyList<TimelineValidationDiagnostic> Validate(TimelineAsset asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
-        var diagnostics = new List<TimelineValidationDiagnostic>();
-
-        ValidateBindingSlots(asset, diagnostics);
-        ValidateTracks(asset, diagnostics);
-        ValidateGroups(asset, diagnostics);
-        ValidateMarkers(asset, diagnostics);
-
-        return diagnostics;
+        return Validate(asset, TimelineRegistry.CreateBinders(asset));
     }
 
     /// <summary>Run asset validation plus binding-set completeness checks.</summary>
@@ -76,8 +73,43 @@ public static class TimelineValidator
         TimelineAsset asset,
         TimelineBindingSet bindings)
     {
+        ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(bindings);
-        var diagnostics = new List<TimelineValidationDiagnostic>(Validate(asset));
+        return Validate(asset, bindings, TimelineRegistry.CreateBinders(asset));
+    }
+
+    /// <summary>
+    /// Run every check against <paramref name="asset"/>, validating clips with the caller's
+    /// <paramref name="binders"/>, indexed like <see cref="TimelineAsset.Tracks"/>. A null
+    /// entry skips that track's binder clip checks.
+    /// </summary>
+    internal static IReadOnlyList<TimelineValidationDiagnostic> Validate(
+        TimelineAsset asset,
+        IReadOnlyList<ITrackBinder?> binders)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(binders);
+        if (binders.Count != asset.Tracks.Count)
+            throw new ArgumentException(
+                $"expected {asset.Tracks.Count} track binders, got {binders.Count}", nameof(binders));
+        var diagnostics = new List<TimelineValidationDiagnostic>();
+
+        ValidateBindingSlots(asset, diagnostics);
+        ValidateTracks(asset, binders, diagnostics);
+        ValidateGroups(asset, diagnostics);
+        ValidateMarkers(asset, diagnostics);
+
+        return diagnostics;
+    }
+
+    /// <summary>Run binder-aware asset validation plus binding-set completeness checks.</summary>
+    internal static IReadOnlyList<TimelineValidationDiagnostic> Validate(
+        TimelineAsset asset,
+        TimelineBindingSet bindings,
+        IReadOnlyList<ITrackBinder?> binders)
+    {
+        ArgumentNullException.ThrowIfNull(bindings);
+        var diagnostics = new List<TimelineValidationDiagnostic>(Validate(asset, binders));
         ValidateBindings(asset, bindings, diagnostics);
         return diagnostics;
     }
@@ -98,7 +130,10 @@ public static class TimelineValidator
         }
     }
 
-    private static void ValidateTracks(TimelineAsset asset, List<TimelineValidationDiagnostic> diagnostics)
+    private static void ValidateTracks(
+        TimelineAsset asset,
+        IReadOnlyList<ITrackBinder?> binders,
+        List<TimelineValidationDiagnostic> diagnostics)
     {
         var bindingKinds = asset.Bindings.ToDictionary(static b => b.Id, static b => b.Kind);
         var trackIds = new HashSet<TimelineTrackId>();
@@ -147,9 +182,7 @@ public static class TimelineValidator
             ValidateClipBindingReferences(track, bindingKinds, diagnostics);
             ValidateClipOverlap(track, diagnostics);
             ValidateZeroDurationClips(track, diagnostics);
-            var binder = track.Binder;
-            if (binder == null) TimelineRegistry.TryCreate(track.TypeId, out binder);
-            if (binder != null)
+            if (binders[i] is { } binder)
             {
                 foreach (var clip in track.Clips)
                 {

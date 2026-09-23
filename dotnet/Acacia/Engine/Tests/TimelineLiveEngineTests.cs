@@ -103,8 +103,7 @@ public class TimelineLiveEngineTests
         var player = new TimelinePlayer();
         player.SetTimeline(asset, RootBindings());
 
-        Assert.NotNull(asset.Tracks[0].Binder);
-        Assert.IsType<IntegrationVec3Binder>(asset.Tracks[0].Binder);
+        Assert.Same(binder, Assert.Single(player.Binders));
 
         // Drive 4 ticks at dt = 0.5 (exact in float, no drift). Total time advanced = 2 sec,
         // matching the asset duration. The clip is [0, 2) so the last tick (t = 2 = end)
@@ -131,8 +130,7 @@ public class TimelineLiveEngineTests
 
         TimelineBlendCoordinator.ResetForTests();
         TimelineRegistry.Reset();
-        var binder = new IntegrationVec3Binder();
-        TimelineRegistry.Register(IntegrationTypeId, () => binder);
+        TimelineRegistry.Register<IntegrationVec3Binder>(IntegrationTypeId);
 
         var assetA = MakeSingleClipAsset(new Vector3(0f, 0f, 0f));
         var assetB = MakeSingleClipAsset(new Vector3(10f, 0f, 0f));
@@ -147,9 +145,11 @@ public class TimelineLiveEngineTests
         pB.Tick(0.5f);
         pA.LateUpdate();  // first LateUpdate of the frame flushes; later ones are no-ops
 
-        // Expected: (0 * 0.7 + 10 * 0.3) / 1.0 = 3.0
-        var single = Assert.Single(binder.Applies);
+        // Expected: (0 * 0.7 + 10 * 0.3) / 1.0 = 3.0, applied once through the binder of the
+        // first player that posted to the shared (entity, property) slot.
+        var single = Assert.Single(((IntegrationVec3Binder)pA.Binders[0]!).Applies);
         Assert.Equal(3f, single.X, Tol);
+        Assert.Empty(((IntegrationVec3Binder)pB.Binders[0]!).Applies);
     }
 
     // ---------------------------------------------------------------------

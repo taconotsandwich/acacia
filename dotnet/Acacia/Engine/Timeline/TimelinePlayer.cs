@@ -2,9 +2,9 @@ namespace Acacia.Engine.Timeline;
 
 /// <summary>
 /// AcaciaScript that drives a <see cref="TimelineAsset"/> on its owning entity. Holds all
-/// per-entity playback state (current time, fired-marker set, fired-method-call set) and
-/// invokes resolved <see cref="ITrackBinder"/>s through <see cref="TimelineSampler"/> each
-/// frame. Sole runtime entry point for timeline evaluation.
+/// per-entity playback state (current time, fired-marker set, fired-method-call set, and one
+/// <see cref="ITrackBinder"/> per track) and invokes those binders through
+/// <see cref="TimelineSampler"/> each frame. Sole runtime entry point for timeline evaluation.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -22,6 +22,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     private readonly HashSet<int> _firedMarkers = new();
     private readonly HashSet<long> _firedMethodCallClips = new();
     private readonly Dictionary<MarkerTypeId, ITimelineMarkerHandler> _markerHandlers = new();
+    private ITrackBinder?[] _binders = Array.Empty<ITrackBinder?>();
 
     private float _currentTime;
     private float _previousTime;
@@ -50,15 +51,26 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// <summary>Runtime values assigned to the timeline's authored binding slots.</summary>
     public TimelineBindingSet? Bindings { get; private set; }
 
-    /// <summary>Assign the reusable timeline asset and the runtime binding values used to play it.</summary>
+    /// <summary>
+    /// Binders this player created for the assigned timeline, indexed like
+    /// <see cref="TimelineAsset.Tracks"/>. Null entries mark track types with no registered binder.
+    /// </summary>
+    internal IReadOnlyList<ITrackBinder?> Binders => _binders;
+
+    /// <summary>
+    /// Assign the reusable timeline asset and the runtime binding values used to play it. The
+    /// player creates its own binder for every track, so players sharing one asset never share
+    /// binder state.
+    /// </summary>
     public void SetTimeline(TimelineAsset asset, TimelineBindingSet bindings)
     {
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(bindings);
 
+        var binders = TimelineRegistry.CreateBinders(asset);
         Timeline = asset;
         Bindings = bindings;
-        ResolveBinders(asset);
+        _binders = binders;
         ResolveMarkerHandlers(asset, _markerHandlers);
     }
 
@@ -77,8 +89,8 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         }
 
         return Bindings is null
-            ? TimelineValidator.Validate(Timeline)
-            : TimelineValidator.Validate(Timeline, Bindings);
+            ? TimelineValidator.Validate(Timeline, _binders)
+            : TimelineValidator.Validate(Timeline, Bindings, _binders);
     }
 
     /// <summary>Validate the assigned timeline and throw when any error is present.</summary>
@@ -88,16 +100,6 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         foreach (var diagnostic in diagnostics)
             if (diagnostic.Severity == TimelineDiagnosticSeverity.Error)
                 throw new InvalidOperationException(diagnostic.Message);
-    }
-
-    private static void ResolveBinders(TimelineAsset asset)
-    {
-        foreach (var track in asset.Tracks)
-        {
-            if (track.Binder is not null) continue;
-            if (TimelineRegistry.TryCreate(track.TypeId, out var binder) && binder is not null)
-                track.Binder = binder;
-        }
     }
 
     private static void ResolveMarkerHandlers(

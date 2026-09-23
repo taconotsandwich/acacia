@@ -210,7 +210,7 @@ public partial class TimelinePlayer {
 
                 long key = ((long)trackIndex << 32) | (uint)clipIndex;
                 if (_firedMethodCallClips.Contains(key)) continue;
-                var binder = RequireBinder(track);
+                var binder = RequireBinder(trackIndex, track);
                 if (binder is ITimelineContextTrackBinder contextBinder)
                 {
                     contextBinder.OnClipEnter(CreateEvaluationContext(track, curr), clip);
@@ -232,8 +232,9 @@ public partial class TimelinePlayer {
         if (Timeline is null) return;
         if (curr <= prev) return;
 
-        foreach (var track in Timeline.Tracks)
+        for (int trackIndex = 0; trackIndex < Timeline.Tracks.Count; trackIndex++)
         {
+            var track = Timeline.Tracks[trackIndex];
             if (track.Muted) continue;
             ITrackBinder? binder = null;
             ITimelineContextTrackBinder? contextBinder = null;
@@ -250,7 +251,7 @@ public partial class TimelinePlayer {
                                                 && AcaciaMath.Approximately(clip.StartTime, prev);
                 if ((entersAfterPrev || entersAtIncludedBoundary) && clip.StartTime <= curr)
                 {
-                    binder ??= RequireBinder(track);
+                    binder ??= RequireBinder(trackIndex, track);
                     if (binder is ITimelineContextTrackBinder)
                     {
                         contextBinder ??= (ITimelineContextTrackBinder)binder;
@@ -266,7 +267,7 @@ public partial class TimelinePlayer {
 
                 if (clip.EndTime > prev && clip.EndTime <= curr)
                 {
-                    binder ??= RequireBinder(track);
+                    binder ??= RequireBinder(trackIndex, track);
                     if (binder is ITimelineContextTrackBinder)
                     {
                         contextBinder ??= (ITimelineContextTrackBinder)binder;
@@ -295,7 +296,7 @@ public partial class TimelinePlayer {
             var active = TimelineSampler.FindActiveClips(track, timelineTime);
             if (active.Primary is null) continue;
 
-            var binder = RequireBinder(track);
+            var binder = RequireBinder(i, track);
             if (binder is ITimelineContextTrackBinder contextBinder)
             {
                 var context = CreateEvaluationContext(track, timelineTime);
@@ -320,9 +321,9 @@ public partial class TimelinePlayer {
             // still works alongside per-player blending. When two clips on the same track
             // overlap (spec 5.2), both contribute to the per-(entity, type) pool so the
             // crossfade math is handled by the coordinator's normalization.
-            bool posted = TryPostClipToBlendPool(targetEntity, track, active.Primary, timelineTime);
+            bool posted = TryPostClipToBlendPool(targetEntity, binder, active.Primary, timelineTime);
             if (active.Secondary is not null)
-                posted |= TryPostClipToBlendPool(targetEntity, track, active.Secondary, timelineTime);
+                posted |= TryPostClipToBlendPool(targetEntity, binder, active.Secondary, timelineTime);
             if (posted) continue;
 
             // Tracks that don't participate in blending (activation, method call, audio, the
@@ -333,9 +334,9 @@ public partial class TimelinePlayer {
         }
     }
 
-    private static ITrackBinder RequireBinder(TimelineTrack track)
+    private ITrackBinder RequireBinder(int trackIndex, TimelineTrack track)
     {
-        if (track.Binder is not null) return track.Binder;
+        if (_binders[trackIndex] is { } binder) return binder;
         throw new InvalidOperationException(
             $"timeline track '{track.Name}' has no binder for TrackTypeId {track.TypeId.Value}");
     }
@@ -362,31 +363,31 @@ public partial class TimelinePlayer {
         return new TimelineEvaluationContext(this, Timeline, Bindings, track, timelineTime);
     }
 
-    private bool TryPostClipToBlendPool(EntityRef targetEntity, TimelineTrack track, TimelineClip clip, float timelineTime)
+    private bool TryPostClipToBlendPool(EntityRef targetEntity, ITrackBinder binder, TimelineClip clip, float timelineTime)
     {
         float local = TimelineSampler.ClipLocalTime(clip, timelineTime);
         float weight = TimelineSampler.ClipBlendWeight(clip, timelineTime) * _weight;
-        return TryPostBlended(targetEntity, track, clip, local, weight);
+        return TryPostBlended(targetEntity, binder, clip, local, weight);
     }
 
-    private bool TryPostBlended(EntityRef targetEntity, TimelineTrack track, TimelineClip clip, float localTime, float weight)
+    private bool TryPostBlended(EntityRef targetEntity, ITrackBinder binder, TimelineClip clip, float localTime, float weight)
     {
         switch (clip)
         {
             case TimelineCurveClip<System.Numerics.Vector3> vec3Clip
-                when track.Binder is ITrackBinder<System.Numerics.Vector3> vec3Binder:
+                when binder is ITrackBinder<System.Numerics.Vector3> vec3Binder:
                 TimelineBlendCoordinator.PostVec3(
                     targetEntity, vec3Binder.PropertyPath, vec3Clip.Curve.Sample(localTime), weight, vec3Binder);
                 return true;
 
             case TimelineCurveClip<System.Numerics.Quaternion> quatClip
-                when track.Binder is ITrackBinder<System.Numerics.Quaternion> quatBinder:
+                when binder is ITrackBinder<System.Numerics.Quaternion> quatBinder:
                 TimelineBlendCoordinator.PostQuaternion(
                     targetEntity, quatBinder.PropertyPath, quatClip.Curve.Sample(localTime), weight, quatBinder);
                 return true;
 
             case TimelineCurveClip<float> floatClip
-                when track.Binder is ITrackBinder<float> floatBinder:
+                when binder is ITrackBinder<float> floatBinder:
                 TimelineBlendCoordinator.PostFloat(
                     targetEntity, floatBinder.PropertyPath, floatClip.Curve.Sample(localTime), weight, floatBinder);
                 return true;

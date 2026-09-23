@@ -269,11 +269,10 @@ public class TimelineBinderTests
         var asset = Asset(2f, new[] { track });
 
         var player = new TimelinePlayer();
-        Assert.Null(track.Binder);
+        Assert.Empty(player.Binders);
 
         player.SetTimeline(asset, RootBindings());
-        Assert.NotNull(track.Binder);
-        Assert.IsType<RecordingBinder>(track.Binder);
+        Assert.IsType<RecordingBinder>(Assert.Single(player.Binders));
     }
 
     [Fact]
@@ -283,7 +282,7 @@ public class TimelineBinderTests
         var track = Track("X", new TrackTypeId(7));
         var asset = Asset(1f, new[] { track });
         var player = Player(asset);
-        Assert.Null(track.Binder);
+        Assert.Null(Assert.Single(player.Binders));
     }
 
     [Fact]
@@ -317,7 +316,7 @@ public class TimelineBinderTests
         track.AddClip(clip);
 
         var player = Player(Asset(5f, new[] { track }));
-        var binder = (RecordingBinder)track.Binder!;
+        var binder = (RecordingBinder)player.Binders[0]!;
 
         player.Play();
         player.Tick(1.5f);  // crosses StartTime=1
@@ -339,7 +338,7 @@ public class TimelineBinderTests
         track.AddClip(clip);
 
         var player = Player(Asset(5f, new[] { track }));
-        var binder = (RecordingBinder)track.Binder!;
+        var binder = (RecordingBinder)player.Binders[0]!;
 
         player.Play();
         player.Tick(0.25f);
@@ -359,7 +358,7 @@ public class TimelineBinderTests
         track.AddClip(clip);
 
         var player = Player(Asset(2f, new[] { track }), WrapMode.Loop);
-        var binder = (RecordingBinder)track.Binder!;
+        var binder = (RecordingBinder)player.Binders[0]!;
 
         player.Play();
         player.Tick(5.1f);
@@ -380,7 +379,7 @@ public class TimelineBinderTests
         track.AddClip(clip);
 
         var player = Player(Asset(5f, new[] { track }));
-        var binder = (RecordingBinder)track.Binder!;
+        var binder = (RecordingBinder)player.Binders[0]!;
 
         player.Play();
         player.Tick(4f);  // crosses both StartTime=1 and EndTime=3
@@ -401,7 +400,7 @@ public class TimelineBinderTests
         track.AddClip(clip);
 
         var player = Player(Asset(4f, new[] { track }));
-        var binder = (RecordingBinder)track.Binder!;
+        var binder = (RecordingBinder)player.Binders[0]!;
 
         player.Play();
         player.Tick(2f);
@@ -419,7 +418,7 @@ public class TimelineBinderTests
         track.AddClip(ActivationClip("active", 0f, 2f));
 
         var player = Player(Asset(4f, new[] { track }));
-        var binder = (RecordingBinder)track.Binder!;
+        var binder = (RecordingBinder)player.Binders[0]!;
         track.Muted = true;
 
         player.Play();

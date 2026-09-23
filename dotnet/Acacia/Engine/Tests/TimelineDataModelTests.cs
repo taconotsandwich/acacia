@@ -87,10 +87,9 @@ public class TimelineDataModelTests
     }
 
     [Fact]
-    public void TimelineTrack_BinderIsNullUntilRegistryResolves()
+    public void TimelineTrack_DefaultsToUnmutedWithAuthoredBinding()
     {
         var track = Track("Activation", new TrackTypeId(42), bindingId: new TimelineBindingId("Boss"));
-        Assert.Null(track.Binder);
         Assert.False(track.Muted);
         Assert.Equal(new TimelineBindingId("Boss"), track.BindingId);
     }

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 
 namespace Acacia.Engine.Timeline;
 
@@ -13,6 +14,8 @@ namespace Acacia.Engine.Timeline;
 /// The registry stores factories rather than singleton instances so each <see cref="TimelinePlayer"/>
 /// gets its own binder instance -- binders carry per-track state (e.g. method-call fired sets,
 /// audio voice handles, animation override snapshots) that must not be shared across players.
+/// <see cref="TryCreate"/> enforces this: a factory that hands out an instance it already
+/// returned is rejected instead of silently sharing state.
 /// </para>
 /// <para>
 /// Spec: the design notes section 4.6 and 12.
@@ -21,6 +24,7 @@ namespace Acacia.Engine.Timeline;
 public static class TimelineRegistry
 {
     private static readonly ConcurrentDictionary<uint, Func<ITrackBinder>> _factories = new();
+    private static readonly ConditionalWeakTable<ITrackBinder, object?> _issuedBinders = new();
 #if ACACIA_EDITOR
     private static readonly ConcurrentDictionary<string, TrackTypeId> _typeNames = new(StringComparer.Ordinal);
 #endif
@@ -29,7 +33,10 @@ public static class TimelineRegistry
     private static readonly ConcurrentDictionary<string, MarkerTypeId> _markerTypeNames = new(StringComparer.Ordinal);
 #endif
 
-    /// <summary>Register a binder factory by <see cref="TrackTypeId"/>.</summary>
+    /// <summary>
+    /// Register a binder factory by <see cref="TrackTypeId"/>. The factory must construct a new
+    /// binder on every call; <see cref="TryCreate"/> rejects an instance it already handed out.
+    /// </summary>
     public static void Register(TrackTypeId id, Func<ITrackBinder> factory)
     {
         if (id.IsUnbound)
@@ -92,7 +99,11 @@ public static class TimelineRegistry
     }
 #endif
 
-    /// <summary>Try to construct a fresh binder for the given track type id.</summary>
+    /// <summary>
+    /// Try to construct a fresh binder for the given track type id. Every successful call
+    /// returns a new instance; a factory that returns null or an instance it already returned
+    /// throws <see cref="InvalidOperationException"/>.
+    /// </summary>
     public static bool TryCreate(TrackTypeId id, out ITrackBinder? binder)
     {
         if (id.IsUnbound || !_factories.TryGetValue(id.Value, out var factory))
@@ -100,8 +111,28 @@ public static class TimelineRegistry
             binder = null;
             return false;
         }
-        binder = factory();
+        var created = factory();
+        if (created is null || !_issuedBinders.TryAdd(created, null))
+            throw new InvalidOperationException(
+                $"binder factory for TrackTypeId {id.Value} must return a new binder instance on every call");
+        binder = created;
         return true;
+    }
+
+    /// <summary>
+    /// Construct one fresh binder per track of <paramref name="asset"/>, indexed like
+    /// <see cref="TimelineAsset.Tracks"/>. Entries are null for unbound or unregistered track types.
+    /// </summary>
+    internal static ITrackBinder?[] CreateBinders(TimelineAsset asset)
+    {
+        var tracks = asset.Tracks;
+        var binders = new ITrackBinder?[tracks.Count];
+        for (int i = 0; i < binders.Length; i++)
+        {
+            if (TryCreate(tracks[i].TypeId, out var binder))
+                binders[i] = binder;
+        }
+        return binders;
     }
 
     /// <summary>True when a binder has been registered for the given track type id.</summary>

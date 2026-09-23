@@ -3,7 +3,11 @@ namespace Acacia.Engine.Timeline;
 /// <summary>Binder for <see cref="TimelineControlClip"/>.</summary>
 public sealed class ControlTrackBinder : ITimelineContextTrackBinder
 {
-    private readonly Dictionary<TimelineClipId, Node> _spawnedPrefabs = new();
+    /// <summary>
+    /// Prefabs spawned by this binder, keyed by clip id. Each <see cref="TimelinePlayer"/> owns
+    /// its own binder, so one player's clip exit never destroys another player's spawn.
+    /// </summary>
+    internal Dictionary<TimelineClipId, Node> SpawnedPrefabs { get; } = new();
 
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
@@ -80,14 +84,14 @@ public sealed class ControlTrackBinder : ITimelineContextTrackBinder
     {
         if (!bindings.TryGetAsset<NodeAsset>(bindingId, out var prefab) || prefab.IsEmpty)
             throw new InvalidOperationException($"Timeline prefab binding '{bindingId}' is not assigned.");
-        if (_spawnedPrefabs.TryGetValue(clipId, out var existing))
+        if (SpawnedPrefabs.TryGetValue(clipId, out var existing))
             existing.Destroy();
-        _spawnedPrefabs[clipId] = World.Spawn(prefab);
+        SpawnedPrefabs[clipId] = World.Spawn(prefab);
     }
 
     private void DestroyPrefab(TimelineClipId clipId)
     {
-        if (!_spawnedPrefabs.Remove(clipId, out var spawned)) return;
+        if (!SpawnedPrefabs.Remove(clipId, out var spawned)) return;
         spawned.Destroy();
     }
 

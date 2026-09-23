@@ -86,8 +86,8 @@ public class TimelineIntegrationTests
 
         var asset = Asset(5f, new[] { posTrack, activationTrack });
         var player = Player(asset);
-        var posBinder = (RecordingVec3Binder)posTrack.Binder!;
-        var actBinder = (RecordingLifecycleBinder)activationTrack.Binder!;
+        var posBinder = (RecordingVec3Binder)player.Binders[0]!;
+        var actBinder = (RecordingLifecycleBinder)player.Binders[1]!;
 
         // Drive at 1-second ticks for five seconds. LateUpdate flushes the blend coordinator
         // each frame so Apply is called once per tick on the value-track binder.
@@ -133,7 +133,7 @@ public class TimelineIntegrationTests
             LinearVec3(Vector3.Zero, new Vector3(5f, 0f, 0f), 5f)));
 
         var player = Player(Asset(5f, new[] { track }));
-        var binder = (RecordingVec3Binder)track.Binder!;
+        var binder = (RecordingVec3Binder)player.Binders[0]!;
 
         player.Play();
         player.Tick(1.5f);
@@ -170,7 +170,7 @@ public class TimelineIntegrationTests
             LinearVec3(Vector3.Zero, new Vector3(8f, 0f, 0f), 4f)));
 
         var player = Player(Asset(4f, new[] { track }));
-        var binder = (RecordingVec3Binder)track.Binder!;
+        var binder = (RecordingVec3Binder)player.Binders[0]!;
 
         // Play first so the Stopped -> Playing transition does not reset _currentTime to
         // InitialTime; then Seek to the midpoint and tick forward.
@@ -280,7 +280,7 @@ public class TimelineIntegrationTests
         track.AddClip(MethodCallClip("fire", 2f, "C", "M"));
 
         var player = Player(Asset(5f, new[] { track }));
-        var binder = (RecordingLifecycleBinder)track.Binder!;
+        var binder = (RecordingLifecycleBinder)player.Binders[0]!;
 
         player.Play();
         player.Tick(3f);
