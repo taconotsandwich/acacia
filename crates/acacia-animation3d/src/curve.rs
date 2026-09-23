@@ -147,6 +147,12 @@ impl<T: Serialize> AnimationCurve<T> {
 
         (lower, alpha)
     }
+
+    /// Index of the key a stepped curve holds at `time`: the last key at or
+    /// before it under total order (glTF STEP), else the first key.
+    fn step_index(&self, time: f32) -> usize {
+        self.keys.count_at_or_before(time).saturating_sub(1)
+    }
 }
 
 impl<T: CurveValue> AnimationCurve<T> {
@@ -244,7 +250,7 @@ impl AnimationCurve<f32> {
         let b = self.key_value(idx + 1);
 
         match self.interpolation {
-            InterpolationMode::Step => a,
+            InterpolationMode::Step => self.key_value(self.step_index(time)),
             InterpolationMode::Linear => a + (b - a) * alpha,
             InterpolationMode::CubicSpline => {
                 // Catmull-Rom: derive tangents from neighboring keyframes.
@@ -278,7 +284,7 @@ impl AnimationCurve<Vec3> {
         let b = self.key_value(idx + 1);
 
         match self.interpolation {
-            InterpolationMode::Step => a,
+            InterpolationMode::Step => self.key_value(self.step_index(time)),
             InterpolationMode::Linear => a.lerp(b, alpha),
             InterpolationMode::CubicSpline => {
                 let p0 = if idx > 0 { self.key_value(idx - 1) } else { a };
@@ -311,7 +317,7 @@ impl AnimationCurve<Quat> {
         let b = self.key_value(idx + 1);
 
         match self.interpolation {
-            InterpolationMode::Step => a,
+            InterpolationMode::Step => self.key_value(self.step_index(time)),
             InterpolationMode::Linear => slerp_shortest(a, b, alpha),
             InterpolationMode::CubicSpline => {
                 // For quaternions, Catmull-Rom on the tangent space would

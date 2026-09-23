@@ -10,6 +10,35 @@ fn roundtrip<T: CurveValue + serde::de::DeserializeOwned>(
     typed_payload::decode("curve", &typed_payload::encode("curve", curve).unwrap()).unwrap()
 }
 
+/// Quantization keeps exact key times, so a packed stepped curve holds the
+/// same key as its source just below, at and between key times.
+fn assert_packed_step_holds_source_keys<T>(
+    source: &AnimationCurve<T>,
+    packed: &AnimationCurve<T>,
+    sample: fn(&AnimationCurve<T>, f32) -> T,
+) where
+    T: CurveValue + PartialEq + std::fmt::Debug,
+{
+    assert!(packed.is_compressed());
+    for index in 0..source.len() {
+        let time = source.key(index).unwrap().time;
+        let next = source.key(index + 1).map_or(time + 1.0, |key| key.time);
+        for (time, held) in [
+            (time.next_down(), index.saturating_sub(1)),
+            (time, index),
+            ((time + next) * 0.5, index),
+        ] {
+            for curve in [source, packed] {
+                assert_eq!(
+                    sample(curve, time),
+                    curve.key(held).unwrap().value,
+                    "at {time}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler() {
     for interpolation in [
@@ -64,6 +93,23 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
             assert!(scalar.sample(time).error(scalar_packed.sample(time)) <= 0.001);
             assert!(vector.sample(time).error(vector_packed.sample(time)) <= 0.001);
             assert!(rotation.sample(time).error(rotation_packed.sample(time)) <= 0.001);
+        }
+        if interpolation == InterpolationMode::Step {
+            assert_packed_step_holds_source_keys(
+                &scalar,
+                &scalar_packed,
+                AnimationCurve::<f32>::sample,
+            );
+            assert_packed_step_holds_source_keys(
+                &vector,
+                &vector_packed,
+                AnimationCurve::<Vec3>::sample,
+            );
+            assert_packed_step_holds_source_keys(
+                &rotation,
+                &rotation_packed,
+                AnimationCurve::<Quat>::sample,
+            );
         }
         assert!(scalar_packed.key(256).is_none());
         assert_eq!(

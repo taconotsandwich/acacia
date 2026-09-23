@@ -109,8 +109,10 @@ fn runtime_streams_only_requested_segments_and_matches_resident_sampling() {
             let mut scratch = ClipSamplingScratch::default();
             let mut actual = PoseBuffer::from_rest_pose(&skeleton);
             let mut expected = actual.clone();
-            for sample in 0..512 {
-                let time = ((sample * 179) % 512) as f32 / 32.0 - 4.0;
+            // Keys sit on 1/32 s: half steps hit every key time, every midpoint
+            // between keys, the clip end and times outside the clip.
+            for sample in 0..1024 {
+                let time = ((sample * 179) % 1024) as f32 / 64.0 - 4.0;
                 let wrapped = source.wrap_time(time);
                 let reference = index.at(wrapped).unwrap();
                 let segment = baked

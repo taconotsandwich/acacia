@@ -39,6 +39,16 @@ impl<T: Serialize> CurveKeys<T> {
             Self::Quantized(keys) => keys.times.binary_search_by(|key| key.total_cmp(&time)),
         }
     }
+
+    /// Number of keys at or before `time` under total order.
+    pub(super) fn count_at_or_before(&self, time: f32) -> usize {
+        match self {
+            Self::Lossless(keys) => keys.partition_point(|key| key.time.total_cmp(&time).is_le()),
+            Self::Quantized(keys) => keys
+                .times
+                .partition_point(|key| key.total_cmp(&time).is_le()),
+        }
+    }
 }
 
 impl<T: CurveValue> CurveKeys<T> {

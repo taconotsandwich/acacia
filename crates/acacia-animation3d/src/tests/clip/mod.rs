@@ -163,6 +163,40 @@ fn sample_partial_trs_track_preserves_rest_pose_components() {
 }
 
 #[test]
+fn stepped_clip_holds_each_key_from_its_time_through_the_end() {
+    let skel = make_skeleton(1);
+    let mut output = PoseBuffer::from_rest_pose(&skel);
+    let turned = Quat::from_rotation_y(0.5);
+    let mut clip = make_clip(1.0, LoopMode::Once);
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
+        bone_index: 0,
+        translations: AnimationCurve::new(
+            vec![kf(0.0, Vec3::ZERO), kf(0.5, Vec3::X), kf(1.0, Vec3::Y)],
+            InterpolationMode::Step,
+        ),
+        rotations: AnimationCurve::new(
+            vec![kf(0.0, Quat::IDENTITY), kf(1.0, turned)],
+            InterpolationMode::Step,
+        ),
+        scales: AnimationCurve::new(Vec::new(), InterpolationMode::Step),
+    });
+
+    for (loop_mode, time, translation, rotation) in [
+        (LoopMode::Once, 0.25, Vec3::ZERO, Quat::IDENTITY),
+        (LoopMode::Once, 0.5, Vec3::X, Quat::IDENTITY),
+        (LoopMode::Once, 1.0, Vec3::Y, turned),
+        (LoopMode::Once, 3.0, Vec3::Y, turned),
+        (LoopMode::PingPong, 1.0, Vec3::Y, turned),
+    ] {
+        clip.loop_mode = loop_mode;
+        clip.sample(time, &skel, &mut output).unwrap();
+        let sampled = output.transforms[0];
+        assert_eq!(sampled.translation, translation, "{loop_mode:?} at {time}");
+        assert_eq!(sampled.rotation, rotation, "{loop_mode:?} at {time}");
+    }
+}
+
+#[test]
 fn test_animation_clip_loader_round_trip() {
     let mut clip = make_clip(1.0, LoopMode::Once);
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
