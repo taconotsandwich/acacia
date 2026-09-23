@@ -2,9 +2,6 @@
 # frozen at its exact line count: growth and shrink both fail the check, so
 # the debt can only be paid down. Splitting a file under the cap and deleting
 # its row is the only way out. A path, a tab and the count; sorted by path.
-crates/acacia-editor-app/ui/dock/floating_window.slint	654
-crates/acacia-editor-app/ui/panels/graph.slint	2071
-crates/acacia-editor-app/ui/widgets.slint	859
 crates/acacia-graph/src/command.rs	764
 crates/acacia-graph/src/source.rs	1124
 crates/acacia-shader/src/graph_authoring.rs	1068

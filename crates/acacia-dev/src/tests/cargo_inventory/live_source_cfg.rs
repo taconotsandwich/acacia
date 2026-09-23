@@ -18,6 +18,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
     assert_eq!(projected, [
         "acacia-cli:backend_conformance:none",
         "acacia-cli:net_impairment:none",
+        "acacia-editor-app:acacia_editor_app:+editor-package-acacia-editor",
         "acacia-editor-runtime:integration:all(+editor-package-acacia-rendering,+editor-package-acacia-video)",
         "acacia-light3d:integration:+shader-authoring",
         "acacia-net:managed_play_admission:+managed-replication",

@@ -2,8 +2,8 @@
 //! drive the RUNNING Acacia editor.
 //!
 //! It serves MCP through the Rust SDK (`rmcp`) and forwards each tool call to
-//! the live editor's control socket (opened by the shell with
-//! `ACACIA_EDITOR_APP_SERVE=<path>`). So tool calls land on the same
+//! the live editor's control socket (opened by an editor started with
+//! `--serve <path>`). So tool calls land on the same
 //! `EditorSession` the window renders -- edits repaint the window, `render_frame`
 //! returns the on-screen pixels, and `play` drives the visible simulation.
 //!

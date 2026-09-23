@@ -3,7 +3,7 @@
 //! Builds a windowless `acacia` `App` with the shell's world-view plugin set,
 //! loads the editor's current node file into it, and
 //! renders it from an interactive editor camera to an offscreen `FrameTarget`.
-//! Live frames currently cross into Slint through one asynchronous GPU-to-CPU
+//! Live frames currently cross into the editor UI through one asynchronous GPU-to-CPU
 //! readback and a CPU-backed pixel buffer. At most one readback is in flight,
 //! and device loss freezes the last completed frame instead of fabricating a
 //! replacement. Direct GPU-texture import is not implemented.

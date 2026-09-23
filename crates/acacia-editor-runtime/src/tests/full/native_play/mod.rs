@@ -4,7 +4,7 @@ use super::*;
 /// editor shell answers it by offering to build the plugin instead of showing a
 /// dead end, and it recognizes it as `PlayError::NativePluginNotBuilt`. What is
 /// pinned here is the variant and the three things it must carry, because the
-/// matching side (`acacia-editor-app/src/app/play_runtime.rs`) reads the
+/// matching side (`acacia-editor-host/src/play_runtime.rs`) reads the
 /// variant and the console reads the fields. No wording is involved on either
 /// side, so rephrasing the message can no longer disable the recovery.
 #[test]

@@ -56,13 +56,6 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-editor-runtime build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
-        package: "acacia-editor-app",
-        target: "build-script-build",
-        target_kind: "custom-build",
-        target_class: "custom-build",
-        rationale: "acacia-editor-app build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
-    },
-    ExclusionRow {
         package: "acacia-engine-identity",
         target: "build-script-build",
         target_kind: "custom-build",
@@ -225,13 +218,6 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "bench",
         target_class: "benchmark",
         rationale: "acacia-ecs benchmark `transform_scale` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
-    },
-    ExclusionRow {
-        package: "acacia-editor-app",
-        target: "normal_close",
-        target_kind: "test",
-        target_class: "integration-test",
-        rationale: "acacia-editor-app test `normal_close` is excluded until its opt-in graphical-session probe has required-capability evidence instead of returning success without execution.",
     },
     ExclusionRow {
         package: "acacia-editor-ui",

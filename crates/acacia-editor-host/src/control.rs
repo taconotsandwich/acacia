@@ -1,13 +1,13 @@
 //! Live-editor control server: a Unix-domain-socket transport that lets an
 //! external driver (the `acacia-editor-mcp` server, or any NDJSON client) drive
-//! the RUNNING shell, so an agent's edits land on the same `EditorSession` the
+//! the RUNNING editor, so an agent's edits land on the same `EditorSession` the
 //! window renders rather than a separate headless host.
 //!
 //! This module owns only the transport: it binds a `UnixListener` on a background
 //! thread and answers each newline-delimited request by calling an injected
 //! `handler`. The handler is responsible for marshaling work onto its owner thread
 //! and blocking for the reply, so requests serialize naturally.
-//! The transport is deliberately Slint-free so it can be unit-tested with a stub
+//! The transport is deliberately UI-free so it can be unit-tested with a stub
 //! handler.
 
 use std::io::{BufRead, BufReader, Write};

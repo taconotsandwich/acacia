@@ -449,11 +449,6 @@ fn editor_app_forwards_catalog_editor_features_to_runtime_manifest_and_core() {
                     }
                 })
                 .chain(
-                    spec.editor_manifest_features
-                        .iter()
-                        .map(|feature| format!("acacia-editor-manifest/{feature}")),
-                )
-                .chain(
                     spec.editor_runtime_features
                         .iter()
                         .map(|feature| format!("acacia-editor-runtime/{feature}")),

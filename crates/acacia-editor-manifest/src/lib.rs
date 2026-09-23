@@ -7,7 +7,7 @@
 //! responsible for harvesting it. It spins up a headless [`App`], lets the
 //! engine plugins populate a [`NodeComponentRegistry`] at build time, and
 //! snapshots the resulting [`ComponentDescriptor`]s into a [`DescriptorManifest`]
-//! both the Slint shell and the headless CLI inject into their `EditorHost`.
+//! both the editor application and the headless CLI inject into their `EditorHost`.
 //!
 //! No `run()`/`run_once()` is invoked -- plugin `build` is the only phase that
 //! touches the registry, and every plugin used here is headless-safe (no GPU,

@@ -9,12 +9,7 @@ use acacia_editor_protocol::{
     routes::LauncherRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
 };
 
-const PROCESS_LOCAL_STARTUP_ENVIRONMENT: [&str; 4] = [
-    "ACACIA_EDITOR_APP_SERVE",
-    "ACACIA_EDITOR_APP_CLOSE_PROBE",
-    "ACACIA_EDITOR_APP_SMOKE",
-    "ACACIA_EDITOR_WORLD_FILE",
-];
+const PROCESS_LOCAL_STARTUP_ENVIRONMENT: [&str; 1] = ["ACACIA_EDITOR_WORLD_FILE"];
 
 pub mod workflow;
 

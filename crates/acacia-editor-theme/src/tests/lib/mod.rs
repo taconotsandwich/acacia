@@ -20,7 +20,7 @@ fn token_names_are_unique() {
 }
 
 #[test]
-fn token_names_are_valid_slint_identifiers() {
+fn token_names_are_valid_style_identifiers() {
     for name in token_names() {
         let bytes = name.as_bytes();
         assert!(
@@ -31,7 +31,7 @@ fn token_names_are_valid_slint_identifiers() {
             bytes.iter().all(|byte| {
                 byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-'
             }),
-            "theme token name contains an invalid Slint identifier byte: `{name}`"
+            "theme token name contains an invalid style identifier byte: `{name}`"
         );
         assert!(
             !name.ends_with('-'),

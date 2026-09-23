@@ -1,5 +1,3 @@
-use std::fmt::Write as _;
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Rgba8 {
     pub red: u8,
@@ -105,8 +103,8 @@ pub const CONTENT_INSET: f32 = 8.0;
 /// right of the leading content inset so the fold chevron sits in the gutter
 /// to its left. Section titles own this column; the field-row labels beneath
 /// a section do NOT nest under it — they hug the row's leading edge at a small
-/// 6px inset symmetric with the value area's 6px trailing inset (see
-/// field_editor.slint). One constant so section titles stay on the same x
+/// 6px inset symmetric with the value area's 6px trailing inset.
+/// One constant so section titles stay on the same x
 /// regardless of whether the section carries an enable checkbox.
 pub const TEXT_COLUMN: f32 = CONTENT_INSET + 10.0;
 
@@ -230,75 +228,6 @@ pub const LENGTH_TOKENS: [(&str, f32); 48] = [
 ];
 
 pub const STRING_TOKENS: [(&str, &str); 1] = [("ui-font", UI_FONT)];
-
-pub fn slint_tokens_source() -> String {
-    assert_tokens_present("color", &COLOR_TOKENS);
-    assert_tokens_present("length", &LENGTH_TOKENS);
-    assert_tokens_present("string", &STRING_TOKENS);
-
-    let mut source = String::from("export global Theme {\n");
-    for &(name, value) in &COLOR_TOKENS {
-        assert_valid_token_name(name);
-        writeln!(
-            source,
-            "    out property <color> {name}: #{:02x}{:02x}{:02x}{:02x};",
-            value.red, value.green, value.blue, value.alpha
-        )
-        .expect("writing to a String cannot fail");
-    }
-    for &(name, value) in &LENGTH_TOKENS {
-        assert_valid_token_name(name);
-        assert!(
-            value.is_finite(),
-            "theme length token `{name}` must be finite"
-        );
-        writeln!(source, "    out property <length> {name}: {value}px;")
-            .expect("writing to a String cannot fail");
-    }
-    for &(name, value) in &STRING_TOKENS {
-        assert_valid_token_name(name);
-        write!(source, "    out property <string> {name}: \"")
-            .expect("writing to a String cannot fail");
-        for character in value.chars() {
-            match character {
-                '\\' => source.push_str("\\\\"),
-                '"' => source.push_str("\\\""),
-                '\n' => source.push_str("\\n"),
-                character if character.is_control() => {
-                    panic!("theme string token `{name}` contains an unsupported control character")
-                }
-                character => source.push(character),
-            }
-        }
-        source.push_str("\";\n");
-    }
-    source.push_str("}\n");
-    source
-}
-
-fn assert_tokens_present<T>(kind: &str, tokens: &[T]) {
-    assert!(
-        !tokens.is_empty(),
-        "theme {kind} token array must not be empty"
-    );
-}
-
-fn assert_valid_token_name(name: &str) {
-    let mut characters = name.chars();
-    let starts_with_lowercase = characters
-        .next()
-        .is_some_and(|character| character.is_ascii_lowercase());
-    let has_valid_characters = characters.all(|character| {
-        character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-'
-    });
-    assert!(
-        starts_with_lowercase
-            && has_valid_characters
-            && !name.ends_with('-')
-            && !name.contains("--"),
-        "malformed Slint theme token name `{name}`"
-    );
-}
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

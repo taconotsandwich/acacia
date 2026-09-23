@@ -1,3 +1,5 @@
+#![cfg(feature = "editor-package-acacia-editor")]
+
 extern crate acacia_editor_ui;
 
 use acacia_app::App;

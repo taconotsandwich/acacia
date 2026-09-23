@@ -69,9 +69,9 @@ pub struct GraphHit {
 /// surface coordinate space as `graph_wire_at`; unit-testable without any UI.
 ///
 /// Within a kind, overlapping rects resolve to the one painted on top. The
-/// Slint model pushes each kind's rows in ascending-id order (see the
-/// `sort_by_key(|.| .id)` passes in `project`) and a Slint `for` paints in
-/// model order, so the greatest-id row paints last and lands topmost. Node,
+/// projection lists each kind's rows in ascending-id order (see the
+/// `sort_by_key(|.| .id)` passes in `project`) and the graph surface paints in
+/// row order, so the greatest-id row paints last and lands topmost. Node,
 /// group and note passes therefore pick the *greatest*-id covering rect, so a
 /// click lands on what the user sees, not on whatever is buried underneath.
 /// Ports keep first-match: they are the highest-priority kind and never
@@ -133,7 +133,7 @@ where
 
 /// The topmost element of the selected kind whose rect covers the point: the
 /// greatest-id covering rect, found by scanning the `BTreeMap` in descending
-/// order. Greatest id = last pushed to the Slint model = last painted = drawn
+/// order. Greatest id = last row the surface lists = last painted = drawn
 /// on top (see `graph_hit_at`), so this returns the element the user sees when
 /// same-kind rects overlap. Deterministic, matching the projection's stability.
 fn topmost_rect_hit<F>(
@@ -212,7 +212,7 @@ pub struct GraphCreateCandidate<'a> {
 /// grouping among equally-ranked entries. An empty or whitespace-only filter is
 /// the passthrough case: every index in source order, so the popover shows the
 /// full categorized list unchanged. Pure and UI-free, so it is unit-testable
-/// without any Slint or editor state.
+/// without any UI or editor state.
 pub fn rank_graph_create_options(
     candidates: &[GraphCreateCandidate<'_>],
     filter: &str,

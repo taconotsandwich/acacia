@@ -340,11 +340,3 @@ gpu-shell-viewport-model:
 gpu-host-viewport-model: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib -- --skip managed_editor:: --skip viewport::tests::capture
 
-# shell viewport presentation tests
-[group("gpu"), group("gpu-shell"), group("unix-desktop")]
-[metadata("id=gpu.shell-viewport-presentation", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "any")]
-[env("LP_NUM_THREADS", "0")]
-gpu-shell-viewport-presentation:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --bin acacia-editor-app --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui viewport::presentation_tests:: --
