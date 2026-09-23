@@ -40,6 +40,9 @@ pub(super) fn sprite_renderer_in_world(
         if let Some(color) = pending.color {
             renderer.color = color;
         }
+        if let Some(fill) = pending.fill {
+            renderer.fill = fill;
+        }
         if let Some(flip) = pending.flip_x {
             renderer.flags.set(FLAG_FLIP_X, flip);
         }

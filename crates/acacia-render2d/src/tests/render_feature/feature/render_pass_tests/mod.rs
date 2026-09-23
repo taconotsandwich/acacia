@@ -10,6 +10,7 @@ fn sprite(sort_key: u64, atlas: AssetId) -> CollectedSprite {
             pivot: [0; 2],
             color: [0; 4],
             flags_atlas: 0,
+            fill: [0; 4],
         },
         atlas_asset: atlas,
         atlas_texture: None,

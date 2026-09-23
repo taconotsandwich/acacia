@@ -74,6 +74,12 @@ pub enum PivotMode {
 /// sRGB → linear, multiplies, blends; the project's swapchain is sRGB so the
 /// final output is gamma-correct.
 ///
+/// **Fill**: `fill` is an sRGB colour whose alpha is the fill amount. The
+/// shader mixes the tinted texel colour toward `fill`'s RGB by that amount
+/// and keeps the texel's alpha mask, so a full fill paints the sprite's
+/// silhouette a solid colour. Tint RGB does not multiply the fill; tint
+/// alpha still fades it.
+///
 /// **Flip semantics**: texture-flip (UV swap). The sprite's world anchor
 /// does not move when flipped, so child entities and physics colliders stay
 /// put.
@@ -85,6 +91,8 @@ pub struct SpriteRenderer {
     pub pivot: Vec2,
     /// sRGB tint multiplier. `[1.0; 4]` = no tint.
     pub color: [f32; 4],
+    /// sRGB fill colour; alpha is the fill amount. `[0.0; 4]` = no fill.
+    pub fill: [f32; 4],
     pub sort_layer: u8,
     pub order_in_layer: i16,
     pub flags: SpriteRendererFlags,
@@ -92,12 +100,13 @@ pub struct SpriteRenderer {
 
 impl SpriteRenderer {
     /// New renderer with the given sprite. Defaults to visible, white tint,
-    /// asset-baked pivot, layer 0 / order 0.
+    /// no fill, asset-baked pivot, layer 0 / order 0.
     pub fn new(sprite: Handle<Sprite>) -> Self {
         Self {
             sprite,
             pivot: Vec2::splat(0.5),
             color: [1.0; 4],
+            fill: [0.0; 4],
             sort_layer: 0,
             order_in_layer: 0,
             flags: SpriteRendererFlags::DEFAULT,
@@ -106,6 +115,11 @@ impl SpriteRenderer {
 
     pub fn with_color(mut self, c: [f32; 4]) -> Self {
         self.color = c;
+        self
+    }
+
+    pub fn with_fill(mut self, fill: [f32; 4]) -> Self {
+        self.fill = fill;
         self
     }
 

@@ -18199,6 +18199,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Set the sprite's sRGB fill colour; alpha is the fill amount and each channel must be finite in 0..1.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_fill")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render2d_sprite_renderer_set_fill_native(Entity entity, IntPtr fill);
+
+    internal static StatusCode acacia_render2d_sprite_renderer_set_fill(Entity entity, IntPtr fill)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render2d_sprite_renderer_set_fill_native(entity, fill);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render2d_sprite_renderer_set_fill_native(entity, fill);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_set_fill", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the sprite's sRGB fill colour and fill amount.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_get_fill")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render2d_sprite_renderer_get_fill_native(Entity entity, IntPtr out_fill);
+
+    internal static StatusCode acacia_render2d_sprite_renderer_get_fill(Entity entity, IntPtr out_fill)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render2d_sprite_renderer_get_fill_native(entity, out_fill);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render2d_sprite_renderer_get_fill_native(entity, out_fill);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_get_fill", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Add a SpriteRenderer at runtime. Duplicate components return AlreadyExists.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_add")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

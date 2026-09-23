@@ -479,6 +479,7 @@ fn build_instance(
         pivot: [quantize_unorm16(pivot.x), quantize_unorm16(pivot.y)],
         color: quantize_color(renderer.color),
         flags_atlas: pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index),
+        fill: quantize_color(renderer.fill),
     }
 }
 

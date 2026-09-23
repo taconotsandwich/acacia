@@ -25,6 +25,7 @@ struct VertexInput {
     @location(5) pivot: vec2<f32>,
     @location(6) color: vec4<f32>,
     @location(7) flags_atlas: u32,
+    @location(8) fill: vec4<f32>,
 };
 
 struct VertexOutput {
@@ -33,6 +34,7 @@ struct VertexOutput {
     @location(1) tint: vec4<f32>,
     @location(2) region_min: vec2<f32>,
     @location(3) region_max: vec2<f32>,
+    @location(4) fill: vec4<f32>,
 };
 
 fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
@@ -92,6 +94,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     out.tint = in.color;
     out.region_min = region_min;
     out.region_max = region_max;
+    out.fill = in.fill;
     return out;
 }
 
@@ -114,10 +117,26 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let tint_linear = vec4<f32>(srgb_to_linear(in.tint.rgb), in.tint.a);
 
     let color = sampled.rgb * tint_linear.rgb;
+    // Fill replaces the tinted colour by `fill.a` and keeps the texel's alpha
+    // mask; tint RGB does not apply to it. A premultiplied atlas stores RGB
+    // scaled by coverage, so the fill colour is scaled by the sampled alpha
+    // too, in the space the target blends in: encoded on a non-sRGB target,
+    // linear otherwise. A full fill then composites exactly the fill colour at
+    // the coverage the alpha channel claims.
+#ifdef PREMULTIPLIED_ALPHA
 #ifdef TARGET_NEEDS_SRGB_ENCODE
-    let encoded = linear_to_srgb(color);
+    let fill_linear = srgb_to_linear(in.fill.rgb * sampled.a);
 #else
-    let encoded = color;
+    let fill_linear = srgb_to_linear(in.fill.rgb) * sampled.a;
+#endif
+#else
+    let fill_linear = srgb_to_linear(in.fill.rgb);
+#endif
+    let filled = mix(color, fill_linear, in.fill.a);
+#ifdef TARGET_NEEDS_SRGB_ENCODE
+    let encoded = linear_to_srgb(filled);
+#else
+    let encoded = filled;
 #endif
     // The pipeline and this variant are chosen per atlas alpha mode. Straight
     // atlases blend `(SrcAlpha, OneMinusSrcAlpha)`, which applies the output

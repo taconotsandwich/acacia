@@ -43,6 +43,7 @@ struct VertexInput {
     @location(5) pivot: vec2<f32>,
     @location(6) color: vec4<f32>,
     @location(7) flags_atlas: u32,
+    @location(8) fill: vec4<f32>,
 };
 
 struct VertexOutput {
@@ -53,6 +54,7 @@ struct VertexOutput {
     @location(3) region_max: vec2<f32>,
     @location(4) tangent: vec3<f32>,
     @location(5) bitangent: vec3<f32>,
+    @location(6) fill: vec4<f32>,
 };
 
 struct FragmentOutput {
@@ -118,6 +120,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     out.tint = in.color;
     out.region_min = region_min;
     out.region_max = region_max;
+    out.fill = in.fill;
 
     let flip_sign_x = select(1.0, -1.0, flip_x);
     let flip_sign_y = select(1.0, -1.0, flip_y);
@@ -165,10 +168,22 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
 
     var out: FragmentOutput;
     let color = sampled.rgb * tint_linear.rgb;
+    // Fill mixes toward the fill colour and keeps the alpha mask (see
+    // sprite.wgsl).
+#ifdef PREMULTIPLIED_ALPHA
 #ifdef TARGET_NEEDS_SRGB_ENCODE
-    let encoded = linear_to_srgb(color);
+    let fill_linear = srgb_to_linear(in.fill.rgb * sampled.a);
 #else
-    let encoded = color;
+    let fill_linear = srgb_to_linear(in.fill.rgb) * sampled.a;
+#endif
+#else
+    let fill_linear = srgb_to_linear(in.fill.rgb);
+#endif
+    let filled = mix(color, fill_linear, in.fill.a);
+#ifdef TARGET_NEEDS_SRGB_ENCODE
+    let encoded = linear_to_srgb(filled);
+#else
+    let encoded = filled;
 #endif
     // Premultiplied atlases blend `(One, OneMinusSrcAlpha)`, so the tint alpha
     // scales the encoded RGB as well (see sprite.wgsl).

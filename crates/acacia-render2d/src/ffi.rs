@@ -12,8 +12,8 @@
 //! back its own writes before they land.
 //!
 //! This crate owns the sprite renderer domain's `#[no_mangle] extern "C"`
-//! exports. The handle, color and lifecycle descriptors live beside them in
-//! `api/sprite_renderer.toml`, registered with acacia-bindgen through
+//! exports. The handle, color, fill and lifecycle descriptors live beside them
+//! in `api/sprite_renderer.toml`, registered with acacia-bindgen through
 //! `API_SOURCE_DIRS`; the eight flag entry points are declared in the central
 //! `manual_web.toml`, the cross-domain catalog of `skip_csharp` declarations,
 //! and stay there. The table below is the crate's side of the
@@ -87,7 +87,8 @@ pub use lifecycle::{acacia_render2d_sprite_renderer_add, acacia_render2d_sprite_
 use state::{read_sprite_renderer, update_sprite_renderer};
 
 pub use color::{
-    acacia_render2d_sprite_renderer_get_color, acacia_render2d_sprite_renderer_set_color,
+    acacia_render2d_sprite_renderer_get_color, acacia_render2d_sprite_renderer_get_fill,
+    acacia_render2d_sprite_renderer_set_color, acacia_render2d_sprite_renderer_set_fill,
 };
 pub use properties::{
     acacia_render2d_sprite_renderer_get_flip_x, acacia_render2d_sprite_renderer_get_flip_y,
@@ -105,6 +106,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_render2d_sprite_renderer_add,
         acacia_render2d_sprite_renderer_remove,
         acacia_render2d_sprite_renderer_get_color,
+        acacia_render2d_sprite_renderer_get_fill,
         acacia_render2d_sprite_renderer_get_flip_x,
         acacia_render2d_sprite_renderer_get_flip_y,
         acacia_render2d_sprite_renderer_get_sorting_order,
@@ -112,6 +114,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_render2d_sprite_renderer_get_visible,
         acacia_render2d_sprite_renderer_set_flip_x,
         acacia_render2d_sprite_renderer_set_color,
+        acacia_render2d_sprite_renderer_set_fill,
         acacia_render2d_sprite_renderer_set_flip_y,
         acacia_render2d_sprite_renderer_set_sorting_order,
         acacia_render2d_sprite_renderer_set_sprite,
