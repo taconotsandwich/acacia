@@ -1,27 +1,61 @@
 use std::ops::Range;
+use std::sync::Arc;
 
 use super::play::validate_non_negative;
 use super::{AudioState, TrackedVoice};
 use crate::command::AudioCommand;
-use crate::{AudioError, VoiceId};
+use crate::stream::source::StreamSource;
+use crate::stream::worker::StreamOpen;
+use crate::{AudioClipData, AudioError, VoiceId};
 
 const LOOP_REGION_REASON: &str = "must be a non-empty source-frame range within the clip";
 
+impl TrackedVoice {
+    fn streamed(&self) -> bool {
+        matches!(self.clip.data, AudioClipData::Streaming { .. })
+    }
+
+    fn frame_at(&self, seconds: f64) -> u64 {
+        (seconds * f64::from(self.clip.sample_rate)).min(u64::MAX as f64) as u64
+    }
+
+    /// The clip frame the mixer last reported for this voice.
+    fn current_frame(&self) -> u64 {
+        self.frame_at(self.monitor.position_seconds().max(0.0))
+            .min(self.clip.frames)
+    }
+
+    /// Whether a stream needs a new decoder for these loop settings. Turning
+    /// looping off keeps the open ring and plays on into the outro.
+    fn stream_loop_reopens(&self, looping: bool, region: &Option<Range<u64>>) -> bool {
+        if looping {
+            !(self.looping && *region == self.loop_region)
+        } else {
+            region.is_some() && *region != self.loop_region
+        }
+    }
+}
+
 impl AudioState {
     /// Move a playing voice to `seconds` from the start of its clip. The mixer
-    /// applies the jump behind a short gain ramp so it does not click.
+    /// applies the jump behind a short gain ramp so it does not click. A
+    /// streamed voice decodes again from the new position first.
     pub fn seek(&mut self, voice_id: VoiceId, seconds: f32) -> Result<(), AudioError> {
         validate_non_negative(seconds, "seconds")?;
         let tracked = self.tracked(voice_id)?;
-        let (sample_rate, clip_frames) = (tracked.clip_sample_rate, tracked.clip_frames);
-        let frame = (f64::from(seconds) * f64::from(sample_rate)).min(u64::MAX as f64) as u64;
-        if frame > clip_frames {
+        let frame = tracked.frame_at(f64::from(seconds));
+        if frame > tracked.clip.frames {
             return Err(AudioError::SeekOutOfRange {
                 requested: frame,
-                total: clip_frames,
+                total: tracked.clip.frames,
             });
         }
-        self.send_control(AudioCommand::SeekVoice { voice_id, frame })?;
+        if tracked.streamed() {
+            let (looping, region) = (tracked.looping, tracked.loop_region.clone());
+            self.reopen_stream(voice_id, frame, looping, region)?;
+        } else {
+            self.send_control(AudioCommand::SeekVoice { voice_id, frame })?;
+        }
         if let Some(voice) = self.find_voice_mut(voice_id) {
             voice.playback_position = frame;
         }
@@ -35,7 +69,7 @@ impl AudioState {
         voice_id: VoiceId,
         region: Option<Range<u64>>,
     ) -> Result<(), AudioError> {
-        let clip_frames = self.tracked(voice_id)?.clip_frames;
+        let clip_frames = self.tracked(voice_id)?.clip.frames;
         if region
             .as_ref()
             .is_some_and(|region| region.start >= region.end || region.end > clip_frames)
@@ -45,31 +79,13 @@ impl AudioState {
                 reason: LOOP_REGION_REASON,
             });
         }
-        let looping = region.is_some();
-        self.send_control(AudioCommand::SetVoiceLoop {
-            voice_id,
-            looping,
-            loop_region: region.clone(),
-        })?;
-        if let Some(tracked) = self.tracked_voices.get_mut(&voice_id) {
-            tracked.looping = looping;
-            tracked.loop_region = region;
-        }
-        Ok(())
+        self.apply_loop(voice_id, region.is_some(), region)
     }
 
     /// Turn looping on or off while keeping the current region.
     pub fn set_looping(&mut self, voice_id: VoiceId, looping: bool) -> Result<(), AudioError> {
-        let loop_region = self.tracked(voice_id)?.loop_region.clone();
-        self.send_control(AudioCommand::SetVoiceLoop {
-            voice_id,
-            looping,
-            loop_region,
-        })?;
-        if let Some(tracked) = self.tracked_voices.get_mut(&voice_id) {
-            tracked.looping = looping;
-        }
-        Ok(())
+        let region = self.tracked(voice_id)?.loop_region.clone();
+        self.apply_loop(voice_id, looping, region)
     }
 
     pub fn voice_looping(&self, voice_id: VoiceId) -> bool {
@@ -84,21 +100,109 @@ impl AudioState {
             .and_then(|tracked| tracked.loop_region.clone())
     }
 
+    fn apply_loop(
+        &mut self,
+        voice_id: VoiceId,
+        looping: bool,
+        region: Option<Range<u64>>,
+    ) -> Result<(), AudioError> {
+        let tracked = self.tracked(voice_id)?;
+        let mut region = region;
+        if tracked.streamed() && tracked.stream_loop_reopens(looping, &region) {
+            // A stream loops through its decoder, which needs a region.
+            if looping && region.is_none() {
+                region = Some(0..tracked.clip.frames);
+            }
+            let frame = tracked.current_frame();
+            self.reopen_stream(voice_id, frame, looping, region.clone())?;
+        } else {
+            self.send_control(AudioCommand::SetVoiceLoop {
+                voice_id,
+                looping,
+                loop_region: region.clone(),
+            })?;
+        }
+        if let Some(tracked) = self.tracked_voices.get_mut(&voice_id) {
+            tracked.looping = looping;
+            tracked.loop_region = region;
+        }
+        Ok(())
+    }
+
+    /// Decode the clip again from `frame` with the given loop and hand the
+    /// new stream to the mixer, which swaps it in behind the seek ramp.
+    fn reopen_stream(
+        &self,
+        voice_id: VoiceId,
+        frame: u64,
+        looping: bool,
+        region: Option<Range<u64>>,
+    ) -> Result<(), AudioError> {
+        let clip = &self.tracked(voice_id)?.clip;
+        let AudioClipData::Streaming {
+            path,
+            codec,
+            encoded,
+        } = &clip.data
+        else {
+            return Ok(());
+        };
+        let source = match encoded {
+            Some(bytes) => StreamSource::Bytes(Arc::clone(bytes)),
+            None => StreamSource::Path(path.clone()),
+        };
+        // A looping voice wraps into its region. A keyed-off voice past its
+        // region has left the loop and plays out as a plain stream.
+        let (frame, region) = match region {
+            Some(region) if frame >= region.end => {
+                if looping {
+                    let length = region.end - region.start;
+                    (region.start + (frame - region.start) % length, Some(region))
+                } else {
+                    (frame, None)
+                }
+            }
+            region => (frame, region),
+        };
+        let streams = self.streams.as_ref().ok_or(AudioError::InvalidParameter {
+            name: "voice",
+            reason: "is not playing",
+        })?;
+        let (stream, release) = streams.reopen(StreamOpen {
+            source,
+            codec: *codec,
+            source_rate: clip.sample_rate,
+            output_rate: self.clock.sample_rate(),
+            channels: clip.channels,
+            latency_ms: self.runtime_config.stream_ring_ms,
+            start_frame: frame,
+            looping,
+            loop_region: region.clone(),
+            total_frames: clip.frames,
+        })?;
+        let (start_frame, looping, offset_seconds) = if region.is_some() {
+            (frame, looping, 0.0)
+        } else {
+            (0, false, frame as f64 / f64::from(clip.sample_rate))
+        };
+        self.send_control(AudioCommand::ReplaceStream {
+            voice_id,
+            stream,
+            release,
+            start_frame,
+            looping,
+            loop_region: region,
+            offset_seconds,
+        })
+    }
+
     fn tracked(&self, voice_id: VoiceId) -> Result<&TrackedVoice, AudioError> {
-        let tracked = self
-            .tracked_voices
+        self.tracked_voices
             .get(&voice_id)
             .ok_or(AudioError::InvalidParameter {
                 name: "voice",
                 reason: "is not playing",
-            })?;
-        if tracked.streamed {
-            return Err(AudioError::InvalidParameter {
-                name: "voice",
-                reason: "streamed voices cannot change their playhead yet",
-            });
-        }
-        Ok(tracked)
+            })
     }
 }
 

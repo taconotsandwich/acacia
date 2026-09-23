@@ -1,14 +1,33 @@
 use super::*;
+use crate::mixer::reclaim::{Reclaim, Reclaimer};
 use crate::voice::fade::FadeShape;
+use crate::voice::stream::{StreamingVoiceConsumer, StreamingVoiceSource};
 
 /// Gain ramp on either side of a seek. Two milliseconds keeps the jump
 /// inaudible on sustained material and costs less latency than one small
 /// render block.
 const SEEK_RAMP_SECONDS: f64 = 0.002;
 
-#[derive(Debug, Clone, Copy)]
+/// A freshly opened stream waiting to take over a streamed voice.
+#[derive(Debug)]
+pub(crate) struct StreamReplacement {
+    pub stream: StreamingVoiceSource,
+    pub release: Option<StreamingVoiceSource>,
+    pub start_frame: u64,
+    pub looping: bool,
+    pub loop_region: Option<std::ops::Range<u64>>,
+    pub offset_seconds: f64,
+}
+
+#[derive(Debug)]
+pub(crate) enum SeekTarget {
+    Frame(u64),
+    Stream(StreamReplacement),
+}
+
+#[derive(Debug)]
 pub(crate) struct PendingSeek {
-    pub frame: u64,
+    pub target: SeekTarget,
     pub at: u64,
 }
 
@@ -16,6 +35,15 @@ pub(super) fn seek_ramp_frames(sample_rate: u32) -> u32 {
     (SEEK_RAMP_SECONDS * f64::from(sample_rate))
         .round()
         .max(1.0) as u32
+}
+
+fn discard_target(target: SeekTarget, reclaimer: &mut Reclaimer) {
+    if let SeekTarget::Stream(replacement) = target {
+        reclaimer.defer(Reclaim::StreamSource(replacement.stream));
+        if let Some(release) = replacement.release {
+            reclaimer.defer(Reclaim::StreamSource(release));
+        }
+    }
 }
 
 impl ActiveVoice {
@@ -43,29 +71,110 @@ impl ActiveVoice {
         self.resample_phase = 0.0;
         self.resample_history.clear();
         if let Some(monitor) = &self.monitor {
-            monitor.rebase(frame as f64 / f64::from(self.clip_sample_rate));
+            monitor.rebase(frame as f64 / f64::from(self.clip_sample_rate), 0.0);
         }
     }
 
-    /// Replace the loop settings of a buffered voice. A region outside the
-    /// clip leaves the voice unchanged.
+    /// Swap in the replacement stream and play it from its first frame. The
+    /// old sources go back to the worker for release.
+    fn replace_stream(&mut self, replacement: StreamReplacement, reclaimer: &mut Reclaimer) {
+        let StreamReplacement {
+            stream,
+            release,
+            start_frame,
+            looping,
+            loop_region,
+            offset_seconds,
+        } = replacement;
+        let channels = u64::from(stream.channels());
+        self.clip_sample_rate = stream.sample_rate();
+        self.clip_channels = stream.channels();
+        let old = std::mem::replace(&mut self.sample_source, VoiceSampleSource::Stream(stream));
+        if let VoiceSampleSource::Stream(old) = old {
+            reclaimer.defer(Reclaim::StreamSource(old));
+        }
+        if let Some(old) = std::mem::replace(&mut self.release_source, release) {
+            reclaimer.defer(Reclaim::StreamSource(old));
+        }
+        self.playback_position = start_frame.saturating_mul(channels);
+        self.resample_phase = 0.0;
+        self.resample_history.clear();
+        self.looping = looping;
+        self.loop_region = loop_region;
+        if let Some(monitor) = &self.monitor {
+            monitor.rebase(
+                start_frame as f64 / f64::from(self.clip_sample_rate),
+                offset_seconds,
+            );
+        }
+    }
+
+    fn apply_seek_target(&mut self, target: SeekTarget, reclaimer: &mut Reclaimer) {
+        match target {
+            SeekTarget::Frame(frame) => self.seek_to(frame),
+            SeekTarget::Stream(replacement) => self.replace_stream(replacement, reclaimer),
+        }
+    }
+
+    /// Whether the pending target can take over. A replacement stream waits
+    /// until the worker has primed its ring so the jump lands on audio.
+    fn seek_target_ready(&self) -> bool {
+        match &self.pending_seek {
+            Some(PendingSeek {
+                target: SeekTarget::Stream(replacement),
+                ..
+            }) => replacement.stream.is_primed(),
+            _ => true,
+        }
+    }
+
+    fn is_streamed(&self) -> bool {
+        matches!(self.sample_source, VoiceSampleSource::Stream(_))
+    }
+
+    /// Replace the loop settings. A buffered voice takes any region inside
+    /// the clip. A stream decodes its region on the worker, so only the flag
+    /// moves here and a new region arrives as a replacement stream.
     pub(super) fn set_loop(&mut self, looping: bool, loop_region: Option<std::ops::Range<u64>>) {
         let channels = usize::from(self.clip_channels);
-        let VoiceSampleSource::Buffer(clip_data) = &self.sample_source else {
-            return;
-        };
         if channels == 0 {
             return;
         }
-        let total_frames = (clip_data.len() / channels) as u64;
-        if loop_region
-            .as_ref()
-            .is_some_and(|region| region.start >= region.end || region.end > total_frames)
-        {
-            return;
+        match &self.sample_source {
+            VoiceSampleSource::Buffer(clip_data) => {
+                let total_frames = (clip_data.len() / channels) as u64;
+                if loop_region
+                    .as_ref()
+                    .is_some_and(|region| region.start >= region.end || region.end > total_frames)
+                {
+                    return;
+                }
+                self.looping = looping;
+                self.loop_region = loop_region;
+            }
+            VoiceSampleSource::Stream(_) => {
+                self.looping = looping && self.loop_region.is_some();
+                if let Some(PendingSeek {
+                    target: SeekTarget::Stream(replacement),
+                    ..
+                }) = &mut self.pending_seek
+                {
+                    replacement.looping = looping && replacement.loop_region.is_some();
+                }
+            }
         }
-        self.looping = looping;
-        self.loop_region = loop_region;
+    }
+
+    /// Stop looping now and on any stream about to take over.
+    pub(super) fn key_off(&mut self) {
+        self.looping = false;
+        if let Some(PendingSeek {
+            target: SeekTarget::Stream(replacement),
+            ..
+        }) = &mut self.pending_seek
+        {
+            replacement.looping = false;
+        }
     }
 
     fn loop_bounds(&self, total_frames: u64) -> (u64, u64) {
@@ -76,26 +185,66 @@ impl ActiveVoice {
 }
 
 impl MixerEngine {
-    /// Start the ramp down now and jump once it reaches silence. A second
-    /// seek before the jump only replaces the target frame.
+    /// Seek a buffered voice. Streams move through `queue_stream_replacement`.
     pub(super) fn queue_seek(&mut self, voice_id: VoiceId, frame: u64) {
-        if let Some(scheduled) = self.scheduled_voices.get_mut(&voice_id) {
-            scheduled.voice.seek_to(frame);
+        if self
+            .voice_mut(&voice_id)
+            .is_some_and(|voice| voice.is_streamed())
+        {
             return;
         }
+        self.queue_transport(voice_id, SeekTarget::Frame(frame));
+    }
+
+    /// Claim the replacement stream for `voice_id` and queue the swap. A
+    /// voice that already finished sends the claimed sources back to the
+    /// worker.
+    pub(super) fn queue_stream_replacement(
+        &mut self,
+        voice_id: VoiceId,
+        stream: StreamingVoiceConsumer,
+        release: Option<StreamingVoiceConsumer>,
+        replacement: impl FnOnce(
+            StreamingVoiceSource,
+            Option<StreamingVoiceSource>,
+        ) -> StreamReplacement,
+    ) {
+        let stream = stream.claim();
+        let release = release.map(StreamingVoiceConsumer::claim);
+        self.queue_transport(voice_id, SeekTarget::Stream(replacement(stream, release)));
+    }
+
+    /// Start the ramp down now and jump once it reaches silence. A second
+    /// target before the jump replaces the first and keeps its time.
+    fn queue_transport(&mut self, voice_id: VoiceId, target: SeekTarget) {
         let ramp = seek_ramp_frames(self.output_sample_rate);
         let now = self.clock.current_samples();
+        if let Some(scheduled) = self.scheduled_voices.get_mut(&voice_id) {
+            scheduled
+                .voice
+                .apply_seek_target(target, &mut self.reclaimer);
+            return;
+        }
         let Some(voice) = self.active_voices.get_mut(&voice_id) else {
+            discard_target(target, &mut self.reclaimer);
             return;
         };
-        let at = voice
-            .pending_seek
-            .map_or(now.saturating_add(u64::from(ramp)), |pending| pending.at);
-        if voice.pending_seek.is_none() {
-            voice.seek_ramp =
-                FadeState::new_transition(voice.seek_ramp.current, 0.0, ramp, FadeShape::Linear);
-        }
-        voice.pending_seek = Some(PendingSeek { frame, at });
+        let at = match voice.pending_seek.take() {
+            Some(pending) => {
+                discard_target(pending.target, &mut self.reclaimer);
+                pending.at
+            }
+            None => {
+                voice.seek_ramp = FadeState::new_transition(
+                    voice.seek_ramp.current,
+                    0.0,
+                    ramp,
+                    FadeShape::Linear,
+                );
+                now.saturating_add(u64::from(ramp))
+            }
+        };
+        voice.pending_seek = Some(PendingSeek { target, at });
     }
 
     /// The next DSP sample at which a voice jumps, so the render splits its
@@ -105,18 +254,25 @@ impl MixerEngine {
             .slots()
             .iter()
             .flatten()
-            .filter_map(|voice| voice.pending_seek.map(|pending| pending.at))
+            .filter_map(|voice| voice.pending_seek.as_ref().map(|pending| pending.at))
             .min()
     }
 
     pub(super) fn apply_transport_at(&mut self, sample: u64) {
         let ramp = seek_ramp_frames(self.output_sample_rate);
+        let reclaimer = &mut self.reclaimer;
         for voice in self.active_voices.slots_mut().iter_mut().flatten() {
-            let Some(pending) = voice.pending_seek.filter(|pending| pending.at <= sample) else {
+            let due = voice
+                .pending_seek
+                .as_ref()
+                .is_some_and(|pending| pending.at <= sample);
+            if !due || !voice.seek_target_ready() {
+                continue;
+            }
+            let Some(pending) = voice.pending_seek.take() else {
                 continue;
             };
-            voice.pending_seek = None;
-            voice.seek_to(pending.frame);
+            voice.apply_seek_target(pending.target, reclaimer);
             voice.seek_ramp = FadeState::new_fade_in(ramp, FadeShape::Linear);
         }
     }

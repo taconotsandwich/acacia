@@ -29,6 +29,7 @@ pub(crate) enum Reclaim {
     Spatial(SpatialParams),
     Effect(Box<dyn crate::dsp::DspEffect>),
     Graph(Box<crate::mixer::graph::BusGraph>),
+    StreamSource(crate::voice::stream::StreamingVoiceSource),
     RuntimeUpdate(Box<crate::transport::RuntimeUpdate>),
 }
 
@@ -119,6 +120,7 @@ pub(crate) fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
             Reclaim::Spatial(spatial) => drop(spatial),
             Reclaim::Effect(effect) => drop(effect),
             Reclaim::Graph(graph) => drop(graph),
+            Reclaim::StreamSource(stream) => drop(stream),
             Reclaim::RuntimeUpdate(update) => drop(update),
         }
         drained += 1;

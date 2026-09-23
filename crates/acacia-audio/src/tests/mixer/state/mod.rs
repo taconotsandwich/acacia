@@ -37,6 +37,7 @@ include!("streaming.rs");
 include!("fixed_capacity.rs");
 include!("allocation.rs");
 include!("playhead.rs");
+include!("stream_playhead.rs");
 
 #[cfg(all(feature = "wav", not(target_arch = "wasm32")))]
 mod realtime;

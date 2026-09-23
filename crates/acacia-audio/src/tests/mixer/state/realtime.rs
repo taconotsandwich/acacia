@@ -1,7 +1,10 @@
 use super::*;
 use crate::config::{BusConfig, MasterConfig};
 use crate::dsp::DspEffectConfig;
-use crate::stream::{source::StreamSource, worker::StreamDriver};
+use crate::stream::{
+    source::StreamSource,
+    worker::{StreamDriver, StreamOpen},
+};
 use crate::test_allocation::measure_memory_operations;
 use std::time::{Duration, Instant};
 
@@ -136,18 +139,18 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
                 }
             } else {
                 let (stream, release) = driver
-                    .open(
-                        encoded.clone(),
-                        crate::AudioCodec::Wav,
-                        44_100,
-                        RATE,
-                        2,
-                        1_500,
-                        0,
-                        true,
-                        None,
-                        44_100,
-                    )
+                    .open(StreamOpen {
+                        source: encoded.clone(),
+                        codec: crate::AudioCodec::Wav,
+                        source_rate: 44_100,
+                        output_rate: RATE,
+                        channels: 2,
+                        latency_ms: 1_500,
+                        start_frame: 0,
+                        looping: true,
+                        loop_region: None,
+                        total_frames: 44_100,
+                    })
                     .unwrap();
                 AudioCommand::PlayStream {
                     voice_id: VoiceId(id as u32),

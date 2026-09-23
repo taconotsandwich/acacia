@@ -314,12 +314,13 @@ fn a_second_seek_while_pending_replaces_the_frame_and_keeps_the_jump_time() {
     seek(&mut mixer, 2_000);
     render_mono(&mut mixer, 46);
 
-    let pending = mixer
-        .active_voices
-        .get(&VoiceId(1))
-        .unwrap()
-        .pending_seek
-        .map(|pending| (pending.frame, pending.at));
+    let pending = match &mixer.active_voices.get(&VoiceId(1)).unwrap().pending_seek {
+        Some(super::playhead::PendingSeek {
+            target: super::playhead::SeekTarget::Frame(frame),
+            at,
+        }) => Some((*frame, *at)),
+        _ => None,
+    };
     assert_eq!(pending, Some((2_000, 106)));
 
     let output = render_mono(&mut mixer, 1);

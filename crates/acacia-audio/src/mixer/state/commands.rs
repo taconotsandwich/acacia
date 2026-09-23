@@ -74,7 +74,7 @@ impl MixerEngine {
             }
             AudioCommand::KeyOffVoice { voice_id } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {
-                    voice.looping = false;
+                    voice.key_off();
                 }
             }
             AudioCommand::StopVoice { voice_id, fade } => {
@@ -341,6 +341,26 @@ impl MixerEngine {
                     voice.set_loop(looping, loop_region);
                 }
             }
+            AudioCommand::ReplaceStream {
+                voice_id,
+                stream,
+                release,
+                start_frame,
+                looping,
+                loop_region,
+                offset_seconds,
+            } => {
+                self.queue_stream_replacement(voice_id, stream, release, |stream, release| {
+                    playhead::StreamReplacement {
+                        stream,
+                        release,
+                        start_frame,
+                        looping,
+                        loop_region,
+                        offset_seconds,
+                    }
+                });
+            }
         }
         Ok(())
     }
@@ -370,23 +390,32 @@ impl MixerEngine {
         {
             return true;
         }
-        if let AudioCommand::PlayStream {
-            stream,
-            release,
-            start,
-            ..
-        } = command
-        {
+        let stream_shape = match command {
+            AudioCommand::PlayStream {
+                stream,
+                release,
+                start,
+                ..
+            } => Some((stream, release.as_ref(), start.loop_region.as_ref())),
+            AudioCommand::ReplaceStream {
+                stream,
+                release,
+                loop_region,
+                ..
+            } => Some((stream, release.as_ref(), loop_region.as_ref())),
+            _ => None,
+        };
+        if let Some((stream, release, loop_region)) = stream_shape {
             let stream = stream.monitor();
-            let release = release.as_ref().map(|release| release.monitor());
+            let release = release.map(|release| release.monitor());
             if release.is_some_and(|release| {
                 release.sample_rate() != stream.sample_rate()
                     || release.channels() != stream.channels()
-                    || start.loop_region.is_none()
+                    || loop_region.is_none()
             }) {
                 return true;
             }
-            if start.loop_region.as_ref().is_some_and(|region| {
+            if loop_region.is_some_and(|region| {
                 region.start >= region.end
                     || region.end > u64::MAX / u64::from(stream.channels().max(1))
             }) {
@@ -405,7 +434,8 @@ impl MixerEngine {
                 }
                 (*clip_sample_rate, *clip_channels)
             }
-            AudioCommand::PlayStream { stream, .. } => {
+            AudioCommand::PlayStream { stream, .. }
+            | AudioCommand::ReplaceStream { stream, .. } => {
                 let stream = stream.monitor();
                 (stream.sample_rate(), stream.channels())
             }
@@ -515,7 +545,7 @@ impl MixerEngine {
         }
     }
 
-    fn voice_mut(&mut self, voice_id: &VoiceId) -> Option<&mut ActiveVoice> {
+    pub(super) fn voice_mut(&mut self, voice_id: &VoiceId) -> Option<&mut ActiveVoice> {
         if let Some(voice) = self.active_voices.get_mut(voice_id) {
             return Some(voice);
         }

@@ -79,11 +79,8 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
     assert!(weak.upgrade().is_none());
 }
 
-#[test]
 #[cfg(feature = "wav")]
-fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
-    let driver = StreamDriver::new(1, AudioDiagnostics::default(), reclaim_rx).unwrap();
+fn wav_source() -> StreamSource {
     let mut bytes = std::io::Cursor::new(Vec::new());
     let mut writer = hound::WavWriter::new(
         &mut bytes,
@@ -99,41 +96,37 @@ fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
         writer.write_sample(0.25_f32).unwrap();
     }
     writer.finalize().unwrap();
-    let source = StreamSource::Bytes(bytes.into_inner().into());
-    let (consumer, _) = driver
-        .open(
-            source.clone(),
-            AudioCodec::Wav,
-            48_000,
-            48_000,
-            1,
-            20,
-            0,
-            true,
-            None,
-            128,
-        )
-        .unwrap();
+    StreamSource::Bytes(bytes.into_inner().into())
+}
+
+#[cfg(feature = "wav")]
+fn wav_open(source: StreamSource, looping: bool) -> StreamOpen {
+    StreamOpen {
+        source,
+        codec: AudioCodec::Wav,
+        source_rate: 48_000,
+        output_rate: 48_000,
+        channels: 1,
+        latency_ms: 20,
+        start_frame: 0,
+        looping,
+        loop_region: None,
+        total_frames: 128,
+    }
+}
+
+#[test]
+#[cfg(feature = "wav")]
+fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
+    let driver = StreamDriver::new(1, AudioDiagnostics::default(), reclaim_rx).unwrap();
+    let source = wav_source();
+    let (consumer, _) = driver.open(wav_open(source.clone(), true)).unwrap();
     let (done, finished) = crossbeam_channel::bounded(1);
     std::thread::spawn(move || {
         driver.shutdown();
         assert_eq!(driver.count.load(Ordering::Acquire), 0);
-        assert!(
-            driver
-                .open(
-                    source,
-                    AudioCodec::Wav,
-                    48_000,
-                    48_000,
-                    1,
-                    20,
-                    0,
-                    false,
-                    None,
-                    128
-                )
-                .is_err()
-        );
+        assert!(driver.open(wav_open(source, false)).is_err());
         driver.shutdown();
         done.send(()).unwrap();
     });
@@ -141,4 +134,24 @@ fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
         .recv_timeout(Duration::from_secs(5))
         .expect("shutdown must not wait for the retained consumer");
     drop(consumer);
+}
+
+#[test]
+#[cfg(feature = "wav")]
+fn a_replacement_may_take_one_extra_slot_per_voice() {
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
+    let driver = StreamDriver::new(1, AudioDiagnostics::default(), reclaim_rx).unwrap();
+    let source = wav_source();
+    let first = driver.open(wav_open(source.clone(), false)).unwrap();
+    assert!(matches!(
+        driver.open(wav_open(source.clone(), false)),
+        Err(AudioError::NoVoiceSlot)
+    ));
+    let replacement = driver.reopen(wav_open(source.clone(), false)).unwrap();
+    assert!(matches!(
+        driver.reopen(wav_open(source, false)),
+        Err(AudioError::NoVoiceSlot)
+    ));
+    drop(replacement);
+    drop(first);
 }

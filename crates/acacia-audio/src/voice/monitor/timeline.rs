@@ -70,7 +70,7 @@ pub(super) struct PlaybackTimeline {
     position: AtomicU64,
     played: AtomicU64,
     sustaining: AtomicBool,
-    offset: f64,
+    offset: AtomicU64,
     markers: Option<Markers>,
 }
 
@@ -104,9 +104,13 @@ impl PlaybackTimeline {
             position: AtomicU64::new(start.to_bits()),
             played: AtomicU64::new(0),
             sustaining: AtomicBool::new(false),
-            offset,
+            offset: AtomicU64::new(offset.to_bits()),
             markers,
         }
+    }
+
+    fn offset(&self) -> f64 {
+        f64::from_bits(self.offset.load(Ordering::Acquire))
     }
 
     pub(super) fn position(&self) -> f64 {
@@ -130,11 +134,13 @@ impl PlaybackTimeline {
             .map_or(0, |markers| markers.dropped.load(Ordering::Relaxed))
     }
 
-    /// Report a jump to `position` (clip seconds) and let the next block fire
-    /// a marker sitting exactly on it, as the first block does.
-    pub(super) fn rebase(&self, position: f64) {
+    /// Report a jump to `position` (seconds into the source, which `offset`
+    /// shifts to clip seconds) and let the next block fire a marker sitting
+    /// exactly on it, as the first block does.
+    pub(super) fn rebase(&self, position: f64, offset: f64) {
+        self.offset.store(offset.to_bits(), Ordering::Release);
         self.position
-            .store((position + self.offset).to_bits(), Ordering::Release);
+            .store((position + offset).to_bits(), Ordering::Release);
         if let Some(markers) = &self.markers {
             markers.started.store(false, Ordering::Relaxed);
         }
@@ -147,7 +153,7 @@ impl PlaybackTimeline {
             (progress.end - progress.start).max(0.0)
         };
         self.position
-            .store((progress.end + self.offset).to_bits(), Ordering::Release);
+            .store((progress.end + self.offset()).to_bits(), Ordering::Release);
         self.played
             .store((self.played() + advanced).to_bits(), Ordering::Release);
         self.sustaining.store(
@@ -180,7 +186,7 @@ impl PlaybackTimeline {
         if progress.frames == 0 || advanced <= 0.0 {
             return;
         }
-        let mut start = snap_frame((progress.start + self.offset) * markers.sample_rate);
+        let mut start = snap_frame((progress.start + self.offset()) * markers.sample_rate);
         let mut remaining = snap_frame(advanced * markers.sample_rate);
         let mut traversed = 0.0;
         let step = progress.step * markers.sample_rate;

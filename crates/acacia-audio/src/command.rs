@@ -76,6 +76,9 @@ impl AudioCommand {
     pub(crate) fn route_delivery(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue) {
         if let Self::PlayStream {
             stream, release, ..
+        }
+        | Self::ReplaceStream {
+            stream, release, ..
         } = self
         {
             stream.route_delivery(queue.clone());
@@ -245,6 +248,18 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         looping: bool,
         loop_region: Option<std::ops::Range<u64>>,
+    },
+    /// Move a streamed voice onto a freshly opened stream behind the seek
+    /// ramp. A stream without a loop region starts its ring at frame zero
+    /// and reports `offset_seconds` as its clip position.
+    ReplaceStream {
+        voice_id: VoiceId,
+        stream: StreamingVoiceConsumer,
+        release: Option<StreamingVoiceConsumer>,
+        start_frame: u64,
+        looping: bool,
+        loop_region: Option<std::ops::Range<u64>>,
+        offset_seconds: f64,
     },
 }
 

@@ -12,6 +12,20 @@ use super::decoder::codec_enabled;
 use super::set::{DECODE_FRAMES, StreamPermit, StreamRequest, StreamSet};
 use super::source::StreamSource;
 
+/// Everything a stream needs to start decoding a clip for one voice.
+pub(crate) struct StreamOpen {
+    pub(crate) source: StreamSource,
+    pub(crate) codec: AudioCodec,
+    pub(crate) source_rate: u32,
+    pub(crate) output_rate: u32,
+    pub(crate) channels: u16,
+    pub(crate) latency_ms: u32,
+    pub(crate) start_frame: u64,
+    pub(crate) looping: bool,
+    pub(crate) loop_region: Option<std::ops::Range<u64>>,
+    pub(crate) total_frames: u64,
+}
+
 pub(crate) struct StreamDriver {
     sender: Sender<StreamRequest>,
     count: Arc<AtomicUsize>,
@@ -37,8 +51,10 @@ impl StreamDriver {
         reclaim_rx: ReclaimReceiver,
     ) -> Result<Self, AudioError> {
         let capacity = capacity.clamp(1, 256);
-        let (sender, receiver) = crossbeam_channel::bounded(capacity);
-        let set = StreamSet::new(capacity, diagnostics);
+        // A seek or loop change opens a replacement stream while the old one
+        // still plays, so the set holds one extra stream per voice.
+        let (sender, receiver) = crossbeam_channel::bounded(2 * capacity);
+        let set = StreamSet::new(2 * capacity, diagnostics);
         let stopped = Arc::new(AtomicBool::new(false));
         #[cfg(not(target_arch = "wasm32"))]
         let closing = Arc::clone(&stopped);
@@ -64,42 +80,55 @@ impl StreamDriver {
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
+    /// Open a stream for a new voice. Fails with `NoVoiceSlot` once
+    /// `capacity` streams are open.
     pub(crate) fn open(
         &self,
-        source: StreamSource,
-        codec: AudioCodec,
-        source_rate: u32,
-        output_rate: u32,
-        channels: u16,
-        latency_ms: u32,
-        start_frame: u64,
-        looping: bool,
-        loop_region: Option<std::ops::Range<u64>>,
-        total_frames: u64,
+        open: StreamOpen,
+    ) -> Result<(StreamingVoiceConsumer, Option<StreamingVoiceConsumer>), AudioError> {
+        self.request(open, self.capacity)
+    }
+
+    /// Open a replacement stream for a voice that seeks or changes its loop.
+    /// The old stream stays open until the mixer swaps, so replacements may
+    /// use the extra slots beyond `capacity`.
+    pub(crate) fn reopen(
+        &self,
+        open: StreamOpen,
+    ) -> Result<(StreamingVoiceConsumer, Option<StreamingVoiceConsumer>), AudioError> {
+        self.request(open, 2 * self.capacity)
+    }
+
+    fn request(
+        &self,
+        open: StreamOpen,
+        permit_cap: usize,
     ) -> Result<(StreamingVoiceConsumer, Option<StreamingVoiceConsumer>), AudioError> {
         if self.stopped.load(Ordering::Acquire) {
             return Err(AudioError::CommandQueueFull);
         }
-        if !codec_enabled(codec) {
+        if !codec_enabled(open.codec) {
             return Err(AudioError::UnsupportedFormat(format!(
-                "{codec:?} decoder is disabled"
+                "{:?} decoder is disabled",
+                open.codec
             )));
         }
-        let permit = StreamPermit::acquire(&self.count, self.capacity)?;
-        let output_rate = if loop_region.is_some() {
-            source_rate
+        let permit = StreamPermit::acquire(&self.count, permit_cap)?;
+        let ring_rate = if open.loop_region.is_some() {
+            open.source_rate
         } else {
-            output_rate
+            open.output_rate
         };
-        let (producer, consumer) = streaming_voice_with_latency(output_rate, channels, latency_ms)
-            .ok_or(AudioError::InvalidClipMetadata)?;
-        let (release, release_consumer) = if loop_region
+        let (producer, consumer) =
+            streaming_voice_with_latency(ring_rate, open.channels, open.latency_ms)
+                .ok_or(AudioError::InvalidClipMetadata)?;
+        let (release, release_consumer) = if open
+            .loop_region
             .as_ref()
-            .is_some_and(|region| region.end < total_frames)
+            .is_some_and(|region| region.end < open.total_frames)
         {
             let (producer, consumer) =
-                streaming_voice_with_latency(output_rate, channels, latency_ms)
+                streaming_voice_with_latency(ring_rate, open.channels, open.latency_ms)
                     .ok_or(AudioError::InvalidClipMetadata)?;
             (Some(producer), Some(consumer))
         } else {
@@ -107,12 +136,12 @@ impl StreamDriver {
         };
         self.sender
             .try_send(StreamRequest {
-                source,
-                codec,
-                source_rate,
-                start_frame,
-                looping,
-                loop_region,
+                source: open.source,
+                codec: open.codec,
+                source_rate: open.source_rate,
+                start_frame: open.start_frame,
+                looping: open.looping,
+                loop_region: open.loop_region,
                 release,
                 producer,
                 permit,

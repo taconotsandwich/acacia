@@ -184,9 +184,7 @@ impl AudioState {
         );
         let tracked = TrackedVoice {
             monitor: monitor.clone(),
-            clip_sample_rate: clip.sample_rate,
-            clip_frames: total_frames,
-            streamed: matches!(clip.data, AudioClipData::Streaming { .. }),
+            clip: clip.clone(),
             looping: loop_region.is_some(),
             loop_region: loop_region.clone(),
         };
@@ -246,7 +244,8 @@ impl AudioState {
                 codec,
                 encoded,
             } => {
-                use crate::stream::{source::StreamSource, worker::StreamDriver};
+                use crate::stream::source::StreamSource;
+                use crate::stream::worker::{StreamDriver, StreamOpen};
                 if self.streams.is_none() {
                     let capacity = self.runtime_config.max_stream_voices as usize;
                     #[cfg(not(target_arch = "wasm32"))]
@@ -273,18 +272,18 @@ impl AudioState {
                     .streams
                     .as_ref()
                     .expect("stream driver initialized")
-                    .open(
+                    .open(StreamOpen {
                     source,
-                    *codec,
-                    clip.sample_rate,
-                    self.clock.sample_rate(),
-                    clip.channels,
-                    self.runtime_config.stream_ring_ms,
-                    start.start_frame,
-                    start.looping,
-                    start.loop_region.clone(),
-                    clip.frames,
-                )?;
+                    codec: *codec,
+                    source_rate: clip.sample_rate,
+                    output_rate: self.clock.sample_rate(),
+                    channels: clip.channels,
+                    latency_ms: self.runtime_config.stream_ring_ms,
+                    start_frame: start.start_frame,
+                    looping: start.looping,
+                    loop_region: start.loop_region.clone(),
+                    total_frames: clip.frames,
+                })?;
                 if start.loop_region.is_none() {
                     start.start_frame = 0;
                     start.looping = false;

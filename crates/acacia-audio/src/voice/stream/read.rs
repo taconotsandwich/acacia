@@ -9,6 +9,11 @@ impl StreamingVoiceSource {
         self.ring.channels
     }
 
+    /// Whether the producer has queued enough frames to start playback.
+    pub(crate) fn is_primed(&self) -> bool {
+        self.ring.primed.load(Ordering::Acquire)
+    }
+
     pub(crate) fn synchronize_resample_generation(&mut self) -> Option<bool> {
         if !self.ring.primed.load(Ordering::Acquire) {
             return None;

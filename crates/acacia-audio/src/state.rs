@@ -39,9 +39,7 @@ pub struct AudioSourceKey {
 /// Game-side facts about a playing voice that the mixer never reports back.
 pub(crate) struct TrackedVoice {
     pub(crate) monitor: crate::VoiceMonitor,
-    pub(crate) clip_sample_rate: u32,
-    pub(crate) clip_frames: u64,
-    pub(crate) streamed: bool,
+    pub(crate) clip: crate::AudioClip,
     pub(crate) looping: bool,
     pub(crate) loop_region: Option<std::ops::Range<u64>>,
 }

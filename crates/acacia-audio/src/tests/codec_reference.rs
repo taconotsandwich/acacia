@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use crate::stream::opus::OpusDecoder;
 use crate::stream::source::StreamSource;
-use crate::stream::worker::StreamDriver;
+use crate::stream::worker::{StreamDriver, StreamOpen};
 use crate::{AudioCodec, AudioDecoder};
 
 fn ffmpeg(arguments: &[&str], output: &Path) {
@@ -190,18 +190,18 @@ fn measure_flac_seek(rate: u32, channels: u16) {
     let (_reclaim_tx, reclaim_rx) = crate::mixer::reclaim::reclaim_channel(2);
     let driver = StreamDriver::new(2, diagnostics.clone(), reclaim_rx).unwrap();
     let (steady, _) = driver
-        .open(
-            StreamSource::Path(steady_clip),
-            AudioCodec::Wav,
-            48_000,
-            48_000,
-            2,
-            1_500,
-            0,
-            true,
-            None,
-            144_137,
-        )
+        .open(StreamOpen {
+            source: StreamSource::Path(steady_clip),
+            codec: AudioCodec::Wav,
+            source_rate: 48_000,
+            output_rate: 48_000,
+            channels: 2,
+            latency_ms: 1_500,
+            start_frame: 0,
+            looping: true,
+            loop_region: None,
+            total_frames: 144_137,
+        })
         .unwrap();
     let monitor = steady.monitor();
     let mut reader = steady.claim();
@@ -212,18 +212,18 @@ fn measure_flac_seek(rate: u32, channels: u16) {
     }
     let started = Instant::now();
     let (seeked, _) = driver
-        .open(
-            StreamSource::Path(long_clip),
-            AudioCodec::Flac,
-            rate,
-            48_000,
+        .open(StreamOpen {
+            source: StreamSource::Path(long_clip),
+            codec: AudioCodec::Flac,
+            source_rate: rate,
+            output_rate: 48_000,
             channels,
-            1_500,
-            175 * u64::from(rate),
-            false,
-            None,
-            180 * u64::from(rate),
-        )
+            latency_ms: 1_500,
+            start_frame: 175 * u64::from(rate),
+            looping: false,
+            loop_region: None,
+            total_frames: 180 * u64::from(rate),
+        })
         .unwrap();
     let seek_monitor = seeked.monitor();
     let quantum = Duration::from_secs_f64(512.0 / 48_000.0);

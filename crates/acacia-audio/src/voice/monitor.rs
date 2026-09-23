@@ -99,8 +99,8 @@ impl VoiceMonitor {
         self.0.timeline.take_marker_writer()
     }
 
-    pub(crate) fn rebase(&self, position: f64) {
-        self.0.timeline.rebase(position);
+    pub(crate) fn rebase(&self, position: f64, offset: f64) {
+        self.0.timeline.rebase(position, offset);
     }
 
     pub(crate) fn record_progress(

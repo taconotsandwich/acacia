@@ -2,6 +2,8 @@ use super::*;
 
 #[path = "set/loops.rs"]
 mod loops;
+#[path = "set/playhead.rs"]
+mod playhead;
 use crate::test_allocation::measure_memory_operations;
 use crate::voice::stream::{
     StreamingReadStatus, StreamingVoiceConsumer, streaming_voice_with_latency,
