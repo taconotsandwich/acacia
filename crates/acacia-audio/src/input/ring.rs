@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering, fence};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::clock::DspClock;
+use crate::voice::stream::StreamingVoiceProducer;
 
 use super::{AudioInputDiagnostics, AudioInputPosition};
 
@@ -54,9 +55,52 @@ pub(crate) struct CaptureShared {
     overflows: AtomicU64,
     lost: AtomicBool,
     error: Mutex<Option<String>>,
+    /// The voice that plays the microphone while one is monitoring. The
+    /// game locks it to install and take a producer; the callback only tries
+    /// the lock, and only while `monitoring` is raised, so the game has
+    /// always initialized the lock before the callback touches it.
+    monitor: Mutex<Option<StreamingVoiceProducer>>,
+    monitoring: AtomicBool,
+    monitor_overflow_frames: AtomicU64,
+    /// Underruns of monitors already taken back, so the count survives them.
+    retired_monitor_underrun_frames: AtomicU64,
 }
 
 impl CaptureShared {
+    /// Route every block from now on into `producer` as well. Returns the
+    /// producer this one replaces.
+    pub(crate) fn install_monitor(
+        &self,
+        producer: StreamingVoiceProducer,
+    ) -> Option<StreamingVoiceProducer> {
+        let mut monitor = self.monitor.lock().unwrap_or_else(PoisonError::into_inner);
+        let replaced = monitor.replace(producer);
+        self.monitoring.store(true, Ordering::Release);
+        replaced
+    }
+
+    /// Take the monitor producer back from the callback.
+    pub(crate) fn take_monitor(&self) -> Option<StreamingVoiceProducer> {
+        let mut monitor = self.monitor.lock().unwrap_or_else(PoisonError::into_inner);
+        self.monitoring.store(false, Ordering::Release);
+        let producer = monitor.take()?;
+        self.retired_monitor_underrun_frames
+            .fetch_add(producer.underrun_frames(), Ordering::Relaxed);
+        Some(producer)
+    }
+
+    fn monitor_underrun_frames(&self) -> u64 {
+        let live = self
+            .monitor
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .map_or(0, StreamingVoiceProducer::underrun_frames);
+        self.retired_monitor_underrun_frames
+            .load(Ordering::Relaxed)
+            .saturating_add(live)
+    }
+
     /// Record the host's error. The game closes the capture when it looks.
     pub(crate) fn report_lost(&self, message: String) {
         let mut error = self.error.lock().unwrap_or_else(PoisonError::into_inner);
@@ -87,11 +131,14 @@ pub(crate) struct CaptureWriter {
 }
 
 impl CaptureWriter {
-    /// Push the whole frames of `block` and stamp the ring with the DSP
-    /// clock. Frames that find no room are dropped and counted. Nothing
-    /// here allocates or blocks.
+    /// Push the whole frames of `block`, hand them to the monitor voice when
+    /// one is installed, and stamp the ring with the DSP clock. Frames that
+    /// find no room are dropped and counted. Nothing here allocates or
+    /// blocks: a monitor being installed or taken at this moment misses the
+    /// block, which counts as monitor overflow.
     pub(crate) fn write(&mut self, block: &[f32]) {
         let frames = block.len() / self.channels;
+        let block = &block[..frames * self.channels];
         let room = self.producer.slots() / self.channels;
         let pushed = frames.min(room);
         let (_, remainder) = self
@@ -104,6 +151,19 @@ impl CaptureWriter {
                 .overflow_frames
                 .fetch_add(dropped, Ordering::Relaxed);
             self.shared.overflows.fetch_add(1, Ordering::Relaxed);
+        }
+        if self.shared.monitoring.load(Ordering::Acquire) {
+            let queued = match self.shared.monitor.try_lock() {
+                Ok(mut monitor) => monitor
+                    .as_mut()
+                    .map_or(0, |producer| producer.write_interleaved(block)),
+                Err(_) => 0,
+            };
+            if queued < frames {
+                self.shared
+                    .monitor_overflow_frames
+                    .fetch_add((frames - queued) as u64, Ordering::Relaxed);
+            }
         }
         self.captured += pushed as u64;
         self.shared
@@ -153,6 +213,8 @@ impl CaptureReader {
         AudioInputDiagnostics {
             overflow_frames: self.shared.overflow_frames.load(Ordering::Relaxed),
             overflows: self.shared.overflows.load(Ordering::Relaxed),
+            monitor_overflow_frames: self.shared.monitor_overflow_frames.load(Ordering::Relaxed),
+            monitor_underrun_frames: self.shared.monitor_underrun_frames(),
         }
     }
 

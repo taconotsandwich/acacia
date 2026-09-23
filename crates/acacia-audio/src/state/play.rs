@@ -184,7 +184,7 @@ impl AudioState {
         );
         let tracked = TrackedVoice {
             monitor: monitor.clone(),
-            clip: clip.clone(),
+            clip: Some(clip.clone()),
             looping: loop_region.is_some(),
             loop_region: loop_region.clone(),
         };
@@ -515,7 +515,7 @@ fn validate_clip(clip: &AudioClip, output_sample_rate: u32) -> Result<(), AudioE
     Ok(())
 }
 
-fn validate_render_format(
+pub(super) fn validate_render_format(
     sample_rate: u32,
     channels: u16,
     output_sample_rate: u32,

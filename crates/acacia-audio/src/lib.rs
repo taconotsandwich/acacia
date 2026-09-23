@@ -83,7 +83,8 @@ pub use event::{
     SelectionMode, SnapshotData, StealingMode, Timeline, blend,
 };
 pub use input::{
-    AudioInput, AudioInputDiagnostics, AudioInputFormat, AudioInputOptions, AudioInputPosition,
+    AudioInput, AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions,
+    AudioInputOptions, AudioInputPosition,
 };
 #[cfg(test)]
 use mixer::MixerEngine;

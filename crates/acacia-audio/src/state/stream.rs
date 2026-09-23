@@ -1,0 +1,97 @@
+use glam::Vec3;
+
+use super::play::{validate_non_negative, validate_render_format};
+use super::{AudioState, TrackedVoice};
+use crate::command::{AudioCommand, VoiceStart};
+use crate::spatial::attenuation::AttenuationModel;
+use crate::voice::fade::Fade;
+use crate::voice::scoring::VirtualVoice;
+use crate::voice::source::VoiceState;
+use crate::voice::stream::StreamingVoiceConsumer;
+use crate::{AudioError, BusId, VoiceId, VoiceMonitor};
+
+/// How a live stream starts.
+pub(crate) struct StreamPlay {
+    pub(crate) bus: BusId,
+    pub(crate) volume: f32,
+    pub(crate) priority: u8,
+    pub(crate) fade_in: Fade,
+}
+
+impl AudioState {
+    /// Play a live stream at its own rate and width; the mixer converts it
+    /// for the bus. The voice is tracked like a clip's, so its state, volume,
+    /// pan, and stop work the same. It ends when the producer finishes and
+    /// has no clip to seek or loop.
+    pub(crate) fn play_stream(
+        &mut self,
+        stream: StreamingVoiceConsumer,
+        play: StreamPlay,
+    ) -> Result<(VoiceId, VoiceMonitor), AudioError> {
+        self.reconcile_voices();
+        let format = stream.monitor();
+        validate_render_format(
+            format.sample_rate(),
+            format.channels(),
+            self.clock.sample_rate(),
+        )
+        .inspect_err(|_| self.diagnostics.reject_voice())?;
+        validate_non_negative(play.volume, "volume")?;
+        let voice = VirtualVoice {
+            id: VoiceId(0),
+            position: Vec3::ZERO,
+            velocity: Vec3::ZERO,
+            volume: play.volume,
+            pitch: 1.0,
+            pan: 0.0,
+            priority: play.priority,
+            min_distance: 1.0,
+            max_distance: 100.0,
+            attenuation_model: AttenuationModel::Linear,
+            state: VoiceState::Playing,
+            bus: play.bus,
+            playback_position: 0,
+        };
+        let Some(allocation) = self.voice_pool.allocate_reversible(voice) else {
+            self.diagnostics.reject_voice();
+            return Err(AudioError::NoVoiceSlot);
+        };
+        let voice_id = allocation.id;
+        let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0);
+        let start = VoiceStart {
+            spatializer: None,
+            monitor: Some(monitor.clone()),
+            bus: play.bus,
+            priority: play.priority,
+            start_at: None,
+            start_frame: 0,
+            looping: false,
+            loop_region: None,
+            fade_in: play.fade_in,
+            volume: play.volume,
+            pitch: 1.0,
+            pan: 0.0,
+            spatial: None,
+        };
+        let command = AudioCommand::PlayStream {
+            voice_id,
+            stream,
+            release: None,
+            start,
+        };
+        if self.try_send(command).is_err() {
+            self.voice_pool.rollback(allocation);
+            return Err(AudioError::CommandQueueFull);
+        }
+        self.tracked_voices.insert(
+            voice_id,
+            TrackedVoice {
+                monitor: monitor.clone(),
+                clip: None,
+                looping: false,
+                loop_region: None,
+            },
+        );
+        Ok((voice_id, monitor))
+    }
+}

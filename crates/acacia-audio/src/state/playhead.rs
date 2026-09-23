@@ -6,23 +6,28 @@ use super::{AudioState, TrackedVoice};
 use crate::command::AudioCommand;
 use crate::stream::source::StreamSource;
 use crate::stream::worker::StreamOpen;
-use crate::{AudioClipData, AudioError, VoiceId};
+use crate::{AudioClip, AudioClipData, AudioError, VoiceId};
 
 const LOOP_REGION_REASON: &str = "must be a non-empty source-frame range within the clip";
 
 impl TrackedVoice {
-    fn streamed(&self) -> bool {
-        matches!(self.clip.data, AudioClipData::Streaming { .. })
+    /// The clip behind the voice. A live stream has none to seek or loop.
+    fn clip(&self) -> Result<&AudioClip, AudioError> {
+        self.clip.as_ref().ok_or(AudioError::InvalidParameter {
+            name: "voice",
+            reason: "plays a live stream",
+        })
     }
 
-    fn frame_at(&self, seconds: f64) -> u64 {
-        (seconds * f64::from(self.clip.sample_rate)).min(u64::MAX as f64) as u64
+    fn streamed(&self) -> bool {
+        self.clip
+            .as_ref()
+            .is_some_and(|clip| matches!(clip.data, AudioClipData::Streaming { .. }))
     }
 
     /// The clip frame the mixer last reported for this voice.
-    fn current_frame(&self) -> u64 {
-        self.frame_at(self.monitor.position_seconds().max(0.0))
-            .min(self.clip.frames)
+    fn current_frame(&self, clip: &AudioClip) -> u64 {
+        frame_at(clip, self.monitor.position_seconds().max(0.0)).min(clip.frames)
     }
 
     /// Whether a stream needs a new decoder for these loop settings. Turning
@@ -43,11 +48,12 @@ impl AudioState {
     pub fn seek(&mut self, voice_id: VoiceId, seconds: f32) -> Result<(), AudioError> {
         validate_non_negative(seconds, "seconds")?;
         let tracked = self.tracked(voice_id)?;
-        let frame = tracked.frame_at(f64::from(seconds));
-        if frame > tracked.clip.frames {
+        let clip = tracked.clip()?;
+        let frame = frame_at(clip, f64::from(seconds));
+        if frame > clip.frames {
             return Err(AudioError::SeekOutOfRange {
                 requested: frame,
-                total: tracked.clip.frames,
+                total: clip.frames,
             });
         }
         if tracked.streamed() {
@@ -69,7 +75,7 @@ impl AudioState {
         voice_id: VoiceId,
         region: Option<Range<u64>>,
     ) -> Result<(), AudioError> {
-        let clip_frames = self.tracked(voice_id)?.clip.frames;
+        let clip_frames = self.tracked(voice_id)?.clip()?.frames;
         if region
             .as_ref()
             .is_some_and(|region| region.start >= region.end || region.end > clip_frames)
@@ -107,13 +113,14 @@ impl AudioState {
         region: Option<Range<u64>>,
     ) -> Result<(), AudioError> {
         let tracked = self.tracked(voice_id)?;
+        let clip = tracked.clip()?;
         let mut region = region;
         if tracked.streamed() && tracked.stream_loop_reopens(looping, &region) {
             // A stream loops through its decoder, which needs a region.
             if looping && region.is_none() {
-                region = Some(0..tracked.clip.frames);
+                region = Some(0..clip.frames);
             }
-            let frame = tracked.current_frame();
+            let frame = tracked.current_frame(clip);
             self.reopen_stream(voice_id, frame, looping, region.clone())?;
         } else {
             self.send_control(AudioCommand::SetVoiceLoop {
@@ -138,7 +145,7 @@ impl AudioState {
         looping: bool,
         region: Option<Range<u64>>,
     ) -> Result<(), AudioError> {
-        let clip = &self.tracked(voice_id)?.clip;
+        let clip = self.tracked(voice_id)?.clip()?;
         let AudioClipData::Streaming {
             path,
             codec,
@@ -204,6 +211,10 @@ impl AudioState {
                 reason: "is not playing",
             })
     }
+}
+
+fn frame_at(clip: &AudioClip, seconds: f64) -> u64 {
+    (seconds * f64::from(clip.sample_rate)).min(u64::MAX as f64) as u64
 }
 
 #[cfg(test)]

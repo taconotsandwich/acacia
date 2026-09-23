@@ -8,24 +8,33 @@
 //! device runs at another rate or width the frames pass through the same
 //! resampler streamed voices use. A device that stops delivering closes the
 //! capture and raises one `AudioNotice::InputDeviceLost`.
+//!
+//! The microphone can also be heard: [`AudioInput::monitor`] plays it as a
+//! voice on a bus, fed straight from the device callback, while `read` keeps
+//! delivering the same frames to the game.
 #![cfg_attr(
     target_arch = "wasm32",
     expect(dead_code, reason = "web capture arrives with the MediaStream backend")
 )]
 
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use acacia_ecs::{EventWriter, ResMut};
 
 use crate::state::AudioClock;
+use crate::voice::stream::StreamingVoiceProducer;
 use crate::{AudioError, AudioNotice};
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::output::ThreadOwner;
 use convert::Converter;
-use ring::CaptureReader;
+use monitor::Monitor;
+use ring::{CaptureReader, CaptureShared};
+
+pub use monitor::AudioInputMonitorOptions;
 
 mod convert;
+mod monitor;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
 mod ring;
@@ -122,6 +131,11 @@ pub struct AudioInputDiagnostics {
     pub overflow_frames: u64,
     /// Device blocks that dropped at least one frame.
     pub overflows: u64,
+    /// Frames the monitor voice had no room to queue.
+    pub monitor_overflow_frames: u64,
+    /// Frames the mixer needed for the monitor voice before the microphone
+    /// delivered them.
+    pub monitor_underrun_frames: u64,
 }
 
 struct Capture {
@@ -131,8 +145,10 @@ struct Capture {
     /// The consumer is `Send` but not `Sync`; the lock makes the resource
     /// shareable and is never contended.
     reader: Mutex<CaptureReader>,
+    shared: Arc<CaptureShared>,
     converter: Option<Converter>,
     format: AudioInputFormat,
+    monitor: Option<Monitor>,
 }
 
 impl Capture {
@@ -141,11 +157,11 @@ impl Capture {
     }
 
     fn lost(&self) -> bool {
-        self.reader().shared().lost()
+        self.shared.lost()
     }
 
     fn error(&self) -> Option<String> {
-        self.reader().shared().error()
+        self.shared.error()
     }
 
     fn read(&mut self, out: &mut [f32]) -> usize {
@@ -164,6 +180,8 @@ impl Capture {
 #[derive(Default)]
 pub struct AudioInput {
     capture: Option<Capture>,
+    /// Monitor rings the mixer may still be playing out.
+    retired: Vec<StreamingVoiceProducer>,
     error: Option<String>,
     lost_pending: bool,
 }
@@ -186,7 +204,7 @@ impl AudioInput {
         options.validate()?;
         self.stop();
         let sample_rate = options.sample_rate.unwrap_or_else(|| clock.0.sample_rate());
-        let opened = native::open(options, std::sync::Arc::clone(&clock.0), sample_rate)?;
+        let opened = native::open(options, Arc::clone(&clock.0), sample_rate)?;
         let device = opened.device;
         let channels = if options.channels == 0 {
             device.channels
@@ -202,11 +220,14 @@ impl AudioInput {
             channels,
         };
         let converter = Converter::between(&format)?;
+        let shared = Arc::clone(opened.reader.shared());
         self.capture = Some(Capture {
             _owner: Some(opened.owner),
             reader: Mutex::new(opened.reader),
+            shared,
             converter,
             format,
+            monitor: None,
         });
         self.error = None;
         Ok(())
@@ -224,8 +245,10 @@ impl AudioInput {
         ))
     }
 
-    /// Close the device. Frames still in the ring are gone.
+    /// Close the device. Frames still in the ring are gone; a monitor voice
+    /// plays out what it has queued and ends.
     pub fn stop(&mut self) {
+        self.retire_monitor();
         self.capture = None;
     }
 
@@ -277,6 +300,7 @@ impl AudioInput {
     }
 
     fn close_lost(&mut self) -> String {
+        self.retire_monitor();
         let message = self
             .capture
             .take()
@@ -301,25 +325,31 @@ impl AudioInput {
         format: AudioInputFormat,
     ) -> Result<Self, AudioError> {
         let converter = Converter::between(&format)?;
+        let shared = Arc::clone(reader.shared());
         Ok(Self {
             capture: Some(Capture {
                 _owner: None,
                 reader: Mutex::new(reader),
+                shared,
                 converter,
                 format,
+                monitor: None,
             }),
+            retired: Vec::new(),
             error: None,
             lost_pending: false,
         })
     }
 }
 
-/// Turn a lost device into one `AudioNotice::InputDeviceLost`.
+/// Turn a lost device into one `AudioNotice::InputDeviceLost` and let go of
+/// monitor voices the mixer has finished with.
 pub(crate) fn audio_input_watch(
     input: Option<ResMut<'_, AudioInput>>,
     mut notices: EventWriter<'_, AudioNotice>,
 ) {
     if let Some(mut input) = input {
+        input.reap_monitor();
         if input.take_lost() {
             notices.send(AudioNotice::InputDeviceLost);
         }

@@ -1,0 +1,289 @@
+use crossbeam_channel::Receiver;
+
+use super::*;
+use crate::VoiceId;
+use crate::command::AudioCommand;
+use crate::config::AudioConfig;
+use crate::mixer::state::MixerEngine;
+use crate::state::AudioState;
+use crate::test_allocation::measure_memory_operations;
+use crate::voice::fade::Fade;
+use crate::voice::source::VoiceState;
+
+const RATE: u32 = 48_000;
+const LATENCY_MS: u32 = 10;
+/// What `LATENCY_MS` comes to at the output rate.
+const LATENCY_FRAMES: usize = 480;
+const BLOCK: usize = 96;
+/// Frames the test ring holds at the device rate.
+const RING_FRAMES: usize = 4_800;
+
+/// The game side, the device callback, and the mixer of one capture.
+struct Rig {
+    input: AudioInput,
+    writer: CaptureWriter,
+    audio: AudioState,
+    commands: Receiver<AudioCommand>,
+    mixer: MixerEngine,
+}
+
+fn rig(device_sample_rate: u32, device_channels: u16) -> Rig {
+    let config = AudioConfig::default();
+    let (sender, commands) = crossbeam_channel::bounded(8);
+    let (writer, reader) = ring(RING_FRAMES, usize::from(device_channels), &clock(RATE));
+    let input =
+        AudioInput::with_capture(reader, format(device_sample_rate, device_channels, RATE, 1))
+            .unwrap();
+    Rig {
+        input,
+        writer,
+        audio: AudioState::new(sender, &config),
+        commands,
+        mixer: MixerEngine::new_from_config(&config),
+    }
+}
+
+impl Rig {
+    fn monitor(&mut self, latency_ms: u32) -> VoiceId {
+        let options = AudioInputMonitorOptions {
+            latency_ms,
+            ..AudioInputMonitorOptions::default()
+        };
+        let voice = self.input.monitor(&mut self.audio, &options).unwrap();
+        self.apply_commands();
+        voice
+    }
+
+    fn apply_commands(&mut self) {
+        while let Ok(command) = self.commands.try_recv() {
+            assert!(self.mixer.apply_command(command).is_ok());
+        }
+    }
+
+    fn render(&mut self, frames: usize, channels: usize) -> Vec<f32> {
+        let mut output = vec![0.0; frames * channels];
+        self.mixer.render(&mut output, frames, channels, RATE);
+        output
+    }
+}
+
+#[test]
+fn the_monitor_voice_plays_the_microphone_one_latency_behind() {
+    const BLOCKS: usize = 20;
+    let mut rig = rig(RATE, 1);
+    let signal = sine(BLOCKS * BLOCK, 440.0, RATE, 1);
+    let voice = rig.monitor(LATENCY_MS);
+
+    let mut output = Vec::new();
+    for block in signal.chunks(BLOCK) {
+        rig.writer.write(block);
+        output.extend(rig.render(BLOCK, 1));
+    }
+
+    // The write that fills one latency starts the voice, and the render of
+    // that same period already plays it: one block less than the latency.
+    let delay = LATENCY_FRAMES - BLOCK;
+    assert_eq!(rig.input.monitor_voice(), Some(voice));
+    assert_eq!(rig.audio.voice_state(voice), VoiceState::Playing);
+    assert!(output[..delay].iter().all(|sample| *sample == 0.0));
+    assert_eq!(output[delay..], signal[..signal.len() - delay]);
+    let mut read = vec![0.0; signal.len()];
+    assert_eq!(rig.input.read(&mut read).unwrap(), signal.len());
+    assert_eq!(read, signal);
+    assert_eq!(rig.input.diagnostics(), AudioInputDiagnostics::default());
+}
+
+#[test]
+fn stopping_the_monitor_ends_the_voice_and_frees_the_ring() {
+    let mut rig = rig(RATE, 1);
+    let voice = rig.monitor(LATENCY_MS);
+    rig.writer.write(&sine(LATENCY_FRAMES, 440.0, RATE, 1));
+    rig.render(BLOCK, 1);
+
+    rig.input.stop_monitor(&mut rig.audio, Fade::NONE).unwrap();
+    rig.apply_commands();
+    let output = rig.render(BLOCK, 1);
+
+    assert_eq!(rig.input.monitor_voice(), None);
+    assert!(rig.input.is_capturing());
+    assert!(output.iter().all(|sample| *sample == 0.0));
+    assert!(!rig.mixer.active_voices.contains_key(&voice));
+    rig.audio.reconcile_voices();
+    assert_eq!(rig.audio.voice_state(voice), VoiceState::Inactive);
+    rig.input.reap_monitor();
+    assert_eq!(rig.input.retired.len(), 1, "the mixer still holds the ring");
+    assert_eq!(rig.mixer.drain_reclaims(), 1);
+    rig.input.reap_monitor();
+    assert!(rig.input.retired.is_empty());
+    rig.writer.write(&[0.5; BLOCK]);
+    assert_eq!(rig.input.diagnostics().monitor_overflow_frames, 0);
+}
+
+#[test]
+fn stopping_the_capture_lets_the_voice_play_out_its_queue() {
+    let mut rig = rig(RATE, 1);
+    let voice = rig.monitor(LATENCY_MS);
+    let signal = sine(LATENCY_FRAMES, 440.0, RATE, 1);
+    rig.writer.write(&signal);
+    rig.input.stop();
+
+    let output = rig.render(LATENCY_FRAMES + BLOCK, 1);
+
+    assert!(!rig.input.is_capturing());
+    assert_eq!(rig.input.monitor_voice(), None);
+    assert_eq!(output[..LATENCY_FRAMES], signal[..]);
+    assert!(output[LATENCY_FRAMES..].iter().all(|sample| *sample == 0.0));
+    assert!(!rig.mixer.active_voices.contains_key(&voice));
+    assert_eq!(rig.input.retired.len(), 1);
+    assert_eq!(rig.mixer.drain_reclaims(), 1);
+    rig.input.reap_monitor();
+    assert!(rig.input.retired.is_empty());
+}
+
+#[test]
+fn a_lost_device_ends_the_monitor_with_the_capture() {
+    let mut rig = rig(RATE, 1);
+    let voice = rig.monitor(LATENCY_MS);
+    rig.writer.shared().report_lost("unplugged".to_string());
+
+    assert!(rig.input.take_lost());
+    assert!(!rig.input.is_capturing());
+    assert_eq!(rig.input.monitor_voice(), None);
+    assert_eq!(rig.input.retired.len(), 1);
+    rig.render(BLOCK, 1);
+    assert!(!rig.mixer.active_voices.contains_key(&voice));
+    assert_eq!(rig.mixer.drain_reclaims(), 1);
+    rig.input.reap_monitor();
+    assert!(rig.input.retired.is_empty());
+}
+
+#[test]
+fn the_watch_system_lets_go_of_a_voice_the_mixer_ended() {
+    let mut rig = rig(RATE, 1);
+    let voice = rig.monitor(LATENCY_MS);
+    rig.audio.stop(voice, Fade::NONE).unwrap();
+    rig.apply_commands();
+    rig.render(BLOCK, 1);
+    assert_eq!(rig.mixer.drain_reclaims(), 1);
+    assert_eq!(rig.input.monitor_voice(), Some(voice));
+
+    let Rig { input, .. } = rig;
+    let mut app = watched(input);
+    app.update();
+
+    let input = app.world.get_resource::<AudioInput>().unwrap();
+    assert_eq!(input.monitor_voice(), None);
+    assert!(input.retired.is_empty());
+    assert!(input.is_capturing());
+}
+
+#[test]
+fn a_monitor_needs_a_capture_that_the_mixer_can_play() {
+    let config = AudioConfig::default();
+    let (sender, commands) = crossbeam_channel::bounded(8);
+    let mut audio = AudioState::new(sender, &config);
+    let options = AudioInputMonitorOptions::default();
+
+    let mut idle = AudioInput::new();
+    assert!(matches!(
+        idle.monitor(&mut audio, &options),
+        Err(AudioError::InvalidParameter { name: "input", .. })
+    ));
+    assert_eq!(idle.monitor_voice(), None);
+    idle.stop_monitor(&mut audio, Fade::NONE).unwrap();
+
+    let (_writer, reader) = ring(RING_FRAMES, 1, &clock(RATE));
+    let mut input = AudioInput::with_capture(reader, format(RATE, 1, RATE, 1)).unwrap();
+    assert!(matches!(
+        input.monitor(
+            &mut audio,
+            &AudioInputMonitorOptions {
+                latency_ms: 0,
+                ..options.clone()
+            }
+        ),
+        Err(AudioError::InvalidParameter {
+            name: "latency_ms",
+            ..
+        })
+    ));
+
+    let (_writer, reader) = ring(RING_FRAMES, 9, &clock(RATE));
+    let mut wide = AudioInput::with_capture(reader, format(RATE, 9, RATE, 9)).unwrap();
+    assert!(matches!(
+        wide.monitor(&mut audio, &options),
+        Err(AudioError::TooManyChannels {
+            channels: 9,
+            max_channels: 8
+        })
+    ));
+
+    assert_eq!(wide.monitor_voice(), None);
+    assert!(wide.is_capturing());
+    assert!(commands.try_recv().is_err(), "nothing reached the mixer");
+}
+
+#[test]
+fn a_monitor_voice_has_no_clip_to_seek_or_loop() {
+    let mut rig = rig(RATE, 1);
+    let voice = rig.monitor(LATENCY_MS);
+
+    for result in [
+        rig.audio.seek(voice, 0.0),
+        rig.audio.set_looping(voice, true),
+        rig.audio.set_loop_region(voice, Some(0..1)),
+    ] {
+        assert!(matches!(
+            result,
+            Err(AudioError::InvalidParameter {
+                name: "voice",
+                reason: "plays a live stream"
+            })
+        ));
+    }
+    rig.audio.set_volume(voice, 0.5, Fade::NONE).unwrap();
+    assert_eq!(rig.audio.voice_state(voice), VoiceState::Playing);
+}
+
+#[test]
+fn writing_with_a_monitor_never_allocates() {
+    let mut rig = rig(RATE, 1);
+    rig.monitor(LATENCY_MS);
+    let block = sine(BLOCK, 440.0, RATE, 1);
+    let flood = sine(RING_FRAMES + 2_880, 440.0, RATE, 1);
+
+    let operations = measure_memory_operations(|| {
+        rig.writer.write(&block);
+        rig.writer.write(&flood);
+    });
+
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
+    let diagnostics = rig.input.diagnostics();
+    assert_eq!(diagnostics.overflow_frames, 2_976);
+    assert_eq!(diagnostics.overflows, 1);
+    assert_eq!(diagnostics.monitor_overflow_frames, 5_856);
+    assert_eq!(diagnostics.monitor_underrun_frames, 0);
+}
+
+#[test]
+fn the_mixer_converts_a_device_at_another_rate_and_width() {
+    const DEVICE_RATE: u32 = 44_100;
+    const DEVICE_BLOCK: usize = 441;
+    let mut rig = rig(DEVICE_RATE, 2);
+    let voice = rig.monitor(40);
+    let signal = sine(10 * DEVICE_BLOCK, 440.0, DEVICE_RATE, 2);
+
+    let mut output = Vec::new();
+    for block in signal.chunks(DEVICE_BLOCK * 2) {
+        rig.writer.write(block);
+        output.extend(rig.render(LATENCY_FRAMES, 2));
+    }
+
+    let peak = output
+        .iter()
+        .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
+    assert!(peak > 0.5, "peak {peak}");
+    assert!(rig.mixer.active_voices.contains_key(&voice));
+    assert_eq!(rig.input.diagnostics().monitor_underrun_frames, 0);
+}

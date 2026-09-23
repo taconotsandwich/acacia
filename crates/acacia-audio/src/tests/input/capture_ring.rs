@@ -26,6 +26,7 @@ fn whole_frames_go_in_and_the_rest_counts_as_overflow() {
         AudioInputDiagnostics {
             overflow_frames: 2,
             overflows: 1,
+            ..AudioInputDiagnostics::default()
         }
     );
 

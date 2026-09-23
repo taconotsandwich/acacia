@@ -1,5 +1,8 @@
 use std::sync::Arc;
 
+use acacia_app::App;
+use acacia_ecs::Phase;
+
 use super::convert::Converter;
 use super::ring::{CaptureReader, CaptureWriter, ClockStamp, capture_ring};
 use super::*;
@@ -7,6 +10,7 @@ use crate::clock::DspClock;
 
 mod capture_ring;
 mod conversion;
+mod monitor;
 mod resource;
 
 fn clock(sample_rate: u32) -> Arc<DspClock> {
@@ -44,4 +48,12 @@ fn sine(frames: usize, hz: f64, sample_rate: u32, channels: usize) -> Vec<f32> {
             std::iter::repeat_n(value as f32, channels)
         })
         .collect()
+}
+
+fn watched(input: AudioInput) -> App {
+    let mut app = App::new();
+    app.add_event::<AudioNotice>();
+    app.add_resource(input);
+    app.add_system(Phase::EarlyUpdate, audio_input_watch);
+    app
 }

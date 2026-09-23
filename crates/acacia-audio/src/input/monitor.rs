@@ -1,0 +1,159 @@
+//! The microphone as a voice on a bus.
+//!
+//! A monitor voice is a streaming voice fed straight from the device
+//! callback at the device's own rate and width; the mixer converts it for the
+//! bus like any other stream, so it passes through the bus effects and
+//! meters. The producer lives in the capture's shared state where the
+//! callback reaches it without waiting: the game installs it when monitoring
+//! starts and takes it back when the voice is done, finishing it so the mixer
+//! plays out what is queued. A finished producer stays with the input until
+//! the mixer has released the ring, and is freed on the game thread.
+
+use crate::state::{AudioState, StreamPlay};
+use crate::voice::fade::Fade;
+use crate::voice::source::VoiceState;
+use crate::voice::stream::{StreamingVoiceProducer, streaming_voice_with_latency};
+use crate::{AudioError, BusId, VoiceId, VoiceMonitor};
+
+use super::{AudioInput, Capture};
+
+/// The voice ring holds four times the latency: one part fills before the
+/// voice starts, the rest takes callback jitter.
+const RING_LATENCY_FACTOR: u32 = 4;
+
+/// How to play the microphone back.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AudioInputMonitorOptions {
+    /// The bus the voice plays on, with its effects and meters.
+    pub bus: BusId,
+    pub volume: f32,
+    pub priority: u8,
+    pub fade_in: Fade,
+    /// Microphone audio queued before the voice starts, at the device rate.
+    /// The voice then plays that far behind the microphone; the queue takes
+    /// callback jitter up to three times as long before frames drop.
+    pub latency_ms: u32,
+}
+
+impl Default for AudioInputMonitorOptions {
+    fn default() -> Self {
+        Self {
+            bus: BusId(0),
+            volume: 1.0,
+            priority: 128,
+            fade_in: Fade::NONE,
+            latency_ms: 20,
+        }
+    }
+}
+
+/// The monitor voice as the game sees it.
+pub(super) struct Monitor {
+    voice: VoiceId,
+    status: VoiceMonitor,
+}
+
+impl AudioInput {
+    /// Play the microphone on a bus and return the voice, which `AudioState`
+    /// controls like any other: volume, pan, pause, stop. A running monitor
+    /// is replaced. The voice ends on its own when the capture stops or the
+    /// device is lost.
+    pub fn monitor(
+        &mut self,
+        audio: &mut AudioState,
+        options: &AudioInputMonitorOptions,
+    ) -> Result<VoiceId, AudioError> {
+        if options.latency_ms == 0 {
+            return Err(AudioError::InvalidParameter {
+                name: "latency_ms",
+                reason: "must be longer than zero",
+            });
+        }
+        if self.capture.as_ref().is_some_and(Capture::lost) {
+            return Err(AudioError::DeviceLost(self.close_lost()));
+        }
+        self.retire_monitor();
+        let Some(capture) = self.capture.as_mut() else {
+            return Err(AudioError::InvalidParameter {
+                name: "input",
+                reason: "is not capturing",
+            });
+        };
+        let (producer, consumer) = streaming_voice_with_latency(
+            capture.format.device_sample_rate,
+            capture.format.device_channels,
+            options.latency_ms.saturating_mul(RING_LATENCY_FACTOR),
+        )
+        .ok_or(AudioError::InvalidParameter {
+            name: "latency_ms",
+            reason: "is too long for the device rate",
+        })?;
+        let (voice, status) = audio.play_stream(
+            consumer,
+            StreamPlay {
+                bus: options.bus,
+                volume: options.volume,
+                priority: options.priority,
+                fade_in: options.fade_in,
+            },
+        )?;
+        let replaced = capture.shared.install_monitor(producer);
+        capture.monitor = Some(Monitor { voice, status });
+        if let Some(replaced) = replaced {
+            self.retired.push(finished(replaced));
+        }
+        Ok(voice)
+    }
+
+    /// Stop the monitor voice behind `fade`. The capture keeps running.
+    pub fn stop_monitor(&mut self, audio: &mut AudioState, fade: Fade) -> Result<(), AudioError> {
+        let Some(voice) = self.monitor_voice() else {
+            return Ok(());
+        };
+        if audio.voice_state(voice) != VoiceState::Inactive {
+            audio.stop(voice, fade)?;
+        }
+        self.retire_monitor();
+        Ok(())
+    }
+
+    /// The voice playing the microphone, while one is.
+    pub fn monitor_voice(&self) -> Option<VoiceId> {
+        self.capture
+            .as_ref()
+            .and_then(|capture| capture.monitor.as_ref())
+            .map(|monitor| monitor.voice)
+    }
+
+    /// Take the producer back from the callback and let the voice play out
+    /// what it holds.
+    pub(super) fn retire_monitor(&mut self) {
+        let Some(capture) = self.capture.as_mut() else {
+            return;
+        };
+        capture.monitor = None;
+        if let Some(producer) = capture.shared.take_monitor() {
+            self.retired.push(finished(producer));
+        }
+    }
+
+    /// Let go of a monitor whose voice the mixer ended, and of rings the
+    /// mixer has released. The watch system calls this every frame.
+    pub(super) fn reap_monitor(&mut self) {
+        let ended = self
+            .capture
+            .as_ref()
+            .and_then(|capture| capture.monitor.as_ref())
+            .is_some_and(|monitor| monitor.status.read().state.is_terminal());
+        if ended {
+            self.retire_monitor();
+        }
+        self.retired
+            .retain(|producer| !producer.consumer_released());
+    }
+}
+
+fn finished(mut producer: StreamingVoiceProducer) -> StreamingVoiceProducer {
+    producer.finish();
+    producer
+}

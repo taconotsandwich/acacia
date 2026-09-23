@@ -1,6 +1,4 @@
 use super::*;
-use acacia_app::App;
-use acacia_ecs::Phase;
 
 fn lost_notices(app: &mut App) -> usize {
     // A frame's events sit in the back buffer until the next frame swaps
@@ -12,14 +10,6 @@ fn lost_notices(app: &mut App) -> usize {
             .filter(|notice| **notice == AudioNotice::InputDeviceLost)
             .count()
     })
-}
-
-fn watched(input: AudioInput) -> App {
-    let mut app = App::new();
-    app.add_event::<AudioNotice>();
-    app.add_resource(input);
-    app.add_system(Phase::EarlyUpdate, audio_input_watch);
-    app
 }
 
 #[test]

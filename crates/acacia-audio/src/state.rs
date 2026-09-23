@@ -39,7 +39,8 @@ pub struct AudioSourceKey {
 /// Game-side facts about a playing voice that the mixer never reports back.
 pub(crate) struct TrackedVoice {
     pub(crate) monitor: crate::VoiceMonitor,
-    pub(crate) clip: crate::AudioClip,
+    /// The clip behind the voice; a live stream has none.
+    pub(crate) clip: Option<crate::AudioClip>,
     pub(crate) looping: bool,
     pub(crate) loop_region: Option<std::ops::Range<u64>>,
 }
@@ -372,7 +373,9 @@ mod play;
 mod playback;
 mod playhead;
 mod spatial;
+mod stream;
 pub use play::{Placement, PlayOptions};
+pub(crate) use stream::StreamPlay;
 
 #[cfg(test)]
 #[path = "tests/state/mod.rs"]
