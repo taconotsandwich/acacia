@@ -503,6 +503,18 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     }
                 }
             }
+            // A visible page sleeps until its next animation frame or input
+            // event. A hidden page gets no animation frames, so the loop runs
+            // its update-only frames itself and sleeps until the next is due.
+            if self.web_hidden_frame_delay().is_some() {
+                self.web_frame_gate.set(true);
+                self.redraw(_event_loop);
+            }
+            let flow = self.web_hidden_frame_delay().map_or(
+                winit::event_loop::ControlFlow::Wait,
+                winit::event_loop::ControlFlow::wait_duration,
+            );
+            _event_loop.set_control_flow(flow);
         }
     }
 

@@ -10,6 +10,8 @@ impl AcaciaApp {
         // emits both a `request_redraw()` and a user event; either may reach
         // `redraw()`, and `about_to_wait`/input handlers queue further redraws.
         // Consume the gate so the frame's work runs at most once per rAF tick.
+        // A hidden page gets no animation frames: `about_to_wait` arms the gate
+        // for its update-only frames, which run only once they are due.
         #[cfg(target_arch = "wasm32")]
         {
             if !self.web_frame_gate.replace(false) {
@@ -20,7 +22,9 @@ impl AcaciaApp {
         #[cfg(not(target_arch = "wasm32"))]
         let due = self.native_frame_due();
         #[cfg(target_arch = "wasm32")]
-        let due = true;
+        let due = self
+            .web_hidden_frame_delay()
+            .is_none_or(|delay| delay.is_zero());
         let execution = if due {
             self.take_frame_execution()
         } else if self
@@ -43,6 +47,12 @@ impl AcaciaApp {
         {
             if due {
                 self.last_frame_start = Some(Instant::now());
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            if due {
+                self.web_last_frame_start = surface_work::web_now();
             }
         }
 

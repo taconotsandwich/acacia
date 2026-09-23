@@ -59,7 +59,7 @@ impl SurfaceWork {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn web_now() -> Option<f64> {
+pub(super) fn web_now() -> Option<f64> {
     web_sys::window()?
         .performance()
         .map(|clock| clock.now() / 1000.0)

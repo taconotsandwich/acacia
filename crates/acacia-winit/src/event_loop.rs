@@ -271,6 +271,10 @@ struct AcaciaApp {
     /// once even when several redraw requests collapse into the same frame.
     #[cfg(target_arch = "wasm32")]
     web_frame_gate: Rc<Cell<bool>>,
+    /// When the last web frame started, in seconds on the page clock. A hidden
+    /// page's update-only frames are timed from it.
+    #[cfg(target_arch = "wasm32")]
+    web_last_frame_start: Option<f64>,
 }
 
 #[cfg(feature = "accessibility")]
