@@ -152,7 +152,7 @@ impl<T: Serialize> AnimationCurve<T> {
 impl<T: CurveValue> AnimationCurve<T> {
     /// Preserve interpolation neighbors and exact quantized codes at a segment
     /// boundary. This is import-time slicing, not a second sampling path.
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(all(feature = "runtime", any(feature = "authoring", test)))]
     pub(crate) fn window(&self, start: f32, end: f32) -> Result<Self, String> {
         self.keys.validate()?;
         if !start.is_finite() || !end.is_finite() || start < 0.0 || end < start {

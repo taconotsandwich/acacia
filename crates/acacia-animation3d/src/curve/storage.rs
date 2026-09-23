@@ -42,7 +42,7 @@ impl<T: Serialize> CurveKeys<T> {
 }
 
 impl<T: CurveValue> CurveKeys<T> {
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(all(feature = "runtime", any(feature = "authoring", test)))]
     pub(super) fn window(&self, range: std::ops::Range<usize>) -> Self {
         match self {
             Self::Lossless(keys) => Self::Lossless(keys[range].to_vec()),

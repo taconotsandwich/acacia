@@ -3,11 +3,15 @@ use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode, R
 use crate::clip_source::{ClipSampleError, ClipSamplingContext, ClipSource};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::eval::{ActiveMontageSample, EvalContext, evaluate_detailed};
-use crate::graph::node::{BlendEntry1D, BlendEntry2D, GraphNode, MotionMatchConfig};
+#[cfg(feature = "authoring")]
+use crate::graph::node::MotionMatchConfig;
+use crate::graph::node::{BlendEntry1D, BlendEntry2D, GraphNode};
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
 #[cfg(feature = "authoring")]
 use crate::motion_matching::builder::{MotionDatabaseBuildConfig, build_database};
-use crate::motion_matching::database::{MotionDatabase, MotionDatabaseLoader};
+#[cfg(feature = "authoring")]
+use crate::motion_matching::database::MotionDatabase;
+use crate::motion_matching::database::MotionDatabaseLoader;
 use crate::pose::{PoseArena, PoseBuffer};
 use crate::skeleton::SkeletonLoader;
 use crate::test_assets::load;
