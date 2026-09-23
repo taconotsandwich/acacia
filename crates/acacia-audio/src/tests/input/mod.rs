@@ -1,0 +1,47 @@
+use std::sync::Arc;
+
+use super::convert::Converter;
+use super::ring::{CaptureReader, CaptureWriter, ClockStamp, capture_ring};
+use super::*;
+use crate::clock::DspClock;
+
+mod capture_ring;
+mod conversion;
+mod resource;
+
+fn clock(sample_rate: u32) -> Arc<DspClock> {
+    Arc::new(DspClock::new(sample_rate))
+}
+
+fn ring(
+    capacity_frames: usize,
+    channels: usize,
+    clock: &Arc<DspClock>,
+) -> (CaptureWriter, CaptureReader) {
+    capture_ring(capacity_frames, channels, Arc::clone(clock))
+}
+
+fn format(
+    device_sample_rate: u32,
+    device_channels: u16,
+    sample_rate: u32,
+    channels: u16,
+) -> AudioInputFormat {
+    AudioInputFormat {
+        device_id: "test:mic".to_string(),
+        device_name: "Test Microphone".to_string(),
+        device_sample_rate,
+        device_channels,
+        sample_rate,
+        channels,
+    }
+}
+
+fn sine(frames: usize, hz: f64, sample_rate: u32, channels: usize) -> Vec<f32> {
+    (0..frames)
+        .flat_map(|frame| {
+            let value = (std::f64::consts::TAU * hz * frame as f64 / f64::from(sample_rate)).sin();
+            std::iter::repeat_n(value as f32, channels)
+        })
+        .collect()
+}

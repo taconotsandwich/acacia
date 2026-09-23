@@ -27,6 +27,9 @@ pub enum AudioNotice {
     },
     /// The device list in `AudioDevices` changed; read it again.
     DeviceListChanged,
+    /// The device behind `AudioInput` stopped delivering and the capture
+    /// closed; `AudioInput::error` has the host's message.
+    InputDeviceLost,
 }
 
 impl acacia_ecs::Event for AudioNotice {}

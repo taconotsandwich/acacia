@@ -15,7 +15,9 @@ pub(crate) use web::OutputLifetime;
 #[cfg(not(target_arch = "wasm32"))]
 mod lifetime;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use lifetime::OutputLifetime;
+pub(crate) use lifetime::ThreadOwner;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) type OutputLifetime = ThreadOwner;
 
 use crate::config::AudioConfig;
 use crate::mixer::MixerEngine;
@@ -43,6 +45,28 @@ const AUDIO_OUTPUT_PROBE_POLL_INTERVAL: Duration = Duration::from_millis(10);
 /// Returns true if the audio output stream has encountered an error.
 pub fn audio_has_error() -> bool {
     AUDIO_ERROR_FLAG.load(Ordering::Acquire)
+}
+
+/// Open the default output on the thread that will own it for its lifetime.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn open_output(
+    config: &AudioConfig,
+    diagnostics: AudioDiagnostics,
+    control: AudioRuntimeControl,
+) -> Result<(OutputLifetime, OutputResources), String> {
+    let config = config.clone();
+    ThreadOwner::spawn("acacia-audio-output", move || {
+        AudioOutputStream::open(&config, diagnostics, control)
+    })
+}
+
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+pub(crate) fn open_output(
+    config: &AudioConfig,
+    diagnostics: AudioDiagnostics,
+    control: AudioRuntimeControl,
+) -> Result<(OutputLifetime, OutputResources), String> {
+    OutputLifetime::open(config, diagnostics, control)
 }
 
 /// Holds the cpal output stream and keeps it alive.
@@ -83,7 +107,7 @@ impl std::fmt::Debug for AudioOutputStream {
     }
 }
 
-fn requested_stream_buffer_size(
+pub(crate) fn requested_stream_buffer_size(
     requested: u32,
     supported: cpal::SupportedBufferSize,
 ) -> cpal::BufferSize {
@@ -111,7 +135,10 @@ fn f32_config_at_rate(
         .min_by_key(|config| config.channels() != preferred_channels)
 }
 
-fn select_f32_output_config(
+/// The f32 configuration closest to the request, for either direction: the
+/// requested rate with the default channel count, else the device default
+/// when it is f32, else f32 at the default rate.
+pub(crate) fn select_f32_stream_config(
     requested_sample_rate: cpal::SampleRate,
     default_config: cpal::SupportedStreamConfig,
     supported_configs: &[cpal::SupportedStreamConfigRange],
@@ -153,7 +180,7 @@ fn stream_error(err: cpal::Error) {
     AUDIO_ERROR_FLAG.store(true, Ordering::Release);
 }
 
-fn should_retry_with_default(err: &cpal::Error) -> bool {
+pub(crate) fn should_retry_with_default(err: &cpal::Error) -> bool {
     err.kind() == cpal::ErrorKind::UnsupportedConfig
 }
 
@@ -319,7 +346,7 @@ impl AudioOutputStream {
                 Vec::new()
             }
         };
-        let selected_config = select_f32_output_config(
+        let selected_config = select_f32_stream_config(
             config.sample_rate,
             supported_config,
             &supported_configs,

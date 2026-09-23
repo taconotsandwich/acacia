@@ -82,7 +82,7 @@ fn requested_f32_sample_rate_prefers_the_default_channel_count() {
         ),
     ];
 
-    let selected = select_f32_output_config(44_100, default, &supported)
+    let selected = select_f32_stream_config(44_100, default, &supported)
         .expect("an advertised f32 configuration should be selected");
 
     assert_eq!(selected.sample_rate(), 44_100);
@@ -114,7 +114,7 @@ fn unsupported_requested_sample_rate_uses_the_f32_device_default() {
 
     for requested_sample_rate in [44_100, 96_000] {
         assert_eq!(
-            select_f32_output_config(requested_sample_rate, default, &supported),
+            select_f32_stream_config(requested_sample_rate, default, &supported),
             Some(default)
         );
     }
@@ -136,7 +136,7 @@ fn non_f32_device_default_falls_back_to_f32_at_the_default_rate() {
         cpal::SampleFormat::F32,
     )];
 
-    let selected = select_f32_output_config(96_000, default, &supported)
+    let selected = select_f32_stream_config(96_000, default, &supported)
         .expect("the f32 configuration at the default rate should be selected");
 
     assert_eq!(selected.sample_rate(), default.sample_rate());
@@ -159,7 +159,7 @@ fn selection_fails_when_the_device_reports_no_usable_f32_configuration() {
         cpal::SampleFormat::I16,
     )];
 
-    assert_eq!(select_f32_output_config(44_100, default, &supported), None);
+    assert_eq!(select_f32_stream_config(44_100, default, &supported), None);
 }
 
 #[test]

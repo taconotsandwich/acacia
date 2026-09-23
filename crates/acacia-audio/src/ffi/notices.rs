@@ -98,8 +98,8 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                             .is_none_or(|instance| instance.is_released()),
                     );
                 }
-                // The managed ABI has no device kind and rejects unknown ones.
-                AudioNotice::DeviceListChanged => continue,
+                // The managed ABI has no device kinds and rejects unknown ones.
+                AudioNotice::DeviceListChanged | AudioNotice::InputDeviceLost => continue,
             }
             out[count].write(value);
             count += 1;

@@ -272,6 +272,13 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
             acacia_ecs::Phase::EarlyUpdate,
             crate::devices::audio_device_watch,
         );
+        if app.world.get_resource::<crate::AudioInput>().is_none() {
+            app.add_resource(crate::AudioInput::new());
+        }
+        app.add_system(
+            acacia_ecs::Phase::EarlyUpdate,
+            crate::input::audio_input_watch,
+        );
         app.add_system(
             acacia_ecs::Phase::Update,
             crate::event::systems::audio_event_update,

@@ -42,4 +42,7 @@ pub enum AudioError {
 
     #[error("audio device error: {0}")]
     Device(String),
+
+    #[error("audio device lost: {0}")]
+    DeviceLost(String),
 }

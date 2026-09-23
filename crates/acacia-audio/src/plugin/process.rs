@@ -31,7 +31,7 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
     let generation = runtime_control.begin_generation();
     let diagnostics = AudioDiagnostics::default();
     let mut effective_config = config.clone();
-    let opened = OutputLifetime::open(config, diagnostics.clone(), runtime_control.clone());
+    let opened = crate::output::open_output(config, diagnostics.clone(), runtime_control.clone());
     #[cfg(not(target_arch = "wasm32"))]
     let opened = opened.and_then(|(stream, resources)| {
         runtime_control

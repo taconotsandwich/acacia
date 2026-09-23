@@ -1,4 +1,7 @@
 use super::*;
+use crate::AudioConfig;
+use crate::mixer::diagnostics::AudioDiagnostics;
+use crate::state::AudioRuntimeControl;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,7 +23,7 @@ impl Drop for ThreadBound {
 fn owner_releases_thread_bound_resource_before_shutdown_returns() {
     let dropped = Arc::new(AtomicBool::new(false));
     let observed = Arc::clone(&dropped);
-    let (owner, thread) = OutputLifetime::spawn(move || {
+    let (owner, thread) = ThreadOwner::spawn("test-owner", move || {
         let thread = std::thread::current().id();
         Ok((
             ThreadBound {
@@ -42,7 +45,7 @@ fn owner_releases_thread_bound_resource_before_shutdown_returns() {
 fn failed_initialization_returns_its_error_and_releases_partial_resources() {
     let dropped = Arc::new(AtomicBool::new(false));
     let observed = Arc::clone(&dropped);
-    let result = OutputLifetime::spawn::<ThreadBound, ()>(move || {
+    let result = ThreadOwner::spawn::<ThreadBound, ()>("test-owner", move || {
         let _partial = ThreadBound {
             thread: std::thread::current().id(),
             dropped,
@@ -80,7 +83,7 @@ fn check_device_cycles(buffer_size: u32, check_deadlines: bool) {
         let diagnostics = AudioDiagnostics::default();
         let control = AudioRuntimeControl::new();
         let generation = control.begin_generation();
-        let (owner, resources) = OutputLifetime::open(&config, diagnostics.clone(), control)
+        let (owner, resources) = crate::output::open_output(&config, diagnostics.clone(), control)
             .expect("open the default device on its owner thread");
         let samples: Arc<[f32]> = vec![0.0; 96_000].into();
         let weak = Arc::downgrade(&samples);

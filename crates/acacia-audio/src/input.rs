@@ -1,0 +1,331 @@
+//! Microphone capture.
+//!
+//! [`AudioInput`] opens one input device through the host and hands its
+//! frames to the game through a ring buffer. The device callback writes into
+//! the ring and stamps every block with the output DSP clock, so a frame can
+//! be placed against what the mixer was playing when it arrived. The game
+//! reads whole frames at the rate and channel count it asked for; when the
+//! device runs at another rate or width the frames pass through the same
+//! resampler streamed voices use. A device that stops delivering closes the
+//! capture and raises one `AudioNotice::InputDeviceLost`.
+#![cfg_attr(
+    target_arch = "wasm32",
+    expect(dead_code, reason = "web capture arrives with the MediaStream backend")
+)]
+
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use acacia_ecs::{EventWriter, ResMut};
+
+use crate::state::AudioClock;
+use crate::{AudioError, AudioNotice};
+
+#[cfg(not(target_arch = "wasm32"))]
+use crate::output::ThreadOwner;
+use convert::Converter;
+use ring::CaptureReader;
+
+mod convert;
+#[cfg(not(target_arch = "wasm32"))]
+mod native;
+mod ring;
+
+/// The widest frame the converter folds, from the resampler's frame width.
+pub(crate) const MAX_CHANNELS: u16 = 8;
+
+/// How to open the input device.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioInputOptions {
+    /// The `AudioDeviceInfo::id` of an input device; `None` takes the host
+    /// default.
+    pub device: Option<String>,
+    /// Channels that `read` delivers; 0 keeps the device's own count.
+    pub channels: u16,
+    /// Sample rate that `read` delivers; `None` follows the output clock,
+    /// which needs no resampling when the device runs at the same rate.
+    pub sample_rate: Option<u32>,
+    /// How much audio the ring holds, at the device rate, before frames drop.
+    pub latency_ms: u32,
+    /// Frames per device callback; 0 leaves the choice to the host.
+    pub buffer_size: u32,
+}
+
+impl Default for AudioInputOptions {
+    fn default() -> Self {
+        Self {
+            device: None,
+            channels: 1,
+            sample_rate: None,
+            latency_ms: 500,
+            buffer_size: 0,
+        }
+    }
+}
+
+impl AudioInputOptions {
+    fn validate(&self) -> Result<(), AudioError> {
+        if self.device.as_deref() == Some("") {
+            return Err(AudioError::InvalidParameter {
+                name: "device",
+                reason: "must name a device or be None",
+            });
+        }
+        if self.channels > MAX_CHANNELS {
+            return Err(AudioError::InvalidParameter {
+                name: "channels",
+                reason: "must be at most 8",
+            });
+        }
+        if self.sample_rate == Some(0) {
+            return Err(AudioError::InvalidParameter {
+                name: "sample_rate",
+                reason: "must be above zero",
+            });
+        }
+        if self.latency_ms == 0 {
+            return Err(AudioError::InvalidParameter {
+                name: "latency_ms",
+                reason: "must be longer than zero",
+            });
+        }
+        Ok(())
+    }
+}
+
+/// The format of an open capture on both sides of the conversion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioInputFormat {
+    pub device_id: String,
+    pub device_name: String,
+    pub device_sample_rate: u32,
+    pub device_channels: u16,
+    /// The rate `read` delivers.
+    pub sample_rate: u32,
+    /// The channels `read` delivers.
+    pub channels: u16,
+}
+
+/// Where the capture stands, in device frames.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AudioInputPosition {
+    /// Frames that entered the ring since the capture started.
+    pub captured: u64,
+    /// Frames the game has read out.
+    pub consumed: u64,
+    /// The output DSP clock when the newest block arrived.
+    pub dsp_sample: u64,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AudioInputDiagnostics {
+    /// Frames dropped because the ring was full.
+    pub overflow_frames: u64,
+    /// Device blocks that dropped at least one frame.
+    pub overflows: u64,
+}
+
+struct Capture {
+    /// Keeps the device stream alive on its own thread; tests run without one.
+    #[cfg(not(target_arch = "wasm32"))]
+    _owner: Option<ThreadOwner>,
+    /// The consumer is `Send` but not `Sync`; the lock makes the resource
+    /// shareable and is never contended.
+    reader: Mutex<CaptureReader>,
+    converter: Option<Converter>,
+    format: AudioInputFormat,
+}
+
+impl Capture {
+    fn reader(&self) -> MutexGuard<'_, CaptureReader> {
+        self.reader.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn lost(&self) -> bool {
+        self.reader().shared().lost()
+    }
+
+    fn error(&self) -> Option<String> {
+        self.reader().shared().error()
+    }
+
+    fn read(&mut self, out: &mut [f32]) -> usize {
+        let reader = self
+            .reader
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner);
+        match &mut self.converter {
+            Some(converter) => converter.read(reader, out),
+            None => reader.pop_frames(out),
+        }
+    }
+}
+
+/// The microphone, as the resource the plugin registers.
+#[derive(Default)]
+pub struct AudioInput {
+    capture: Option<Capture>,
+    error: Option<String>,
+    lost_pending: bool,
+}
+
+impl acacia_ecs::Resource for AudioInput {}
+
+impl AudioInput {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Open the device and start capturing. A running capture stops first.
+    /// The options are checked before the host is touched.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn start(
+        &mut self,
+        options: &AudioInputOptions,
+        clock: &AudioClock,
+    ) -> Result<(), AudioError> {
+        options.validate()?;
+        self.stop();
+        let sample_rate = options.sample_rate.unwrap_or_else(|| clock.0.sample_rate());
+        let opened = native::open(options, std::sync::Arc::clone(&clock.0), sample_rate)?;
+        let device = opened.device;
+        let channels = if options.channels == 0 {
+            device.channels
+        } else {
+            options.channels
+        };
+        let format = AudioInputFormat {
+            device_id: device.id,
+            device_name: device.name,
+            device_sample_rate: device.sample_rate,
+            device_channels: device.channels,
+            sample_rate,
+            channels,
+        };
+        let converter = Converter::between(&format)?;
+        self.capture = Some(Capture {
+            _owner: Some(opened.owner),
+            reader: Mutex::new(opened.reader),
+            converter,
+            format,
+        });
+        self.error = None;
+        Ok(())
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn start(
+        &mut self,
+        options: &AudioInputOptions,
+        _clock: &AudioClock,
+    ) -> Result<(), AudioError> {
+        options.validate()?;
+        Err(AudioError::Device(
+            "microphone capture on the web arrives with the MediaStream backend".to_string(),
+        ))
+    }
+
+    /// Close the device. Frames still in the ring are gone.
+    pub fn stop(&mut self) {
+        self.capture = None;
+    }
+
+    pub fn is_capturing(&self) -> bool {
+        self.capture.is_some()
+    }
+
+    pub fn format(&self) -> Option<&AudioInputFormat> {
+        self.capture.as_ref().map(|capture| &capture.format)
+    }
+
+    /// Frames waiting in the ring, at the device rate.
+    pub fn available_frames(&self) -> usize {
+        self.capture
+            .as_ref()
+            .map_or(0, |capture| capture.reader().available_frames())
+    }
+
+    /// Read whole frames into `out`, interleaved at the delivered channel
+    /// count, and return how many were written. An idle input reads nothing.
+    /// The read that finds the device gone closes the capture and returns
+    /// `AudioError::DeviceLost` once.
+    pub fn read(&mut self, out: &mut [f32]) -> Result<usize, AudioError> {
+        if self.capture.as_ref().is_some_and(Capture::lost) {
+            return Err(AudioError::DeviceLost(self.close_lost()));
+        }
+        Ok(self.capture.as_mut().map_or(0, |capture| capture.read(out)))
+    }
+
+    pub fn position(&self) -> AudioInputPosition {
+        self.capture
+            .as_ref()
+            .map_or_else(AudioInputPosition::default, |capture| {
+                capture.reader().position()
+            })
+    }
+
+    pub fn diagnostics(&self) -> AudioInputDiagnostics {
+        self.capture
+            .as_ref()
+            .map_or_else(AudioInputDiagnostics::default, |capture| {
+                capture.reader().diagnostics()
+            })
+    }
+
+    /// The host's message from the last lost device, until the next start.
+    pub fn error(&self) -> Option<&str> {
+        self.error.as_deref()
+    }
+
+    fn close_lost(&mut self) -> String {
+        let message = self
+            .capture
+            .take()
+            .and_then(|capture| capture.error())
+            .unwrap_or_else(|| "input stream stopped".to_string());
+        self.error = Some(message.clone());
+        self.lost_pending = true;
+        message
+    }
+
+    /// Whether a capture closed on a lost device since the last call.
+    pub(crate) fn take_lost(&mut self) -> bool {
+        if self.capture.as_ref().is_some_and(Capture::lost) {
+            self.close_lost();
+        }
+        std::mem::take(&mut self.lost_pending)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_capture(
+        reader: CaptureReader,
+        format: AudioInputFormat,
+    ) -> Result<Self, AudioError> {
+        let converter = Converter::between(&format)?;
+        Ok(Self {
+            capture: Some(Capture {
+                _owner: None,
+                reader: Mutex::new(reader),
+                converter,
+                format,
+            }),
+            error: None,
+            lost_pending: false,
+        })
+    }
+}
+
+/// Turn a lost device into one `AudioNotice::InputDeviceLost`.
+pub(crate) fn audio_input_watch(
+    input: Option<ResMut<'_, AudioInput>>,
+    mut notices: EventWriter<'_, AudioNotice>,
+) {
+    if let Some(mut input) = input {
+        if input.take_lost() {
+            notices.send(AudioNotice::InputDeviceLost);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/input/mod.rs"]
+mod tests;

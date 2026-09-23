@@ -9,6 +9,7 @@ pub mod error;
 pub mod event;
 #[cfg(feature = "ffi")]
 pub mod ffi;
+pub mod input;
 pub mod mixer;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod node_descriptors;
@@ -80,6 +81,9 @@ pub use event::{
     AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, EffectParamMix, EventInstance,
     EventState, Instrument, Marker, ParameterDefinition, ParameterFlags, ParameterKind, Region,
     SelectionMode, SnapshotData, StealingMode, Timeline, blend,
+};
+pub use input::{
+    AudioInput, AudioInputDiagnostics, AudioInputFormat, AudioInputOptions, AudioInputPosition,
 };
 #[cfg(test)]
 use mixer::MixerEngine;

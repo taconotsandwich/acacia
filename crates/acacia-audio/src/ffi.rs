@@ -32,7 +32,8 @@ pub(crate) fn status_from_audio_error(
         | crate::AudioError::TooManyChannels { .. }
         | crate::AudioError::SampleRateRatioExceeded { .. }
         | crate::AudioError::InvalidParameter { .. }
-        | crate::AudioError::Device(_) => StatusCode::InvalidArgument,
+        | crate::AudioError::Device(_)
+        | crate::AudioError::DeviceLost(_) => StatusCode::InvalidArgument,
     };
     set_last_error(&error.to_string());
     status
