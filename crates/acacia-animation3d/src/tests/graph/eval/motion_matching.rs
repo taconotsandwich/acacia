@@ -14,6 +14,8 @@ use crate::test_assets::load;
 use serde::Serialize;
 use std::f32::consts::{FRAC_PI_2, PI};
 
+mod steering;
+
 const DURATION: f32 = 2.0;
 const SAMPLE_RATE: f32 = 20.0;
 const HEAD: u16 = 3;
@@ -25,6 +27,11 @@ const TURN: u16 = 2;
 const WIDE: u16 = 3;
 /// A cost this small means the query and the frame encode the same pose and motion.
 const SAME: f32 = 1e-6;
+/// Where each foot slides between over a clip, unless a clip says otherwise.
+const STRIDE: [(Vec3, Vec3); 2] = [
+    (Vec3::new(-0.2, -1.0, 0.3), Vec3::new(-0.2, -1.0, -0.3)),
+    (Vec3::new(0.2, -1.0, -0.3), Vec3::new(0.2, -1.0, 0.3)),
+];
 
 struct Fixture {
     skeleton_id: AssetId,
@@ -106,32 +113,36 @@ fn clip(skeleton_id: AssetId, travel: Vec3, turn: f32, feet: [(Vec3, Vec3); 2]) 
 
 fn fixture() -> Fixture {
     let skeleton_id = AssetId::new();
-    let skeleton = skeleton();
-    let stride = [
-        (Vec3::new(-0.2, -1.0, 0.3), Vec3::new(-0.2, -1.0, -0.3)),
-        (Vec3::new(0.2, -1.0, -0.3), Vec3::new(0.2, -1.0, 0.3)),
-    ];
     let wide = [
         (Vec3::new(-0.4, -1.0, 0.3), Vec3::new(-0.4, -0.8, -0.3)),
         (Vec3::new(0.4, -0.8, -0.3), Vec3::new(0.4, -1.0, 0.3)),
     ];
     // In clip index order: WALK, STRAFE, TURN, WIDE.
-    let clips = [
-        clip(skeleton_id, Vec3::Z * 3.0, 0.0, stride),
-        clip(skeleton_id, Vec3::X * 3.0, 0.0, stride),
-        clip(skeleton_id, Vec3::ZERO, 1.0, stride),
-        clip(skeleton_id, Vec3::Z * 3.0, 0.0, wide),
-    ];
+    fixture_of(
+        skeleton_id,
+        [
+            clip(skeleton_id, Vec3::Z * 3.0, 0.0, STRIDE),
+            clip(skeleton_id, Vec3::X * 3.0, 0.0, STRIDE),
+            clip(skeleton_id, Vec3::ZERO, 1.0, STRIDE),
+            clip(skeleton_id, Vec3::Z * 3.0, 0.0, wide),
+        ],
+    )
+}
+
+/// A database baked from `clips`, in clip index order, for the test skeleton
+/// registered as `skeleton_id`.
+fn fixture_of(skeleton_id: AssetId, clips: impl IntoIterator<Item = AnimationClip3D>) -> Fixture {
+    let skeleton = skeleton();
     let mut server = AssetServer::new();
     server.register_loader(AnimationClipLoader3D);
     server.register_loader(MotionDatabaseLoader);
     server.register_loader(SkeletonLoader);
     load(&mut server, skeleton_id, &skeleton);
     let sources: Vec<ClipSource> = clips
-        .iter()
+        .into_iter()
         .map(|clip| {
             let id = AssetId::new();
-            load(&mut server, id, clip);
+            load(&mut server, id, &clip);
             id.into()
         })
         .collect();
@@ -213,6 +224,8 @@ impl Fixture {
         motion_query(
             &self.context(&self.skeleton, history.global),
             &self.database.schema,
+            &config(false),
+            &AnimationParameters::new(&ParameterLayout::default()),
             &history.pose,
             Some(&history.previous),
             Some(history.previous_global),
@@ -251,6 +264,9 @@ fn config(async_queries: bool) -> MotionMatchConfig {
         inertialize_duration: 0.0,
         change_threshold: 0.0,
         async_queries,
+        desired_velocity_param: None,
+        desired_facing_param: None,
+        steering_half_life: DEFAULT_STEERING_HALF_LIFE,
     }
 }
 
@@ -310,7 +326,18 @@ fn runtime_queries_read_the_schema_bones() {
     let db = &fixture.database;
     assert_eq!(db.schema.pose_bones, [RIGHT_FOOT, LEFT_FOOT]);
     let context = fixture.context(&fixture.skeleton, Mat4::IDENTITY);
-    let query = |pose: &PoseBuffer| motion_query(&context, &db.schema, pose, None, None);
+    let params = AnimationParameters::new(&ParameterLayout::default());
+    let query = |pose: &PoseBuffer| {
+        motion_query(
+            &context,
+            &db.schema,
+            &config(false),
+            &params,
+            pose,
+            None,
+            None,
+        )
+    };
     let pose = fixture.pose(WALK, 0.5);
     let still = query(&pose);
     assert_eq!(still.len(), db.schema.dimension());

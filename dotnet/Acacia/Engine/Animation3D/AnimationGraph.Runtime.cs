@@ -318,7 +318,11 @@ public sealed class AnimationGraph
         float trajectoryWeight = 1f,
         byte queryRate = 1,
         float inertializeDuration = 0.15f,
-        float changeThreshold = 0.1f)
+        float changeThreshold = 0.1f,
+        bool asyncQueries = false,
+        AnimationVector3? desiredVelocity = null,
+        AnimationVector3? desiredFacing = null,
+        float steeringHalfLife = 0.35f)
     {
         RequireAsset(database, nameof(database));
         RequireNonNegative(poseWeight, nameof(poseWeight));
@@ -327,6 +331,11 @@ public sealed class AnimationGraph
             throw new ArgumentOutOfRangeException(nameof(queryRate), queryRate, "MotionMatch query rate must be greater than zero.");
         RequireNonNegative(inertializeDuration, nameof(inertializeDuration));
         RequireNonNegative(changeThreshold, nameof(changeThreshold));
+        if (desiredVelocity.HasValue)
+            RequireParameter(desiredVelocity.Value.Id, nameof(desiredVelocity));
+        if (desiredFacing.HasValue)
+            RequireParameter(desiredFacing.Value.Id, nameof(desiredFacing));
+        RequirePositive(steeringHalfLife, nameof(steeringHalfLife));
         return AddNode(new AnimationMotionMatchNodeDescriptor(
             NextNode(),
             database,
@@ -334,7 +343,11 @@ public sealed class AnimationGraph
             trajectoryWeight,
             queryRate,
             inertializeDuration,
-            changeThreshold));
+            changeThreshold,
+            asyncQueries,
+            desiredVelocity?.Id,
+            desiredFacing?.Id,
+            steeringHalfLife));
     }
 
     public AnimationPose MontageSlot(AnimationSlot slot, AnimationPose source, AnimationBoneMask? mask = null) =>
@@ -472,6 +485,13 @@ public sealed class AnimationGraph
         RequireFinite(value, name);
         if (value < 0f)
             throw new ArgumentOutOfRangeException(name, value, "Value must be greater than or equal to zero.");
+    }
+
+    internal static void RequirePositive(float value, string name)
+    {
+        RequireFinite(value, name);
+        if (value <= 0f)
+            throw new ArgumentOutOfRangeException(name, value, "Value must be greater than zero.");
     }
 
     internal static void RequireWeight(float value, string name)

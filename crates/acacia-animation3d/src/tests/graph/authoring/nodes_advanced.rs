@@ -4,13 +4,13 @@ use glam::Vec3;
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
 use crate::graph::descriptor::{
     AnimationChainIKDescriptor, AnimationConditionDescriptor, AnimationFBIKEffectorDescriptor,
-    AnimationLookAtDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterId,
-    AnimationStateDescriptor, AnimationTransitionDescriptor, AnimationTransitionSourceDescriptor,
-    AnimationTwoBoneIKDescriptor,
+    AnimationLookAtDescriptor, AnimationMotionMatchDescriptor, AnimationNodeDescriptor,
+    AnimationNodeId, AnimationParameterId, AnimationStateDescriptor, AnimationTransitionDescriptor,
+    AnimationTransitionSourceDescriptor, AnimationTwoBoneIKDescriptor,
 };
 use crate::graph::node::{
     AxisLimit, ChainIKSolver, FBIKBoneSetting, FBIKRootBehavior, FBIKSolverSettings,
-    FootPlacementConfig, MotionMatchConfig,
+    FootPlacementConfig,
 };
 
 use super::builders::*;
@@ -385,6 +385,16 @@ fn full_body_ik_round_trips() {
 fn motion_match_round_trips() {
     let database = asset("motion-database");
     let mut builder = GraphBuilder::new(asset("skeleton"));
+    let velocity = builder.variable(
+        "desiredVelocity",
+        Keys::TYPE_VEC3,
+        Some(GraphValue::Vec3([0.0, 0.0, 1.5])),
+    );
+    let facing = builder.variable(
+        "desiredFacing",
+        Keys::TYPE_VEC3,
+        Some(GraphValue::Vec3([1.0, 0.0, 0.0])),
+    );
     let node = builder.node(
         Keys::NODE_MOTION_MATCH,
         Some(Keys::PORT_MOTION_MATCH_POSE),
@@ -396,6 +406,13 @@ fn motion_match_round_trips() {
             (Keys::PROPERTY_QUERY_RATE, GraphValue::U64(4)),
             (Keys::PROPERTY_INERTIALIZE_DURATION, GraphValue::F64(0.18)),
             (Keys::PROPERTY_CHANGE_THRESHOLD, GraphValue::F64(0.27)),
+            (Keys::PROPERTY_ASYNC_QUERIES, GraphValue::Bool(true)),
+            (
+                Keys::PROPERTY_DESIRED_VELOCITY_PARAM,
+                variable_value(velocity),
+            ),
+            (Keys::PROPERTY_DESIRED_FACING_PARAM, variable_value(facing)),
+            (Keys::PROPERTY_STEERING_HALF_LIFE, GraphValue::F64(0.4)),
         ]),
     );
     builder.output(&node);
@@ -405,13 +422,16 @@ fn motion_match_round_trips() {
         AnimationNodeDescriptor::MotionMatch {
             id: AnimationNodeId(1),
             database_id: database,
-            config: MotionMatchConfig {
+            config: AnimationMotionMatchDescriptor {
                 pose_weight: 0.8,
                 trajectory_weight: 1.3,
                 query_rate: 4,
                 inertialize_duration: 0.18,
                 change_threshold: 0.27,
-                async_queries: false,
+                async_queries: true,
+                desired_velocity_parameter: Some(AnimationParameterId(1)),
+                desired_facing_parameter: Some(AnimationParameterId(2)),
+                steering_half_life: 0.4,
             },
         }
     );

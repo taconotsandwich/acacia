@@ -8,9 +8,10 @@ use super::{
     ANIMATION_GRAPH_BINARY_V1, ANIMATION_GRAPH_MAGIC, AnimationBlendSpace1DEntry,
     AnimationBlendSpace2DEntry, AnimationChainIKDescriptor, AnimationCompareOp,
     AnimationConditionDescriptor, AnimationFBIKEffectorDescriptor, AnimationGraphDescriptor,
-    AnimationLookAtDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDefault,
-    AnimationParameterDescriptor, AnimationParameterId, AnimationSlotDescriptor, AnimationSlotId,
-    AnimationStateDescriptor, AnimationTransitionDescriptor, AnimationTransitionSourceDescriptor,
+    AnimationLookAtDescriptor, AnimationMotionMatchDescriptor, AnimationNodeDescriptor,
+    AnimationNodeId, AnimationParameterDefault, AnimationParameterDescriptor, AnimationParameterId,
+    AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor,
+    AnimationTransitionDescriptor, AnimationTransitionSourceDescriptor,
     AnimationTwoBoneIKDescriptor,
 };
 
@@ -162,13 +163,16 @@ fn read_node_descriptor(
         15 => AnimationNodeDescriptor::MotionMatch {
             id,
             database_id: reader.read_asset_id()?,
-            config: MotionMatchConfig {
+            config: AnimationMotionMatchDescriptor {
                 pose_weight: reader.read_f32()?,
                 trajectory_weight: reader.read_f32()?,
                 query_rate: reader.read_u8()?,
                 inertialize_duration: reader.read_f32()?,
                 change_threshold: reader.read_f32()?,
-                async_queries: false,
+                async_queries: reader.read_bool()?,
+                desired_velocity_parameter: read_optional_parameter(reader)?,
+                desired_facing_parameter: read_optional_parameter(reader)?,
+                steering_half_life: reader.read_f32()?,
             },
         },
         16 => AnimationNodeDescriptor::MontageSlot {

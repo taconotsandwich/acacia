@@ -4,13 +4,13 @@ use glam::Vec3;
 use super::*;
 use crate::graph::descriptor::{
     AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationChainIKDescriptor,
-    AnimationFBIKEffectorDescriptor, AnimationLookAtDescriptor, AnimationSlotDescriptor,
-    AnimationSlotId, AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
-    decode_animation_graph_descriptor,
+    AnimationFBIKEffectorDescriptor, AnimationLookAtDescriptor, AnimationMotionMatchDescriptor,
+    AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor,
+    AnimationTwoBoneIKDescriptor, decode_animation_graph_descriptor,
 };
-use crate::graph::node::{
-    AxisLimit, FBIKBoneSetting, FBIKSolverSettings, FootPlacementConfig, MotionMatchConfig,
-};
+use crate::graph::node::{AxisLimit, FBIKBoneSetting, FBIKSolverSettings, FootPlacementConfig};
+
+mod motion_match;
 
 fn asset(name: &str) -> AssetId {
     AssetId::from_stable_name(name)
@@ -373,13 +373,16 @@ fn motion_match_node() -> AnimationNodeDescriptor {
     AnimationNodeDescriptor::MotionMatch {
         id: AnimationNodeId(16),
         database_id: asset("motion-db:hero"),
-        config: MotionMatchConfig {
+        config: AnimationMotionMatchDescriptor {
             pose_weight: 0.8,
             trajectory_weight: 1.3,
             query_rate: 4,
             inertialize_duration: 0.18,
             change_threshold: 0.27,
-            async_queries: false,
+            async_queries: true,
+            desired_velocity_parameter: Some(AnimationParameterId(5)),
+            desired_facing_parameter: None,
+            steering_half_life: 0.42,
         },
     }
 }
@@ -598,19 +601,16 @@ fn full_body_ik_axis_limits_do_not_survive_v1_round_trip() {
 }
 
 #[test]
-fn motion_match_async_queries_does_not_survive_v1_round_trip() {
-    let mut graph = descriptor(vec![motion_match_node()]);
-    let mut expected = graph.clone();
-    let AnimationNodeDescriptor::MotionMatch { config, .. } = &mut graph.nodes[0] else {
-        unreachable!();
-    };
-    config.async_queries = true;
-    let AnimationNodeDescriptor::MotionMatch { config, .. } = &mut expected.nodes[0] else {
-        unreachable!();
-    };
-    config.async_queries = false;
+fn motion_match_async_queries_survive_round_trip() {
+    for async_queries in [true, false] {
+        let mut graph = descriptor(vec![motion_match_node()]);
+        let AnimationNodeDescriptor::MotionMatch { config, .. } = &mut graph.nodes[0] else {
+            unreachable!();
+        };
+        config.async_queries = async_queries;
 
-    let decoded = decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph))
-        .expect("decode encoded motion match");
-    assert_eq!(decoded, expected);
+        let decoded = decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph))
+            .expect("decode encoded motion match");
+        assert_eq!(decoded, graph);
+    }
 }

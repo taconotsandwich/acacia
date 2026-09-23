@@ -422,6 +422,10 @@ pub enum FBIKRootBehavior {
 // Motion Match Config
 // ---------------------------------------------------------------------------
 
+/// Seconds for the query trajectory to close half of the gap to the requested
+/// velocity and facing, when a graph does not set its own.
+pub const DEFAULT_STEERING_HALF_LIFE: f32 = 0.35;
+
 /// Runtime parameters for the motion-matching node.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MotionMatchConfig {
@@ -431,6 +435,12 @@ pub struct MotionMatchConfig {
     pub inertialize_duration: f32,
     pub change_threshold: f32,
     pub async_queries: bool,
+    /// Vec3 parameter: the world-space velocity gameplay asks for (Y ignored).
+    pub desired_velocity_param: Option<u16>,
+    /// Vec3 parameter: the world-space direction gameplay asks the entity to face (Y ignored).
+    pub desired_facing_param: Option<u16>,
+    /// Seconds, finite and positive.
+    pub steering_half_life: f32,
 }
 
 // ---------------------------------------------------------------------------

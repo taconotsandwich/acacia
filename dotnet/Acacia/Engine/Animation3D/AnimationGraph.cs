@@ -304,7 +304,11 @@ public sealed record AnimationMotionMatchNodeDescriptor(
     float TrajectoryWeight,
     byte QueryRate,
     float InertializeDuration,
-    float ChangeThreshold) : AnimationNodeDescriptor(Id, AnimationNodeKind.MotionMatch);
+    float ChangeThreshold,
+    bool AsyncQueries,
+    AnimationParameterId? DesiredVelocity,
+    AnimationParameterId? DesiredFacing,
+    float SteeringHalfLife) : AnimationNodeDescriptor(Id, AnimationNodeKind.MotionMatch);
 
 public sealed record AnimationMontageSlotNodeDescriptor(
     AnimationNodeId Id,

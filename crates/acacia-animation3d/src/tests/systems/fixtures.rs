@@ -1,7 +1,9 @@
 use super::*;
 use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
-use crate::graph::node::{AnimationGraph, GraphNode, MotionMatchConfig};
+use crate::graph::node::{
+    AnimationGraph, DEFAULT_STEERING_HALF_LIFE, GraphNode, MotionMatchConfig,
+};
 use crate::graph::parameter::ParameterLayout;
 use crate::montage::{BlendCurve, BlendParams, MontageLoader, MontageSection};
 use crate::morph::{

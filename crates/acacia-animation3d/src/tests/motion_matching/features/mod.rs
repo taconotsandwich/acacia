@@ -1,4 +1,5 @@
 use super::*;
+use crate::graph::node::DEFAULT_STEERING_HALF_LIFE;
 use crate::skeleton::BoneTransform;
 use glam::Quat;
 
@@ -33,6 +34,9 @@ fn config(pose_weight: f32, trajectory_weight: f32) -> MotionMatchConfig {
         inertialize_duration: 0.0,
         change_threshold: 0.0,
         async_queries: false,
+        desired_velocity_param: None,
+        desired_facing_param: None,
+        steering_half_life: DEFAULT_STEERING_HALF_LIFE,
     }
 }
 

@@ -3,9 +3,9 @@ use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode, R
 use crate::clip_source::{ClipSampleError, ClipSamplingContext, ClipSource};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::eval::{ActiveMontageSample, EvalContext, evaluate_detailed};
-#[cfg(feature = "authoring")]
-use crate::graph::node::MotionMatchConfig;
 use crate::graph::node::{BlendEntry1D, BlendEntry2D, GraphNode};
+#[cfg(feature = "authoring")]
+use crate::graph::node::{DEFAULT_STEERING_HALF_LIFE, MotionMatchConfig};
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
 #[cfg(feature = "authoring")]
 use crate::motion_matching::builder::{MotionDatabaseBuildConfig, build_database};
@@ -246,6 +246,9 @@ fn retargeted_database_features_and_runtime_sampling_use_target_space() {
                     inertialize_duration: 0.0,
                     change_threshold: 0.0,
                     async_queries: false,
+                    desired_velocity_param: None,
+                    desired_facing_param: None,
+                    steering_half_life: DEFAULT_STEERING_HALF_LIFE,
                 },
                 state_offset: 0,
                 out: 0,

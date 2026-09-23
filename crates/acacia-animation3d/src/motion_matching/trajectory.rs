@@ -1,51 +1,25 @@
+use std::f32::consts::LN_2;
+
 use glam::{Mat4, Vec2, Vec3};
 
 use super::features::TrajectoryPoint;
 
-/// Convergence half-life: time over which velocity blends from current to desired.
-const BLEND_HALF_LIFE: f32 = 0.5;
-
 /// Yaw rates (rad/s) at or below this extrapolate along a straight line.
 const STRAIGHT_YAW_RATE: f32 = 1e-6;
 
-/// Predict a future trajectory from current velocity and desired movement.
-///
-/// Generates one sample per entry of `times` (seconds ahead), assuming
-/// exponential interpolation from current to desired velocity. Facing follows
-/// the velocity, or +Z when the character is not moving.
-pub fn predict_trajectory(
-    times: &[f32],
-    current_velocity: Vec3,
-    desired_direction: Vec3,
-    desired_speed: f32,
-) -> Vec<TrajectoryPoint> {
-    let desired_velocity = if desired_direction.length_squared() > 1e-8 {
-        desired_direction.normalize() * desired_speed
-    } else {
-        Vec3::ZERO
-    };
+/// Requested velocities (m/s) and facings at or below this length name no direction.
+const MIN_STEERING_LENGTH: f32 = 0.01;
 
-    let mut position = Vec3::ZERO;
-    let mut prev_t = 0.0_f32;
-    times
-        .iter()
-        .map(|&t| {
-            // Blend factor: 1 - e^(-t / half_life), clamped to [0, 1].
-            let alpha = (1.0 - (-t / BLEND_HALF_LIFE).exp()).clamp(0.0, 1.0);
-            let velocity = current_velocity.lerp(desired_velocity, alpha);
-            position += velocity * (t - prev_t);
-            prev_t = t;
-            let xz = Vec2::new(velocity.x, velocity.z);
-            TrajectoryPoint {
-                position: Vec2::new(position.x, position.z),
-                facing: if xz.length_squared() > 1e-8 {
-                    xz.normalize()
-                } else {
-                    Vec2::Y
-                },
-            }
-        })
-        .collect()
+/// What gameplay asks of the query trajectory, in the current entity frame
+/// (XZ, +Z forward).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Steering {
+    pub velocity: Option<Vec2>,
+    /// Only the direction counts.
+    pub facing: Option<Vec2>,
+    /// Seconds for the velocity and the yaw to close half of their remaining
+    /// gap to the request; finite and positive.
+    pub half_life: f32,
 }
 
 /// The runtime query trajectory: the entity keeps the linear velocity and yaw
@@ -53,11 +27,18 @@ pub fn predict_trajectory(
 /// one step of `dt` apart), extrapolated to each of `times` and expressed in
 /// the current entity frame, the frame root motion is baked in. Without both
 /// transforms the entity is treated as standing still.
+///
+/// `steering` replaces that extrapolation with the request: the velocity
+/// blends from the current one to the requested one and the positions follow
+/// its exact integral; the yaw turns the shortest way toward the requested
+/// facing, or toward the requested velocity when no facing is requested. A
+/// request without a direction keeps the extrapolated facing.
 pub fn entity_trajectory(
     times: &[f32],
     current: Option<Mat4>,
     previous: Option<Mat4>,
     dt: f32,
+    steering: Option<Steering>,
 ) -> Vec<TrajectoryPoint> {
     let (velocity, yaw_rate) = match (current, previous) {
         (Some(current), Some(previous)) if dt > 0.0 => {
@@ -70,25 +51,53 @@ pub fn entity_trajectory(
         }
         _ => (Vec2::ZERO, 0.0),
     };
+    let steering = steering.map(|steering| {
+        let has_direction = |direction: &Vec2| direction.length() > MIN_STEERING_LENGTH;
+        let target_yaw = steering
+            .facing
+            .filter(has_direction)
+            .or(steering.velocity.filter(has_direction))
+            .map(|direction| direction.x.atan2(direction.y));
+        (LN_2 / steering.half_life, steering.velocity, target_yaw)
+    });
     times
         .iter()
         .map(|&time| {
-            let (sin, cos) = (yaw_rate * time).sin_cos();
-            // Integral of the rotated velocity: forward and sideways travel along the arc.
-            let (along, across) = if yaw_rate.abs() > STRAIGHT_YAW_RATE {
-                (sin / yaw_rate, (1.0 - cos) / yaw_rate)
-            } else {
-                (time, 0.0)
+            let extrapolated = arc_point(velocity, yaw_rate, time);
+            let Some((rate, desired_velocity, target_yaw)) = steering else {
+                return extrapolated;
             };
+            // Share of the gap closed by `time`: 1 - e^(-rate * time).
+            let closed = -(-rate * time).exp_m1();
             TrajectoryPoint {
-                position: Vec2::new(
-                    velocity.x * along + velocity.y * across,
-                    velocity.y * along - velocity.x * across,
-                ),
-                facing: Vec2::new(sin, cos),
+                position: desired_velocity.map_or(extrapolated.position, |desired| {
+                    desired * time + (velocity - desired) * (closed / rate)
+                }),
+                facing: target_yaw.map_or(extrapolated.facing, |yaw| {
+                    let (sin, cos) = (yaw * closed).sin_cos();
+                    Vec2::new(sin, cos)
+                }),
             }
         })
         .collect()
+}
+
+/// Where an entity moving at `velocity` while turning at `yaw_rate` is after `time`.
+fn arc_point(velocity: Vec2, yaw_rate: f32, time: f32) -> TrajectoryPoint {
+    let (sin, cos) = (yaw_rate * time).sin_cos();
+    // Integral of the rotated velocity: forward and sideways travel along the arc.
+    let (along, across) = if yaw_rate.abs() > STRAIGHT_YAW_RATE {
+        (sin / yaw_rate, (1.0 - cos) / yaw_rate)
+    } else {
+        (time, 0.0)
+    };
+    TrajectoryPoint {
+        position: Vec2::new(
+            velocity.x * along + velocity.y * across,
+            velocity.y * along - velocity.x * across,
+        ),
+        facing: Vec2::new(sin, cos),
+    }
 }
 
 #[cfg(test)]

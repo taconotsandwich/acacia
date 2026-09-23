@@ -337,6 +337,10 @@ fn write_node_descriptor(writer: &mut GraphWriter, node: &AnimationNodeDescripto
             writer.write_u8(config.query_rate);
             writer.write_f32(config.inertialize_duration);
             writer.write_f32(config.change_threshold);
+            writer.write_bool(config.async_queries);
+            write_optional_parameter(writer, config.desired_velocity_parameter);
+            write_optional_parameter(writer, config.desired_facing_parameter);
+            writer.write_f32(config.steering_half_life);
         }
         AnimationNodeDescriptor::MontageSlot {
             id,

@@ -5,6 +5,7 @@ impl Evaluation<'_, '_, '_, '_> {
         let Evaluation {
             state,
             runtime,
+            params,
             arena,
             ctx,
             slot_root_motion,
@@ -51,6 +52,8 @@ impl Evaluation<'_, '_, '_, '_> {
                 let query = motion_query(
                     ctx,
                     &database.schema,
+                    config,
+                    params,
                     &reference_pose,
                     previous_reference,
                     previous_global,

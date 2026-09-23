@@ -2,7 +2,7 @@ use super::*;
 use crate::acaciadata_importer::motion_database::MOTION_DATABASE_ACTION;
 use acacia_animation3d::asset_codec;
 use acacia_animation3d::clip::{AnimationClip3D, LoopMode, RootMotionTrack};
-use acacia_animation3d::graph::node::MotionMatchConfig;
+use acacia_animation3d::graph::node::{DEFAULT_STEERING_HALF_LIFE, MotionMatchConfig};
 use acacia_animation3d::motion_matching::builder::{
     BUILDER_VERSION, MotionDatabaseBuildConfig, build_database,
 };
@@ -339,6 +339,9 @@ fn imported_database_equals_a_direct_build_of_the_same_assets() {
             inertialize_duration: 0.0,
             change_threshold: 0.0,
             async_queries: false,
+            desired_velocity_param: None,
+            desired_facing_param: None,
+            steering_half_life: DEFAULT_STEERING_HALF_LIFE,
         },
     )
     .unwrap();

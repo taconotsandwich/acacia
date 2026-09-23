@@ -324,12 +324,17 @@ internal static class AnimationGraphBinary
                     throw new InvalidOperationException("MotionMatch query rate must be greater than zero.");
                 AnimationGraph.RequireNonNegative(motionMatch.InertializeDuration, nameof(motionMatch));
                 AnimationGraph.RequireNonNegative(motionMatch.ChangeThreshold, nameof(motionMatch));
+                AnimationGraph.RequirePositive(motionMatch.SteeringHalfLife, nameof(motionMatch));
                 WriteAsset(writer, motionMatch.Database.Id);
                 writer.Write(motionMatch.PoseWeight);
                 writer.Write(motionMatch.TrajectoryWeight);
                 writer.Write(motionMatch.QueryRate);
                 writer.Write(motionMatch.InertializeDuration);
                 writer.Write(motionMatch.ChangeThreshold);
+                writer.Write((byte)(motionMatch.AsyncQueries ? 1 : 0));
+                WriteOptionalParameter(writer, motionMatch.DesiredVelocity);
+                WriteOptionalParameter(writer, motionMatch.DesiredFacing);
+                writer.Write(motionMatch.SteeringHalfLife);
                 break;
             case AnimationMontageSlotNodeDescriptor montage:
                 RequireSlot(montage.Slot, nameof(montage));

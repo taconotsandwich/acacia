@@ -174,6 +174,27 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
                 0.15,
             ),
             float(Keys::PROPERTY_CHANGE_THRESHOLD, "Change Threshold", 0.1),
+            value(
+                Keys::PROPERTY_ASYNC_QUERIES,
+                "Asynchronous Queries",
+                Keys::TYPE_BOOL,
+                GraphValue::Bool(false),
+            ),
+            optional(
+                Keys::PROPERTY_DESIRED_VELOCITY_PARAM,
+                "Desired Velocity Parameter",
+                Keys::TYPE_VEC3_PARAMETER,
+            ),
+            optional(
+                Keys::PROPERTY_DESIRED_FACING_PARAM,
+                "Desired Facing Parameter",
+                Keys::TYPE_VEC3_PARAMETER,
+            ),
+            float(
+                Keys::PROPERTY_STEERING_HALF_LIFE,
+                "Steering Half-Life",
+                0.35,
+            ),
         ],
         Keys::NODE_MONTAGE_SLOT => vec![
             required(Keys::PROPERTY_SLOT_NAME, "Slot Name", Keys::TYPE_STRING),

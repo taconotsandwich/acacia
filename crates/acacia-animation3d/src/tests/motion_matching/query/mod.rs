@@ -1,4 +1,5 @@
 use super::*;
+use crate::graph::node::DEFAULT_STEERING_HALF_LIFE;
 use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
 use crate::skeleton::{BoneTransform, Skeleton};
 use acacia_core::AssetId;
@@ -12,6 +13,9 @@ fn make_config() -> MotionMatchConfig {
         inertialize_duration: 0.1,
         change_threshold: 0.0,
         async_queries: false,
+        desired_velocity_param: None,
+        desired_facing_param: None,
+        steering_half_life: DEFAULT_STEERING_HALF_LIFE,
     }
 }
 

@@ -287,15 +287,38 @@ pub(super) fn emit_node(
             out,
         }),
         AnimationNodeDescriptor::MotionMatch {
+            id,
             database_id,
             config,
-            ..
-        } => Ok(GraphNode::MotionMatch {
-            db_id: *database_id,
-            config: config.clone(),
-            state_offset: alloc_state(state_offset, 16),
-            out,
-        }),
+        } => {
+            if !(config.steering_half_life.is_finite() && config.steering_half_life > 0.0) {
+                return Err(DescriptorCompileError::InvalidNodeInput {
+                    node: id.0,
+                    reason: "motion match steering half-life must be finite and positive"
+                        .to_string(),
+                });
+            }
+            let vec3 = |id: Option<AnimationParameterId>| {
+                id.map(|id| resolve_parameter(parameters, id, ParameterKind::Vec3))
+                    .transpose()
+            };
+            Ok(GraphNode::MotionMatch {
+                db_id: *database_id,
+                config: MotionMatchConfig {
+                    pose_weight: config.pose_weight,
+                    trajectory_weight: config.trajectory_weight,
+                    query_rate: config.query_rate,
+                    inertialize_duration: config.inertialize_duration,
+                    change_threshold: config.change_threshold,
+                    async_queries: config.async_queries,
+                    desired_velocity_param: vec3(config.desired_velocity_parameter)?,
+                    desired_facing_param: vec3(config.desired_facing_parameter)?,
+                    steering_half_life: config.steering_half_life,
+                },
+                state_offset: alloc_state(state_offset, 16),
+                out,
+            })
+        }
         AnimationNodeDescriptor::MontageSlot {
             slot, source, mask, ..
         } => Ok(GraphNode::MontageSlot {

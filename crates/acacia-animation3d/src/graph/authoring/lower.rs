@@ -2,16 +2,17 @@ use std::collections::HashMap;
 
 use acacia_graph::{
     GraphCompileFailure, GraphDiagnostic, GraphDocument, GraphEdge, GraphElementId, GraphNode,
-    NodeId, VariableId,
+    GraphValue, NodeId, VariableId,
 };
 
 use crate::graph::descriptor::{
     AnimationChainIKDescriptor, AnimationGraphDescriptor, AnimationLookAtDescriptor,
-    AnimationNodeDescriptor, AnimationNodeId, AnimationParameterId, AnimationSlotId,
-    AnimationTwoBoneIKDescriptor,
+    AnimationMotionMatchDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterId,
+    AnimationSlotId, AnimationTwoBoneIKDescriptor,
 };
 use crate::graph::node::{
-    ChainIKSolver, FBIKRootBehavior, FBIKSolverSettings, FootPlacementConfig, MotionMatchConfig,
+    ChainIKSolver, DEFAULT_STEERING_HALF_LIFE, FBIKRootBehavior, FBIKSolverSettings,
+    FootPlacementConfig,
 };
 
 use super::complex;
@@ -237,7 +238,7 @@ fn lower_node(
         Keys::NODE_LOOK_AT => lower_look_at(node, id, context)?,
         Keys::NODE_FOOT_PLACEMENT => lower_foot_placement(node, id, context)?,
         Keys::NODE_FULL_BODY_IK => lower_full_body_ik(node, id, context)?,
-        Keys::NODE_MOTION_MATCH => lower_motion_match(node, id)?,
+        Keys::NODE_MOTION_MATCH => lower_motion_match(node, id, context)?,
         Keys::NODE_MONTAGE_SLOT => AnimationNodeDescriptor::MontageSlot {
             id,
             slot: context.slot_by_node[&node.id],
@@ -404,17 +405,35 @@ fn lower_full_body_ik(
 fn lower_motion_match(
     node: &GraphNode,
     id: AnimationNodeId,
+    context: &LoweringContext<'_>,
 ) -> ValueResult<AnimationNodeDescriptor> {
+    let steering_half_life = f32_or(
+        node,
+        Keys::PROPERTY_STEERING_HALF_LIFE,
+        DEFAULT_STEERING_HALF_LIFE,
+    )?;
+    if steering_half_life <= 0.0 {
+        return Err(property_error(
+            node,
+            Keys::PROPERTY_STEERING_HALF_LIFE,
+            "half-life must be positive",
+        ));
+    }
     Ok(AnimationNodeDescriptor::MotionMatch {
         id,
         database_id: required_asset(node, Keys::PROPERTY_DATABASE)?,
-        config: MotionMatchConfig {
+        config: AnimationMotionMatchDescriptor {
             pose_weight: f32_or(node, Keys::PROPERTY_POSE_WEIGHT, 1.0)?,
             trajectory_weight: f32_or(node, Keys::PROPERTY_TRAJECTORY_WEIGHT, 1.0)?,
             query_rate: u8_or(node, Keys::PROPERTY_QUERY_RATE, 1)?,
             inertialize_duration: f32_or(node, Keys::PROPERTY_INERTIALIZE_DURATION, 0.15)?,
             change_threshold: f32_or(node, Keys::PROPERTY_CHANGE_THRESHOLD, 0.1)?,
-            async_queries: false,
+            async_queries: bool_or(node, Keys::PROPERTY_ASYNC_QUERIES, false)?,
+            desired_velocity_parameter: context
+                .optional_vec3_parameter(node, Keys::PROPERTY_DESIRED_VELOCITY_PARAM)?,
+            desired_facing_parameter: context
+                .optional_vec3_parameter(node, Keys::PROPERTY_DESIRED_FACING_PARAM)?,
+            steering_half_life,
         },
     })
 }
@@ -427,6 +446,25 @@ struct LoweringContext<'a> {
 }
 
 impl LoweringContext<'_> {
+    /// An optional reference to a Vec3 variable. The kind is checked here, not
+    /// only by the descriptor compiler, so the error names the property.
+    fn optional_vec3_parameter(
+        &self,
+        node: &GraphNode,
+        key: &str,
+    ) -> ValueResult<Option<AnimationParameterId>> {
+        let parameter = optional_parameter(node, key, self.parameter_ids)?;
+        if let Some(GraphValue::Variable(variable)) = property(node, key) {
+            let is_vec3 = self.graph.variables.iter().any(|candidate| {
+                candidate.id == *variable && candidate.data_type.key.as_str() == Keys::TYPE_VEC3
+            });
+            if !is_vec3 {
+                return Err(property_error(node, key, "expected a Vec3 variable"));
+            }
+        }
+        Ok(parameter)
+    }
+
     fn single_input(&self, node: &GraphNode, port: &str) -> ValueResult<AnimationNodeId> {
         let inputs = self.input_edges(node, port)?;
         match inputs.as_slice() {

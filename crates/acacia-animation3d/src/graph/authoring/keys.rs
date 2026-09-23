@@ -181,5 +181,12 @@ impl AnimationGraphDescriptorKeys {
         "acacia.animation3d.property.inertialize_duration";
     pub const PROPERTY_CHANGE_THRESHOLD: &'static str =
         "acacia.animation3d.property.change_threshold";
+    pub const PROPERTY_ASYNC_QUERIES: &'static str = "acacia.animation3d.property.async_queries";
+    pub const PROPERTY_DESIRED_VELOCITY_PARAM: &'static str =
+        "acacia.animation3d.property.desired_velocity_param";
+    pub const PROPERTY_DESIRED_FACING_PARAM: &'static str =
+        "acacia.animation3d.property.desired_facing_param";
+    pub const PROPERTY_STEERING_HALF_LIFE: &'static str =
+        "acacia.animation3d.property.steering_half_life";
     pub const PROPERTY_SLOT_NAME: &'static str = "acacia.animation3d.property.slot_name";
 }

@@ -54,6 +54,42 @@ fn parameter_of_the_wrong_kind_points_at_its_variable() {
 }
 
 #[test]
+fn motion_match_steering_errors_point_at_their_property() {
+    for key in [
+        Keys::PROPERTY_DESIRED_VELOCITY_PARAM,
+        Keys::PROPERTY_DESIRED_FACING_PARAM,
+        Keys::PROPERTY_STEERING_HALF_LIFE,
+    ] {
+        let mut builder = GraphBuilder::new(asset("skeleton"));
+        let speed = builder.variable("speed", Keys::TYPE_FLOAT, Some(GraphValue::F64(1.0)));
+        // A Float variable where a Vec3 one belongs; a half-life of zero.
+        let value = if key == Keys::PROPERTY_STEERING_HALF_LIFE {
+            GraphValue::F64(0.0)
+        } else {
+            variable_value(speed)
+        };
+        let node = builder.node(
+            Keys::NODE_MOTION_MATCH,
+            Some(Keys::PORT_MOTION_MATCH_POSE),
+            &[],
+            props([
+                (Keys::PROPERTY_DATABASE, asset_value(asset("database"))),
+                (key, value),
+            ]),
+        );
+        builder.output(&node);
+
+        let diagnostic = error(&builder, "animation3d.property_invalid");
+        assert_eq!(
+            diagnostic.element,
+            Some(GraphElementId::Node(node.id)),
+            "{key}"
+        );
+        assert_eq!(diagnostic.property, Some(reference(key)), "{key}");
+    }
+}
+
+#[test]
 fn blank_slot_name_points_at_the_first_montage_slot_using_it() {
     let mut builder = GraphBuilder::new(asset("skeleton"));
     let play = play_clip(&mut builder, asset("clip"), None);

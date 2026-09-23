@@ -1,12 +1,14 @@
-use glam::{Mat3, Mat4, Quat, Vec3};
+use glam::{Mat3, Mat4, Quat, Vec2, Vec3};
 
 use crate::graph::node::{
     FootPlacementConfig, LOOK_AT_BONE_STATE_BYTES, LookAtConfig, MirrorAxis, MirrorMapping,
+    MotionMatchConfig,
 };
+use crate::graph::parameter::AnimationParameters;
 #[cfg(feature = "physics")]
 use crate::ik;
 use crate::motion_matching::features::MotionFeatureSchema;
-use crate::motion_matching::trajectory::entity_trajectory;
+use crate::motion_matching::trajectory::{Steering, entity_trajectory};
 use crate::pose::PoseBuffer;
 use crate::skeleton::{BoneTransform, Skeleton};
 
@@ -31,11 +33,14 @@ fn compute_model_transforms(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Mat4>
 }
 
 /// The motion-matching query for `schema`: the schema bones of `pose` (with
-/// velocities against `previous_pose`) and the entity's extrapolated trajectory,
-/// encoded exactly as the database frames were baked.
+/// velocities against `previous_pose`) and the entity's trajectory, extrapolated
+/// or steered by the node's parameters, encoded exactly as the database frames
+/// were baked.
 pub(super) fn motion_query(
     ctx: &EvalContext,
     schema: &MotionFeatureSchema,
+    config: &MotionMatchConfig,
+    params: &AnimationParameters,
     pose: &PoseBuffer,
     previous_pose: Option<&PoseBuffer>,
     previous_global: Option<Mat4>,
@@ -45,6 +50,7 @@ pub(super) fn motion_query(
         ctx.entity_global,
         previous_global,
         ctx.delta_time,
+        steering(ctx, config, params),
     );
     let pose = ctx.full_pose(pose);
     let previous_pose = previous_pose.map(|pose| ctx.full_pose(pose));
@@ -55,6 +61,33 @@ pub(super) fn motion_query(
         ctx.delta_time,
         &trajectory,
     )
+}
+
+/// The node's desired velocity and facing, from world space into the current
+/// entity frame; world space stands in for the entity frame without a transform.
+fn steering(
+    ctx: &EvalContext,
+    config: &MotionMatchConfig,
+    params: &AnimationParameters,
+) -> Option<Steering> {
+    if config.desired_velocity_param.is_none() && config.desired_facing_param.is_none() {
+        return None;
+    }
+    let to_entity = ctx.entity_global.map_or(Quat::IDENTITY, |global| {
+        global.to_scale_rotation_translation().1.inverse()
+    });
+    let read = |param: Option<u16>| {
+        param.map(|index| {
+            let world = params.vec3(index);
+            let local = to_entity * Vec3::new(world.x, 0.0, world.z);
+            Vec2::new(local.x, local.z)
+        })
+    };
+    Some(Steering {
+        velocity: read(config.desired_velocity_param),
+        facing: read(config.desired_facing_param),
+        half_life: config.steering_half_life,
+    })
 }
 
 fn position_from_mat4(matrix: &Mat4) -> Vec3 {

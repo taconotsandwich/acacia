@@ -163,7 +163,9 @@ fn only_optional_references_go_without_a_default() {
                 assert!(
                     matches!(
                         property.value_type.key.as_str(),
-                        Keys::TYPE_RETARGET_MAP | Keys::TYPE_FLOAT_PARAMETER
+                        Keys::TYPE_RETARGET_MAP
+                            | Keys::TYPE_FLOAT_PARAMETER
+                            | Keys::TYPE_VEC3_PARAMETER
                     ),
                     "{context} is optional but has no default"
                 );

@@ -205,6 +205,8 @@ public class AnimationGraphApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => graph.LookAt(pose, new[] { new BoneIndex(0) }, target, chainWeights: new[] { float.NaN }));
         Assert.Throws<ArgumentOutOfRangeException>(() => graph.FullBodyIKEffector(0, target, pole, positionAlpha: 1.1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => graph.MotionMatch(database, queryRate: 0));
+        Assert.Throws<ArgumentException>(() => graph.MotionMatch(database, desiredVelocity: default(AnimationVector3)));
+        Assert.Throws<ArgumentException>(() => graph.MotionMatch(database, desiredFacing: default(AnimationVector3)));
     }
 
     [Fact]
@@ -290,5 +292,69 @@ public class AnimationGraphApiTests
             malformedStateMachine.Id);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => new AnimationGraphAsset { Descriptor = malformedConditionGraph }.ToRuntimeBytes());
+    }
+
+    [Fact]
+    public void AnimationGraph_MotionMatchSteeringWritesTheSharedFixture()
+    {
+        var skeleton = AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:steering"));
+        var database = AssetRef<MotionDatabaseAsset>.From(AssetId.FromStableName("motion-db:steering"));
+        var graph = AnimationGraph.Create("Steering", skeleton);
+        var desiredVelocity = graph.Vector3("desiredVelocity", new Vector3(0f, 0f, 1.5f));
+        var desiredFacing = graph.Vector3("desiredFacing", Vector3.UnitX);
+        graph.Output(graph.MotionMatch(
+            database,
+            poseWeight: 0.8f,
+            trajectoryWeight: 1.3f,
+            queryRate: 4,
+            inertializeDuration: 0.18f,
+            changeThreshold: 0.27f,
+            asyncQueries: true,
+            desiredVelocity: desiredVelocity,
+            desiredFacing: desiredFacing,
+            steeringHalfLife: 0.4f));
+
+        // The Rust decoder test reads the same file: both writers must agree byte for byte.
+        var fixture = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "animation-graph-motion-match.bin"));
+        Assert.Equal(fixture, AnimationGraphBinary.Write(graph.Build()));
+    }
+
+    [Fact]
+    public void AnimationGraph_MotionMatchDefaultsToNoSteering()
+    {
+        var database = AssetRef<MotionDatabaseAsset>.From(AssetId.FromStableName("motion-db:steering"));
+        var graph = AnimationGraph.Create("Unsteered");
+        graph.Output(graph.MotionMatch(database));
+
+        var node = Assert.IsType<AnimationMotionMatchNodeDescriptor>(Assert.Single(graph.Build().Nodes));
+        Assert.False(node.AsyncQueries);
+        Assert.Null(node.DesiredVelocity);
+        Assert.Null(node.DesiredFacing);
+        Assert.Equal(0.35f, node.SteeringHalfLife);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-0.5f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void AnimationGraph_MotionMatchRejectsSteeringHalfLifeThatIsNotFiniteAndPositive(float halfLife)
+    {
+        var database = AssetRef<MotionDatabaseAsset>.From(AssetId.FromStableName("motion-db:steering"));
+        var graph = AnimationGraph.Create("BadSteering");
+        Assert.Throws<ArgumentOutOfRangeException>(() => graph.MotionMatch(database, steeringHalfLife: halfLife));
+
+        graph.Output(graph.MotionMatch(database));
+        var descriptor = graph.Build();
+        var node = Assert.IsType<AnimationMotionMatchNodeDescriptor>(Assert.Single(descriptor.Nodes));
+        var malformed = new AnimationGraphDescriptor(
+            "MalformedSteering",
+            default,
+            descriptor.Parameters,
+            descriptor.Slots,
+            new AnimationNodeDescriptor[] { node with { SteeringHalfLife = halfLife } },
+            node.Id);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => AnimationGraphBinary.Write(malformed));
     }
 }

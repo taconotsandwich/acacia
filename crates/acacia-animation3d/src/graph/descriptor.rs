@@ -155,7 +155,7 @@ pub enum AnimationNodeDescriptor {
     MotionMatch {
         id: AnimationNodeId,
         database_id: AssetId,
-        config: MotionMatchConfig,
+        config: AnimationMotionMatchDescriptor,
     },
     MontageSlot {
         id: AnimationNodeId,
@@ -312,6 +312,19 @@ pub struct AnimationLookAtDescriptor {
     pub clamp_horizontal: f32,
     pub clamp_vertical: f32,
     pub speed: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AnimationMotionMatchDescriptor {
+    pub pose_weight: f32,
+    pub trajectory_weight: f32,
+    pub query_rate: u8,
+    pub inertialize_duration: f32,
+    pub change_threshold: f32,
+    pub async_queries: bool,
+    pub desired_velocity_parameter: Option<AnimationParameterId>,
+    pub desired_facing_parameter: Option<AnimationParameterId>,
+    pub steering_half_life: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

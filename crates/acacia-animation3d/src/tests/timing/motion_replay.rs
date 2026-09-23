@@ -1,6 +1,6 @@
 use super::*;
 use crate::components::AnimatorState;
-use crate::graph::node::MotionMatchConfig;
+use crate::graph::node::{DEFAULT_STEERING_HALF_LIFE, MotionMatchConfig};
 use crate::motion_matching::database::MotionDatabase;
 use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
 
@@ -61,6 +61,9 @@ fn motion_scene() -> (App, Entity, usize) {
                 inertialize_duration: 0.2,
                 change_threshold: 0.0,
                 async_queries: true,
+                desired_velocity_param: None,
+                desired_facing_param: None,
+                steering_half_life: DEFAULT_STEERING_HALF_LIFE,
             },
         },
         GraphNode::Output { input: 0 },
