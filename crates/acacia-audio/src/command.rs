@@ -128,6 +128,14 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         fade: Fade,
     },
+    /// Stop the voice once the output clock reaches `dsp_sample`, fading
+    /// out from there. A sample already passed stops the voice now; one at
+    /// or before a scheduled start cancels the voice.
+    StopVoiceAt {
+        voice_id: VoiceId,
+        dsp_sample: u64,
+        fade: Fade,
+    },
     PauseVoice {
         voice_id: VoiceId,
     },

@@ -314,6 +314,22 @@ impl AudioState {
         Ok(())
     }
 
+    /// Stop the voice once the output clock reaches `dsp_sample`, fading out
+    /// from there. With `PlayOptions::start_at` this bounds a voice to a
+    /// sample-accurate window; a stop at or before the start cancels it.
+    pub fn stop_at(
+        &self,
+        voice_id: VoiceId,
+        dsp_sample: u64,
+        fade: Fade,
+    ) -> Result<(), AudioError> {
+        self.send_control(AudioCommand::StopVoiceAt {
+            voice_id,
+            dsp_sample,
+            fade,
+        })
+    }
+
     pub fn pause(&mut self, voice_id: VoiceId) -> Result<(), AudioError> {
         self.send_control(AudioCommand::PauseVoice { voice_id })?;
         if let Some(voice) = self.find_voice_mut(voice_id) {

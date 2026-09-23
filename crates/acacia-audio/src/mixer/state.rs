@@ -47,6 +47,7 @@ pub struct ActiveVoice {
     pub fade: FadeState,
     pub(crate) seek_ramp: FadeState,
     pub(crate) pending_seek: Option<playhead::PendingSeek>,
+    pub(crate) pending_stop: Option<stop::PendingStop>,
     pub spatial: Option<SpatialParams>,
 }
 
@@ -310,6 +311,7 @@ fn reserve_vec_capacity<T>(vec: &mut Vec<T>, capacity: usize) {
 mod commands;
 mod playhead;
 mod render;
+mod stop;
 
 #[cfg(test)]
 #[path = "../tests/mixer/state/mod.rs"]

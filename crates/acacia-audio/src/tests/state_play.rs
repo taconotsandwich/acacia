@@ -198,3 +198,29 @@ fn play_rejects_five_times_source_rate_before_enqueueing() {
     assert!(receiver.is_empty());
     assert_eq!(state.diagnostics().voices_rejected, 1);
 }
+
+#[test]
+fn stop_at_sends_the_clock_sample_and_leaves_the_mirror_playing() {
+    let config = crate::AudioConfig::default();
+    let (sender, receiver) = crossbeam_channel::bounded(8);
+    let mut state = AudioState::new(sender, &config);
+    let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
+    let voice = state.play(&clip, &PlayOptions::default()).unwrap();
+    while receiver.try_recv().is_ok() {}
+
+    state.stop_at(voice, 96_000, Fade::linear(0.5)).unwrap();
+
+    match receiver.recv().unwrap() {
+        AudioCommand::StopVoiceAt {
+            voice_id,
+            dsp_sample,
+            fade,
+        } => {
+            assert_eq!(voice_id, voice);
+            assert_eq!(dsp_sample, 96_000);
+            assert_eq!(fade, Fade::linear(0.5));
+        }
+        _ => panic!("expected a scheduled stop"),
+    }
+    assert_eq!(state.voice_state(voice), VoiceState::Playing);
+}

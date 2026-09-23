@@ -79,22 +79,14 @@ impl MixerEngine {
             }
             AudioCommand::StopVoice { voice_id, fade } => {
                 let sample = self.clock.current_samples();
-                if let Some(scheduled) = self.scheduled_voices.take(&voice_id) {
-                    scheduled.voice.report(PlaybackState::Stopped, sample);
-                    self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
-                }
-                let duration = fade.duration_samples(self.output_sample_rate);
-                if duration == 0 {
-                    if let Some(voice) = self.active_voices.take(&voice_id) {
-                        voice.report(PlaybackState::Stopped, sample);
-                        self.reclaimer.defer(Reclaim::Voice(voice));
-                    }
-                } else if let Some(voice) = self.active_voices.get_mut(&voice_id) {
-                    voice.fade =
-                        FadeState::new_transition(voice.fade.current, 0.0, duration, fade.shape);
-                    voice.state = VoiceState::Stopping;
-                    voice.report(PlaybackState::Stopping, sample);
-                }
+                self.stop_voice(voice_id, fade, sample);
+            }
+            AudioCommand::StopVoiceAt {
+                voice_id,
+                dsp_sample,
+                fade,
+            } => {
+                self.stop_voice_at(voice_id, dsp_sample, fade);
             }
             AudioCommand::PauseVoice { voice_id } => {
                 let sample = self.clock.current_samples();
@@ -488,6 +480,7 @@ impl MixerEngine {
             ),
             seek_ramp: FadeState::new_instant(1.0),
             pending_seek: None,
+            pending_stop: None,
             spatial: start.spatial,
         }
     }

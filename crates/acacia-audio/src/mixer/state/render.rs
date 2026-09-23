@@ -55,6 +55,7 @@ impl MixerEngine {
             let boundaries = [
                 self.scheduled_voices.next_dsp_sample(),
                 self.next_transport_sample(),
+                self.next_stop_sample(),
             ];
             for next_sample in boundaries.into_iter().flatten() {
                 let frames_until = next_sample.saturating_sub(dispatch_sample);
@@ -87,6 +88,7 @@ impl MixerEngine {
     ) {
         self.dispatch_scheduled_at(dispatch_sample);
         self.apply_transport_at(dispatch_sample);
+        self.apply_stops_at(dispatch_sample);
         let sample_count = frames * channels;
         for bus in &mut self.graph.buses {
             bus.mix_buffer[..sample_count].fill(0.0);
