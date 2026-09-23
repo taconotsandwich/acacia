@@ -27,10 +27,10 @@ pub(crate) const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli
 
 #[cfg(windows)]
 pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
-    "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-app.exe";
+    "target/acacia-dev/acceptance-editor-driver/debug/examples/hierarchy-driver.exe";
 #[cfg(not(windows))]
 pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
-    "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-app";
+    "target/acacia-dev/acceptance-editor-driver/debug/examples/hierarchy-driver";
 
 const PLAY_CHILD_FIXTURE: &str = "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
 
@@ -80,14 +80,16 @@ pub(crate) const EDITOR_UI_DRIVER: Fixture = Fixture {
     args: &[
         "build",
         "-p",
-        "acacia-editor-app",
-        "--bin",
-        "acacia-editor-app",
-        "--no-default-features",
-        "--features",
-        "acceptance-hierarchy-driver",
+        "acacia-editor-ui",
+        "--example",
+        "hierarchy-driver",
     ],
-    executable: binary("acceptance editor UI driver", &["acacia-editor-app"]),
+    executable: CargoArtifactSelector {
+        label: "acceptance editor UI driver",
+        target_names: &["hierarchy-driver"],
+        target_kind: "example",
+        test_profile: false,
+    },
     published: ACCEPTANCE_EDITOR_UI_DRIVER,
 };
 pub(crate) const TEST_WORKER: Fixture = Fixture {

@@ -109,6 +109,8 @@ enum SessionMessage {
 pub struct SessionHandle {
     queries: SnapshotQueryRouter,
     commands: Arc<Mutex<Sender<SessionMessage>>>,
+    #[cfg(feature = "test-support")]
+    command_observers: Arc<Mutex<Vec<Sender<acacia_editor::session::EditorCommandResult>>>>,
 }
 
 impl acacia_core::Resource for SessionHandle {}
@@ -170,7 +172,20 @@ impl SessionHandle {
             let _ = produced.send(result);
             EditorHostResponse::success(None)
         });
-        values.try_recv().ok()
+        let result = values.try_recv().ok()?;
+        #[cfg(feature = "test-support")]
+        self.command_observers
+            .lock()
+            .unwrap()
+            .retain(|observer| observer.send(result.clone()).is_ok());
+        Some(result)
+    }
+
+    #[cfg(feature = "test-support")]
+    pub fn observe_commands(&self) -> Receiver<acacia_editor::session::EditorCommandResult> {
+        let (sender, receiver) = mpsc::channel();
+        self.command_observers.lock().unwrap().push(sender);
+        receiver
     }
 
     /// Execute a frontend operation with services confined to their owning thread.
@@ -335,6 +350,8 @@ impl SessionThread {
             handle: SessionHandle {
                 queries: SnapshotQueryRouter::new(snapshots),
                 commands: Arc::new(Mutex::new(commands)),
+                #[cfg(feature = "test-support")]
+                command_observers: Default::default(),
             },
             thread: Some(thread),
         })

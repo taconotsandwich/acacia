@@ -17,7 +17,17 @@ acacia-ui-api = { path = "../../../../acacia-ui-api" }
 acacia-ui-controls = { path = "../../../../acacia-ui-controls" }
 acacia-window = { path = "../../../../acacia-window" }
 
+[[example]]
+name = "hierarchy-driver"
+path = "examples/hierarchy_driver/main.rs"
+
 [dev-dependencies]
+acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false, features = ["test-support"] }
+acacia-node = { path = "../../../../acacia-node", default-features = false, features = ["std"] }
+acacia-project = { path = "../../../../acacia-project" }
+serde.workspace = true
+serde_json.workspace = true
+
 acacia-test = { path = "../../../../acacia-test" }
 acacia-test-host = { path = "../../../../acacia-test-host", features = ["application", "ui"] }
 pollster.workspace = true

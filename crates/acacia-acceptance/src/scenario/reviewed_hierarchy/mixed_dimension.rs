@@ -39,7 +39,7 @@ pub(super) fn qualify_mixed_dimension_drop(
     );
     require_equal(
         &mut violations,
-        "pre-drop Slint hierarchy rows",
+        "pre-drop authored hierarchy rows",
         &observation.rows_before,
         &expected_rows,
     );
@@ -82,13 +82,13 @@ pub(super) fn qualify_mixed_dimension_drop(
     );
     require_equal(
         &mut violations,
-        "Slint hierarchy after rejected drop",
+        "authored hierarchy after rejected drop",
         &observation.rows_after,
         &observation.rows_before,
     );
     require_equal(
         &mut violations,
-        "reviewed Slint hierarchy after rejected drop",
+        "reviewed authored hierarchy after rejected drop",
         &observation.rows_after,
         &expected_rows,
     );

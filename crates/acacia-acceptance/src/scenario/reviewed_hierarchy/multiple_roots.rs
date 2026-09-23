@@ -28,7 +28,7 @@ pub(super) fn qualify_multiple_root_drag(
     );
     require_equal(
         &mut violations,
-        "pre-drag Slint hierarchy rows",
+        "pre-drag authored hierarchy rows",
         &observation.rows_before,
         &initial_rows(None),
     );
@@ -62,7 +62,7 @@ pub(super) fn qualify_multiple_root_drag(
     );
     require_equal(
         &mut violations,
-        "post-drag Slint hierarchy rows",
+        "post-drag authored hierarchy rows",
         &observation.rows_after,
         &moved_camera_rows(),
     );

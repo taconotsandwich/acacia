@@ -1048,7 +1048,9 @@ dependencies = [
  "acacia-graph",
  "acacia-input",
  "acacia-loader",
+ "acacia-node",
  "acacia-profiler",
+ "acacia-project",
  "acacia-runtime",
  "acacia-script-rs",
  "acacia-scripting-core",
@@ -1060,6 +1062,8 @@ dependencies = [
  "acacia-ui-controls",
  "acacia-window",
  "pollster 1.0.1",
+ "serde",
+ "serde_json",
  "tempfile",
  "toml_edit",
 ]

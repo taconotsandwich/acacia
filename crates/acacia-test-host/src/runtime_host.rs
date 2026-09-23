@@ -28,6 +28,10 @@ fn capability(message: impl Into<String>) -> TestFailure {
 }
 
 impl ApplicationHost {
+    pub fn world(&self) -> Option<&acacia_ecs::World> {
+        self.app.as_ref().map(|app| &app.world)
+    }
+
     pub fn new(
         app: App,
         clock: ControlledClock,

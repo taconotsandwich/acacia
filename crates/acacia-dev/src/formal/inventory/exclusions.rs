@@ -234,6 +234,13 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-editor-app test `normal_close` is excluded until its opt-in graphical-session probe has required-capability evidence instead of returning success without execution.",
     },
     ExclusionRow {
+        package: "acacia-editor-ui",
+        target: "hierarchy-driver",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-editor-ui example `hierarchy-driver` is excluded from libtest correctness evidence because it is the acceptance hierarchy callback driver; acceptance.fixture-editor-ui-driver builds it and acceptance.automated-editor-scenarios executes it through the reviewed hierarchy scenarios with strict NDJSON evidence, while Cargo test does not execute this example main.",
+    },
+    ExclusionRow {
         package: "acacia-gpu",
         target: "gpu_hot_paths",
         target_kind: "bench",
