@@ -33,9 +33,12 @@ use crate::sprite_asset::AlphaMode;
 /// GPU resources shared across all sprite draws this frame. Cached once at
 /// startup (or first frame the GPU is available); reused every frame.
 pub struct SpriteRenderResources {
-    pub shader: acacia_gpu::api::ShaderModule,
+    pub shader_premul: acacia_gpu::api::ShaderModule,
+    pub shader_straight: acacia_gpu::api::ShaderModule,
     #[cfg(feature = "lighting-2d")]
-    pub shader_lit: acacia_gpu::api::ShaderModule,
+    pub shader_premul_lit: acacia_gpu::api::ShaderModule,
+    #[cfg(feature = "lighting-2d")]
+    pub shader_straight_lit: acacia_gpu::api::ShaderModule,
     pub view_bgl: acacia_gpu::api::BindGroupLayout,
     pub atlas_bgl: acacia_gpu::api::BindGroupLayout,
     #[cfg(feature = "lighting-2d")]
@@ -96,9 +99,16 @@ impl SpriteRenderResources {
     ) -> Result<Self, ShaderError> {
         #[cfg(not(feature = "lighting-2d"))]
         let _ = textures;
-        let shader = compile_sprite_shader(gpu, shaders, color_format)?;
+        let shader_premul =
+            compile_sprite_shader(gpu, shaders, color_format, AlphaMode::Premultiplied)?;
+        let shader_straight =
+            compile_sprite_shader(gpu, shaders, color_format, AlphaMode::Straight)?;
         #[cfg(feature = "lighting-2d")]
-        let shader_lit = compile_sprite_lit_shader(gpu, shaders, color_format)?;
+        let shader_premul_lit =
+            compile_sprite_lit_shader(gpu, shaders, color_format, AlphaMode::Premultiplied)?;
+        #[cfg(feature = "lighting-2d")]
+        let shader_straight_lit =
+            compile_sprite_lit_shader(gpu, shaders, color_format, AlphaMode::Straight)?;
         let view_bgl = view_bind_group_layout(gpu)?;
         let atlas_bgl = atlas_bind_group_layout(gpu)?;
         #[cfg(feature = "lighting-2d")]
@@ -107,7 +117,7 @@ impl SpriteRenderResources {
 
         let pipeline_premul = create_sprite_pipeline(
             gpu,
-            &shader,
+            &shader_premul,
             &view_bgl,
             &atlas_bgl,
             None,
@@ -120,7 +130,7 @@ impl SpriteRenderResources {
         )?;
         let pipeline_straight = create_sprite_pipeline(
             gpu,
-            &shader,
+            &shader_straight,
             &view_bgl,
             &atlas_bgl,
             None,
@@ -134,7 +144,7 @@ impl SpriteRenderResources {
         #[cfg(feature = "lighting-2d")]
         let pipeline_premul_lit = create_sprite_pipeline(
             gpu,
-            &shader_lit,
+            &shader_premul_lit,
             &view_bgl,
             &atlas_bgl,
             Some(&normal_bgl),
@@ -148,7 +158,7 @@ impl SpriteRenderResources {
         #[cfg(feature = "lighting-2d")]
         let pipeline_straight_lit = create_sprite_pipeline(
             gpu,
-            &shader_lit,
+            &shader_straight_lit,
             &view_bgl,
             &atlas_bgl,
             Some(&normal_bgl),
@@ -184,9 +194,12 @@ impl SpriteRenderResources {
         let default_normal_texture = create_default_normal_texture(gpu, textures)?;
 
         Ok(Self {
-            shader,
+            shader_premul,
+            shader_straight,
             #[cfg(feature = "lighting-2d")]
-            shader_lit,
+            shader_premul_lit,
+            #[cfg(feature = "lighting-2d")]
+            shader_straight_lit,
             view_bgl,
             atlas_bgl,
             #[cfg(feature = "lighting-2d")]

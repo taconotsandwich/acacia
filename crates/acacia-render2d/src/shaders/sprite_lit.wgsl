@@ -170,7 +170,14 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
 #else
     let encoded = color;
 #endif
-    out.color = vec4<f32>(encoded, sampled.a * tint_linear.a);
+    // Premultiplied atlases blend `(One, OneMinusSrcAlpha)`, so the tint alpha
+    // scales the encoded RGB as well (see sprite.wgsl).
+#ifdef PREMULTIPLIED_ALPHA
+    let rgb = encoded * tint_linear.a;
+#else
+    let rgb = encoded;
+#endif
+    out.color = vec4<f32>(rgb, sampled.a * tint_linear.a);
     out.normal = vec4<f32>(view_normal, 1.0);
     return out;
 }

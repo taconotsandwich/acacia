@@ -113,22 +113,24 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Tint is sRGB-encoded — decode to linear and multiply.
     let tint_linear = vec4<f32>(srgb_to_linear(in.tint.rgb), in.tint.a);
 
-    // The pipeline blend state (premultiplied vs straight) is chosen per-
-    // atlas at pipeline-build time and handles the final composite. The
-    // shader emits straight (un-premultiplied) RGB + alpha; the premultiplied
-    // pipeline's blend `(One, OneMinusSrcAlpha)` requires us to pre-multiply
-    // here. The straight pipeline's blend `(SrcAlpha, OneMinusSrcAlpha)`
-    // handles it without our help.
-    //
-    // We can't branch at runtime per atlas (one shader handles both pipelines),
-    // so we always emit straight RGB + alpha and let the chosen blend state
-    // do the right thing. Premultiplied atlases use a `(One, OneMinusSrcAlpha)`
-    // blend with sampled.rgb already premultiplied at import time.
     let color = sampled.rgb * tint_linear.rgb;
 #ifdef TARGET_NEEDS_SRGB_ENCODE
     let encoded = linear_to_srgb(color);
 #else
     let encoded = color;
 #endif
-    return vec4<f32>(encoded, sampled.a * tint_linear.a);
+    // The pipeline and this variant are chosen per atlas alpha mode. Straight
+    // atlases blend `(SrcAlpha, OneMinusSrcAlpha)`, which applies the output
+    // alpha to RGB. Premultiplied atlases (RGB premultiplied at import) blend
+    // `(One, OneMinusSrcAlpha)`, so the tint alpha must scale RGB here or a
+    // faded sprite adds its color to the target instead of fading out. The
+    // scale follows the encode: a non-sRGB target blends encoded values, and
+    // scaling before the non-linear encode would leave RGB brighter than the
+    // coverage the alpha channel claims.
+#ifdef PREMULTIPLIED_ALPHA
+    let rgb = encoded * tint_linear.a;
+#else
+    let rgb = encoded;
+#endif
+    return vec4<f32>(rgb, sampled.a * tint_linear.a);
 }
