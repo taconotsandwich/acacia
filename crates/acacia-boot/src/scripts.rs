@@ -3,7 +3,7 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 
 use acacia_app::{App, AppExit, ApplicationSignal, ApplicationSignalCursor};
-use acacia_ecs::{IncludeInactive, Phase, Resource, World};
+use acacia_ecs::{IncludeInactive, Resource, World};
 use acacia_script_rs::{
     attach_pending_native_scripts, install_declared_script_nodes,
     install_native_script_teardown_observer, native_script_application_signal_key,
@@ -215,7 +215,7 @@ struct PendingScriptAttachPass;
 pub fn install_pending_script_attach_pass(app: &mut App) {
     ensure_attach_failures(&mut app.world);
     if app.schedule.insert_marker::<PendingScriptAttachPass>() {
-        app.add_exclusive_system(Phase::PostRender, route_pending_scripts);
+        app.schedule.add_frame_end_system(route_pending_scripts);
     }
 }
 

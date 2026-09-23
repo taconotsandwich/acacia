@@ -11,9 +11,9 @@ pub use phase::{FrameExecution, Phase};
 pub use set::{IntoSystemConfig, SystemConfig, SystemSet};
 
 use acacia_core::__private::collections::{HashMap, HashSet};
-use alloc::boxed::Box;
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
-use alloc::{string::String, vec::Vec};
+use alloc::string::String;
+use alloc::{boxed::Box, vec::Vec};
 use core::any::TypeId;
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
 use core::cell::RefCell;
@@ -132,6 +132,10 @@ pub fn take_frame_timings() -> Option<FrameTimingData> {
 /// The complete schedule: a phase-keyed collection of executors.
 pub struct Schedule {
     phases: HashMap<Phase, PhaseExecutor>,
+    /// Frame-end systems. A frame that renders runs them as `PostRender`
+    /// nodes; [`Schedule::end_unrendered_frame`] runs them for a frame that
+    /// updates without rendering.
+    frame_end: Vec<fn(&mut World)>,
     markers: HashSet<TypeId>,
     initialized: bool,
 }
@@ -140,6 +144,7 @@ impl Schedule {
     pub fn new() -> Self {
         Self {
             phases: HashMap::new(),
+            frame_end: Vec::new(),
             markers: HashSet::new(),
             initialized: false,
         }
@@ -275,6 +280,17 @@ impl Schedule {
         let executor = self.phases.entry(phase).or_default();
         executor.add_exclusive_system_to_set(set, Box::new(system));
         self.initialized = false;
+        self
+    }
+
+    /// Add an exclusive system that ends every frame. A frame that renders
+    /// runs it as a `PostRender` node, ordered there like any other exclusive
+    /// system. A frame that updates without rendering has no `PostRender`; its
+    /// driver ends it with [`Schedule::end_unrendered_frame`], which runs the
+    /// system instead. No frame runs it twice.
+    pub fn add_frame_end_system(&mut self, system: fn(&mut World)) -> &mut Self {
+        self.add_exclusive_system(Phase::PostRender, system);
+        self.frame_end.push(system);
         self
     }
 

@@ -178,9 +178,13 @@ impl AcaciaApp {
             None
         };
 
+        // A frame that updated but does not render still ends: the systems a
+        // rendered frame runs at PostRender run once after its update half.
         #[cfg(not(target_arch = "wasm32"))]
         if acquired_frame.is_some() {
             self.app.run_frame(FrameExecution::RenderOnly);
+        } else if execution.updates() {
+            self.app.end_unrendered_frame();
         }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(started) = frame_started {
@@ -189,9 +193,15 @@ impl AcaciaApp {
         }
 
         #[cfg(target_arch = "wasm32")]
-        let update_failed = if let Err(err) = acquired_frame.as_ref().map_or(Ok(()), |_| {
+        let finished = if acquired_frame.is_some() {
             self.app.run_frame_guarded(FrameExecution::RenderOnly)
-        }) {
+        } else if execution.updates() {
+            self.app.end_unrendered_frame_guarded()
+        } else {
+            Ok(())
+        };
+        #[cfg(target_arch = "wasm32")]
+        let update_failed = if let Err(err) = finished {
             set_web_runtime_error(format!("Acacia runtime update failed: {}", err.message));
             true
         } else {
