@@ -1,5 +1,6 @@
 use glam::{Mat3, Mat4, Quat, Vec2, Vec3};
 
+use crate::clip_source::ClipSampleError;
 use crate::graph::node::{
     FootPlacementConfig, LOOK_AT_BONE_STATE_BYTES, LookAtConfig, MirrorAxis, MirrorMapping,
     MotionMatchConfig,
@@ -288,79 +289,168 @@ fn write_look_at_correction(state: &mut [u8], offset: u32, rotation: Quat) {
     }
 }
 
-#[cfg(not(feature = "physics"))]
-pub(super) fn apply_foot_placement(
-    _skeleton: &Skeleton,
-    _pose: &mut PoseBuffer,
-    _config: &FootPlacementConfig,
-    _ctx: &EvalContext<'_>,
-) {
+/// Terrain within this many model units of the flat ground the animation
+/// assumes counts as flat, and a hip offset this close to its target has
+/// settled, so a character on flat ground at its own height keeps its input
+/// pose exactly.
+#[cfg(feature = "physics")]
+const FOOT_PLACEMENT_TOLERANCE: f32 = 1e-3;
+
+/// One leg of a foot placement node, with its bones mapped for this evaluation.
+#[cfg(feature = "physics")]
+struct Leg {
+    foot: usize,
+    chain: [u16; 3],
+    /// The foot where the input pose puts it, in model space.
+    animated: Vec3,
+    /// How far, in model space, the terrain under the foot lies from the flat
+    /// ground at the entity's height that the animation assumes; `None` when no
+    /// terrain lies within reach.
+    terrain_delta: Option<Vec3>,
 }
 
+#[cfg(not(feature = "physics"))]
+pub(super) fn apply_foot_placement(
+    _pose: &mut PoseBuffer,
+    _config: &FootPlacementConfig,
+    _state: &mut [u8],
+    _state_offset: u32,
+    ctx: &EvalContext<'_>,
+) {
+    ctx.sampling
+        .report(ClipSampleError::FootPlacementWithoutWorld);
+}
+
+/// Measures how far the terrain under each foot lies from the flat ground at the
+/// entity's height that the animation assumes, eases the hips vertically toward
+/// the lower of the two (the node state holds the eased offset), then bends each
+/// leg so its foot moves by its own terrain's distance and keeps whatever lift
+/// the animation gives it. A foot with no terrain in reach keeps its animated
+/// position, and the hips ease back to zero. Every length in the config is in
+/// model units, so placement scales with the character.
 #[cfg(feature = "physics")]
 pub(super) fn apply_foot_placement(
-    skeleton: &Skeleton,
     pose: &mut PoseBuffer,
     config: &FootPlacementConfig,
+    state: &mut [u8],
+    state_offset: u32,
     ctx: &EvalContext<'_>,
 ) {
     let (Some(physics_world), Some(entity_global)) = (ctx.physics_world, ctx.entity_global) else {
+        ctx.sampling
+            .report(ClipSampleError::FootPlacementWithoutWorld);
         return;
     };
-
+    let skeleton = ctx.skeleton;
+    let bone_count = pose.transforms.len().min(skeleton.bone_count as usize);
+    let bone = |bone: u16| {
+        ctx.bone_index(bone)
+            .filter(|&bone| (bone as usize) < bone_count)
+    };
+    let max_correction = config.max_correction.max(0.0);
     let local_from_world = entity_global.inverse();
-    let solve_foot = |foot_bone: u16, chain: [u16; 3], pose: &mut PoseBuffer| {
-        let (Some(foot_bone), Some(root), Some(mid), Some(tip)) = (
-            ctx.bone_index(foot_bone),
-            ctx.bone_index(chain[0]),
-            ctx.bone_index(chain[1]),
-            ctx.bone_index(chain[2]),
-        ) else {
-            return;
-        };
-        let chain = [root, mid, tip];
-        if foot_bone as usize >= skeleton.bone_count as usize {
-            return;
+    // The inverse transpose of `local_from_world`, which carries normals.
+    let local_from_world_normals = Mat3::from_mat4(entity_global).transpose();
+    let terrain_delta = |animated: Vec3| {
+        // Where the foot would stand on flat ground at the entity's height. The
+        // ray runs down the model's vertical through that point, so a planted
+        // and a swinging foot reach the same terrain.
+        let flat = Vec3::new(animated.x, config.foot_offset, animated.z);
+        let origin = entity_global.transform_point3(flat + Vec3::Y * config.raycast_height);
+        let end = entity_global.transform_point3(flat - Vec3::Y * config.raycast_distance);
+        let ray = end - origin;
+        let max_distance = ray.length();
+        if max_distance == 0.0 {
+            return None;
         }
-        if chain
-            .iter()
-            .any(|&bone| bone as usize >= skeleton.bone_count as usize)
-        {
-            return;
+        let hit = physics_world.raycast(origin, ray / max_distance, max_distance, u32::MAX)?;
+        let normal = (local_from_world_normals * hit.normal).normalize_or_zero();
+        let ground = local_from_world.transform_point3(hit.point) + normal * config.foot_offset;
+        let delta = ground - flat;
+        let distance = delta.length();
+        if distance <= FOOT_PLACEMENT_TOLERANCE {
+            Some(Vec3::ZERO)
+        } else {
+            (distance <= max_correction).then_some(delta)
         }
+    };
+    let model_space = compute_model_transforms(skeleton, pose);
+    let leg = |foot: u16, chain: [u16; 3]| {
+        let foot = bone(foot)? as usize;
+        let chain = [bone(chain[0])?, bone(chain[1])?, bone(chain[2])?];
+        let animated = position_from_mat4(&model_space[foot]);
+        Some(Leg {
+            foot,
+            chain,
+            animated,
+            terrain_delta: terrain_delta(animated),
+        })
+    };
+    let legs = [
+        leg(config.left_foot_bone, config.left_ik_chain),
+        leg(config.right_foot_bone, config.right_ik_chain),
+    ];
 
+    // The hips follow the lower terrain, so that leg keeps its animated shape
+    // and the leg over higher terrain bends.
+    let rise = |leg: &Option<Leg>| Some(leg.as_ref()?.terrain_delta?.y);
+    let hip_target = match (rise(&legs[0]), rise(&legs[1])) {
+        (Some(left), Some(right)) => left.min(right),
+        _ => 0.0,
+    };
+    let hip_offset = ease_hip_offset(
+        read_f32(state, state_offset),
+        hip_target,
+        config.hip_adjustment_speed,
+        ctx.delta_time,
+    );
+    write_f32(state, state_offset, hip_offset);
+    if hip_offset != 0.0
+        && let Some(hip) = bone(config.hip_bone)
+    {
+        let parent = skeleton.parent_indices[hip as usize];
+        let parent_model = if parent < 0 {
+            Mat4::IDENTITY
+        } else {
+            model_space[parent as usize]
+        };
+        pose.transforms[hip as usize].translation += parent_model
+            .inverse()
+            .transform_vector3(Vec3::Y * hip_offset);
+    }
+
+    for leg in legs.iter().flatten() {
         let model_space = compute_model_transforms(skeleton, pose);
-        let foot_local = position_from_mat4(&model_space[foot_bone as usize]);
-        let origin_local = foot_local + Vec3::Y * config.raycast_height;
-        let origin_world = entity_global.transform_point3(origin_local);
-        let max_distance = config.raycast_height + config.raycast_distance;
-
-        let Some(hit) = physics_world.raycast(origin_world, -Vec3::Y, max_distance, u32::MAX)
-        else {
-            return;
-        };
-
-        let normal = hit.normal.normalize_or_zero();
-        let target_world = hit.point + normal * config.foot_offset;
-        let target_local = local_from_world.transform_point3(target_world);
-        let current_delta = target_local - foot_local;
-        if current_delta.length() > config.max_correction {
-            return;
+        let target = leg.animated + leg.terrain_delta.unwrap_or(Vec3::ZERO);
+        let correction = target - position_from_mat4(&model_space[leg.foot]);
+        if correction.length() <= FOOT_PLACEMENT_TOLERANCE {
+            continue;
         }
-
-        let pole = target_local + Vec3::Z;
+        let [root, mid, tip] = leg.chain;
+        let tip_target = position_from_mat4(&model_space[tip as usize]) + correction;
         ik::solve_two_bone_ik(
             skeleton,
             pose,
-            chain[0],
-            chain[1],
-            chain[2],
-            target_local,
-            pole,
+            root,
+            mid,
+            tip,
+            tip_target,
+            tip_target + Vec3::Z,
             1.0,
         );
-    };
+    }
+}
 
-    solve_foot(config.left_foot_bone, config.left_ik_chain, pose);
-    solve_foot(config.right_foot_bone, config.right_ik_chain, pose);
+/// Moves `current` toward `target` by the share `speed` covers in `delta_time`,
+/// the same over any split of the time into frames, and settles on the target
+/// once within tolerance.
+#[cfg(feature = "physics")]
+fn ease_hip_offset(current: f32, target: f32, speed: f32, delta_time: f32) -> f32 {
+    let alpha = 1.0 - (-speed.max(0.0) * delta_time.max(0.0)).exp();
+    let eased = current + (target - current) * alpha;
+    if alpha > 0.0 && (target - eased).abs() <= FOOT_PLACEMENT_TOLERANCE {
+        target
+    } else {
+        eased
+    }
 }

@@ -140,10 +140,13 @@ impl Evaluation<'_, '_, '_, '_> {
             }
 
             GraphNode::FootPlacement {
-                input, config, out, ..
+                input,
+                config,
+                state_offset,
+                out,
             } => {
                 copy_pose_slot(arena, *input, *out);
-                apply_foot_placement(ctx.skeleton, arena.slot_mut(*out), config, ctx);
+                apply_foot_placement(arena.slot_mut(*out), config, state, *state_offset, ctx);
                 let delta = get_slot_root_motion(slot_root_motion, *input);
                 set_slot_root_motion(slot_root_motion, *out, delta);
                 copy_slot_sampled_clips(slot_sampled_clips, *input, *out);

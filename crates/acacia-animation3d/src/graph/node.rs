@@ -11,6 +11,8 @@ use crate::sync::SyncGroupConfig;
 pub const STATE_MACHINE_STATE_BYTES: u32 = 16;
 pub const STATE_MACHINE_NO_TARGET: u16 = u16::MAX;
 pub const LOOK_AT_BONE_STATE_BYTES: u32 = 16;
+/// One `f32`: the smoothed vertical hip offset, in model space.
+pub const FOOT_PLACEMENT_STATE_BYTES: u32 = 4;
 
 // ---------------------------------------------------------------------------
 // GraphNode – the core compiled graph node

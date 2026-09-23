@@ -251,6 +251,10 @@ pub enum ClipSampleError {
         expected: usize,
         found: usize,
     },
+    #[error(
+        "foot placement needs a physics world and the entity's global transform to find the ground; the pose was left unplaced"
+    )]
+    FootPlacementWithoutWorld,
     #[error(transparent)]
     Retarget(#[from] RetargetError),
     #[error(transparent)]

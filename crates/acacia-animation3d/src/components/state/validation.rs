@@ -124,11 +124,7 @@ fn validate_blob(bytes: &[u8], graph: &AnimationGraph) -> Result<(), AnimationSt
                     float(*state_offset as usize + i * 4)?;
                 }
             }
-            GraphNode::FootPlacement { state_offset, .. } => {
-                for i in 0..8 {
-                    float(*state_offset as usize + i * 4)?;
-                }
-            }
+            GraphNode::FootPlacement { state_offset, .. } => float(*state_offset as usize)?,
             _ => {}
         }
     }

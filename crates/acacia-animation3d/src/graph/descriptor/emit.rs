@@ -246,7 +246,7 @@ pub(super) fn emit_node(
             Ok(GraphNode::FootPlacement {
                 input: node_slot(slot_by_node, *input)?,
                 config: config.clone(),
-                state_offset: alloc_state(state_offset, 32),
+                state_offset: alloc_state(state_offset, FOOT_PLACEMENT_STATE_BYTES),
                 out,
             })
         }

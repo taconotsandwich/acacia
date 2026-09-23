@@ -1,12 +1,15 @@
-use acacia_graph::{GraphValue, PortCapacity};
+use acacia_core::AssetId;
+use acacia_graph::{GraphDocument, GraphValue, PortCapacity};
+use acacia_loader::{AssetLoader, LoadContext};
 use glam::Vec3;
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
 use crate::graph::descriptor::{
     AnimationChainIKDescriptor, AnimationConditionDescriptor, AnimationFBIKEffectorDescriptor,
-    AnimationLookAtDescriptor, AnimationMotionMatchDescriptor, AnimationNodeDescriptor,
-    AnimationNodeId, AnimationParameterId, AnimationStateDescriptor, AnimationTransitionDescriptor,
-    AnimationTransitionSourceDescriptor, AnimationTwoBoneIKDescriptor,
+    AnimationGraphLoader, AnimationLookAtDescriptor, AnimationMotionMatchDescriptor,
+    AnimationNodeDescriptor, AnimationNodeId, AnimationParameterId, AnimationStateDescriptor,
+    AnimationTransitionDescriptor, AnimationTransitionSourceDescriptor,
+    AnimationTwoBoneIKDescriptor,
 };
 use crate::graph::node::{
     AxisLimit, ChainIKSolver, FBIKBoneSetting, FBIKRootBehavior, FBIKSolverSettings,
@@ -231,8 +234,7 @@ fn look_at_round_trips() {
     );
 }
 
-#[test]
-fn foot_placement_round_trips() {
+fn authored_foot_placement() -> GraphDocument {
     let mut builder = GraphBuilder::new(asset("skeleton"));
     let source = play_clip(&mut builder, asset("clip"), None);
     let node = builder.node(
@@ -268,9 +270,13 @@ fn foot_placement_round_trips() {
     );
     builder.connect(&source, &node, Keys::PORT_FOOT_PLACEMENT_INPUT, None);
     builder.output(&node);
+    builder.graph
+}
 
+#[test]
+fn foot_placement_round_trips() {
     assert_eq!(
-        compile_decode(&builder.graph).nodes[1],
+        compile_decode(&authored_foot_placement()).nodes[1],
         AnimationNodeDescriptor::FootPlacement {
             id: AnimationNodeId(2),
             input: AnimationNodeId(1),
@@ -287,6 +293,24 @@ fn foot_placement_round_trips() {
                 max_correction: 0.4,
             },
         }
+    );
+}
+
+#[test]
+fn authored_foot_placement_compiles_without_physics_but_loads_only_with_it() {
+    let output = compile(&authored_foot_placement()).expect("compile authored foot placement");
+
+    let loaded = AnimationGraphLoader.load(&output.bytes, &mut LoadContext::new(AssetId::new()));
+
+    #[cfg(feature = "physics")]
+    loaded.expect("load authored foot placement");
+    #[cfg(not(feature = "physics"))]
+    assert_eq!(
+        loaded.err().map(|error| error.to_string()).as_deref(),
+        Some(
+            "deserialization error: FootPlacement node 2 needs acacia-animation3d built with \
+             the `physics` feature"
+        )
     );
 }
 

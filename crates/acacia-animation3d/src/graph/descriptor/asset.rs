@@ -29,6 +29,20 @@ impl AssetLoader for AnimationGraphLoader {
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationGraph, AssetError> {
         let descriptor = decode_animation_graph_descriptor(bytes)
             .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        // Import-side tools compile foot placement without `physics`; only a
+        // runtime that would evaluate it needs the feature.
+        if !cfg!(feature = "physics")
+            && let Some(node) = descriptor
+                .nodes
+                .iter()
+                .find(|node| matches!(node, AnimationNodeDescriptor::FootPlacement { .. }))
+        {
+            return Err(AssetError::Deserialize(format!(
+                "{} node {} needs acacia-animation3d built with the `physics` feature",
+                node.kind_name(),
+                node.id().0
+            )));
+        }
         let graph = compile_descriptor(&descriptor)
             .map_err(|err| AssetError::Deserialize(err.to_string()))?;
         for dependency in referenced_assets(&descriptor) {
