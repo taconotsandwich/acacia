@@ -23,3 +23,6 @@ acacia-scripting-core = { path = "../../../../acacia-scripting-core" }
 acacia-ui-compiler = { path = "../../../../acacia-ui-compiler" }
 acacia-window = { path = "../../../../acacia-window" }
 tempfile = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+acacia-runtime = { path = "../../../../acacia-runtime", default-features = false, features = ["linux-x11", "linux-wayland"] }
