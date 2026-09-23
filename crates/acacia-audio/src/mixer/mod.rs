@@ -1,5 +1,7 @@
 pub mod analysis;
 pub(crate) mod bus;
+#[cfg(feature = "wav")]
+pub mod capture;
 pub mod control;
 pub use control::AudioMixer;
 pub(crate) mod diagnostics;

@@ -1,0 +1,92 @@
+use acacia_app::App;
+use acacia_loader::AssetLoaderPlugin;
+
+use crate::state::AudioClock;
+use crate::{
+    AudioCommand, AudioConfig, AudioNoOutputSink, AudioPlugin, AudioState, VoiceId, VoiceSource,
+    VoiceStart,
+};
+
+fn offline_app() -> App {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_resource(AudioConfig {
+        sample_rate: 48_000,
+        buffer_size: 256,
+        ..AudioConfig::default()
+    });
+    app.add_plugin(AudioPlugin::without_output());
+    app
+}
+
+/// Queue a tenth of a second of a mono ramp on the master bus.
+fn play_ramp(app: &App) {
+    app.world
+        .resource::<AudioState>()
+        .try_send(AudioCommand::PlayVoice {
+            voice_id: VoiceId(1),
+            source: VoiceSource::Buffer,
+            clip_data: (0..4800).map(|frame| (frame % 50) as f32 / 100.0).collect(),
+            clip_sample_rate: 48_000,
+            clip_channels: 1,
+            start: VoiceStart::default(),
+        })
+        .expect("room in the queue");
+}
+
+#[test]
+fn an_offline_render_mixes_the_queued_voices_and_moves_the_clock() {
+    let mut app = offline_app();
+    play_ramp(&app);
+
+    let output = app.world.resource_mut::<AudioNoOutputSink>().render(1000);
+    assert_eq!(output.len(), 2000, "interleaved stereo");
+    assert!(output.iter().any(|&sample| sample != 0.0));
+    assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 1000);
+
+    app.world.resource::<AudioClock>().0.set_paused(true);
+    let silence = app.world.resource_mut::<AudioNoOutputSink>().render(1000);
+    assert_eq!(silence.len(), 2000);
+    assert!(silence.iter().all(|&sample| sample == 0.0));
+    assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 1000);
+}
+
+#[cfg(feature = "wav")]
+#[test]
+fn an_offline_render_is_captured_to_a_file() {
+    use crate::{AudioCaptureFormat, AudioCaptureOptions, AudioMixer, BusId};
+
+    let mut app = offline_app();
+    play_ramp(&app);
+    let path = std::env::temp_dir().join(format!("acacia-offline-{}.wav", std::process::id()));
+    let options = AudioCaptureOptions {
+        format: AudioCaptureFormat::Float32,
+        ..Default::default()
+    };
+    app.world
+        .resource_mut::<AudioMixer>()
+        .start_capture(BusId(0), &path, &options)
+        .unwrap();
+
+    let mut expected = Vec::new();
+    for _ in 0..3 {
+        expected.extend(app.world.resource_mut::<AudioNoOutputSink>().render(1000));
+    }
+    let status = app
+        .world
+        .resource_mut::<AudioMixer>()
+        .stop_capture(BusId(0))
+        .unwrap()
+        .expect("the capture that ran");
+    assert_eq!((status.frames, status.dropped_frames), (3000, 0));
+    assert!(status.finished && status.error.is_none(), "{status:?}");
+
+    let mut reader = hound::WavReader::open(&path).unwrap();
+    let samples: Vec<f32> = reader
+        .samples::<f32>()
+        .map(|sample| sample.unwrap())
+        .collect();
+    let _ = std::fs::remove_file(&path);
+    assert!(expected.iter().any(|&sample| sample != 0.0));
+    assert_eq!(samples, expected);
+}

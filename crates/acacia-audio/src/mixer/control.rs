@@ -61,6 +61,8 @@ pub struct BusInfo {
     #[cfg(feature = "analysis")]
     spectrum: Option<Arc<crate::analysis::SpectrumShared>>,
     loudness: Option<Arc<crate::analysis::LoudnessShared>>,
+    #[cfg(feature = "wav")]
+    capture: Option<super::capture::CaptureHandle>,
 }
 
 impl BusInfo {
@@ -155,6 +157,8 @@ impl AudioMixer {
                     #[cfg(feature = "analysis")]
                     spectrum: None,
                     loudness: None,
+                    #[cfg(feature = "wav")]
+                    capture: None,
                 }
             })
             .collect();
@@ -300,6 +304,8 @@ fn validate_fade(fade: Fade) -> Result<(), AudioError> {
 mod effects;
 mod routing;
 pub use routing::Sidechain;
+#[cfg(feature = "wav")]
+mod capture;
 mod handles;
 mod loudness;
 pub use handles::EffectSlot;

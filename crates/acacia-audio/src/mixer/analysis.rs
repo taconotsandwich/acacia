@@ -9,8 +9,8 @@
 
 use std::fmt;
 
-/// Analyzer slots per bus.
-pub const MAX_BUS_ANALYZERS: usize = 2;
+/// Analyzer slots per bus: spectrum, loudness, capture.
+pub const MAX_BUS_ANALYZERS: usize = 3;
 
 /// An observer of a bus's output. It runs on the render thread after the
 /// fader and the meter, so it must not allocate, lock, or block.

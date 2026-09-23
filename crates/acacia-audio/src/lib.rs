@@ -92,6 +92,8 @@ pub use input::{
 };
 #[cfg(test)]
 use mixer::MixerEngine;
+#[cfg(feature = "wav")]
+pub use mixer::capture::{AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus};
 pub use mixer::control::Sidechain;
 pub use mixer::control::{BusInfo, EffectSlot, VcaInfo};
 pub use mixer::meter::BusMeterSnapshot;
@@ -108,7 +110,9 @@ pub use output::{
     AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioOutputStream, audio_has_error,
     probe_default_audio_output_device,
 };
-pub use plugin::{AudioPlugin, refresh_audio_mixer_state, stop_active_audio_voices};
+pub use plugin::{
+    AudioNoOutputSink, AudioPlugin, refresh_audio_mixer_state, stop_active_audio_voices,
+};
 pub use spatial::{
     ListenerState,
     attenuation::{Attenuation, AttenuationModel},

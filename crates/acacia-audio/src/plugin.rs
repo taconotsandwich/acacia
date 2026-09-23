@@ -86,7 +86,10 @@ impl Drop for ProcessAudioRuntimeLifecycle {
     }
 }
 
-struct AudioNoOutputSink {
+/// The engine of a runtime built without a device (`AudioPlugin::without_output`).
+/// Commands drain into it every frame, and [`AudioNoOutputSink::render`]
+/// mixes on demand, so a game can render faster than real time.
+pub struct AudioNoOutputSink {
     engine: Mutex<MixerEngine>,
     command_rx: Mutex<RuntimeReceiver>,
     runtime_control: AudioRuntimeControl,
@@ -395,6 +398,7 @@ fn audio_runtime(
             let diagnostics = AudioDiagnostics::default();
             let engine = MixerEngine::new_with_diagnostics(config, diagnostics.clone());
             runtime_control.set_render_resources(&engine);
+            let clock = engine.clock_handle();
             app.add_resource(AudioNoOutputSink {
                 engine: Mutex::new(engine),
                 command_rx: Mutex::new(command_rx),
@@ -405,7 +409,7 @@ fn audio_runtime(
             let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
             AudioRuntimeHandles {
                 command_tx,
-                clock: Arc::new(DspClock::new(config.sample_rate)),
+                clock,
                 diagnostics,
                 reclaim_rx,
                 runtime_control,
