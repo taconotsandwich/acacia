@@ -55,13 +55,13 @@ pub fn publish(
                 .text("class", if row.active { "" } else { "inactive" })
         })
         .collect();
-    let updated = collections.publish(commands, document, "nodes", records);
+    collections.publish(commands, document, "nodes", records);
     if let Some(tree) = elements.get("hierarchy") {
-        if updated {
-            for row in &nodes {
-                let key = commands.text_key(&row.id);
-                commands.try_set_tree_expanded(tree, key, !hierarchy.collapsed.contains(&row.id));
-            }
+        // Collection rows mount after the publication batch. Reconcile folding
+        // on subsequent frames too, including documents opened before attachment.
+        for row in &nodes {
+            let key = commands.text_key(&row.id);
+            commands.try_set_tree_expanded(tree, key, !hierarchy.collapsed.contains(&row.id));
         }
         let selected: Vec<_> = snapshot
             .selected_node_ids

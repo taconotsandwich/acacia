@@ -27,6 +27,35 @@ fn key(app: &mut App, name: &str) {
 }
 
 #[test]
+fn preloaded_hierarchy_mounts_expanded_children_before_selection() {
+    let thread = SessionThread::spawn(|| {
+        let (_, mut session) = empty_editor().unwrap();
+        assert!(session.new_world(None).is_success());
+        assert!(session.create_node().is_success());
+        assert!(session.create_node().is_success());
+        session.clear_selection();
+        session
+    })
+    .unwrap();
+    let child = thread
+        .handle()
+        .read()
+        .snapshot
+        .nodes
+        .iter()
+        .find(|node| node.parent_id.is_some())
+        .unwrap()
+        .id
+        .clone();
+    let (mut app, thread, entity) = fixture_from(thread);
+    let child_row = point(&app, entity, "hierarchy", &child, false);
+    click_at(&mut app, child_row);
+    assert_eq!(thread.handle().read().snapshot.selected_node_id, child);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
 fn hierarchy_row_selection_folding_and_arrow_navigation_are_independent() {
     let (mut app, thread, entity) = fixture();
     let (parent, child) = thread
