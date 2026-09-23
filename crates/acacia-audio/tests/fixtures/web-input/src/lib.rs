@@ -1,0 +1,204 @@
+#![cfg(target_arch = "wasm32")]
+
+use std::cell::RefCell;
+use std::sync::Arc;
+
+use acacia_app::App;
+use acacia_audio::{AudioClock, AudioInput, AudioInputOptions, AudioNotice, AudioPlugin};
+use acacia_loader::plugin::AssetLoaderPlugin;
+use wasm_bindgen::prelude::*;
+
+/// One page session: the app and what the page has read from the microphone.
+struct Session {
+    app: App,
+    scratch: Vec<f32>,
+    frames_read: u64,
+    samples_read: u64,
+    peak: f32,
+    /// Sum of squares over every sample read, for the running RMS.
+    energy: f64,
+    read_error: Option<String>,
+    lost_notices: u64,
+}
+
+thread_local! {
+    static SESSION: RefCell<Option<Session>> = const { RefCell::new(None) };
+}
+
+#[wasm_bindgen]
+pub fn boot() -> Result<(), JsValue> {
+    std::panic::set_hook(Box::new(|panic| {
+        web_sys::console::error_1(&JsValue::from_str(&panic.to_string()));
+    }));
+    SESSION.with_borrow_mut(|slot| {
+        if slot.is_some() {
+            return Err(JsValue::from_str("input fixture already booted"));
+        }
+        let mut app = App::new();
+        app.add_plugin(AssetLoaderPlugin).add_plugin(AudioPlugin);
+        *slot = Some(Session {
+            app,
+            scratch: vec![0.0; 16_384],
+            frames_read: 0,
+            samples_read: 0,
+            peak: 0.0,
+            energy: 0.0,
+            read_error: None,
+            lost_notices: 0,
+        });
+        Ok(())
+    })
+}
+
+/// Open the default microphone; 0 for `sample_rate` follows the output clock.
+#[wasm_bindgen]
+pub fn start_capture(
+    channels: u16,
+    sample_rate: u32,
+    latency_ms: u32,
+    buffer_size: u32,
+) -> Result<(), JsValue> {
+    SESSION.with_borrow_mut(|slot| {
+        let session = slot
+            .as_mut()
+            .ok_or_else(|| JsValue::from_str("no session"))?;
+        let clock = AudioClock(Arc::clone(&session.app.world.resource::<AudioClock>().0));
+        let options = AudioInputOptions {
+            device: None,
+            channels,
+            sample_rate: (sample_rate > 0).then_some(sample_rate),
+            latency_ms,
+            buffer_size,
+        };
+        session.frames_read = 0;
+        session.samples_read = 0;
+        session.peak = 0.0;
+        session.energy = 0.0;
+        session.read_error = None;
+        session
+            .app
+            .world
+            .resource_mut::<AudioInput>()
+            .start(&options, &clock)
+            .map_err(|error| JsValue::from_str(&error.to_string()))
+    })
+}
+
+#[wasm_bindgen]
+pub fn stop_capture() {
+    SESSION.with_borrow_mut(|slot| {
+        if let Some(session) = slot {
+            session.app.world.resource_mut::<AudioInput>().stop();
+        }
+    });
+}
+
+/// Run one frame and drain the ring into the running meter.
+#[wasm_bindgen]
+pub fn tick() {
+    SESSION.with_borrow_mut(|slot| {
+        let Some(session) = slot else {
+            return;
+        };
+        session.app.run_once();
+        let channels = session
+            .app
+            .world
+            .resource::<AudioInput>()
+            .format()
+            .map_or(1, |format| usize::from(format.channels));
+        loop {
+            let read = session
+                .app
+                .world
+                .resource_mut::<AudioInput>()
+                .read(&mut session.scratch);
+            match read {
+                Ok(0) => break,
+                Ok(frames) => {
+                    let samples = frames * channels;
+                    for &value in &session.scratch[..samples] {
+                        session.peak = session.peak.max(value.abs());
+                        session.energy += f64::from(value) * f64::from(value);
+                    }
+                    session.frames_read += frames as u64;
+                    session.samples_read += samples as u64;
+                }
+                Err(error) => {
+                    session.read_error = Some(error.to_string());
+                    break;
+                }
+            }
+        }
+        if let Some(events) = session.app.world.read_events::<AudioNotice>() {
+            session.lost_notices += events
+                .iter()
+                .filter(|notice| **notice == AudioNotice::InputDeviceLost)
+                .count() as u64;
+        }
+    });
+}
+
+fn json_string(value: &str) -> String {
+    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+fn json_option(value: Option<&str>) -> String {
+    value.map_or_else(|| "null".to_string(), json_string)
+}
+
+#[wasm_bindgen]
+pub fn status() -> String {
+    SESSION.with_borrow(|slot| {
+        let Some(session) = slot else {
+            return "{\"alive\":false}".to_string();
+        };
+        let input = session.app.world.resource::<AudioInput>();
+        let clock = &session.app.world.resource::<AudioClock>().0;
+        let format = input.format().map_or_else(
+            || "null".to_string(),
+            |format| {
+                format!(
+                    "{{\"deviceId\":{},\"deviceName\":{},\"deviceSampleRate\":{},\"deviceChannels\":{},\"sampleRate\":{},\"channels\":{}}}",
+                    json_string(&format.device_id),
+                    json_string(&format.device_name),
+                    format.device_sample_rate,
+                    format.device_channels,
+                    format.sample_rate,
+                    format.channels,
+                )
+            },
+        );
+        let position = input.position();
+        let diagnostics = input.diagnostics();
+        let rms = if session.samples_read == 0 {
+            0.0
+        } else {
+            (session.energy / session.samples_read as f64).sqrt()
+        };
+        format!(
+            "{{\"alive\":true,\"capturing\":{},\"format\":{format},\"captured\":{},\"consumed\":{},\"dspSample\":{},\"overflowFrames\":{},\"overflows\":{},\"framesRead\":{},\"peak\":{},\"rms\":{},\"error\":{},\"readError\":{},\"lostNotices\":{},\"clockSamples\":{},\"clockRate\":{}}}",
+            input.is_capturing(),
+            position.captured,
+            position.consumed,
+            position.dsp_sample,
+            diagnostics.overflow_frames,
+            diagnostics.overflows,
+            session.frames_read,
+            session.peak,
+            rms,
+            json_option(input.error()),
+            json_option(session.read_error.as_deref()),
+            session.lost_notices,
+            clock.current_samples(),
+            clock.sample_rate(),
+        )
+    })
+}
+
+#[wasm_bindgen]
+pub fn end_session() {
+    SESSION.with_borrow_mut(|slot| {
+        *slot = None;
+    });
+}

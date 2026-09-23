@@ -11,22 +11,11 @@ use crate::output::{
     ThreadOwner, requested_stream_buffer_size, select_f32_stream_config, should_retry_with_default,
 };
 
-use super::AudioInputOptions;
 use super::ring::{CaptureReader, capture_ring};
+use super::{AudioInputOptions, DeviceFormat, Opened};
 
-/// The device as the stream opened it.
-pub(super) struct DeviceFormat {
-    pub id: String,
-    pub name: String,
-    pub channels: u16,
-    pub sample_rate: u32,
-}
-
-pub(super) struct Opened {
-    pub owner: ThreadOwner,
-    pub reader: CaptureReader,
-    pub device: DeviceFormat,
-}
+/// The thread that keeps the stream.
+pub(super) type Owner = ThreadOwner;
 
 /// Open the device on the thread that keeps the stream, preferring
 /// `sample_rate` so no resampling is needed when the device supports it.

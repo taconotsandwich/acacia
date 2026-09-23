@@ -1,21 +1,18 @@
 //! Microphone capture.
 //!
-//! [`AudioInput`] opens one input device through the host and hands its
-//! frames to the game through a ring buffer. The device callback writes into
-//! the ring and stamps every block with the output DSP clock, so a frame can
-//! be placed against what the mixer was playing when it arrived. The game
-//! reads whole frames at the rate and channel count it asked for; when the
-//! device runs at another rate or width the frames pass through the same
-//! resampler streamed voices use. A device that stops delivering closes the
-//! capture and raises one `AudioNotice::InputDeviceLost`.
+//! [`AudioInput`] opens one input device through the host (cpal natively,
+//! `getUserMedia` on the web) and hands its frames to the game through a
+//! ring buffer. The device callback writes into the ring and stamps every
+//! block with the output DSP clock, so a frame can be placed against what
+//! the mixer was playing when it arrived. The game reads whole frames at the
+//! rate and channel count it asked for; when the device runs at another rate
+//! or width the frames pass through the same resampler streamed voices use.
+//! A device that stops delivering closes the capture and raises one
+//! `AudioNotice::InputDeviceLost`.
 //!
 //! The microphone can also be heard: [`AudioInput::monitor`] plays it as a
 //! voice on a bus, fed straight from the device callback, while `read` keeps
 //! delivering the same frames to the game.
-#![cfg_attr(
-    target_arch = "wasm32",
-    expect(dead_code, reason = "web capture arrives with the MediaStream backend")
-)]
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -25,8 +22,6 @@ use crate::state::AudioClock;
 use crate::voice::stream::StreamingVoiceProducer;
 use crate::{AudioError, AudioNotice};
 
-#[cfg(not(target_arch = "wasm32"))]
-use crate::output::ThreadOwner;
 use convert::Converter;
 use monitor::Monitor;
 use ring::{CaptureReader, CaptureShared};
@@ -38,6 +33,13 @@ mod monitor;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
 mod ring;
+#[cfg(target_arch = "wasm32")]
+mod web;
+
+#[cfg(not(target_arch = "wasm32"))]
+use native as backend;
+#[cfg(target_arch = "wasm32")]
+use web as backend;
 
 /// The widest frame the converter folds, from the resampler's frame width.
 pub(crate) const MAX_CHANNELS: u16 = 8;
@@ -48,14 +50,16 @@ pub struct AudioInputOptions {
     /// The `AudioDeviceInfo::id` of an input device; `None` takes the host
     /// default.
     pub device: Option<String>,
-    /// Channels that `read` delivers; 0 keeps the device's own count.
+    /// Channels that `read` delivers; 0 keeps the device's own count (mono
+    /// on the web, where the browser mixes the track to the count asked for).
     pub channels: u16,
     /// Sample rate that `read` delivers; `None` follows the output clock,
     /// which needs no resampling when the device runs at the same rate.
     pub sample_rate: Option<u32>,
     /// How much audio the ring holds, at the device rate, before frames drop.
     pub latency_ms: u32,
-    /// Frames per device callback; 0 leaves the choice to the host.
+    /// Frames per device callback (per block the browser posts on the web);
+    /// 0 leaves the choice to the host.
     pub buffer_size: u32,
 }
 
@@ -138,10 +142,23 @@ pub struct AudioInputDiagnostics {
     pub monitor_underrun_frames: u64,
 }
 
+/// The device as the backend opened it.
+struct DeviceFormat {
+    id: String,
+    name: String,
+    channels: u16,
+    sample_rate: u32,
+}
+
+struct Opened {
+    owner: backend::Owner,
+    reader: CaptureReader,
+    device: DeviceFormat,
+}
+
 struct Capture {
-    /// Keeps the device stream alive on its own thread; tests run without one.
-    #[cfg(not(target_arch = "wasm32"))]
-    _owner: Option<ThreadOwner>,
+    /// Keeps the device stream alive; tests run without one.
+    _owner: Option<backend::Owner>,
     /// The consumer is `Send` but not `Sync`; the lock makes the resource
     /// shareable and is never contended.
     reader: Mutex<CaptureReader>,
@@ -194,8 +211,9 @@ impl AudioInput {
     }
 
     /// Open the device and start capturing. A running capture stops first.
-    /// The options are checked before the host is touched.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// The options are checked before the host is touched. On the web the
+    /// stream opens after the call returns, so a refused microphone shows
+    /// up as a lost device.
     pub fn start(
         &mut self,
         options: &AudioInputOptions,
@@ -204,7 +222,7 @@ impl AudioInput {
         options.validate()?;
         self.stop();
         let sample_rate = options.sample_rate.unwrap_or_else(|| clock.0.sample_rate());
-        let opened = native::open(options, Arc::clone(&clock.0), sample_rate)?;
+        let opened = backend::open(options, Arc::clone(&clock.0), sample_rate)?;
         let device = opened.device;
         let channels = if options.channels == 0 {
             device.channels
@@ -231,18 +249,6 @@ impl AudioInput {
         });
         self.error = None;
         Ok(())
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    pub fn start(
-        &mut self,
-        options: &AudioInputOptions,
-        _clock: &AudioClock,
-    ) -> Result<(), AudioError> {
-        options.validate()?;
-        Err(AudioError::Device(
-            "microphone capture on the web arrives with the MediaStream backend".to_string(),
-        ))
     }
 
     /// Close the device. Frames still in the ring are gone; a monitor voice
@@ -311,6 +317,18 @@ impl AudioInput {
         message
     }
 
+    /// Fill in what the browser reports about the device once its stream
+    /// opens.
+    #[cfg(target_arch = "wasm32")]
+    fn refresh_format(&mut self) {
+        if let Some(capture) = &mut self.capture
+            && let Some(identity) = capture._owner.as_ref().and_then(web::Owner::take_identity)
+        {
+            capture.format.device_id = identity.device_id;
+            capture.format.device_name = identity.label;
+        }
+    }
+
     /// Whether a capture closed on a lost device since the last call.
     pub(crate) fn take_lost(&mut self) -> bool {
         if self.capture.as_ref().is_some_and(Capture::lost) {
@@ -349,6 +367,8 @@ pub(crate) fn audio_input_watch(
     mut notices: EventWriter<'_, AudioNotice>,
 ) {
     if let Some(mut input) = input {
+        #[cfg(target_arch = "wasm32")]
+        input.refresh_format();
         input.reap_monitor();
         if input.take_lost() {
             notices.send(AudioNotice::InputDeviceLost);
