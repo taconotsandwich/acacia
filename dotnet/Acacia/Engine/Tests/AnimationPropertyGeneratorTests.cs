@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Animation;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Timeline;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
@@ -36,6 +37,9 @@ public class AnimationPropertyGeneratorTests
     [InlineData("public float Intensity { get; set; }", "Intensity")]
     [InlineData("public System.Numerics.Vector3 Direction;", "Direction")]
     [InlineData("public System.Numerics.Quaternion Rotation { get; set; }", "Rotation")]
+    [InlineData("public System.Numerics.Vector2 Offset { get; set; }", "Offset")]
+    [InlineData("public System.Numerics.Vector4 Weights;", "Weights")]
+    [InlineData("public Acacia.Engine.Mathematics.Color Tint { get; set; }", "Tint")]
     [InlineData("public float @event;", "event")]
     public void GeneratesCompilableTypedBinder(string member, string target)
     {
@@ -66,6 +70,36 @@ public class AnimationPropertyGeneratorTests
         Assert.Contains("Game.LampTrack", error.GetMessage());
         Assert.Contains("Game.Lamp." + target, error.GetMessage());
         Assert.Empty(result.GeneratedSources);
+    }
+
+    [Theory]
+    [InlineData("public double Intensity;", "double")]
+    [InlineData("public System.Numerics.Matrix4x4 Intensity;", "System.Numerics.Matrix4x4")]
+    public void RejectsUnsupportedCurveValueType(string member, string valueType)
+    {
+        var result = Generate(member, "Intensity", "public partial class LampTrack { }", out _);
+        var error = Assert.Single(result.Diagnostics);
+        Assert.Equal("ACACIA601", error.Id);
+        Assert.Contains("unsupported curve value type '" + valueType + "'", error.GetMessage());
+        Assert.Contains("use float, Vector2, Vector3, Vector4, Quaternion or Color", error.GetMessage());
+        Assert.Empty(result.GeneratedSources);
+    }
+
+    [Fact]
+    public void GeneratedColorBinderAcceptsOnlyColorCurvesAndWritesTheMember()
+    {
+        var binder = new PropertyTintTestBinder();
+        var color = new TimelineCurveClip<Color>(new("Tint"), 0, 1,
+            new AnimationCurve<Color>(new[] { new Keyframe<Color>(0, Color.Red) }, InterpolationMode.Linear));
+        var vector = new TimelineCurveClip<Vector4>(new("Tint"), 0, 1,
+            new AnimationCurve<Vector4>(new[] { new Keyframe<Vector4>(0, Vector4.One) }, InterpolationMode.Linear));
+        Assert.Null(binder.ValidateClip(color));
+        Assert.Contains("TimelineCurveClip<Acacia.Engine.Mathematics.Color>", binder.ValidateClip(vector));
+        Assert.Equal("Acacia.Engine.Tests.PropertyTestComponent.Tint", binder.PropertyPath);
+
+        var component = new PropertyTestComponent();
+        binder.Apply(component, Color.Cyan);
+        Assert.Equal(Color.Cyan, component.Tint);
     }
 
     [Fact]
@@ -125,7 +159,11 @@ public class PropertyTestComponent : AcaciaScript
             Writes++;
         }
     }
+    public Color Tint { get; set; }
 }
 
 [AnimationProperty(typeof(PropertyTestComponent), nameof(PropertyTestComponent.Intensity))]
 public sealed partial class PropertyTestBinder { }
+
+[AnimationProperty(typeof(PropertyTestComponent), nameof(PropertyTestComponent.Tint))]
+public sealed partial class PropertyTintTestBinder { }

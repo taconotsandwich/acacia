@@ -10,7 +10,7 @@ namespace Acacia.Engine.Timeline;
 /// Spec: the design notes sections 4.1 and 5. The base <see cref="TimelineClip"/> owns
 /// timing and blend metadata; this subclass attaches the typed payload.
 /// </remarks>
-public sealed class TimelineCurveClip<T> : TimelineClip
+public sealed class TimelineCurveClip<T> : TimelineClip, ITimelineCurveClip
 {
     /// <summary>The sampled curve. Time domain is local to the clip (0..Duration).</summary>
     public AnimationCurve<T> Curve { get; }
@@ -23,3 +23,9 @@ public sealed class TimelineCurveClip<T> : TimelineClip
         Curve = curve;
     }
 }
+
+/// <summary>
+/// Non-generic view of <see cref="TimelineCurveClip{T}"/>: validation recognizes a value clip of
+/// any curve type with one type test instead of a list of closed generic types.
+/// </summary>
+internal interface ITimelineCurveClip;

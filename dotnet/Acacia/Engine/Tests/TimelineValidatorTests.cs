@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Animation;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -13,6 +14,9 @@ public class TimelineValidatorTests
 {
     private static AnimationCurve<Vector3> ZeroCurveVec3 =>
         new(new[] { new Keyframe<Vector3>(0f, Vector3.Zero) }, InterpolationMode.Linear);
+
+    private static AnimationCurve<T> OneKey<T>(T value) =>
+        new(new[] { new Keyframe<T>(0f, value) }, InterpolationMode.Linear);
 
     private static TrackTypeId BoundId => new(99);
     private static TrackTypeId UnboundId => TrackTypeId.Unbound;
@@ -78,6 +82,31 @@ public class TimelineValidatorTests
         Assert.Contains(diagnostics, d =>
             d.Severity == TimelineDiagnosticSeverity.Warning
             && d.Message.Contains("zero duration on a value track"));
+    }
+
+    [Fact]
+    public void Validate_ZeroDurationCurveClipOfAnyValueType_Warns()
+    {
+        // Curve clips are recognized without a list of closed types, so every value type
+        // (including ones without a sampler) counts as a value track.
+        TimelineClip[] clips =
+        {
+            CurveClip("vec2", 1f, 0f, OneKey(Vector2.One)),
+            CurveClip("vec4", 1f, 0f, OneKey(Vector4.One)),
+            CurveClip("color", 1f, 0f, OneKey(Color.White)),
+            CurveClip("double", 1f, 0f, OneKey(1d)),
+        };
+
+        foreach (var clip in clips)
+        {
+            var track = Track("X", BoundId);
+            track.AddClip(clip);
+            var diagnostics = TimelineValidator.Validate(Asset(5f, new[] { track }));
+            Assert.Contains(diagnostics, d =>
+                d.Severity == TimelineDiagnosticSeverity.Warning
+                && d.Code == "ZeroDurationValueClip"
+                && d.ClipId == clip.Id);
+        }
     }
 
     [Fact]

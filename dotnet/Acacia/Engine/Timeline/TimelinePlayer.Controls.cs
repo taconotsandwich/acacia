@@ -392,6 +392,24 @@ public partial class TimelinePlayer {
                     targetEntity, floatBinder.PropertyPath, floatClip.Curve.Sample(localTime), weight, floatBinder);
                 return true;
 
+            case TimelineCurveClip<System.Numerics.Vector2> vec2Clip
+                when binder is ITrackBinder<System.Numerics.Vector2> vec2Binder:
+                TimelineBlendCoordinator.PostVec2(
+                    targetEntity, vec2Binder.PropertyPath, vec2Clip.Curve.Sample(localTime), weight, vec2Binder);
+                return true;
+
+            case TimelineCurveClip<System.Numerics.Vector4> vec4Clip
+                when binder is ITrackBinder<System.Numerics.Vector4> vec4Binder:
+                TimelineBlendCoordinator.PostVec4(
+                    targetEntity, vec4Binder.PropertyPath, vec4Clip.Curve.Sample(localTime), weight, vec4Binder);
+                return true;
+
+            case TimelineCurveClip<Color> colorClip
+                when binder is ITrackBinder<Color> colorBinder:
+                TimelineBlendCoordinator.PostColor(
+                    targetEntity, colorBinder.PropertyPath, colorClip.Curve.Sample(localTime), weight, colorBinder);
+                return true;
+
             default:
                 return false;
         }

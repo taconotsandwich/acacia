@@ -70,11 +70,10 @@ namespace Acacia.SourceGenerator
                 return;
             }
             var compilation = context.SemanticModel.Compilation;
-            if (valueType.SpecialType != SpecialType.System_Single &&
-                !SymbolEqualityComparer.Default.Equals(valueType, compilation.GetTypeByMetadataName("System.Numerics.Vector3")) &&
-                !SymbolEqualityComparer.Default.Equals(valueType, compilation.GetTypeByMetadataName("System.Numerics.Quaternion")))
+            if (!IsCurveValueType(valueType, compilation))
             {
-                Reject("unsupported curve value type '" + valueType.ToDisplayString() + "'; use float, Vector3 or Quaternion");
+                Reject("unsupported curve value type '" + valueType.ToDisplayString() +
+                    "'; use float, Vector2, Vector3, Vector4, Quaternion or Color");
                 return;
             }
             if (!compilation.IsSymbolAccessibleWithin(component, track))
@@ -121,6 +120,19 @@ namespace Acacia.SourceGenerator
             output.AddSource(track.ToDisplayString().Replace('.', '_') + ".AnimationProperty.g.cs",
                 SourceText.From(source.ToString(), Encoding.UTF8));
         }
+
+        // Every type here has an AnimationCurveExtensions.Sample overload and a
+        // TimelineBlendCoordinator post, so the generated binder samples and blends it.
+        private static readonly string[] CurveValueTypes =
+        {
+            "System.Numerics.Vector2", "System.Numerics.Vector3", "System.Numerics.Vector4",
+            "System.Numerics.Quaternion", "Acacia.Engine.Mathematics.Color",
+        };
+
+        private static bool IsCurveValueType(ITypeSymbol type, Compilation compilation) =>
+            type.SpecialType == SpecialType.System_Single ||
+            CurveValueTypes.Any(name =>
+                SymbolEqualityComparer.Default.Equals(type, compilation.GetTypeByMetadataName(name)));
 
         private static bool DerivesFrom(INamedTypeSymbol type, INamedTypeSymbol? expected)
         {

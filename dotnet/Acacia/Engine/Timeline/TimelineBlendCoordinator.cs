@@ -1,4 +1,6 @@
 using System.Numerics;
+using Acacia.Engine.Animation;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Timeline;
 
@@ -16,7 +18,11 @@ namespace Acacia.Engine.Timeline;
 /// <para>
 /// Blend formulas:
 /// <list type="bullet">
-/// <item><description><c>float</c> and <c>Vector3</c>: weighted sum normalized by total weight.</description></item>
+/// <item><description><c>float</c>, <c>Vector2</c>, <c>Vector3</c> and <c>Vector4</c>: weighted sum
+/// normalized by total weight.</description></item>
+/// <item><description><c>Color</c>: the same normalized weighted sum taken in linear light --
+/// RGB is decoded from sRGB before weighting and encoded back when applied, alpha is weighted
+/// as authored -- the space color curves interpolate in.</description></item>
 /// <item><description><c>Quaternion</c>: chained weighted slerp -- start with the first quat,
 /// slerp toward each subsequent quat with alpha = newWeight / (accumWeight + newWeight),
 /// then accumWeight += newWeight. Matches Unreal's animation-layer blend order.</description></item>
@@ -32,6 +38,20 @@ public static class TimelineBlendCoordinator
         void Apply();
     }
 
+    private sealed class Vec2Accumulator : IBlendAccumulator
+    {
+        public Vector2 Sum;
+        public float TotalWeight;
+        public ITrackBinder<Vector2>? Binder;
+        public EntityRef Entity;
+
+        public void Apply()
+        {
+            if (TotalWeight <= 0f || Binder is null) return;
+            Binder.Apply(Entity, Sum / TotalWeight);
+        }
+    }
+
     private sealed class Vec3Accumulator : IBlendAccumulator
     {
         public Vector3 Sum;
@@ -43,6 +63,34 @@ public static class TimelineBlendCoordinator
         {
             if (TotalWeight <= 0f || Binder is null) return;
             Binder.Apply(Entity, Sum / TotalWeight);
+        }
+    }
+
+    private sealed class Vec4Accumulator : IBlendAccumulator
+    {
+        public Vector4 Sum;
+        public float TotalWeight;
+        public ITrackBinder<Vector4>? Binder;
+        public EntityRef Entity;
+
+        public void Apply()
+        {
+            if (TotalWeight <= 0f || Binder is null) return;
+            Binder.Apply(Entity, Sum / TotalWeight);
+        }
+    }
+
+    private sealed class ColorAccumulator : IBlendAccumulator
+    {
+        public Vector4 LinearSum;
+        public float TotalWeight;
+        public ITrackBinder<Color>? Binder;
+        public EntityRef Entity;
+
+        public void Apply()
+        {
+            if (TotalWeight <= 0f || Binder is null) return;
+            Binder.Apply(Entity, LinearColor.ToColor(LinearSum / TotalWeight));
         }
     }
 
@@ -121,6 +169,54 @@ public static class TimelineBlendCoordinator
         }
     }
 
+    /// <summary>Post a Vector2 value from a value-track sample.</summary>
+    public static void PostVec2(
+        EntityRef entity, string propertyPath, Vector2 value, float weight, ITrackBinder<Vector2> binder)
+    {
+        if (weight <= 0f) return;
+        ArgumentNullException.ThrowIfNull(propertyPath);
+        var key = new BlendKey(entity.Inner.Bits, propertyPath);
+        if (Pending.TryGetValue(key, out var entry) && entry is Vec2Accumulator acc)
+        {
+            acc.Sum += value * weight;
+            acc.TotalWeight += weight;
+        }
+        else
+        {
+            Pending[key] = new Vec2Accumulator
+            {
+                Entity = entity,
+                Binder = binder,
+                Sum = value * weight,
+                TotalWeight = weight,
+            };
+        }
+    }
+
+    /// <summary>Post a Vector4 value from a value-track sample.</summary>
+    public static void PostVec4(
+        EntityRef entity, string propertyPath, Vector4 value, float weight, ITrackBinder<Vector4> binder)
+    {
+        if (weight <= 0f) return;
+        ArgumentNullException.ThrowIfNull(propertyPath);
+        var key = new BlendKey(entity.Inner.Bits, propertyPath);
+        if (Pending.TryGetValue(key, out var entry) && entry is Vec4Accumulator acc)
+        {
+            acc.Sum += value * weight;
+            acc.TotalWeight += weight;
+        }
+        else
+        {
+            Pending[key] = new Vec4Accumulator
+            {
+                Entity = entity,
+                Binder = binder,
+                Sum = value * weight,
+                TotalWeight = weight,
+            };
+        }
+    }
+
     /// <summary>Post a float value from a value-track sample.</summary>
     public static void PostFloat(
         EntityRef entity, string propertyPath, float value, float weight, ITrackBinder<float> binder)
@@ -161,6 +257,34 @@ public static class TimelineBlendCoordinator
             var fresh = new QuatAccumulator { Entity = entity, Binder = binder };
             fresh.Push(value, weight);
             Pending[key] = fresh;
+        }
+    }
+
+    /// <summary>
+    /// Post a Color value from a value-track sample. The weighted sum is taken in linear light
+    /// and encoded back to sRGB when the blend is applied.
+    /// </summary>
+    public static void PostColor(
+        EntityRef entity, string propertyPath, Color value, float weight, ITrackBinder<Color> binder)
+    {
+        if (weight <= 0f) return;
+        ArgumentNullException.ThrowIfNull(propertyPath);
+        var key = new BlendKey(entity.Inner.Bits, propertyPath);
+        Vector4 linear = LinearColor.FromColor(value);
+        if (Pending.TryGetValue(key, out var entry) && entry is ColorAccumulator acc)
+        {
+            acc.LinearSum += linear * weight;
+            acc.TotalWeight += weight;
+        }
+        else
+        {
+            Pending[key] = new ColorAccumulator
+            {
+                Entity = entity,
+                Binder = binder,
+                LinearSum = linear * weight,
+                TotalWeight = weight,
+            };
         }
     }
 

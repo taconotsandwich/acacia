@@ -1,5 +1,6 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Animation;
 
@@ -152,10 +153,11 @@ public sealed class AnimationCurve<T>
 }
 
 /// <summary>
-/// Closed-type sampling for <see cref="AnimationCurve{T}"/>. Mirrors Rust's
-/// <c>impl AnimationCurve&lt;f32&gt;</c>, <c>impl AnimationCurve&lt;Vec3&gt;</c>, and
-/// <c>impl AnimationCurve&lt;Quat&gt;</c> blocks. Extension methods resolve at compile time,
-/// keeping the call site uniform (<c>curve.Sample(t)</c>) and incurring zero dispatch cost.
+/// Closed-type sampling for <see cref="AnimationCurve{T}"/>. The float, Vector3 and Quaternion
+/// overloads mirror Rust's <c>impl AnimationCurve&lt;f32&gt;</c>, <c>impl AnimationCurve&lt;Vec3&gt;</c>,
+/// and <c>impl AnimationCurve&lt;Quat&gt;</c> blocks; the Vector2, Vector4 and Color overloads
+/// serve managed property tracks only. Extension methods resolve at compile time, keeping the
+/// call site uniform (<c>curve.Sample(t)</c>) and incurring zero dispatch cost.
 /// </summary>
 public static class AnimationCurveExtensions
 {
@@ -185,6 +187,32 @@ public static class AnimationCurveExtensions
         };
     }
 
+    /// <summary>Sample a two-component vector curve at <paramref name="time"/>.</summary>
+    public static Vector2 Sample(this AnimationCurve<Vector2> curve, float time)
+    {
+        ArgumentNullException.ThrowIfNull(curve);
+        var kfs = curve.Keyframes;
+        if (kfs.Count == 0) return Vector2.Zero;
+        if (kfs.Count == 1) return kfs[0].Value;
+
+        var (idx, alpha) = curve.FindSegment(time);
+        Vector2 a = kfs[idx].Value;
+        Vector2 b = kfs[idx + 1].Value;
+
+        return curve.Interpolation switch
+        {
+            InterpolationMode.Step => a,
+            InterpolationMode.Linear => Vector2.Lerp(a, b, alpha),
+            InterpolationMode.CubicSpline => CatmullRom(
+                idx > 0 ? kfs[idx - 1].Value : a,
+                a,
+                b,
+                idx + 2 < kfs.Count ? kfs[idx + 2].Value : b,
+                alpha),
+            _ => a,
+        };
+    }
+
     /// <summary>Sample a vector curve at <paramref name="time"/>.</summary>
     public static Vector3 Sample(this AnimationCurve<Vector3> curve, float time)
     {
@@ -201,6 +229,32 @@ public static class AnimationCurveExtensions
         {
             InterpolationMode.Step => a,
             InterpolationMode.Linear => Vector3.Lerp(a, b, alpha),
+            InterpolationMode.CubicSpline => CatmullRom(
+                idx > 0 ? kfs[idx - 1].Value : a,
+                a,
+                b,
+                idx + 2 < kfs.Count ? kfs[idx + 2].Value : b,
+                alpha),
+            _ => a,
+        };
+    }
+
+    /// <summary>Sample a four-component vector curve at <paramref name="time"/>.</summary>
+    public static Vector4 Sample(this AnimationCurve<Vector4> curve, float time)
+    {
+        ArgumentNullException.ThrowIfNull(curve);
+        var kfs = curve.Keyframes;
+        if (kfs.Count == 0) return Vector4.Zero;
+        if (kfs.Count == 1) return kfs[0].Value;
+
+        var (idx, alpha) = curve.FindSegment(time);
+        Vector4 a = kfs[idx].Value;
+        Vector4 b = kfs[idx + 1].Value;
+
+        return curve.Interpolation switch
+        {
+            InterpolationMode.Step => a,
+            InterpolationMode.Linear => Vector4.Lerp(a, b, alpha),
             InterpolationMode.CubicSpline => CatmullRom(
                 idx > 0 ? kfs[idx - 1].Value : a,
                 a,
@@ -239,6 +293,38 @@ public static class AnimationCurveExtensions
         };
     }
 
+    /// <summary>
+    /// Sample a color curve at <paramref name="time"/>. Linear and CubicSpline interpolate in
+    /// linear light, the same space timeline blending weights colors in, and clamp the result
+    /// to the channel range <see cref="Color"/> accepts. Step returns keyframe colors unchanged.
+    /// An empty curve samples as <see cref="Color.Clear"/>.
+    /// </summary>
+    public static Color Sample(this AnimationCurve<Color> curve, float time)
+    {
+        ArgumentNullException.ThrowIfNull(curve);
+        var kfs = curve.Keyframes;
+        if (kfs.Count == 0) return Color.Clear;
+        if (kfs.Count == 1) return kfs[0].Value;
+
+        var (idx, alpha) = curve.FindSegment(time);
+        Color a = kfs[idx].Value;
+        Color b = kfs[idx + 1].Value;
+
+        return curve.Interpolation switch
+        {
+            InterpolationMode.Step => a,
+            InterpolationMode.Linear => LinearColor.ToColor(
+                Vector4.Lerp(LinearColor.FromColor(a), LinearColor.FromColor(b), alpha)),
+            InterpolationMode.CubicSpline => LinearColor.ToColor(CatmullRom(
+                LinearColor.FromColor(idx > 0 ? kfs[idx - 1].Value : a),
+                LinearColor.FromColor(a),
+                LinearColor.FromColor(b),
+                LinearColor.FromColor(idx + 2 < kfs.Count ? kfs[idx + 2].Value : b),
+                alpha)),
+            _ => a,
+        };
+    }
+
     private static float CatmullRom(float p0, float p1, float p2, float p3, float t)
     {
         float t2 = t * t;
@@ -250,6 +336,17 @@ public static class AnimationCurveExtensions
             + (-p0 + 3f * p1 - 3f * p2 + p3) * t3);
     }
 
+    private static Vector2 CatmullRom(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, float t)
+    {
+        float t2 = t * t;
+        float t3 = t2 * t;
+        return (
+            (p1 * 2f)
+            + (-p0 + p2) * t
+            + (p0 * 2f - p1 * 5f + p2 * 4f - p3) * t2
+            + (-p0 + p1 * 3f - p2 * 3f + p3) * t3) * 0.5f;
+    }
+
     private static Vector3 CatmullRom(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
     {
         float t2 = t * t;
@@ -259,5 +356,53 @@ public static class AnimationCurveExtensions
             + (-p0 + p2) * t
             + (p0 * 2f - p1 * 5f + p2 * 4f - p3) * t2
             + (-p0 + p1 * 3f - p2 * 3f + p3) * t3) * 0.5f;
+    }
+
+    private static Vector4 CatmullRom(Vector4 p0, Vector4 p1, Vector4 p2, Vector4 p3, float t)
+    {
+        float t2 = t * t;
+        float t3 = t2 * t;
+        return (
+            (p1 * 2f)
+            + (-p0 + p2) * t
+            + (p0 * 2f - p1 * 5f + p2 * 4f - p3) * t2
+            + (-p0 + p1 * 3f - p2 * 3f + p3) * t3) * 0.5f;
+    }
+}
+
+/// <summary>
+/// The space curve interpolation and timeline blending mix <see cref="Color"/> values in.
+/// The component colors a property track can bind (<c>SpriteRenderer.Color</c>,
+/// <c>TextRenderer.Color</c>) are authored sRGB-encoded and decoded to linear by the renderer,
+/// so RGB is decoded to linear light before any weighting and encoded back afterwards; alpha
+/// is already linear and passes through. One conversion shared by both paths keeps a sampled
+/// curve and a blend of such samples in agreement.
+/// </summary>
+internal static class LinearColor
+{
+    /// <summary>Decode an sRGB-encoded color to linear-light RGB with alpha in W.</summary>
+    internal static Vector4 FromColor(Color color) =>
+        new(Decode(color.R), Decode(color.G), Decode(color.B), color.A);
+
+    /// <summary>
+    /// Encode linear-light RGB back to sRGB. Channels are clamped to [0, 1] first so cubic
+    /// overshoot and float rounding stay inside the range <see cref="Color"/> accepts.
+    /// </summary>
+    internal static Color ToColor(Vector4 linear) =>
+        new(Encode(linear.X), Encode(linear.Y), Encode(linear.Z), Math.Clamp(linear.W, 0f, 1f));
+
+    // IEC 61966-2-1 transfer functions, the ones the renderer decodes with. Evaluated in double
+    // so a decode/encode round trip stays within one ulp and white stays exactly 1; float math
+    // drifts by several ulps and encodes 1 as 0.99999994.
+    private static float Decode(float encoded)
+    {
+        double c = encoded;
+        return (float)(c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4));
+    }
+
+    private static float Encode(float linear)
+    {
+        double c = Math.Clamp(linear, 0f, 1f);
+        return (float)(c <= 0.0031308 ? c * 12.92 : 1.055 * Math.Pow(c, 1.0 / 2.4) - 0.055);
     }
 }

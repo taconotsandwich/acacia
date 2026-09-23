@@ -401,9 +401,7 @@ public static class TimelineValidator
     {
         foreach (var clip in track.Clips)
         {
-            if (clip is TimelineCurveClip<float>
-                or TimelineCurveClip<System.Numerics.Vector3>
-                or TimelineCurveClip<System.Numerics.Quaternion>)
+            if (clip is ITimelineCurveClip)
                 return true;
         }
         return false;
