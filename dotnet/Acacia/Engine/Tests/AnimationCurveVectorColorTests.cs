@@ -88,7 +88,7 @@ public class AnimationCurveVectorColorTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void SampleColor_Step_HoldsTheLowerKeyframeUnchanged()
+    public void SampleColor_Step_HoldsEachKeyframeColorUnchanged()
     {
         var a = new Color(0.2f, 0.4f, 0.6f, 0.8f);
         var b = new Color(0.9f, 0.1f, 0.3f, 0.5f);
@@ -96,7 +96,7 @@ public class AnimationCurveVectorColorTests
 
         Assert.Equal(a, curve.Sample(0.99f));
         Assert.Equal(b, curve.Sample(1.5f));
-        Assert.Equal(b, curve.Sample(2f));   // at/past the last keyframe step holds the lower one
+        Assert.Equal(a, curve.Sample(2f));   // at/past the last keyframe step holds the last one
     }
 
     [Fact]

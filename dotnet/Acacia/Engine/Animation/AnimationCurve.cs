@@ -13,7 +13,10 @@ namespace Acacia.Engine.Animation;
 /// </remarks>
 public enum InterpolationMode : byte
 {
-    /// <summary>Hold the previous keyframe's value until the next keyframe.</summary>
+    /// <summary>
+    /// Hold each keyframe's value from its own time until the next keyframe (glTF STEP). The
+    /// first keyframe's value holds before the curve and the last one's after it.
+    /// </summary>
     Step = 0,
 
     /// <summary>Linear interpolation: lerp for vectors and floats, slerp for quaternions.</summary>
@@ -44,8 +47,9 @@ public readonly record struct Keyframe<T>(float Time, T Value);
 /// from the skeletal pipeline.
 /// </para>
 /// <para>
-/// Sampling lives in <see cref="AnimationCurveExtensions"/>; this class holds the generic
-/// infrastructure (storage + segment lookup) that is identical across <c>T</c>.
+/// Interpolated sampling lives in <see cref="AnimationCurveExtensions"/>; this class holds the
+/// generic infrastructure (storage, segment lookup and stepped sampling) that is identical
+/// across <c>T</c>.
 /// </para>
 /// <para>
 /// Faithful port of <c>crates/acacia-animation3d/src/curve.rs</c>.
@@ -122,6 +126,22 @@ public sealed class AnimationCurve<T>
     }
 
     /// <summary>
+    /// Stepped sample at <paramref name="time"/> (glTF STEP): the value of the last keyframe at
+    /// or before it under the total order <see cref="FindSegment"/> uses, the first keyframe's
+    /// value before the curve, and <c>default</c> for an empty curve.
+    /// </summary>
+    /// <remarks>
+    /// Ignores <see cref="Interpolation"/> and needs no arithmetic on <typeparamref name="T"/>,
+    /// so every <see cref="InterpolationMode.Step"/> sample and every value type that cannot
+    /// interpolate share this one rule.
+    /// </remarks>
+    public T? SampleStep(float time)
+    {
+        if (_keyframes.Length == 0) return default;
+        return _keyframes[Math.Max(TotalUpperBound(_keyframes, time) - 1, 0)].Value;
+    }
+
+    /// <summary>
     /// Total-order comparison matching Rust's <c>f32::total_cmp</c>. Treats <c>-0 &lt; +0</c>,
     /// orders NaNs by sign and payload, and returns a defined ordering for every pair.
     /// </summary>
@@ -144,6 +164,22 @@ public sealed class AnimationCurve<T>
         {
             int mid = (int)(((uint)lo + (uint)hi) >> 1);
             if (TotalCompare(keyframes[mid].Time, time) < 0)
+                lo = mid + 1;
+            else
+                hi = mid;
+        }
+        return lo;
+    }
+
+    // The number of keyframes at or before `time` under total order.
+    private static int TotalUpperBound(Keyframe<T>[] keyframes, float time)
+    {
+        int lo = 0;
+        int hi = keyframes.Length;
+        while (lo < hi)
+        {
+            int mid = (int)(((uint)lo + (uint)hi) >> 1);
+            if (TotalCompare(keyframes[mid].Time, time) <= 0)
                 lo = mid + 1;
             else
                 hi = mid;
@@ -175,7 +211,7 @@ public static class AnimationCurveExtensions
 
         return curve.Interpolation switch
         {
-            InterpolationMode.Step => a,
+            InterpolationMode.Step => curve.SampleStep(time),
             InterpolationMode.Linear => a + (b - a) * alpha,
             InterpolationMode.CubicSpline => CatmullRom(
                 idx > 0 ? kfs[idx - 1].Value : a,
@@ -201,7 +237,7 @@ public static class AnimationCurveExtensions
 
         return curve.Interpolation switch
         {
-            InterpolationMode.Step => a,
+            InterpolationMode.Step => curve.SampleStep(time),
             InterpolationMode.Linear => Vector2.Lerp(a, b, alpha),
             InterpolationMode.CubicSpline => CatmullRom(
                 idx > 0 ? kfs[idx - 1].Value : a,
@@ -227,7 +263,7 @@ public static class AnimationCurveExtensions
 
         return curve.Interpolation switch
         {
-            InterpolationMode.Step => a,
+            InterpolationMode.Step => curve.SampleStep(time),
             InterpolationMode.Linear => Vector3.Lerp(a, b, alpha),
             InterpolationMode.CubicSpline => CatmullRom(
                 idx > 0 ? kfs[idx - 1].Value : a,
@@ -253,7 +289,7 @@ public static class AnimationCurveExtensions
 
         return curve.Interpolation switch
         {
-            InterpolationMode.Step => a,
+            InterpolationMode.Step => curve.SampleStep(time),
             InterpolationMode.Linear => Vector4.Lerp(a, b, alpha),
             InterpolationMode.CubicSpline => CatmullRom(
                 idx > 0 ? kfs[idx - 1].Value : a,
@@ -284,7 +320,7 @@ public static class AnimationCurveExtensions
 
         return curve.Interpolation switch
         {
-            InterpolationMode.Step => a,
+            InterpolationMode.Step => curve.SampleStep(time),
             // System.Numerics.Quaternion.Slerp already takes the shortest arc by negating one
             // operand when the dot product is negative; matches Rust's slerp_shortest helper.
             InterpolationMode.Linear => Quaternion.Slerp(a, b, alpha),
@@ -312,7 +348,7 @@ public static class AnimationCurveExtensions
 
         return curve.Interpolation switch
         {
-            InterpolationMode.Step => a,
+            InterpolationMode.Step => curve.SampleStep(time),
             InterpolationMode.Linear => LinearColor.ToColor(
                 Vector4.Lerp(LinearColor.FromColor(a), LinearColor.FromColor(b), alpha)),
             InterpolationMode.CubicSpline => LinearColor.ToColor(CatmullRom(

@@ -1,5 +1,7 @@
 using System.Numerics;
 using Acacia.Engine.Animation;
+using Acacia.Engine.Mathematics;
+using Acacia.Engine.Timeline;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -132,21 +134,6 @@ public class AnimationCurveTests
     }
 
     [Fact]
-    public void SampleFloat_Step_HoldsPreviousValueThroughSegment()
-    {
-        var curve = new AnimationCurve<float>(
-            new[] { Kf(0f, 10f), Kf(1f, 20f) },
-            InterpolationMode.Step);
-
-        // Within the segment, the lower keyframe's value is held.
-        Assert.Equal(10f, curve.Sample(0f), Tol);
-        Assert.Equal(10f, curve.Sample(0.5f), Tol);
-        Assert.Equal(10f, curve.Sample(0.99f), Tol);
-        // At/past the last keyframe, FindSegment returns alpha=1 on segment [0,1]; step holds lower.
-        Assert.Equal(10f, curve.Sample(1f), Tol);
-    }
-
-    [Fact]
     public void SampleFloat_LinearAtEndpoints_ReturnsKeyframeValuesExactly()
     {
         var curve = new AnimationCurve<float>(
@@ -202,6 +189,130 @@ public class AnimationCurveTests
         var expected = Quaternion.Slerp(a, bPositive, 0.5f);
         float dot = MathF.Abs(Quaternion.Dot(mid, expected));
         Assert.True(dot > 0.999f, $"shortest-arc slerp mismatch, dot={dot}");
+    }
+
+    // ---------------------------------------------------------------------
+    // Step: each key holds from its own time until the next key (glTF STEP)
+    // ---------------------------------------------------------------------
+
+    /// <summary>
+    /// Sample times against stepped keys at 0, 1 and 2 s, each with the index of the key held
+    /// there: the first key holds before the curve and the last one after it.
+    /// </summary>
+    public static TheoryData<float, int> StepTimes => new()
+    {
+        { -1f, 0 },
+        { 0f, 0 },
+        { 0.5f, 0 },
+        { MathF.BitDecrement(1f), 0 },
+        { 1f, 1 },
+        { 1.5f, 1 },
+        { MathF.BitDecrement(2f), 1 },
+        { 2f, 2 },
+        { 99f, 2 },
+    };
+
+    [Theory]
+    [MemberData(nameof(StepTimes))]
+    public void Sample_Step_EveryValueType_HoldsEachKeyFromItsOwnTime(float time, int held)
+    {
+        AssertStepHolds(time, held, static (c, t) => c.Sample(t), 10f, 20f, 30f);
+        AssertStepHolds(time, held, static (c, t) => c.Sample(t), Vector2.UnitX, Vector2.UnitY, Vector2.One);
+        AssertStepHolds(time, held, static (c, t) => c.Sample(t), Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ);
+        AssertStepHolds(time, held, static (c, t) => c.Sample(t), Vector4.UnitX, Vector4.UnitY, Vector4.UnitZ);
+        AssertStepHolds(
+            time,
+            held,
+            static (c, t) => c.Sample(t),
+            Quaternion.Identity,
+            Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2f),
+            Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2f));
+        AssertStepHolds(time, held, static (c, t) => c.Sample(t), Color.Red, Color.Green, Color.Blue);
+    }
+
+    [Theory]
+    [MemberData(nameof(StepTimes))]
+    public void SampleStep_NonInterpolableValue_HoldsEachKeyFromItsOwnTime(float time, int held)
+    {
+        AssertStepHolds(time, held, static (c, t) => c.SampleStep(t), Lamp.Off, Lamp.On, Lamp.Blinking);
+    }
+
+    [Fact]
+    public void SampleStep_NaNTimes_FollowTotalOrder()
+    {
+        float positiveNaN = BitConverter.Int32BitsToSingle(0x7FC0_0000);
+        float negativeNaN = BitConverter.Int32BitsToSingle(unchecked((int)0xFFC0_0000));
+        var curve = new AnimationCurve<int>(
+            new[] { Kf(0f, 0), Kf(1f, 1), Kf(positiveNaN, 2) },
+            InterpolationMode.Step);
+
+        // Positive NaN sorts after every number and negative NaN before every key.
+        Assert.Equal(1, curve.SampleStep(99f));
+        Assert.Equal(2, curve.SampleStep(positiveNaN));
+        Assert.Equal(0, curve.SampleStep(negativeNaN));
+    }
+
+    [Fact]
+    public void SampleStep_EmptyOrSingleKeyCurve_ReturnsDefaultOrThatValue()
+    {
+        var empty = new AnimationCurve<string>(Array.Empty<Keyframe<string>>(), InterpolationMode.Step);
+        Assert.Null(empty.SampleStep(0f));
+
+        var single = new AnimationCurve<string>(new[] { Kf(1f, "on") }, InterpolationMode.Step);
+        Assert.Equal("on", single.SampleStep(0f));
+        Assert.Equal("on", single.SampleStep(5f));
+    }
+
+    [Fact]
+    public void StepCurveClip_PlayedByTimelinePlayer_AppliesTheLastKeyAtAndAfterItsTime()
+    {
+        var typeId = new TrackTypeId(90301);
+        TimelineBlendCoordinator.ResetForTests();
+        TimelineRegistry.Reset();
+        TimelineRegistry.Register<FloatRecorder>(typeId);
+
+        // Off at 0 s and on at 1 s; the clip runs to 2 s and holds its end after that.
+        var clip = CurveClip("switch", 0f, 2f, new AnimationCurve<float>(
+            new[] { Kf(0f, 0f), Kf(1f, 1f) },
+            InterpolationMode.Step));
+        clip.PostExtrapolation = ClipExtrapolation.Hold;
+        var track = Track("Switch", typeId);
+        track.AddClip(clip);
+        var player = new TimelinePlayer();
+        player.SetTimeline(Asset(4f, new[] { track }), RootBindings());
+        player.Play();
+
+        for (int frame = 0; frame < 12; frame++)
+        {
+            player.Tick(0.25f);
+            player.LateUpdate();
+        }
+
+        // One value per 0.25 s frame up to 3 s: off before the key at 1 s, on from that key
+        // through the clip end at 2 s and the hold after it.
+        var recorder = (FloatRecorder)player.Binders[0]!;
+        Assert.Equal(new[] { 0f, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f }, recorder.Applied);
+    }
+
+    private enum Lamp { Off, On, Blinking }
+
+    /// <summary>Records every value the blend coordinator applies to the track.</summary>
+    private sealed class FloatRecorder : ITrackBinder<float>
+    {
+        public readonly List<float> Applied = new();
+        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Apply(EntityRef entity, float value) => Applied.Add(value);
+    }
+
+    /// <summary>
+    /// Keys <paramref name="values"/> one second apart from 0 s on a stepped curve, and assert
+    /// <paramref name="sample"/> at <paramref name="time"/> returns the value at <paramref name="held"/>.
+    /// </summary>
+    private static void AssertStepHolds<T>(
+        float time, int held, Func<AnimationCurve<T>, float, T> sample, params T[] values)
+    {
+        var curve = new AnimationCurve<T>(values.Select((value, i) => Kf((float)i, value)), InterpolationMode.Step);
+        Assert.Equal(values[held], sample(curve, time));
     }
 
     // ---------------------------------------------------------------------
