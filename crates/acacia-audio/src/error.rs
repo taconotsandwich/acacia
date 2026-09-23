@@ -39,4 +39,7 @@ pub enum AudioError {
     },
     #[error("invalid audio event: {0}")]
     InvalidEvent(String),
+
+    #[error("audio device error: {0}")]
+    Device(String),
 }

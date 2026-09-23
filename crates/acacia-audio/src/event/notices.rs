@@ -25,6 +25,8 @@ pub enum AudioNotice {
     EventStopped {
         event: AudioEventId,
     },
+    /// The device list in `AudioDevices` changed; read it again.
+    DeviceListChanged,
 }
 
 impl acacia_ecs::Event for AudioNotice {}

@@ -3,6 +3,7 @@ pub mod clock;
 pub mod command;
 pub mod components;
 pub mod config;
+pub mod devices;
 pub mod dsp;
 pub mod error;
 pub mod event;
@@ -71,6 +72,7 @@ pub use components::{
 };
 pub use config::SendTap;
 pub use config::{AudioConfig, BusConfig};
+pub use devices::{AudioDeviceInfo, AudioDeviceKind, AudioDevices};
 pub use dsp::{DspEffect, DspEffectConfig, DspEffectKind, DspParam};
 pub use error::AudioError;
 pub use event::{

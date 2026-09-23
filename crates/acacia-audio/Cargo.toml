@@ -112,7 +112,7 @@ cpal = { workspace = true, features = ["wasm-bindgen"] }
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 js-sys.workspace = true
-web-sys = { workspace = true, features = ["console", "Event", "EventTarget", "Performance", "Window"] }
+web-sys = { workspace = true, features = ["console", "Event", "EventTarget", "MediaDeviceInfo", "MediaDeviceKind", "MediaDevices", "Navigator", "Performance", "Window"] }
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
