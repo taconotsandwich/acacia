@@ -38,15 +38,18 @@ internal delegate TimelineClip TimelineClipBuilder(
 /// </remarks>
 internal static class TimelineClipBuilderRegistry
 {
-    private static readonly ConcurrentDictionary<string, TimelineClipBuilder> Builders
+    private static readonly ConcurrentDictionary<string, (TimelineClipBuilder Build, bool Collectible)> Builders
         = new(StringComparer.Ordinal);
 
-    /// <summary>Register a builder for <paramref name="trackTypeName"/>.</summary>
-    internal static void Register(string trackTypeName, TimelineClipBuilder builder)
+    /// <summary>
+    /// Register a builder for <paramref name="trackTypeName"/>. A <paramref name="collectible"/>
+    /// builder references a collectible assembly and is dropped when play mode exits.
+    /// </summary>
+    internal static void Register(string trackTypeName, TimelineClipBuilder builder, bool collectible)
     {
         ArgumentException.ThrowIfNullOrEmpty(trackTypeName);
         ArgumentNullException.ThrowIfNull(builder);
-        Builders[trackTypeName] = builder;
+        Builders[trackTypeName] = (builder, collectible);
     }
 
     /// <summary>Remove the builder for <paramref name="trackTypeName"/>, if any.</summary>
@@ -60,15 +63,23 @@ internal static class TimelineClipBuilderRegistry
     {
         if (Builders.TryGetValue(trackTypeName, out var found))
         {
-            builder = found;
+            builder = found.Build;
             return true;
         }
         builder = null;
         return false;
     }
 
-    internal static void ResetForPlayExit() => Builders.Clear();
+    /// <summary>Drop the builders that reference a collectible assembly.</summary>
+    internal static void ResetForPlayExit()
+    {
+        foreach (var entry in Builders)
+        {
+            if (entry.Value.Collectible)
+                Builders.TryRemove(entry);
+        }
+    }
 
     /// <summary>Test helper: drop every registered builder. Production code should not call this.</summary>
-    internal static void ResetForTests() => ResetForPlayExit();
+    internal static void ResetForTests() => Builders.Clear();
 }

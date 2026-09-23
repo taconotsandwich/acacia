@@ -1,4 +1,3 @@
-using System.Numerics;
 using Acacia.Engine.Animation;
 using Acacia.Engine.Serialization;
 using Acacia.Engine.Tweening;
@@ -70,9 +69,27 @@ public static partial class TimelineTomlLoader
         }
     }
 
+    private static readonly string[] TrackKeys = ["id", "name", "type", "binding", "clips", "muted", "locked"];
+
+    private static readonly string[] ClipKeys =
+    [
+        "id",
+        "start",
+        "duration",
+        "speed",
+        "blend_in",
+        "blend_out",
+        "blend_in_curve",
+        "blend_out_curve",
+        "pre_extrapolation",
+        "post_extrapolation",
+    ];
+
+    private static readonly string[] CurveClipKeys = [.. ClipKeys, "interpolation", "keyframes"];
+
     private static string[] BuiltinTrackKeys(string typeName)
     {
-        var baseKeys = new[] { "id", "name", "type", "binding", "clips", "muted", "locked" };
+        var baseKeys = TrackKeys;
         return typeName switch
         {
             "AnimationOverride" => baseKeys.Concat(new[] { "parameter" }).ToArray(),
@@ -83,24 +100,11 @@ public static partial class TimelineTomlLoader
 
     private static string[] BuiltinClipKeys(string typeName)
     {
-        var baseKeys = new[]
-        {
-            "id",
-            "start",
-            "duration",
-            "speed",
-            "blend_in",
-            "blend_out",
-            "blend_in_curve",
-            "blend_out_curve",
-            "pre_extrapolation",
-            "post_extrapolation",
-        };
-
+        var baseKeys = ClipKeys;
         return typeName switch
         {
             "TransformPosition" or "TransformRotation" or "TransformScale" or "AnimationOverride" =>
-                baseKeys.Concat(new[] { "interpolation", "keyframes" }).ToArray(),
+                CurveClipKeys,
             "Activation" => baseKeys.Concat(new[] { "active_when_in_clip" }).ToArray(),
             "Audio" => baseKeys.Concat(new[] { "sound", "fade_out" }).ToArray(),
             "MethodCall" => baseKeys,

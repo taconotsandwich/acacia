@@ -44,21 +44,24 @@ public class TimelineAutoRegistrationTests
     }
 
     [Fact]
-    public void PlayExitResetDropsCustomRegistrationsAndRestoresBuiltins()
+    public void PlayExitResetKeepsNonCollectibleRegistrationsAndRestoresBuiltins()
     {
-        var customId = new TrackTypeId(60_001);
+        var customId = new TrackTypeId(60_101);
         const string customName = "PlayExitCustom";
+        TimelineRegistry.Reset();
 
-        TimelineRegistry.Register(customName, customId, static () => new MethodCallBinder());
-        TimelineClipBuilderRegistry.Register(
+        // The engine and this test assembly never unload, so their registrations outlive play mode.
+        TimelineRegistry.RegisterTrack<TimelineClip, MethodCallBinder>(
             customName,
+            customId,
             static (id, start, duration, _, _) => new TimelineClip(id, start, duration));
 
         TimelineRegistry.ResetForPlayExit();
 
-        Assert.False(TimelineRegistry.IsRegistered(customId));
-        Assert.False(TimelineRegistry.TryResolveTrackType(customName, out _));
-        Assert.False(TimelineClipBuilderRegistry.IsRegistered(customName));
+        Assert.True(TimelineRegistry.IsRegistered(customId));
+        Assert.True(TimelineRegistry.TryResolveTrackType(customName, out TrackTypeId resolved));
+        Assert.Equal(customId, resolved);
+        Assert.True(TimelineClipBuilderRegistry.IsRegistered(customName));
         foreach (BuiltinTrackTypeId id in Enum.GetValues<BuiltinTrackTypeId>())
             Assert.True(TimelineRegistry.IsRegistered(id.AsHandle()));
     }

@@ -46,8 +46,23 @@ namespace Acacia.SourceGenerator
                 Reject("declare a non-abstract, non-generic, top-level partial class without a base class");
                 return;
             }
+            if (!track.InstanceConstructors.Any(constructor =>
+                    constructor.Parameters.IsEmpty && constructor.DeclaredAccessibility == Accessibility.Public))
+            {
+                Reject("the track class needs a public parameterless constructor");
+                return;
+            }
+            var compilation = context.SemanticModel.Compilation;
+            // A timeline names the track by this, like Type.FullName names the class at run time.
+            string typeName = MetadataName(track);
+            var builtInTypes = compilation.GetTypeByMetadataName("Acacia.Engine.Timeline.BuiltinTrackTypeId");
+            if (builtInTypes != null && builtInTypes.GetMembers(typeName).Any(field => field is IFieldSymbol { HasConstantValue: true }))
+            {
+                Reject("its type name '" + typeName + "' is a built-in timeline track type name");
+                return;
+            }
             if (component == null || component.IsUnboundGenericType ||
-                !DerivesFrom(component, context.SemanticModel.Compilation.GetTypeByMetadataName("Acacia.Engine.Component")))
+                !DerivesFrom(component, compilation.GetTypeByMetadataName("Acacia.Engine.Component")))
             {
                 Reject("the target type must derive from Acacia.Engine.Component");
                 return;
@@ -69,7 +84,6 @@ namespace Acacia.SourceGenerator
                 Reject("the member must be a public readable and writable instance property or mutable field");
                 return;
             }
-            var compilation = context.SemanticModel.Compilation;
             if (!IsCurveValueType(valueType, compilation))
             {
                 Reject("unsupported curve value type '" + valueType.ToDisplayString() +
@@ -99,6 +113,15 @@ namespace Acacia.SourceGenerator
             source.Append(track.DeclaredAccessibility == Accessibility.Public ? "public " : "internal ")
                 .Append("partial class ").Append(name)
                 .Append(" : global::Acacia.Engine.Timeline.ITrackBinder<").Append(value).AppendLine("> {");
+            source.Append("public const string AcaciaTrackTypeName = ").Append(SymbolDisplay.FormatLiteral(typeName, true)).AppendLine(";");
+            source.Append("public static global::Acacia.Engine.Timeline.TrackTypeId AcaciaTrackTypeId => new global::Acacia.Engine.Timeline.TrackTypeId(0x")
+                .Append(TrackTypeId(typeName).ToString("X8")).AppendLine("u);");
+            source.AppendLine("[global::System.Runtime.CompilerServices.ModuleInitializer]");
+            source.AppendLine("internal static void AcaciaRegisterTrackType() {");
+            source.AppendLine("if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext)");
+            source.Append("global::Acacia.Engine.Timeline.TimelineRegistry.RegisterPropertyTrack<")
+                .Append(track.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)).Append(", ").Append(value)
+                .AppendLine(">(AcaciaTrackTypeName, AcaciaTrackTypeId); }");
             source.Append("public string PropertyPath => ").Append(pathLiteral).AppendLine(";");
             source.Append("public string? ValidateClip(global::Acacia.Engine.Timeline.TimelineClip clip) => ")
                 .Append("clip is global::Acacia.Engine.Timeline.TimelineCurveClip<").Append(value)
@@ -119,6 +142,19 @@ namespace Acacia.SourceGenerator
             if (!track.ContainingNamespace.IsGlobalNamespace) source.AppendLine("}");
             output.AddSource(track.ToDisplayString().Replace('.', '_') + ".AnimationProperty.g.cs",
                 SourceText.From(source.ToString(), Encoding.UTF8));
+        }
+
+        // Stable across builds; the high bit keeps it clear of the built-in ids and of small
+        // hand-picked custom ids.
+        private static uint TrackTypeId(string typeName) =>
+            0x8000_0000u | unchecked((uint)XxHash64.Hash(Encoding.UTF8.GetBytes(typeName)));
+
+        private static string MetadataName(INamedTypeSymbol type)
+        {
+            string name = type.MetadataName;
+            for (var space = type.ContainingNamespace; space is { IsGlobalNamespace: false }; space = space.ContainingNamespace)
+                name = space.MetadataName + "." + name;
+            return name;
         }
 
         // Every type here has an AnimationCurveExtensions.Sample overload and a

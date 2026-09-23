@@ -164,6 +164,41 @@ public class TimelineBinderTests
             TimelineRegistry.RegisterMarker<NoOpMarkerHandler>("Signal", new MarkerTypeId(79)));
     }
 
+    [Fact]
+    public void Registry_NamedTrackType_RejectsAnIdOwnedByAnotherName()
+    {
+        TimelineRegistry.Reset();
+        var id = new TrackTypeId(80);
+        TimelineRegistry.Register<RecordingBinder>("Game.Fade", id);
+        TimelineRegistry.Register<RecordingBinder>("Game.Fade", id);
+
+        var taken = Assert.Throws<ArgumentException>(() =>
+            TimelineRegistry.Register<RecordingBinder>("Game.Pulse", id));
+        var builtIn = Assert.Throws<ArgumentException>(() =>
+            TimelineRegistry.Register<RecordingBinder>("Game.Pulse", BuiltinTrackTypeId.TransformPosition.AsHandle()));
+
+        Assert.Contains("'Game.Fade'", taken.Message);
+        Assert.Contains("'Game.Pulse'", taken.Message);
+        Assert.Contains("'TransformPosition'", builtIn.Message);
+        Assert.Contains("'Game.Pulse'", builtIn.Message);
+        Assert.False(TimelineRegistry.TryResolveTrackType("Game.Pulse", out _));
+    }
+
+    [Fact]
+    public void Registry_NamedMarkerType_RejectsAnIdOwnedByAnotherName()
+    {
+        TimelineRegistry.Reset();
+        var id = new MarkerTypeId(81);
+        TimelineRegistry.RegisterMarker<NoOpMarkerHandler>("Game.Cue", id);
+
+        var taken = Assert.Throws<ArgumentException>(() =>
+            TimelineRegistry.RegisterMarker<NoOpMarkerHandler>("Game.Beat", id));
+
+        Assert.Contains("'Game.Cue'", taken.Message);
+        Assert.Contains("'Game.Beat'", taken.Message);
+        Assert.False(TimelineRegistry.TryResolveMarkerType("Game.Beat", out _));
+    }
+
     // ---------------------------------------------------------------------
     // Context binders
     // ---------------------------------------------------------------------

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Animation;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Timeline;
@@ -63,28 +64,67 @@ public static class TimelineTomlReaders
         return false;
     }
 
+    /// <summary>Read a fixed-length 2-element vector array.</summary>
+    public static Vector2 ReadVector2(IReadOnlyDictionary<string, object?> entry, string key)
+    {
+        Span<float> v = stackalloc float[2];
+        ReadFloats(entry, key, v);
+        return new Vector2(v[0], v[1]);
+    }
+
     /// <summary>Read a fixed-length 3-element vector array.</summary>
     public static Vector3 ReadVector3(IReadOnlyDictionary<string, object?> entry, string key)
     {
-        if (!entry.TryGetValue(key, out var raw) || raw is not System.Collections.IEnumerable enumerable)
-            throw new FormatException($"timeline TOML: '{key}' must be a 3-element array");
-        var floats = new List<float>();
-        foreach (var v in enumerable) floats.Add(ConvertToFloat(v, key));
-        if (floats.Count != 3)
-            throw new FormatException($"timeline TOML: '{key}' expected 3 values, got {floats.Count}");
-        return new Vector3(floats[0], floats[1], floats[2]);
+        Span<float> v = stackalloc float[3];
+        ReadFloats(entry, key, v);
+        return new Vector3(v[0], v[1], v[2]);
+    }
+
+    /// <summary>Read a fixed-length 4-element vector array.</summary>
+    public static Vector4 ReadVector4(IReadOnlyDictionary<string, object?> entry, string key)
+    {
+        Span<float> v = stackalloc float[4];
+        ReadFloats(entry, key, v);
+        return new Vector4(v[0], v[1], v[2], v[3]);
     }
 
     /// <summary>Read a fixed-length 4-element quaternion array (x, y, z, w).</summary>
     public static Quaternion ReadQuaternion(IReadOnlyDictionary<string, object?> entry, string key)
     {
+        Span<float> v = stackalloc float[4];
+        ReadFloats(entry, key, v);
+        return new Quaternion(v[0], v[1], v[2], v[3]);
+    }
+
+    /// <summary>
+    /// Read a fixed-length 4-element color array: sRGB red, green, blue and alpha as authored,
+    /// each in [0, 1].
+    /// </summary>
+    public static Color ReadColor(IReadOnlyDictionary<string, object?> entry, string key)
+    {
+        Span<float> v = stackalloc float[4];
+        ReadFloats(entry, key, v);
+        foreach (float component in v)
+        {
+            if (!float.IsFinite(component) || component < 0f || component > 1f)
+                throw new FormatException($"timeline TOML: '{key}' color components must be within [0, 1]");
+        }
+        return new Color(v[0], v[1], v[2], v[3]);
+    }
+
+    private static void ReadFloats(IReadOnlyDictionary<string, object?> entry, string key, Span<float> values)
+    {
         if (!entry.TryGetValue(key, out var raw) || raw is not System.Collections.IEnumerable enumerable)
-            throw new FormatException($"timeline TOML: '{key}' must be a 4-element array");
-        var floats = new List<float>();
-        foreach (var v in enumerable) floats.Add(ConvertToFloat(v, key));
-        if (floats.Count != 4)
-            throw new FormatException($"timeline TOML: '{key}' expected 4 values, got {floats.Count}");
-        return new Quaternion(floats[0], floats[1], floats[2], floats[3]);
+            throw new FormatException($"timeline TOML: '{key}' must be a {values.Length}-element array");
+        int count = 0;
+        foreach (var element in enumerable)
+        {
+            float value = ConvertToFloat(element, key);
+            if (count < values.Length) values[count] = value;
+            count++;
+        }
+        if (count != values.Length)
+            throw new FormatException($"timeline TOML: '{key}' expected {values.Length} values, got {count}");
     }
 
     /// <summary>Read a list of nested tables (e.g. a clip's <c>keyframes</c>).</summary>

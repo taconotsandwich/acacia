@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Animation;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Timeline;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -16,7 +17,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
 {
     public TimelineRuntimeLoadTests()
     {
-        // Leaving play mode drops custom registrations; built-in names must still resolve.
+        // Other tests clear the registry; leaving play mode restores the built-in and generated tracks.
         TimelineRegistry.ResetForPlayExit();
         DataBridge.ClearCache();
     }
@@ -48,6 +49,55 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         Assert.True(runtime.Tracks[1].Muted);
         Assert.Equal("door", Assert.Single(runtime.Markers).Payload["cue"]);
         Assert.Equal(2, Assert.Single(runtime.Groups).TrackIds.Count);
+    }
+
+    [Fact]
+    public void PropertyTrackDocument_LoadsThroughAssetSystemLikeTomlText()
+    {
+        TimelineAsset runtime = AssertLoadsLikeTomlText(TimelineAuthoredDocuments.PropertyTracks);
+
+        Assert.Equal(
+            new[]
+            {
+                typeof(TimelineCurveClip<float>), typeof(TimelineCurveClip<Vector2>), typeof(TimelineCurveClip<Vector3>),
+                typeof(TimelineCurveClip<Vector4>), typeof(TimelineCurveClip<Quaternion>), typeof(TimelineCurveClip<Color>),
+            },
+            runtime.Tracks.Select(track => Assert.Single(track.Clips).GetType()));
+        // Colors keep the authored sRGB components.
+        var tint = (TimelineCurveClip<Color>)runtime.Tracks[5].Clips[0];
+        Assert.Equal(new Color(1f, 0.5f, 0.25f, 1f), tint.Curve.Keyframes[^1].Value);
+    }
+
+    [Theory]
+    [InlineData("Acacia.Engine.Tests.LampOffsetTrack", "[1.0, 2.0, 3.0]", 2)]
+    [InlineData("Acacia.Engine.Tests.LampDriftTrack", "[1.0, 2.0]", 3)]
+    [InlineData("TransformPosition", "[1.0, 2.0, 3.0, 4.0]", 3)]
+    [InlineData("Acacia.Engine.Tests.LampChannelsTrack", "[1.0, 2.0, 3.0]", 4)]
+    [InlineData("Acacia.Engine.Tests.LampSpinTrack", "[0.0, 0.0, 1.0]", 4)]
+    [InlineData("Acacia.Engine.Tests.LampTintTrack", "[1.0, 0.5, 0.25]", 4)]
+    public void WrongElementCount_FailsNamingTheKeyOnBothPaths(string trackType, string value, int count)
+    {
+        string toml = TimelineAuthoredDocuments.OneKeyframe(trackType, value);
+        Dictionary<string, object?> document = TimelineTomlText.Parse(toml);
+        document.Remove("type");
+
+        var text = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(document));
+        var baked = Assert.Throws<FormatException>(() =>
+            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml)));
+
+        Assert.Contains($"'value' expected {count} values", text.Message);
+        Assert.Equal(text.Message, baked.Message);
+    }
+
+    [Fact]
+    public void ColorOutsideTheUnitRange_FailsNamingTheKey()
+    {
+        string toml = TimelineAuthoredDocuments.OneKeyframe("Acacia.Engine.Tests.LampTintTrack", "[1.0, 1.5, 0.0, 1.0]");
+
+        var error = Assert.Throws<FormatException>(() =>
+            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml)));
+
+        Assert.Contains("'value' color components must be within [0, 1]", error.Message);
     }
 
     [Fact]
@@ -164,11 +214,23 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         Assert.Equal(expected.PostExtrapolation, actual.PostExtrapolation);
         switch (expected)
         {
+            case TimelineCurveClip<float> curve:
+                AssertCurveEqual(curve.Curve, ((TimelineCurveClip<float>)actual).Curve);
+                break;
+            case TimelineCurveClip<Vector2> curve:
+                AssertCurveEqual(curve.Curve, ((TimelineCurveClip<Vector2>)actual).Curve);
+                break;
             case TimelineCurveClip<Vector3> curve:
                 AssertCurveEqual(curve.Curve, ((TimelineCurveClip<Vector3>)actual).Curve);
                 break;
+            case TimelineCurveClip<Vector4> curve:
+                AssertCurveEqual(curve.Curve, ((TimelineCurveClip<Vector4>)actual).Curve);
+                break;
             case TimelineCurveClip<Quaternion> curve:
                 AssertCurveEqual(curve.Curve, ((TimelineCurveClip<Quaternion>)actual).Curve);
+                break;
+            case TimelineCurveClip<Color> curve:
+                AssertCurveEqual(curve.Curve, ((TimelineCurveClip<Color>)actual).Curve);
                 break;
             default:
                 Assert.Fail($"No comparison for clip type '{expected.GetType()}'.");

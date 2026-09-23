@@ -155,6 +155,138 @@ internal static class TimelineAuthoredDocuments
         tracks = ["track-1a2b3c4d", "track-2b3c4d5e"]
         """;
 
+    /// <summary>
+    /// One track of each generated property track type in <see cref="TimelinePropertyTrackTests"/>,
+    /// named by the track class's full type name and laid out like <see cref="EditorAuthored"/>.
+    /// Every clip covers [0, 2) with a linear curve between two keyframes.
+    /// </summary>
+    internal const string PropertyTracks = """
+        type = "Timeline"
+        schema = "acacia.timeline.v1"
+        duration = 2
+        markers = []
+        groups = []
+
+        [[bindings]]
+        id = "Lamp"
+        kind = "Entity"
+        required = true
+
+        [[tracks]]
+        id = "track-intensity"
+        name = "Intensity"
+        type = "Acacia.Engine.Tests.LampIntensityTrack"
+        binding = "Lamp"
+        muted = false
+        locked = false
+
+        [[tracks.clips]]
+        id = "clip-intensity"
+        start = 0.0
+        duration = 2.0
+        interpolation = "Linear"
+        keyframes = [{ time = 0.0, value = 0.0 }, { time = 2.0, value = 4.0 }]
+
+        [[tracks]]
+        id = "track-offset"
+        name = "Offset"
+        type = "Acacia.Engine.Tests.LampOffsetTrack"
+        binding = "Lamp"
+        muted = false
+        locked = false
+
+        [[tracks.clips]]
+        id = "clip-offset"
+        start = 0.0
+        duration = 2.0
+        interpolation = "Linear"
+        keyframes = [{ time = 0.0, value = [0.0, 0.0] }, { time = 2.0, value = [2.0, -4.0] }]
+
+        [[tracks]]
+        id = "track-drift"
+        name = "Drift"
+        type = "Acacia.Engine.Tests.LampDriftTrack"
+        binding = "Lamp"
+        muted = false
+        locked = false
+
+        [[tracks.clips]]
+        id = "clip-drift"
+        start = 0.0
+        duration = 2.0
+        interpolation = "Linear"
+        keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 2.0, value = [2.0, 4.0, 6.0] }]
+
+        [[tracks]]
+        id = "track-channels"
+        name = "Channels"
+        type = "Acacia.Engine.Tests.LampChannelsTrack"
+        binding = "Lamp"
+        muted = false
+        locked = false
+
+        [[tracks.clips]]
+        id = "clip-channels"
+        start = 0.0
+        duration = 2.0
+        interpolation = "Linear"
+        keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0, 0.0] }, { time = 2.0, value = [2.0, 4.0, 6.0, 8.0] }]
+
+        [[tracks]]
+        id = "track-spin"
+        name = "Spin"
+        type = "Acacia.Engine.Tests.LampSpinTrack"
+        binding = "Lamp"
+        muted = false
+        locked = false
+
+        [[tracks.clips]]
+        id = "clip-spin"
+        start = 0.0
+        duration = 2.0
+        interpolation = "Linear"
+        keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0, 1.0] }, { time = 2.0, value = [0.0, 1.0, 0.0, 0.0] }]
+
+        [[tracks]]
+        id = "track-tint"
+        name = "Tint"
+        type = "Acacia.Engine.Tests.LampTintTrack"
+        binding = "Lamp"
+        muted = false
+        locked = false
+
+        [[tracks.clips]]
+        id = "clip-tint"
+        start = 0.0
+        duration = 2.0
+        interpolation = "Linear"
+        keyframes = [{ time = 0.0, value = [1.0, 0.5, 0.25, 0.0] }, { time = 2.0, value = [1.0, 0.5, 0.25, 1.0] }]
+        """;
+
+    /// <summary>A document with one <paramref name="trackType"/> track holding one keyframe of <paramref name="value"/>.</summary>
+    internal static string OneKeyframe(string trackType, string value) => $$"""
+        type = "Timeline"
+        schema = "acacia.timeline.v1"
+        duration = 1
+
+        [[bindings]]
+        id = "Lamp"
+        kind = "Entity"
+        required = true
+
+        [[tracks]]
+        id = "track-lamp"
+        name = "Lamp"
+        type = "{{trackType}}"
+        binding = "Lamp"
+
+        [[tracks.clips]]
+        id = "clip-lamp"
+        start = 0.0
+        duration = 1.0
+        keyframes = [{ time = 0.0, value = {{value}} }]
+        """;
+
     /// <summary>Encode <paramref name="toml"/> the way the importer bakes a typed data asset.</summary>
     internal static byte[] Bake(string toml) =>
         BinaryValueWriter.EncodeTable(TimelineTomlText.Parse(toml)!);

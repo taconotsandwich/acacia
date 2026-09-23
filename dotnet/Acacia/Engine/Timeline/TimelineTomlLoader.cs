@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Animation;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Tweening;
 using static Acacia.Engine.Timeline.TimelineTomlReaders;
 
@@ -145,9 +146,9 @@ public static partial class TimelineTomlLoader
             clip = trackTypeName switch
             {
                 "TransformPosition" or "TransformScale" =>
-                    BuildCurveClipVec3(id, startTime, duration, clipEntry),
+                    BuildCurveClip<Vector3>(id, startTime, duration, clipEntry),
                 "TransformRotation" =>
-                    BuildCurveClipQuat(id, startTime, duration, clipEntry),
+                    BuildCurveClip<Quaternion>(id, startTime, duration, clipEntry),
                 "AnimationOverride" =>
                     BuildAnimationOverrideClip(id, startTime, duration, trackEntry, clipEntry),
                 "Activation" => BuildActivationClip(id, startTime, duration, trackEntry, clipEntry),
@@ -251,52 +252,49 @@ public static partial class TimelineTomlLoader
             new TimelineBindingId(ReadString(clipEntry, "binding")));
     }
 
-    private static TimelineCurveClip<Vector3> BuildCurveClipVec3(
-        TimelineClipId id, float startTime, float duration, IReadOnlyDictionary<string, object?> clipEntry)
+    private delegate T CurveValueReader<T>(IReadOnlyDictionary<string, object?> entry, string key);
+
+    private static readonly Dictionary<Type, Delegate> CurveValueReaders = new()
     {
-        var interp = ReadInterpolationMode(clipEntry);
-        var keyframes = ReadTableList(clipEntry, "keyframes");
-        var typed = new List<Keyframe<Vector3>>();
-        foreach (var k in keyframes)
-        {
-            RejectUnknownKeys(k, "time", "value");
-            float time = ReadFloat(k, "time");
-            var value = ReadVector3(k, "value");
-            typed.Add(new Keyframe<Vector3>(time, value));
-        }
-        return new TimelineCurveClip<Vector3>(id, startTime, duration, new AnimationCurve<Vector3>(typed, interp));
+        [typeof(float)] = (CurveValueReader<float>)TimelineTomlReaders.ReadFloat,
+        [typeof(Vector2)] = (CurveValueReader<Vector2>)TimelineTomlReaders.ReadVector2,
+        [typeof(Vector3)] = (CurveValueReader<Vector3>)TimelineTomlReaders.ReadVector3,
+        [typeof(Vector4)] = (CurveValueReader<Vector4>)TimelineTomlReaders.ReadVector4,
+        [typeof(Quaternion)] = (CurveValueReader<Quaternion>)TimelineTomlReaders.ReadQuaternion,
+        [typeof(Color)] = (CurveValueReader<Color>)TimelineTomlReaders.ReadColor,
+    };
+
+    /// <summary>Whether a curve clip of <paramref name="valueType"/> has a keyframe reader.</summary>
+    internal static bool IsCurveValueType(Type valueType) => CurveValueReaders.ContainsKey(valueType);
+
+    /// <summary>
+    /// Clip builder of a property track: the same keys and keyframe shape as a built-in curve
+    /// track, with values read as <typeparamref name="T"/>.
+    /// </summary>
+    internal static TimelineClip BuildPropertyClip<T>(
+        TimelineClipId id,
+        float startTime,
+        float duration,
+        IReadOnlyDictionary<string, object?> trackEntry,
+        IReadOnlyDictionary<string, object?> clipEntry)
+    {
+        RejectUnknownKeys(trackEntry, TrackKeys);
+        RejectUnknownKeys(clipEntry, CurveClipKeys);
+        return BuildCurveClip<T>(id, startTime, duration, clipEntry);
     }
 
-    private static TimelineCurveClip<Quaternion> BuildCurveClipQuat(
+    private static TimelineCurveClip<T> BuildCurveClip<T>(
         TimelineClipId id, float startTime, float duration, IReadOnlyDictionary<string, object?> clipEntry)
     {
-        var interp = ReadInterpolationMode(clipEntry);
-        var keyframes = ReadTableList(clipEntry, "keyframes");
-        var typed = new List<Keyframe<Quaternion>>();
-        foreach (var k in keyframes)
+        var readValue = (CurveValueReader<T>)CurveValueReaders[typeof(T)];
+        InterpolationMode interpolation = ReadInterpolationMode(clipEntry);
+        var keyframes = new List<Keyframe<T>>();
+        foreach (var keyframe in ReadTableList(clipEntry, "keyframes"))
         {
-            RejectUnknownKeys(k, "time", "value");
-            float time = ReadFloat(k, "time");
-            var value = ReadQuaternion(k, "value");
-            typed.Add(new Keyframe<Quaternion>(time, value));
+            RejectUnknownKeys(keyframe, "time", "value");
+            keyframes.Add(new Keyframe<T>(ReadFloat(keyframe, "time"), readValue(keyframe, "value")));
         }
-        return new TimelineCurveClip<Quaternion>(id, startTime, duration, new AnimationCurve<Quaternion>(typed, interp));
-    }
-
-    private static TimelineCurveClip<float> BuildCurveClipFloat(
-        TimelineClipId id, float startTime, float duration, IReadOnlyDictionary<string, object?> clipEntry)
-    {
-        var interp = ReadInterpolationMode(clipEntry);
-        var keyframes = ReadTableList(clipEntry, "keyframes");
-        var typed = new List<Keyframe<float>>();
-        foreach (var k in keyframes)
-        {
-            RejectUnknownKeys(k, "time", "value");
-            float time = ReadFloat(k, "time");
-            float value = ReadFloat(k, "value");
-            typed.Add(new Keyframe<float>(time, value));
-        }
-        return new TimelineCurveClip<float>(id, startTime, duration, new AnimationCurve<float>(typed, interp));
+        return new TimelineCurveClip<T>(id, startTime, duration, new AnimationCurve<T>(keyframes, interpolation));
     }
 
     private static TimelineAnimationOverrideClip BuildAnimationOverrideClip(
@@ -306,7 +304,7 @@ public static partial class TimelineTomlLoader
         IReadOnlyDictionary<string, object?> trackEntry,
         IReadOnlyDictionary<string, object?> clipEntry)
     {
-        var curveClip = BuildCurveClipFloat(id, startTime, duration, clipEntry);
+        var curveClip = BuildCurveClip<float>(id, startTime, duration, clipEntry);
         string parameterName = ReadString(trackEntry, "parameter");
         return new TimelineAnimationOverrideClip(id, startTime, duration, curveClip.Curve, parameterName);
     }
