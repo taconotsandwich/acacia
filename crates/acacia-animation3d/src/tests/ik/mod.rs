@@ -114,6 +114,18 @@ const CHAIN: [u16; 4] = [0, 1, 2, 3];
 const TOLERANCE: f32 = 0.001;
 /// Reached by bending only the third joint.
 const BENT_TARGET: Vec3 = Vec3::new(1.0, 2.0, 0.0);
+/// Off the plane of the rest chain.
+const GENERAL_TARGET: Vec3 = Vec3::new(1.2, 1.4, 0.3);
+/// Reached by bending several joints: in the plane of the rest chain, off it,
+/// close to the root and behind it.
+const REACHABLE_TARGETS: [Vec3; 4] = [
+    Vec3::new(1.5, 1.8, 0.0),
+    GENERAL_TARGET,
+    Vec3::new(0.3, 0.2, -0.1),
+    Vec3::new(0.6, -1.1, 0.4),
+];
+/// Farther from the root than the chain is long.
+const UNREACHABLE_TARGET: Vec3 = Vec3::new(-4.0, -2.0, 3.0);
 
 fn solve_chain(solve: ChainSolver, target: Vec3, pole: Option<Vec3>) -> Vec<Vec3> {
     let (skel, mut pose) = make_chain_skeleton(CHAIN.len());
@@ -187,8 +199,9 @@ fn chain_solvers_without_a_pole_keep_their_previous_output_bit_for_bit() {
 fn chain_pole_turns_interior_joints_to_its_side_and_keeps_the_end() {
     let cases = [
         ("CCD", solve_ccd_ik as ChainSolver, BENT_TARGET),
-        ("CCD", solve_ccd_ik, Vec3::new(1.2, 1.4, 0.3)),
+        ("CCD", solve_ccd_ik, GENERAL_TARGET),
         ("FABRIK", solve_fabrik, BENT_TARGET),
+        ("FABRIK", solve_fabrik, GENERAL_TARGET),
     ];
     for (name, solve, target) in cases {
         let free = solve_chain(solve, target, None);
@@ -214,4 +227,112 @@ fn chain_pole_turns_interior_joints_to_its_side_and_keeps_the_end() {
             }
         }
     }
+}
+
+/// A 5-bone chain solved through all bones but bone 2, whose turn bends the
+/// rest of the chain off the axis.
+const SKIPPING_CHAIN: [u16; 4] = [0, 1, 3, 4];
+
+fn make_skipping_chain_skeleton() -> (Skeleton, PoseBuffer) {
+    let (skel, mut pose) = make_chain_skeleton(5);
+    pose.transforms[2].rotation = Quat::from_rotation_z(0.5);
+    (skel, pose)
+}
+
+/// Distances between consecutive joints of `chain`.
+fn link_lengths(skel: &Skeleton, pose: &PoseBuffer, chain: &[u16]) -> Vec<f32> {
+    let model = compute_model_transforms(skel, pose);
+    chain
+        .windows(2)
+        .map(|pair| {
+            position_from_mat4(&model[pair[0] as usize])
+                .distance(position_from_mat4(&model[pair[1] as usize]))
+        })
+        .collect()
+}
+
+#[test]
+fn fabrik_reaches_targets_that_bend_several_joints() {
+    for target in REACHABLE_TARGETS {
+        let end = solve_chain(solve_fabrik, target, None)[CHAIN.len() - 1];
+        assert!((end - target).length() < TOLERANCE, "{target}: end {end}");
+    }
+}
+
+#[test]
+fn fabrik_stretches_the_chain_straight_toward_an_unreachable_target() {
+    let joints = solve_chain(solve_fabrik, UNREACHABLE_TARGET, None);
+    let reach = (CHAIN.len() - 1) as f32;
+    let full_reach = joints[0] + (UNREACHABLE_TARGET - joints[0]).normalize() * reach;
+
+    let end = joints[CHAIN.len() - 1];
+    assert!(
+        (end - full_reach).length() < TOLERANCE,
+        "end {end}, full reach {full_reach}"
+    );
+}
+
+#[test]
+fn fabrik_reaches_past_a_skipped_bone_and_keeps_its_local_transform() {
+    let (skel, mut pose) = make_skipping_chain_skeleton();
+    let skipped = pose.transforms[2];
+
+    solve_fabrik(
+        &skel,
+        &mut pose,
+        &SKIPPING_CHAIN,
+        GENERAL_TARGET,
+        None,
+        20,
+        TOLERANCE,
+        1.0,
+    );
+
+    let end = position_from_mat4(&compute_model_transforms(&skel, &pose)[4]);
+    assert!((end - GENERAL_TARGET).length() < TOLERANCE, "end {end}");
+    assert_eq!(pose.transforms[2], skipped);
+}
+
+#[test]
+fn fabrik_keeps_the_distances_between_consecutive_chain_joints() {
+    let mut cases = vec![(
+        make_skipping_chain_skeleton(),
+        &SKIPPING_CHAIN[..],
+        GENERAL_TARGET,
+    )];
+    for target in REACHABLE_TARGETS.into_iter().chain([UNREACHABLE_TARGET]) {
+        cases.push((make_chain_skeleton(CHAIN.len()), &CHAIN[..], target));
+    }
+    for ((skel, mut pose), chain, target) in cases {
+        let before = link_lengths(&skel, &pose, chain);
+        solve_fabrik(&skel, &mut pose, chain, target, None, 20, TOLERANCE, 1.0);
+        let after = link_lengths(&skel, &pose, chain);
+
+        for (link, (before, after)) in before.into_iter().zip(after).enumerate() {
+            assert!(
+                (before - after).abs() < 1e-5,
+                "{chain:?} {target}: link {link} went from {before} to {after}"
+            );
+        }
+    }
+}
+
+#[test]
+fn fabrik_leaves_the_twist_of_a_stretched_chain_to_the_pose_not_the_pole() {
+    let solve = |pole| {
+        let (skel, mut pose) = make_chain_skeleton(CHAIN.len());
+        solve_fabrik(
+            &skel,
+            &mut pose,
+            &CHAIN,
+            UNREACHABLE_TARGET,
+            pole,
+            20,
+            TOLERANCE,
+            1.0,
+        );
+        pose.transforms
+    };
+
+    assert_eq!(solve(Some(Vec3::new(3.0, 0.0, 0.0))), solve(None));
 }

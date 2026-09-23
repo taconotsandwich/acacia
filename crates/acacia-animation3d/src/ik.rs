@@ -294,9 +294,10 @@ pub fn solve_ccd_ik(
 ///
 /// Performs alternating forward and backward passes to move joints in `chain`
 /// (ordered root to tip) so the tip reaches `target`, maintaining bone lengths.
-/// Converges when the tip is within `tolerance` or after `max_iterations`.
-/// A model-space `pole` then turns the solved chain about its root-to-end
-/// axis so the interior joints bend toward it.
+/// Converges when the tip is within `tolerance` or after `max_iterations`; a
+/// target out of reach stretches the chain straight toward it instead. A
+/// model-space `pole` then turns a bent chain about its root-to-end axis so
+/// the interior joints bend toward it.
 #[allow(clippy::too_many_arguments)]
 pub fn solve_fabrik(
     skeleton: &Skeleton,
@@ -332,76 +333,77 @@ pub fn solve_fabrik(
     let root_pos = positions[0];
     let tolerance_sq = tolerance * tolerance;
 
-    // Check total reach.
     let total_reach: f32 = lengths.iter().sum();
-    let to_target_dist = (target - root_pos).length();
-    let effective_target = if to_target_dist > total_reach {
-        // Target unreachable: stretch towards it.
-        let dir = (target - root_pos).normalize_or_zero();
-        root_pos + dir * (total_reach - 1e-5)
+    let reachable = (target - root_pos).length() <= total_reach;
+    if reachable {
+        for _ in 0..max_iterations {
+            if (positions[n - 1] - target).length_squared() <= tolerance_sq {
+                break;
+            }
+
+            // Forward pass: set tip to target, adjust backwards.
+            positions[n - 1] = target;
+            for i in (0..n - 1).rev() {
+                let dir = (positions[i] - positions[i + 1]).normalize_or_zero();
+                positions[i] = positions[i + 1] + dir * lengths[i];
+            }
+
+            // Backward pass: pin root, adjust forwards.
+            positions[0] = root_pos;
+            for i in 0..n - 1 {
+                let dir = (positions[i + 1] - positions[i]).normalize_or_zero();
+                positions[i + 1] = positions[i] + dir * lengths[i];
+            }
+        }
     } else {
-        target
-    };
-
-    for _ in 0..max_iterations {
-        if (positions[n - 1] - effective_target).length_squared() <= tolerance_sq {
-            break;
-        }
-
-        // Forward pass: set tip to target, adjust backwards.
-        positions[n - 1] = effective_target;
-        for i in (0..n - 1).rev() {
-            let dir = (positions[i] - positions[i + 1]).normalize_or_zero();
-            positions[i] = positions[i + 1] + dir * lengths[i];
-        }
-
-        // Backward pass: pin root, adjust forwards.
-        positions[0] = root_pos;
+        // Out of reach: lay the chain straight toward the target. Near full
+        // extension the passes converge too slowly to get there.
+        let dir = (target - root_pos).normalize_or_zero();
         for i in 0..n - 1 {
-            let dir = (positions[i + 1] - positions[i]).normalize_or_zero();
             positions[i + 1] = positions[i] + dir * lengths[i];
         }
     }
 
-    // Convert solved positions back to rotations.
-    // For each joint (except the last), compute the rotation that swings its
-    // child from the original direction to the solved direction.
-    let orig_model = compute_model_transforms(skeleton, pose);
-
+    // Turn the joints root to tip so each chain child lands on its solved
+    // position. Turning a joint moves everything below it, so each joint reads
+    // the pose as turned so far; bones the chain skips keep their local
+    // transforms and move with the joint above them.
     for i in 0..n - 1 {
+        let model = compute_model_transforms(skeleton, pose);
         let bone = chain[i] as usize;
 
-        let orig_child_pos = position_from_mat4(&orig_model[chain[i + 1] as usize]);
-        let orig_joint_pos = position_from_mat4(&orig_model[bone]);
+        let joint_pos = position_from_mat4(&model[bone]);
+        let child_pos = position_from_mat4(&model[chain[i + 1] as usize]);
 
-        let orig_dir = (orig_child_pos - orig_joint_pos).normalize_or_zero();
-        let new_dir = (positions[i + 1] - positions[i]).normalize_or_zero();
+        let current_dir = (child_pos - joint_pos).normalize_or_zero();
+        let solved_dir = (positions[i + 1] - joint_pos).normalize_or_zero();
 
-        if orig_dir.length_squared() < 1e-8 || new_dir.length_squared() < 1e-8 {
+        if current_dir.length_squared() < 1e-8 || solved_dir.length_squared() < 1e-8 {
             continue;
         }
 
-        let rot = Quat::from_rotation_arc(orig_dir, new_dir);
+        let rot = Quat::from_rotation_arc(current_dir, solved_dir);
 
         // Apply model-space rotation delta, convert to local.
-        let model_rot = rotation_from_model_mat4(&orig_model[bone]);
+        let model_rot = rotation_from_model_mat4(&model[bone]);
         let new_model_rot = rot * model_rot;
 
         let parent_idx = skeleton.parent_indices[bone];
         let parent_model = if parent_idx < 0 {
             Mat4::IDENTITY
         } else {
-            orig_model[parent_idx as usize]
+            model[parent_idx as usize]
         };
 
-        let new_model =
-            Mat4::from_rotation_translation(new_model_rot, position_from_mat4(&orig_model[bone]));
+        let new_model = Mat4::from_rotation_translation(new_model_rot, joint_pos);
         let local = model_to_local(&new_model, &parent_model);
 
         pose.transforms[bone].rotation = local.rotation;
     }
 
-    if let Some(pole) = pole {
+    // A stretched chain has no bend to turn toward the pole; its interior
+    // joints sit on the axis only up to rounding, which would pick the turn.
+    if let Some(pole) = pole.filter(|_| reachable) {
         bend_chain_toward_pole(skeleton, pose, chain, pole);
     }
 

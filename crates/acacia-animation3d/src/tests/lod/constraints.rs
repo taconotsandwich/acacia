@@ -126,6 +126,42 @@ fn complete_ik_chains_remap_and_omitted_chains_bypass_solver() {
 }
 
 #[test]
+fn fabrik_chain_node_reaches_a_general_target() {
+    let skeleton = skeleton();
+    // The C# builder's default solver, iterations and threshold.
+    let graph = constraint_graph(
+        GraphNode::IKChain {
+            input: 0,
+            out: 1,
+            config: ChainIKConfig {
+                bone_chain: vec![0, 1, 3],
+                target_param: 0,
+                pole_param: None,
+                blend_weight: 0,
+                max_iterations: 10,
+                convergence_threshold: 0.001,
+                solver: ChainIKSolver::FABRIK,
+            },
+        },
+        0,
+    );
+
+    let (_, pose) = run_constraint(&skeleton, &graph, 0);
+
+    // The head hangs from the branch, which hangs from the root.
+    let head = [0, 1, 3]
+        .map(|bone| pose.local_transforms[bone].to_mat4())
+        .into_iter()
+        .fold(Mat4::IDENTITY, |model, local| model * local);
+    let end = head.w_axis.truncate();
+    let target = graph.parameter_layout.vec3_defaults[0];
+    assert!(
+        (end - target).length() < 0.001,
+        "end {end}, target {target}"
+    );
+}
+
+#[test]
 fn layer_masks_address_original_bones_not_compact_slots() {
     let skeleton = skeleton();
     let id = AssetId::new();
