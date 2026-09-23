@@ -77,13 +77,6 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-graph-view-ui build script compiles the embedded HTML and CSS into graph-view.uic during Cargo package builds; it has no independent target selector and is excluded from target-level test coverage.",
     },
     ExclusionRow {
-        package: "acacia-launcher-app",
-        target: "build-script-build",
-        target_kind: "custom-build",
-        target_class: "custom-build",
-        rationale: "acacia-launcher-app build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
-    },
-    ExclusionRow {
         package: "acacia-light2d",
         target: "build-script-build",
         target_kind: "custom-build",
