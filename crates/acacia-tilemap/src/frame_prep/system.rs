@@ -1,3 +1,6 @@
+use acacia_app::Time;
+
+use super::animation::TileAnimations;
 use super::*;
 use acacia_ecs::Active;
 
@@ -36,6 +39,7 @@ pub struct TilemapFramePrepCache {
     pub(super) tile_geom: HashMap<TilemapGeometryTableKey, Arc<[[f32; 4]]>>,
     pub(super) tile_overhang: HashMap<TilemapGeometryTableKey, Vec2>,
     prepared: HashMap<TilemapPreparedCacheKey, CollectedTilemap>,
+    tile_animations: TileAnimations,
 }
 
 impl Resource for TilemapFramePrepCache {}
@@ -50,6 +54,7 @@ impl TilemapFramePrepCache {
         self.tile_geom.clear();
         self.tile_overhang.clear();
         self.prepared.clear();
+        self.tile_animations.clear();
     }
 
     pub(super) fn tile_uvs(
@@ -89,6 +94,9 @@ impl TilemapFramePrepCache {
     }
 }
 
+/// Identity of a prepared tilemap. Its table keys are the tileset's
+/// unanimated ones (`animation_step` 0), so a tile animation frame change
+/// swaps lookup tables on the cached entry instead of re-packing its cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) struct TilemapPreparedCacheKey {
     entity: acacia_core::Entity,
@@ -150,6 +158,7 @@ pub(super) fn tilemap_lookup_table_key(
             (atlas.height.max(1) as f32).to_bits(),
         ],
         tile_count: tileset.tiles.len() as u32,
+        animation_step: 0,
     }
 }
 
@@ -162,6 +171,7 @@ pub(super) fn tilemap_geometry_table_key(
         tileset: tileset_asset,
         tile_world_size: [tile_world_size.x.to_bits(), tile_world_size.y.to_bits()],
         tile_count: tileset.tiles.len() as u32,
+        animation_step: 0,
     }
 }
 
@@ -198,6 +208,10 @@ impl TilemapFramePrepScratch {
 /// The atlas-index assignment matches `acacia-render2d::collect_sprites`:
 /// atlases are sorted by their stable `AssetId` so identical scenes produce
 /// identical sort keys across runs.
+///
+/// Animated tiles draw their current frame's tile on the shared `Time` clock
+/// (see [`TileDef::animation`](crate::tileset::TileDef::animation)); a frame
+/// change swaps only the per-tile UV and geometry tables.
 pub fn prepare_tilemap_frame_system(world: &mut World) {
     let transform_tid = TypedComponentTypeId::<GlobalTransform2D>::of();
     let tilemap_tid = TypedComponentTypeId::<Tilemap2D>::of();
@@ -216,6 +230,9 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         .map(|ppu| *ppu)
         .unwrap_or_default()
         .0;
+    let clock_secs = world
+        .get_resource::<Time>()
+        .map_or(0.0, |time| time.total_secs());
 
     // Collect every (entity, world_origin) candidate first, so we can release
     // archetype borrows before we look up assets and mutate the prepared
@@ -354,37 +371,43 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
             tile_uvs_key,
             tile_geom_key,
         );
-        if let Some(cached) = prep_cache.prepared.get(&prepared_key) {
-            scratch.live_prepared_keys.insert(prepared_key);
-            scratch.prepared.push(cached.clone());
-            continue;
-        }
-        if let Some(mut collected) = prepare_tilemap_with_prepared_tables(
-            TilemapPreparation {
-                tilemap: &tilemap,
-                tileset: &tileset,
-                atlas: &atlas,
-                atlas_index,
-                world_origin,
-                pixels_per_unit: ppu,
-                tilemap_revision: tilemap.revision(),
-            },
-            TilemapPreparedTables {
-                range,
-                tile_geom,
-                tile_uvs,
-            },
-        ) {
+        // Cached entries keep the unanimated tables; animation swaps them on
+        // the per-frame copy below.
+        let mut collected = if let Some(cached) = prep_cache.prepared.get(&prepared_key) {
+            cached.clone()
+        } else {
+            let Some(mut collected) = prepare_tilemap_with_prepared_tables(
+                TilemapPreparation {
+                    tilemap: &tilemap,
+                    tileset: &tileset,
+                    atlas: &atlas,
+                    atlas_index,
+                    world_origin,
+                    pixels_per_unit: ppu,
+                    tilemap_revision: tilemap.revision(),
+                },
+                TilemapPreparedTables {
+                    range,
+                    tile_geom,
+                    tile_uvs,
+                },
+            ) else {
+                continue;
+            };
             // The atlas asset's `gpu_texture` field is None for runtime-loaded
             // atlases; the actual handle lives in the shared
             // `SpriteAtlasTextures` side-table written by
             // `upload_tilemap_atlas_textures_system` (mirrors the sprite path's
             // `acacia_render2d::render_feature::collect_sprites` fallback).
             collected.atlas_texture = atlas_texture;
-            scratch.live_prepared_keys.insert(prepared_key);
             prep_cache.prepared.insert(prepared_key, collected.clone());
-            scratch.prepared.push(collected);
-        }
+            collected
+        };
+        scratch.live_prepared_keys.insert(prepared_key);
+        prep_cache
+            .tile_animations
+            .apply(&tileset, clock_secs, &mut collected);
+        scratch.prepared.push(collected);
     }
     candidates.clear();
     scratch.candidates = candidates;

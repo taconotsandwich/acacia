@@ -69,6 +69,7 @@ fn solid_def() -> TileDef {
         anchor: None,
         collision: Some(TileCollision::Full),
         properties: Default::default(),
+        animation: Vec::new(),
     }
 }
 

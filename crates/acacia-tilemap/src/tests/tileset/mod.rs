@@ -87,6 +87,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 anchor: None,
                 collision: Some(StoredTileCollision::Full),
                 properties: HashMap::new(),
+                animation: Vec::new(),
             },
             StoredTileDef {
                 sprite_rect: Rect2::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)),
@@ -100,12 +101,14 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                     m.insert("damage".into(), acacia_binary::Value::Integer(5));
                     m
                 },
+                animation: Vec::new(),
             },
             StoredTileDef {
                 sprite_rect: Rect2::new(Vec2::new(32.0, 0.0), Vec2::new(48.0, 16.0)),
                 anchor: None,
                 collision: None,
                 properties: HashMap::new(),
+                animation: Vec::new(),
             },
         ],
     };

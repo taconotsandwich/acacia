@@ -59,6 +59,7 @@ fn def_full() -> TileDef {
         anchor: None,
         collision: Some(TileCollision::Full),
         properties: Default::default(),
+        animation: Vec::new(),
     }
 }
 

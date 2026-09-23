@@ -19,6 +19,7 @@ fn loaded_tileset(collision: Option<TileCollision>) -> Handle<Tileset> {
             anchor: None,
             collision,
             properties: Default::default(),
+            animation: Vec::new(),
         }],
     });
     handle

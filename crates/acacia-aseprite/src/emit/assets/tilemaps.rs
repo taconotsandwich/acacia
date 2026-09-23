@@ -415,6 +415,7 @@ pub(super) fn emit_tilesets(
                     anchor: None,
                     collision: None,
                     properties: Default::default(),
+                    animation: Vec::new(),
                 })
                 .collect(),
         };

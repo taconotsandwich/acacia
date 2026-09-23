@@ -392,6 +392,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTile
                             .collect()
                     })
                     .unwrap_or_default(),
+                animation: Vec::new(),
             }
         })
         .collect();

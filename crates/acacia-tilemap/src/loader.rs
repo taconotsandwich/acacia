@@ -12,7 +12,9 @@ use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
 use glam::{UVec2, Vec2};
 
-use crate::tileset::{StoredTileCollision, StoredTileset, TileCollision, TileDef, Tileset};
+use crate::tileset::{
+    StoredTileCollision, StoredTileset, TileAnimationFrame, TileCollision, TileDef, Tileset,
+};
 
 /// Loads baked binary `.acaciadata` records into [`Tileset`].
 pub struct TilesetLoader;
@@ -26,16 +28,22 @@ impl AssetLoader for TilesetLoader {
         ctx.add_dependency(stored.atlas);
         let atlas = Handle::<TextureAtlas>::new(stored.atlas);
 
+        let tile_count = stored.tiles.len();
         let tiles = stored
             .tiles
             .into_iter()
-            .map(|t| TileDef {
-                sprite_rect: t.sprite_rect,
-                anchor: t.anchor.map(|a| Vec2::new(a[0], a[1])),
-                collision: t.collision.map(stored_to_runtime_collision),
-                properties: t.properties,
+            .enumerate()
+            .map(|(tile_id, t)| -> Result<TileDef, AssetError> {
+                validate_animation(tile_id, &t.animation, tile_count)?;
+                Ok(TileDef {
+                    sprite_rect: t.sprite_rect,
+                    anchor: t.anchor.map(|a| Vec2::new(a[0], a[1])),
+                    collision: t.collision.map(stored_to_runtime_collision),
+                    properties: t.properties,
+                    animation: t.animation,
+                })
             })
-            .collect();
+            .collect::<Result<Vec<_>, _>>()?;
 
         Ok(Tileset {
             atlas,
@@ -54,6 +62,30 @@ fn decode_stored_tileset(bytes: &[u8]) -> Result<StoredTileset, AssetError> {
     let value = acacia_binary::binary_value::decode(bytes)
         .map_err(|error| AssetError::Deserialize(error.to_string()))?;
     acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
+}
+
+/// Reject animation frames the renderer cannot play: every frame must draw a
+/// tile of this tileset and show for a finite, positive duration.
+fn validate_animation(
+    tile_id: usize,
+    frames: &[TileAnimationFrame],
+    tile_count: usize,
+) -> Result<(), AssetError> {
+    for (index, frame) in frames.iter().enumerate() {
+        if frame.tile_id as usize >= tile_count {
+            return Err(AssetError::Deserialize(format!(
+                "tile {tile_id} animation frame {index} draws tile {}, but the tileset has {tile_count} tiles",
+                frame.tile_id
+            )));
+        }
+        if !frame.duration_secs.is_finite() || frame.duration_secs <= 0.0 {
+            return Err(AssetError::Deserialize(format!(
+                "tile {tile_id} animation frame {index} duration must be finite and greater than zero, got {}",
+                frame.duration_secs
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn stored_to_runtime_collision(stored: StoredTileCollision) -> TileCollision {
