@@ -270,3 +270,12 @@ pub(super) fn eq_high_q_default() -> f32 {
 pub(super) fn eq_high_gain_db_default() -> f32 {
     Eq::PARAMS[11].default
 }
+pub(super) fn normalize_fade_ms_default() -> f32 {
+    Normalize::PARAMS[Normalize::FADE_MS].default
+}
+pub(super) fn normalize_threshold_default() -> f32 {
+    Normalize::PARAMS[Normalize::THRESHOLD].default
+}
+pub(super) fn normalize_max_gain_default() -> f32 {
+    Normalize::PARAMS[Normalize::MAX_GAIN].default
+}

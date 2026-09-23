@@ -68,7 +68,7 @@ impl fmt::Display for BusId {
 pub use analysis::LoudnessSnapshot;
 #[cfg(feature = "analysis")]
 pub use analysis::{SpectrumOptions, SpectrumSnapshot, SpectrumWindow};
-pub use clip::{AudioClip, AudioClipData, AudioClipLoadType, AudioCodec};
+pub use clip::{AudioClip, AudioClipData, AudioClipLoadType, AudioCodec, Waveform};
 pub use clock::{BeatClock, DspClock, Quantization};
 pub use command::{AudioCommand, SpatialParams, VoiceStart};
 pub use components::{

@@ -3,6 +3,9 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+mod generated;
+pub use generated::Waveform;
+
 /// The format tag an imported clip carries. The discriminants are persisted by
 /// `stream::imported`, so existing values never move.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

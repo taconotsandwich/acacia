@@ -14,6 +14,7 @@ pub mod dynamics;
 pub mod eq;
 pub mod gain_pan;
 pub mod modulated_delay;
+pub mod normalize;
 pub mod phaser;
 pub mod pitch_shift;
 pub mod reverb;
@@ -30,6 +31,7 @@ pub use dynamics::{Compressor, Gate, Limiter};
 pub use eq::Eq;
 pub use gain_pan::{Gain, Pan};
 pub use modulated_delay::{Chorus, Flanger};
+pub use normalize::Normalize;
 pub use phaser::Phaser;
 pub use pitch_shift::PitchShift;
 pub use reverb::Reverb;
@@ -88,10 +90,11 @@ pub enum DspEffectKind {
     Distortion = 20,
     Bitcrusher = 21,
     PitchShift = 22,
+    Normalize = 23,
 }
 
 impl DspEffectKind {
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::LowPass,
         Self::HighPass,
         Self::BandPass,
@@ -115,6 +118,7 @@ impl DspEffectKind {
         Self::Distortion,
         Self::Bitcrusher,
         Self::PitchShift,
+        Self::Normalize,
     ];
 
     pub const fn params(self) -> &'static [DspParam] {
@@ -145,6 +149,7 @@ impl DspEffectKind {
             Self::Distortion => Distortion::PARAMS,
             Self::Bitcrusher => Bitcrusher::PARAMS,
             Self::PitchShift => PitchShift::PARAMS,
+            Self::Normalize => Normalize::PARAMS,
         }
     }
 
@@ -173,6 +178,7 @@ impl DspEffectKind {
             Self::Distortion => "Distortion",
             Self::Bitcrusher => "Bitcrusher",
             Self::PitchShift => "PitchShift",
+            Self::Normalize => "Normalize",
         }
     }
 }

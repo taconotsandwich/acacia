@@ -9,8 +9,8 @@ use crate::AudioError;
 use super::ConvolutionReverb;
 use super::{
     BandPass, Bitcrusher, Chorus, Compressor, Delay, Distortion, DspEffect, DspEffectKind, Eq,
-    Flanger, Gain, Gate, HighPass, HighShelf, Limiter, LowPass, LowShelf, Notch, Pan, Peaking,
-    Phaser, PitchShift, Reverb, Tremolo,
+    Flanger, Gain, Gate, HighPass, HighShelf, Limiter, LowPass, LowShelf, Normalize, Notch, Pan,
+    Peaking, Phaser, PitchShift, Reverb, Tremolo,
 };
 
 mod defaults;
@@ -232,6 +232,14 @@ pub enum DspEffectConfig {
         #[serde(default = "pitch_mix_default")]
         mix: f32,
     },
+    Normalize {
+        #[serde(default = "normalize_fade_ms_default")]
+        fade_ms: f32,
+        #[serde(default = "normalize_threshold_default")]
+        threshold: f32,
+        #[serde(default = "normalize_max_gain_default")]
+        max_gain: f32,
+    },
 }
 
 impl DspEffectConfig {
@@ -252,6 +260,7 @@ impl DspEffectConfig {
             Self::Gate { .. } => DspEffectKind::Gate,
             Self::Reverb { .. } => DspEffectKind::Reverb,
             Self::PitchShift { .. } => DspEffectKind::PitchShift,
+            Self::Normalize { .. } => DspEffectKind::Normalize,
             Self::Chorus { .. } => DspEffectKind::Chorus,
             Self::Flanger { .. } => DspEffectKind::Flanger,
             Self::Phaser { .. } => DspEffectKind::Phaser,

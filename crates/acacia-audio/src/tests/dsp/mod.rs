@@ -29,6 +29,7 @@ const CONFIG_TAGS: &[&str] = &[
     "Bitcrusher",
     "Eq",
     "PitchShift",
+    "Normalize",
 ];
 
 fn default_effects() -> Vec<Box<dyn DspEffect>> {
@@ -114,6 +115,14 @@ fn associated_indices_cover_each_parameter_table_in_order() {
             Reverb::PRE_DELAY_MS,
             Reverb::MIX,
             Reverb::DECAY_SECONDS,
+        ],
+    );
+    assert_indices(
+        &Normalize::new(SAMPLE_RATE),
+        &[
+            Normalize::FADE_MS,
+            Normalize::THRESHOLD,
+            Normalize::MAX_GAIN,
         ],
     );
     #[cfg(feature = "convolution")]

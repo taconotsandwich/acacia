@@ -11,6 +11,14 @@ impl DspEffectConfig {
             Self::PitchShift { semitones, mix } => {
                 configured(PitchShift::new(channels), &[*semitones, *mix])
             }
+            Self::Normalize {
+                fade_ms,
+                threshold,
+                max_gain,
+            } => configured(
+                Normalize::new(sample_rate),
+                &[*fade_ms, *threshold, *max_gain],
+            ),
             Self::LowPass { cutoff, q } => configured(LowPass::new(sample_rate), &[*cutoff, *q]),
             Self::HighPass { cutoff, q } => configured(HighPass::new(sample_rate), &[*cutoff, *q]),
             Self::BandPass { cutoff, q } => configured(BandPass::new(sample_rate), &[*cutoff, *q]),

@@ -28,7 +28,7 @@ impl PitchShift {
     pub const SEMITONES: usize = 0;
     pub const MIX: usize = 1;
     pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("semitones", -12.0, 12.0, 0.0),
+        DspParam::new("semitones", -24.0, 24.0, 0.0),
         DspParam::new("mix", 0.0, 1.0, 1.0),
     ];
 

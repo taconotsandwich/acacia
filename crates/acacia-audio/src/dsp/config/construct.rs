@@ -131,6 +131,11 @@ impl DspEffectConfig {
                 semitones: pitch_semitones_default(),
                 mix: pitch_mix_default(),
             },
+            DspEffectKind::Normalize => Self::Normalize {
+                fade_ms: normalize_fade_ms_default(),
+                threshold: normalize_threshold_default(),
+                max_gain: normalize_max_gain_default(),
+            },
         })
     }
 }
