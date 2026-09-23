@@ -36,9 +36,19 @@ pub struct AudioSourceKey {
     pub domain: AudioSourceDomain,
 }
 
+/// Game-side facts about a playing voice that the mixer never reports back.
+pub(crate) struct TrackedVoice {
+    pub(crate) monitor: crate::VoiceMonitor,
+    pub(crate) clip_sample_rate: u32,
+    pub(crate) clip_frames: u64,
+    pub(crate) streamed: bool,
+    pub(crate) looping: bool,
+    pub(crate) loop_region: Option<std::ops::Range<u64>>,
+}
+
 pub struct AudioState {
     spatializers: spatializers::Spatializers,
-    monitors: HashMap<VoiceId, crate::VoiceMonitor>,
+    tracked_voices: HashMap<VoiceId, TrackedVoice>,
     command_tx: AudioCommandSender,
     pub voice_pool: VoicePool,
     pub tracked_audio_sources: HashMap<AudioSourceKey, Vec<VoiceId>>,
@@ -218,7 +228,7 @@ impl AudioState {
         voice_pool.max_virtual_voices = config.virtual_voices as usize;
         Self {
             command_tx,
-            monitors: HashMap::new(),
+            tracked_voices: HashMap::new(),
             spatializers: Default::default(),
             voice_pool,
             tracked_audio_sources: HashMap::new(),
@@ -362,6 +372,7 @@ pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
 
 mod play;
 mod playback;
+mod playhead;
 mod spatial;
 pub use play::{Placement, PlayOptions};
 

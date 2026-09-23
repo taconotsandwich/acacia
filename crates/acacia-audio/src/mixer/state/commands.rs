@@ -329,6 +329,18 @@ impl MixerEngine {
             AudioCommand::SetDspClockPause { paused } => {
                 self.clock.set_paused(paused);
             }
+            AudioCommand::SeekVoice { voice_id, frame } => {
+                self.queue_seek(voice_id, frame);
+            }
+            AudioCommand::SetVoiceLoop {
+                voice_id,
+                looping,
+                loop_region,
+            } => {
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    voice.set_loop(looping, loop_region);
+                }
+            }
         }
         Ok(())
     }
@@ -444,6 +456,8 @@ impl MixerEngine {
                 start.fade_in.duration_samples(self.output_sample_rate),
                 start.fade_in.shape,
             ),
+            seek_ramp: FadeState::new_instant(1.0),
+            pending_seek: None,
             spatial: start.spatial,
         }
     }

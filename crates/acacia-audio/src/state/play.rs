@@ -8,7 +8,7 @@ use glam::Vec3;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use super::AudioSourceDomain;
-use super::{AudioSourceKey, AudioState};
+use super::{AudioSourceKey, AudioState, TrackedVoice};
 use crate::command::{AudioCommand, SpatialParams, VoiceStart};
 use crate::spatial::attenuation::Attenuation;
 use crate::voice::fade::Fade;
@@ -182,9 +182,17 @@ impl AudioState {
             start_seconds,
             offset,
         );
+        let tracked = TrackedVoice {
+            monitor: monitor.clone(),
+            clip_sample_rate: clip.sample_rate,
+            clip_frames: total_frames,
+            streamed: matches!(clip.data, AudioClipData::Streaming { .. }),
+            looping: loop_region.is_some(),
+            loop_region: loop_region.clone(),
+        };
         let start = VoiceStart {
             spatializer,
-            monitor: Some(monitor.clone()),
+            monitor: Some(monitor),
             bus: options.bus,
             priority: options.priority,
             start_at: options.start_at,
@@ -208,7 +216,7 @@ impl AudioState {
             self.voice_pool.rollback(allocation);
             return Err(AudioError::CommandQueueFull);
         }
-        self.monitors.insert(voice_id, monitor);
+        self.tracked_voices.insert(voice_id, tracked);
         if let Some(source) = tracked_source {
             self.tracked_audio_sources
                 .entry(source)
@@ -369,9 +377,9 @@ impl AudioState {
 
     pub fn voice_state(&self, voice_id: VoiceId) -> VoiceState {
         if self
-            .monitors
+            .tracked_voices
             .get(&voice_id)
-            .is_some_and(|monitor| monitor.read().state.is_terminal())
+            .is_some_and(|tracked| tracked.monitor.read().state.is_terminal())
         {
             return VoiceState::Inactive;
         }
@@ -458,7 +466,7 @@ impl AudioState {
         Ok(())
     }
 
-    fn send_control(&self, command: AudioCommand) -> Result<(), AudioError> {
+    pub(super) fn send_control(&self, command: AudioCommand) -> Result<(), AudioError> {
         self.try_send(command)
             .map_err(|_| AudioError::CommandQueueFull)
     }
@@ -470,7 +478,7 @@ impl AudioState {
             .find(|voice| voice.id == voice_id)
     }
 
-    fn find_voice_mut(&mut self, voice_id: VoiceId) -> Option<&mut VirtualVoice> {
+    pub(super) fn find_voice_mut(&mut self, voice_id: VoiceId) -> Option<&mut VirtualVoice> {
         self.voice_pool
             .virtual_voices
             .iter_mut()
@@ -538,7 +546,7 @@ fn validate_options(options: &PlayOptions) -> Result<(), AudioError> {
     Ok(())
 }
 
-fn validate_non_negative(value: f32, name: &'static str) -> Result<(), AudioError> {
+pub(super) fn validate_non_negative(value: f32, name: &'static str) -> Result<(), AudioError> {
     if value.is_finite() && value >= 0.0 {
         Ok(())
     } else {

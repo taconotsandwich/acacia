@@ -84,6 +84,10 @@ impl VoiceTable {
         slot.take()
     }
 
+    pub(crate) fn slots(&self) -> &[Option<ActiveVoice>] {
+        &self.slots
+    }
+
     pub(crate) fn slots_mut(&mut self) -> &mut [Option<ActiveVoice>] {
         &mut self.slots
     }

@@ -52,11 +52,15 @@ impl MixerEngine {
         while frame_offset < render_frames {
             let dispatch_sample = self.clock.current_samples() + frame_offset as u64;
             let mut chunk_frames = (render_frames - frame_offset).min(max_chunk_frames);
-            if let Some(next_sample) = self.scheduled_voices.next_dsp_sample() {
-                let frames_until_start = next_sample.saturating_sub(dispatch_sample);
-                if frames_until_start != 0 {
+            let boundaries = [
+                self.scheduled_voices.next_dsp_sample(),
+                self.next_transport_sample(),
+            ];
+            for next_sample in boundaries.into_iter().flatten() {
+                let frames_until = next_sample.saturating_sub(dispatch_sample);
+                if frames_until != 0 {
                     chunk_frames =
-                        chunk_frames.min(usize::try_from(frames_until_start).unwrap_or(usize::MAX));
+                        chunk_frames.min(usize::try_from(frames_until).unwrap_or(usize::MAX));
                 }
             }
             let sample_start = frame_offset * channels;
@@ -82,6 +86,7 @@ impl MixerEngine {
         dispatch_sample: u64,
     ) {
         self.dispatch_scheduled_at(dispatch_sample);
+        self.apply_transport_at(dispatch_sample);
         let sample_count = frames * channels;
         for bus in &mut self.graph.buses {
             bus.mix_buffer[..sample_count].fill(0.0);

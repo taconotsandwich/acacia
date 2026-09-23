@@ -3,21 +3,23 @@ use crate::{PlaybackState, VoiceId, VoiceMonitor};
 
 impl AudioState {
     pub fn voice_monitor(&self, voice: VoiceId) -> Option<VoiceMonitor> {
-        self.monitors.get(&voice).cloned()
+        self.tracked_voices
+            .get(&voice)
+            .map(|tracked| tracked.monitor.clone())
     }
 
     pub fn reconcile_voices(&mut self) {
         self.tracked_audio_sources.retain(|_, voices| {
             voices.retain(|id| {
                 !self
-                    .monitors
+                    .tracked_voices
                     .get(id)
-                    .is_some_and(|monitor| monitor.read().state.is_terminal())
+                    .is_some_and(|tracked| tracked.monitor.read().state.is_terminal())
             });
             !voices.is_empty()
         });
-        self.monitors.retain(|id, monitor| {
-            if monitor.read().state.is_terminal() {
+        self.tracked_voices.retain(|id, tracked| {
+            if tracked.monitor.read().state.is_terminal() {
                 self.voice_pool.free(*id);
                 false
             } else {
@@ -27,12 +29,14 @@ impl AudioState {
     }
 
     pub(super) fn retire_monitors(&mut self) {
-        for monitor in self.monitors.values() {
-            if !monitor.read().state.is_terminal() {
-                monitor.update(PlaybackState::Stopped, self.clock.current_samples());
+        for tracked in self.tracked_voices.values() {
+            if !tracked.monitor.read().state.is_terminal() {
+                tracked
+                    .monitor
+                    .update(PlaybackState::Stopped, self.clock.current_samples());
             }
         }
-        self.monitors.clear();
+        self.tracked_voices.clear();
     }
 }
 

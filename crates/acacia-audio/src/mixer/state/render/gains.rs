@@ -27,7 +27,10 @@ pub(super) fn apply_voice_gains(
         ) * spatial.cone.map_or(1.0, |cone| cone.gain(toward_listener));
         let (pan_left, pan_right) = pan_balance_gains(voice.pan);
         for frame in 0..shape.frames {
-            let gain = voice.volume_fade.advance() * attenuation * voice.fade.advance();
+            let gain = voice.volume_fade.advance()
+                * attenuation
+                * voice.fade.advance()
+                * voice.seek_ramp.advance();
             let start = frame * shape.channels;
             if shape.channels == 2 {
                 let input = std::array::from_fn(|channel| {
@@ -61,7 +64,8 @@ pub(super) fn apply_voice_gains(
     if shape.channels == 2 {
         let (left_gain, right_gain) = constant_power_pan(voice.pan * std::f32::consts::FRAC_PI_2);
         for frame in 0..shape.frames {
-            let gain = voice.volume_fade.advance() * voice.fade.advance();
+            let gain =
+                voice.volume_fade.advance() * voice.fade.advance() * voice.seek_ramp.advance();
             scratch.processed[frame * 2] = scratch
                 .channel_matched
                 .get(frame * 2)
@@ -79,7 +83,8 @@ pub(super) fn apply_voice_gains(
         }
     } else {
         for frame in 0..shape.frames {
-            let gain = voice.volume_fade.advance() * voice.fade.advance();
+            let gain =
+                voice.volume_fade.advance() * voice.fade.advance() * voice.seek_ramp.advance();
             let start = frame * shape.channels;
             for sample in start..start + shape.channels {
                 scratch.processed[sample] =

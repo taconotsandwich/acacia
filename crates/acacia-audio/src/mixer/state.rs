@@ -45,6 +45,8 @@ pub struct ActiveVoice {
     pub loop_region: Option<std::ops::Range<u64>>,
     pub state: VoiceState,
     pub fade: FadeState,
+    pub(crate) seek_ramp: FadeState,
+    pub(crate) pending_seek: Option<playhead::PendingSeek>,
     pub spatial: Option<SpatialParams>,
 }
 
@@ -306,6 +308,7 @@ fn reserve_vec_capacity<T>(vec: &mut Vec<T>, capacity: usize) {
 }
 
 mod commands;
+mod playhead;
 mod render;
 
 #[cfg(test)]

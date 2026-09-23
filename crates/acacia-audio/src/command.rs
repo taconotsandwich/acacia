@@ -232,6 +232,20 @@ pub enum AudioCommand {
     SetDspClockPause {
         paused: bool,
     },
+    /// Move the read cursor to `frame` (source frames at the clip rate). An
+    /// active voice ramps its gain down, jumps, then ramps back up so the
+    /// jump is click-free; a scheduled voice moves without a ramp.
+    SeekVoice {
+        voice_id: VoiceId,
+        frame: u64,
+    },
+    /// Replace the loop settings. `loop_region` is in source frames; `None`
+    /// with `looping` set loops the whole clip.
+    SetVoiceLoop {
+        voice_id: VoiceId,
+        looping: bool,
+        loop_region: Option<std::ops::Range<u64>>,
+    },
 }
 
 #[cfg(test)]
