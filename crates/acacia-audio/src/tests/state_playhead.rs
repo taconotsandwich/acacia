@@ -161,14 +161,19 @@ mod streamed {
         )
     }
 
-    fn streaming_voice(config: AudioConfig) -> (AudioState, Receiver<AudioCommand>, VoiceId) {
+    /// The play command comes back as well: dropping it releases its stream
+    /// handle, which hands the stream slot back to the worker.
+    fn streaming_voice(
+        config: AudioConfig,
+    ) -> (AudioState, Receiver<AudioCommand>, VoiceId, AudioCommand) {
         let (sender, receiver) = crossbeam_channel::bounded(8);
         let mut audio = AudioState::new(sender, &config);
         let voice = audio
             .play(&streamed_clip(), &PlayOptions::default())
             .unwrap();
-        while receiver.try_recv().is_ok() {}
-        (audio, receiver, voice)
+        let play = receiver.recv().unwrap();
+        assert!(matches!(play, AudioCommand::PlayStream { .. }));
+        (audio, receiver, voice, play)
     }
 
     struct Replacement {
@@ -179,7 +184,7 @@ mod streamed {
         has_release: bool,
     }
 
-    fn replacement(command: AudioCommand) -> Replacement {
+    fn replacement(command: &AudioCommand) -> Replacement {
         match command {
             AudioCommand::ReplaceStream {
                 start_frame,
@@ -189,10 +194,10 @@ mod streamed {
                 release,
                 ..
             } => Replacement {
-                start_frame,
-                looping,
-                loop_region,
-                offset_seconds,
+                start_frame: *start_frame,
+                looping: *looping,
+                loop_region: loop_region.clone(),
+                offset_seconds: *offset_seconds,
                 has_release: release.is_some(),
             },
             _ => panic!("expected a stream replacement"),
@@ -212,11 +217,11 @@ mod streamed {
 
     #[test]
     fn seek_on_a_streamed_voice_reopens_the_decoder_and_reports_the_clip_offset() {
-        let (mut audio, receiver, voice) = streaming_voice(AudioConfig::default());
+        let (mut audio, receiver, voice, _play) = streaming_voice(AudioConfig::default());
 
         audio.seek(voice, 0.25).unwrap();
 
-        let sent = replacement(receiver.recv().unwrap());
+        let sent = replacement(&receiver.recv().unwrap());
         assert_eq!(sent.start_frame, 0);
         assert!(!sent.looping);
         assert_eq!(sent.loop_region, None);
@@ -233,11 +238,11 @@ mod streamed {
 
     #[test]
     fn loop_changes_on_a_streamed_voice_reopen_only_when_the_decoder_must_move() {
-        let (mut audio, receiver, voice) = streaming_voice(AudioConfig::default());
+        let (mut audio, receiver, voice, _play) = streaming_voice(AudioConfig::default());
 
         // A region needs a decoder that loops it and prefetches the outro.
         audio.set_loop_region(voice, Some(100..200)).unwrap();
-        let sent = replacement(receiver.recv().unwrap());
+        let sent = replacement(&receiver.recv().unwrap());
         assert_eq!(sent.start_frame, 0);
         assert!(sent.looping);
         assert_eq!(sent.loop_region, Some(100..200));
@@ -253,7 +258,7 @@ mod streamed {
 
         // Looping again needs the decoder back inside the region.
         audio.set_looping(voice, true).unwrap();
-        let sent = replacement(receiver.recv().unwrap());
+        let sent = replacement(&receiver.recv().unwrap());
         assert!(sent.looping);
         assert_eq!(sent.loop_region, Some(100..200));
         assert!(sent.has_release);
@@ -265,7 +270,7 @@ mod streamed {
 
         // Looping a whole streamed clip gives the decoder the clip as region.
         audio.set_looping(voice, true).unwrap();
-        let sent = replacement(receiver.recv().unwrap());
+        let sent = replacement(&receiver.recv().unwrap());
         assert!(sent.looping);
         assert_eq!(sent.loop_region, Some(0..FRAMES));
         assert!(!sent.has_release);
@@ -278,10 +283,11 @@ mod streamed {
             max_stream_voices: 1,
             ..AudioConfig::default()
         };
-        let (mut audio, receiver, voice) = streaming_voice(config);
+        let (mut audio, receiver, voice, _play) = streaming_voice(config);
 
         audio.seek(voice, 0.25).unwrap();
-        replacement(receiver.recv().unwrap());
+        let first = receiver.recv().unwrap();
+        replacement(&first);
 
         assert!(matches!(
             audio.seek(voice, 0.5),
