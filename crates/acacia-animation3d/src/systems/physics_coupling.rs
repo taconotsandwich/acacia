@@ -26,21 +26,24 @@ pub struct AnimationPhysicsCache {
 
 impl acacia_core::Resource for AnimationPhysicsCache {}
 
+type PhysicsControllerQuery<'w> = Query<
+    'w,
+    (
+        Entity,
+        &'static SkeletonRef,
+        &'static PoseOutput,
+        &'static RagdollMapping,
+        &'static GlobalTransform3D,
+        &'static Animator3D,
+        Option<&'static crate::ragdoll::RagdollControl>,
+    ),
+    Active,
+>;
+
 /// Runs after PhysicsSync3D has created/updated bodies, before PhysicsStep3D.
 /// Using next-kinematic targets preserves solver velocity/contact semantics.
 pub fn animation_drive_physics(
-    controllers: Query<
-        (
-            Entity,
-            &SkeletonRef,
-            &PoseOutput,
-            &RagdollMapping,
-            &GlobalTransform3D,
-            &Animator3D,
-            Option<&crate::ragdoll::RagdollControl>,
-        ),
-        Active,
-    >,
+    controllers: PhysicsControllerQuery<'_>,
     bodies: Query<(Entity, &Rigidbody3D), Active>,
     mut physics: Option<ResMut<PhysicsWorld3D>>,
     mut cache: ResMut<AnimationPhysicsCache>,

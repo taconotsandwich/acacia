@@ -232,11 +232,9 @@ pub(super) fn apply_mirror_mapping(
 }
 
 pub(super) fn apply_look_at(
-    skeleton: &Skeleton,
     pose: &mut PoseBuffer,
     config: &LookAtConfig,
     target: Vec3,
-    delta_time: f32,
     state: &mut [u8],
     state_offset: u32,
     ctx: &EvalContext<'_>,
@@ -245,10 +243,11 @@ pub(super) fn apply_look_at(
         return;
     }
 
+    let skeleton = ctx.skeleton;
     let horizontal_limit = config.clamp_horizontal.max(0.0).to_radians();
     let vertical_limit = config.clamp_vertical.max(0.0).to_radians();
     let response = config.speed.max(0.0);
-    let response_alpha = (1.0 - (-response * delta_time.max(0.0)).exp()).clamp(0.0, 1.0);
+    let response_alpha = (1.0 - (-response * ctx.delta_time.max(0.0)).exp()).clamp(0.0, 1.0);
 
     for (chain_index, &bone) in config.bone_chain.iter().enumerate() {
         let Some(bone) = ctx.bone_index(bone) else {

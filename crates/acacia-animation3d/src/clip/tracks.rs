@@ -30,7 +30,7 @@ impl ClipTracks {
         Ok(())
     }
     pub(crate) fn sample(&self, time: f32, skeleton: &Skeleton, output: &mut PoseBuffer) {
-        self.sample_mapped(time, skeleton, output, |bone| Some(bone));
+        self.sample_mapped(time, skeleton, output, Some);
     }
 
     pub(crate) fn sample_mapped(

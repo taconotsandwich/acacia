@@ -124,11 +124,9 @@ impl Evaluation<'_, '_, '_, '_> {
                 copy_pose_slot(arena, *input, *out);
                 let target = params.vec3(config.target_param);
                 apply_look_at(
-                    ctx.skeleton,
                     arena.slot_mut(*out),
                     config,
                     target,
-                    ctx.delta_time,
                     state,
                     *state_offset,
                     ctx,

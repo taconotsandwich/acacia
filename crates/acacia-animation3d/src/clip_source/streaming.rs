@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, hash_map};
 
 use acacia_loader::Handle;
 
@@ -44,25 +44,24 @@ impl ClipStreamCache {
         reference: &ClipSegmentRef,
     ) -> Result<Arc<ClipSegment>, ClipSampleError> {
         let id = reference.id;
-        if !self.entries.contains_key(&id) {
-            let handle = server
-                .get_handle::<ClipSegment>(id)
-                .or_else(|| {
-                    server
-                        .has_catalog_entry(id)
-                        .then(|| server.load::<ClipSegment>(id))
-                })
-                .ok_or(ClipSampleError::Missing { asset: id })?;
-            self.entries.insert(
-                id,
-                Entry {
+        let entry = match self.entries.entry(id) {
+            hash_map::Entry::Occupied(entry) => entry.into_mut(),
+            hash_map::Entry::Vacant(slot) => {
+                let handle = server
+                    .get_handle::<ClipSegment>(id)
+                    .or_else(|| {
+                        server
+                            .has_catalog_entry(id)
+                            .then(|| server.load::<ClipSegment>(id))
+                    })
+                    .ok_or(ClipSampleError::Missing { asset: id })?;
+                slot.insert(Entry {
                     handle,
                     sample: None,
                     used: true,
-                },
-            );
-        }
-        let entry = self.entries.get_mut(&id).expect("request was inserted");
+                })
+            }
+        };
         entry.used = true;
         // Freeze availability and the asset revision for this evaluation. A
         // completion/reload between pose and morph sampling takes effect next frame.
