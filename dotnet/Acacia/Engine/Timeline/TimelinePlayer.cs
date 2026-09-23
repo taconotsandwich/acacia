@@ -56,7 +56,8 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// <summary>
     /// Assign the reusable timeline asset and the runtime binding values used to play it. The
     /// player creates its own binder for every track, so players sharing one asset never share
-    /// binder state.
+    /// binder state. Binders start loading the assets their tracks reference here, and the
+    /// binders this call replaces release theirs.
     /// </summary>
     public void SetTimeline(TimelineAsset asset, TimelineBindingSet bindings)
     {
@@ -64,10 +65,27 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         ArgumentNullException.ThrowIfNull(bindings);
 
         var binders = TimelineRegistry.CreateBinders(asset);
+        // Load before releasing the replaced binders so an asset both timelines use stays loaded.
+        for (int i = 0; i < binders.Length; i++)
+        {
+            if (binders[i] is ITrackAssetOwner owner)
+                owner.LoadAssets(asset.Tracks[i]);
+        }
+        ReleaseBinderAssets();
         Timeline = asset;
         Bindings = bindings;
         _binders = binders;
         ResolveMarkerHandlers(asset, _markerHandlers);
+    }
+
+    /// <summary>Release the assets the current binders hold.</summary>
+    private void ReleaseBinderAssets()
+    {
+        foreach (var binder in _binders)
+        {
+            if (binder is ITrackAssetOwner owner)
+                owner.ReleaseAssets();
+        }
     }
 
     /// <summary>Validate the assigned asset and binding set. Returns errors when either is absent.</summary>

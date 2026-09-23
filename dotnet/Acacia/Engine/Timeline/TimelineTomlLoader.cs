@@ -316,7 +316,7 @@ public static partial class TimelineTomlLoader
         IReadOnlyDictionary<string, object?> clipEntry)
     {
         string sound = ReadString(clipEntry, "sound");
-        var clip = new TimelineAudioClip(id, startTime, duration, ParseAudioRef(sound));
+        var clip = new TimelineAudioClip(id, startTime, duration, ParseAssetRef<AudioClipAsset>(sound, "sound"));
         if (TryReadFloat(clipEntry, "fade_out", out float fadeOut))
         {
             clip.FadeOutSeconds = fadeOut;

@@ -76,6 +76,11 @@ public static partial class Assets
         AssetSlot<T>.Loader = loader;
     }
 
+    internal static void UnregisterLoader<T>() where T : Asset
+    {
+        AssetSlot<T>.Loader = null;
+    }
+
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static void RegisterDataAssetType<T>(string catalogTypeName) where T : Asset
     {

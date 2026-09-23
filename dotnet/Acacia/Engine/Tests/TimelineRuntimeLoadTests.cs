@@ -89,6 +89,36 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         Assert.Equal(text.Message, baked.Message);
     }
 
+    [Theory]
+    [InlineData("5f0c6a52-3d1e-4b8a-9c47-2e61d0f3a9b1")]
+    [InlineData("")]
+    public void AudioDocument_LoadsThroughAssetSystemLikeTomlText(string sound)
+    {
+        TimelineAsset runtime = AssertLoadsLikeTomlText(AudioDocument(sound));
+
+        var clip = Assert.IsType<TimelineAudioClip>(Assert.Single(runtime.Tracks[0].Clips));
+        Assert.Equal(sound, clip.Sound.Id.ToString());
+        Assert.Equal(0.5f, clip.FadeOutSeconds);
+    }
+
+    [Theory]
+    [InlineData("audio:cue")]
+    [InlineData("project://audio/cue.wav")]
+    [InlineData("not an asset id")]
+    public void SoundThatIsNotAnAssetId_FailsNamingTheKeyOnBothPaths(string sound)
+    {
+        string toml = AudioDocument(sound);
+        Dictionary<string, object?> document = TimelineTomlText.Parse(toml);
+        document.Remove("type");
+
+        var text = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(document));
+        var baked = Assert.Throws<FormatException>(() =>
+            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml)));
+
+        Assert.Equal($"timeline TOML: invalid sound asset id '{sound}'", text.Message);
+        Assert.Equal(text.Message, baked.Message);
+    }
+
     [Fact]
     public void ColorOutsideTheUnitRange_FailsNamingTheKey()
     {
@@ -144,6 +174,30 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         Assert.DoesNotContain("TimelineTomlText.Parse", methods);
         Assert.DoesNotContain("TimelineTomlText", identifiers);
     }
+
+    private static string AudioDocument(string sound) => $$"""
+        type = "Timeline"
+        schema = "acacia.timeline.v1"
+        duration = 2
+
+        [[bindings]]
+        id = "Speaker"
+        kind = "Entity"
+        required = true
+
+        [[tracks]]
+        id = "track-cue"
+        name = "Cue"
+        type = "Audio"
+        binding = "Speaker"
+
+        [[tracks.clips]]
+        id = "clip-cue"
+        start = 0.25
+        duration = 1.0
+        sound = "{{sound}}"
+        fade_out = 0.5
+        """;
 
     private static TimelineAsset AssertLoadsLikeTomlText(string toml)
     {
@@ -231,6 +285,10 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
                 break;
             case TimelineCurveClip<Color> curve:
                 AssertCurveEqual(curve.Curve, ((TimelineCurveClip<Color>)actual).Curve);
+                break;
+            case TimelineAudioClip audio:
+                Assert.Equal(audio.Sound, ((TimelineAudioClip)actual).Sound);
+                Assert.Equal(audio.FadeOutSeconds, ((TimelineAudioClip)actual).FadeOutSeconds);
                 break;
             default:
                 Assert.Fail($"No comparison for clip type '{expected.GetType()}'.");

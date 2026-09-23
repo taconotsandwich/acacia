@@ -65,3 +65,16 @@ public interface ITrackBinder<T> : ITrackBinder
     /// <summary>Apply a sampled value to the target component field.</summary>
     void Apply(EntityRef entity, T value);
 }
+
+/// <summary>
+/// A track binder that holds assets for its track: <see cref="TimelinePlayer.SetTimeline"/>
+/// starts loading them when it creates the binder and releases them when it replaces it.
+/// </summary>
+internal interface ITrackAssetOwner
+{
+    /// <summary>Start loading every asset <paramref name="track"/> references.</summary>
+    void LoadAssets(TimelineTrack track);
+
+    /// <summary>Release every asset this binder holds.</summary>
+    void ReleaseAssets();
+}
