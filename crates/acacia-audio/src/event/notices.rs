@@ -18,6 +18,15 @@ pub enum AudioNotice {
         bar: u32,
         dsp_sample: u64,
     },
+    /// A grid line of a subdivision subscribed on the `BeatClock`; `index`
+    /// counts the lines of the bar from its bar line, which is line 0.
+    Subdivision {
+        division: u8,
+        index: u32,
+        bar: u32,
+        beat: f64,
+        dsp_sample: u64,
+    },
     ProgrammerRequest {
         event: AudioEventId,
         dsp_sample: u64,

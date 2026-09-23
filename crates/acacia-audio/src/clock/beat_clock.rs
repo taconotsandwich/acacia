@@ -95,6 +95,7 @@ pub struct BeatClock {
     origin_sample: u64,
     sample_rate: u32,
     clock: Arc<DspClock>,
+    subdivisions: Vec<u8>,
 }
 
 impl BeatClock {
@@ -109,6 +110,7 @@ impl BeatClock {
             origin_sample,
             sample_rate,
             clock,
+            subdivisions: Vec::new(),
         }
     }
 
@@ -163,6 +165,27 @@ impl BeatClock {
         assert!(denominator > 0);
         self.beats_per_bar = numerator;
         self.beat_unit = denominator;
+    }
+
+    /// The subdivisions the beat tracker reports, as note values, ascending.
+    pub fn subdivisions(&self) -> &[u8] {
+        &self.subdivisions
+    }
+
+    /// Report the grid of `division` (8 for eighth notes, 16 for sixteenths,
+    /// 12 for eighth-note triplets) as `BeatNotice::Subdivision`. The grid
+    /// restarts at every bar line. A division already subscribed stays once.
+    pub fn subscribe_subdivision(&mut self, division: u8) {
+        assert!(division > 0);
+        if let Err(index) = self.subdivisions.binary_search(&division) {
+            self.subdivisions.insert(index, division);
+        }
+    }
+
+    pub fn unsubscribe_subdivision(&mut self, division: u8) {
+        if let Ok(index) = self.subdivisions.binary_search(&division) {
+            self.subdivisions.remove(index);
+        }
     }
 
     pub fn sample_for_beat(&self, beat: f64) -> u64 {

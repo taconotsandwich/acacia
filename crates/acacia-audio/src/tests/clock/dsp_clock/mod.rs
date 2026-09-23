@@ -60,3 +60,13 @@ fn is_paused_reflects_state() {
     clock.set_paused(true);
     assert!(clock.is_paused());
 }
+
+#[test]
+fn output_latency_is_zero_until_a_stream_reports_it_and_stays_off_the_render_copy() {
+    let clock = DspClock::new(48_000);
+    assert_eq!(clock.output_latency_frames(), 0);
+    clock.set_output_latency_frames(768);
+    assert_eq!(clock.output_latency_frames(), 768);
+    assert_eq!(clock.output_latency_seconds(), 0.016);
+    assert_eq!(clock.render_clock().output_latency_frames(), 0);
+}

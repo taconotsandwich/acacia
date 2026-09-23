@@ -8,6 +8,8 @@ pub struct DspClock {
     samples: AtomicU64,
     sample_rate: u32,
     paused: Arc<AtomicBool>,
+    /// Frames between a render and the speaker, as the output stream sees it.
+    output_latency: AtomicU64,
 }
 
 impl std::fmt::Debug for DspClock {
@@ -16,6 +18,7 @@ impl std::fmt::Debug for DspClock {
             .field("samples", &self.samples.load(Ordering::Acquire))
             .field("sample_rate", &self.sample_rate)
             .field("paused", &self.paused.load(Ordering::Acquire))
+            .field("output_latency", &self.output_latency_frames())
             .finish()
     }
 }
@@ -26,6 +29,7 @@ impl DspClock {
             samples: AtomicU64::new(0),
             sample_rate,
             paused: Arc::new(AtomicBool::new(false)),
+            output_latency: AtomicU64::new(0),
         }
     }
 
@@ -38,6 +42,7 @@ impl DspClock {
             samples: AtomicU64::new(self.current_samples()),
             sample_rate: self.sample_rate,
             paused: Arc::clone(&self.paused),
+            output_latency: AtomicU64::new(0),
         }
     }
 
@@ -71,6 +76,21 @@ impl DspClock {
 
     pub fn is_paused(&self) -> bool {
         self.paused.load(Ordering::Acquire)
+    }
+
+    /// The estimated frames between a sample the mixer renders now and the
+    /// device playing it: the prepared blocks queued ahead of the device
+    /// callback plus the callback's own buffer. Zero without an output stream.
+    pub fn output_latency_frames(&self) -> u64 {
+        self.output_latency.load(Ordering::Relaxed)
+    }
+
+    pub fn output_latency_seconds(&self) -> f64 {
+        self.output_latency_frames() as f64 / f64::from(self.sample_rate)
+    }
+
+    pub(crate) fn set_output_latency_frames(&self, frames: u64) {
+        self.output_latency.store(frames, Ordering::Relaxed);
     }
 }
 

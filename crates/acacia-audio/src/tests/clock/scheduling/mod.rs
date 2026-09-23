@@ -5,6 +5,8 @@ use proptest::prelude::*;
 use super::*;
 use crate::clock::DspClock;
 
+mod subdivisions;
+
 fn test_clock() -> (Arc<DspClock>, BeatClock) {
     let dsp_clock = Arc::new(DspClock::new(48_000));
     let beat_clock = BeatClock::new(Arc::clone(&dsp_clock));

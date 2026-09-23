@@ -37,6 +37,19 @@ impl AudioEvents {
                     dsp_sample,
                 },
                 BeatNotice::Bar { bar, dsp_sample } => AudioNotice::Bar { bar, dsp_sample },
+                BeatNotice::Subdivision {
+                    division,
+                    index,
+                    bar,
+                    beat,
+                    dsp_sample,
+                } => AudioNotice::Subdivision {
+                    division,
+                    index,
+                    bar,
+                    beat,
+                    dsp_sample,
+                },
             });
         }
         let ids: Vec<_> = self.instances.keys().copied().collect();

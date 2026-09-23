@@ -21,12 +21,32 @@ pub enum BeatNotice {
         bar: u32,
         dsp_sample: u64,
     },
+    /// A grid line of a subscribed subdivision (`BeatClock::subscribe_subdivision`).
+    /// `index` counts the lines of the bar from its bar line, which is line 0.
+    Subdivision {
+        division: u8,
+        index: u32,
+        bar: u32,
+        beat: f64,
+        dsp_sample: u64,
+    },
+}
+
+impl BeatNotice {
+    pub fn dsp_sample(&self) -> u64 {
+        match self {
+            Self::Beat { dsp_sample, .. }
+            | Self::Bar { dsp_sample, .. }
+            | Self::Subdivision { dsp_sample, .. } => *dsp_sample,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BeatTracker {
     last_beat: i64,
     last_bar: i64,
+    last_sample: u64,
 }
 
 impl BeatTracker {
@@ -34,6 +54,7 @@ impl BeatTracker {
         Self {
             last_beat: 0,
             last_bar: 0,
+            last_sample: 0,
         }
     }
 
@@ -61,8 +82,50 @@ impl BeatTracker {
             }
         }
 
+        self.subdivision_notices(clock, sample, &mut notices);
+        notices.sort_by_key(BeatNotice::dsp_sample);
         self.last_beat = current_beat;
+        self.last_sample = sample;
         notices.into_iter()
+    }
+
+    /// The grid lines of every subscribed subdivision crossed since the last
+    /// poll. The grid restarts at each bar line, so a division that does not
+    /// divide the bar evenly leaves the bar's remainder without a line. Line
+    /// positions come from integer products, so a line that meets a beat lands
+    /// on the beat's sample.
+    fn subdivision_notices(&self, clock: &BeatClock, sample: u64, notices: &mut Vec<BeatNotice>) {
+        let (beats_per_bar, beat_unit) = clock.signature();
+        let first_bar = clock.whole_beat_for_sample(self.last_sample) / u64::from(beats_per_bar);
+        for &division in clock.subdivisions() {
+            let lines_per_bar = u64::from(beats_per_bar) * u64::from(division);
+            let mut bar_index = first_bar;
+            let mut index = 0u32;
+            loop {
+                if u64::from(index) * u64::from(beat_unit) >= lines_per_bar {
+                    bar_index += 1;
+                    index = 0;
+                    continue;
+                }
+                let beat = (bar_index * u64::from(beats_per_bar)) as f64
+                    + f64::from(index * u32::from(beat_unit)) / f64::from(division);
+                let dsp_sample = clock.sample_for_beat(beat);
+                if dsp_sample > sample {
+                    break;
+                }
+                // The origin is not a line, as it is not a beat.
+                if dsp_sample > self.last_sample && beat > 0.0 {
+                    notices.push(BeatNotice::Subdivision {
+                        division,
+                        index,
+                        bar: u32::try_from(bar_index + 1).unwrap_or(u32::MAX),
+                        beat,
+                        dsp_sample,
+                    });
+                }
+                index += 1;
+            }
+        }
     }
 }
 

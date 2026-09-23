@@ -139,6 +139,10 @@ impl RenderProducer {
             block.playback.finish();
             self.free.push(block);
         }
+        let callback_frames = self.requested_frames.load(Ordering::Relaxed);
+        let queued = BLOCKS * callback_frames.clamp(1, self.max_frames);
+        self.clock
+            .set_output_latency_frames((queued + callback_frames) as u64);
         if self.clock.is_paused() {
             return;
         }
@@ -181,6 +185,7 @@ impl RenderProducer {
 
 impl Drop for RenderProducer {
     fn drop(&mut self) {
+        self.clock.set_output_latency_frames(0);
         self.mixer.reset_runtime_generation();
         self.delivery.retire(self.clock.current_samples());
         drain_reclaims(&self.reclaims);

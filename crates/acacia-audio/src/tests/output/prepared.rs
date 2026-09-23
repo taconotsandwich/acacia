@@ -363,3 +363,30 @@ fn stream_end_waits_until_its_last_pcm_is_consumed_and_recycled() {
     assert_eq!(observed.cursor().unwrap().consumed_frames, 8);
     assert_eq!(observed.ended_generation(), Some(source.generation()));
 }
+
+#[test]
+fn the_clock_estimates_output_latency_from_the_queued_blocks_and_the_device_buffer() {
+    let (mut producer, mut consumer, _sender, _control) = bridge(256);
+    let clock = Arc::clone(&producer.clock);
+    assert_eq!(clock.output_latency_frames(), 0, "nothing runs yet");
+    producer.pump();
+    assert_eq!(
+        clock.output_latency_frames(),
+        768,
+        "two blocks ahead of a 256-frame callback"
+    );
+    consumer.render(&mut [0.0; 512]);
+    producer.pump();
+    assert_eq!(
+        clock.output_latency_frames(),
+        1024,
+        "blocks stay at 256 frames while the device asks for 512"
+    );
+    assert_eq!(clock.output_latency_seconds(), 1024.0 / 48_000.0);
+    drop(producer);
+    assert_eq!(
+        clock.output_latency_frames(),
+        0,
+        "the estimate leaves with the stream"
+    );
+}
