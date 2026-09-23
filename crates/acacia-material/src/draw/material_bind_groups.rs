@@ -89,6 +89,8 @@ impl MaterialTextureKey {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+// Boxing the built-in variant would allocate per draw during cache lookups.
+#[allow(clippy::large_enum_variant)]
 enum MaterialBindGroupSignature {
     BuiltIn(MaterialGpuSignature),
     Reflected(graph::ReflectedMaterialSignature),
