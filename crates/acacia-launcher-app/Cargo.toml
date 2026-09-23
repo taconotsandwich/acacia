@@ -16,3 +16,6 @@ rfd = "=0.17.2"
 
 [dev-dependencies]
 tempfile = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["linux-x11", "linux-wayland"] }

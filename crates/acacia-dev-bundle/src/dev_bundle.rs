@@ -414,11 +414,7 @@ fn requires_headed_app(artifacts: &[BundleArtifact]) -> bool {
 fn cargo_packages_for_artifacts(artifacts: &[BundleArtifact]) -> Vec<&'static str> {
     let mut packages = Vec::new();
     if artifacts.contains(&BundleArtifact::EditorApp) {
-        packages.push("acacia-editor-app");
         packages.push("acacia-play-child");
-    }
-    if artifacts.contains(&BundleArtifact::Launcher) {
-        packages.push("acacia-launcher-app");
     }
     if artifacts.contains(&BundleArtifact::Cli) {
         packages.push("acacia-cli");
