@@ -276,7 +276,10 @@ warnings-editor:
         -p acacia-editor-runtime \
         -p acacia-editor-app \
         -p acacia-editor-theme \
+        -p acacia-editor-ui \
+        -p acacia-launcher \
         -p acacia-launcher-app \
+        -p acacia-launcher-ui \
         -p acacia-play-child \
         --all-targets --locked \
         --features acacia-editor-runtime/editor-package-acacia-rendering \
