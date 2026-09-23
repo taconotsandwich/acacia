@@ -34,6 +34,16 @@ pub struct TileDef {
     pub class: Option<String>,
     pub collision: Vec<TiledObject>,
     pub properties: BTreeMap<String, PropertyValue>,
+    pub animation: Vec<TileAnimationFrame>,
+}
+
+/// One `<frame>` of a tile animation, in Tiled's units.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileAnimationFrame {
+    /// Local id, within the same tileset, of the tile the frame shows.
+    pub tile_id: u32,
+    /// How long the frame shows, in milliseconds.
+    pub duration_ms: u32,
 }
 
 pub fn from_str(source: &str) -> Result<TiledTileset, TiledParseError> {
@@ -130,6 +140,7 @@ pub(crate) fn resolve_image_dimensions(
     }
     normalize_grid(&mut resolved)?;
     validate_rects_fit(&resolved, decoded_width, decoded_height)?;
+    validate_animations(&resolved)?;
     Ok(resolved)
 }
 
@@ -169,6 +180,36 @@ fn validate_rects_fit(
                 "tile rect reaches ({right}, {bottom}) outside decoded image {image_width}x{image_height}"
             ),
         });
+    }
+    Ok(())
+}
+
+/// Reject animation frames that could never play: every frame must show a
+/// tile of this tileset, for at least one millisecond. Runs once the decoded
+/// image has fixed the tile count.
+#[cfg(any(test, feature = "import-worker"))]
+fn validate_animations(tileset: &TiledTileset) -> Result<(), TiledParseError> {
+    for tile in &tileset.tiles {
+        for (index, frame) in tile.animation.iter().enumerate() {
+            if frame.tile_id >= tileset.tile_count {
+                return Err(TiledParseError::InvalidValue {
+                    field: "tile.animation.frame.tileid".to_string(),
+                    value: format!(
+                        "tileset '{}' has {} tiles, but tile {} frame {index} shows tile {}",
+                        tileset.name, tileset.tile_count, tile.id, frame.tile_id
+                    ),
+                });
+            }
+            if frame.duration_ms == 0 {
+                return Err(TiledParseError::InvalidValue {
+                    field: "tile.animation.frame.duration".to_string(),
+                    value: format!(
+                        "tileset '{}' tile {} frame {index} lasts 0 ms",
+                        tileset.name, tile.id
+                    ),
+                });
+            }
+        }
     }
     Ok(())
 }

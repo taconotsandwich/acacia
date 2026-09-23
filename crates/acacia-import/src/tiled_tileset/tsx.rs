@@ -4,8 +4,8 @@ use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
 
 use super::{
-    image_collection_error, normalize_grid, validate_v1_version, TileDef, TiledTileset,
-    TilesetImage,
+    image_collection_error, normalize_grid, validate_v1_version, TileAnimationFrame, TileDef,
+    TiledTileset, TilesetImage,
 };
 use crate::tiled_map::TiledParseError;
 use crate::tiled_object::xml::{parse_object_group_objects, parse_properties, skip_element};
@@ -195,6 +195,7 @@ fn parse_empty_tile(start: &BytesStart<'_>) -> Result<TileDef, TiledParseError> 
         class,
         collision: Vec::new(),
         properties: BTreeMap::new(),
+        animation: Vec::new(),
     })
 }
 
@@ -205,12 +206,14 @@ fn parse_tile(
     let (id, class) = parse_tile_attributes(start)?;
     let mut collision = Vec::new();
     let mut properties = BTreeMap::new();
+    let mut animation = Vec::new();
 
     loop {
         match reader.read_event() {
             Ok(Event::Start(ref element)) => match element.name().as_ref() {
                 b"objectgroup" => collision.extend(parse_object_group_objects(reader)?),
                 b"properties" => properties = parse_properties(reader)?,
+                b"animation" => animation = parse_animation(reader)?,
                 b"image" => return Err(image_collection_error()),
                 _ => skip_element(reader)?,
             },
@@ -233,6 +236,61 @@ fn parse_tile(
         class,
         collision,
         properties,
+        animation,
+    })
+}
+
+fn parse_animation(reader: &mut Reader<&[u8]>) -> Result<Vec<TileAnimationFrame>, TiledParseError> {
+    let mut frames = Vec::new();
+
+    loop {
+        match reader.read_event() {
+            Ok(Event::Empty(ref element)) if element.name().as_ref() == b"frame" => {
+                frames.push(parse_frame(element)?);
+            }
+            Ok(Event::Start(ref element)) => {
+                if element.name().as_ref() == b"frame" {
+                    frames.push(parse_frame(element)?);
+                }
+                skip_element(reader)?;
+            }
+            Ok(Event::End(ref element)) if element.name().as_ref() == b"animation" => break,
+            Ok(Event::Eof) => {
+                return Err(TiledParseError::Xml(
+                    "unexpected end of file inside <animation>".to_string(),
+                ))
+            }
+            Err(error) => return Err(TiledParseError::Xml(error.to_string())),
+            _ => {}
+        }
+    }
+
+    Ok(frames)
+}
+
+fn parse_frame(start: &BytesStart<'_>) -> Result<TileAnimationFrame, TiledParseError> {
+    let mut tile_id = None;
+    let mut duration_ms = None;
+
+    for attribute in start.attributes() {
+        let attribute = attribute?;
+        let value = attribute
+            .normalized_value(XmlVersion::Implicit1_0)
+            .map_err(|error| TiledParseError::Xml(error.to_string()))?;
+        match attribute.key.as_ref() {
+            b"tileid" => tile_id = Some(parse_u32("tile.animation.frame.tileid", &value)?),
+            b"duration" => duration_ms = Some(parse_u32("tile.animation.frame.duration", &value)?),
+            _ => {}
+        }
+    }
+
+    Ok(TileAnimationFrame {
+        tile_id: tile_id.ok_or_else(|| {
+            TiledParseError::MissingField("tile.animation.frame.tileid".to_string())
+        })?,
+        duration_ms: duration_ms.ok_or_else(|| {
+            TiledParseError::MissingField("tile.animation.frame.duration".to_string())
+        })?,
     })
 }
 

@@ -149,7 +149,7 @@ fn optional_string(
     }
 }
 
-fn required_u32(value: &Value, key: &str, field: &str) -> Result<u32, TiledParseError> {
+pub(crate) fn required_u32(value: &Value, key: &str, field: &str) -> Result<u32, TiledParseError> {
     let value = value
         .get(key)
         .ok_or_else(|| TiledParseError::MissingField(field.to_string()))?;
@@ -190,7 +190,7 @@ fn optional_bool(
     }
 }
 
-fn optional_array<'a>(
+pub(crate) fn optional_array<'a>(
     value: &'a Value,
     key: &str,
     field: &str,
