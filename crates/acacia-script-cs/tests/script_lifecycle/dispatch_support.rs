@@ -137,6 +137,16 @@ fn retain_managed_pinvoke_exports() {
                 i32,
             ) -> StatusCode,
     );
+    // Generated registration for networked scripts declares their network
+    // contract and RPC methods through these exports.
+    std::hint::black_box(
+        acacia_script_cs::ffi::script::acacia_script_register_network_contract
+            as extern "C" fn(FfiScriptTypeId, u64) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_script_cs::ffi::script::acacia_script_register_rpc
+            as extern "C" fn(FfiScriptTypeId, u64, u64, u8, u8, u8) -> StatusCode,
+    );
     std::hint::black_box(
         acacia_script_cs::ffi::script::acacia_script_set_enabled
             as extern "C" fn(FfiEntity, FfiScriptTypeId, u64, FfiBool) -> StatusCode,
