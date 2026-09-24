@@ -1,5 +1,6 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::script_commands;
 
 /// Clone a node and its entire subtree at runtime.
 ///
@@ -59,6 +60,17 @@ pub unsafe extern "C" fn acacia_node_clone(
     };
 
     match with_world_mut(|world| {
+        // A root spawned earlier in this callback has no components or
+        // hierarchy until the flush, so it can neither be copied nor adopt one.
+        if script_commands::is_pending_node_root(world, source) {
+            set_last_error("source node is still being spawned; clone it after this callback");
+            return StatusCode::NotReady;
+        }
+        if parent.is_some_and(|parent| script_commands::is_pending_node_root(world, parent)) {
+            set_last_error("parent node is still being spawned; attach clones after this callback");
+            return StatusCode::NotReady;
+        }
+
         if !acacia_node::is_node_entity(world, source) {
             set_last_error("source entity is not a node");
             return StatusCode::InvalidArgument;

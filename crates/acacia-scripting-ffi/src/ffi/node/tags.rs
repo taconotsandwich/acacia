@@ -2,6 +2,7 @@ use super::read_utf8;
 use acacia_ecs::{ActivityPolicyKind, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags, World};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
+use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 fn invalid(message: impl AsRef<str>) -> StatusCode {
@@ -56,6 +57,31 @@ fn missing_world() -> StatusCode {
     StatusCode::InternalError
 }
 
+fn change_tags(world: &mut World, entity: acacia_core::Entity, changes: Tags, operation: u8) {
+    let mut tags = world
+        .get_component::<Tags>(entity)
+        .map(|tags| tags.clone())
+        .unwrap_or_default();
+    match operation {
+        0 => tags = changes,
+        1 => {
+            for tag in changes.iter() {
+                tags.insert(tag);
+            }
+        }
+        2 => {
+            for tag in changes.iter() {
+                tags.remove(tag);
+            }
+        }
+        _ => unreachable!(),
+    }
+    Tags::register(world);
+    if world.get_component::<Tags>(entity).as_deref() != Some(&tags) {
+        world.add_component(entity, tags);
+    }
+}
+
 /// Replace, add, or remove registered tags. Names are separated by newlines.
 /// # Safety
 /// The UTF-8 input must be readable for `len` bytes.
@@ -75,34 +101,25 @@ pub unsafe extern "C" fn acacia_node_tags_change(
     };
     write_world(|world| {
         let entity = entity.into();
-        if let Err(error) = target(world, entity) {
-            return error;
+        let pending =
+            script_commands::is_deferred() && script_commands::is_pending_node_root(world, entity);
+        if !pending {
+            if let Err(error) = target(world, entity) {
+                return error;
+            }
         }
         let query = match parse_query(world, &names, 1, 0) {
             Ok(query) => query,
             Err(error) => return error,
         };
-        let mut tags = world
-            .get_component::<Tags>(entity)
-            .map(|tags| tags.clone())
-            .unwrap_or_default();
-        match operation {
-            0 => tags = query.tags,
-            1 => {
-                for tag in query.tags.iter() {
-                    tags.insert(tag);
+        if pending {
+            script_commands::push_world_command(move |world| {
+                if acacia_node::is_node_entity(world, entity) {
+                    change_tags(world, entity, query.tags, operation);
                 }
-            }
-            2 => {
-                for tag in query.tags.iter() {
-                    tags.remove(tag);
-                }
-            }
-            _ => unreachable!(),
-        }
-        Tags::register(world);
-        if world.get_component::<Tags>(entity).as_deref() != Some(&tags) {
-            world.add_component(entity, tags);
+            });
+        } else {
+            change_tags(world, entity, query.tags, operation);
         }
         StatusCode::Ok
     })

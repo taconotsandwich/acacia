@@ -12,6 +12,12 @@ fn validate_runtime_destroy_node(
         return StatusCode::EntityDead;
     }
 
+    // A root spawned earlier in this callback is only reserved. The destroy
+    // queues behind the spawn and takes the whole spawned subtree at the flush.
+    if script_commands::is_deferred() && script_commands::is_pending_node_root(world, entity) {
+        return StatusCode::Ok;
+    }
+
     if !acacia_node::is_node_entity(world, entity) {
         set_last_error("entity is not a node");
         return StatusCode::InvalidArgument;

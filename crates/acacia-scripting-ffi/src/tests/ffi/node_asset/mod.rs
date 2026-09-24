@@ -8,6 +8,8 @@ use acacia_loader::{AssetServer, HandleState};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3, StatusCode};
 
+mod pending_root;
+
 fn one_node_toml(asset_id: uuid::Uuid, node_id: uuid::Uuid) -> String {
     format!(
         r#"[node_file]

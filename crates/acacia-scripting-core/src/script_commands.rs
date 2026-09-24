@@ -413,6 +413,13 @@ pub fn pending_node_dimension(world: &acacia_ecs::World, entity: Entity) -> Opti
     })
 }
 
+/// Whether `entity` is a node root reserved by a queued spawn in this world.
+/// It is alive but has no components, hierarchy, node marker or id until the
+/// flush applies the spawn.
+pub fn is_pending_node_root(world: &acacia_ecs::World, entity: Entity) -> bool {
+    pending_node_dimension(world, entity).is_some()
+}
+
 pub fn clear_commands() {
     discard_commands(false);
 }

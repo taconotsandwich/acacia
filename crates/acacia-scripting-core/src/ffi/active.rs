@@ -88,7 +88,9 @@ pub extern "C" fn acacia_entity_set_active(entity: FfiEntity, active: FfiBool) -
             }
             let current = crate::script_commands::overlay_get_active(e)
                 .unwrap_or_else(|| world.get::<acacia_ecs::disable::Disabled>(e).is_none());
-            if current == active {
+            // A root spawned earlier in this callback has no components until
+            // the flush, so its authored state is unknown and the write queues.
+            if current == active && !crate::script_commands::is_pending_node_root(world, e) {
                 return StatusCode::Ok;
             }
             crate::script_commands::overlay_record_active(e, active);

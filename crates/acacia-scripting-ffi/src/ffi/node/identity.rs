@@ -1,5 +1,6 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 
 /// Create a new user-facing Node entity with an explicit dimension.
@@ -135,7 +136,9 @@ pub unsafe extern "C" fn acacia_node_get_loaded_root_id(
 
 /// Get the stable UUID assigned to a live Node entity.
 ///
-/// Assigns a UUID lazily if the node does not already have one.
+/// Assigns a UUID lazily if the node does not already have one. A node root
+/// spawned earlier in the same script callback has no id until the spawn
+/// applies at the flush, so it returns `NotReady` instead.
 ///
 /// # Safety
 ///
@@ -152,6 +155,10 @@ pub unsafe extern "C" fn acacia_node_get_id(entity: FfiEntity, out_node_id: *mut
         if !world.is_alive(entity) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
+        }
+        if script_commands::is_pending_node_root(world, entity) {
+            set_last_error("node is still being spawned; read its id after this callback");
+            return StatusCode::NotReady;
         }
         if !acacia_node::is_node_entity(world, entity) {
             set_last_error("entity is not a node");
