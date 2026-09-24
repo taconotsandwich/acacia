@@ -61,6 +61,8 @@ fn open_stream(
     clock: Arc<DspClock>,
     sample_rate: u32,
 ) -> Result<StreamAndReader, AudioError> {
+    #[cfg(target_os = "ios")]
+    super::ios::prepare_session()?;
     let host = cpal::default_host();
     let device = find_device(&host, options.device.as_deref())?;
     let id = device.id().map(|id| id.to_string()).map_err(device_error)?;

@@ -29,6 +29,8 @@ use ring::{CaptureReader, CaptureShared};
 pub use monitor::AudioInputMonitorOptions;
 
 mod convert;
+#[cfg(target_os = "ios")]
+mod ios;
 mod monitor;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
