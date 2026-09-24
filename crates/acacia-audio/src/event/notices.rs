@@ -53,7 +53,7 @@ pub enum AudioNotice {
 
 impl acacia_ecs::Event for AudioNotice {}
 
-const MAX_PENDING_NOTICES: usize = 4096;
+pub(crate) const MAX_PENDING_NOTICES: usize = 4096;
 
 #[derive(Default)]
 pub(super) struct Notices {
@@ -66,17 +66,22 @@ impl Notices {
     pub(super) fn record_dropped(&mut self, count: u64) {
         self.dropped = self.dropped.saturating_add(count);
     }
+    /// Queue a notice for Rust readers and managed scripts alike.
     pub fn push(&mut self, notice: AudioNotice) {
-        if self.rust.len() == MAX_PENDING_NOTICES {
-            self.rust.pop_front();
-            self.dropped += 1;
+        Self::enqueue(&mut self.rust, &mut self.dropped, notice.clone());
+        Self::enqueue(&mut self.managed, &mut self.dropped, notice);
+    }
+    /// Queue a notice for managed scripts only: the kinds Rust readers get
+    /// from the ECS event stream instead.
+    pub fn push_managed(&mut self, notice: AudioNotice) {
+        Self::enqueue(&mut self.managed, &mut self.dropped, notice);
+    }
+    fn enqueue(queue: &mut VecDeque<AudioNotice>, dropped: &mut u64, notice: AudioNotice) {
+        if queue.len() == MAX_PENDING_NOTICES {
+            queue.pop_front();
+            *dropped += 1;
         }
-        if self.managed.len() == MAX_PENDING_NOTICES {
-            self.managed.pop_front();
-            self.dropped += 1;
-        }
-        self.rust.push_back(notice.clone());
-        self.managed.push_back(notice);
+        queue.push_back(notice);
     }
     pub fn drain_rust(&mut self) -> impl Iterator<Item = AudioNotice> + '_ {
         self.rust.drain(..)

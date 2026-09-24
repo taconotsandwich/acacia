@@ -117,6 +117,34 @@ public class AudioEventDispatcherTests : IDisposable
         Assert.Equal(2, hits);
     }
 
+    [Fact]
+    public void DeviceClockAndOutputNoticesReachTheirCallbacksAndPlayExitDropsThem()
+    {
+        var seen = new List<string>();
+        using var subdivision = AudioClock.OnSubdivision(value => { Assert.Equal(new AudioSubdivisionEvent(16, 3, 2, 4.75, 0.25), value); seen.Add("subdivision"); });
+        using var devices = AudioDevices.OnListChanged(() => seen.Add("devices"));
+        using var lost = AudioInput.OnDeviceLost(() => seen.Add("lost"));
+        using var permission = AudioInput.OnPermissionChanged(value => { Assert.Equal(AudioInputPermission.Granted, value); seen.Add("permission"); });
+        using var changed = Audio.OnOutputDeviceChanged(() => seen.Add("changed"));
+        using var failed = Audio.OnOutputDeviceFailed(() => seen.Add("failed"));
+        AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] {
+            new() { Kind = 5, Instance = 16, Index = 3, Bar = 2, Beat = 4.75, DspSample = 12_000, SampleRate = 48_000 },
+            new() { Kind = 6 },
+            new() { Kind = 7 },
+            new() { Kind = 8, Index = 2 },
+            new() { Kind = 9 },
+            new() { Kind = 10 },
+        }, NoMarker);
+        Assert.Equal(new[] { "subdivision", "devices", "lost", "permission", "changed", "failed" }, seen);
+        Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 8, Index = 4 } }, NoMarker));
+        Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 11 } }, NoMarker));
+        Assert.Throws<ArgumentNullException>(() => AudioDevices.OnListChanged(null!));
+        Assert.Throws<ArgumentNullException>(() => AudioInput.OnPermissionChanged(null!));
+        AudioEventDispatcher.ResetForPlayExit();
+        AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 6 }, new() { Kind = 8, Index = 3 } }, NoMarker);
+        Assert.Equal(6, seen.Count);
+    }
+
     private static FfiAudioNotice Beat() => new() { Kind = 1, Beat = 1, Bar = 1, Index = 2, DspSample = 24_000, SampleRate = 48_000 };
     private static string NoMarker(uint id, uint marker) => throw new InvalidOperationException("unexpected marker lookup");
 }

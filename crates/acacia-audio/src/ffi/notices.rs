@@ -1,5 +1,5 @@
 use super::{event, value};
-use crate::{AudioEvents, AudioNotice, BeatClock};
+use crate::{AudioEvents, AudioInputPermission, AudioNotice, BeatClock};
 use acacia_scripting_core::FfiAudioNotice;
 use acacia_scripting_core::abi;
 use acacia_scripting_core::error_buffer::report;
@@ -98,14 +98,28 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                             .is_none_or(|instance| instance.is_released()),
                     );
                 }
-                // The managed ABI has no device, permission or subdivision
-                // kinds and rejects unknown ones.
-                AudioNotice::DeviceListChanged
-                | AudioNotice::InputDeviceLost
-                | AudioNotice::InputPermission(_)
-                | AudioNotice::OutputDeviceChanged
-                | AudioNotice::OutputDeviceFailed
-                | AudioNotice::Subdivision { .. } => continue,
+                AudioNotice::Subdivision {
+                    division,
+                    index,
+                    bar,
+                    beat,
+                    dsp_sample,
+                } => {
+                    value.kind = 5;
+                    value.instance = u32::from(division);
+                    value.index = index;
+                    value.bar = bar;
+                    value.beat = beat;
+                    value.dsp_sample = dsp_sample;
+                }
+                AudioNotice::DeviceListChanged => value.kind = 6,
+                AudioNotice::InputDeviceLost => value.kind = 7,
+                AudioNotice::InputPermission(state) => {
+                    value.kind = 8;
+                    value.index = u32::from(permission_code(state));
+                }
+                AudioNotice::OutputDeviceChanged => value.kind = 9,
+                AudioNotice::OutputDeviceFailed => value.kind = 10,
             }
             out[count].write(value);
             count += 1;
@@ -114,6 +128,16 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
     })
     .flatten()
     .unwrap_or(0)
+}
+
+/// The managed code of a permission state, `AudioInputPermission` in C#.
+pub(super) fn permission_code(state: AudioInputPermission) -> u8 {
+    match state {
+        AudioInputPermission::Undetermined => 0,
+        AudioInputPermission::Pending => 1,
+        AudioInputPermission::Granted => 2,
+        AudioInputPermission::Denied => 3,
+    }
 }
 
 /// # Safety

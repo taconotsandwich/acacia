@@ -286,6 +286,10 @@ impl AudioEvents {
     pub fn drain_notices(&mut self) -> impl Iterator<Item = AudioNotice> + '_ {
         self.notices.drain_rust()
     }
+    /// Queue a notice for managed scripts only; see `Notices::push_managed`.
+    pub fn push_managed_notice(&mut self, notice: AudioNotice) {
+        self.notices.push_managed(notice);
+    }
     pub fn poll_managed_notice(&mut self) -> Option<AudioNotice> {
         self.notices.poll_managed()
     }

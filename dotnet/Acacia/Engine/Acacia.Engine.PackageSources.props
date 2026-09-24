@@ -270,6 +270,7 @@
     <Compile Include="AudioCallback.cs" />
     <Compile Include="AudioClock.cs" />
     <Compile Include="AudioCone.cs" />
+    <Compile Include="AudioDevices.cs" />
     <Compile Include="AudioDiagnostics.cs" />
     <Compile Include="AudioEffect.cs" />
     <Compile Include="AudioEffectParams.cs" />
@@ -278,6 +279,8 @@
     <Compile Include="AudioEventInstance.cs" />
     <Compile Include="AudioEvents.cs" />
     <Compile Include="AudioGuards.cs" />
+    <Compile Include="AudioInput.cs" />
+    <Compile Include="AudioInputTypes.cs" />
     <Compile Include="AudioInterop.cs" />
     <Compile Include="AudioListener2D.cs" />
     <Compile Include="Enablement/AudioListener2D.g.cs" />
@@ -288,6 +291,7 @@
     <Compile Include="AudioMixerSettings.cs" />
     <Compile Include="AudioNativeMethods.cs" />
     <Compile Include="AudioOcclusion.cs" />
+    <Compile Include="AudioOutput.cs" />
     <Compile Include="AudioSidechain.cs" />
     <Compile Include="AudioSnapshotAsset.cs" />
     <Compile Include="AudioSnapshots.cs" />
@@ -297,6 +301,7 @@
     <Compile Include="Enablement/AudioSource3D.g.cs" />
     <Compile Include="AudioSpatializer.cs" />
     <Compile Include="AudioStatus.cs" />
+    <Compile Include="AudioSubdivisionEvent.cs" />
     <Compile Include="AudioTypes.cs" />
     <Compile Include="AudioVCA.cs" />
     <Compile Include="AudioVoice.cs" />

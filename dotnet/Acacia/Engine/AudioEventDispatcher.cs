@@ -5,6 +5,12 @@ internal static class AudioEventDispatcher
     private static readonly Dictionary<uint, WeakReference<AudioEventInstance>> Instances = new();
     private static readonly List<AudioCallback<AudioBeatEvent>> Beats = new();
     private static readonly List<AudioCallback<AudioBarEvent>> Bars = new();
+    private static readonly List<AudioCallback<AudioSubdivisionEvent>> Subdivisions = new();
+    private static readonly List<AudioCallback<ValueTuple>> DeviceListChanges = new();
+    private static readonly List<AudioCallback<ValueTuple>> InputDeviceLosses = new();
+    private static readonly List<AudioCallback<AudioInputPermission>> InputPermissions = new();
+    private static readonly List<AudioCallback<ValueTuple>> OutputDeviceChanges = new();
+    private static readonly List<AudioCallback<ValueTuple>> OutputDeviceFailures = new();
     private static readonly Dictionary<string, List<AudioCallback<AudioEventInstance>>> Programmers = new(StringComparer.Ordinal);
     private static bool _dispatching;
     private static ulong _generation;
@@ -19,6 +25,18 @@ internal static class AudioEventDispatcher
 
     internal static IDisposable OnBeat(Action<AudioBeatEvent> callback) => new AudioCallback<AudioBeatEvent>(Beats, callback);
     internal static IDisposable OnBar(Action<AudioBarEvent> callback) => new AudioCallback<AudioBarEvent>(Bars, callback);
+    internal static IDisposable OnSubdivision(Action<AudioSubdivisionEvent> callback) => new AudioCallback<AudioSubdivisionEvent>(Subdivisions, callback);
+    internal static IDisposable OnDeviceListChanged(Action callback) => Parameterless(DeviceListChanges, callback);
+    internal static IDisposable OnInputDeviceLost(Action callback) => Parameterless(InputDeviceLosses, callback);
+    internal static IDisposable OnInputPermissionChanged(Action<AudioInputPermission> callback) => new AudioCallback<AudioInputPermission>(InputPermissions, callback);
+    internal static IDisposable OnOutputDeviceChanged(Action callback) => Parameterless(OutputDeviceChanges, callback);
+    internal static IDisposable OnOutputDeviceFailed(Action callback) => Parameterless(OutputDeviceFailures, callback);
+
+    private static IDisposable Parameterless(List<AudioCallback<ValueTuple>> registrations, Action callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return new AudioCallback<ValueTuple>(registrations, _ => callback());
+    }
 
     internal static IDisposable RegisterProgrammer(string path, Action<AudioEventInstance> callback)
     {
@@ -95,6 +113,30 @@ internal static class AudioEventDispatcher
                         Unregister(released);
                     }
                     break;
+                case 5:
+                    var subdivision = new AudioSubdivisionEvent(checked((byte)notice.Instance), notice.Index, notice.Bar, notice.Beat, DspTime(notice));
+                    foreach (var callback in Subdivisions.ToArray())
+                        callback.Invoke(subdivision);
+                    break;
+                case 6:
+                    Invoke(DeviceListChanges);
+                    break;
+                case 7:
+                    Invoke(InputDeviceLosses);
+                    break;
+                case 8:
+                    var permission = (AudioInputPermission)checked((byte)notice.Index);
+                    if (!Enum.IsDefined(permission))
+                        throw new InvalidOperationException($"Unknown native audio input permission {notice.Index}.");
+                    foreach (var callback in InputPermissions.ToArray())
+                        callback.Invoke(permission);
+                    break;
+                case 9:
+                    Invoke(OutputDeviceChanges);
+                    break;
+                case 10:
+                    Invoke(OutputDeviceFailures);
+                    break;
                 default:
                     throw new InvalidOperationException($"Unknown native audio notice kind {notice.Kind}.");
             }
@@ -110,6 +152,12 @@ internal static class AudioEventDispatcher
         Instances.Clear();
         foreach (var callback in Beats.ToArray()) callback.Dispose();
         foreach (var callback in Bars.ToArray()) callback.Dispose();
+        foreach (var callback in Subdivisions.ToArray()) callback.Dispose();
+        foreach (var callback in DeviceListChanges.ToArray()) callback.Dispose();
+        foreach (var callback in InputDeviceLosses.ToArray()) callback.Dispose();
+        foreach (var callback in InputPermissions.ToArray()) callback.Dispose();
+        foreach (var callback in OutputDeviceChanges.ToArray()) callback.Dispose();
+        foreach (var callback in OutputDeviceFailures.ToArray()) callback.Dispose();
         foreach (var registrations in Programmers.Values)
             foreach (var callback in registrations.ToArray()) callback.Dispose();
         Programmers.Clear();
@@ -136,6 +184,12 @@ internal static class AudioEventDispatcher
         }
         instance = null!;
         return false;
+    }
+
+    private static void Invoke(List<AudioCallback<ValueTuple>> registrations)
+    {
+        foreach (var callback in registrations.ToArray())
+            callback.Invoke(default);
     }
 
     private static double DspTime(in FfiAudioNotice notice)
