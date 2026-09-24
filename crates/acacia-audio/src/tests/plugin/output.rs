@@ -29,7 +29,7 @@ fn failed_notices(app: &mut App) -> usize {
     })
 }
 
-fn offline_app() -> App {
+pub(crate) fn offline_app() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(AudioPlugin::without_output());
@@ -39,7 +39,7 @@ fn offline_app() -> App {
 /// An app whose state owns a runtime that never opened a device, the way
 /// the plugin leaves it when the host has no output. The receiver keeps
 /// the command channel connected.
-fn app_with_dead_runtime() -> (App, AudioRuntimeControl, u64, RuntimeReceiver) {
+pub(crate) fn app_with_dead_runtime() -> (App, AudioRuntimeControl, u64, RuntimeReceiver) {
     let config = AudioConfig::default();
     let control = AudioRuntimeControl::new();
     let generation = control.begin_generation();

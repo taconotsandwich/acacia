@@ -1,0 +1,119 @@
+//! The output device exports: the managed twin of the output side of
+//! `AudioState`.
+
+use core::mem::MaybeUninit;
+
+use acacia_scripting_core::abi::{self, ArgError, Out};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::write_resource;
+use acacia_scripting_core::{FfiAudioOutputFormat, StatusCode};
+
+use super::{status, status_from_audio_error, value};
+use crate::AudioState;
+
+/// Copy a text of the state out; -1 when the state cannot be read.
+fn copy_state_text(
+    text: impl for<'a> FnOnce(&'a AudioState) -> &'a str,
+    out: Result<&mut [MaybeUninit<u8>], ArgError>,
+) -> i32 {
+    status::read(|state| value::copy_text(text(state), out)).unwrap_or(-1)
+}
+
+/// Returns 1 with `out` written when an output is open, 0 when none is,
+/// and -1 when the state cannot be read.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_get_output_format(out: Out<'_, FfiAudioOutputFormat>) -> i32 {
+    let Ok(out) = value::output(out) else {
+        return -1;
+    };
+    let format = status::read(|state| {
+        state.output_format().map(|format| FfiAudioOutputFormat {
+            sample_rate: format.sample_rate,
+            channels: format.channels,
+        })
+    });
+    match format {
+        Ok(Some(format)) => {
+            out.write(format);
+            1
+        }
+        Ok(None) => 0,
+        Err(_) => -1,
+    }
+}
+
+/// The id of the open output's device; empty without an open output.
+///
+/// # Safety
+/// `out` must be null or point to at least `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_get_output_device_id(out: *mut u8, capacity: i32) -> i32 {
+    // SAFETY: the caller passes `out` as null or writable for `capacity`
+    // bytes, as this export's contract states.
+    let out = unsafe { abi::query_out_slice(out, capacity) };
+    copy_state_text(
+        |state| state.output_format().map_or("", |format| &format.device_id),
+        out,
+    )
+}
+
+/// The name of the open output's device; empty without an open output.
+///
+/// # Safety
+/// `out` must be null or point to at least `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_get_output_device_name(out: *mut u8, capacity: i32) -> i32 {
+    // SAFETY: the caller passes `out` as null or writable for `capacity`
+    // bytes, as this export's contract states.
+    let out = unsafe { abi::query_out_slice(out, capacity) };
+    copy_state_text(
+        |state| {
+            state
+                .output_format()
+                .map_or("", |format| &format.device_name)
+        },
+        out,
+    )
+}
+
+/// Why the last output request failed; 0 when it did not.
+///
+/// # Safety
+/// `out` must be null or point to at least `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_get_output_error(out: *mut u8, capacity: i32) -> i32 {
+    // SAFETY: the caller passes `out` as null or writable for `capacity`
+    // bytes, as this export's contract states.
+    let out = unsafe { abi::query_out_slice(out, capacity) };
+    copy_state_text(|state| state.output_error().unwrap_or(""), out)
+}
+
+/// Ask for the output to move to `device`, or to the host default when
+/// `len` is 0.
+///
+/// # Safety
+/// `device` must be null or point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_switch_output_device(
+    device: *const u8,
+    len: i32,
+) -> StatusCode {
+    // SAFETY: the caller passes `device` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let device = match value::optional_name("device", unsafe { abi::utf8(device, len) }) {
+        Ok(device) => device,
+        Err(status) => return status,
+    };
+    match write_resource::<AudioState, _>(|state| state.switch_output_device(device)) {
+        Ok(Ok(())) => StatusCode::Ok,
+        Ok(Err(error)) => status_from_audio_error(error),
+        Err(_) => {
+            set_last_error("AudioState resource or world not found");
+            StatusCode::InternalError
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/ffi_output.rs"]
+mod tests;

@@ -54,7 +54,7 @@ use spatial_systems::{
     update_source_spatial,
 };
 
-mod output;
+pub(crate) mod output;
 mod process;
 mod runtime;
 pub use output::switch_audio_output_device;

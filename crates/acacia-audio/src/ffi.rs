@@ -44,6 +44,10 @@ mod routing;
 pub use routing::*;
 mod status;
 pub use status::*;
+mod devices;
+pub use devices::*;
+mod output;
+pub use output::*;
 mod effects;
 pub use effects::*;
 mod clock;
@@ -127,6 +131,20 @@ acacia_scripting_core::domain_ffi_exports! {
     exports: [
         acacia_audio_get_diagnostics,
         acacia_audio_get_web_autoplay_resumed,
+        acacia_audio_devices_count,
+        acacia_audio_devices_get,
+        acacia_audio_devices_get_id,
+        acacia_audio_devices_get_name,
+        acacia_audio_devices_get_generation,
+        acacia_audio_devices_refresh,
+        acacia_audio_devices_watch,
+        acacia_audio_devices_unwatch,
+        acacia_audio_devices_is_watching,
+        acacia_audio_get_output_format,
+        acacia_audio_get_output_device_id,
+        acacia_audio_get_output_device_name,
+        acacia_audio_get_output_error,
+        acacia_audio_switch_output_device,
         acacia_audio_snapshot_register,
         acacia_audio_snapshot_activate,
         acacia_audio_snapshot_deactivate,

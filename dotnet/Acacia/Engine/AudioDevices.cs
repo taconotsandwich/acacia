@@ -1,6 +1,129 @@
 namespace Acacia.Engine;
 
-public static partial class AudioDevices
+/// <summary>The direction a device entry describes; duplex hardware appears once per kind under the same id.</summary>
+public enum AudioDeviceKind : byte
+{
+    Input = 0,
+    Output = 1,
+}
+
+/// <summary>One entry of the device list. <see cref="Channels"/> and <see cref="SampleRate"/> are null when the host does not report them.</summary>
+public readonly record struct AudioDeviceInfo(
+    string Id,
+    string Name,
+    AudioDeviceKind Kind,
+    bool IsDefault,
+    ushort? Channels,
+    uint? SampleRate);
+
+/// <summary>The input and output devices the host reports; the list starts empty until <see cref="Refresh"/> or <see cref="Watch"/> fills it.</summary>
+public static unsafe partial class AudioDevices
 {
     public static IDisposable OnListChanged(Action callback) => AudioEventDispatcher.OnDeviceListChanged(callback);
+
+    /// <summary>Every known device in host order.</summary>
+    public static IReadOnlyList<AudioDeviceInfo> List()
+    {
+        int count = NativeMethods.acacia_audio_devices_count();
+        if (count < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Audio device enumeration failed"));
+        var devices = new AudioDeviceInfo[count];
+        for (uint index = 0; index < count; index++)
+            devices[index] = Read(index);
+        return devices;
+    }
+
+    public static IReadOnlyList<AudioDeviceInfo> Inputs() => OfKind(AudioDeviceKind.Input);
+
+    public static IReadOnlyList<AudioDeviceInfo> Outputs() => OfKind(AudioDeviceKind.Output);
+
+    /// <summary>The input the host routes capture to by default, if the list has one.</summary>
+    public static AudioDeviceInfo? DefaultInput => Default(AudioDeviceKind.Input);
+
+    /// <summary>The output the host routes playback to by default, if the list has one.</summary>
+    public static AudioDeviceInfo? DefaultOutput => Default(AudioDeviceKind.Output);
+
+    /// <summary>The device of <paramref name="kind"/> with this id, if the list has it.</summary>
+    public static AudioDeviceInfo? Find(AudioDeviceKind kind, string id)
+    {
+        EnumGuards.ThrowIfUndefined(kind, nameof(kind));
+        RuntimeReferenceGuards.RequireName(id, nameof(id));
+        foreach (AudioDeviceInfo device in List())
+        {
+            if (device.Kind == kind && device.Id == id)
+                return device;
+        }
+        return null;
+    }
+
+    /// <summary>Moves every time the list changes.</summary>
+    public static ulong Generation
+    {
+        get
+        {
+            ulong value;
+            AudioInterop.Check(NativeMethods.acacia_audio_devices_get_generation((IntPtr)(&value)), "Audio device generation read failed");
+            return value;
+        }
+    }
+
+    /// <summary>Ask the host for the list now; native hosts answer before this returns, the browser once the list lands.</summary>
+    public static void Refresh() =>
+        AudioInterop.Check(NativeMethods.acacia_audio_devices_refresh(), "Audio device refresh failed");
+
+    /// <summary>Keep the list current, polling native hosts every <paramref name="interval"/>; calling it again restarts the watcher.</summary>
+    public static void Watch(TimeSpan interval)
+    {
+        double milliseconds = Math.Round(interval.TotalMilliseconds);
+        if (milliseconds < 1.0)
+            throw new ArgumentOutOfRangeException(nameof(interval), interval, "interval must be at least one millisecond.");
+        if (milliseconds > uint.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(interval), interval, "interval is too large to encode as milliseconds.");
+        AudioInterop.Check(NativeMethods.acacia_audio_devices_watch((uint)milliseconds), "Audio device watch failed");
+    }
+
+    public static void Unwatch() =>
+        AudioInterop.Check(NativeMethods.acacia_audio_devices_unwatch(), "Audio device unwatch failed");
+
+    public static bool IsWatching =>
+        AudioInterop.ReadBool(NativeMethods.acacia_audio_devices_is_watching(), "Audio device watch status failed");
+
+    private static AudioDeviceInfo Read(uint index)
+    {
+        FfiAudioDeviceInfo value;
+        AudioInterop.Check(NativeMethods.acacia_audio_devices_get(index, (IntPtr)(&value)), "Audio device read failed");
+        var kind = (AudioDeviceKind)value.Kind;
+        if (!Enum.IsDefined(kind))
+            throw new InvalidOperationException($"Unknown native audio device kind {value.Kind}.");
+        string id = AudioInterop.ReadText(index, NativeMethods.acacia_audio_devices_get_id);
+        string name = AudioInterop.ReadText(index, NativeMethods.acacia_audio_devices_get_name);
+        return new AudioDeviceInfo(
+            id,
+            name,
+            kind,
+            AudioGuards.ReadBoolByte(value.IsDefault, nameof(FfiAudioDeviceInfo.IsDefault)),
+            value.Channels == 0 ? null : value.Channels,
+            value.SampleRate == 0 ? null : value.SampleRate);
+    }
+
+    private static IReadOnlyList<AudioDeviceInfo> OfKind(AudioDeviceKind kind)
+    {
+        var devices = new List<AudioDeviceInfo>();
+        foreach (AudioDeviceInfo device in List())
+        {
+            if (device.Kind == kind)
+                devices.Add(device);
+        }
+        return devices;
+    }
+
+    private static AudioDeviceInfo? Default(AudioDeviceKind kind)
+    {
+        foreach (AudioDeviceInfo device in List())
+        {
+            if (device.Kind == kind && device.IsDefault)
+                return device;
+        }
+        return null;
+    }
 }

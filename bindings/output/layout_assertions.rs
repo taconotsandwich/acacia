@@ -27,6 +27,14 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioNotice, dsp_sample) == 24);
     assert!(std::mem::offset_of!(FfiAudioNotice, sample_rate) == 32);
     assert!(std::mem::offset_of!(FfiAudioNotice, position) == 36);
+    assert!(std::mem::size_of::<FfiAudioDeviceInfo>() == 8);
+    assert!(std::mem::offset_of!(FfiAudioDeviceInfo, kind) == 0);
+    assert!(std::mem::offset_of!(FfiAudioDeviceInfo, is_default) == 1);
+    assert!(std::mem::offset_of!(FfiAudioDeviceInfo, channels) == 2);
+    assert!(std::mem::offset_of!(FfiAudioDeviceInfo, sample_rate) == 4);
+    assert!(std::mem::size_of::<FfiAudioOutputFormat>() == 8);
+    assert!(std::mem::offset_of!(FfiAudioOutputFormat, sample_rate) == 0);
+    assert!(std::mem::offset_of!(FfiAudioOutputFormat, channels) == 4);
     assert!(std::mem::size_of::<FfiAudioSource>() == 48);
     assert!(std::mem::offset_of!(FfiAudioSource, bus_id) == 0);
     assert!(std::mem::offset_of!(FfiAudioSource, volume) == 4);

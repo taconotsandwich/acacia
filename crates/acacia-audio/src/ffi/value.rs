@@ -21,6 +21,19 @@ pub(super) fn name<'a>(
     }
 }
 
+/// The audio name a script passed as `arg` that may be absent: an empty
+/// name, a null pointer with length 0 included, stands for none.
+pub(super) fn optional_name<'a>(
+    arg: &'static str,
+    text: Result<&'a str, ArgError>,
+) -> Result<Option<&'a str>, StatusCode> {
+    match text {
+        Ok("") => Ok(None),
+        Ok(text) => Ok(Some(text)),
+        Err(err) => Err(report(arg, err)),
+    }
+}
+
 /// The output slot a script passed as `out`, refused when null.
 pub(super) fn output<T>(out: Out<'_, T>) -> Result<Out<'_, T>, StatusCode> {
     if out.is_null() {

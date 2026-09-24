@@ -19,6 +19,8 @@ typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_montage_handle acacia_montage_handle;
 typedef struct acacia_audio_diagnostics acacia_audio_diagnostics;
 typedef struct acacia_audio_notice acacia_audio_notice;
+typedef struct acacia_audio_device_info acacia_audio_device_info;
+typedef struct acacia_audio_output_format acacia_audio_output_format;
 typedef struct acacia_audio_source acacia_audio_source;
 typedef struct acacia_audio_bus_info acacia_audio_bus_info;
 typedef struct acacia_audio_bus_meter acacia_audio_bus_meter;
@@ -372,6 +374,18 @@ struct acacia_billboard_renderer {
     float size_y;
     uint16_t sort_order;
     uint8_t sort_layer;
+};
+
+struct acacia_audio_device_info {
+    uint8_t kind;
+    uint8_t is_default;
+    uint16_t channels;
+    uint32_t sample_rate;
+};
+
+struct acacia_audio_output_format {
+    uint32_t sample_rate;
+    uint16_t channels;
 };
 
 struct acacia_audio_source {
@@ -1709,6 +1723,20 @@ uint8_t acacia_audio_snapshot_is_active(const uint8_t* name, int32_t len);
 int32_t acacia_audio_snapshot_get_name(uint64_t asset, uint8_t* out, int32_t capacity);
 float acacia_audio_snapshot_get_fade_in(uint64_t asset);
 float acacia_audio_snapshot_get_fade_out(uint64_t asset);
+int32_t acacia_audio_devices_count(void);
+acacia_status_code acacia_audio_devices_get(uint32_t index, acacia_audio_device_info* out);
+int32_t acacia_audio_devices_get_id(uint32_t index, uint8_t* out, int32_t capacity);
+int32_t acacia_audio_devices_get_name(uint32_t index, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_devices_get_generation(uint64_t* out);
+acacia_status_code acacia_audio_devices_refresh(void);
+acacia_status_code acacia_audio_devices_watch(uint32_t interval_ms);
+acacia_status_code acacia_audio_devices_unwatch(void);
+uint8_t acacia_audio_devices_is_watching(void);
+int32_t acacia_audio_get_output_format(acacia_audio_output_format* out);
+int32_t acacia_audio_get_output_device_id(uint8_t* out, int32_t capacity);
+int32_t acacia_audio_get_output_device_name(uint8_t* out, int32_t capacity);
+int32_t acacia_audio_get_output_error(uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_switch_output_device(const uint8_t* device, int32_t len);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

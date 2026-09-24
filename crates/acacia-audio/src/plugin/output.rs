@@ -136,7 +136,7 @@ fn install(world: &mut World, handles: AudioRuntimeHandles) {
 
 /// Apply the request `AudioState::switch_output_device` queued, before the
 /// frame's update.
-pub(super) fn audio_output_switch(
+pub(crate) fn audio_output_switch(
     state: Option<ResMut<'_, AudioState>>,
     mut commands: Commands<'_>,
 ) {
@@ -163,4 +163,4 @@ impl Command for SwitchOutputDevice {
 
 #[cfg(test)]
 #[path = "../tests/plugin/output.rs"]
-mod tests;
+pub(crate) mod tests;

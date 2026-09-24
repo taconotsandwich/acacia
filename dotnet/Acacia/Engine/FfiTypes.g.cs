@@ -44,6 +44,26 @@ internal struct FfiAudioNotice
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioDeviceInfo
+{
+    public byte Kind;
+    public byte IsDefault;
+    public ushort Channels;
+    public uint SampleRate;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioOutputFormat
+{
+    public uint SampleRate;
+    public ushort Channels;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioSource
 {
     public uint BusId;

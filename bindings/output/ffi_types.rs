@@ -65,6 +65,22 @@ pub struct FfiAudioNotice {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioDeviceInfo {
+    pub kind: u8,
+    pub is_default: u8,
+    pub channels: u16,
+    pub sample_rate: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioOutputFormat {
+    pub sample_rate: u32,
+    pub channels: u16,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioSource {
     pub bus_id: u32,
     pub volume: f32,
