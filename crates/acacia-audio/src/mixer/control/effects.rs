@@ -22,9 +22,14 @@ impl AudioMixer {
         let mirror = effect
             .as_ref()
             .map(|effect| EffectControl::from_effect(effect.as_ref()));
+        let mut held = Vec::new();
         if let (Some(effect), Some(mirror)) = (effect.as_mut(), mirror.as_ref()) {
-            for (param, value) in mirror.values.iter().enumerate() {
-                effect.set_param(param, self.snapshot_effect_value(bus, slot, param, *value));
+            for (param, base) in mirror.values.iter().enumerate() {
+                let value = self.snapshot_effect_value(bus, slot, param, *base);
+                effect.set_param(param, value);
+                if value != *base {
+                    held.push((param, effect.param(param).unwrap_or(value)));
+                }
             }
         }
         self.sender.send(AudioCommand::SetBusEffect {
@@ -39,6 +44,13 @@ impl AudioMixer {
         self.snapshots
             .applied_effects
             .retain(|&(id, effect_slot, _), _| id != bus.0 || effect_slot != slot);
+        // The effect starts at these snapshot values; recording them brings
+        // the base back when the snapshot ends before the next update.
+        for (param, value) in held {
+            self.snapshots
+                .applied_effects
+                .insert((bus.0, slot, param), value);
+        }
         Ok(())
     }
 

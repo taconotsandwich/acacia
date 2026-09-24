@@ -142,6 +142,31 @@ fn snapshot_effect_overrides_restore_the_latest_base_parameter() {
     assert_eq!(effect_value(&h), -3.0);
 }
 
+#[test]
+fn an_effect_replaced_under_a_snapshot_gets_its_base_back_when_the_snapshot_ends() {
+    let mut h = Harness::new(32);
+    let gain = DspEffectConfig::Gain { gain_db: 0.0 };
+    let slot = h.mixer.add_effect(BusId(0), &gain).unwrap();
+    let mut snapshot = snapshot("filtered", 0.0, 0.0);
+    snapshot.effect_params.push(("Master".into(), 0, 0, -12.0));
+    h.activate(snapshot);
+    h.mixer.update_snapshots().unwrap();
+    h.mixer.remove_effect(slot).unwrap();
+    assert_eq!(h.mixer.add_effect(BusId(0), &gain).unwrap(), slot);
+    h.drain();
+    assert_eq!(
+        effect_value(&h),
+        -12.0,
+        "the replacement starts under the snapshot"
+    );
+
+    // No update ran since the replacement, and the base still comes back.
+    h.mixer.deactivate_snapshot("filtered", Fade::NONE).unwrap();
+    h.mixer.update_snapshots().unwrap();
+    h.drain();
+    assert_eq!(effect_value(&h), 0.0);
+}
+
 fn effect_value(h: &Harness) -> f32 {
     h.engine.graph.buses[0].effects.slots[0]
         .as_ref()
