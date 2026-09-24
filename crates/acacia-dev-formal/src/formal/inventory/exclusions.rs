@@ -220,6 +220,20 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
 
 const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
     ExclusionRow {
+        package: "acacia-audio",
+        target: "mic_probe",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-audio example `mic_probe` is excluded from correctness evidence because the manual probe opens the default microphone behind the operating system's permission prompt and prints levels with no exact transcript oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-audio",
+        target: "output_switch",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-audio example `output_switch` is excluded from correctness evidence because the manual switch plays a tone through every listed output device, which needs real hardware and an ear for the result.",
+    },
+    ExclusionRow {
         package: "acacia-boot-linkcheck",
         target: "acacia-runtime-desktop-probe",
         target_kind: "bin",
