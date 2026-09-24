@@ -22,6 +22,10 @@ pub fn animation_evaluate<const FIXED: bool>(
     mut tag_events: EventWriter<AnimationTagEvent>,
     mut mismatch_reports: ResMut<AnimationGraphSkeletonMismatchReports>,
     mut evaluation_cache: ResMut<AnimationEvaluationCache>,
+    streaming: (
+        Res<crate::clip_source::ClipStreamingBudget>,
+        ResMut<crate::clip_source::ClipStreamingStats>,
+    ),
 ) {
     let mode = if FIXED {
         AnimationUpdateMode::Fixed
@@ -38,6 +42,8 @@ pub fn animation_evaluate<const FIXED: bool>(
     let physics_world = physics_world.as_deref();
     let evaluation_frame = evaluation_cache.begin_frame();
     let mut bindings = std::mem::take(&mut evaluation_cache.bindings);
+    let (budget, mut stats) = streaming;
+    let mut prefetch = evaluation_cache.begin_prefetch(FIXED, &budget);
 
     for (
         entity,
@@ -162,6 +168,7 @@ pub fn animation_evaluate<const FIXED: bool>(
                 motion_match_lod_config: Some(&motion_lod),
                 motion_match_async_queries: Some(&motion_async_queries),
                 scratch,
+                prefetch: Some((&mut prefetch, &graph)),
             },
         );
         scratch
@@ -171,4 +178,5 @@ pub fn animation_evaluate<const FIXED: bool>(
     evaluation_cache.finish_frame(evaluation_frame);
     bindings.release_unused();
     evaluation_cache.bindings = bindings;
+    evaluation_cache.finish_prefetch(FIXED, prefetch, &server, &mut stats);
 }

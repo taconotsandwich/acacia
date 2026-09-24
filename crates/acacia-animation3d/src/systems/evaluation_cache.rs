@@ -139,6 +139,8 @@ pub struct AnimationEvaluationCache {
     entries: HashMap<Entity, AnimationEntityEvaluationScratch>,
     bindings: AnimationBindingCache,
     frame: u64,
+    /// The frame clock's prefetches, then the fixed clock's.
+    prefetch: [crate::clip_source::ClipPrefetch; 2],
 }
 
 impl AnimationEvaluationCache {
@@ -156,6 +158,42 @@ impl AnimationEvaluationCache {
     fn finish_frame(&mut self, frame: u64) {
         self.entries
             .retain(|_, scratch| scratch.last_seen_frame == frame);
+    }
+
+    /// Start the current pass's prefetches for one clock. The budget left is
+    /// what the other clock's latest pass did not admit.
+    fn begin_prefetch(
+        &mut self,
+        fixed: bool,
+        budget: &crate::clip_source::ClipStreamingBudget,
+    ) -> crate::clip_source::ClipPrefetch {
+        let other = self.prefetch[usize::from(!fixed)].admitted();
+        let mut prefetch = std::mem::take(&mut self.prefetch[usize::from(fixed)]);
+        prefetch.begin(self.frame, budget, other);
+        prefetch
+    }
+
+    /// Admit the pass's start segments, release the prefetches no clock's
+    /// latest pass admitted, and count what remains held.
+    fn finish_prefetch(
+        &mut self,
+        fixed: bool,
+        mut prefetch: crate::clip_source::ClipPrefetch,
+        server: &AssetServer,
+        stats: &mut crate::clip_source::ClipStreamingStats,
+    ) {
+        prefetch.finish(server);
+        let other = &self.prefetch[usize::from(!fixed)];
+        let live = [prefetch.pass(), other.pass()];
+        for scratch in self.entries.values_mut() {
+            scratch.clip_sampling.streams.release_prefetch(live);
+        }
+        let caches = self
+            .entries
+            .values()
+            .map(|scratch| &scratch.clip_sampling.streams);
+        *stats = prefetch.census(other, caches);
+        self.prefetch[usize::from(fixed)] = prefetch;
     }
 }
 

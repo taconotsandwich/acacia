@@ -28,6 +28,7 @@ fn pending_availability_is_frozen_and_cancellation_ignores_late_completion() {
             handle: pending.clone(),
             sample: None,
             used: false,
+            sampled: false,
         },
     );
     let server = AssetServer::new();
@@ -71,6 +72,7 @@ fn pending_availability_is_frozen_and_cancellation_ignores_late_completion() {
             handle: late.clone(),
             sample: None,
             used: false,
+            sampled: false,
         },
     );
     cache.cancel();

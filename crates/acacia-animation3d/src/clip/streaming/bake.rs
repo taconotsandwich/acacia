@@ -61,6 +61,7 @@ impl AnimationClip3D {
                 end,
                 tracks: source.window(start, end)?,
                 content_hash: 0,
+                byte_count: 0,
             };
             segment.validate()?;
             let bytes = crate::asset_codec::encode(&segment)

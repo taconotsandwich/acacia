@@ -15,9 +15,12 @@ use crate::skeleton::{Skeleton, SkeletonLod};
 mod context;
 mod held;
 mod lod;
+mod prefetch;
 mod streaming;
 pub use context::{ClipSampleDiagnostic, ClipSamplingContext};
 pub use held::ClipSampler;
+pub(crate) use prefetch::ClipPrefetch;
+pub use prefetch::{ClipStreamingBudget, ClipStreamingStats};
 pub use streaming::ClipStreamCache;
 
 /// A clip reference and its explicit source-to-target conversion, if required.

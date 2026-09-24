@@ -141,6 +141,8 @@ pub struct ClipSegment {
     pub(crate) tracks: ClipTracks,
     #[serde(skip)]
     pub(crate) content_hash: u128,
+    #[serde(skip)]
+    pub(crate) byte_count: u64,
 }
 
 impl acacia_core::Resource for ClipSegment {}
@@ -186,6 +188,7 @@ impl AssetLoader for ClipSegmentLoader {
             .validate()
             .map_err(|error| AssetError::Deserialize(error.to_string()))?;
         segment.content_hash = xxhash_rust::xxh3::xxh3_128(bytes);
+        segment.byte_count = bytes.len() as u64;
         Ok(segment)
     }
 

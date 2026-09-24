@@ -10,24 +10,33 @@ use crate::clip::streaming::{ClipSegment, ClipSegmentRef};
 #[derive(Default)]
 pub struct ClipStreamCache {
     entries: HashMap<AssetId, Entry>,
+    /// Segments this frame's samples move into next, nearest first per sampler.
+    pub(super) travel: Vec<AssetId>,
+    /// The evaluation pass that last admitted this cache's prefetches.
+    prefetch_pass: u64,
 }
 
 struct Entry {
     handle: Handle<ClipSegment>,
     sample: Option<Result<Arc<ClipSegment>, ClipSampleError>>,
     used: bool,
+    /// Resolved for a sample this frame rather than only held for a prefetch.
+    sampled: bool,
 }
 
 impl ClipStreamCache {
     pub fn cancel(&mut self) {
         self.entries.clear();
+        self.travel.clear();
     }
 
     pub fn begin_frame(&mut self) {
         for entry in self.entries.values_mut() {
             entry.used = false;
+            entry.sampled = false;
             entry.sample = None;
         }
+        self.travel.clear();
     }
 
     pub fn finish_frame(&mut self) {
@@ -46,23 +55,15 @@ impl ClipStreamCache {
         let id = reference.id;
         let entry = match self.entries.entry(id) {
             hash_map::Entry::Occupied(entry) => entry.into_mut(),
-            hash_map::Entry::Vacant(slot) => {
-                let handle = server
-                    .get_handle::<ClipSegment>(id)
-                    .or_else(|| {
-                        server
-                            .has_catalog_entry(id)
-                            .then(|| server.load::<ClipSegment>(id))
-                    })
-                    .ok_or(ClipSampleError::Missing { asset: id })?;
-                slot.insert(Entry {
-                    handle,
-                    sample: None,
-                    used: true,
-                })
-            }
+            hash_map::Entry::Vacant(slot) => slot.insert(Entry {
+                handle: request(server, id).ok_or(ClipSampleError::Missing { asset: id })?,
+                sample: None,
+                used: true,
+                sampled: true,
+            }),
         };
         entry.used = true;
+        entry.sampled = true;
         // Freeze availability and the asset revision for this evaluation. A
         // completion/reload between pose and morph sampling takes effect next frame.
         let result = entry
@@ -90,6 +91,59 @@ impl ClipStreamCache {
         }
         Ok(result)
     }
+
+    /// Keep `id` requested through this frame without sampling it. A segment
+    /// neither loaded nor in a catalog is skipped.
+    pub(super) fn hold(&mut self, server: &AssetServer, id: AssetId) {
+        match self.entries.entry(id) {
+            hash_map::Entry::Occupied(entry) => entry.into_mut().used = true,
+            hash_map::Entry::Vacant(slot) => {
+                if let Some(handle) = request(server, id) {
+                    slot.insert(Entry {
+                        handle,
+                        sample: None,
+                        used: true,
+                        sampled: false,
+                    });
+                }
+            }
+        }
+    }
+
+    pub(super) fn sampled(&self) -> impl Iterator<Item = AssetId> + '_ {
+        self.entries
+            .iter()
+            .filter(|(_, entry)| entry.sampled)
+            .map(|(id, _)| *id)
+    }
+
+    pub(super) fn set_prefetch_pass(&mut self, pass: u64) {
+        self.prefetch_pass = pass;
+    }
+
+    /// Drop the segments held only for a prefetch unless the pass that
+    /// admitted them is one of `live`.
+    pub(crate) fn release_prefetch(&mut self, live: [u64; 2]) {
+        if !live.contains(&self.prefetch_pass) {
+            self.entries.retain(|_, entry| entry.sampled);
+        }
+    }
+
+    /// Each held segment, and whether this cache's latest frame sampled it.
+    pub(super) fn holdings(&self) -> impl Iterator<Item = (&Handle<ClipSegment>, bool)> {
+        self.entries
+            .values()
+            .map(|entry| (&entry.handle, entry.sampled))
+    }
+}
+
+/// The shared handle of segment `id`, starting its load when a catalog has it.
+pub(super) fn request(server: &AssetServer, id: AssetId) -> Option<Handle<ClipSegment>> {
+    server.get_handle::<ClipSegment>(id).or_else(|| {
+        server
+            .has_catalog_entry(id)
+            .then(|| server.load::<ClipSegment>(id))
+    })
 }
 
 pub(crate) enum SampleTracks<'a> {

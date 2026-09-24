@@ -31,7 +31,7 @@ fn streamed(
 /// What simulation reads from an animator: its root transform, and all the
 /// state it captures except the output poses kept for procedural nodes and
 /// transitions, which follow the visible pose.
-fn simulation(app: &App, entity: Entity) -> (Vec3, Quat, Vec<u8>) {
+pub(super) fn simulation(app: &App, entity: Entity) -> (Vec3, Quat, Vec<u8>) {
     let root = *app.world.get::<LocalTransform3D>(entity).unwrap();
     let mut animator = app.world.get::<Animator3D>(entity).unwrap().clone();
     let runtime = &mut animator.graph_instance.runtime;
@@ -42,7 +42,7 @@ fn simulation(app: &App, entity: Entity) -> (Vec3, Quat, Vec<u8>) {
     (root.position, root.rotation, state)
 }
 
-fn visible(app: &App, entity: Entity) -> (Vec<BoneTransform>, Vec<(String, f32)>) {
+pub(super) fn visible(app: &App, entity: Entity) -> (Vec<BoneTransform>, Vec<(String, f32)>) {
     (
         app.world
             .get::<PoseOutput>(entity)
@@ -57,7 +57,7 @@ fn visible(app: &App, entity: Entity) -> (Vec<BoneTransform>, Vec<(String, f32)>
     )
 }
 
-fn tag_events(app: &mut App) -> Vec<String> {
+pub(super) fn tag_events(app: &mut App) -> Vec<String> {
     app.world.swap_events();
     app.world
         .read_events::<AnimationTagEvent>()
@@ -72,7 +72,7 @@ thread_local! {
 }
 
 /// The level and message of each event emitted on this thread while `run` runs.
-fn logged(run: impl FnOnce()) -> Vec<(tracing::Level, String)> {
+pub(super) fn logged(run: impl FnOnce()) -> Vec<(tracing::Level, String)> {
     // Global rather than scoped: tracing caches whether a callsite is enabled
     // from the thread that reaches it first, and tests running on other
     // threads reach the same callsites without a subscriber.

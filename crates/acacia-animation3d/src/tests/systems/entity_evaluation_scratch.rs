@@ -48,6 +48,7 @@ fn settled_static_graph_waits_for_parameter_revision() {
             motion_match_lod_config: None,
             motion_match_async_queries: None,
             scratch: &mut scratch,
+            prefetch: None,
         },
     );
 

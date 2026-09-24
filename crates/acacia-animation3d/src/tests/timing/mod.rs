@@ -1,6 +1,7 @@
 use super::*;
 
 mod motion_replay;
+mod prefetch;
 mod rollback;
 mod rollback_assets;
 mod streaming;

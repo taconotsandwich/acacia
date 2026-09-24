@@ -155,6 +155,7 @@ fn frame(
                 motion_match_lod_config: None,
                 motion_match_async_queries: None,
                 scratch: &mut character.scratch,
+                prefetch: None,
             },
         );
         black_box(&character.pose);

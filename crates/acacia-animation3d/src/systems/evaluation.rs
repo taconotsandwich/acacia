@@ -23,6 +23,11 @@ struct AnimationRuntimeInputs<'a, 'w> {
     motion_match_lod_config: Option<&'a MotionMatchLodConfig>,
     motion_match_async_queries: Option<&'a MotionMatchAsyncQueries>,
     scratch: &'a mut AnimationEntityEvaluationScratch,
+    /// The evaluation pass's prefetches and the shared graph being evaluated.
+    prefetch: Option<(
+        &'a mut crate::clip_source::ClipPrefetch,
+        &'a Arc<AnimationGraph>,
+    )>,
 }
 
 type AnimationEvaluateItem<'a> = (
@@ -239,6 +244,7 @@ pub fn evaluate_single_entity_with_outputs(
             motion_match_lod_config: None,
             motion_match_async_queries: None,
             scratch: &mut scratch,
+            prefetch: None,
         },
     );
 }
@@ -262,6 +268,7 @@ fn evaluate_single_entity_with_runtime(
         motion_match_lod_config,
         motion_match_async_queries,
         scratch,
+        mut prefetch,
     } = runtime;
     let lod = match scratch.prepare_lod(skeleton, graph, animator) {
         Ok(lod) => lod,
@@ -300,6 +307,13 @@ fn evaluate_single_entity_with_runtime(
         &mut scratch.active_montages,
         &mut scratch.finished_montage_slots,
     );
+    let mut travel_scale = 0.0;
+    if let (Some((prefetch, shared_graph)), Some(server)) = (&mut prefetch, options.asset_server) {
+        prefetch.enter(shared_graph, animator.montage_instances(), server);
+        if options.dt > 0.0 {
+            travel_scale = prefetch.lookahead() / options.dt;
+        }
+    }
 
     let ctx = EvalContext {
         sampling: crate::clip_source::ClipSamplingContext::new(
@@ -307,7 +321,8 @@ fn evaluate_single_entity_with_runtime(
             std::mem::take(&mut scratch.clip_sampling),
         )
         .with_skeleton(Arc::clone(shared_skeleton))
-        .with_lod(lod.clone()),
+        .with_lod(lod.clone())
+        .with_travel(travel_scale),
         delta_time: effective_dt,
         skeleton: evaluation_skeleton,
         asset_server: options.asset_server,
@@ -330,6 +345,9 @@ fn evaluate_single_entity_with_runtime(
         &ctx,
     );
 
+    if let (Some((prefetch, _)), Some(server)) = (prefetch, options.asset_server) {
+        ctx.sampling.prefetch(prefetch, server);
+    }
     scratch.clip_sampling = ctx.sampling.into_scratch();
     let mut current_errors = HashSet::new();
     for diagnostic in &eval_result.diagnostics {

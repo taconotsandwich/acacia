@@ -131,6 +131,7 @@ fn evaluate(
             motion_match_lod_config: None,
             motion_match_async_queries: None,
             scratch,
+            prefetch: None,
         },
     );
     (pose, skinning)

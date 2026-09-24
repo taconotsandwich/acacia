@@ -69,7 +69,10 @@ pub use clip::{
     ClipTracks, LoopMode, RootMotionErrorBounds, TransformErrorBounds,
 };
 #[cfg(feature = "runtime")]
-pub use clip_source::{ClipSampleError, ClipSamplingScratch, ClipSource, LoadedClipSource};
+pub use clip_source::{
+    ClipSampleError, ClipSamplingScratch, ClipSource, ClipStreamingBudget, ClipStreamingStats,
+    LoadedClipSource,
+};
 #[cfg(feature = "runtime")]
 pub use components::{
     AnimationStateError, Animator3D, AnimatorState, SkinRef, TransformAnimationTarget3D,

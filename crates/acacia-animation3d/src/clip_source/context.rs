@@ -29,6 +29,8 @@ pub struct ClipSamplingContext {
     /// and motion database caches of the scratch.
     skeleton: Option<Arc<Skeleton>>,
     lod: Option<Arc<SkeletonLod>>,
+    /// Prefetch distance per unit of cursor travel; 0 records no travel.
+    travel_scale: f32,
     scratch: RefCell<ClipSamplingScratch>,
     diagnostics: RefCell<Vec<ClipSampleDiagnostic>>,
 }
@@ -47,6 +49,7 @@ impl ClipSamplingContext {
             target_skeleton,
             skeleton: None,
             lod: None,
+            travel_scale: 0.0,
             scratch: RefCell::new(scratch),
             diagnostics: RefCell::new(Vec::new()),
         }
@@ -66,6 +69,18 @@ impl ClipSamplingContext {
 
     pub(crate) fn lod(&self) -> Option<&SkeletonLod> {
         self.lod.as_deref()
+    }
+
+    /// Record the segments each sample's cursor reaches within `scale` times
+    /// the distance it just moved, for [`Self::prefetch`] to admit.
+    pub(crate) fn with_travel(mut self, scale: f32) -> Self {
+        self.travel_scale = scale;
+        self
+    }
+
+    /// Hand this evaluation's recorded travel to `prefetch`.
+    pub(crate) fn prefetch(&self, prefetch: &mut ClipPrefetch, server: &AssetServer) {
+        prefetch.travel(&mut self.scratch.borrow_mut().streams, server);
     }
 
     /// Whether `database` was baked for `full_skeleton`, the evaluation's full
@@ -154,6 +169,13 @@ impl ClipSamplingContext {
             .root_motion_delta(previous, cursor)
             .map_err(|error| (None, error))?;
         let scratch = &mut self.scratch.borrow_mut();
+        let distance = (cursor - previous).abs() * self.travel_scale;
+        if distance > 0.0 && distance.is_finite() {
+            let travel = &mut scratch.streams.travel;
+            loaded
+                .clip
+                .travel_segments(cursor, cursor > previous, distance, travel);
+        }
         let sampled = match (&self.lod, &self.skeleton) {
             (Some(lod), _) => loaded.sample_lod(lod, cursor, output, scratch),
             (None, Some(target)) if std::ptr::eq(target.as_ref(), skeleton) => {

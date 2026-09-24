@@ -5,6 +5,7 @@ use acacia_loader::AssetServer;
 use acacia_reflect::RemovalPolicy;
 
 use crate::clip::AnimationClipLoader3D;
+use crate::clip_source::{ClipStreamingBudget, ClipStreamingStats};
 use crate::components::{
     Animator3D, PoseOutput, RagdollMapping, SkeletonRef, SkinRef, SocketAttachment,
     TransformAnimationTarget3D,
@@ -120,6 +121,8 @@ impl Plugin for AnimationRuntimePlugin {
         add_default_resource::<AnimationEvaluationCache>(app);
         add_default_resource::<AnimationFrameDemandCache>(app);
         add_default_resource::<AnimationGraphSkeletonMismatchReports>(app);
+        add_default_resource::<ClipStreamingBudget>(app);
+        add_default_resource::<ClipStreamingStats>(app);
 
         install_simulation::<false>(app, Phase::LateUpdate);
         install_simulation::<true>(app, Phase::FixedUpdate);
