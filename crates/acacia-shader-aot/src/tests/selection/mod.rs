@@ -30,7 +30,7 @@ fn minimal_2d_does_not_select_3d_or_optional_feature_shaders() {
     let registries =
         player_shader_registries(&["acacia-core", "acacia-rendering", "acacia-rendering2d"]);
     assert_eq!(set_names(&registries), BTreeSet::from(["sprite"]));
-    assert_eq!(variant_count(&registries), 2);
+    assert_eq!(variant_count(&registries), 4);
 }
 
 #[test]

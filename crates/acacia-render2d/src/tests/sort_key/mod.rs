@@ -27,9 +27,19 @@ fn higher_layer_sorts_later() {
 }
 
 #[test]
-fn opaque_sorts_before_translucent_in_same_layer() {
-    let opaque = encode(0, false, i16::MAX, MAX_ATLAS_INDEX, u16::MAX);
-    let translucent = encode(0, true, i16::MIN, 0, 0);
+fn order_sorts_before_translucency_in_same_layer() {
+    let translucent = encode(0, true, i16::MIN, MAX_ATLAS_INDEX, u16::MAX);
+    let opaque = encode(0, false, i16::MIN + 1, 0, 0);
+    assert!(
+        translucent < opaque,
+        "order dominates even with maxed lower bits"
+    );
+}
+
+#[test]
+fn opaque_sorts_before_translucent_at_same_order() {
+    let opaque = encode(0, false, 0, MAX_ATLAS_INDEX, u16::MAX);
+    let translucent = encode(0, true, 0, 0, 0);
     assert!(opaque < translucent);
 }
 
@@ -77,11 +87,11 @@ fn atlas_index_overflow_is_clamped() {
 
 #[test]
 fn sort_stability_across_typical_scene() {
-    // A handful of mixed sprites should sort: by layer asc, opaque first,
-    // then by order asc, then by atlas index asc.
+    // A handful of mixed sprites should sort: by layer asc, then by order
+    // asc, then opaque first, then by atlas index asc.
     let mut keys = [
         encode(1, false, 0, 0, 0),  // UI layer
-        encode(0, true, -10, 0, 0), // translucent before order 0
+        encode(0, true, -10, 0, 0), // default layer, translucent, order -10
         encode(0, false, 0, 1, 0),  // default layer, opaque, order 0, atlas 1
         encode(0, false, 0, 0, 0),  // default layer, opaque, order 0, atlas 0
         encode(0, false, -5, 0, 0), // default layer, opaque, order -5
@@ -89,13 +99,13 @@ fn sort_stability_across_typical_scene() {
     ];
     keys.sort_unstable();
     assert_eq!(decode_layer(keys[0]), 0);
-    assert!(!decode_translucent(keys[0]));
-    assert_eq!(decode_order(keys[0]), -5);
-    assert_eq!(decode_order(keys[1]), 0);
-    assert_eq!(decode_atlas(keys[1]), 0);
+    assert!(decode_translucent(keys[0]));
+    assert_eq!(decode_order(keys[0]), -10);
+    assert_eq!(decode_order(keys[1]), -5);
     assert_eq!(decode_order(keys[2]), 0);
-    assert_eq!(decode_atlas(keys[2]), 1);
-    assert_eq!(decode_order(keys[3]), 5);
-    assert!(decode_translucent(keys[4]));
+    assert_eq!(decode_atlas(keys[2]), 0);
+    assert_eq!(decode_order(keys[3]), 0);
+    assert_eq!(decode_atlas(keys[3]), 1);
+    assert_eq!(decode_order(keys[4]), 5);
     assert_eq!(decode_layer(keys[5]), 1);
 }

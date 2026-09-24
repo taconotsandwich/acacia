@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn size_and_align_are_pinned() {
-    assert_eq!(std::mem::size_of::<SpriteInstance>(), 44);
+    assert_eq!(std::mem::size_of::<SpriteInstance>(), 48);
     assert_eq!(std::mem::align_of::<SpriteInstance>(), 4);
 }
 
@@ -47,7 +47,7 @@ fn pack_region_uv_packs_four_values() {
 #[test]
 fn vertex_layout_stride_matches_struct_size() {
     let layout = vertex_buffer_layout();
-    assert_eq!(layout.array_stride, 44);
+    assert_eq!(layout.array_stride, 48);
     assert_eq!(layout.step_mode, VertexStepMode::Instance);
-    assert_eq!(layout.attributes.len(), 6);
+    assert_eq!(layout.attributes.len(), 7);
 }

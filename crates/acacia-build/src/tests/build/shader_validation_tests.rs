@@ -114,7 +114,7 @@ enabled = ["acacia-rendering2d"]
         .map(|(key, _)| key.shader.as_str())
         .collect::<std::collections::BTreeSet<_>>();
 
-    assert_eq!(library.len(), 2);
+    assert_eq!(library.len(), 4);
     assert_eq!(names, std::collections::BTreeSet::from(["sprite"]));
 }
 
