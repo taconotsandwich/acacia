@@ -14,8 +14,8 @@ use acacia_app::WebCanvasResizePolicy;
 #[cfg(test)]
 use acacia_app::WebRenderScaleMode;
 use acacia_app::{
-    App, ApplicationFocus, CursorLockMode, FrameDemand, FrameExecution, FrameWork, FullscreenMode,
-    PlayerConfig, ShutdownFailure, Time,
+    App, ApplicationFocus, ColorSpace, CursorLockMode, FrameDemand, FrameExecution, FrameWork,
+    FullscreenMode, PlayerConfig, ShutdownFailure, Time,
 };
 use acacia_ecs::{FixedTimestep, World};
 use acacia_gpu::api::{
@@ -24,7 +24,9 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::device::GpuDevice;
 use acacia_gpu::surface::{Surface, SurfaceAlpha};
-use acacia_gpu::{Color, Extent3d, LoadOp, Operations, StoreOp, TextureStore, TextureUsages};
+use acacia_gpu::{
+    Color, Extent3d, LoadOp, Operations, StoreOp, TextureFormat, TextureStore, TextureUsages,
+};
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::cursor::{CursorLockMode as InputCursorLockMode, CursorState};
 use acacia_input_core::pointer::PointerOperation;

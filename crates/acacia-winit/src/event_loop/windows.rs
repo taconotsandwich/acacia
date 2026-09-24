@@ -163,6 +163,7 @@ impl AcaciaApp {
                     size.height.max(1),
                     extra_usage,
                     SurfaceAlpha::from_transparency(descriptor.transparent),
+                    self.surface_color_space(),
                 ) {
                     Ok(surface) => {
                         self.surfaces.insert(id, surface);
@@ -285,6 +286,20 @@ impl AcaciaApp {
         TextureUsages::empty()
     }
 
+    /// The color space window surfaces blend in, from the player settings. The
+    /// web keeps linear: its primary surface is created with the GPU device,
+    /// before project settings load.
+    fn surface_color_space(&self) -> ColorSpace {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.player_config().color_space
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            ColorSpace::Linear
+        }
+    }
+
     /// Rebuild the render surface for an existing window if it isn't already
     /// live. `create_native_window` builds the surface alongside the window on
     /// first launch; this is the mobile re-resume path, where the platform tore
@@ -323,6 +338,7 @@ impl AcaciaApp {
                 size.height.max(1),
                 extra_usage,
                 alpha,
+                self.surface_color_space(),
             ) {
                 Ok(surface) => {
                     self.surfaces.insert(id, surface);

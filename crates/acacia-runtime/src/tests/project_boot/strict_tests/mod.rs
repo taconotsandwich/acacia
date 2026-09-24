@@ -167,3 +167,32 @@ fn malformed_project_settings_are_fatal_for_players() {
         .contains("failed to load project settings"));
     assert!(failure.summary().contains("unknown.acaciadata"));
 }
+
+#[test]
+fn gamma_color_space_is_only_for_compositions_that_draw_nothing_but_ui() {
+    let composition = |packages: &[&str]| RuntimeConfig {
+        engine_packages: packages.iter().map(|package| package.to_string()).collect(),
+        ..RuntimeConfig::default()
+    };
+    let mut app = App::new();
+    app.world.insert_resource(acacia_app::PlayerConfig {
+        color_space: acacia_app::ColorSpace::Gamma,
+        ..Default::default()
+    });
+
+    assert_eq!(
+        validate_color_space(&app, &composition(&["acacia-ui", "acacia-window"])),
+        Ok(())
+    );
+    for package in ["acacia-rendering2d", "acacia-rendering3d", "acacia-post"] {
+        let error = validate_color_space(&app, &composition(&["acacia-ui", package])).unwrap_err();
+        assert!(error.contains(package), "{error}");
+    }
+
+    app.world
+        .insert_resource(acacia_app::PlayerConfig::default());
+    assert_eq!(
+        validate_color_space(&app, &composition(&["acacia-rendering3d"])),
+        Ok(())
+    );
+}

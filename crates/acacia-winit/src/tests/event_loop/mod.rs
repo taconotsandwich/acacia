@@ -6,6 +6,8 @@ use acacia_input_core::raw::TextInputEvent;
 
 use super::input::{touch_pointer_id, touch_window_events};
 
+mod frame;
+
 #[test]
 fn frame_work_maps_to_independent_schedule_execution() {
     assert_eq!(

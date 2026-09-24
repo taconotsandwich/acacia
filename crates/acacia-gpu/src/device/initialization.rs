@@ -86,6 +86,8 @@ impl GpuDevice {
     {
         let target = SharedSurfaceTarget::new(target);
         let gpu = Self::new_async_with_config(Some(target.clone()), config).await?;
+        // This surface exists before any project settings load, so it keeps
+        // the linear default.
         let surface = Surface::from_target(
             &gpu,
             target,
@@ -93,6 +95,7 @@ impl GpuDevice {
             height,
             acacia_rhi::TextureUsages::empty(),
             SurfaceAlpha::Opaque,
+            acacia_app::ColorSpace::Linear,
         )?;
         Ok((gpu, surface))
     }

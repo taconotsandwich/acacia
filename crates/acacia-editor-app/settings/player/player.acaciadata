@@ -6,6 +6,6 @@ resizable = true
 decorations = true
 vsync = true
 run_in_background = true
-color_space = "linear"
+color_space = "gamma"
 default_cursor_visible = true
 default_cursor_lock_mode = "none"

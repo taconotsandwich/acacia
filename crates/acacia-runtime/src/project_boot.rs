@@ -124,6 +124,10 @@ pub(crate) fn boot_project(
         StartupFailure::record(app, err);
         return;
     }
+    if let Err(err) = validate_color_space(app, &config) {
+        StartupFailure::record(app, err);
+        return;
+    }
     crate::plugins::base::start_audio_output(app, &config);
     let info = AppBootInfo {
         data_dir: data_dir.to_owned(),
@@ -268,6 +272,29 @@ fn validate_native_plugin_product(config: &RuntimeConfig) -> Result<(), String> 
         }
     }
     Ok(())
+}
+
+/// A gamma window surface stores encoded color. The UI renderer encodes what
+/// it writes to such a surface, but 2D lighting, particles, the 3D passes and
+/// the post effects write linear color, so gamma is refused for a composition
+/// with a 2D, 3D or post renderer.
+fn validate_color_space(app: &App, config: &RuntimeConfig) -> Result<(), String> {
+    let gamma = app
+        .world
+        .get_resource::<acacia_app::PlayerConfig>()
+        .is_some_and(|player| player.color_space == acacia_app::ColorSpace::Gamma);
+    if !gamma {
+        return Ok(());
+    }
+    match ["acacia-rendering2d", "acacia-rendering3d", "acacia-post"]
+        .into_iter()
+        .find(|package| config.has_package(package))
+    {
+        Some(package) => Err(format!(
+            "settings/player/player.acaciadata color_space \"gamma\" needs a composition that draws only UI, but it has {package}"
+        )),
+        None => Ok(()),
+    }
 }
 
 fn validate_data_dir(data_dir: &std::path::Path) -> Result<(), String> {

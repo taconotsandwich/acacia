@@ -456,7 +456,10 @@ impl AcaciaApp {
                     depth_slice: None,
                     resolve_target: None,
                     ops: Operations {
-                        load: LoadOp::Clear(secondary_window_clear_color(id)),
+                        load: LoadOp::Clear(secondary_window_clear_color(
+                            id,
+                            surface.format(),
+                        )),
                         store: StoreOp::Store,
                     },
                 })],
@@ -476,7 +479,10 @@ impl AcaciaApp {
     }
 }
 
-fn secondary_window_clear_color(id: AcaciaWindowId) -> Color {
+/// The placeholder color of a secondary window. The colors are linear; a
+/// surface without sRGB stores the clear value as given, so it gets the
+/// encoded color to show the same shade.
+fn secondary_window_clear_color(id: AcaciaWindowId, format: TextureFormat) -> Color {
     const COLORS: [Color; 4] = [
         Color {
             r: 0.05,
@@ -504,7 +510,23 @@ fn secondary_window_clear_color(id: AcaciaWindowId) -> Color {
         },
     ];
     let index = id.0.saturating_sub(1) as usize % COLORS.len();
-    COLORS[index]
+    let color = COLORS[index];
+    if format.is_srgb() {
+        return color;
+    }
+    let encode = |channel: f64| {
+        if channel <= 0.003_130_8 {
+            channel * 12.92
+        } else {
+            1.055 * channel.powf(1.0 / 2.4) - 0.055
+        }
+    };
+    Color {
+        r: encode(color.r),
+        g: encode(color.g),
+        b: encode(color.b),
+        a: color.a,
+    }
 }
 
 /// The platform shape winit draws for one of the engine's cursor icons.
