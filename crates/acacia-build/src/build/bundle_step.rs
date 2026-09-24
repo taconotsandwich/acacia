@@ -67,7 +67,13 @@ pub(super) fn step_bundle(
             eprintln!("  bundled Linux package to {}", output_dir.display());
         }
         TargetPlatform::Android => {
-            crate::bundle::bundle_android(&output_dir, &product_name, linked_dir, project_tests)?;
+            crate::bundle::bundle_android(
+                &output_dir,
+                &product_name,
+                linked_dir,
+                &ctx.manifest.bundle,
+                project_tests,
+            )?;
             eprintln!(
                 "  bundled Android Gradle project to {}",
                 output_dir.display()

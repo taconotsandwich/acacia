@@ -1,13 +1,19 @@
 use std::path::{Path, PathBuf};
 
 use acacia_fs::{WalkOptions, copy_dir_if_exists, walk_files};
+use acacia_project::manifest::BundleSection;
 
+use super::apple::xml_escaped;
 use super::{find_named_or_ext, identifier_suffix};
+
+/// The project test harness reports results over the network.
+const TEST_TRANSPORT_PERMISSION: &str = "android.permission.INTERNET";
 
 pub fn bundle_android(
     output_dir: &Path,
     app_name: &str,
     linked_dir: &Path,
+    bundle: &BundleSection,
     project_tests: bool,
 ) -> Result<(), std::io::Error> {
     let project_dir = output_dir.join(format!("{app_name}-android"));
@@ -106,16 +112,29 @@ android {{
             id = identifier_suffix(app_name, project_tests),
         ),
     )?;
-    let transport_permission = if project_tests {
-        "    <uses-permission android:name=\"android.permission.INTERNET\" />\n"
-    } else {
-        ""
-    };
+    let mut permissions: Vec<&str> = bundle
+        .android
+        .permissions
+        .iter()
+        .map(String::as_str)
+        .collect();
+    if project_tests && !permissions.contains(&TEST_TRANSPORT_PERMISSION) {
+        permissions.push(TEST_TRANSPORT_PERMISSION);
+    }
+    let uses_permissions: String = permissions
+        .iter()
+        .map(|name| {
+            format!(
+                "    <uses-permission android:name=\"{}\" />\n",
+                xml_escaped(name)
+            )
+        })
+        .collect();
     std::fs::write(
         main_dir.join("AndroidManifest.xml"),
         format!(
             r#"<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-{transport_permission}    <application
+{uses_permissions}    <application
         android:allowBackup="false"
         android:hasCode="false"
         android:label="{app_name}">

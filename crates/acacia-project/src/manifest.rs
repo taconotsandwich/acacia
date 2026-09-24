@@ -125,6 +125,9 @@ pub struct BundleSection {
 
     #[serde(default)]
     pub ios: BundleIosSection,
+
+    #[serde(default)]
+    pub android: BundleAndroidSection,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -162,6 +165,14 @@ pub struct BundleMacosSection {
 pub struct BundleIosSection {
     #[serde(default)]
     pub info_plist: HashMap<String, toml::Value>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BundleAndroidSection {
+    /// `<uses-permission>` names the generated `AndroidManifest.xml` declares.
+    #[serde(default)]
+    pub permissions: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

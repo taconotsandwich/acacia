@@ -22,6 +22,9 @@ LSUIElement = true
 
 [bundle.ios.info_plist]
 NSCameraUsageDescription = "Alias uses the camera to follow your face on iPhone."
+
+[bundle.android]
+permissions = ["android.permission.CAMERA"]
 "#,
     );
 
@@ -58,6 +61,10 @@ NSCameraUsageDescription = "Alias uses the camera to follow your face on iPhone.
     assert_eq!(
         manifest.bundle.ios.info_plist["NSCameraUsageDescription"],
         toml::Value::String("Alias uses the camera to follow your face on iPhone.".to_string())
+    );
+    assert_eq!(
+        manifest.bundle.android.permissions,
+        vec!["android.permission.CAMERA".to_string()]
     );
 }
 

@@ -1,6 +1,6 @@
 use crate::platform::TargetPlatform;
 use acacia_project::manifest::{
-    BundleIosSection, BundleNativeLibrary, BundleResource, BundleSection,
+    BundleAndroidSection, BundleIosSection, BundleNativeLibrary, BundleResource, BundleSection,
 };
 
 use super::*;
@@ -529,7 +529,7 @@ fn test_bundle_android() {
     std::fs::write(main.join("assets/scripts/stale.bin"), "stale").unwrap();
     std::fs::write(project.join("app/build/preserved.bin"), "gradle").unwrap();
 
-    bundle_android(&out, "Test Game", &linked, false).unwrap();
+    bundle_android(&out, "Test Game", &linked, &BundleSection::default(), false).unwrap();
 
     let jni = main.join("jniLibs/arm64-v8a");
     let assets = main.join("assets");
@@ -594,7 +594,8 @@ fn test_bundle_android_missing_runtime_preserves_previous_payload() {
     std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
     std::fs::write(&previous, "last-good").unwrap();
 
-    let error = bundle_android(&out, "TestGame", &linked, false).unwrap_err();
+    let error =
+        bundle_android(&out, "TestGame", &linked, &BundleSection::default(), false).unwrap_err();
 
     assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
     assert_eq!(error.to_string(), "missing Android runtime .so");

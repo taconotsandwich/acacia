@@ -10,7 +10,14 @@ fn mobile_test_bundles_use_separate_ids_and_keep_production_assets() {
     std::fs::write(linked.join("data/catalog.bin"), "packed project assets").unwrap();
     for tests in [false, true] {
         let output = root.path().join(if tests { "tests" } else { "shipping" });
-        bundle_android(&output, "TestGame", &linked, tests).unwrap();
+        bundle_android(
+            &output,
+            "TestGame",
+            &linked,
+            &BundleSection::default(),
+            tests,
+        )
+        .unwrap();
         bundle_ios(
             &output,
             "TestGame",
@@ -120,7 +127,14 @@ fn android_bundles_rewrite_the_vendored_gradle_wrapper() {
     std::fs::create_dir_all(&project).unwrap();
     std::fs::write(project.join("gradlew"), "stale").unwrap();
 
-    bundle_android(&output, "TestGame", &linked, false).unwrap();
+    bundle_android(
+        &output,
+        "TestGame",
+        &linked,
+        &BundleSection::default(),
+        false,
+    )
+    .unwrap();
 
     let vendored =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bundle/android/gradle-wrapper");
@@ -182,4 +196,34 @@ fn adb_names_the_sdk_that_installed_it() {
     std::fs::create_dir_all(root.path().join("usr/licenses")).unwrap();
     std::fs::write(distribution.join("adb"), "adb").unwrap();
     assert_eq!(adb_android_sdk(&distribution.join("adb")), None);
+}
+
+#[test]
+fn android_bundles_declare_manifest_permissions_once() {
+    let root = tempfile::tempdir().unwrap();
+    let linked = root.path().join("linked");
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(linked.join("libacacia_runtime.so"), "native shared library").unwrap();
+    let bundle = BundleSection {
+        android: BundleAndroidSection {
+            permissions: vec![
+                "android.permission.RECORD_AUDIO".to_string(),
+                "android.permission.INTERNET".to_string(),
+            ],
+        },
+        ..BundleSection::default()
+    };
+    for tests in [false, true] {
+        let output = root.path().join(if tests { "tests" } else { "shipping" });
+        bundle_android(&output, "TestGame", &linked, &bundle, tests).unwrap();
+        let manifest = std::fs::read_to_string(
+            output.join("TestGame-android/app/src/main/AndroidManifest.xml"),
+        )
+        .unwrap();
+        let record_audio = "<uses-permission android:name=\"android.permission.RECORD_AUDIO\" />";
+        let internet = "<uses-permission android:name=\"android.permission.INTERNET\" />";
+        assert_eq!(manifest.matches(record_audio).count(), 1);
+        assert_eq!(manifest.matches(internet).count(), 1);
+        assert!(manifest.find(record_audio).unwrap() < manifest.find("<application").unwrap());
+    }
 }
