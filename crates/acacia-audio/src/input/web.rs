@@ -243,7 +243,7 @@ fn new_context(sample_rate: u32) -> Result<web_sys::AudioContext, AudioError> {
         .map_err(|error| AudioError::Device(format!("AudioContext: {}", describe(&error))))
 }
 
-fn describe(error: &JsValue) -> String {
+pub(super) fn describe(error: &JsValue) -> String {
     match error.dyn_ref::<web_sys::DomException>() {
         Some(exception) => format!("{}: {}", exception.name(), exception.message()),
         None => error.as_string().unwrap_or_else(|| format!("{error:?}")),
@@ -267,7 +267,7 @@ fn tracks(stream: &web_sys::MediaStream) -> Vec<web_sys::MediaStreamTrack> {
         .collect()
 }
 
-fn stop_tracks(stream: &web_sys::MediaStream) {
+pub(super) fn stop_tracks(stream: &web_sys::MediaStream) {
     for track in tracks(stream) {
         track.set_onended(None);
         track.stop();

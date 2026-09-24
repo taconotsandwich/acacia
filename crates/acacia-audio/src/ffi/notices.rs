@@ -98,10 +98,11 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                             .is_none_or(|instance| instance.is_released()),
                     );
                 }
-                // The managed ABI has no device or subdivision kinds and
-                // rejects unknown ones.
+                // The managed ABI has no device, permission or subdivision
+                // kinds and rejects unknown ones.
                 AudioNotice::DeviceListChanged
                 | AudioNotice::InputDeviceLost
+                | AudioNotice::InputPermission(_)
                 | AudioNotice::OutputDeviceChanged
                 | AudioNotice::OutputDeviceFailed
                 | AudioNotice::Subdivision { .. } => continue,

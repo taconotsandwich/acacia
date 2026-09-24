@@ -1,4 +1,5 @@
 use super::instance::AudioEventId;
+use crate::AudioInputPermission;
 use std::collections::VecDeque;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -39,6 +40,8 @@ pub enum AudioNotice {
     /// The device behind `AudioInput` stopped delivering and the capture
     /// closed; `AudioInput::error` has the host's message.
     InputDeviceLost,
+    /// `AudioInput::permission` changed, to this.
+    InputPermission(AudioInputPermission),
     /// An output device request completed; `AudioState::output_format`
     /// describes the output in use.
     OutputDeviceChanged,

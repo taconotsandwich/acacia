@@ -45,4 +45,7 @@ pub enum AudioError {
 
     #[error("audio device lost: {0}")]
     DeviceLost(String),
+
+    #[error("microphone permission is {0}")]
+    InputPermission(crate::AudioInputPermission),
 }

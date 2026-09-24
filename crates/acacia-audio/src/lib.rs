@@ -86,9 +86,11 @@ pub use event::{
     EventState, Instrument, Marker, ParameterDefinition, ParameterFlags, ParameterKind, Region,
     SelectionMode, SnapshotData, StealingMode, Timeline, blend,
 };
+#[cfg(all(not(test), target_os = "android"))]
+pub use input::set_android_activity;
 pub use input::{
     AudioInput, AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions,
-    AudioInputOptions, AudioInputPosition,
+    AudioInputOptions, AudioInputPermission, AudioInputPosition,
 };
 #[cfg(test)]
 use mixer::MixerEngine;

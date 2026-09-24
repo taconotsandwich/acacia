@@ -11,6 +11,7 @@ use crate::clock::DspClock;
 mod capture_ring;
 mod conversion;
 mod monitor;
+mod permission;
 mod resource;
 
 fn clock(sample_rate: u32) -> Arc<DspClock> {

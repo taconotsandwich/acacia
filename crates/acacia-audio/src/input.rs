@@ -10,6 +10,10 @@
 //! A device that stops delivering closes the capture and raises one
 //! `AudioNotice::InputDeviceLost`.
 //!
+//! Platforms that let the user decide about the microphone report where that
+//! stands through [`AudioInput::permission`]; [`AudioInput::request_permission`]
+//! asks, and a capture only starts once the permission is granted.
+//!
 //! The microphone can also be heard: [`AudioInput::monitor`] plays it as a
 //! voice on a bus, fed straight from the device callback, while `read` keeps
 //! delivering the same frames to the game.
@@ -24,9 +28,13 @@ use crate::{AudioError, AudioNotice};
 
 use convert::Converter;
 use monitor::Monitor;
+use permission::Permission;
 use ring::{CaptureReader, CaptureShared};
 
 pub use monitor::AudioInputMonitorOptions;
+pub use permission::AudioInputPermission;
+#[cfg(all(not(test), target_os = "android"))]
+pub use permission::set_android_activity;
 
 mod convert;
 #[cfg(target_os = "ios")]
@@ -34,6 +42,7 @@ mod ios;
 mod monitor;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
+mod permission;
 mod ring;
 #[cfg(target_arch = "wasm32")]
 mod web;
@@ -196,32 +205,94 @@ impl Capture {
 }
 
 /// The microphone, as the resource the plugin registers.
-#[derive(Default)]
 pub struct AudioInput {
     capture: Option<Capture>,
     /// Monitor rings the mixer may still be playing out.
     retired: Vec<StreamingVoiceProducer>,
     error: Option<String>,
     lost_pending: bool,
+    permission: Permission,
+    /// As of the last poll or request.
+    permission_state: AudioInputPermission,
+    /// What the last `AudioNotice::InputPermission` said.
+    permission_notified: AudioInputPermission,
 }
 
 impl acacia_ecs::Resource for AudioInput {}
 
+impl Default for AudioInput {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl AudioInput {
+    // Permission carries state on Apple, Android and the web.
+    #[allow(clippy::default_constructed_unit_structs)]
     pub fn new() -> Self {
-        Self::default()
+        let mut input = Self {
+            capture: None,
+            retired: Vec::new(),
+            error: None,
+            lost_pending: false,
+            permission: Permission::default(),
+            permission_state: AudioInputPermission::Undetermined,
+            permission_notified: AudioInputPermission::Undetermined,
+        };
+        input.refresh_permission();
+        input.permission_notified = input.permission_state;
+        input
+    }
+
+    /// Whether the app may open the microphone, as of this frame. Linux and
+    /// Windows always grant it.
+    pub fn permission(&self) -> AudioInputPermission {
+        self.permission_state
+    }
+
+    /// Ask the user for the microphone. An undetermined permission turns
+    /// `Pending` and the answer arrives as `AudioNotice::InputPermission`;
+    /// a granted or pending one needs nothing. Android asks again after one
+    /// refusal; a permission the platform will not ask for any more fails
+    /// with `AudioError::InputPermission(Denied)`, and the user has to grant
+    /// it in the system settings.
+    pub fn request_permission(&mut self) -> Result<(), AudioError> {
+        let outcome = self.permission.request();
+        self.refresh_permission();
+        outcome
+    }
+
+    fn refresh_permission(&mut self) {
+        match self.permission.poll() {
+            Ok(state) => self.permission_state = state,
+            Err(message) => self.error = Some(message),
+        }
+    }
+
+    /// Whether the permission changed since the last notice.
+    pub(crate) fn take_permission_change(&mut self) -> Option<AudioInputPermission> {
+        self.refresh_permission();
+        (self.permission_state != self.permission_notified).then(|| {
+            self.permission_notified = self.permission_state;
+            self.permission_state
+        })
     }
 
     /// Open the device and start capturing. A running capture stops first.
-    /// The options are checked before the host is touched. On the web the
-    /// stream opens after the call returns, so a refused microphone shows
-    /// up as a lost device.
+    /// The options are checked before the host is touched, then the
+    /// permission: anything but `Granted` fails with
+    /// `AudioError::InputPermission`. On the web the stream opens after the
+    /// call returns, so a device that fails to open shows up as a lost one.
     pub fn start(
         &mut self,
         options: &AudioInputOptions,
         clock: &AudioClock,
     ) -> Result<(), AudioError> {
         options.validate()?;
+        self.refresh_permission();
+        if self.permission_state != AudioInputPermission::Granted {
+            return Err(AudioError::InputPermission(self.permission_state));
+        }
         self.stop();
         let sample_rate = options.sample_rate.unwrap_or_else(|| clock.0.sample_rate());
         let opened = backend::open(options, Arc::clone(&clock.0), sample_rate)?;
@@ -302,7 +373,8 @@ impl AudioInput {
             })
     }
 
-    /// The host's message from the last lost device, until the next start.
+    /// The host's message from the last lost device or failed permission
+    /// poll, until the next start.
     pub fn error(&self) -> Option<&str> {
         self.error.as_deref()
     }
@@ -346,24 +418,27 @@ impl AudioInput {
     ) -> Result<Self, AudioError> {
         let converter = Converter::between(&format)?;
         let shared = Arc::clone(reader.shared());
-        Ok(Self {
-            capture: Some(Capture {
-                _owner: None,
-                reader: Mutex::new(reader),
-                shared,
-                converter,
-                format,
-                monitor: None,
-            }),
-            retired: Vec::new(),
-            error: None,
-            lost_pending: false,
-        })
+        let mut input = Self::new();
+        input.capture = Some(Capture {
+            _owner: None,
+            reader: Mutex::new(reader),
+            shared,
+            converter,
+            format,
+            monitor: None,
+        });
+        Ok(input)
+    }
+
+    #[cfg(test)]
+    fn permission_host(&mut self) -> &mut Permission {
+        &mut self.permission
     }
 }
 
-/// Turn a lost device into one `AudioNotice::InputDeviceLost` and let go of
-/// monitor voices the mixer has finished with.
+/// Turn a lost device into one `AudioNotice::InputDeviceLost`, a changed
+/// permission into one `AudioNotice::InputPermission`, and let go of monitor
+/// voices the mixer has finished with.
 pub(crate) fn audio_input_watch(
     input: Option<ResMut<'_, AudioInput>>,
     mut notices: EventWriter<'_, AudioNotice>,
@@ -374,6 +449,9 @@ pub(crate) fn audio_input_watch(
         input.reap_monitor();
         if input.take_lost() {
             notices.send(AudioNotice::InputDeviceLost);
+        }
+        if let Some(state) = input.take_permission_change() {
+            notices.send(AudioNotice::InputPermission(state));
         }
     }
 }
