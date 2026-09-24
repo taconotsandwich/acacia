@@ -7,8 +7,8 @@ use acacia_scripting_core::{
 
 use crate::core::net::ConnectionId;
 use crate::replication::{
-    network_entity, network_identity, set_network_owner, NetworkEntityId, NetworkIdentityError,
-    NetworkScriptCommands,
+    disconnect_network_peer, network_entity, network_identity, set_network_owner, NetworkEntityId,
+    NetworkIdentityError, NetworkScriptCommands,
 };
 
 use super::common::{status_invalid, status_ok, write_out};
@@ -121,6 +121,37 @@ pub extern "C" fn acacia_net_entity_set_owner(entity: FfiEntity, owner: u64) -> 
     } else {
         write_world(|world| set_network_owner(world, entity.into(), owner))
     };
+    identity_status(result)
+}
+
+/// Disconnect one client on the authority. Inside a script callback the disconnect is queued and
+/// applies only when the callback commits; otherwise it applies immediately. A peer that is not
+/// connected is ignored.
+#[no_mangle]
+pub extern "C" fn acacia_net_peer_disconnect(peer: u64) -> u32 {
+    if peer == 0 {
+        return status_invalid("peer connection id is zero");
+    }
+    let peer = ConnectionId(peer);
+    let result = if is_deferred() {
+        read_world(|world| {
+            let (generation, connected) =
+                crate::replication::identity::validate_world_peer_disconnect(world, peer)?;
+            if !connected {
+                return Ok(());
+            }
+            world
+                .get_resource::<NetworkScriptCommands>()
+                .ok_or(NetworkIdentityError::CommandsUnavailable)?
+                .disconnect(peer, generation)
+        })
+    } else {
+        read_world(|world| disconnect_network_peer(world, peer))
+    };
+    identity_status(result)
+}
+
+fn identity_status(result: Option<Result<(), NetworkIdentityError>>) -> u32 {
     result
         .map(|result| match result {
             Ok(()) => status_ok(),
@@ -272,5 +303,66 @@ mod tests {
             unsafe { acacia_net_entity_identity(ffi_entity(reserved), std::ptr::null_mut()) },
             StatusCode::InvalidArgument as u32
         );
+    }
+
+    #[test]
+    fn peer_disconnect_ffi_reaches_the_session_only_from_the_authority_on_commit() {
+        use acacia_scripting_core::script_commands::{flush_core_commands, DeferredWorldScope};
+
+        fn disconnects(world: &World) -> u64 {
+            let net = world.resource::<crate::core::net::NetworkSession>();
+            net.owner.pump();
+            net.stats().disconnect_commands
+        }
+
+        let peer = ConnectionId(1 << 63);
+        let mut app = Box::new(acacia_app::App::new());
+        app.add_plugin(crate::NetPlugin::new().same_thread());
+        app.world.insert_resource(NetworkScriptCommands::default());
+        let bridge = app.world.resource::<ReplicationBridgeSession>().clone();
+        assert!(set_world_ptr(&mut app.world));
+        let binding = WorldBinding;
+
+        assert_eq!(
+            acacia_net_peer_disconnect(0),
+            StatusCode::InvalidArgument as u32
+        );
+        assert_eq!(acacia_net_peer_disconnect(peer.0), net_status::Conflict);
+        bridge.transition(ReplicationBridgeRole::Client, 1).unwrap();
+        assert_eq!(acacia_net_peer_disconnect(peer.0), net_status::Conflict);
+        bridge.transition(ReplicationBridgeRole::Server, 2).unwrap();
+        assert_eq!(acacia_net_peer_disconnect(peer.0), 0);
+        let scope = DeferredWorldScope::enter(&mut app.world);
+        assert_eq!(acacia_net_peer_disconnect(peer.0), 0);
+        scope.commit();
+        flush_core_commands(&mut app.world);
+        assert_eq!(disconnects(&app.world), 0);
+
+        bridge.connect_peer(peer).unwrap();
+        {
+            let _discarded = DeferredWorldScope::enter(&mut app.world);
+            assert_eq!(acacia_net_peer_disconnect(peer.0), 0);
+        }
+        flush_core_commands(&mut app.world);
+        assert_eq!(disconnects(&app.world), 0);
+        let scope = DeferredWorldScope::enter(&mut app.world);
+        assert_eq!(acacia_net_peer_disconnect(peer.0), 0);
+        scope.commit();
+        assert_eq!(disconnects(&app.world), 0);
+        flush_core_commands(&mut app.world);
+        assert_eq!(disconnects(&app.world), 1);
+
+        let scope = DeferredWorldScope::enter(&mut app.world);
+        assert_eq!(acacia_net_peer_disconnect(peer.0), 0);
+        scope.commit();
+        bridge.transition(ReplicationBridgeRole::Server, 3).unwrap();
+        bridge.connect_peer(peer).unwrap();
+        flush_core_commands(&mut app.world);
+        assert_eq!(disconnects(&app.world), 1);
+        assert_eq!(acacia_net_peer_disconnect(peer.0), 0);
+        assert_eq!(disconnects(&app.world), 2);
+
+        drop(binding);
+        app.shutdown().expect("network test app shutdown");
     }
 }

@@ -1209,6 +1209,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_interest_view();
         #[cfg(feature = "acacia-networking")]
+        fn acacia_net_peer_disconnect();
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_peer_ready();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_script_rpc_send();
@@ -3106,6 +3108,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_net_interest_untrack as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_interest_view as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_peer_disconnect as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_peer_ready as *const () as usize);
     #[cfg(feature = "acacia-networking")]

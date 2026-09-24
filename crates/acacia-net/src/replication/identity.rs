@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 
 use crate::authority::NetworkOwner;
-use crate::core::net::ConnectionId;
+use crate::core::net::{ConnectionId, NetworkSession};
 
 use super::{
     NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, ReplicationBridgeRole,
@@ -30,6 +30,7 @@ pub trait NetworkScriptExt {
         entity: Entity,
         owner: Option<ConnectionId>,
     ) -> Result<(), NetworkIdentityError>;
+    fn disconnect_network_peer(&self, peer: ConnectionId) -> Result<(), NetworkIdentityError>;
 }
 
 #[cfg(feature = "native-script-replication")]
@@ -101,6 +102,17 @@ impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
             .set_owner(entity, owner, generation)
     }
 
+    fn disconnect_network_peer(&self, peer: ConnectionId) -> Result<(), NetworkIdentityError> {
+        let (generation, connected) =
+            validate_peer_disconnect(self.resource::<ReplicationBridgeSession>().as_deref(), peer)?;
+        if !connected {
+            return Ok(());
+        }
+        self.resource::<super::NetworkScriptCommands>()
+            .ok_or(NetworkIdentityError::CommandsUnavailable)?
+            .disconnect(peer, generation)
+    }
+
     fn network_peer_ready(&self, peer: ConnectionId) -> bool {
         self.resource::<ReplicationBridgeSession>()
             .is_some_and(|bridge| {
@@ -149,7 +161,7 @@ pub fn network_identity(world: &World, entity: Entity) -> Option<NetworkIdentity
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum NetworkIdentityError {
-    #[error("network ownership can only be changed by the active authority")]
+    #[error("only the active network authority can change ownership or disconnect peers")]
     NotAuthority,
     #[error("entity is not alive")]
     EntityDead,
@@ -183,6 +195,25 @@ pub fn set_network_owner(
     Ok(())
 }
 
+/// Close one client connection on the authority; a peer that is not connected is ignored.
+pub fn disconnect_network_peer(
+    world: &World,
+    peer: ConnectionId,
+) -> Result<(), NetworkIdentityError> {
+    let (_, connected) = validate_world_peer_disconnect(world, peer)?;
+    if !connected {
+        return Ok(());
+    }
+    let Some(net) = world.get_resource::<NetworkSession>() else {
+        tracing::debug!(?peer, "skipped peer disconnect without a network session");
+        return Ok(());
+    };
+    if let Err(error) = net.disconnect(peer) {
+        tracing::debug!(?peer, %error, "discarded peer disconnect");
+    }
+    Ok(())
+}
+
 pub(crate) fn validate_world_owner_change(
     world: &World,
     entity: Entity,
@@ -195,18 +226,23 @@ pub(crate) fn validate_world_owner_change(
     )
 }
 
+/// Returns the authority generation and whether `peer` is currently connected.
+pub(crate) fn validate_world_peer_disconnect(
+    world: &World,
+    peer: ConnectionId,
+) -> Result<(u64, bool), NetworkIdentityError> {
+    validate_peer_disconnect(
+        world.get_resource::<ReplicationBridgeSession>().as_deref(),
+        peer,
+    )
+}
+
 fn validate_owner_change(
     alive: bool,
     bridge: Option<&ReplicationBridgeSession>,
     owner: Option<ConnectionId>,
 ) -> Result<u64, NetworkIdentityError> {
-    let bridge = bridge.ok_or(NetworkIdentityError::NotAuthority)?;
-    if !matches!(
-        bridge.status().role,
-        ReplicationBridgeRole::Server | ReplicationBridgeRole::Host
-    ) {
-        return Err(NetworkIdentityError::NotAuthority);
-    }
+    let bridge = authority_bridge(bridge)?;
     if !alive {
         return Err(NetworkIdentityError::EntityDead);
     }
@@ -214,4 +250,26 @@ fn validate_owner_change(
         return Err(NetworkIdentityError::OwnerNotConnected);
     }
     Ok(bridge.status().generation)
+}
+
+fn validate_peer_disconnect(
+    bridge: Option<&ReplicationBridgeSession>,
+    peer: ConnectionId,
+) -> Result<(u64, bool), NetworkIdentityError> {
+    let bridge = authority_bridge(bridge)?;
+    let connected = peer.0 != 0 && bridge.peers().contains(&peer);
+    Ok((bridge.status().generation, connected))
+}
+
+fn authority_bridge(
+    bridge: Option<&ReplicationBridgeSession>,
+) -> Result<&ReplicationBridgeSession, NetworkIdentityError> {
+    let bridge = bridge.ok_or(NetworkIdentityError::NotAuthority)?;
+    if !matches!(
+        bridge.status().role,
+        ReplicationBridgeRole::Server | ReplicationBridgeRole::Host
+    ) {
+        return Err(NetworkIdentityError::NotAuthority);
+    }
+    Ok(bridge)
 }

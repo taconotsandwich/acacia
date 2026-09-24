@@ -80,6 +80,14 @@ package = "acacia-networking"
 params = [{ name = "peer", type = "u64" }]
 
 [[functions]]
+name = "acacia_net_peer_disconnect"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [{ name = "peer", type = "u64" }]
+doc = "Disconnect one connected client on the authority, deferred until commit inside a script callback."
+
+[[functions]]
 name = "acacia_net_entity_find"
 returns = "u32"
 skip_csharp = true

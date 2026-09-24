@@ -56,4 +56,16 @@ public static partial class Network
         ArgumentNullException.ThrowIfNull(node);
         NetStatus.ThrowIfError(NativeMethods.acacia_net_entity_set_owner(node.Inner, owner.Raw), "acacia_net_entity_set_owner");
     }
+
+    /// <summary>
+    /// Disconnect one connected client on the authority. Inside a script callback the disconnect
+    /// applies when the callback commits; a client that is not connected is ignored.
+    /// <see cref="ClientDisconnected"/> follows.
+    /// </summary>
+    public static void Disconnect(ClientId peer)
+    {
+        if (!peer.IsValid)
+            throw new ArgumentException("ClientId.None does not identify a client.", nameof(peer));
+        NetStatus.ThrowIfError(NativeMethods.acacia_net_peer_disconnect(peer.Raw), "acacia_net_peer_disconnect");
+    }
 }

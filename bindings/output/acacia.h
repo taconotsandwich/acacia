@@ -1798,6 +1798,7 @@ uint32_t acacia_net_interest_subscribe(uint64_t peer, acacia_entity entity, uint
 uint32_t acacia_net_entity_identity(acacia_entity entity, acacia_ffi_network_identity* out_identity);
 uint32_t acacia_net_entity_set_owner(acacia_entity entity, uint64_t owner);
 uint8_t acacia_net_peer_ready(uint64_t peer);
+uint32_t acacia_net_peer_disconnect(uint64_t peer);
 uint32_t acacia_net_entity_find(uint64_t id, acacia_entity* out_entity);
 uint32_t acacia_net_session_status(acacia_ffi_session_status* out_status);
 uint32_t acacia_net_session_stats(acacia_ffi_net_stats* out_stats);

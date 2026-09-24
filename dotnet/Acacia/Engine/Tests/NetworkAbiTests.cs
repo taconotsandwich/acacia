@@ -12,6 +12,7 @@ public sealed class NetworkAbiTests
         "acacia_net_script_rpc_send",
         "acacia_net_entity_identity",
         "acacia_net_peer_ready",
+        "acacia_net_peer_disconnect",
         "acacia_net_time",
         "acacia_net_acknowledge_input",
         "acacia_net_input_ack",
@@ -59,6 +60,7 @@ public sealed class NetworkAbiTests
         {
             Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_entity_identity", out _));
             Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_entity_set_owner", out _));
+            Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_peer_disconnect", out _));
         }
         finally { NativeLibrary.Free(handle); }
     }

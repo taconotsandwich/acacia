@@ -100,7 +100,8 @@ pub use entity::{
 };
 #[cfg(feature = "script-replication")]
 pub use identity::{
-    network_identity, set_network_owner, NetworkIdentity, NetworkIdentityError, NetworkScriptExt,
+    disconnect_network_peer, network_identity, set_network_owner, NetworkIdentity,
+    NetworkIdentityError, NetworkScriptExt,
 };
 #[cfg(feature = "script-replication")]
 pub use lookup::network_entity;

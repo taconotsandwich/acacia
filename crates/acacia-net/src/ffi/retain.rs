@@ -30,6 +30,7 @@ pub fn retain_managed_exports() {
     #[cfg(any(feature = "quic", feature = "websocket"))]
     std::hint::black_box(super::acacia_net_managed_validator_revoke_v1 as *const () as usize);
     std::hint::black_box(super::acacia_net_message_type_id_from_path as *const () as usize);
+    std::hint::black_box(super::acacia_net_peer_disconnect as *const () as usize);
     std::hint::black_box(super::acacia_net_peer_ready as *const () as usize);
     #[cfg(feature = "quic")]
     std::hint::black_box(
