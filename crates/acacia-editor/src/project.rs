@@ -193,12 +193,10 @@ pub use css_authoring::edit_css_stylesheet_field_journaled;
 use data_inspector::read_data_document;
 #[cfg(test)]
 use data_inspector::{DATA_HINT_GROUP, data_inspector_fields, data_kind_label};
-#[cfg(any(
-    test,
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-timeline"
-))]
-use data_types::{ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE, TIMELINE_DATA_TYPE};
+#[cfg(any(test, feature = "editor-package-acacia-timeline"))]
+use data_types::TIMELINE_DATA_TYPE;
+#[cfg(any(test, feature = "editor-package-acacia-animation3d"))]
+use data_types::{ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE};
 use data_types::{is_animation_clip_data_type, is_timeline_type};
 pub use error::EditorProjectError;
 #[cfg(feature = "editor-package-acacia-graph")]

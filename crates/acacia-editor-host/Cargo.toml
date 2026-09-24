@@ -58,6 +58,7 @@ editor-package-acacia-animation3d = [
     "acacia-animation3d/runtime",
     "acacia-world-hydrate/animation3d",
     "acacia-editor-manifest?/editor-package-acacia-animation3d",
+    "acacia-editor?/editor-package-acacia-animation3d",
 ]
 editor-package-acacia-audio = ["acacia-editor-manifest?/editor-package-acacia-audio"]
 editor-package-acacia-behavior = ["acacia-editor-manifest?/editor-package-acacia-behavior"]
