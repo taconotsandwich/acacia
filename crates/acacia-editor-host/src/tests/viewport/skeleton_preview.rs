@@ -1,6 +1,12 @@
 use super::*;
 use acacia_editor::state::SkeletonBoneView;
 
+// The bind pose sits above the ground plane: on it, the grid's red X axis would
+// cover the orange bind markers in the rasterized preview.
+fn bind(index: usize) -> Vec3 {
+    Vec3::new(index as f32, 1.0, 0.0)
+}
+
 fn pose() -> SkeletonPoseView {
     SkeletonPoseView {
         bones: (0..2)
@@ -12,8 +18,8 @@ fn pose() -> SkeletonPoseView {
                 rest_rotation: Quat::IDENTITY.to_array(),
                 rest_scale: [1.0; 3],
                 rest_model: Mat4::from_translation(Vec3::Y * index as f32).to_cols_array(),
-                inverse_bind: Mat4::from_translation(-Vec3::X * index as f32).to_cols_array(),
-                bind_model: Mat4::from_translation(Vec3::X * index as f32).to_cols_array(),
+                inverse_bind: Mat4::from_translation(-bind(index)).to_cols_array(),
+                bind_model: Mat4::from_translation(bind(index)).to_cols_array(),
             })
             .collect(),
         bounds_min: [0.0; 3],
@@ -28,7 +34,7 @@ fn preview_geometry_exposes_rest_bind_difference_in_the_actual_mesh_transforms()
     assert_eq!(rest.len(), 3);
     assert_eq!(bind.len(), 3);
     assert_eq!(rest[1].transform.position, Vec3::Y);
-    assert_eq!(bind[1].transform.position, Vec3::X);
+    assert_eq!(bind[1].transform.position, Vec3::new(1.0, 1.0, 0.0));
     assert!(rest.iter().all(|marker| marker.color == 0));
     assert!(bind.iter().all(|marker| marker.color == 1));
     let overlay = pose_markers(&pose(), SkeletonPreviewMode::Overlay, Some(1));
@@ -63,7 +69,20 @@ fn skeleton_preview_rasterizes_both_poses_and_replaces_previous_markers() {
             format_version: acacia_node::NODE_FILE_FORMAT,
             settings: Default::default(),
         },
-        nodes: vec![],
+        nodes: vec![acacia_node::NodeData {
+            id: AssetId::new().uuid(),
+            name: "Root".into(),
+            order: 0,
+            parent: None,
+            dimension: Some("general".into()),
+            transform_3d: None,
+            transform_2d: None,
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
+            refs: Default::default(),
+            instance: None,
+            overrides: None,
+        }],
     };
     let render = |renderer: &mut ViewportRenderer| {
         renderer
@@ -74,12 +93,13 @@ fn skeleton_preview_rasterizes_both_poses_and_replaces_previous_markers() {
             .unwrap()
     };
     renderer.reload_world(&world).unwrap();
+    let root_entities = renderer.world_entity_count();
     renderer.show_skeleton_pose(&pose(), SkeletonPreviewMode::Rest, None, true);
-    assert_eq!(renderer.world_entity_count(), 3);
+    assert_eq!(renderer.world_entity_count(), root_entities + 3);
     let old_entities = renderer.world_entities.clone();
     let rest = render(&mut renderer);
     renderer.reload_world(&world).unwrap();
-    assert_eq!(renderer.world_entity_count(), 0);
+    assert_eq!(renderer.world_entity_count(), root_entities);
     for entity in old_entities {
         assert!(
             renderer
@@ -90,7 +110,7 @@ fn skeleton_preview_rasterizes_both_poses_and_replaces_previous_markers() {
         );
     }
     renderer.show_skeleton_pose(&pose(), SkeletonPreviewMode::Bind, None, false);
-    assert_eq!(renderer.world_entity_count(), 3);
+    assert_eq!(renderer.world_entity_count(), root_entities + 3);
     let bind = render(&mut renderer);
     let changed = rest
         .chunks_exact(4)
@@ -102,7 +122,7 @@ fn skeleton_preview_rasterizes_both_poses_and_replaces_previous_markers() {
         "changing rest to bind must change rendered pixels; changed {changed}"
     );
     renderer.reload_world(&world).unwrap();
-    assert_eq!(renderer.world_entity_count(), 0);
+    assert_eq!(renderer.world_entity_count(), root_entities);
     let empty = render(&mut renderer);
     let blue = |pixels: &[u8]| {
         pixels
@@ -118,10 +138,14 @@ fn skeleton_preview_rasterizes_both_poses_and_replaces_previous_markers() {
     };
     assert!(
         blue(&rest) > blue(&empty) + 32,
-        "the rest pose must rasterize blue markers"
+        "the rest pose must rasterize blue markers; rest {}, empty {}",
+        blue(&rest),
+        blue(&empty)
     );
     assert!(
         orange(&bind) > orange(&empty) + 32,
-        "the bind pose must rasterize orange markers"
+        "the bind pose must rasterize orange markers; bind {}, empty {}",
+        orange(&bind),
+        orange(&empty)
     );
 }
