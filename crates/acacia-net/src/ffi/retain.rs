@@ -48,10 +48,6 @@ pub fn retain_managed_exports() {
     std::hint::black_box(
         super::acacia_net_quic_generate_local_development_identity as *const () as usize,
     );
-    #[cfg(feature = "quic")]
-    std::hint::black_box(super::acacia_net_quic_host_authenticated_v1 as *const () as usize);
-    #[cfg(feature = "quic")]
-    std::hint::black_box(super::acacia_net_quic_listen_authenticated_v1 as *const () as usize);
     std::hint::black_box(super::acacia_net_register_recv as *const () as usize);
     std::hint::black_box(super::acacia_net_register_send as *const () as usize);
     std::hint::black_box(super::acacia_net_rpc_send as *const () as usize);
