@@ -105,6 +105,9 @@ internal sealed class ScriptCachedDynamicField
         _parsedValue = null;
     }
 
+    // A skipped same-value write still restamps, so every set invalidates enumerators.
+    internal void Restamp() => BumpManagedVersion();
+
     internal void Install(
         ScriptDynamicEncoding encoding,
         ScriptDynamicFieldFlags flags,
@@ -517,6 +520,8 @@ internal sealed partial class ScriptOwnerCache
         ScriptOwnerCache cache = EnsureFixed();
         byte[] fixedBytes = cache.RequireCommittedFixedBytes();
         ValidateFixedRange(fixedBytes.Length, offset, value.Length, fieldId);
+        if (t_implicitWriteDepth > 0 && cache.IsUnchangedImplicitWrite(fieldId, offset, value))
+            return;
         byte[] encoded = value.ToArray();
         if (t_implicitWriteDepth > 0)
         {
@@ -570,6 +575,11 @@ internal sealed partial class ScriptOwnerCache
     {
         ScriptOwnerCache cache = EnsureDynamic(fieldId, resolveReferences: false);
         ScriptCachedDynamicField field = cache._dynamicFields[fieldId];
+        if (t_implicitWriteDepth > 0 && cache.IsUnchangedImplicitWrite(fieldId, -1, value))
+        {
+            field.Restamp();
+            return;
+        }
         byte[] staged = value.ToArray();
         if (t_implicitWriteDepth > 0)
         {

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 
 namespace Acacia.Engine;
 
@@ -157,6 +158,52 @@ internal sealed partial class ScriptOwnerCache
 
     private static ImplicitWriteBatch ImplicitBatchForWrite()
         => t_implicitWriteBatch ??= new ImplicitWriteBatch();
+
+    // An implicit write equal to this cache's reads and to the batch's staged value changes
+    // nothing, so it is skipped; it still validates so it throws wherever staging would.
+    private bool IsUnchangedImplicitWrite(uint fieldId, int fixedOffset, ReadOnlySpan<byte> value)
+    {
+        bool isFixed = fixedOffset >= 0;
+        ReadOnlySpan<byte> current;
+        ulong expectedFieldRevision;
+        if (isFixed)
+        {
+            current = RequireFixedBytes().AsSpan(fixedOffset, value.Length);
+            expectedFieldRevision = FixedRevision;
+        }
+        else
+        {
+            ScriptCachedDynamicField field = _dynamicFields[fieldId];
+            current = field.Bytes;
+            expectedFieldRevision = field.Revision;
+        }
+        if (!value.SequenceEqual(current))
+            return false;
+        ImplicitWriteBatch? batch = t_implicitWriteBatch;
+        if (batch is null)
+        {
+            ImplicitWriteBatch.ValidateStageArguments(
+                isFixed,
+                fixedOffset,
+                OwnerRevision,
+                expectedFieldRevision);
+            return true;
+        }
+        // After a boundary reset the staged value lives only in the batch.
+        if (batch.TryGetStagedValue(Owner, fieldId, out byte[]? staged) &&
+            !value.SequenceEqual(staged))
+        {
+            return false;
+        }
+        batch.ValidateStage(
+            this,
+            fieldId,
+            isFixed,
+            fixedOffset,
+            OwnerRevision,
+            expectedFieldRevision);
+        return true;
+    }
 
     private void CommitImplicitWrites(ImplicitOwnerWriteSet ownerWrites)
     {
@@ -463,7 +510,23 @@ internal sealed partial class ScriptOwnerCache
             }
         }
 
-        private static void ValidateStageArguments(
+        internal bool TryGetStagedValue(
+            ScriptOwnerKey owner,
+            uint fieldId,
+            [NotNullWhen(true)] out byte[]? value)
+        {
+            if (_writes is not null &&
+                _writes.TryGetValue(owner, out ImplicitOwnerWriteSet? ownerWrites) &&
+                ownerWrites.Writes.TryGetValue(fieldId, out ImplicitFieldWrite write))
+            {
+                value = write.Value;
+                return true;
+            }
+            value = null;
+            return false;
+        }
+
+        internal static void ValidateStageArguments(
             bool isFixed,
             int fixedOffset,
             ulong expectedOwnerRevision,
