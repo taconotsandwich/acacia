@@ -110,15 +110,8 @@ pub(super) fn graph_node_output_slot(node: &GraphNode) -> Option<u8> {
 }
 
 pub(super) fn state_output_slot(nodes: &[GraphNode], state: &State) -> Option<u8> {
-    let start = state.sub_graph_range.start as usize;
-    let end = state.sub_graph_range.end as usize;
-    if start >= end || end > nodes.len() {
-        return None;
-    }
-    nodes[start..end]
-        .iter()
-        .rev()
-        .find_map(graph_node_output_slot)
+    let pose = nodes.get(usize::from(state.pose?))?;
+    graph_node_output_slot(pose)
 }
 
 pub(super) fn state_clip_ended(
@@ -127,68 +120,118 @@ pub(super) fn state_clip_ended(
     ctx: &EvalContext<'_>,
     state: &State,
 ) -> bool {
-    let start = state.sub_graph_range.start as usize;
-    let end = state.sub_graph_range.end as usize;
-    if start >= end || end > nodes.len() {
+    let Some(GraphNode::SampleClip {
+        clip,
+        cursor_offset,
+        speed_param: _,
+        out: _,
+    }) = state.pose.and_then(|pose| nodes.get(usize::from(pose)))
+    else {
+        return false;
+    };
+    if *cursor_offset as usize + 4 > state_blob.len() {
         return false;
     }
-
-    nodes[start..end].iter().any(|node| {
-        let GraphNode::SampleClip {
-            clip,
-            cursor_offset,
-            speed_param: _,
-            out: _,
-        } = node
-        else {
-            return false;
-        };
-        if *cursor_offset as usize + 4 > state_blob.len() {
-            return false;
-        }
-        let Some(clip) = resolve_clip_asset(ctx.asset_server, clip.clip_id) else {
-            return false;
-        };
-        clip.loop_mode == crate::clip::LoopMode::Once
-            && clip.duration > 0.0
-            && read_f32(state_blob, *cursor_offset) >= clip.duration
-    })
+    let Some(clip) = resolve_clip_asset(ctx.asset_server, clip.clip_id) else {
+        return false;
+    };
+    clip.loop_mode == crate::clip::LoopMode::Once
+        && clip.duration > 0.0
+        && read_f32(state_blob, *cursor_offset) >= clip.duration
 }
 
-pub(super) fn transition_blend_pose_and_delta(
+/// The nodes `state` owns, when they follow its machine's node at `first`.
+pub(super) fn state_nodes(
     nodes: &[GraphNode],
-    previous_state: &State,
-    target_state: &State,
-    alpha: f32,
-    skeleton: &Skeleton,
-    arena: &PoseArena,
-    slot_root_motion: &[RootMotionDelta],
-) -> Option<(PoseBuffer, RootMotionDelta)> {
-    let previous = state_output_slot(nodes, previous_state);
-    let target = state_output_slot(nodes, target_state);
-    match (previous, target) {
-        (Some(previous_slot), Some(target_slot)) => {
-            let previous_pose = arena.slot(previous_slot).clone();
-            let target_pose = arena.slot(target_slot).clone();
-            let mut out = PoseBuffer::from_rest_pose(skeleton);
-            blend::lerp_blend(&previous_pose, &target_pose, alpha, &mut out);
-            Some((
-                out,
-                blend_root_motion(
-                    get_slot_root_motion(slot_root_motion, previous_slot),
-                    get_slot_root_motion(slot_root_motion, target_slot),
-                    alpha,
-                ),
-            ))
+    state: &State,
+    first: usize,
+) -> Option<std::ops::Range<usize>> {
+    let range = usize::from(state.nodes.start)..usize::from(state.nodes.end);
+    (first <= range.start && range.start < range.end && range.end <= nodes.len()).then_some(range)
+}
+
+/// Where the nodes a machine's states own end; they start at `first`.
+pub(super) fn states_end(nodes: &[GraphNode], states: &[State], first: usize) -> usize {
+    states
+        .iter()
+        .filter_map(|state| state_nodes(nodes, state, first))
+        .map(|range| range.end)
+        .max()
+        .unwrap_or(first)
+}
+
+/// Zeroes the blob bytes `node` keeps, which is its spawn state.
+pub(super) fn reset_node_state(node: &GraphNode, state: &mut [u8]) {
+    let mut zero = |offset: u32, size: usize| {
+        if let Some(bytes) = state
+            .get_mut(offset as usize..)
+            .and_then(|rest| rest.get_mut(..size))
+        {
+            bytes.fill(0);
         }
-        (Some(previous_slot), None) => Some((
-            arena.slot(previous_slot).clone(),
-            get_slot_root_motion(slot_root_motion, previous_slot),
-        )),
-        (None, Some(target_slot)) => Some((
-            arena.slot(target_slot).clone(),
-            get_slot_root_motion(slot_root_motion, target_slot),
-        )),
+    };
+    match node {
+        GraphNode::SampleClip { cursor_offset, .. } => zero(*cursor_offset, 4),
+        GraphNode::BlendSpace1D { entries, .. } => {
+            for entry in entries {
+                zero(entry.cursor_offset, 4);
+            }
+        }
+        GraphNode::BlendSpace2D { entries, .. } => {
+            for entry in entries {
+                zero(entry.cursor_offset, 4);
+            }
+        }
+        GraphNode::StateMachine { state_offset, .. } => {
+            zero(*state_offset, STATE_MACHINE_STATE_BYTES as usize)
+        }
+        GraphNode::MotionMatch { state_offset, .. } => {
+            zero(*state_offset, MOTION_MATCH_STATE_BYTES as usize)
+        }
+        GraphNode::Inertialize { state_offset, .. } => {
+            zero(*state_offset, INERTIALIZE_STATE_BYTES as usize)
+        }
+        GraphNode::LookAt {
+            state_offset,
+            config,
+            ..
+        } => zero(
+            *state_offset,
+            config.bone_chain.len() * LOOK_AT_BONE_STATE_BYTES as usize,
+        ),
+        GraphNode::FootPlacement { state_offset, .. } => {
+            zero(*state_offset, FOOT_PLACEMENT_STATE_BYTES as usize)
+        }
+        _ => {}
+    }
+}
+
+/// A pose and the root motion it moved by.
+pub(super) type Side<'a> = (&'a PoseBuffer, RootMotionDelta);
+
+/// Writes the pose a transition shows into `out`: `previous` fading out as
+/// `alpha` goes from 0 to 1 and `target` fading in. Returns the blended root
+/// motion and the weight `target` got; a missing side leaves the other whole.
+/// With neither side, returns `None` and leaves `out` as it is.
+pub(super) fn blend_sides(
+    previous: Option<Side<'_>>,
+    target: Option<Side<'_>>,
+    alpha: f32,
+    out: &mut PoseBuffer,
+) -> Option<(RootMotionDelta, f32)> {
+    match (previous, target) {
+        (Some((previous, from)), Some((target, to))) => {
+            blend::lerp_blend(previous, target, alpha, out);
+            Some((blend_root_motion(from, to, alpha), alpha))
+        }
+        (Some((pose, delta)), None) => {
+            out.transforms.clone_from(&pose.transforms);
+            Some((delta, 0.0))
+        }
+        (None, Some((pose, delta))) => {
+            out.transforms.clone_from(&pose.transforms);
+            Some((delta, 1.0))
+        }
         (None, None) => None,
     }
 }

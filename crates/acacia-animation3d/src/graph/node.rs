@@ -10,6 +10,8 @@ use crate::sync::SyncGroupConfig;
 
 pub const STATE_MACHINE_STATE_BYTES: u32 = 16;
 pub const STATE_MACHINE_NO_TARGET: u16 = u16::MAX;
+pub const MOTION_MATCH_STATE_BYTES: u32 = 16;
+pub const INERTIALIZE_STATE_BYTES: u32 = 64;
 pub const LOOK_AT_BONE_STATE_BYTES: u32 = 16;
 /// One `f32`: the smoothed vertical hip offset, in model space.
 pub const FOOT_PLACEMENT_STATE_BYTES: u32 = 4;
@@ -21,8 +23,10 @@ pub const FOOT_PLACEMENT_STATE_BYTES: u32 = 4;
 /// A single node in the compiled animation graph.
 ///
 /// Each node reads from upstream nodes via `u8` slot indices and writes its
-/// output pose to the slot indicated by `out`. The graph is evaluated
-/// bottom-up so that every node's inputs are ready before it runs.
+/// output pose to the slot indicated by `out`. Nodes run in array order, so
+/// every node's inputs are ready before it runs, except the nodes a state
+/// machine's states own: they follow the machine and run when it runs their
+/// state (see [`State::nodes`]).
 #[derive(Debug, Clone, Serialize)]
 pub enum GraphNode {
     SampleClip {
@@ -139,7 +143,8 @@ pub enum GraphNode {
 /// A fully compiled animation graph ready for evaluation.
 ///
 /// Produced by the graph compiler from the editor-authored asset. Contains a
-/// flat array of [`GraphNode`]s in evaluation order, a shared
+/// flat array of [`GraphNode`]s in evaluation order (a state machine's
+/// states' nodes follow the machine), a shared
 /// [`ParameterLayout`], and bookkeeping metadata.
 #[derive(Debug, Clone, Serialize)]
 pub struct AnimationGraph {
@@ -178,7 +183,13 @@ pub struct StateDebugInfo {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct State {
     pub name: String,
-    pub sub_graph_range: std::ops::Range<u16>,
+    /// The node whose pose the state shows; `None` shows the rest pose.
+    pub pose: Option<u16>,
+    /// The nodes only this state feeds, nested machines' states included.
+    /// They follow the machine node, run only while the machine shows the
+    /// state and return to their spawn state when the machine enters it.
+    /// Empty when the state shares its pose with the rest of the graph.
+    pub nodes: std::ops::Range<u16>,
     pub tags: Vec<String>,
 }
 

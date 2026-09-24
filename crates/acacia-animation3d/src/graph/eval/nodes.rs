@@ -8,9 +8,25 @@ mod motion_matching;
 mod state_machine;
 
 impl Evaluation<'_, '_, '_, '_> {
-    pub(super) fn evaluate_node(&mut self, node: &GraphNode) {
+    /// Runs the nodes in `range` in order. A state machine runs the nodes its
+    /// states own itself, so they are passed over here.
+    pub(super) fn run(&mut self, range: std::ops::Range<usize>) {
+        let nodes = self.nodes;
+        let mut index = range.start;
+        while index < range.end {
+            let node = &nodes[index];
+            index += 1;
+            if let GraphNode::StateMachine { states, .. } = node {
+                self.evaluate_state_machine(node, index);
+                index = states_end(nodes, states, index);
+            } else {
+                self.evaluate_node(node);
+            }
+        }
+    }
+
+    fn evaluate_node(&mut self, node: &GraphNode) {
         let handled = self.evaluate_basic(node)
-            || self.evaluate_state_machine(node)
             || self.evaluate_montage(node)
             || self.evaluate_blend_spaces(node)
             || self.evaluate_constraints(node)

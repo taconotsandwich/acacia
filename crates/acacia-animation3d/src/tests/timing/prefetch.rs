@@ -339,8 +339,8 @@ fn a_later_state_clip_start_stays_held_while_the_first_state_plays() {
             "frame {frame}"
         );
         if state == 0 {
-            // Every state's clip runs from the graph's first pass, so its
-            // cursor leaves the start segment long before the state is entered.
+            // The second state's clip does not run until the state is
+            // entered, which restarts it at the start segment held here.
             assert!(referenced(&streaming, start), "frame {frame}");
         } else if !entered {
             entered = true;

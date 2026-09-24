@@ -151,7 +151,9 @@ impl TransitionCondition {
 /// Walks the `nodes` array in order, match-dispatching each node. Each node
 /// reads from upstream pose slots and writes its result to the slot indicated
 /// by its `out` field. The array is assumed to be in topological order so
-/// that every node's inputs are ready before it executes.
+/// that every node's inputs are ready before it executes, except the nodes a
+/// state machine's states own: they follow the machine, which runs only the
+/// states it shows and restarts a state when it enters it.
 ///
 /// Returns the output pose slot index from the `Output` node, or `None` if the
 /// graph contains no `Output` node.
@@ -247,9 +249,7 @@ fn evaluate_detailed_inner<'graph, 'run, 'context, 'assets>(
         slot_root_motion: Vec::new(),
         slot_sampled_clips: Vec::new(),
     };
-    for node in nodes {
-        evaluation.evaluate_node(node);
-    }
+    evaluation.run(0..nodes.len());
     evaluation.finish()
 }
 

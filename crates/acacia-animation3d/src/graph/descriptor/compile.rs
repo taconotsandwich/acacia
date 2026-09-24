@@ -1,6 +1,8 @@
 use super::emit::{EmitNodeContext, emit_node};
 use super::*;
 
+mod ownership;
+
 pub fn compile_descriptor(
     descriptor: &AnimationGraphDescriptor,
 ) -> Result<AnimationGraph, DescriptorCompileError> {
@@ -19,26 +21,29 @@ pub fn compile_descriptor(
     }
 
     let sorted_ids = topological_sort(&descriptor.nodes, &node_by_id)?;
-    let mut slot_by_node: HashMap<AnimationNodeId, u8> = HashMap::new();
-    let mut node_index_by_id: HashMap<AnimationNodeId, u16> = HashMap::new();
+    let layout = ownership::layout(&sorted_ids, &node_by_id, descriptor.output);
+    // A machine precedes the nodes its states own, so every slot is known
+    // before any node is emitted.
+    let mut slot_by_node = HashMap::new();
+    let mut node_index_by_id = HashMap::new();
+    for (index, node_id) in layout.order.iter().enumerate() {
+        slot_by_node.insert(*node_id, index as u8);
+        node_index_by_id.insert(*node_id, index as u16);
+    }
     let mut state_offset = 0u32;
     let mut clip_references = Vec::new();
-    let mut nodes = Vec::with_capacity(sorted_ids.len() + 1);
-    let mut metadata = Vec::with_capacity(sorted_ids.len() + 1);
+    let mut nodes = Vec::with_capacity(layout.order.len() + 1);
+    let mut metadata = Vec::with_capacity(layout.order.len() + 1);
 
-    for node_id in sorted_ids {
-        let source = node_by_id[&node_id];
-        let out = slot_by_node.len() as u8;
-        let node_index = nodes.len() as u16;
-        slot_by_node.insert(node_id, out);
-        node_index_by_id.insert(node_id, node_index);
-
+    for (index, node_id) in layout.order.iter().enumerate() {
+        let source = node_by_id[node_id];
         nodes.push(emit_node(
             source,
-            out,
+            index as u8,
             EmitNodeContext {
                 slot_by_node: &slot_by_node,
                 node_index_by_id: &node_index_by_id,
+                state_nodes: &layout.states,
                 slots: &slots,
                 parameters: &parameter_bindings,
                 state_offset: &mut state_offset,

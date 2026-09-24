@@ -4,7 +4,7 @@ use glam::Mat4;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use crate::graph::node::AnimationGraph;
+use crate::graph::node::{AnimationGraph, GraphNode};
 use crate::inertialization::InertializationState;
 use crate::pose::PoseBuffer;
 use crate::root_motion::RootMotionDelta;
@@ -92,6 +92,25 @@ impl GraphRuntimeState {
         self.previous_previous_output_pose = None;
         self.previous_output_pose = None;
         self.previous_entity_global = None;
+    }
+
+    /// Drops what `node` keeps here, which returns it to its spawn state.
+    pub(super) fn reset_node(&mut self, node: &GraphNode) {
+        match node {
+            GraphNode::Inertialize { state_offset, .. } => {
+                self.inertializers.remove(state_offset);
+            }
+            GraphNode::MotionMatch { state_offset, .. } => {
+                self.motion_match_inertializers.remove(state_offset);
+                // The query in flight, if any, is never applied.
+                self.pending_motion_queries.remove(state_offset);
+            }
+            GraphNode::StateMachine { state_offset, .. } => {
+                self.state_machine_transition_poses.remove(state_offset);
+                self.state_machine_transition_deltas.remove(state_offset);
+            }
+            _ => {}
+        }
     }
 }
 

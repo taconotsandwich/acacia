@@ -8,6 +8,7 @@ mod foot_placement;
 mod look_at;
 #[cfg(feature = "authoring")]
 mod motion_matching;
+mod state_machine;
 
 fn make_skeleton(bone_count: u16) -> Skeleton {
     Skeleton::new(
@@ -405,12 +406,14 @@ fn test_evaluate_state_machine_transition() {
             states: vec![
                 State {
                     name: "Idle".into(),
-                    sub_graph_range: 0..0,
+                    pose: None,
+                    nodes: 0..0,
                     tags: Vec::new(),
                 },
                 State {
                     name: "Run".into(),
-                    sub_graph_range: 0..0,
+                    pose: None,
+                    nodes: 0..0,
                     tags: Vec::new(),
                 },
             ],
@@ -465,17 +468,20 @@ fn test_evaluate_state_machine_interruptible_transition_accepts_higher_priority(
             states: vec![
                 State {
                     name: "Idle".into(),
-                    sub_graph_range: 0..0,
+                    pose: None,
+                    nodes: 0..0,
                     tags: Vec::new(),
                 },
                 State {
                     name: "Run".into(),
-                    sub_graph_range: 0..0,
+                    pose: None,
+                    nodes: 0..0,
                     tags: Vec::new(),
                 },
                 State {
                     name: "Jump".into(),
-                    sub_graph_range: 0..0,
+                    pose: None,
+                    nodes: 0..0,
                     tags: Vec::new(),
                 },
             ],

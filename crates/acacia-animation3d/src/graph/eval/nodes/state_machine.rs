@@ -1,329 +1,376 @@
 use super::*;
 
+use std::cmp::Reverse;
+
+/// A state machine node and where its fields live in the state blob.
+struct Machine<'graph> {
+    states: &'graph [State],
+    transitions: &'graph [Transition],
+    offset: u32,
+    /// The index of the first node its states own.
+    first: usize,
+}
+
+impl Machine<'_> {
+    /// The state index stored at `field`, clamped to a valid state.
+    fn read(&self, blob: &[u8], field: u32) -> usize {
+        usize::from(read_u16(blob, self.offset + field)).min(self.states.len() - 1)
+    }
+
+    fn in_transition(&self, blob: &[u8]) -> bool {
+        let target = read_u16(blob, self.offset + STATE_MACHINE_TARGET_OFFSET);
+        target != STATE_MACHINE_NO_TARGET
+            && read_f32(blob, self.offset + STATE_MACHINE_DURATION_OFFSET) > 0.0
+            && usize::from(target) < self.states.len()
+    }
+
+    /// Shows `state` with no transition running.
+    fn settle(&self, blob: &mut [u8], state: u16) {
+        let offset = self.offset;
+        write_u16(blob, offset + STATE_MACHINE_CURRENT_OFFSET, state);
+        write_u16(blob, offset + STATE_MACHINE_PREVIOUS_OFFSET, state);
+        write_u16(
+            blob,
+            offset + STATE_MACHINE_TARGET_OFFSET,
+            STATE_MACHINE_NO_TARGET,
+        );
+        write_u16(
+            blob,
+            offset + STATE_MACHINE_ACTIVE_TRANSITION_OFFSET,
+            STATE_MACHINE_NO_TARGET,
+        );
+        write_f32(blob, offset + STATE_MACHINE_ELAPSED_OFFSET, 0.0);
+        write_f32(blob, offset + STATE_MACHINE_DURATION_OFFSET, 0.0);
+    }
+
+    /// Starts transition `index`, blending from state `previous`.
+    fn begin(&self, blob: &mut [u8], previous: usize, index: usize, transition: &Transition) {
+        let offset = self.offset;
+        write_u16(
+            blob,
+            offset + STATE_MACHINE_PREVIOUS_OFFSET,
+            previous as u16,
+        );
+        write_u16(
+            blob,
+            offset + STATE_MACHINE_TARGET_OFFSET,
+            transition.target,
+        );
+        write_u16(
+            blob,
+            offset + STATE_MACHINE_ACTIVE_TRANSITION_OFFSET,
+            index as u16,
+        );
+        write_f32(blob, offset + STATE_MACHINE_ELAPSED_OFFSET, 0.0);
+        write_f32(
+            blob,
+            offset + STATE_MACHINE_DURATION_OFFSET,
+            transition.duration,
+        );
+    }
+}
+
+/// The highest-priority transition whose condition holds; the first listed
+/// wins a tie.
+fn choose<'graph>(
+    candidates: impl Iterator<Item = (usize, &'graph Transition)>,
+    params: &AnimationParameters,
+    clip_ended: bool,
+) -> Option<(usize, &'graph Transition)> {
+    candidates
+        .filter(|(_, transition)| transition.condition.evaluate(params, clip_ended))
+        .min_by_key(|(_, transition)| Reverse(transition.priority))
+}
+
 impl Evaluation<'_, '_, '_, '_> {
-    pub(super) fn evaluate_state_machine(&mut self, node: &GraphNode) -> bool {
-        let Evaluation {
-            nodes,
-            state,
-            runtime,
-            params,
-            arena,
-            ctx,
-            slot_root_motion,
-            slot_sampled_clips,
-            ..
-        } = self;
-        match node {
-            GraphNode::StateMachine {
-                states,
-                transitions,
-                state_offset,
-                out,
-            } => {
-                if states.is_empty() {
-                    return true;
-                }
-
-                let current_offset = *state_offset + STATE_MACHINE_CURRENT_OFFSET;
-                let previous_offset = *state_offset + STATE_MACHINE_PREVIOUS_OFFSET;
-                let target_offset = *state_offset + STATE_MACHINE_TARGET_OFFSET;
-                let elapsed_offset = *state_offset + STATE_MACHINE_ELAPSED_OFFSET;
-                let duration_offset = *state_offset + STATE_MACHINE_DURATION_OFFSET;
-
-                let current_idx = (read_u16(state, current_offset) as usize).min(states.len() - 1);
-                let target_raw = read_u16(state, target_offset);
-                let transition_duration = read_f32(state, duration_offset);
-                let in_transition = target_raw != STATE_MACHINE_NO_TARGET
-                    && transition_duration > 0.0
-                    && (target_raw as usize) < states.len();
-
-                // Collect applicable transitions (from current state or Any).
-                // Sort by priority descending and pick the first one whose
-                // condition evaluates to true.
-                if !in_transition {
-                    let mut candidates: Vec<(usize, &Transition)> = transitions
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, transition)| match transition.source {
-                            TransitionSource::State(s) => s as usize == current_idx,
-                            TransitionSource::Any => true,
-                        })
-                        .collect();
-                    candidates
-                        .sort_by_key(|(_, transition)| std::cmp::Reverse(transition.priority));
-
-                    let clip_ended = state_clip_ended(nodes, state, ctx, &states[current_idx]);
-
-                    for (transition_index, t) in &candidates {
-                        // Skip self-transitions from Any.
-                        if t.target as usize == current_idx
-                            && let TransitionSource::Any = t.source
-                        {
-                            continue;
-                        }
-                        if !t.condition.evaluate(params, clip_ended) {
-                            continue;
-                        }
-                        if t.duration > 0.0 {
-                            write_u16(state, previous_offset, current_idx as u16);
-                            write_u16(state, target_offset, t.target);
-                            write_u16(
-                                state,
-                                *state_offset + STATE_MACHINE_ACTIVE_TRANSITION_OFFSET,
-                                *transition_index as u16,
-                            );
-                            write_f32(state, elapsed_offset, 0.0);
-                            write_f32(state, duration_offset, t.duration);
-                        } else {
-                            write_u16(state, current_offset, t.target);
-                            write_u16(state, previous_offset, t.target);
-                            write_u16(state, target_offset, STATE_MACHINE_NO_TARGET);
-                            write_u16(
-                                state,
-                                *state_offset + STATE_MACHINE_ACTIVE_TRANSITION_OFFSET,
-                                STATE_MACHINE_NO_TARGET,
-                            );
-                            write_f32(state, elapsed_offset, 0.0);
-                            write_f32(state, duration_offset, 0.0);
-                        }
-                        break;
-                    }
-                }
-
-                let target_raw = read_u16(state, target_offset);
-                let transition_duration = read_f32(state, duration_offset);
-                let mut in_transition = target_raw != STATE_MACHINE_NO_TARGET
-                    && transition_duration > 0.0
-                    && (target_raw as usize) < states.len();
-
-                if in_transition {
-                    let previous_idx =
-                        (read_u16(state, previous_offset) as usize).min(states.len() - 1);
-                    let target_idx = (target_raw as usize).min(states.len() - 1);
-                    let elapsed = read_f32(state, elapsed_offset);
-
-                    let active_transition_index = read_u16(
-                        state,
-                        *state_offset + STATE_MACHINE_ACTIVE_TRANSITION_OFFSET,
-                    );
-                    if let Some(active_transition) = transitions
-                        .get(active_transition_index as usize)
-                        .filter(|transition| transition.interruptible)
-                    {
-                        let mut candidates: Vec<(usize, &Transition)> = transitions
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, transition)| {
-                                if transition.target as usize == target_idx {
-                                    return false;
-                                }
-                                if transition.priority <= active_transition.priority {
-                                    return false;
-                                }
-                                match transition.source {
-                                    TransitionSource::State(source) => {
-                                        source as usize == target_idx
-                                    }
-                                    TransitionSource::Any => true,
-                                }
-                            })
-                            .collect();
-                        candidates
-                            .sort_by_key(|(_, transition)| std::cmp::Reverse(transition.priority));
-                        let clip_ended = state_clip_ended(nodes, state, ctx, &states[target_idx]);
-
-                        for (transition_index, candidate) in candidates {
-                            if !candidate.condition.evaluate(params, clip_ended) {
-                                continue;
-                            }
-
-                            let alpha = (elapsed / transition_duration).clamp(0.0, 1.0);
-                            let source_pose_and_delta = transition_blend_pose_and_delta(
-                                nodes,
-                                &states[previous_idx],
-                                &states[target_idx],
-                                alpha,
-                                ctx.skeleton,
-                                arena,
-                                slot_root_motion,
-                            );
-
-                            if candidate.duration > 0.0 {
-                                if let Some((pose, delta)) = source_pose_and_delta
-                                    && let Some(runtime) = runtime.as_deref_mut()
-                                {
-                                    runtime
-                                        .state_machine_transition_poses
-                                        .insert(*state_offset, pose);
-                                    runtime
-                                        .state_machine_transition_deltas
-                                        .insert(*state_offset, delta);
-                                }
-                                write_u16(state, previous_offset, target_idx as u16);
-                                write_u16(state, target_offset, candidate.target);
-                                write_u16(
-                                    state,
-                                    *state_offset + STATE_MACHINE_ACTIVE_TRANSITION_OFFSET,
-                                    transition_index as u16,
-                                );
-                                write_f32(state, elapsed_offset, 0.0);
-                                write_f32(state, duration_offset, candidate.duration);
-                            } else {
-                                write_u16(state, current_offset, candidate.target);
-                                write_u16(state, previous_offset, candidate.target);
-                                write_u16(state, target_offset, STATE_MACHINE_NO_TARGET);
-                                write_u16(
-                                    state,
-                                    *state_offset + STATE_MACHINE_ACTIVE_TRANSITION_OFFSET,
-                                    STATE_MACHINE_NO_TARGET,
-                                );
-                                write_f32(state, elapsed_offset, 0.0);
-                                write_f32(state, duration_offset, 0.0);
-                                if let Some(runtime) = runtime.as_deref_mut() {
-                                    runtime.state_machine_transition_poses.remove(state_offset);
-                                    runtime.state_machine_transition_deltas.remove(state_offset);
-                                }
-                                in_transition = false;
-                            }
-                            break;
-                        }
-                    }
-                }
-
-                if in_transition {
-                    let previous_idx =
-                        (read_u16(state, previous_offset) as usize).min(states.len() - 1);
-                    let target_idx =
-                        (read_u16(state, target_offset) as usize).min(states.len() - 1);
-                    let transition_duration = read_f32(state, duration_offset);
-                    let elapsed = read_f32(state, elapsed_offset);
-                    let next_elapsed = (elapsed + ctx.delta_time).min(transition_duration);
-                    let alpha = (next_elapsed / transition_duration).clamp(0.0, 1.0);
-                    write_f32(state, elapsed_offset, next_elapsed);
-
-                    let previous_pose_and_delta = runtime
-                        .as_deref()
-                        .and_then(|runtime| {
-                            let pose = runtime
-                                .state_machine_transition_poses
-                                .get(state_offset)?
-                                .clone();
-                            let delta = runtime
-                                .state_machine_transition_deltas
-                                .get(state_offset)
-                                .copied()
-                                .unwrap_or_default();
-                            Some((pose, delta))
-                        })
-                        .or_else(|| {
-                            state_output_slot(nodes, &states[previous_idx]).map(|slot| {
-                                (
-                                    arena.slot(slot).clone(),
-                                    get_slot_root_motion(slot_root_motion, slot),
-                                )
-                            })
-                        });
-                    let target_pose_and_delta =
-                        state_output_slot(nodes, &states[target_idx]).map(|slot| {
-                            (
-                                arena.slot(slot).clone(),
-                                get_slot_root_motion(slot_root_motion, slot),
-                            )
-                        });
-                    let previous_samples = state_output_slot(nodes, &states[previous_idx])
-                        .map(|slot| get_slot_sampled_clips(slot_sampled_clips, slot))
-                        .unwrap_or_default();
-                    let target_samples = state_output_slot(nodes, &states[target_idx])
-                        .map(|slot| get_slot_sampled_clips(slot_sampled_clips, slot))
-                        .unwrap_or_default();
-
-                    match (previous_pose_and_delta, target_pose_and_delta) {
-                        (
-                            Some((previous_pose, previous_delta)),
-                            Some((target_pose, target_delta)),
-                        ) => {
-                            blend::lerp_blend(
-                                &previous_pose,
-                                &target_pose,
-                                alpha,
-                                arena.slot_mut(*out),
-                            );
-                            set_slot_root_motion(
-                                slot_root_motion,
-                                *out,
-                                blend_root_motion(previous_delta, target_delta, alpha),
-                            );
-                            let samples = combine_weighted_sampled_clips(
-                                &[(previous_samples, 1.0 - alpha), (target_samples, alpha)],
-                                false,
-                            );
-                            set_slot_sampled_clips(slot_sampled_clips, *out, samples);
-                        }
-                        (None, Some((target_pose, delta))) => {
-                            arena
-                                .slot_mut(*out)
-                                .transforms
-                                .clone_from(&target_pose.transforms);
-                            set_slot_root_motion(slot_root_motion, *out, delta);
-                            set_slot_sampled_clips(slot_sampled_clips, *out, target_samples);
-                        }
-                        (Some((previous_pose, delta)), None) => {
-                            arena
-                                .slot_mut(*out)
-                                .transforms
-                                .clone_from(&previous_pose.transforms);
-                            set_slot_root_motion(slot_root_motion, *out, delta);
-                            set_slot_sampled_clips(slot_sampled_clips, *out, previous_samples);
-                        }
-                        (None, None) => {
-                            copy_rest_pose(ctx.skeleton, arena, *out);
-                            set_slot_root_motion(
-                                slot_root_motion,
-                                *out,
-                                RootMotionDelta::default(),
-                            );
-                            set_slot_sampled_clips(slot_sampled_clips, *out, Vec::new());
-                        }
-                    }
-
-                    if next_elapsed >= transition_duration {
-                        write_u16(state, current_offset, target_idx as u16);
-                        write_u16(state, previous_offset, target_idx as u16);
-                        write_u16(state, target_offset, STATE_MACHINE_NO_TARGET);
-                        write_u16(
-                            state,
-                            *state_offset + STATE_MACHINE_ACTIVE_TRANSITION_OFFSET,
-                            STATE_MACHINE_NO_TARGET,
-                        );
-                        write_f32(state, elapsed_offset, 0.0);
-                        write_f32(state, duration_offset, 0.0);
-                        if let Some(runtime) = runtime.as_deref_mut() {
-                            runtime.state_machine_transition_poses.remove(state_offset);
-                            runtime.state_machine_transition_deltas.remove(state_offset);
-                        }
-                        in_transition = false;
-                    }
-                }
-
-                if !in_transition {
-                    let active_idx =
-                        (read_u16(state, current_offset) as usize).min(states.len() - 1);
-                    if let Some(active_slot) = state_output_slot(nodes, &states[active_idx]) {
-                        copy_pose_slot(arena, active_slot, *out);
-                        let delta = get_slot_root_motion(slot_root_motion, active_slot);
-                        set_slot_root_motion(slot_root_motion, *out, delta);
-                        copy_slot_sampled_clips(slot_sampled_clips, active_slot, *out);
-                    } else {
-                        copy_rest_pose(ctx.skeleton, arena, *out);
-                        set_slot_root_motion(slot_root_motion, *out, RootMotionDelta::default());
-                        set_slot_sampled_clips(slot_sampled_clips, *out, Vec::new());
-                    }
-                }
-            }
-
-            // -----------------------------------------------------------------
-            _ => return false,
+    /// Runs the states the machine needs this frame, takes the transitions
+    /// that fire and shows the result. `first` is the index of the first node
+    /// its states own.
+    pub(super) fn evaluate_state_machine(&mut self, node: &GraphNode, first: usize) {
+        let GraphNode::StateMachine {
+            states,
+            transitions,
+            state_offset,
+            out,
+        } = node
+        else {
+            return;
+        };
+        if states.is_empty() {
+            return;
         }
-        true
+        let machine = Machine {
+            states,
+            transitions,
+            offset: *state_offset,
+            first,
+        };
+
+        if machine.in_transition(self.state) {
+            let previous = machine.read(self.state, STATE_MACHINE_PREVIOUS_OFFSET);
+            let target = machine.read(self.state, STATE_MACHINE_TARGET_OFFSET);
+            if previous != target && self.frozen(&machine).is_none() {
+                self.run_state(&machine, previous);
+            }
+            self.run_state(&machine, target);
+        } else {
+            self.decide(&machine);
+        }
+        if machine.in_transition(self.state) {
+            self.interrupt(&machine);
+        }
+        if machine.in_transition(self.state) {
+            self.blend_transition(&machine, *out);
+        } else {
+            self.show_current(&machine, *out);
+        }
+    }
+
+    /// Runs the current state, then takes the transition out of it that
+    /// fires, if any. `ClipEnded` reads the cursors the state just advanced.
+    fn decide(&mut self, machine: &Machine<'_>) {
+        let current = machine.read(self.state, STATE_MACHINE_CURRENT_OFFSET);
+        self.run_state(machine, current);
+        let clip_ended =
+            state_clip_ended(self.nodes, self.state, self.ctx, &machine.states[current]);
+        let candidates = machine
+            .transitions
+            .iter()
+            .enumerate()
+            .filter(|(_, transition)| match transition.source {
+                TransitionSource::State(source) => usize::from(source) == current,
+                TransitionSource::Any => usize::from(transition.target) != current,
+            });
+        let Some((index, transition)) = choose(candidates, self.params, clip_ended) else {
+            return;
+        };
+        if transition.duration > 0.0 {
+            // A state restarting itself blends from a copy of the pose it
+            // leaves, since entering it overwrites that pose.
+            let left = if usize::from(transition.target) == current {
+                self.state_pose(machine, current)
+            } else {
+                None
+            };
+            self.freeze(machine, left);
+            machine.begin(self.state, current, index, transition);
+        } else {
+            machine.settle(self.state, transition.target);
+            self.freeze(machine, None);
+        }
+        self.enter(machine, usize::from(transition.target));
+    }
+
+    /// Lets a higher-priority transition out of the target cut the running
+    /// one short, when the running one allows it.
+    fn interrupt(&mut self, machine: &Machine<'_>) {
+        let active = read_u16(
+            self.state,
+            machine.offset + STATE_MACHINE_ACTIVE_TRANSITION_OFFSET,
+        );
+        let Some(active) = machine
+            .transitions
+            .get(usize::from(active))
+            .filter(|transition| transition.interruptible)
+        else {
+            return;
+        };
+        let target = machine.read(self.state, STATE_MACHINE_TARGET_OFFSET);
+        let clip_ended =
+            state_clip_ended(self.nodes, self.state, self.ctx, &machine.states[target]);
+        let candidates = machine
+            .transitions
+            .iter()
+            .enumerate()
+            .filter(|(_, transition)| {
+                usize::from(transition.target) != target
+                    && transition.priority > active.priority
+                    && match transition.source {
+                        TransitionSource::State(source) => usize::from(source) == target,
+                        TransitionSource::Any => true,
+                    }
+            });
+        let Some((index, transition)) = choose(candidates, self.params, clip_ended) else {
+            return;
+        };
+        if transition.duration > 0.0 {
+            let shown = self.shown_pose(machine);
+            self.freeze(machine, shown);
+            machine.begin(self.state, target, index, transition);
+        } else {
+            machine.settle(self.state, transition.target);
+            self.freeze(machine, None);
+        }
+        self.enter(machine, usize::from(transition.target));
+    }
+
+    /// Advances the running transition and shows its blend. A transition that
+    /// has run its course leaves its target as the current state.
+    fn blend_transition(&mut self, machine: &Machine<'_>, out: u8) {
+        let elapsed_offset = machine.offset + STATE_MACHINE_ELAPSED_OFFSET;
+        let duration = read_f32(self.state, machine.offset + STATE_MACHINE_DURATION_OFFSET);
+        let elapsed = (read_f32(self.state, elapsed_offset) + self.ctx.delta_time).min(duration);
+        write_f32(self.state, elapsed_offset, elapsed);
+        let alpha = (elapsed / duration).clamp(0.0, 1.0);
+
+        let previous = machine.read(self.state, STATE_MACHINE_PREVIOUS_OFFSET);
+        let target = machine.read(self.state, STATE_MACHINE_TARGET_OFFSET);
+        // A frozen pose samples no clips: the states it came from have stopped.
+        let previous_slot = match self.frozen(machine) {
+            Some(_) => None,
+            None => state_output_slot(self.nodes, &machine.states[previous]),
+        };
+        let target_slot = state_output_slot(self.nodes, &machine.states[target]);
+
+        // The slot is taken out while the sides are read from the arena.
+        let empty = PoseBuffer {
+            transforms: Vec::new(),
+        };
+        let mut shown = std::mem::replace(self.arena.slot_mut(out), empty);
+        let (from, to) = self.sides(machine);
+        let blended = blend_sides(from, to, alpha, &mut shown);
+        *self.arena.slot_mut(out) = shown;
+        match blended {
+            Some((delta, weight)) => {
+                set_slot_root_motion(&mut self.slot_root_motion, out, delta);
+                let clips = |slot: Option<u8>| {
+                    slot.map(|slot| get_slot_sampled_clips(&self.slot_sampled_clips, slot))
+                        .unwrap_or_default()
+                };
+                let samples = combine_weighted_sampled_clips(
+                    &[
+                        (clips(previous_slot), 1.0 - weight),
+                        (clips(target_slot), weight),
+                    ],
+                    false,
+                );
+                set_slot_sampled_clips(&mut self.slot_sampled_clips, out, samples);
+            }
+            None => {
+                copy_rest_pose(self.ctx.skeleton, self.arena, out);
+                set_slot_root_motion(&mut self.slot_root_motion, out, RootMotionDelta::default());
+                set_slot_sampled_clips(&mut self.slot_sampled_clips, out, Vec::new());
+            }
+        }
+
+        if elapsed >= duration {
+            machine.settle(self.state, target as u16);
+            self.freeze(machine, None);
+        }
+    }
+
+    fn show_current(&mut self, machine: &Machine<'_>, out: u8) {
+        let current = machine.read(self.state, STATE_MACHINE_CURRENT_OFFSET);
+        if let Some(slot) = state_output_slot(self.nodes, &machine.states[current]) {
+            copy_pose_slot(self.arena, slot, out);
+            let delta = get_slot_root_motion(&self.slot_root_motion, slot);
+            set_slot_root_motion(&mut self.slot_root_motion, out, delta);
+            copy_slot_sampled_clips(&mut self.slot_sampled_clips, slot, out);
+        } else {
+            copy_rest_pose(self.ctx.skeleton, self.arena, out);
+            set_slot_root_motion(&mut self.slot_root_motion, out, RootMotionDelta::default());
+            set_slot_sampled_clips(&mut self.slot_sampled_clips, out, Vec::new());
+        }
+    }
+
+    /// Runs the nodes state `index` owns.
+    fn run_state(&mut self, machine: &Machine<'_>, index: usize) {
+        let owned = machine.states.get(index);
+        if let Some(range) = owned.and_then(|state| state_nodes(self.nodes, state, machine.first)) {
+            self.run(range);
+        }
+    }
+
+    /// Returns the nodes state `index` owns to their spawn state, then runs
+    /// them with this frame's delta, as a fresh spawn's first frame would.
+    fn enter(&mut self, machine: &Machine<'_>, index: usize) {
+        let owned = machine.states.get(index);
+        let Some(range) = owned.and_then(|state| state_nodes(self.nodes, state, machine.first))
+        else {
+            return;
+        };
+        let nodes = self.nodes;
+        for node in &nodes[range.clone()] {
+            reset_node_state(node, self.state);
+            if let Some(runtime) = self.runtime.as_deref_mut() {
+                runtime.reset_node(node);
+            }
+        }
+        self.run(range);
+    }
+
+    /// The pose a transition blends from in place of its previous state.
+    fn frozen(&self, machine: &Machine<'_>) -> Option<Side<'_>> {
+        let runtime = self.runtime.as_deref()?;
+        let pose = runtime
+            .state_machine_transition_poses
+            .get(&machine.offset)?;
+        let delta = runtime
+            .state_machine_transition_deltas
+            .get(&machine.offset)
+            .copied()
+            .unwrap_or_default();
+        Some((pose, delta))
+    }
+
+    /// Keeps `snapshot` as the pose the running transition blends from in
+    /// place of its previous state, or drops the one kept. Without a runtime
+    /// nothing is kept and the previous state keeps running.
+    fn freeze(&mut self, machine: &Machine<'_>, snapshot: Option<(PoseBuffer, RootMotionDelta)>) {
+        let Some(runtime) = self.runtime.as_deref_mut() else {
+            return;
+        };
+        let offset = machine.offset;
+        match snapshot {
+            Some((pose, delta)) => {
+                runtime.state_machine_transition_poses.insert(offset, pose);
+                runtime
+                    .state_machine_transition_deltas
+                    .insert(offset, delta);
+            }
+            None => {
+                runtime.state_machine_transition_poses.remove(&offset);
+                runtime.state_machine_transition_deltas.remove(&offset);
+            }
+        }
+    }
+
+    fn state_side(&self, machine: &Machine<'_>, index: usize) -> Option<Side<'_>> {
+        let slot = state_output_slot(self.nodes, &machine.states[index])?;
+        let delta = get_slot_root_motion(&self.slot_root_motion, slot);
+        Some((self.arena.slot(slot), delta))
+    }
+
+    /// A copy of the pose state `index` shows.
+    fn state_pose(
+        &self,
+        machine: &Machine<'_>,
+        index: usize,
+    ) -> Option<(PoseBuffer, RootMotionDelta)> {
+        let (pose, delta) = self.state_side(machine, index)?;
+        Some((pose.clone(), delta))
+    }
+
+    /// What the running transition blends: the frozen pose or else its
+    /// previous state, and its target.
+    fn sides(&self, machine: &Machine<'_>) -> (Option<Side<'_>>, Option<Side<'_>>) {
+        let previous = machine.read(self.state, STATE_MACHINE_PREVIOUS_OFFSET);
+        let target = machine.read(self.state, STATE_MACHINE_TARGET_OFFSET);
+        let from = self
+            .frozen(machine)
+            .or_else(|| self.state_side(machine, previous));
+        (from, self.state_side(machine, target))
+    }
+
+    /// A copy of the pose the running transition shows, at the progress it
+    /// had before this frame.
+    fn shown_pose(&self, machine: &Machine<'_>) -> Option<(PoseBuffer, RootMotionDelta)> {
+        let duration = read_f32(self.state, machine.offset + STATE_MACHINE_DURATION_OFFSET);
+        let elapsed = read_f32(self.state, machine.offset + STATE_MACHINE_ELAPSED_OFFSET);
+        let (from, to) = self.sides(machine);
+        let mut pose = PoseBuffer::from_rest_pose(self.ctx.skeleton);
+        let alpha = (elapsed / duration).clamp(0.0, 1.0);
+        let (delta, _) = blend_sides(from, to, alpha, &mut pose)?;
+        Some((pose, delta))
     }
 }

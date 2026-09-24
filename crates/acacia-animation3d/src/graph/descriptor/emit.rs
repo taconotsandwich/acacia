@@ -3,6 +3,8 @@ use super::*;
 pub(super) struct EmitNodeContext<'a> {
     pub(super) slot_by_node: &'a HashMap<AnimationNodeId, u8>,
     pub(super) node_index_by_id: &'a HashMap<AnimationNodeId, u16>,
+    /// For each machine, the index range of the nodes each state owns.
+    pub(super) state_nodes: &'a HashMap<AnimationNodeId, Vec<std::ops::Range<u16>>>,
     pub(super) slots: &'a HashMap<AnimationSlotId, String>,
     pub(super) parameters: &'a HashMap<AnimationParameterId, ParameterBinding>,
     pub(super) state_offset: &'a mut u32,
@@ -17,6 +19,7 @@ pub(super) fn emit_node(
     let EmitNodeContext {
         slot_by_node,
         node_index_by_id,
+        state_nodes,
         slots,
         parameters,
         state_offset,
@@ -125,7 +128,7 @@ pub(super) fn emit_node(
             states,
             transitions,
         } => {
-            let compiled_states = compile_states(*id, states, node_index_by_id)?;
+            let compiled_states = compile_states(*id, states, node_index_by_id, &state_nodes[id])?;
             let compiled_transitions =
                 compile_transitions(*id, transitions, &compiled_states, parameters)?;
             Ok(GraphNode::StateMachine {
@@ -165,7 +168,7 @@ pub(super) fn emit_node(
         } => Ok(GraphNode::Inertialize {
             input: node_slot(slot_by_node, *input)?,
             duration: *duration,
-            state_offset: alloc_state(state_offset, 64),
+            state_offset: alloc_state(state_offset, INERTIALIZE_STATE_BYTES),
             out,
         }),
         AnimationNodeDescriptor::IKTwoBone { input, config, .. } => Ok(GraphNode::IKTwoBone {
@@ -315,7 +318,7 @@ pub(super) fn emit_node(
                     desired_facing_param: vec3(config.desired_facing_parameter)?,
                     steering_half_life: config.steering_half_life,
                 },
-                state_offset: alloc_state(state_offset, 16),
+                state_offset: alloc_state(state_offset, MOTION_MATCH_STATE_BYTES),
                 out,
             })
         }
@@ -337,6 +340,7 @@ fn compile_states(
     node_id: AnimationNodeId,
     states: &[AnimationStateDescriptor],
     node_index_by_id: &HashMap<AnimationNodeId, u16>,
+    owned: &[std::ops::Range<u16>],
 ) -> Result<Vec<State>, DescriptorCompileError> {
     if states.is_empty() {
         return Err(DescriptorCompileError::InvalidNodeInput {
@@ -348,19 +352,21 @@ fn compile_states(
     let mut names = HashSet::new();
     states
         .iter()
-        .map(|state| {
+        .enumerate()
+        .map(|(index, state)| {
             if state.name.trim().is_empty() || !names.insert(state.name.clone()) {
                 return Err(DescriptorCompileError::InvalidState {
                     node: node_id.0,
                     state: state.name.clone(),
                 });
             }
-            let index = *node_index_by_id
+            let pose = *node_index_by_id
                 .get(&state.pose)
                 .ok_or(DescriptorCompileError::UnknownNodeId(state.pose.0))?;
             Ok(State {
                 name: state.name.clone(),
-                sub_graph_range: index..index + 1,
+                pose: Some(pose),
+                nodes: owned.get(index).cloned().unwrap_or_default(),
                 tags: state.tags.clone(),
             })
         })

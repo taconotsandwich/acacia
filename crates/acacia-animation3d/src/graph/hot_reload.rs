@@ -4,8 +4,8 @@ use std::collections::HashSet;
 
 use crate::graph::eval::GraphInstance;
 use crate::graph::node::{
-    AnimationGraph, FOOT_PLACEMENT_STATE_BYTES, GraphNode, LOOK_AT_BONE_STATE_BYTES,
-    STATE_MACHINE_STATE_BYTES,
+    AnimationGraph, FOOT_PLACEMENT_STATE_BYTES, GraphNode, INERTIALIZE_STATE_BYTES,
+    LOOK_AT_BONE_STATE_BYTES, MOTION_MATCH_STATE_BYTES, STATE_MACHINE_STATE_BYTES,
 };
 
 /// Transfer state from an old graph instance to a new one.
@@ -175,7 +175,13 @@ fn copy_node_state(
                 state_offset: new_offset,
                 ..
             },
-        ) => copy_state_range(old_state, new_state, *old_offset, *new_offset, 16),
+        ) => copy_state_range(
+            old_state,
+            new_state,
+            *old_offset,
+            *new_offset,
+            MOTION_MATCH_STATE_BYTES,
+        ),
         (
             GraphNode::Inertialize {
                 state_offset: old_offset,
@@ -185,7 +191,13 @@ fn copy_node_state(
                 state_offset: new_offset,
                 ..
             },
-        ) => copy_state_range(old_state, new_state, *old_offset, *new_offset, 64),
+        ) => copy_state_range(
+            old_state,
+            new_state,
+            *old_offset,
+            *new_offset,
+            INERTIALIZE_STATE_BYTES,
+        ),
         (
             GraphNode::FootPlacement {
                 state_offset: old_offset,

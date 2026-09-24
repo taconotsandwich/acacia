@@ -1,6 +1,8 @@
 use super::*;
 use crate::graph::parameter::AnimationParameters;
 
+mod ownership;
+
 fn asset(_name: &str) -> AssetId {
     AssetId::new()
 }
@@ -222,7 +224,11 @@ fn compile_descriptor_builds_typed_graph() {
             _ => None,
         })
         .expect("state machine node");
-    assert_eq!(state_node.0[0].sub_graph_range, 2..3);
+    // The machine precedes the nodes its states own: Grounded's idle, walk
+    // and blend, then Air's clip.
+    assert_eq!(state_node.0[0].pose, Some(3));
+    assert_eq!(state_node.0[0].nodes, 1..4);
+    assert_eq!(state_node.0[1].nodes, 4..5);
     assert_eq!(state_node.1.len(), 2);
 }
 
