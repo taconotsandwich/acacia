@@ -317,6 +317,7 @@ public class AudioApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.SetParameter(0, float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.GetParameter(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.AddEffect((AudioEffectType)255));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.AddEffect(AudioEffectType.Normalize));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.GetEffect(-1));
         Assert.Throws<ArgumentNullException>(() => effect.SetImpulseResponse(null!));
     }

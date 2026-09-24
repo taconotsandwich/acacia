@@ -25,6 +25,7 @@ public enum AudioEffectType : byte
     Distortion = 20,
     Bitcrusher = 21,
     PitchShift = 22,
+    Normalize = 23,
 }
 
 public enum AudioLowPassParam
@@ -193,4 +194,11 @@ public enum AudioPitchShiftParam
 {
     Semitones = 0,
     Mix = 1,
+}
+
+public enum AudioNormalizeParam
+{
+    FadeMs = 0,
+    Threshold = 1,
+    MaxGain = 2,
 }

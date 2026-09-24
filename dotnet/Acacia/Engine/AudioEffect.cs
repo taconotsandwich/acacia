@@ -26,7 +26,7 @@ public readonly record struct AudioEffect
         get
         {
             int kind = NativeMethods.acacia_audio_bus_get_effect_type(_bus.Value, (uint)RequireSlot());
-            if (kind < 0 || kind > (int)AudioEffectType.PitchShift)
+            if (kind < 0 || kind > (int)AudioEffectType.Normalize)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio effect type read failed"));
             return (AudioEffectType)kind;
         }
