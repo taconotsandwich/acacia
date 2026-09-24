@@ -2,6 +2,7 @@ use super::*;
 use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, RootMotionTrack};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::descriptor::*;
+use crate::graph::node::GraphNode;
 use crate::montage::{BlendCurve, BlendParams, MontageLoader, MontageSection};
 use crate::morph::{MorphTrack, MorphWeights};
 use crate::skinning::SkinningData;
@@ -326,4 +327,70 @@ fn canonical_maps_and_tag_events_ignore_insertion_order() {
             .map(|event| &event.0)
             .collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn a_running_transition_must_be_the_active_one() {
+    let mut f = fixture();
+    let offset = f
+        .graph
+        .nodes
+        .iter()
+        .find_map(|node| match node {
+            GraphNode::StateMachine { state_offset, .. } => Some(*state_offset as usize),
+            _ => None,
+        })
+        .unwrap();
+    // The machine's target state is at +4 and its active transition at +14.
+    let field = |state: &AnimatorState, at: usize| {
+        u16::from_le_bytes(
+            state.state[offset + at..offset + at + 2]
+                .try_into()
+                .unwrap(),
+        )
+    };
+    let with = |state: &AnimatorState, at: usize, value: u16| {
+        let mut state = state.clone();
+        state.state[offset + at..offset + at + 2].copy_from_slice(&value.to_le_bytes());
+        state
+    };
+    let spawn = f.animator.capture_state().unwrap();
+    f.animator
+        .parameters
+        .set_bool(&f.graph.parameter_layout, "switch", true);
+    advance(&mut f);
+    let running = f.animator.capture_state().unwrap();
+    assert_eq!((field(&running, 4), field(&running, 14)), (1, 0));
+    let before = running.to_bytes().unwrap();
+    for bad in [
+        with(&running, 14, 1),
+        with(&running, 14, 7),
+        with(&running, 14, u16::MAX),
+        // Transition 0 leads to state 1, not state 0.
+        with(&running, 4, 0),
+    ] {
+        assert!(f.animator.restore_state(&bad).is_err());
+        assert_eq!(
+            f.animator.capture_state().unwrap().to_bytes().unwrap(),
+            before
+        );
+    }
+    for _ in 0..20 {
+        advance(&mut f);
+    }
+    let settled = f.animator.capture_state().unwrap();
+    assert_eq!(
+        (field(&settled, 4), field(&settled, 14)),
+        (u16::MAX, u16::MAX)
+    );
+    // Outside a transition the active index is never read.
+    for good in [
+        with(&spawn, 14, 7),
+        spawn,
+        with(&settled, 14, 7),
+        settled,
+        running,
+    ] {
+        f.animator.restore_state(&good).unwrap();
+    }
 }

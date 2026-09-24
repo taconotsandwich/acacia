@@ -92,3 +92,13 @@ impl HeldPoses {
         }
     }
 }
+
+impl super::ClipSamplingScratch {
+    /// A fresh scratch that keeps only this one's held poses.
+    pub(crate) fn held_poses_only(self) -> Self {
+        Self {
+            held: self.held,
+            ..Self::default()
+        }
+    }
+}

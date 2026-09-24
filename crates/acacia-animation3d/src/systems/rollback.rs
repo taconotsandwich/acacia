@@ -15,6 +15,11 @@ use assets::SnapshotAssets;
 /// segments when the pose feeds simulation (a `RagdollMapping` or a
 /// motion-matching node). Keep this checkpoint alive during replay to retain
 /// their residency pins.
+///
+/// A replayed tick emits its [`AnimationTagEvent`]s again: the snapshot holds
+/// no event queues. [`TransformAnimationTarget3D`] children and the
+/// frame-clock [`AnimationEvaluationCadence`] are presentation and restart
+/// from the restored pose. Managed script state is not part of the snapshot.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnimationSnapshot {
     version: u16,
@@ -213,10 +218,16 @@ impl AnimationSnapshot {
         }
         if let Some(cache) = world.get_resource_mut::<AnimationEvaluationCache>() {
             let scratch = cache.entries.entry(entity).or_default();
-            *scratch = AnimationEntityEvaluationScratch::default();
-            scratch.pose_history = self.presentation.clone();
-            // Keep interpolation valid on the first render-only frame after restore.
-            scratch.skeleton_identity = std::ptr::from_ref(&*skeleton).addr();
+            // Held poses stand in only for pose segments still loading, and the
+            // checkpoint pins every segment whose pose feeds simulation.
+            let clip_sampling = std::mem::take(&mut scratch.clip_sampling).held_poses_only();
+            *scratch = AnimationEntityEvaluationScratch {
+                clip_sampling,
+                pose_history: self.presentation.clone(),
+                // Keep interpolation valid on the first render-only frame after restore.
+                skeleton_identity: std::ptr::from_ref(&*skeleton).addr(),
+                ..Default::default()
+            };
         }
         #[cfg(feature = "physics")]
         if let Some(cache) = world.get_resource_mut::<AnimationPhysicsCache>() {

@@ -4,6 +4,7 @@ mod cadence;
 mod motion_replay;
 mod motion_slots;
 mod prefetch;
+mod replay;
 mod rollback;
 mod rollback_assets;
 mod streaming;

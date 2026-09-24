@@ -39,10 +39,39 @@ fn fixed_snapshot_preserves_presentation_endpoints_without_advancing_cursors() {
     app.world.resource_mut::<FixedTimestep>().accumulator = 0.05;
     tick(&mut app, 0.0, FrameExecution::RenderOnly);
     close(cursor(&app, entity), saved_cursor);
+    // The restored history is drawn at the current alpha, halfway from 0.1 to 0.2.
+    close(drawn(&app, entity), 0.15);
     let cache = app.world.resource::<AnimationEvaluationCache>();
     let history = &cache.entries[&entity].pose_history;
     assert_eq!(history.previous, expected.0);
     assert_eq!(history.current, expected.1);
+}
+
+/// The root bone translation the controller outputs draw, along x.
+fn drawn(app: &App, entity: Entity) -> f32 {
+    app.world
+        .resource::<AnimationControllerOutputCache>()
+        .controllers[&entity]
+        .pose[0]
+        .translation
+        .x
+}
+
+#[test]
+fn switching_to_fixed_draws_the_live_pose_until_the_first_tick() {
+    let (mut app, entity) = scene(AnimationUpdateMode::Fixed);
+    let mode = |app: &mut App, mode| {
+        app.world
+            .get_component_mut::<Animator3D>(entity)
+            .unwrap()
+            .update_mode = mode;
+    };
+    mode(&mut app, AnimationUpdateMode::Frame);
+    tick(&mut app, 0.25, FrameExecution::UpdateOnly);
+    // The frame clock keeps no presentation history to draw.
+    mode(&mut app, AnimationUpdateMode::Fixed);
+    tick(&mut app, 0.0, FrameExecution::RenderOnly);
+    close(drawn(&app, entity), 0.25);
 }
 
 #[test]

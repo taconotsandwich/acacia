@@ -120,7 +120,7 @@ fn pending_motion_query_replays_at_the_same_tick_without_its_worker() {
     }
     for expected in expected {
         // Destroy every worker result. The saved simulation input must produce
-        // the exact same pose, counters, events and next pending request.
+        // the exact same pose, counters, tag tracker and next pending request.
         app.world.resource::<MotionMatchAsyncQueries>().clear();
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
         assert_eq!(

@@ -10,6 +10,11 @@ fn require(valid: bool, message: &str) -> Result<(), AnimationStateError> {
     }
 }
 
+/// The `N` bytes at `offset`, if the blob holds them.
+fn field<const N: usize>(bytes: &[u8], offset: usize) -> Option<[u8; N]> {
+    bytes.get(offset..offset.checked_add(N)?)?.try_into().ok()
+}
+
 pub(super) fn validate(
     state: &AnimatorState,
     graph: &AnimationGraph,
@@ -96,16 +101,15 @@ fn validate_blob(bytes: &[u8], graph: &AnimationGraph) -> Result<(), AnimationSt
             GraphNode::StateMachine {
                 state_offset,
                 states,
+                transitions,
                 ..
             } => {
                 let offset = *state_offset as usize;
+                let index =
+                    |relative: usize| field(bytes, offset + relative).map(u16::from_le_bytes);
                 for relative in [0, 2, 4] {
-                    let index = bytes
-                        .get(offset + relative..offset + relative + 2)
-                        .and_then(|bytes| <[u8; 2]>::try_from(bytes).ok())
-                        .map(u16::from_le_bytes);
                     require(
-                        index.is_some_and(|index| {
+                        index(relative).is_some_and(|index| {
                             index == u16::MAX || (index as usize) < states.len()
                         }),
                         "invalid state-machine state index",
@@ -113,6 +117,18 @@ fn validate_blob(bytes: &[u8], graph: &AnimationGraph) -> Result<(), AnimationSt
                 }
                 float(offset + 6)?;
                 float(offset + 10)?;
+                // The active transition is read only while one runs, so the
+                // spawn blob and a settled machine may hold any index.
+                let target = index(4).unwrap_or(u16::MAX);
+                let duration = field(bytes, offset + 10).map_or(0.0, f32::from_le_bytes);
+                if target != u16::MAX && (target as usize) < states.len() && duration > 0.0 {
+                    require(
+                        index(14)
+                            .and_then(|active| transitions.get(active as usize))
+                            .is_some_and(|transition| transition.target == target),
+                        "invalid state-machine active transition",
+                    )?;
+                }
             }
             GraphNode::MotionMatch { state_offset, .. } => float(*state_offset as usize + 2)?,
             GraphNode::LookAt {

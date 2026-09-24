@@ -49,7 +49,10 @@ pub fn collect_animation_controller_outputs(
                 .and_then(|cache| cache.entries.get(&entity));
             if let Some(skeleton) = skeleton_ref.skeleton.get() {
                 let alpha = interpolation_alpha(fixed.as_deref());
-                if let Some(scratch) = scratch.filter(|scratch| scratch.has_evaluated) {
+                // A restore leaves a history to draw before its first tick.
+                if let Some(scratch) = scratch
+                    .filter(|scratch| scratch.has_evaluated || scratch.pose_history.initialized)
+                {
                     scratch
                         .pose_history
                         .present(pose, alpha, &mut snapshot.pose);
