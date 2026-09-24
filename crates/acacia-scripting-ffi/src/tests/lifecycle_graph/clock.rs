@@ -69,7 +69,9 @@ fn declared_managed_and_native_callbacks_share_fixed_ticks_after_graph_rebuild()
     );
     install_script_time(&mut app);
     reconcile_managed_lifecycle_graph(&mut app);
-    app.world.resource_mut::<acacia_ecs::FixedTimestep>().delta_secs = 0.25;
+    app.world
+        .resource_mut::<acacia_ecs::FixedTimestep>()
+        .delta_secs = 0.25;
     rayon::ThreadPoolBuilder::new()
         .num_threads(4)
         .build()
