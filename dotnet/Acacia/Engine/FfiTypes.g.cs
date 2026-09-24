@@ -124,6 +124,17 @@ internal struct FfiAudioLoudnessSnapshot
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioCaptureStatus
+{
+    public ulong Frames;
+    public ulong DroppedFrames;
+    public byte Finished;
+    public byte HasError;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioSource
 {
     public uint BusId;

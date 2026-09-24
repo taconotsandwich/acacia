@@ -131,6 +131,15 @@ pub struct FfiAudioLoudnessSnapshot {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioCaptureStatus {
+    pub frames: u64,
+    pub dropped_frames: u64,
+    pub finished: u8,
+    pub has_error: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioSource {
     pub bus_id: u32,
     pub volume: f32,

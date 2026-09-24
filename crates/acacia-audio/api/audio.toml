@@ -132,6 +132,18 @@ fields = [
     { name = "sequence", type = "u64" },
 ]
 
+[[types]]
+name = "AudioCaptureStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioCaptureStatus"
+fields = [
+    { name = "frames", type = "u64" },
+    { name = "dropped_frames", type = "u64" },
+    { name = "finished", type = "u8" },
+    { name = "has_error", type = "u8" },
+]
+
 [[functions]]
 name = "acacia_audio_poll_notices"
 package = "acacia-audio"
@@ -1398,4 +1410,50 @@ returns = "i32"
 params = [
     { name = "bus", type = "u32" },
     { name = "out", type = "*mut AudioLoudnessSnapshot" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_start_capture"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "path", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "format", type = "u8" },
+    { name = "buffer_ms", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_stop_capture"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "out", type = "*mut AudioCaptureStatus" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_is_capture_running"
+package = "acacia-audio"
+returns = "u8"
+params = [{ name = "bus", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_mixer_get_capture_status"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "out", type = "*mut AudioCaptureStatus" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_get_capture_error"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
 ]

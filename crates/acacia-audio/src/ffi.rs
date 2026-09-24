@@ -52,6 +52,8 @@ mod input;
 pub use input::*;
 mod analysis;
 pub use analysis::*;
+mod capture;
+pub use capture::*;
 mod effects;
 pub use effects::*;
 mod clock;
@@ -174,6 +176,11 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_mixer_is_loudness_running,
         acacia_audio_mixer_reset_loudness,
         acacia_audio_mixer_get_loudness,
+        acacia_audio_mixer_start_capture,
+        acacia_audio_mixer_stop_capture,
+        acacia_audio_mixer_is_capture_running,
+        acacia_audio_mixer_get_capture_status,
+        acacia_audio_mixer_get_capture_error,
         acacia_audio_snapshot_register,
         acacia_audio_snapshot_activate,
         acacia_audio_snapshot_deactivate,

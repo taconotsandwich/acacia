@@ -269,6 +269,7 @@
     <Compile Include="AudioBeatEvent.cs" />
     <Compile Include="AudioBus.cs" />
     <Compile Include="AudioCallback.cs" />
+    <Compile Include="AudioCaptureTypes.cs" />
     <Compile Include="AudioClock.cs" />
     <Compile Include="AudioCone.cs" />
     <Compile Include="AudioDevices.cs" />
@@ -289,6 +290,7 @@
     <Compile Include="Enablement/AudioListener3D.g.cs" />
     <Compile Include="AudioMarker.cs" />
     <Compile Include="AudioMixer.Analysis.cs" />
+    <Compile Include="AudioMixer.Capture.cs" />
     <Compile Include="AudioMixer.cs" />
     <Compile Include="AudioMixerSettings.cs" />
     <Compile Include="AudioNativeMethods.cs" />

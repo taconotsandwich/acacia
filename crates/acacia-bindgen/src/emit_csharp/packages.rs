@@ -232,7 +232,8 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "FfiAudioInputPosition"
         | "FfiAudioInputDiagnostics"
         | "FfiAudioSpectrumSnapshot"
-        | "FfiAudioLoudnessSnapshot" => Some("acacia-audio"),
+        | "FfiAudioLoudnessSnapshot"
+        | "FfiAudioCaptureStatus" => Some("acacia-audio"),
         "CameraClearMode" => Some("acacia-rendering"),
         "ProjectionType"
         | "CameraRenderType"
