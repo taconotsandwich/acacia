@@ -87,3 +87,17 @@ gain_db = -3.0
     let decoded: DspEffectConfig = toml::from_str(&encoded).unwrap();
     assert_eq!(decoded, config);
 }
+
+#[test]
+fn custom_is_a_kind_without_a_config() {
+    assert!(toml::from_str::<DspEffectConfig>("type = \"Custom\"").is_err());
+    assert!(matches!(
+        DspEffectConfig::for_kind(DspEffectKind::Custom),
+        Err(crate::AudioError::InvalidParameter {
+            name: "effect kind",
+            reason: "custom effects are inserted from Rust",
+        })
+    ));
+    assert_eq!(DspEffectKind::try_from(24).unwrap(), DspEffectKind::Custom);
+    assert!(DspEffectKind::try_from(25).is_err());
+}

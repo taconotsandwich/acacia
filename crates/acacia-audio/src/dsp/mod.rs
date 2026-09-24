@@ -91,10 +91,14 @@ pub enum DspEffectKind {
     Bitcrusher = 21,
     PitchShift = 22,
     Normalize = 23,
+    /// An effect a Rust script inserts through
+    /// `AudioMixer::add_custom_effect`: it has no config, and its parameters
+    /// are the table the effect itself reports.
+    Custom = 24,
 }
 
 impl DspEffectKind {
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::LowPass,
         Self::HighPass,
         Self::BandPass,
@@ -119,6 +123,7 @@ impl DspEffectKind {
         Self::Bitcrusher,
         Self::PitchShift,
         Self::Normalize,
+        Self::Custom,
     ];
 
     pub const fn params(self) -> &'static [DspParam] {
@@ -150,6 +155,7 @@ impl DspEffectKind {
             Self::Bitcrusher => Bitcrusher::PARAMS,
             Self::PitchShift => PitchShift::PARAMS,
             Self::Normalize => Normalize::PARAMS,
+            Self::Custom => &[],
         }
     }
 
@@ -179,6 +185,7 @@ impl DspEffectKind {
             Self::Bitcrusher => "Bitcrusher",
             Self::PitchShift => "PitchShift",
             Self::Normalize => "Normalize",
+            Self::Custom => "Custom",
         }
     }
 }

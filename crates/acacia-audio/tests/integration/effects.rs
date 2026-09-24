@@ -1,5 +1,7 @@
 use acacia_audio::ffi::*;
-use acacia_audio::{AudioCommand, AudioConfig, AudioMixer, AudioState, DspEffectKind};
+use acacia_audio::{
+    AudioCommand, AudioConfig, AudioMixer, AudioState, BusId, DspEffect, DspEffectKind, DspParam,
+};
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
@@ -128,6 +130,94 @@ fn effect_creation_rejects_unknown_types_and_full_chains_without_overwriting_out
     assert_eq!(acacia_audio_bus_get_effect_count(0), -1);
     assert_eq!(acacia_audio_bus_get_effect_bypass(0, 0), FFI_ERROR_BOOL);
     assert_eq!(acacia_audio_bus_get_effect_load_state(0, 0), -1);
+}
+
+/// A game's own effect: one `gain` parameter that multiplies the signal.
+struct Scale(f32);
+
+impl Scale {
+    const PARAMS: &'static [DspParam] = &[DspParam::new("gain", 0.0, 4.0, 1.0)];
+}
+
+impl DspEffect for Scale {
+    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, _rate: u32) {
+        for sample in &mut buffer[..frames * channels] {
+            *sample *= self.0;
+        }
+    }
+    fn reset(&mut self) {}
+    fn tail_samples(&self) -> usize {
+        0
+    }
+    fn set_param(&mut self, index: usize, value: f32) -> bool {
+        match Self::PARAMS.get(index) {
+            Some(param) => {
+                self.0 = value.clamp(param.min, param.max);
+                true
+            }
+            None => false,
+        }
+    }
+    fn param(&self, index: usize) -> Option<f32> {
+        (index == 0).then_some(self.0)
+    }
+    fn params(&self) -> &'static [DspParam] {
+        Self::PARAMS
+    }
+    fn name(&self) -> &'static str {
+        "Scale"
+    }
+    fn kind(&self) -> DspEffectKind {
+        DspEffectKind::Custom
+    }
+}
+
+#[test]
+fn managed_code_tunes_a_custom_effect_but_cannot_add_one() {
+    let config = AudioConfig::default();
+    let (tx, rx) = crossbeam_channel::bounded(8);
+    let audio = AudioState::new(tx, &config);
+    let mut world = World::new();
+    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    enter_world(&mut world, |scope| {
+        assert_eq!(
+            kept(100, |out| acacia_audio_bus_add_effect(
+                0,
+                DspEffectKind::Custom as u8,
+                out
+            )),
+            (StatusCode::InvalidArgument, 100)
+        );
+        assert!(peek_last_error().contains("custom effects are inserted from Rust"));
+        assert!(rx.try_recv().is_err());
+
+        // A Rust script inserts the effect; managed code sees an ordinary slot.
+        let handle = scope.with_mut(|world| {
+            world
+                .resource_mut::<AudioMixer>()
+                .add_custom_effect(BusId(0), |_, _, _| Box::new(Scale(1.0)))
+                .unwrap()
+        });
+        let slot = handle.slot as u32;
+        assert_eq!(acacia_audio_bus_get_effect_count(0), 1);
+        assert_eq!(
+            acacia_audio_bus_get_effect_type(0, slot),
+            i32::from(DspEffectKind::Custom as u8)
+        );
+        assert_eq!(acacia_audio_bus_get_effect_param(0, slot, 0), 1.0);
+        assert_eq!(
+            acacia_audio_bus_set_effect_param(0, slot, 0, 10.0),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_audio_bus_get_effect_param(0, slot, 0), 4.0);
+        assert_eq!(
+            acacia_audio_bus_set_effect_param(0, slot, 1, 0.0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_audio_bus_remove_effect(0, slot), StatusCode::Ok);
+        assert_eq!(acacia_audio_bus_get_effect_count(0), 0);
+    })
+    .expect("no world is bound");
 }
 
 #[cfg(feature = "convolution")]

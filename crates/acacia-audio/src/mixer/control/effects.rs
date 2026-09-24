@@ -8,17 +8,32 @@ impl AudioMixer {
         slot: usize,
         config: Option<&DspEffectConfig>,
     ) -> Result<(), AudioError> {
-        let index = self.bus_index(bus)?;
+        self.bus_index(bus)?;
         if slot >= MAX_BUS_EFFECTS {
             return Err(invalid("slot", "effect slot must be in 0..8"));
         }
-        let mut effect = config.map(|config| {
+        let effect = config.map(|config| {
             config.build(
                 self.resources.limits.max_frames,
                 self.resources.limits.out_channels,
                 self.resources.sample_rate,
             )
         });
+        self.install_effect(bus, slot, effect, config)
+    }
+
+    /// Hand `effect` to the render thread in `slot`, or empty the slot with
+    /// None, and mirror it here. Active snapshot overrides reach the effect
+    /// before it leaves; `config` is the one it was built from, if any. The
+    /// caller has checked the slot index.
+    pub(super) fn install_effect(
+        &mut self,
+        bus: BusId,
+        slot: usize,
+        mut effect: Option<Box<dyn DspEffect>>,
+        config: Option<&DspEffectConfig>,
+    ) -> Result<(), AudioError> {
+        let index = self.bus_index(bus)?;
         let mirror = effect
             .as_ref()
             .map(|effect| EffectControl::from_effect(effect.as_ref()));
@@ -41,6 +56,8 @@ impl AudioMixer {
         self.buses[index].effects[slot] = mirror;
         #[cfg(feature = "convolution")]
         self.queue_impulse_response(bus, slot, config);
+        #[cfg(not(feature = "convolution"))]
+        let _ = config;
         self.snapshots
             .applied_effects
             .retain(|&(id, effect_slot, _), _| id != bus.0 || effect_slot != slot);

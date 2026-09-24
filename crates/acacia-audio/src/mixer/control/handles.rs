@@ -29,14 +29,46 @@ impl AudioMixer {
         bus: BusId,
         config: &crate::DspEffectConfig,
     ) -> Result<EffectSlot, AudioError> {
+        let slot = self.free_slot(bus)?;
+        self.set_effect(bus, slot, Some(config))?;
+        Ok(EffectSlot { bus, slot })
+    }
+
+    /// Insert an effect of the game's own in the first free slot of the bus.
+    /// `build` receives the block size, the output channel count and the
+    /// sample rate of the live output, the arguments a built-in effect is
+    /// built with, so the effect allocates every buffer there and never on
+    /// the render thread. The effect reports `DspEffectKind::Custom`; its
+    /// parameter table drives `set_effect_param` and snapshot overrides as
+    /// a built-in table does, and removal and bypass work as for any slot.
+    pub fn add_custom_effect(
+        &mut self,
+        bus: BusId,
+        build: impl FnOnce(usize, usize, u32) -> Box<dyn DspEffect>,
+    ) -> Result<EffectSlot, AudioError> {
+        let slot = self.free_slot(bus)?;
+        let effect = build(
+            self.resources.limits.max_frames,
+            self.resources.limits.out_channels,
+            self.resources.sample_rate,
+        );
+        if effect.kind() != DspEffectKind::Custom {
+            return Err(invalid(
+                "effect",
+                "a custom effect must report the Custom kind",
+            ));
+        }
+        self.install_effect(bus, slot, Some(effect), None)?;
+        Ok(EffectSlot { bus, slot })
+    }
+
+    fn free_slot(&self, bus: BusId) -> Result<usize, AudioError> {
         let index = self.bus_index(bus)?;
-        let slot = self.buses[index]
+        self.buses[index]
             .effects
             .iter()
             .position(Option::is_none)
-            .ok_or_else(|| invalid("effect", "bus has no free effect slots"))?;
-        self.set_effect(bus, slot, Some(config))?;
-        Ok(EffectSlot { bus, slot })
+            .ok_or_else(|| invalid("effect", "bus has no free effect slots"))
     }
 
     pub fn remove_effect(&mut self, handle: EffectSlot) -> Result<(), AudioError> {
@@ -57,3 +89,7 @@ impl AudioMixer {
         ))
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/mixer/custom_effect.rs"]
+mod tests;

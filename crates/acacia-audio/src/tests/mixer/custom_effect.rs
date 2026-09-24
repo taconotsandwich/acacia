@@ -1,0 +1,284 @@
+//! Effects a game brings: inserted from Rust through `add_custom_effect`,
+//! then tuned, bypassed, overridden by snapshots and removed exactly like a
+//! built-in effect.
+
+use std::sync::Arc;
+
+use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use crate::*;
+
+/// Multiplies the signal by its one parameter.
+struct Scale {
+    gain: f32,
+    kind: DspEffectKind,
+}
+
+impl Scale {
+    const PARAMS: &'static [DspParam] = &[DspParam::new("gain", 0.0, 4.0, 1.0)];
+
+    fn boxed() -> Box<dyn DspEffect> {
+        Box::new(Self {
+            gain: 1.0,
+            kind: DspEffectKind::Custom,
+        })
+    }
+}
+
+impl DspEffect for Scale {
+    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, _rate: u32) {
+        for sample in &mut buffer[..frames * channels] {
+            *sample *= self.gain;
+        }
+    }
+    fn reset(&mut self) {}
+    fn tail_samples(&self) -> usize {
+        0
+    }
+    fn set_param(&mut self, index: usize, value: f32) -> bool {
+        match crate::dsp::clamp_param(Self::PARAMS, index, value) {
+            Some(value) => {
+                self.gain = value;
+                true
+            }
+            None => false,
+        }
+    }
+    fn param(&self, index: usize) -> Option<f32> {
+        (index == 0).then_some(self.gain)
+    }
+    fn params(&self) -> &'static [DspParam] {
+        Self::PARAMS
+    }
+    fn name(&self) -> &'static str {
+        "Scale"
+    }
+    fn kind(&self) -> DspEffectKind {
+        self.kind
+    }
+}
+
+const MASTER: BusId = BusId(0);
+
+struct Harness {
+    // Dropping the state stops every voice, the looped clip included.
+    _audio: AudioState,
+    mixer: AudioMixer,
+    engine: MixerEngine,
+    receiver: crossbeam_channel::Receiver<AudioCommand>,
+}
+
+impl Harness {
+    /// The master bus playing a looped clip of ones at 1 kHz.
+    fn new() -> Self {
+        let config = AudioConfig {
+            sample_rate: 1_000,
+            ..Default::default()
+        };
+        let (sender, receiver) = crossbeam_channel::bounded(32);
+        let mut audio = AudioState::new(sender, &config);
+        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mut engine = MixerEngine::new_from_config(&config);
+        engine.clock = audio.clock_handle();
+        let clip = AudioClip::buffered(Arc::from([1.0; 4]), 1_000, 1, 4, 0.004);
+        let looping = PlayOptions {
+            looping: true,
+            ..Default::default()
+        };
+        audio.play(&clip, &looping).unwrap();
+        let mut harness = Self {
+            _audio: audio,
+            mixer,
+            engine,
+            receiver,
+        };
+        harness.drain();
+        harness
+    }
+
+    fn drain(&mut self) {
+        while let Ok(command) = self.receiver.try_recv() {
+            self.engine.apply_command(command).unwrap();
+        }
+    }
+
+    /// The first sample of a four-frame block, after every pending command.
+    fn render(&mut self) -> f32 {
+        self.drain();
+        let mut output = [0.0; 4];
+        self.engine.render(&mut output, 4, 1, 1_000);
+        self.engine.advance_clock(4);
+        assert!(output.iter().all(|sample| *sample == output[0]));
+        output[0]
+    }
+
+    fn add_scale(&mut self) -> EffectSlot {
+        self.mixer
+            .add_custom_effect(MASTER, |_, _, _| Scale::boxed())
+            .unwrap()
+    }
+}
+
+fn override_gain(value: f32) -> SnapshotData {
+    SnapshotData {
+        name: "override".into(),
+        priority: 1,
+        bus_volumes: Vec::new(),
+        effect_params: vec![("Master".into(), 0, 0, value)],
+        fade_in_seconds: 0.0,
+        fade_out_seconds: 0.0,
+    }
+}
+
+#[test]
+fn a_custom_effect_is_built_for_the_live_output_and_tuned_like_a_built_in() {
+    let mut h = Harness::new();
+    let mut built_for = None;
+    let slot = h
+        .mixer
+        .add_custom_effect(MASTER, |frames, channels, rate| {
+            built_for = Some((frames, channels, rate));
+            Scale::boxed()
+        })
+        .unwrap();
+    assert_eq!(
+        slot,
+        EffectSlot {
+            bus: MASTER,
+            slot: 0
+        }
+    );
+    assert_eq!(built_for, Some((512, 2, 1_000)));
+    assert_eq!(h.mixer.effect_kind(slot), Some(DspEffectKind::Custom));
+    assert_eq!(h.mixer.effect_count(MASTER).unwrap(), 1);
+    let control = h.mixer.effect(slot).unwrap();
+    assert_eq!(control.parameters, Scale::PARAMS);
+    assert_eq!(control.values, [1.0]);
+    assert_eq!(h.render(), 1.0);
+
+    h.mixer.set_effect_param(slot, 0, 0.5).unwrap();
+    assert_eq!(h.render(), 0.5);
+    h.mixer.set_effect_param(slot, 0, 10.0).unwrap();
+    assert_eq!(
+        h.mixer.effect_param(slot, 0),
+        Some(4.0),
+        "clamped by the table"
+    );
+    assert_eq!(h.render(), 4.0);
+    assert!(h.mixer.set_effect_param(slot, 1, 1.0).is_err());
+    assert!(h.mixer.set_effect_param(slot, 0, f32::NAN).is_err());
+
+    h.mixer.set_effect_bypass(slot, true).unwrap();
+    assert_eq!(h.render(), 1.0);
+    h.mixer.set_effect_bypass(slot, false).unwrap();
+    assert_eq!(h.render(), 4.0);
+}
+
+#[test]
+fn a_removed_custom_effect_retires_through_the_reclaim_channel() {
+    let mut h = Harness::new();
+    let slot = h.add_scale();
+    h.mixer.set_effect_param(slot, 0, 2.0).unwrap();
+    assert_eq!(h.render(), 2.0);
+
+    h.mixer.remove_effect(slot).unwrap();
+    assert_eq!(h.render(), 1.0);
+    assert!(h.mixer.effect(slot).is_none());
+    assert_eq!(h.mixer.effect_count(MASTER).unwrap(), 0);
+    assert_eq!(h.engine.drain_reclaims(), 1);
+    assert!(h.mixer.remove_effect(slot).is_err());
+    assert_eq!(h.add_scale(), slot, "the slot is free again");
+}
+
+#[test]
+fn snapshots_override_a_custom_parameter_from_the_moment_it_is_installed() {
+    let mut h = Harness::new();
+    let slot = h.add_scale();
+    h.mixer.register_snapshot(&override_gain(0.25)).unwrap();
+    h.mixer.activate_snapshot("override", Fade::NONE).unwrap();
+    h.mixer.update_snapshots().unwrap();
+    assert_eq!(h.render(), 0.25);
+    h.mixer.set_effect_param(slot, 0, 2.0).unwrap();
+    assert_eq!(h.render(), 0.25, "the snapshot holds the parameter");
+    assert_eq!(h.mixer.effect_param(slot, 0), Some(2.0));
+
+    // A replacement starts at the override before any snapshot update.
+    h.mixer.remove_effect(slot).unwrap();
+    assert_eq!(h.add_scale(), slot);
+    assert_eq!(h.mixer.effect_param(slot, 0), Some(1.0));
+    assert_eq!(h.render(), 0.25);
+
+    h.mixer.deactivate_snapshot("override", Fade::NONE).unwrap();
+    h.mixer.update_snapshots().unwrap();
+    assert_eq!(h.render(), 1.0);
+}
+
+#[test]
+fn a_full_bus_an_unknown_bus_and_a_mislabelled_effect_are_refused() {
+    let mut h = Harness::new();
+    let mislabelled = h.mixer.add_custom_effect(MASTER, |_, _, _| {
+        Box::new(Scale {
+            gain: 1.0,
+            kind: DspEffectKind::Gain,
+        })
+    });
+    assert!(matches!(
+        mislabelled,
+        Err(AudioError::InvalidParameter {
+            reason: "a custom effect must report the Custom kind",
+            ..
+        })
+    ));
+    assert!(matches!(
+        h.mixer
+            .add_custom_effect(BusId(99), |_, _, _| Scale::boxed()),
+        Err(AudioError::InvalidBus(_))
+    ));
+    assert!(h.receiver.is_empty());
+
+    // Built-in and custom effects share the free-slot search.
+    let gain = DspEffectConfig::Gain { gain_db: 0.0 };
+    for expected in 0..8 {
+        let slot = if expected % 2 == 0 {
+            h.add_scale()
+        } else {
+            h.mixer.add_effect(MASTER, &gain).unwrap()
+        };
+        assert_eq!(slot.slot, expected);
+    }
+    let mut built = false;
+    let full = h.mixer.add_custom_effect(MASTER, |_, _, _| {
+        built = true;
+        Scale::boxed()
+    });
+    assert!(matches!(
+        full,
+        Err(AudioError::InvalidParameter {
+            reason: "bus has no free effect slots",
+            ..
+        })
+    ));
+    assert!(!built, "a full bus builds nothing");
+}
+
+#[test]
+fn installing_rendering_and_retiring_a_custom_effect_never_allocate_or_free() {
+    let mut h = Harness::new();
+    let slot = h.add_scale();
+    let install = h.receiver.try_recv().unwrap();
+    h.mixer.remove_effect(slot).unwrap();
+    let retire = h.receiver.try_recv().unwrap();
+    let mut output = [0.0; 512];
+    let operations = measure_memory_operations(|| {
+        h.engine.apply_command(install).unwrap();
+        h.engine.render(&mut output, 512, 1, 1_000);
+        h.engine.apply_command(retire).unwrap();
+    });
+    assert_eq!(
+        operations,
+        MemoryOperations {
+            allocations: 0,
+            deallocations: 0
+        }
+    );
+    assert_eq!(h.engine.drain_reclaims(), 1);
+}

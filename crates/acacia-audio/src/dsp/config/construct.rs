@@ -136,6 +136,12 @@ impl DspEffectConfig {
                 threshold: normalize_threshold_default(),
                 max_gain: normalize_max_gain_default(),
             },
+            DspEffectKind::Custom => {
+                return Err(crate::AudioError::InvalidParameter {
+                    name: "effect kind",
+                    reason: "custom effects are inserted from Rust",
+                });
+            }
         })
     }
 }

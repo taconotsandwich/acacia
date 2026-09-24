@@ -26,6 +26,9 @@ public enum AudioEffectType : byte
     Bitcrusher = 21,
     PitchShift = 22,
     Normalize = 23,
+    /// <summary>An effect a Rust script inserted. Managed scripts read, tune, bypass and remove it,
+    /// but cannot add one: an effect implementation cannot cross the C ABI.</summary>
+    Custom = 24,
 }
 
 public enum AudioLowPassParam

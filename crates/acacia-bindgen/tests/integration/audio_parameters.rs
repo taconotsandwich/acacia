@@ -54,7 +54,9 @@ fn pascal(name: &str) -> String {
 #[test]
 fn managed_effect_types_and_parameter_indices_match_the_runtime_tables() {
     let managed = managed_enumerations();
-    assert_eq!(managed.len(), DspEffectKind::ALL.len() + 1);
+    // AudioEffectType and one parameter enum per built-in kind; a custom
+    // effect reports its own table.
+    assert_eq!(managed.len(), DspEffectKind::ALL.len());
     let expected: BTreeMap<_, _> = DspEffectKind::ALL
         .iter()
         .map(|kind| (kind.name().to_string(), *kind as usize))
@@ -62,6 +64,11 @@ fn managed_effect_types_and_parameter_indices_match_the_runtime_tables() {
     assert_eq!(managed["AudioEffectType"], expected);
     for kind in DspEffectKind::ALL {
         assert_eq!(DspEffectKind::try_from(kind as u8).unwrap(), kind);
+        if kind == DspEffectKind::Custom {
+            assert!(kind.params().is_empty());
+            assert!(DspEffectConfig::for_kind(kind).is_err());
+            continue;
+        }
         let name = format!("Audio{}Param", kind.name());
         let expected: BTreeMap<_, _> = kind
             .params()
