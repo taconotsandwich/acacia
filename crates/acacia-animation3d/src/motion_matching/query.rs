@@ -4,6 +4,8 @@ use crate::graph::node::MotionMatchConfig;
 /// Result of a motion matching query.
 #[derive(Debug, Clone, Copy)]
 pub struct MotionMatchResult {
+    /// The database frame whose features produced `cost`.
+    pub frame: usize,
     pub clip_index: u16,
     pub time: f32,
     pub cost: f32,
@@ -31,14 +33,16 @@ pub fn query_database(
         .zip(&db.clip_indices)
         .zip(&db.clip_times)
         .zip(&db.tags)
-        .take(db.frame_count as usize);
-    for (((frame, &clip_index), &time), &tags) in frames {
+        .take(db.frame_count as usize)
+        .enumerate();
+    for (frame, (((features, &clip_index), &time), &tags)) in frames {
         if tags & tag_mask != tag_mask {
             continue;
         }
-        let cost = db.schema.cost(query, frame, config)?;
+        let cost = db.schema.cost(query, features, config)?;
         if cost < best.map_or(f32::INFINITY, |best| best.cost) {
             best = Some(MotionMatchResult {
+                frame,
                 clip_index,
                 time,
                 cost,

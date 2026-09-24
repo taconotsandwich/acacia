@@ -137,14 +137,17 @@ impl Evaluation<'_, '_, '_, '_> {
                     };
 
                     if let Some(result) = result {
+                        // An async result's own cost is against the previous boundary's
+                        // query, so both frames are costed on the current one.
                         let should_accept = if selected_out_of_range || uninitialized {
                             true
                         } else if let Some(current_frame) =
                             nearest_frame(&database, selected_clip_index, cursor)
                         {
                             frame_cost(&database, current_frame, &query, config)
-                                .map(|current_cost| {
-                                    current_cost - result.cost >= config.change_threshold
+                                .zip(frame_cost(&database, result.frame, &query, config))
+                                .map(|(current_cost, result_cost)| {
+                                    current_cost - result_cost >= config.change_threshold
                                 })
                                 .unwrap_or(true)
                         } else {

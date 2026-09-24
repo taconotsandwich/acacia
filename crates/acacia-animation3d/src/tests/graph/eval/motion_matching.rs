@@ -15,6 +15,7 @@ use serde::Serialize;
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::Arc;
 
+mod async_acceptance;
 mod steering;
 
 const DURATION: f32 = 2.0;

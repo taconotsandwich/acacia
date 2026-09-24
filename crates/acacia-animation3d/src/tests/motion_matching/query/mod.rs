@@ -105,3 +105,36 @@ fn frame_cost_and_nearest_frame_use_the_query_metric() {
     assert_eq!(frame_cost(&db, 2, &query, &config), Some(best.cost));
     assert_eq!((best.clip_index, best.time), (1, 0.0));
 }
+
+#[test]
+fn results_name_the_frame_that_produced_their_cost() {
+    let mut db = database(
+        &[
+            [4.0; 6],
+            [2.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            [0.0; 6],
+            [0.0, 1.0, 0.0, 0.0, 0.0, 0.0],
+        ],
+        &[0b01, 0b11, 0b10, 0b01],
+    );
+    // Clip 1's frames come first, so frame indices are not clip indices.
+    db.clip_indices = vec![1, 1, 0, 0];
+    db.clip_times = vec![0.0, 0.5, 0.0, 0.5];
+    let config = make_config();
+    let near = [0.1, 0.2, 0.0, 0.0, 0.0, 0.3];
+    let mut frames = Vec::new();
+    for (query, tag_mask) in [(near, 0), (near, 0b01), (near, 0b11), ([3.9; 6], 0)] {
+        let result = query_database(&db, &query, tag_mask, &config).unwrap();
+        assert_eq!(
+            (db.clip_indices[result.frame], db.clip_times[result.frame]),
+            (result.clip_index, result.time)
+        );
+        assert_eq!(
+            frame_cost(&db, result.frame, &query, &config).map(f32::to_bits),
+            Some(result.cost.to_bits())
+        );
+        frames.push(result.frame);
+    }
+    // The closest frame, then the closest carrying every tag of the mask.
+    assert_eq!(frames, [2, 3, 1, 0]);
+}
