@@ -3,13 +3,10 @@
 use std::{ffi::CStr, sync::Arc};
 
 use acacia_rhi::RhiDevice;
+use acacia_vulkan_video_capabilities::{Av1DecodeCapabilities, query_av1_video_capabilities};
 use ash::vk;
 
-use super::{
-    device::VulkanDevice,
-    video_capabilities::{Av1DecodeCapabilities, query_av1_video_capabilities},
-    video_decode_queue::VideoDecodeQueue,
-};
+use super::{device::VulkanDevice, video_decode_queue::VideoDecodeQueue};
 
 /// Borrowed Vulkan handles backed by an owned reference to an ash RHI device.
 ///
@@ -97,7 +94,9 @@ impl VulkanInterop {
     /// `vkGetPhysicalDeviceVideoCapabilitiesKHR` other than `VK_SUCCESS` is
     /// returned as is.
     pub fn av1_decode_capabilities(&self) -> Result<Av1DecodeCapabilities, vk::Result> {
-        query_av1_video_capabilities(&self.entry, &self.instance, self.physical_device)
+        // SAFETY: the retained RHI owner keeps this entry, instance and its
+        // physical device alive for the call.
+        unsafe { query_av1_video_capabilities(&self.entry, &self.instance, self.physical_device) }
     }
 
     /// Runs one externally synchronized operation against the video decode queue.

@@ -2,34 +2,13 @@
 
 use std::ffi::CStr;
 
+use acacia_vulkan_video_capabilities::{
+    AV1_DECODE_EXTENSIONS, VideoQueueFamily, video_queue_dependencies_available,
+    video_queue_families,
+};
 use ash::vk;
 
-use super::{features::has_extension, video_capabilities::video_queue_dependencies_available};
-
-/// Device extensions every AV1 decode device enables.
-pub(super) const AV1_DECODE_EXTENSIONS: [&CStr; 3] = [
-    ash::khr::video_queue::NAME,
-    ash::khr::video_decode_queue::NAME,
-    ash::khr::video_decode_av1::NAME,
-];
-
-/// One queue family's flags, count, and video codec operations.
-#[derive(Debug, Clone, Copy, Default)]
-pub(super) struct VideoQueueFamily {
-    pub queue_flags: vk::QueueFlags,
-    pub queue_count: u32,
-    pub codec_operations: vk::VideoCodecOperationFlagsKHR,
-}
-
-impl VideoQueueFamily {
-    pub(super) fn decodes_av1(self) -> bool {
-        self.queue_count > 0
-            && self.queue_flags.contains(vk::QueueFlags::VIDEO_DECODE_KHR)
-            && self
-                .codec_operations
-                .contains(vk::VideoCodecOperationFlagsKHR::DECODE_AV1)
-    }
-}
+use super::features::has_extension;
 
 /// The video decode queue a logical device requested at creation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,8 +44,10 @@ pub(super) fn video_decode_setup(
     {
         return None;
     }
-    let family_index =
-        select_video_decode_family(&video_queue_families(instance, physical_device))?;
+    // SAFETY: the caller passes a physical device of this live Vulkan 1.1
+    // instance.
+    let families = unsafe { video_queue_families(instance, physical_device) };
+    let family_index = select_video_decode_family(&families)?;
     let mut extensions = AV1_DECODE_EXTENSIONS.to_vec();
     if api_version < vk::API_VERSION_1_3 {
         extensions.push(ash::khr::synchronization2::NAME);
@@ -97,40 +78,6 @@ pub(super) fn select_video_decode_family(families: &[VideoQueueFamily]) -> Optio
             )
         })
         .and_then(|(index, _)| u32::try_from(index).ok())
-}
-
-pub(super) fn video_queue_families(
-    instance: &ash::Instance,
-    physical_device: vk::PhysicalDevice,
-) -> Vec<VideoQueueFamily> {
-    // SAFETY: the physical device belongs to this live Vulkan 1.1 instance.
-    let count =
-        unsafe { instance.get_physical_device_queue_family_properties2_len(physical_device) };
-    let mut video = vec![vk::QueueFamilyVideoPropertiesKHR::default(); count];
-    let queue_properties = {
-        let mut roots = video
-            .iter_mut()
-            .map(|video| vk::QueueFamilyProperties2::default().push_next(video))
-            .collect::<Vec<_>>();
-        // SAFETY: every output root and video pNext node is initialized and
-        // lives until this synchronous query returns.
-        unsafe {
-            instance.get_physical_device_queue_family_properties2(physical_device, &mut roots)
-        };
-        roots
-            .iter()
-            .map(|root| root.queue_family_properties)
-            .collect::<Vec<_>>()
-    };
-    queue_properties
-        .into_iter()
-        .zip(video)
-        .map(|(queue, video)| VideoQueueFamily {
-            queue_flags: queue.queue_flags,
-            queue_count: queue.queue_count,
-            codec_operations: video.video_codec_operations,
-        })
-        .collect()
 }
 
 /// Whether the device supports the synchronization2 feature.

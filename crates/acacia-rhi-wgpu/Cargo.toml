@@ -16,7 +16,7 @@ parking_lot.workspace = true
 unicode-ident = "=1.0.27"
 
 [target.'cfg(any(target_os = "linux", target_os = "android", target_os = "windows"))'.dependencies]
-acacia-rhi-ash = { path = "../acacia-rhi-ash", default-features = false }
+acacia-vulkan-video-capabilities = { path = "../acacia-vulkan-video-capabilities" }
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 wgpu = { workspace = true, features = ["metal"] }

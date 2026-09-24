@@ -22,7 +22,17 @@ impl RhiDevice for VulkanDevice {
     }
 
     fn video_decode_profile_support(&self, profile: VideoDecodeProfile) -> RhiResult<Fact<bool>> {
-        self.video_decode_profile_support_impl(profile)
+        // SAFETY: the physical device and effective API version belong to the
+        // live instance owned by this device.
+        unsafe {
+            acacia_vulkan_video_capabilities::video_decode_profile_support(
+                self.owner.instance().entry(),
+                self.owner.instance().raw(),
+                self.owner.physical_device(),
+                self.owner.api_version(),
+                profile,
+            )
+        }
     }
 
     fn create_buffer(&self, descriptor: &BufferDescriptor) -> RhiResult<BufferHandle> {

@@ -23,7 +23,7 @@ pub(crate) fn query_video_decode_profile_support(
     // SAFETY: all handles and the available API version come from this live
     // HAL adapter and are borrowed only for the synchronous query.
     unsafe {
-        acacia_rhi_ash::video_decode_profile_support(
+        acacia_vulkan_video_capabilities::video_decode_profile_support(
             instance.entry(),
             instance.raw_instance(),
             adapter.raw_physical_device(),

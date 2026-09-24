@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
 use acacia_rhi::{Fact, GraphicsFeatures, RhiDevice, VideoDecodeProfile};
+use acacia_vulkan_video_capabilities::{
+    AV1_DECODE_EXTENSIONS, VideoQueueFamily, video_queue_families,
+};
 use ash::vk;
 
 use super::VulkanInterop;
-use crate::vulkan::{
-    live_device::live_adapters as gpu_or_skip,
-    video_decode_queue::{AV1_DECODE_EXTENSIONS, VideoQueueFamily, video_queue_families},
-};
+use crate::vulkan::live_device::live_adapters as gpu_or_skip;
 
 /// The oracle is the device's own profile fact plus the queue families the
 /// physical device reports, never the setup code under test.
@@ -34,7 +34,10 @@ fn every_adapter_that_decodes_av1_opens_a_gated_video_decode_queue() {
                 .expect("a recorded family has a queue index");
             // Video queue properties are defined only where the profile fact found
             // the video extensions, so only a decoding adapter is asked for them.
-            let families = video_queue_families(interop.instance(), interop.physical_device());
+            // SAFETY: the interop retains the device that owns this instance
+            // and its physical device.
+            let families =
+                unsafe { video_queue_families(interop.instance(), interop.physical_device()) };
             let reported = families[family as usize];
             assert!(reported.decodes_av1(), "adapter {index} family {family}");
             assert!(

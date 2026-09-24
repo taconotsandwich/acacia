@@ -1,29 +1,38 @@
-use acacia_rhi::{Fact, RhiResult, VideoDecodeProfile};
+//! Vulkan Video capability queries shared by the Vulkan-capable RHI backends.
+//!
+//! `acacia-rhi-ash` drives Vulkan directly and `acacia-rhi-wgpu` borrows the
+//! Vulkan device wgpu owns; both answer `RhiDevice::video_decode_profile_support`
+//! with the probe here. It sits below the backends so that neither links the
+//! other: a release player links exactly one backend crate, and the build's
+//! release-graph guard rejects a second one.
+
+use std::ffi::CStr;
+
+use acacia_rhi::{BackendId, Fact, RhiError, RhiResult, VideoDecodeProfile};
 use ash::vk;
 
-use super::{
-    device::VulkanDevice,
-    features::has_extension,
-    instance::VulkanError,
-    video_decode_queue::{AV1_DECODE_EXTENSIONS, VideoQueueFamily, video_queue_families},
-};
+/// Device extensions every AV1 decode device enables.
+pub const AV1_DECODE_EXTENSIONS: [&CStr; 3] = [
+    ash::khr::video_queue::NAME,
+    ash::khr::video_decode_queue::NAME,
+    ash::khr::video_decode_av1::NAME,
+];
 
-impl VulkanDevice {
-    pub(super) fn video_decode_profile_support_impl(
-        &self,
-        profile: VideoDecodeProfile,
-    ) -> RhiResult<Fact<bool>> {
-        // SAFETY: the physical device and effective API version belong to the
-        // live instance owned by this device.
-        unsafe {
-            video_decode_profile_support(
-                self.owner.instance().entry(),
-                self.owner.instance().raw(),
-                self.owner.physical_device(),
-                self.owner.api_version(),
-                profile,
-            )
-        }
+/// One queue family's flags, count, and video codec operations.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct VideoQueueFamily {
+    pub queue_flags: vk::QueueFlags,
+    pub queue_count: u32,
+    pub codec_operations: vk::VideoCodecOperationFlagsKHR,
+}
+
+impl VideoQueueFamily {
+    pub fn decodes_av1(self) -> bool {
+        self.queue_count > 0
+            && self.queue_flags.contains(vk::QueueFlags::VIDEO_DECODE_KHR)
+            && self
+                .codec_operations
+                .contains(vk::VideoCodecOperationFlagsKHR::DECODE_AV1)
     }
 }
 
@@ -49,6 +58,7 @@ pub unsafe fn video_decode_profile_support(
     }
 }
 
+/// The caller upholds `video_decode_profile_support`'s safety contract.
 fn av1_video_decode_support(
     entry: &ash::Entry,
     instance: &ash::Instance,
@@ -58,9 +68,7 @@ fn av1_video_decode_support(
     // SAFETY: the physical device belongs to this live instance and ash owns
     // the temporary extension-property storage.
     let extensions = unsafe { instance.enumerate_device_extension_properties(physical_device) }
-        .map_err(|error| {
-            VulkanError::from_vk("enumerate Vulkan video decode extensions", error).to_rhi_error()
-        })?;
+        .map_err(|error| backend_error("enumerate Vulkan video decode extensions", error))?;
     let synchronization2 = has_extension(&extensions, ash::khr::synchronization2::NAME);
     if !video_queue_dependencies_available(api_version, synchronization2)
         || !has_extension(&extensions, ash::khr::video_queue::NAME)
@@ -71,28 +79,90 @@ fn av1_video_decode_support(
         return Ok(Fact::exact(false));
     }
 
-    match query_av1_video_capabilities(entry, instance, physical_device) {
+    // SAFETY: the physical device belongs to this live instance, per the
+    // caller's contract.
+    match unsafe { query_av1_video_capabilities(entry, instance, physical_device) } {
         Ok(_) => Ok(Fact::exact(true)),
         Err(result) if is_unsupported_video_profile_result(result) => Ok(Fact::exact(false)),
-        Err(result) => Err(VulkanError::from_vk(
+        Err(result) => Err(backend_error(
             "query Vulkan AV1 video decode capabilities",
             result,
-        )
-        .to_rhi_error()),
+        )),
     }
 }
 
-pub(super) fn video_queue_dependencies_available(api_version: u32, synchronization2: bool) -> bool {
+/// The backend error the RHI reports for a failed Vulkan call, in the shape
+/// the ash backend gives its own Vulkan errors.
+fn backend_error(operation: &'static str, error: vk::Result) -> RhiError {
+    RhiError::Backend {
+        backend: BackendId::VULKAN,
+        code: format!("{error:?}"),
+        message: format!("{operation}: {error}"),
+    }
+}
+
+fn has_extension(properties: &[vk::ExtensionProperties], name: &CStr) -> bool {
+    properties.iter().any(
+        |property| matches!(property.extension_name_as_c_str(), Ok(candidate) if candidate == name),
+    )
+}
+
+/// Whether the video queue's dependencies are available: Vulkan 1.3, or
+/// Vulkan 1.1 with `VK_KHR_synchronization2`.
+pub fn video_queue_dependencies_available(api_version: u32, synchronization2: bool) -> bool {
     api_version >= vk::API_VERSION_1_3 || (api_version >= vk::API_VERSION_1_1 && synchronization2)
 }
 
+/// The caller upholds `video_decode_profile_support`'s safety contract.
 fn has_av1_video_decode_queue(
     instance: &ash::Instance,
     physical_device: vk::PhysicalDevice,
 ) -> bool {
-    video_queue_families(instance, physical_device)
+    // SAFETY: the physical device belongs to this live Vulkan 1.1 instance,
+    // per the caller's contract.
+    unsafe { video_queue_families(instance, physical_device) }
         .into_iter()
         .any(VideoQueueFamily::decodes_av1)
+}
+
+/// The flags, queue counts and video codec operations of every queue family
+/// of `physical_device`.
+///
+/// # Safety
+///
+/// `physical_device` must belong to `instance`, a live Vulkan 1.1 instance.
+pub unsafe fn video_queue_families(
+    instance: &ash::Instance,
+    physical_device: vk::PhysicalDevice,
+) -> Vec<VideoQueueFamily> {
+    // SAFETY: the physical device belongs to this live Vulkan 1.1 instance.
+    let count =
+        unsafe { instance.get_physical_device_queue_family_properties2_len(physical_device) };
+    let mut video = vec![vk::QueueFamilyVideoPropertiesKHR::default(); count];
+    let queue_properties = {
+        let mut roots = video
+            .iter_mut()
+            .map(|video| vk::QueueFamilyProperties2::default().push_next(video))
+            .collect::<Vec<_>>();
+        // SAFETY: every output root and video pNext node is initialized and
+        // lives until this synchronous query returns.
+        unsafe {
+            instance.get_physical_device_queue_family_properties2(physical_device, &mut roots)
+        };
+        roots
+            .iter()
+            .map(|root| root.queue_family_properties)
+            .collect::<Vec<_>>()
+    };
+    queue_properties
+        .into_iter()
+        .zip(video)
+        .map(|(queue, video)| VideoQueueFamily {
+            queue_flags: queue.queue_flags,
+            queue_count: queue.queue_count,
+            codec_operations: video.video_codec_operations,
+        })
+        .collect()
 }
 
 /// What a physical device reports for AV1 Main 8-bit 4:2:0 decode, copied out
@@ -125,7 +195,12 @@ pub struct Av1DecodeCapabilities {
 /// A device that lacks one of the AV1 video decode extensions is answered
 /// with `VK_ERROR_EXTENSION_NOT_PRESENT` before the query runs; any other
 /// result that is not `VK_SUCCESS` is returned unchanged.
-pub(super) fn query_av1_video_capabilities(
+///
+/// # Safety
+///
+/// `physical_device` must belong to `instance`, and both handles and `entry`,
+/// the loader `instance` came from, must remain live for the call.
+pub unsafe fn query_av1_video_capabilities(
     entry: &ash::Entry,
     instance: &ash::Instance,
     physical_device: vk::PhysicalDevice,
@@ -193,5 +268,5 @@ fn is_unsupported_video_profile_result(result: vk::Result) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../tests/vulkan/video_capabilities/mod.rs"]
+#[path = "tests/mod.rs"]
 mod tests;

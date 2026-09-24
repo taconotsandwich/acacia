@@ -1,0 +1,12 @@
+[package]
+name = "acacia-vulkan-video-capabilities"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-rhi = { path = "../acacia-rhi" }
+ash = "=0.38.0"
+
+[lints]
+workspace = true

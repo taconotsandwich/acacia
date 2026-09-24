@@ -2468,6 +2468,7 @@ name = "acacia-rhi-ash"
 version = "0.1.0"
 dependencies = [
  "acacia-rhi",
+ "acacia-vulkan-video-capabilities",
  "ash",
  "libloading 0.9.0",
  "naga",
@@ -2502,7 +2503,7 @@ name = "acacia-rhi-wgpu"
 version = "0.1.0"
 dependencies = [
  "acacia-rhi",
- "acacia-rhi-ash",
+ "acacia-vulkan-video-capabilities",
  "naga",
  "parking_lot 0.13.0",
  "send_wrapper",
@@ -3416,6 +3417,14 @@ dependencies = [
  "acacia-video-fixtures",
  "ash",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acacia-vulkan-video-capabilities"
+version = "0.1.0"
+dependencies = [
+ "acacia-rhi",
+ "ash",
 ]
 
 [[package]]
