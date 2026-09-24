@@ -30,6 +30,7 @@ typedef struct acacia_audio_capture_status acacia_audio_capture_status;
 typedef struct acacia_audio_source acacia_audio_source;
 typedef struct acacia_audio_bus_info acacia_audio_bus_info;
 typedef struct acacia_audio_bus_meter acacia_audio_bus_meter;
+typedef struct acacia_audio_cpu_cost acacia_audio_cpu_cost;
 typedef struct acacia_audio_sidechain acacia_audio_sidechain;
 typedef struct acacia_audio_cone acacia_audio_cone;
 typedef struct acacia_behavior_yield acacia_behavior_yield;
@@ -554,6 +555,8 @@ struct acacia_audio_diagnostics {
     uint64_t scheduled_rejected;
     uint64_t commands_dropped;
     uint64_t callback_deadline_misses;
+    uint64_t render_avg_micros;
+    uint64_t render_max_micros;
     uint64_t output_starvations;
     uint64_t output_underrun_frames;
     uint64_t stream_starvations;
@@ -610,6 +613,11 @@ struct acacia_audio_capture_status {
     uint64_t dropped_frames;
     uint8_t finished;
     uint8_t has_error;
+};
+
+struct acacia_audio_cpu_cost {
+    uint64_t avg_micros;
+    uint64_t max_micros;
 };
 
 struct acacia_ray_hit {
@@ -1736,6 +1744,7 @@ int32_t acacia_audio_bus_get_effect_type(uint32_t bus, uint32_t slot);
 acacia_status_code acacia_audio_bus_set_impulse_response(uint32_t bus, uint32_t slot, uint64_t clip_handle);
 int32_t acacia_audio_bus_get_effect_load_state(uint32_t bus, uint32_t slot);
 int32_t acacia_audio_bus_get_effect_error(uint32_t bus, uint32_t slot, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_bus_get_effect_cost(uint32_t bus, uint32_t slot, acacia_audio_cpu_cost* out);
 acacia_status_code acacia_audio_bus_set_send(uint32_t source, uint32_t target, float level, uint8_t pre_fader);
 float acacia_audio_bus_get_send(uint32_t source, uint32_t target, uint8_t pre_fader);
 acacia_status_code acacia_audio_bus_remove_send(uint32_t source, uint32_t target, uint8_t pre_fader);

@@ -252,6 +252,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_bus_set_impulse_response,
         acacia_audio_bus_get_effect_load_state,
         acacia_audio_bus_get_effect_error,
+        acacia_audio_bus_get_effect_cost,
 
         acacia_audio_mixer_get_bus_count,
         acacia_audio_mixer_get_bus_at,

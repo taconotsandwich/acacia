@@ -1,4 +1,5 @@
 use super::*;
+use crate::mixer::cost::Stopwatch;
 use crate::mixer::reclaim::Reclaim;
 use crate::spatial::doppler::doppler_pitch;
 use crate::spatial::panning::constant_power_pan;
@@ -34,7 +35,9 @@ struct RenderCallbackShape {
 impl MixerEngine {
     /// Render the requested callback without changing fixed buffer capacities.
     /// Oversized callbacks are processed as consecutive `max_frames` chunks.
+    /// A rendered block records its wall time in the diagnostics.
     pub fn render(&mut self, output: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
+        let stopwatch = Stopwatch::start();
         self.reclaimer.retry_pending();
         output.fill(0.0);
         if frames == 0
@@ -76,6 +79,7 @@ impl MixerEngine {
             frame_offset += chunk_frames;
         }
         self.reclaimer.retry_pending();
+        self.diagnostics.record_render_cost(stopwatch.elapsed());
     }
 
     fn render_chunk(

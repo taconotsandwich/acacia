@@ -1,7 +1,7 @@
 use super::{mixer, value};
 use crate::{AudioError, BusId, DspEffectConfig, DspEffectKind, EffectSlot};
-use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};
+use acacia_scripting_core::{FfiAudioCpuCost, StatusCode};
 
 fn handle(bus: u32, slot: u32) -> EffectSlot {
     EffectSlot {
@@ -143,4 +143,23 @@ pub unsafe extern "C" fn acacia_audio_bus_get_effect_error(
         Ok(value::copy_text(message, out))
     })
     .unwrap_or(-1)
+}
+
+/// What the effect in the slot costs the render thread per block.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_bus_get_effect_cost(
+    bus: u32,
+    slot: u32,
+    out: Out<'_, FfiAudioCpuCost>,
+) -> StatusCode {
+    let result = mixer::read(|mixer| {
+        let cost = mixer
+            .effect_cost(handle(bus, slot))
+            .ok_or_else(missing_effect)?;
+        Ok(FfiAudioCpuCost {
+            avg_micros: cost.avg_micros,
+            max_micros: cost.max_micros,
+        })
+    });
+    value::write(out, result)
 }

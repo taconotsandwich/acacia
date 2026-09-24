@@ -1,5 +1,6 @@
 use super::{DspEffect, DspEffectConfig};
 use crate::mixer::RenderLimits;
+use crate::mixer::cost::{CostMeter, Stopwatch};
 use std::fmt;
 
 pub const MAX_BUS_EFFECTS: usize = 8;
@@ -39,16 +40,23 @@ impl EffectChain {
         chain
     }
 
+    /// Run every effect that is not bypassed and time each occupied slot
+    /// into `costs`, so a bypassed effect records the nothing it cost.
     pub(crate) fn process(
         &mut self,
         buffer: &mut [f32],
         frames: usize,
         channels: usize,
         rate: u32,
+        costs: &[CostMeter; MAX_BUS_EFFECTS],
     ) {
-        for (slot, bypass) in self.slots.iter_mut().zip(self.bypass) {
-            if !bypass && let Some(effect) = slot {
-                effect.process(buffer, frames, channels, rate);
+        for ((slot, bypass), cost) in self.slots.iter_mut().zip(self.bypass).zip(costs) {
+            if let Some(effect) = slot {
+                let stopwatch = Stopwatch::start();
+                if !bypass {
+                    effect.process(buffer, frames, channels, rate);
+                }
+                cost.record(stopwatch.elapsed());
             }
         }
         super::flush_non_finite(buffer);

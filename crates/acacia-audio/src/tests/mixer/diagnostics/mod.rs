@@ -7,6 +7,7 @@ fn snapshot_reports_each_counter() {
     diagnostics.reject_scheduled();
     diagnostics.drop_command();
     diagnostics.record_callback_deadline_miss();
+    diagnostics.record_render_cost(Duration::from_micros(40));
     diagnostics.record_output_underrun(11);
     diagnostics.record_stream_underrun(7);
     diagnostics.record_reclaim_overflow();
@@ -18,6 +19,8 @@ fn snapshot_reports_each_counter() {
             scheduled_rejected: 1,
             commands_dropped: 1,
             callback_deadline_misses: 1,
+            render_avg_micros: 40,
+            render_max_micros: 40,
             output_starvations: 1,
             output_underrun_frames: 11,
             stream_starvations: 1,

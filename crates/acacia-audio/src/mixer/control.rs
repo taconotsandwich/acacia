@@ -1,4 +1,5 @@
 use super::RenderLimits;
+use super::cost::CpuCost;
 use super::meter::{BusMeter, BusMeterSnapshot};
 use super::topology::GraphLayout;
 use crate::config::db_to_linear;
@@ -68,6 +69,13 @@ pub struct BusInfo {
 impl BusInfo {
     pub fn meter(&self) -> BusMeterSnapshot {
         self.meter.read()
+    }
+
+    /// What the effect in `slot` costs the render thread; None for an
+    /// empty slot.
+    pub fn effect_cost(&self, slot: usize) -> Option<CpuCost> {
+        self.effects.get(slot)?.as_ref()?;
+        Some(self.meter.effects[slot].read())
     }
 }
 

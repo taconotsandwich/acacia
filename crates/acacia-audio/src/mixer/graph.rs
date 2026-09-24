@@ -93,6 +93,7 @@ impl BusGraph {
         if limits != self.limits || sample_rate != self.sample_rate {
             for (bus, config) in self.buses.iter_mut().zip(&self.effect_configs) {
                 bus.effects = EffectChain::from_config(config, limits, sample_rate);
+                bus.meter.reset_effect_costs();
             }
             self.limits = limits;
             self.sample_rate = sample_rate;
@@ -167,8 +168,13 @@ impl BusGraph {
             });
             {
                 let bus = &mut self.buses[index];
-                bus.effects
-                    .process(&mut bus.mix_buffer[..samples], frames, channels, rate);
+                bus.effects.process(
+                    &mut bus.mix_buffer[..samples],
+                    frames,
+                    channels,
+                    rate,
+                    &bus.meter.effects,
+                );
             }
             self.route_sends(index, samples, SendTap::PreFader);
             {

@@ -28,6 +28,8 @@ pub extern "C" fn acacia_audio_get_diagnostics(out: Out<'_, FfiAudioDiagnostics>
         scheduled_rejected: value.scheduled_rejected,
         commands_dropped: value.commands_dropped,
         callback_deadline_misses: value.callback_deadline_misses,
+        render_avg_micros: value.render_avg_micros,
+        render_max_micros: value.render_max_micros,
         output_starvations: value.output_starvations,
         output_underrun_frames: value.output_underrun_frames,
         stream_starvations: value.stream_starvations,

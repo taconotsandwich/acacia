@@ -99,6 +99,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_get_effect_bypass();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_get_effect_cost();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_get_effect_count();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_get_effect_error();
@@ -2482,6 +2484,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_bus_clear_sidechain as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_get_effect_bypass as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_get_effect_cost as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_get_effect_count as *const () as usize);
     #[cfg(feature = "acacia-audio")]

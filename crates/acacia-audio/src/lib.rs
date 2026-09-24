@@ -99,7 +99,7 @@ pub use mixer::capture::{AudioCaptureFormat, AudioCaptureOptions, AudioCaptureSt
 pub use mixer::control::Sidechain;
 pub use mixer::control::{BusInfo, EffectSlot, VcaInfo};
 pub use mixer::meter::BusMeterSnapshot;
-pub use mixer::{AudioDiagnosticsSnapshot, AudioMixer, RenderLimits};
+pub use mixer::{AudioDiagnosticsSnapshot, AudioMixer, CpuCost, RenderLimits};
 #[cfg(feature = "dimension-2d")]
 pub use node_descriptors::{
     register_audio_listener2d_descriptor, register_audio_source2d_descriptor,

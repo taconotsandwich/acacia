@@ -3,10 +3,10 @@ use acacia_audio::{
     AudioCommand, AudioConfig, AudioMixer, AudioState, BusId, DspEffect, DspEffectKind, DspParam,
 };
 use acacia_ecs::World;
-use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::{FfiAudioCpuCost, StatusCode};
 
 use super::support::{kept, written};
 
@@ -130,6 +130,65 @@ fn effect_creation_rejects_unknown_types_and_full_chains_without_overwriting_out
     assert_eq!(acacia_audio_bus_get_effect_count(0), -1);
     assert_eq!(acacia_audio_bus_get_effect_bypass(0, 0), FFI_ERROR_BOOL);
     assert_eq!(acacia_audio_bus_get_effect_load_state(0, 0), -1);
+}
+
+#[test]
+fn effect_cost_reads_an_occupied_slot_and_refuses_the_rest_without_writing() {
+    let config = AudioConfig::default();
+    let (tx, _rx) = crossbeam_channel::bounded(8);
+    let audio = AudioState::new(tx, &config);
+    let mut world = World::new();
+    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    let untouched = FfiAudioCpuCost {
+        avg_micros: 7,
+        max_micros: 7,
+    };
+    let slot = enter_world(&mut world, |_| {
+        let slot = written(|out| acacia_audio_bus_add_effect(0, DspEffectKind::Gain as u8, out))
+            .expect("the gain effect fits the empty chain");
+        assert_eq!(
+            kept(untouched, |out| acacia_audio_bus_get_effect_cost(
+                0,
+                slot + 1,
+                out
+            )),
+            (StatusCode::InvalidArgument, untouched)
+        );
+        assert_eq!(
+            kept(untouched, |out| acacia_audio_bus_get_effect_cost(
+                u32::MAX,
+                slot,
+                out
+            )),
+            (StatusCode::InvalidArgument, untouched)
+        );
+        assert_eq!(
+            acacia_audio_bus_get_effect_cost(0, slot, Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out: null pointer");
+        assert_eq!(
+            kept(untouched, |out| acacia_audio_bus_get_effect_cost(
+                0, slot, out
+            )),
+            (
+                StatusCode::Ok,
+                FfiAudioCpuCost {
+                    avg_micros: 0,
+                    max_micros: 0
+                }
+            ),
+            "nothing has rendered"
+        );
+        slot
+    })
+    .expect("no world is bound");
+    assert_eq!(
+        kept(untouched, |out| acacia_audio_bus_get_effect_cost(
+            0, slot, out
+        )),
+        (StatusCode::InternalError, untouched)
+    );
 }
 
 /// A game's own effect: one `gain` parameter that multiplies the signal.

@@ -323,6 +323,16 @@ public class AudioApiTests
     }
 
     [Fact]
+    public void CostLayouts_MatchTheNativeFieldOffsets()
+    {
+        Assert.Equal(88, Marshal.SizeOf<FfiAudioDiagnostics>());
+        Assert.Equal(32, Marshal.OffsetOf<FfiAudioDiagnostics>(nameof(FfiAudioDiagnostics.RenderAvgMicros)).ToInt32());
+        Assert.Equal(40, Marshal.OffsetOf<FfiAudioDiagnostics>(nameof(FfiAudioDiagnostics.RenderMaxMicros)).ToInt32());
+        Assert.Equal(16, Marshal.SizeOf<FfiAudioCpuCost>());
+        Assert.Equal(8, Marshal.OffsetOf<FfiAudioCpuCost>(nameof(FfiAudioCpuCost.MaxMicros)).ToInt32());
+    }
+
+    [Fact]
     public void AudioEffect_RejectsEmptyHandlesAndInvalidInputsBeforeNativeCalls()
     {
         var empty = default(AudioEffect);
@@ -330,6 +340,7 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => empty.Type);
         Assert.Throws<InvalidOperationException>(() => empty.LoadState);
         Assert.Throws<InvalidOperationException>(() => empty.LoadError);
+        Assert.Throws<InvalidOperationException>(() => empty.Cost);
         Assert.Throws<InvalidOperationException>(() => empty.Remove());
         Assert.Throws<InvalidOperationException>(() => empty.Bypass = true);
         Assert.Throws<InvalidOperationException>(() => empty.SetImpulseResponse(new TestAudioAsset()));

@@ -12,12 +12,15 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiAudioDiagnostics, StatusCode};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 const SENTINEL: FfiAudioDiagnostics = FfiAudioDiagnostics {
     voices_rejected: 17,
     scheduled_rejected: 17,
     commands_dropped: 17,
     callback_deadline_misses: 17,
+    render_avg_micros: 17,
+    render_max_micros: 17,
     output_starvations: 17,
     output_underrun_frames: 17,
     stream_starvations: 17,
@@ -55,6 +58,7 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
         diagnostics.reject_scheduled();
         diagnostics.drop_command();
         diagnostics.record_callback_deadline_miss();
+        diagnostics.record_render_cost(Duration::from_micros(40));
         let underrun = u64::from(u32::MAX) + 37;
         diagnostics.record_output_underrun(underrun + 5);
         diagnostics.record_stream_underrun(underrun);
@@ -68,6 +72,8 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
         assert_eq!(out.scheduled_rejected, 1);
         assert_eq!(out.commands_dropped, 1);
         assert_eq!(out.callback_deadline_misses, 1);
+        assert_eq!(out.render_avg_micros, 40);
+        assert_eq!(out.render_max_micros, 40);
         assert_eq!(out.output_starvations, 1);
         assert_eq!(out.output_underrun_frames, underrun + 5);
         assert_eq!(out.stream_starvations, 1);

@@ -1,5 +1,7 @@
+use super::cost::CostMeter;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 #[derive(Clone, Debug, Default)]
 pub struct AudioDiagnostics {
@@ -12,6 +14,7 @@ struct AudioDiagnosticsInner {
     scheduled_rejected: AtomicU64,
     commands_dropped: AtomicU64,
     callback_deadline_misses: AtomicU64,
+    render: CostMeter,
     output_starvations: AtomicU64,
     output_underrun_frames: AtomicU64,
     stream_starvations: AtomicU64,
@@ -26,6 +29,11 @@ pub struct AudioDiagnosticsSnapshot {
     pub commands_dropped: u64,
     /// Callbacks whose execution exceeded the duration of their output buffer.
     pub callback_deadline_misses: u64,
+    /// Average wall time the mixer takes to render a block, over roughly
+    /// the last sixteen blocks.
+    pub render_avg_micros: u64,
+    /// The longest block the mixer has rendered.
+    pub render_max_micros: u64,
     pub output_starvations: u64,
     pub output_underrun_frames: u64,
     pub stream_starvations: u64,
@@ -35,11 +43,14 @@ pub struct AudioDiagnosticsSnapshot {
 
 impl AudioDiagnostics {
     pub fn snapshot(&self) -> AudioDiagnosticsSnapshot {
+        let render = self.inner.render.read();
         AudioDiagnosticsSnapshot {
             voices_rejected: self.inner.voices_rejected.load(Ordering::Relaxed),
             scheduled_rejected: self.inner.scheduled_rejected.load(Ordering::Relaxed),
             commands_dropped: self.inner.commands_dropped.load(Ordering::Relaxed),
             callback_deadline_misses: self.inner.callback_deadline_misses.load(Ordering::Relaxed),
+            render_avg_micros: render.avg_micros,
+            render_max_micros: render.max_micros,
             output_starvations: self.inner.output_starvations.load(Ordering::Relaxed),
             output_underrun_frames: self.inner.output_underrun_frames.load(Ordering::Relaxed),
             stream_starvations: self.inner.stream_starvations.load(Ordering::Relaxed),
@@ -66,6 +77,10 @@ impl AudioDiagnostics {
         self.inner
             .callback_deadline_misses
             .fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub(crate) fn record_render_cost(&self, elapsed: Duration) {
+        self.inner.render.record(elapsed);
     }
 
     pub(crate) fn record_output_underrun(&self, frames: u64) {

@@ -3,6 +3,7 @@
 //! built-in effect.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 use crate::*;
@@ -57,7 +58,42 @@ impl DspEffect for Scale {
     }
 }
 
+/// Takes two milliseconds of every block and leaves the signal alone.
+struct Sleep;
+
+impl DspEffect for Sleep {
+    fn process(&mut self, _buffer: &mut [f32], _frames: usize, _channels: usize, _rate: u32) {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    fn reset(&mut self) {}
+    fn tail_samples(&self) -> usize {
+        0
+    }
+    fn set_param(&mut self, _index: usize, _value: f32) -> bool {
+        false
+    }
+    fn param(&self, _index: usize) -> Option<f32> {
+        None
+    }
+    fn params(&self) -> &'static [DspParam] {
+        &[]
+    }
+    fn name(&self) -> &'static str {
+        "Sleep"
+    }
+    fn kind(&self) -> DspEffectKind {
+        DspEffectKind::Custom
+    }
+}
+
 const MASTER: BusId = BusId(0);
+
+fn config() -> AudioConfig {
+    AudioConfig {
+        sample_rate: 1_000,
+        ..Default::default()
+    }
+}
 
 struct Harness {
     // Dropping the state stops every voice, the looped clip included.
@@ -70,15 +106,20 @@ struct Harness {
 impl Harness {
     /// The master bus playing a looped clip of ones at 1 kHz.
     fn new() -> Self {
-        let config = AudioConfig {
-            sample_rate: 1_000,
-            ..Default::default()
-        };
+        let config = config();
         let (sender, receiver) = crossbeam_channel::bounded(32);
         let mut audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(&audio, &config).unwrap();
         let mut engine = MixerEngine::new_from_config(&config);
         engine.clock = audio.clock_handle();
+        // A live output hands the mixer the meters the engine renders into;
+        // offline, the engine takes a graph on the mixer's meters instead,
+        // as it does when the process runtime is re-entered.
+        let graph = AudioMixer::reset_graph(&config, &mixer.resources).unwrap();
+        engine
+            .apply_command(AudioCommand::SetBusGraph { graph })
+            .unwrap();
+        engine.drain_reclaims();
         let clip = AudioClip::buffered(Arc::from([1.0; 4]), 1_000, 1, 4, 0.004);
         let looping = PlayOptions {
             looping: true,
@@ -281,4 +322,70 @@ fn installing_rendering_and_retiring_a_custom_effect_never_allocate_or_free() {
         }
     );
     assert_eq!(h.engine.drain_reclaims(), 1);
+}
+
+#[test]
+fn every_block_times_the_mix_and_each_effect() {
+    let mut h = Harness::new();
+    let slot = h
+        .mixer
+        .add_custom_effect(MASTER, |_, _, _| Box::new(Sleep))
+        .unwrap();
+    assert_eq!(h.mixer.effect_cost(slot), Some(CpuCost::default()));
+    let empty = EffectSlot {
+        bus: MASTER,
+        slot: 1,
+    };
+    assert_eq!(h.mixer.effect_cost(empty), None);
+
+    h.render();
+    let cost = h.mixer.effect_cost(slot).unwrap();
+    assert!(cost.avg_micros >= 2_000, "{cost:?}");
+    assert_eq!(
+        cost.max_micros, cost.avg_micros,
+        "the first block seeds both"
+    );
+    let diagnostics = h.engine.diagnostics();
+    assert!(
+        diagnostics.render_avg_micros >= cost.avg_micros,
+        "{diagnostics:?}"
+    );
+    assert_eq!(diagnostics.render_max_micros, diagnostics.render_avg_micros);
+    assert_eq!(h.mixer.effect_cost(empty), None);
+
+    h.mixer.set_effect_bypass(slot, true).unwrap();
+    h.render();
+    let bypassed = h.mixer.effect_cost(slot).unwrap();
+    assert!(bypassed.avg_micros < cost.avg_micros, "{bypassed:?}");
+    assert_eq!(bypassed.max_micros, cost.max_micros, "the peak holds");
+
+    h.mixer.remove_effect(slot).unwrap();
+    assert_eq!(h.mixer.effect_cost(slot), None);
+    h.drain();
+    let meter = &h.mixer.bus(MASTER).unwrap().meter;
+    assert_eq!(
+        meter.effects[slot.slot].read(),
+        CpuCost::default(),
+        "the next effect in the slot starts from zero"
+    );
+}
+
+#[test]
+fn an_installed_graph_starts_every_effect_cost_again() {
+    let mut h = Harness::new();
+    let slot = h
+        .mixer
+        .add_custom_effect(MASTER, |_, _, _| Box::new(Sleep))
+        .unwrap();
+    h.render();
+    let meter = Arc::clone(&h.mixer.bus(MASTER).unwrap().meter);
+    assert!(meter.effects[slot.slot].read().max_micros >= 2_000);
+
+    // What re-entering the process runtime installs: the configured
+    // effects, on the meters the control side already reads.
+    let graph = AudioMixer::reset_graph(&config(), &h.mixer.resources).unwrap();
+    h.engine
+        .apply_command(AudioCommand::SetBusGraph { graph })
+        .unwrap();
+    assert_eq!(meter.effects[slot.slot].read(), CpuCost::default());
 }

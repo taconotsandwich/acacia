@@ -28,6 +28,11 @@ impl MixerEngine {
                 let retired = if graph.limits == self.render_limits
                     && graph.sample_rate == self.output_sample_rate
                 {
+                    // The replacement shares the bus meters but brings new
+                    // effects.
+                    for bus in graph.buses.iter() {
+                        bus.meter.reset_effect_costs();
+                    }
                     std::mem::replace(&mut self.graph, graph)
                 } else {
                     graph
@@ -235,6 +240,7 @@ impl MixerEngine {
                     .filter(|_| slot < crate::dsp::chain::MAX_BUS_EFFECTS)
                 {
                     bus.effects.bypass[slot] = bypass;
+                    bus.meter.effects[slot].reset();
                     std::mem::replace(&mut bus.effects.slots[slot], effect)
                 } else {
                     effect

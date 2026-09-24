@@ -24,6 +24,10 @@ impl AudioMixer {
         self.effect(handle)?.values.get(index).copied()
     }
 
+    pub fn effect_cost(&self, handle: EffectSlot) -> Option<CpuCost> {
+        self.bus(handle.bus)?.effect_cost(handle.slot)
+    }
+
     pub fn add_effect(
         &mut self,
         bus: BusId,

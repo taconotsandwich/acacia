@@ -84,6 +84,17 @@ public readonly record struct AudioEffect
         }
     }
 
+    public unsafe AudioCpuCost Cost
+    {
+        get
+        {
+            FfiAudioCpuCost value;
+            AudioInterop.Check(NativeMethods.acacia_audio_bus_get_effect_cost(_bus.Value,
+                (uint)RequireSlot(), (IntPtr)(&value)), "Audio effect cost read failed");
+            return new AudioCpuCost(value.AvgMicros, value.MaxMicros);
+        }
+    }
+
     public void SetImpulseResponse(AudioAsset clip)
     {
         ArgumentNullException.ThrowIfNull(clip);

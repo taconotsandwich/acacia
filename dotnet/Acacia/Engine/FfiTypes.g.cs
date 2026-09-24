@@ -20,6 +20,8 @@ internal struct FfiAudioDiagnostics
     public ulong ScheduledRejected;
     public ulong CommandsDropped;
     public ulong CallbackDeadlineMisses;
+    public ulong RenderAvgMicros;
+    public ulong RenderMaxMicros;
     public ulong OutputStarvations;
     public ulong OutputUnderrunFrames;
     public ulong StreamStarvations;
@@ -173,6 +175,15 @@ internal unsafe struct FfiAudioBusMeter
     public uint Channels;
     public fixed float Peak[8];
     public fixed float Rms[8];
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioCpuCost
+{
+    public ulong AvgMicros;
+    public ulong MaxMicros;
 }
 
 #endif

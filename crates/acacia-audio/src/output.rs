@@ -23,6 +23,7 @@ pub(crate) type OutputLifetime = ThreadOwner;
 use crate::clock::DspClock;
 use crate::config::AudioConfig;
 use crate::mixer::MixerEngine;
+use crate::mixer::cost::Stopwatch;
 use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::mixer::reclaim::ReclaimReceiver;
 use crate::mixer::reclaim::reclaim_channel;
@@ -262,19 +263,11 @@ fn build_output_attempt(
         device,
         stream_config,
         move |data: &mut [f32], _info: &cpal::OutputCallbackInfo| {
-            #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-            let callback_start = web_callback_time_millis();
-            #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-            let callback_start = Instant::now();
+            let stopwatch = Stopwatch::start();
             let frames = data.len() / channels;
             let missing = consumer.render(data);
             let buffer_duration = Duration::from_secs_f64(frames as f64 / f64::from(sample_rate));
-            #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-            let callback_overran = web_callback_time_millis() - callback_start
-                > buffer_duration.as_secs_f64() * 1_000.0;
-            #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-            let callback_overran = callback_start.elapsed() > buffer_duration;
-            if callback_overran {
+            if stopwatch.elapsed() > buffer_duration {
                 diagnostics.record_callback_deadline_miss();
             }
             diagnostics.record_output_underrun(missing as u64);
@@ -339,23 +332,6 @@ fn drain_runtime_commands(
         }
     }
     synchronize_runtime_generation(mixer, runtime_control, active_generation);
-}
-
-#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-fn web_callback_time_millis() -> f64 {
-    // Worklets have no Window, and the AudioWorkletGlobalScope of the pinned
-    // Chrome for Testing 157 has no performance.now(). There the callback reads
-    // the coarser Date clock, so the overrun diagnostic has millisecond
-    // resolution.
-    audio_callback_now()
-}
-
-#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-#[wasm_bindgen::prelude::wasm_bindgen(
-    inline_js = "export function audio_callback_now() { return globalThis.performance?.now() ?? Date.now(); }"
-)]
-unsafe extern "C" {
-    fn audio_callback_now() -> f64;
 }
 
 impl AudioOutputStream {

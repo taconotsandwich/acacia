@@ -4,6 +4,7 @@ pub(crate) mod bus;
 pub mod capture;
 pub mod control;
 pub use control::AudioMixer;
+pub(crate) mod cost;
 pub(crate) mod diagnostics;
 pub(crate) mod graph;
 pub mod limits;
@@ -15,6 +16,7 @@ pub(crate) mod state;
 pub(crate) mod topology;
 pub(crate) mod voice_table;
 
+pub use cost::CpuCost;
 pub use diagnostics::AudioDiagnosticsSnapshot;
 pub use limits::RenderLimits;
 pub(crate) use state::MixerEngine;

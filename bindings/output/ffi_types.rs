@@ -43,6 +43,8 @@ pub struct FfiAudioDiagnostics {
     pub scheduled_rejected: u64,
     pub commands_dropped: u64,
     pub callback_deadline_misses: u64,
+    pub render_avg_micros: u64,
+    pub render_max_micros: u64,
     pub output_starvations: u64,
     pub output_underrun_frames: u64,
     pub stream_starvations: u64,
@@ -173,6 +175,13 @@ pub struct FfiAudioBusMeter {
     pub channels: u32,
     pub peak: [f32; 8],
     pub rms: [f32; 8],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioCpuCost {
+    pub avg_micros: u64,
+    pub max_micros: u64,
 }
 
 #[repr(C)]
