@@ -1,6 +1,9 @@
 use std::collections::HashMap;
-use std::sync::mpsc::{self, Receiver};
-use std::sync::{Arc, Mutex};
+use std::num::NonZeroUsize;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::thread;
 
 use acacia_core::{AssetId, Entity};
 use serde::{Deserialize, Serialize};
@@ -8,6 +11,9 @@ use serde::{Deserialize, Serialize};
 use crate::graph::node::MotionMatchConfig;
 use crate::motion_matching::database::{MotionDatabase, TagMask};
 use crate::motion_matching::query::{MotionMatchResult, query_database};
+
+/// Most worker threads one [`MotionMatchAsyncQueries`] starts.
+const MAX_WORKERS: usize = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MotionMatchQueryKey {
@@ -47,46 +53,52 @@ impl MotionMatchRequest {
     }
 }
 
+type MotionMatchAsyncSlots = HashMap<MotionMatchQueryKey, MotionMatchAsyncSlot>;
+
+/// Answers queries between the boundary that requests them and the one that
+/// consumes them, on a few worker threads shared by every animator.
 #[derive(Default)]
 pub struct MotionMatchAsyncQueries {
-    slots: Mutex<HashMap<MotionMatchQueryKey, MotionMatchAsyncSlot>>,
+    slots: Mutex<MotionMatchAsyncSlots>,
+    /// Started by the first request.
+    workers: OnceLock<MotionMatchWorkers>,
 }
 
 impl acacia_core::Resource for MotionMatchAsyncQueries {}
 
 impl MotionMatchAsyncQueries {
     pub fn cancel_entity(&self, entity: Entity) {
-        self.slots
-            .lock()
-            .expect("motion match async query lock poisoned")
-            .retain(|key, _| key.entity != entity);
+        self.lock_slots().retain(|key, _| key.entity != entity);
     }
 
-    /// Consume only at the scheduled simulation boundary. A late worker delays
-    /// execution, not the animation decision. Obsolete/missing worker state is
-    /// recomputed from the saved input. Never wait while holding the slot lock.
+    /// Drop the slots of all `entities` in one pass over the slots.
+    pub(crate) fn cancel_entities(&self, mut entities: Vec<Entity>) {
+        if entities.is_empty() {
+            return;
+        }
+        entities.sort_unstable();
+        self.lock_slots()
+            .retain(|key, _| entities.binary_search(&key.entity).is_err());
+    }
+
+    /// Consume only at the scheduled simulation boundary. The answer is a pure
+    /// function of the request and database, so a worker that has not answered
+    /// yet is never waited for: the request runs here instead, and the decision
+    /// never depends on worker timing. Obsolete/missing worker state is
+    /// recomputed from the saved input too.
     pub fn complete(
         &self,
         key: MotionMatchQueryKey,
         database: &Arc<MotionDatabase>,
         request: &MotionMatchRequest,
     ) -> Option<MotionMatchResult> {
-        let slot = self
-            .slots
-            .lock()
-            .expect("motion match async query lock poisoned")
-            .remove(&key);
-        if let Some(slot) = slot {
-            if crate::state_codec::identity(request).is_ok_and(|identity| slot.identity == identity)
+        let slot = self.lock_slots().remove(&key);
+        slot.filter(|slot| {
+            crate::state_codec::identity(request).is_ok_and(|identity| slot.identity == identity)
                 && Arc::ptr_eq(&slot.database, database)
-            {
-                return slot
-                    .receiver
-                    .recv()
-                    .unwrap_or_else(|_| request.run(database));
-            }
-        }
-        request.run(database)
+        })
+        .and_then(|slot| slot.receiver.try_recv().ok())
+        .unwrap_or_else(|| request.run(database))
     }
 
     pub fn request(
@@ -95,24 +107,29 @@ impl MotionMatchAsyncQueries {
         database: Arc<MotionDatabase>,
         request: &MotionMatchRequest,
     ) {
+        let workers = self.workers.get_or_init(MotionMatchWorkers::start);
+        if workers.count == 0 {
+            return;
+        }
         let Ok(identity) = crate::state_codec::identity(request) else {
             return;
         };
-        let mut slots = self
-            .slots
-            .lock()
-            .expect("motion match async query lock poisoned");
+        let mut slots = self.lock_slots();
         if slots
             .get(&key)
             .is_some_and(|slot| slot.identity == identity && Arc::ptr_eq(&slot.database, &database))
         {
             return;
         }
-        let (tx, receiver) = mpsc::channel();
-        let worker_database = database.clone();
-        let worker_request = request.clone();
-        std::thread::spawn(move || {
-            let _ = tx.send(worker_request.run(&worker_database));
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let (reply, receiver) = mpsc::channel();
+        // A job the queue refuses drops its reply sender, so `complete` runs
+        // the request itself.
+        let _ = workers.jobs.send(MotionMatchJob {
+            cancelled: cancelled.clone(),
+            database: database.clone(),
+            request: request.clone(),
+            reply,
         });
         slots.insert(
             key,
@@ -120,22 +137,93 @@ impl MotionMatchAsyncQueries {
                 database,
                 identity,
                 receiver,
+                cancelled,
             },
         );
     }
 
     pub fn clear(&self) {
+        self.lock_slots().clear();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn worker_count(&self) -> usize {
+        self.workers.get().map_or(0, |workers| workers.count)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_slot(&self, key: MotionMatchQueryKey) -> bool {
+        self.lock_slots().contains_key(&key)
+    }
+
+    fn lock_slots(&self) -> MutexGuard<'_, MotionMatchAsyncSlots> {
         self.slots
             .lock()
             .expect("motion match async query lock poisoned")
-            .clear();
     }
+}
+
+/// Worker threads that end once the job sender drops with its resource.
+struct MotionMatchWorkers {
+    jobs: Sender<MotionMatchJob>,
+    /// Workers that started. Zero leaves every query to `complete`.
+    count: usize,
+}
+
+impl MotionMatchWorkers {
+    fn start() -> Self {
+        let wanted = thread::available_parallelism()
+            .map_or(1, NonZeroUsize::get)
+            .saturating_sub(1)
+            .clamp(1, MAX_WORKERS);
+        let (jobs, queue) = mpsc::channel();
+        let queue = Arc::new(Mutex::new(queue));
+        let count = (0..wanted)
+            .filter(|index| {
+                let queue = queue.clone();
+                thread::Builder::new()
+                    .name(format!("acacia-animation3d-motion-match-{index}"))
+                    .spawn(move || work(&queue))
+                    .is_ok()
+            })
+            .count();
+        Self { jobs, count }
+    }
+}
+
+struct MotionMatchJob {
+    cancelled: Arc<AtomicBool>,
+    database: Arc<MotionDatabase>,
+    request: MotionMatchRequest,
+    reply: Sender<Option<MotionMatchResult>>,
+}
+
+/// Answer queued jobs until the queue closes, skipping cancelled ones.
+/// Returns how many it answered.
+fn work(queue: &Mutex<Receiver<MotionMatchJob>>) -> usize {
+    let mut answered = 0;
+    // The lock is held while waiting for a job, never while answering one.
+    while let Ok(Ok(job)) = queue.lock().map(|queue| queue.recv()) {
+        if !job.cancelled.load(Ordering::Relaxed) {
+            let _ = job.reply.send(job.request.run(&job.database));
+            answered += 1;
+        }
+    }
+    answered
 }
 
 struct MotionMatchAsyncSlot {
     database: Arc<MotionDatabase>,
     identity: u128,
     receiver: Receiver<Option<MotionMatchResult>>,
+    cancelled: Arc<AtomicBool>,
+}
+
+impl Drop for MotionMatchAsyncSlot {
+    /// Nothing reads a dropped slot's answer, so a worker skips its job.
+    fn drop(&mut self) {
+        self.cancelled.store(true, Ordering::Relaxed);
+    }
 }
 
 #[cfg(test)]

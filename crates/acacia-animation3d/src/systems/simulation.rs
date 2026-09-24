@@ -230,7 +230,9 @@ pub fn animation_evaluate<const FIXED: bool>(
             ..AnimationCadence::default()
         };
     }
-    evaluation_cache.finish_frame(evaluation_frame);
+    let removed = evaluation_cache.finish_frame(evaluation_frame);
+    // An animator this pass no longer yields never consumes its pending queries.
+    motion_async_queries.cancel_entities(removed);
     bindings.release_unused();
     evaluation_cache.bindings = bindings;
     evaluation_cache.finish_prefetch(FIXED, prefetch, &server, &mut stats);

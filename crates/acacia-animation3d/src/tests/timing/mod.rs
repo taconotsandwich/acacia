@@ -2,6 +2,7 @@ use super::*;
 
 mod cadence;
 mod motion_replay;
+mod motion_slots;
 mod prefetch;
 mod rollback;
 mod rollback_assets;

@@ -157,9 +157,17 @@ impl AnimationEvaluationCache {
         scratch
     }
 
-    fn finish_frame(&mut self, frame: u64) {
-        self.entries
-            .retain(|_, scratch| scratch.last_seen_frame == frame);
+    /// Drop the scratches of the entities this pass did not yield; returns them.
+    fn finish_frame(&mut self, frame: u64) -> Vec<Entity> {
+        let mut removed = Vec::new();
+        self.entries.retain(|&entity, scratch| {
+            let seen = scratch.last_seen_frame == frame;
+            if !seen {
+                removed.push(entity);
+            }
+            seen
+        });
+        removed
     }
 
     /// Start the current pass's prefetches for one clock. The budget left is
