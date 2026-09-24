@@ -58,6 +58,9 @@ pub struct EvalContext<'a> {
     pub motion_match_lod_level: u8,
     pub motion_match_async_queries: Option<&'a MotionMatchAsyncQueries>,
     pub entity: Entity,
+    /// Update frames this evaluation covers; above 1 when the evaluation
+    /// cadence skipped the frames before it.
+    pub frames_elapsed: u16,
 }
 
 #[derive(Debug, Clone, Copy)]

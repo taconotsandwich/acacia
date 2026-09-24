@@ -334,6 +334,7 @@ fn evaluate_single_entity_with_runtime(
         motion_match_lod_level,
         motion_match_async_queries,
         entity,
+        frames_elapsed: scratch.cadence.frames_elapsed(),
     };
 
     // Evaluate the graph. The output slot index tells us where the final pose

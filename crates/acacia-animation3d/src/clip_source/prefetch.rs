@@ -168,18 +168,26 @@ impl ClipPrefetch {
         }
     }
 
-    /// Admit one evaluated cache's travel after counting what it sampled.
+    /// Admit one cache's travel after counting what it sampled.
     pub(super) fn travel(&mut self, streams: &mut ClipStreamCache, server: &AssetServer) {
         streams.set_prefetch_pass(self.pass);
         self.admission.referenced.extend(streams.sampled());
-        let mut travel = std::mem::take(&mut streams.travel);
-        for &id in &travel {
-            if self.admission.admit(id) {
-                streams.hold(server, id);
-            }
-        }
-        travel.clear();
-        streams.travel = travel;
+        let admission = &mut self.admission;
+        streams.hold_travel(server, |id| admission.admit(id));
+    }
+
+    /// Keep what the latest evaluation of an animator the evaluation cadence
+    /// skips held, as if it evaluated again: its start sets, its samples and,
+    /// within this pass's budget, its travel.
+    pub(crate) fn keep(
+        &mut self,
+        graph: &Arc<AnimationGraph>,
+        montages: &HashMap<String, MontageInstance>,
+        streams: &mut ClipStreamCache,
+        server: &AssetServer,
+    ) {
+        self.enter(graph, montages, server);
+        self.travel(streams, server);
     }
 
     /// Admit the queued start segments after every travel of the pass, and

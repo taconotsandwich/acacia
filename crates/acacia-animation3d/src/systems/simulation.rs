@@ -20,7 +20,7 @@ pub fn animation_evaluate<const FIXED: bool>(
     fixed: Option<Res<FixedTimestep>>,
     server: Res<AssetServer>,
     physics_world: Option<Res<PhysicsWorld3D>>,
-    motion_lod: Res<MotionMatchLodConfig>,
+    (motion_lod, cadence): (Res<MotionMatchLodConfig>, Res<AnimationEvaluationCadence>),
     motion_async_queries: Res<MotionMatchAsyncQueries>,
     mut tag_events: EventWriter<AnimationTagEvent>,
     mut mismatch_reports: ResMut<AnimationGraphSkeletonMismatchReports>,
@@ -143,14 +143,49 @@ pub fn animation_evaluate<const FIXED: bool>(
             ragdoll,
         };
         bindings.bind(source, &skeleton_arc, &graph, animator, scratch);
+        let interval = cadence.animator_interval(FIXED, animator, ragdoll.is_some());
         // Physics overwrites PoseOutput after evaluation. Always regenerate the
         // graph pose for coupling, including a graph consisting only of rest.
         if ragdoll.is_none() && !scratch.needs_evaluation(skeleton, &graph, animator) {
-            scratch
-                .pose_history
-                .commit(pose_output, morph_weights.as_deref(), mode);
+            if interval.is_some_and(|interval| interval > 1 || scratch.cadence_alpha().is_some()) {
+                // The drawn pose keeps moving toward the evaluated one.
+                scratch.cadence.count_frame();
+            } else {
+                scratch
+                    .pose_history
+                    .commit(pose_output, morph_weights.as_deref(), mode);
+            }
             clear_root_motion(&mut root_motion);
             continue;
+        }
+        let interval = interval.unwrap_or(1);
+        if interval > 1
+            && !scratch.cadence_structural_change(skeleton, &graph, animator)
+            && !cadence_due(time.frame_count(), entity, interval)
+        {
+            scratch.cadence.count_frame();
+            scratch.cadence.skipped_dt += dt;
+            clear_root_motion(&mut root_motion);
+            prefetch.keep(
+                &graph,
+                animator.montage_instances(),
+                &mut scratch.clip_sampling.streams,
+                &server,
+            );
+            continue;
+        }
+        let restored = animator.restore_revision != scratch.restore_revision;
+        if FIXED || restored {
+            // A restore drops the time skipped on the timeline before it.
+            scratch.cadence = AnimationCadence::default();
+        }
+        let dt = scratch.cadence.evaluation_dt(dt);
+        let restart = restored || !scratch.pose_history.initialized;
+        if interval > 1 && !restart {
+            let alpha = scratch.cadence_alpha().unwrap_or(1.0);
+            scratch
+                .pose_history
+                .hold_drawn(pose_output, morph_weights.as_deref(), alpha);
         }
 
         let motion_match_lod_level = motion_match_lod_level(animator);
@@ -181,9 +216,19 @@ pub fn animation_evaluate<const FIXED: bool>(
                 prefetch: Some((&mut prefetch, &graph)),
             },
         );
-        scratch
-            .pose_history
-            .commit(pose_output, morph_weights.as_deref(), mode);
+        if interval > 1 {
+            scratch
+                .pose_history
+                .push_cadenced(pose_output, morph_weights.as_deref(), restart);
+        } else {
+            scratch
+                .pose_history
+                .commit(pose_output, morph_weights.as_deref(), mode);
+        }
+        scratch.cadence = AnimationCadence {
+            interval,
+            ..AnimationCadence::default()
+        };
     }
     evaluation_cache.finish_frame(evaluation_frame);
     bindings.release_unused();

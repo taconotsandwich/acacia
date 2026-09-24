@@ -10,7 +10,8 @@ use crate::clip::streaming::{ClipSegment, ClipSegmentRef};
 #[derive(Default)]
 pub struct ClipStreamCache {
     entries: HashMap<AssetId, Entry>,
-    /// Segments this frame's samples move into next, nearest first per sampler.
+    /// Segments the latest evaluation's samples move into next, nearest first
+    /// per sampler.
     pub(super) travel: Vec<AssetId>,
     /// The evaluation pass that last admitted this cache's prefetches.
     prefetch_pass: u64,
@@ -108,6 +109,24 @@ impl ClipStreamCache {
                 }
             }
         }
+    }
+
+    /// Hold the travel segments `admit` accepts, nearest first, and release
+    /// the refused ones no sampler of this cache reads.
+    pub(super) fn hold_travel(
+        &mut self,
+        server: &AssetServer,
+        mut admit: impl FnMut(AssetId) -> bool,
+    ) {
+        let travel = std::mem::take(&mut self.travel);
+        for &id in &travel {
+            if admit(id) {
+                self.hold(server, id);
+            } else if self.entries.get(&id).is_some_and(|entry| !entry.sampled) {
+                self.entries.remove(&id);
+            }
+        }
+        self.travel = travel;
     }
 
     pub(super) fn sampled(&self) -> impl Iterator<Item = AssetId> + '_ {

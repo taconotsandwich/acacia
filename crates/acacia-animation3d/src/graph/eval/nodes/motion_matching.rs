@@ -77,6 +77,10 @@ impl Evaluation<'_, '_, '_, '_> {
                 let uninitialized = frames_until_query == 0
                     && selected_clip_index == 0
                     && cursor.abs() <= f32::EPSILON;
+                // The countdown counts frames, including those the evaluation
+                // cadence skipped before this evaluation.
+                frames_until_query =
+                    frames_until_query.saturating_sub(ctx.frames_elapsed.saturating_sub(1));
                 let mut switched_pose = false;
                 let effective_query_rate = ctx
                     .motion_match_lod_config

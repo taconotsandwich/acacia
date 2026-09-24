@@ -21,6 +21,7 @@ struct AnimationEntityEvaluationScratch {
     settled: bool,
     graph_is_continuous: bool,
     pose_history: AnimationPoseHistory,
+    cadence: AnimationCadence,
 }
 
 impl Default for AnimationEntityEvaluationScratch {
@@ -48,6 +49,7 @@ impl Default for AnimationEntityEvaluationScratch {
             settled: false,
             graph_is_continuous: false,
             pose_history: AnimationPoseHistory::default(),
+            cadence: AnimationCadence::default(),
         }
     }
 }

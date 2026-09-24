@@ -13,6 +13,10 @@ fn shared_bindings_keep_entity_clocks_parameters_and_lod_switches_independent() 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_resource(server);
+    // Every level evaluates every run, as the independent twins do.
+    app.add_resource(AnimationEvaluationCadence {
+        frame_intervals: vec![1],
+    });
     app.add_plugin(crate::AnimationRuntimePlugin);
     app.world
         .resource_mut::<Time>()

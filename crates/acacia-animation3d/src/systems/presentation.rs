@@ -72,12 +72,56 @@ impl AnimationPoseHistory {
         for ((output, previous), current) in
             output.iter_mut().zip(&self.previous).zip(&self.current)
         {
-            *output = BoneTransform {
-                translation: previous.translation.lerp(current.translation, alpha),
-                rotation: previous.rotation.slerp(current.rotation, alpha).normalize(),
-                scale: previous.scale.lerp(current.scale, alpha),
-            };
+            *output = blend_bone(previous, current, alpha);
         }
+    }
+
+    /// Before a cadenced evaluation: the previous pose becomes the pose drawn
+    /// the frame before, at `alpha` between previous and current, so the drawn
+    /// pose never jumps when the evaluation lands.
+    fn hold_drawn(&mut self, pose: &PoseOutput, morphs: Option<&MorphWeights>, alpha: f32) {
+        let interpolated = alpha < 1.0
+            && self.current == pose.local_transforms
+            && self.previous.len() == self.current.len();
+        if interpolated {
+            for (previous, current) in self.previous.iter_mut().zip(&self.current) {
+                *previous = blend_bone(previous, current, alpha);
+            }
+        } else {
+            self.previous.clone_from(&pose.local_transforms);
+        }
+        match morphs {
+            Some(morphs) if alpha < 1.0 => {
+                let mut drawn = Vec::with_capacity(self.current_morphs.len());
+                self.present_morphs(morphs, alpha, &mut drawn);
+                self.previous_morphs = drawn;
+            }
+            Some(morphs) => self.previous_morphs.clone_from(&morphs.weights),
+            None => self.previous_morphs.clear(),
+        }
+    }
+
+    /// After a cadenced evaluation: its pose becomes current. A restart also
+    /// draws from it, with nothing to interpolate from.
+    fn push_cadenced(&mut self, pose: &PoseOutput, morphs: Option<&MorphWeights>, restart: bool) {
+        self.current.clone_from(&pose.local_transforms);
+        self.current_morphs.clear();
+        if let Some(morphs) = morphs {
+            self.current_morphs.extend_from_slice(&morphs.weights);
+        }
+        if restart {
+            self.previous.clone_from(&self.current);
+            self.previous_morphs.clone_from(&self.current_morphs);
+        }
+        self.initialized = true;
+    }
+}
+
+fn blend_bone(previous: &BoneTransform, current: &BoneTransform, alpha: f32) -> BoneTransform {
+    BoneTransform {
+        translation: previous.translation.lerp(current.translation, alpha),
+        rotation: previous.rotation.slerp(current.rotation, alpha).normalize(),
+        scale: previous.scale.lerp(current.scale, alpha),
     }
 }
 

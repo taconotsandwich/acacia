@@ -85,8 +85,7 @@ fn animation_requires_another_frame(
     let Some(graph) = animator.graph_instance.graph.get() else {
         return false;
     };
-    evaluation_cache
-        .entries
-        .get(&entity)
-        .is_none_or(|scratch| scratch.needs_evaluation(&skeleton, &graph, animator))
+    evaluation_cache.entries.get(&entity).is_none_or(|scratch| {
+        scratch.needs_evaluation(&skeleton, &graph, animator) || scratch.cadence_drawing_behind()
+    })
 }

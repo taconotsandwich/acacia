@@ -25,9 +25,9 @@ use crate::skeleton::SkeletonLoader;
 use crate::skinning::{SkinLoader, SkinningData};
 use crate::socket::SocketAttachmentCache;
 use crate::systems::{
-    AnimationControllerOutputCache, AnimationEvaluationCache, AnimationFrameDemandCache,
-    AnimationGraphSkeletonMismatchReports, animation_evaluate, animation_transform_propagate,
-    request_animation_frames, root_motion_apply,
+    AnimationControllerOutputCache, AnimationEvaluationCache, AnimationEvaluationCadence,
+    AnimationFrameDemandCache, AnimationGraphSkeletonMismatchReports, animation_evaluate,
+    animation_transform_propagate, request_animation_frames, root_motion_apply,
 };
 use crate::tags::AnimationTagEvent;
 
@@ -119,6 +119,7 @@ impl Plugin for AnimationRuntimePlugin {
         add_default_resource::<acacia_app::FrameDemand>(app);
         add_default_resource::<AnimationControllerOutputCache>(app);
         add_default_resource::<AnimationEvaluationCache>(app);
+        add_default_resource::<AnimationEvaluationCadence>(app);
         add_default_resource::<AnimationFrameDemandCache>(app);
         add_default_resource::<AnimationGraphSkeletonMismatchReports>(app);
         add_default_resource::<ClipStreamingBudget>(app);

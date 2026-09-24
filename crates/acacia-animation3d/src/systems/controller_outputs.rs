@@ -73,6 +73,11 @@ pub fn collect_animation_controller_outputs(
                     );
                 }
             }
+        } else if let Some(scratch) = evaluation_cache
+            .as_deref()
+            .and_then(|cache| cache.entries.get(&entity))
+        {
+            present_cadenced(snapshot, scratch, skeleton_ref, pose, morph_weights);
         }
     }
 
@@ -105,6 +110,39 @@ pub fn collect_animation_controller_outputs(
         }
     }
     cache.controller_import_scales = controller_import_scales;
+}
+
+/// Draw a frame-clock animator between cadenced evaluations. Alpha 1 draws
+/// the evaluated pose as copied.
+fn present_cadenced(
+    snapshot: &mut AnimationControllerSnapshot,
+    scratch: &AnimationEntityEvaluationScratch,
+    skeleton_ref: &SkeletonRef,
+    pose: &PoseOutput,
+    morph_weights: Option<&MorphWeights>,
+) {
+    let Some(alpha) = scratch.cadence_alpha().filter(|&alpha| alpha < 1.0) else {
+        return;
+    };
+    let Some(skeleton) = skeleton_ref.skeleton.get() else {
+        return;
+    };
+    scratch
+        .pose_history
+        .present(pose, alpha, &mut snapshot.pose);
+    if let (Some(morphs), Some(output)) = (morph_weights, snapshot.morph_weights.as_mut()) {
+        scratch
+            .pose_history
+            .present_morphs(morphs, alpha, &mut output.weights);
+    }
+    if let Some(matrices) = snapshot.skinning_matrices.as_mut() {
+        compute_skinning_matrices_into(
+            &skeleton,
+            &snapshot.pose,
+            &mut snapshot.model_space,
+            matrices,
+        );
+    }
 }
 
 fn update_controller_snapshot(

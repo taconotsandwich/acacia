@@ -193,6 +193,7 @@ fn solved_root_degrees(limits: Vec<(&str, GraphValue)>) -> Vec3 {
         motion_match_lod_level: 0,
         motion_match_async_queries: None,
         entity: Entity::new(0, 1),
+        frames_elapsed: 1,
     };
     let params = AnimationParameters::new(&graph.parameter_layout);
     let mut arena = PoseArena::new(graph.max_concurrent_poses, skeleton.bone_count);

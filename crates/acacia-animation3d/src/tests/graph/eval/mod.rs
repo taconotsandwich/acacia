@@ -34,6 +34,7 @@ fn make_ctx(skeleton: &Skeleton) -> EvalContext<'_> {
         motion_match_lod_level: 0,
         motion_match_async_queries: None,
         entity: Entity::new(0, 1),
+        frames_elapsed: 1,
     }
 }
 

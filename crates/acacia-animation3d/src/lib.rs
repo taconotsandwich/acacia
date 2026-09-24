@@ -111,6 +111,8 @@ pub use skeleton::{BoneLodLevel, BoneTransform, Skeleton};
 #[cfg(feature = "runtime")]
 pub use skinning::{Skin, SkinInfluence, SkinLoader, SkinningData};
 #[cfg(feature = "runtime")]
+pub use systems::AnimationEvaluationCadence;
+#[cfg(feature = "runtime")]
 pub use tags::{AnimationTag, AnimationTagEvent, TagEventType, TagPayload};
 #[cfg(feature = "runtime")]
 pub use update_mode::AnimationUpdateMode;

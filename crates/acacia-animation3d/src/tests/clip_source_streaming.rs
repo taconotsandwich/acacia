@@ -124,6 +124,34 @@ fn segment_handles_pin_active_consumers_then_release_to_existing_eviction_pool()
     assert!(server.get_handle::<ClipSegment>(reference.id).is_none());
 }
 
+#[test]
+fn refused_travel_keeps_a_segment_another_sampler_reads() {
+    let sampled = AssetId::new();
+    let held = AssetId::new();
+    let mut cache = ClipStreamCache::default();
+    for (id, is_sampled) in [(sampled, true), (held, false)] {
+        cache.entries.insert(
+            id,
+            Entry {
+                handle: Handle::new(id),
+                sample: None,
+                used: true,
+                sampled: is_sampled,
+            },
+        );
+    }
+    cache.travel = vec![sampled, held];
+    cache.hold_travel(&AssetServer::new(), |_| false);
+    assert!(
+        cache.entries.contains_key(&sampled),
+        "one sampler's refused travel is another sampler's current segment"
+    );
+    assert!(
+        !cache.entries.contains_key(&held),
+        "the budget refused the prefetch-only hold"
+    );
+}
+
 /// Two one-second pose segments of a two-second clip whose bone and root move
 /// one unit per second along x.
 fn moving(owner: AssetId) -> crate::clip::streaming::SegmentedClip {

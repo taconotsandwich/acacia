@@ -116,6 +116,7 @@ fn context<'a>(
         motion_match_lod_level: 0,
         motion_match_async_queries: None,
         entity: Entity::new(0, 1),
+        frames_elapsed: 1,
     }
 }
 
