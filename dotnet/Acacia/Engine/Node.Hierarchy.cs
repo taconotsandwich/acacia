@@ -45,17 +45,9 @@ public partial class Node
             else
                 saved3D = Require<Transform3D>().WorldPose;
 
-            // The restore below needs the new parent's world pose but reads it only
-            // after the reparent. Read it now, so a parent without one yet (a node
-            // spawned earlier in this callback) throws before anything is queued.
-            // A parent of another dimension is left to the native edge guard.
-            if (parent != null && parent.Dimension == Dimension)
-            {
-                if (Dimension == NodeDimension.D2)
-                    Transform2D.For(parent.Inner).GetWorldTransform();
-                else
-                    Transform3D.For(parent.Inner).GetWorldTransform();
-            }
+            // The restore below reads the new parent's world pose only after the
+            // reparent, so check it now, before anything is queued.
+            RequireParentWorldPose(Dimension, parent);
         }
 
         var status = parent == null
@@ -140,6 +132,11 @@ public partial class Node
             && !hasRequested3DPose
             && !options.Pose2D.HasValue;
         Node? nativeParent = attachInNative ? options.Parent : null;
+
+        // Without the native attach, the clone is made unparented and reparented below
+        // keeping its world pose, so check the parent's world pose before any clone exists.
+        if (!attachInNative && options.Parent != null)
+            RequireParentWorldPose(dimension, options.Parent);
 
         // For a 2D keep-world-pose clone, capture the source's world transform before
         // the clone attaches so it can be restored with 2D math afterwards.
@@ -320,6 +317,22 @@ public partial class Node
             EnumGuards.ThrowIfUndefined(dimension, nameof(NodeDimension));
             return dimension;
         }
+    }
+
+    /// <summary>
+    /// Read a same-dimension parent's world pose, so a parent that has none yet (a node
+    /// spawned earlier in this callback) throws. A parent of another dimension is left
+    /// to the native edge guard.
+    /// </summary>
+    private static void RequireParentWorldPose(NodeDimension dimension, Node? parent)
+    {
+        if (parent == null || parent.Dimension != dimension)
+            return;
+
+        if (dimension == NodeDimension.D2)
+            Transform2D.For(parent.Inner).GetWorldTransform();
+        else
+            Transform3D.For(parent.Inner).GetWorldTransform();
     }
 
     /// <summary>

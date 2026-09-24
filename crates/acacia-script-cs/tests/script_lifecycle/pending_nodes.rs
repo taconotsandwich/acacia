@@ -4,16 +4,132 @@
 /// pose needs no parent pose and lands at the flush.
 #[test]
 fn reparent_under_a_pending_parent_keeping_world_pose_throws_before_queueing() {
-    use acacia_loader::{AssetServer, HandleState};
-    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
     use acacia_script_cs::types::FfiEntity;
-    use acacia_scripting_core::script_commands::{
-        begin_script_overlay, end_script_overlay, flush_core_commands, DeferredWorldScope,
-    };
 
     // `ReparentMode` values on the managed side.
     const KEEP_LOCAL_POSE: i32 = 0;
     const KEEP_WORLD_POSE: i32 = 1;
+
+    with_pending_spawn_fixture("ReparentUnderPendingSpawn", |world, fixture| {
+        let reparent: unsafe extern "C" fn(u64, *const u8, u64, i32, *mut u64) -> i32 =
+            unsafe { std::mem::transmute(fixture.entry_point) };
+
+        // Live nodes, created outside any deferred scope.
+        let keeps_world = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
+        let keeps_local = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
+
+        // Spawns the asset and reparents `live` under the still-pending root.
+        let reparent_in_callback = |world: &mut World, live: acacia_core::Entity, mode: i32| {
+            spawn_in_committed_callback(world, |spawned| unsafe {
+                reparent(
+                    fixture.gc_handle,
+                    fixture.asset_id.uuid().as_bytes().as_ptr(),
+                    FfiEntity::from(live).0,
+                    mode,
+                    spawned,
+                )
+            })
+        };
+
+        let (status, root) = reparent_in_callback(world, keeps_world, KEEP_WORLD_POSE);
+        assert_eq!(
+            status, 1,
+            "keeping the world pose under a pending parent must throw"
+        );
+        assert!(
+            acacia_node::is_node_entity(world, root),
+            "the spawn in the same callback must still materialize"
+        );
+        assert!(
+            world
+                .get_component::<acacia_ecs::Parent>(keeps_world)
+                .is_none(),
+            "the throwing reparent must not have been queued"
+        );
+
+        let (status, root) = reparent_in_callback(world, keeps_local, KEEP_LOCAL_POSE);
+        assert_eq!(
+            status, 0,
+            "keeping the local pose under a pending parent must succeed"
+        );
+        assert!(acacia_node::is_node_entity(world, root));
+        assert_eq!(
+            world
+                .get_component::<acacia_ecs::Parent>(keeps_local)
+                .map(|parent| parent.0),
+            Some(root),
+            "the queued reparent must land under the spawned root at the flush"
+        );
+    });
+}
+
+/// Cloning at an explicit pose makes the clone before parenting it, so a
+/// pending parent must throw before the clone exists: the flush then adds the
+/// spawned root and no parentless clone.
+#[test]
+fn clone_under_a_pending_parent_with_a_pose_throws_without_leaving_a_clone() {
+    use acacia_script_cs::types::FfiEntity;
+
+    fn node_count(world: &World) -> usize {
+        world
+            .all_entities()
+            .filter(|&entity| acacia_node::is_node_entity(world, entity))
+            .count()
+    }
+
+    with_pending_spawn_fixture("CloneUnderPendingSpawn", |world, fixture| {
+        let clone_under: unsafe extern "C" fn(u64, *const u8, u64, *mut u64) -> i32 =
+            unsafe { std::mem::transmute(fixture.entry_point) };
+
+        // A live source, created outside any deferred scope.
+        let source = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
+        let nodes_before = node_count(world);
+
+        let (status, root) = spawn_in_committed_callback(world, |spawned| unsafe {
+            clone_under(
+                fixture.gc_handle,
+                fixture.asset_id.uuid().as_bytes().as_ptr(),
+                FfiEntity::from(source).0,
+                spawned,
+            )
+        });
+        assert_eq!(
+            status, 1,
+            "cloning at a pose under a pending parent must throw"
+        );
+        assert!(
+            acacia_node::is_node_entity(world, root),
+            "the spawn in the same callback must still materialize"
+        );
+        // A clone made before the throw would be a second new node.
+        assert_eq!(
+            node_count(world),
+            nodes_before + 1,
+            "the throwing clone must not leave a parentless clone behind"
+        );
+    });
+}
+
+/// The attached spawner and loaded asset a pending-node test drives.
+struct PendingSpawnFixture {
+    /// The resolved `TestHelper` entry point the test calls.
+    entry_point: *mut std::ffi::c_void,
+    /// The attached `SerializedNodeSpawner` the entry point spawns through.
+    gc_handle: u64,
+    /// The loaded one-node 3D asset the entry point spawns.
+    asset_id: acacia_core::AssetId,
+}
+
+/// Runs `body` over a world holding the loaded asset and an attached
+/// `SerializedNodeSpawner`, with the world pointer entered. The world lives
+/// here, so it cannot move while the pointer guard is alive.
+fn with_pending_spawn_fixture(
+    entry_point: &str,
+    body: impl FnOnce(&mut World, &PendingSpawnFixture),
+) {
+    use acacia_loader::{AssetServer, HandleState};
+    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
+    use acacia_script_cs::types::FfiEntity;
 
     let (assembly_dll, _) = build_and_get_paths();
 
@@ -22,11 +138,9 @@ fn reparent_under_a_pending_parent_keeping_world_pose_throws_before_queueing() {
     initialize_test_serialization(runtime, &assembly_dll);
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
-    let reparent_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ReparentUnderPendingSpawn")
-        .expect("ReparentUnderPendingSpawn must be resolvable");
-    let reparent: unsafe extern "C" fn(u64, *const u8, u64, i32, *mut u64) -> i32 =
-        unsafe { std::mem::transmute(reparent_ptr) };
+    let entry_point_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, entry_point)
+        .unwrap_or_else(|error| panic!("{entry_point} must be resolvable: {error:?}"));
     let create_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "CreateSerializedNodeSpawner")
         .expect("CreateSerializedNodeSpawner must be resolvable");
@@ -73,10 +187,6 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(handle.state(), HandleState::Loaded);
     world.insert_resource(server);
 
-    // Live nodes, created outside any deferred scope.
-    let keeps_world = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
-    let keeps_local = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
-
     let _world_guard =
         enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
     let type_name = "ScriptTestAssembly.SerializedNodeSpawner";
@@ -100,56 +210,13 @@ scale = [1.0, 1.0, 1.0]
     );
     assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
 
-    // One committed callback that spawns the asset and reparents `live` under
-    // the still-pending root, then the flush. The overlay scope brackets the
-    // callback like the managed batch loop does, so no parent overlay outlives it.
-    let reparent_in_callback = |world: &mut World, live: acacia_core::Entity, mode: i32| {
-        let mut spawned = 0u64;
-        begin_script_overlay();
-        let scope = DeferredWorldScope::enter(world);
-        let status = unsafe {
-            reparent(
-                gc_handle,
-                asset_id.uuid().as_bytes().as_ptr(),
-                FfiEntity::from(live).0,
-                mode,
-                &mut spawned,
-            )
-        };
-        scope.commit();
-        end_script_overlay();
-        assert_eq!(flush_core_commands(world), acacia_script_cs::StatusCode::Ok);
-        (status, acacia_core::Entity::from(FfiEntity(spawned)))
-    };
-
-    let (status, root) = reparent_in_callback(&mut world, keeps_world, KEEP_WORLD_POSE);
-    assert_eq!(
-        status, 1,
-        "keeping the world pose under a pending parent must throw"
-    );
-    assert!(
-        acacia_node::is_node_entity(&world, root),
-        "the spawn in the same callback must still materialize"
-    );
-    assert!(
-        world
-            .get_component::<acacia_ecs::Parent>(keeps_world)
-            .is_none(),
-        "the throwing reparent must not have been queued"
-    );
-
-    let (status, root) = reparent_in_callback(&mut world, keeps_local, KEEP_LOCAL_POSE);
-    assert_eq!(
-        status, 0,
-        "keeping the local pose under a pending parent must succeed"
-    );
-    assert!(acacia_node::is_node_entity(&world, root));
-    assert_eq!(
-        world
-            .get_component::<acacia_ecs::Parent>(keeps_local)
-            .map(|parent| parent.0),
-        Some(root),
-        "the queued reparent must land under the spawned root at the flush"
+    body(
+        &mut world,
+        &PendingSpawnFixture {
+            entry_point: entry_point_ptr,
+            gc_handle,
+            asset_id,
+        },
     );
 
     let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
@@ -157,4 +224,26 @@ scale = [1.0, 1.0, 1.0]
         acacia_script_cs::types::FfiScriptTypeId(type_id.0),
     );
     assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
+}
+
+/// Runs `call` as one committed script callback, then the flush, and returns
+/// its status and the root it spawned. The overlay scope brackets the callback
+/// like the managed batch loop does, so no parent overlay outlives it.
+fn spawn_in_committed_callback(
+    world: &mut World,
+    call: impl FnOnce(&mut u64) -> i32,
+) -> (i32, acacia_core::Entity) {
+    use acacia_script_cs::types::FfiEntity;
+    use acacia_scripting_core::script_commands::{
+        begin_script_overlay, end_script_overlay, flush_core_commands, DeferredWorldScope,
+    };
+
+    let mut spawned = 0u64;
+    begin_script_overlay();
+    let scope = DeferredWorldScope::enter(world);
+    let status = call(&mut spawned);
+    scope.commit();
+    end_script_overlay();
+    assert_eq!(flush_core_commands(world), acacia_script_cs::StatusCode::Ok);
+    (status, acacia_core::Entity::from(FfiEntity(spawned)))
 }

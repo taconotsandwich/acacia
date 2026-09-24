@@ -19,7 +19,45 @@ public static partial class TestHelper
         byte* assetIdPtr,
         ulong liveBits,
         int mode,
-        ulong* spawnedBits)
+        ulong* spawnedBits) =>
+        UnderPendingSpawn(
+            gcHandle,
+            assetIdPtr,
+            liveBits,
+            spawnedBits,
+            (live, root) => live.Reparent(root, (ReparentMode)mode));
+
+    /// <summary>
+    /// Spawns the node asset, which inside a deferred callback is a pending root,
+    /// and clones the live node <paramref name="liveBits"/> under it at an explicit
+    /// 3D pose. Writes the spawned root to <paramref name="spawnedBits"/>.
+    /// Returns 1 when the clone throws <see cref="InvalidOperationException"/>,
+    /// 0 when it succeeds, and a negative code when the setup fails.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "clone_under_pending_spawn")]
+    public static unsafe int CloneUnderPendingSpawn(
+        ulong gcHandle,
+        byte* assetIdPtr,
+        ulong liveBits,
+        ulong* spawnedBits) =>
+        UnderPendingSpawn(
+            gcHandle,
+            assetIdPtr,
+            liveBits,
+            spawnedBits,
+            (live, root) => live.Clone(
+                new SpawnOptions { Parent = root, Pose3D = NodePose3D.Identity }));
+
+    /// <summary>
+    /// Spawns the node asset through the attached spawner and runs <paramref name="act"/>
+    /// on the live 3D node and the spawned root, with the return codes above.
+    /// </summary>
+    private static unsafe int UnderPendingSpawn(
+        ulong gcHandle,
+        byte* assetIdPtr,
+        ulong liveBits,
+        ulong* spawnedBits,
+        Action<Node, Node> act)
     {
         if (assetIdPtr == null || spawnedBits == null)
             return -100;
@@ -47,7 +85,7 @@ public static partial class TestHelper
 
             try
             {
-                live.Reparent(root, (ReparentMode)mode);
+                act(live, root);
             }
             catch (InvalidOperationException)
             {

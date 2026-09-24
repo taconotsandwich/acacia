@@ -80,6 +80,24 @@ fn retain_managed_pinvoke_exports() {
         acacia_script_cs::ffi::hierarchy::acacia_entity_get_parent
             as extern "C" fn(FfiEntity) -> FfiEntity,
     );
+    // `Node.Clone` copies the subtree through this one.
+    std::hint::black_box(
+        acacia_script_cs::ffi::node::acacia_node_clone
+            as unsafe extern "C" fn(
+                FfiEntity,
+                FfiEntity,
+                u8,
+                f32,
+                f32,
+                f32,
+                f32,
+                f32,
+                f32,
+                f32,
+                u8,
+                *mut FfiEntity,
+            ) -> StatusCode,
+    );
     std::hint::black_box(
         acacia_script_cs::ffi::data_asset::acacia_data_load_ref
             as unsafe extern "C" fn(*const u8) -> StatusCode,
