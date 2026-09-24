@@ -60,6 +60,11 @@ public sealed class NodeAsset : Asset, IDisposable
             "node asset load progress");
 
     /// <summary>Spawn this loaded asset into the current world.</summary>
+    /// <remarks>
+    /// Inside a script callback the spawned node is pending until the callback's changes
+    /// apply: writes to it queue behind the spawn, reads see it unspawned, and
+    /// <see cref="Node.Id"/> and <see cref="Node.Clone"/> throw until then.
+    /// </remarks>
     public Node Spawn(SpawnOptions options = default)
     {
         EnsureNotDisposed();
@@ -71,6 +76,12 @@ public sealed class NodeAsset : Asset, IDisposable
     }
 
     /// <summary>Spawn this loaded asset on a later engine tick and return the spawned root.</summary>
+    /// <remarks>
+    /// The spawn runs inside a script callback on that tick, so the returned node can be
+    /// pending too until the callback's changes apply: writes to it queue behind the
+    /// spawn, reads see it unspawned, and <see cref="Node.Id"/> and <see cref="Node.Clone"/>
+    /// throw until then.
+    /// </remarks>
     public AcaciaAwaitable<Node> SpawnAsync(
         SpawnOptions options = default,
         CancellationToken ct = default)
@@ -83,7 +94,10 @@ public sealed class NodeAsset : Asset, IDisposable
         return new AcaciaAwaitable<Node>(continuation);
     }
 
-    /// <summary>Release the loaded asset handle. Existing spawned nodes remain alive.</summary>
+    /// <summary>
+    /// Release the loaded asset handle. Existing spawned nodes remain alive, and a spawn
+    /// still pending in the current script callback still applies.
+    /// </summary>
     public void Dispose()
     {
         if (_disposed)

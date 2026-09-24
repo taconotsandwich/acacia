@@ -4,6 +4,9 @@ use acacia_scripting_core::script_commands;
 
 /// Clone a node and its entire subtree at runtime.
 ///
+/// Returns `NotReady` when the source or parent is a node root spawned earlier
+/// in the same script callback, until the spawn applies at the flush.
+///
 /// `source_entity`: the entity to clone.
 /// `parent_entity`: the parent for the cloned root (ignored if `has_parent == 0`).
 /// `has_parent`: non-zero if `parent_entity` should be used.

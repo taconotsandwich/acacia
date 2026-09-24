@@ -97,6 +97,8 @@ public partial class Node
     /// explicit 2D placement with 2D math; a 3D root takes the 3D pose-override
     /// path. The native clone rejects attaching the clone under a
     /// dimension-mismatched parent with <see cref="StatusCode.DimensionMismatch"/>.
+    /// Cloning a node spawned earlier in the same script callback, or cloning under one,
+    /// throws until the callback's changes apply.
     /// </remarks>
     public Node Clone(SpawnOptions options = default)
     {
@@ -230,6 +232,11 @@ public partial class Node
     }
 
     /// <summary>Destroy this live node and its descendants after a real-time delay.</summary>
+    /// <remarks>
+    /// Inside a script callback the descendants are collected when the callback's changes
+    /// apply, so they include children spawned or reparented under this node earlier in
+    /// the callback.
+    /// </remarks>
     public void DestroyAfter(TimeSpan delay)
     {
         RuntimeReferenceGuards.RequireNonNegativeDelay(delay, nameof(delay));

@@ -95,6 +95,10 @@ pub unsafe extern "C" fn acacia_node_asset_root_dimension(
 }
 
 /// Spawn a loaded asset now, or reserve its identity until the current callback flushes.
+///
+/// A reserved root is pending until that flush: writes to it queue behind the
+/// spawn, reads see it unspawned, and `acacia_node_get_id` and
+/// `acacia_node_clone` (as source or parent) return `NotReady`.
 #[no_mangle]
 pub extern "C" fn acacia_node_asset_instantiate(
     handle: u64,

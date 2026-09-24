@@ -28,7 +28,8 @@ fn get_active_in_hierarchy_from_world(world: &acacia_ecs::World, entity: FfiEnti
 
 /// Return whether the entity's own active state is true (i.e. it does NOT have
 /// the `Disabled` marker component). Returns `FfiBool::FALSE` if the entity is
-/// dead or no World is set.
+/// dead or no World is set. A state set earlier in the same script callback,
+/// also on a node root spawned in it, reads back before the flush applies it.
 #[no_mangle]
 pub extern "C" fn acacia_entity_get_active(entity: FfiEntity) -> FfiBool {
     with_world(|world| get_active_from_world(world, entity)).unwrap_or(FfiBool::FALSE)
@@ -77,6 +78,9 @@ pub unsafe extern "C" fn acacia_entity_get_active_batch(
 
 /// Set the entity's active state. Uses `World::set_active` which propagates
 /// inherited activity to descendants.
+///
+/// On a node root spawned earlier in the same script callback, the state
+/// applies when the spawn does at the flush.
 #[no_mangle]
 pub extern "C" fn acacia_entity_set_active(entity: FfiEntity, active: FfiBool) -> StatusCode {
     let e = acacia_core::Entity::from(entity);

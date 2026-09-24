@@ -389,6 +389,10 @@ impl Default for AssetSeam {
 impl super::ScriptCtx<'_> {
     /// Reserve a loaded asset's root and enqueue its complete hierarchy.
     /// Components become visible after this exclusive callback's flush barrier.
+    ///
+    /// Until then the returned root is pending: commands aimed at it queue
+    /// behind the spawn, and reads see it unspawned, with no components or
+    /// children.
     pub fn spawn_node(
         &mut self,
         asset: &AssetHandle<NodeAsset>,

@@ -396,7 +396,7 @@ pub fn take_commands_for(world: *mut acacia_ecs::World) -> Vec<CoreCommand> {
     })
 }
 
-/// The dimension of a node reserved by a queued spawn in this world.
+/// The dimension of a node root reserved by a queued spawn in this world.
 pub fn pending_node_dimension(world: &acacia_ecs::World, entity: Entity) -> Option<u8> {
     if !world.is_reserved_entity(entity) {
         return None;
