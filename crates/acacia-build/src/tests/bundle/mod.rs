@@ -157,7 +157,9 @@ fn test_bundle_ios() {
     // Xcode must appear both as a file reference and in the Frameworks phase.
     // This set is the one the linked iOS binary actually loads (verified
     // with `otool -L`): wgpu/Metal, winit/UIKit, audio, and their
-    // dependencies.
+    // dependencies. AVFAudio carries the AVAudioSession notification
+    // constants cpal's iOS host observes; a Rust static library cannot pass
+    // its `#[link]` frameworks through to Xcode, so it is listed here.
     for framework in [
         "Metal.framework",
         "QuartzCore.framework",
@@ -168,6 +170,7 @@ fn test_bundle_ios() {
         "Security.framework",
         "AudioToolbox.framework",
         "CoreAudio.framework",
+        "AVFAudio.framework",
     ] {
         assert!(
             pbxproj.contains(&format!("{framework} in Frameworks")),
@@ -598,42 +601,7 @@ fn test_bundle_android_missing_runtime_preserves_previous_payload() {
     assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
 }
 
-#[test]
-fn test_bundle_macos_missing_executable() {
-    let dir = tempfile::tempdir().unwrap();
-    let previous = dir.path().join("TestGame.app/previous.txt");
-    std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
-    std::fs::write(&previous, "last-good").unwrap();
-    let exe = dir.path().join("nonexistent");
-    let result = bundle_macos(dir.path(), "TestGame", &exe, None, None, None, &|| false);
-    assert!(result.is_err());
-    assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
-}
-
-#[test]
-fn test_bundle_windows_missing_executable() {
-    let dir = tempfile::tempdir().unwrap();
-    let previous = dir.path().join("TestGame/previous.txt");
-    std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
-    std::fs::write(&previous, "last-good").unwrap();
-    let exe = dir.path().join("nonexistent");
-    let result = bundle_windows(dir.path(), "TestGame", &exe, None, &|| false);
-    assert!(result.is_err());
-    assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
-}
-
-#[test]
-fn test_bundle_linux_missing_executable() {
-    let dir = tempfile::tempdir().unwrap();
-    let previous = dir.path().join("TestGame/previous.txt");
-    std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
-    std::fs::write(&previous, "last-good").unwrap();
-    let exe = dir.path().join("nonexistent");
-    let result = bundle_linux(dir.path(), "TestGame", &exe, None);
-    assert!(result.is_err());
-    assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
-}
-
 mod ios_scene;
+mod missing_executable;
 #[path = "mobile.rs"]
 mod mobile;
