@@ -23,6 +23,9 @@ public partial class Node
     /// restores its world pose with the math of its own dimension. The native
     /// <c>set_parent</c> guard rejects edges that violate the strict hierarchy rules
     /// (e.g. a 2D node under a 3D parent) with <see cref="StatusCode.DimensionMismatch"/>.
+    /// Keeping the world pose needs the new parent's world pose, so a parent that has
+    /// none yet (a node spawned earlier in the same callback) throws without reparenting;
+    /// <see cref="ReparentMode.KeepLocalPose"/> works for such a parent.
     /// </remarks>
     public void Reparent(Node? parent, ReparentMode mode = ReparentMode.KeepWorldPose)
     {
@@ -41,6 +44,18 @@ public partial class Node
                 saved2D = Require<Transform2D>().GetWorldTransform();
             else
                 saved3D = Require<Transform3D>().WorldPose;
+
+            // The restore below needs the new parent's world pose but reads it only
+            // after the reparent. Read it now, so a parent without one yet (a node
+            // spawned earlier in this callback) throws before anything is queued.
+            // A parent of another dimension is left to the native edge guard.
+            if (parent != null && parent.Dimension == Dimension)
+            {
+                if (Dimension == NodeDimension.D2)
+                    Transform2D.For(parent.Inner).GetWorldTransform();
+                else
+                    Transform3D.For(parent.Inner).GetWorldTransform();
+            }
         }
 
         var status = parent == null

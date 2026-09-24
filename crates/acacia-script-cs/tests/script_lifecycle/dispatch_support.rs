@@ -67,6 +67,19 @@ fn retain_managed_pinvoke_exports() {
         acacia_script_cs::ffi::transform3d::acacia_entity_set_position_3d
             as unsafe extern "C" fn(FfiEntity, *const FfiVec3) -> StatusCode,
     );
+    // `Node.Reparent` reads world poses and wires the parent edge through these.
+    std::hint::black_box(
+        acacia_script_cs::ffi::transform3d::acacia_entity_get_global_transform_3d
+            as unsafe extern "C" fn(FfiEntity, *mut FfiTransform3D) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_script_cs::ffi::hierarchy::acacia_entity_set_parent
+            as extern "C" fn(FfiEntity, FfiEntity) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_script_cs::ffi::hierarchy::acacia_entity_get_parent
+            as extern "C" fn(FfiEntity) -> FfiEntity,
+    );
     std::hint::black_box(
         acacia_script_cs::ffi::data_asset::acacia_data_load_ref
             as unsafe extern "C" fn(*const u8) -> StatusCode,

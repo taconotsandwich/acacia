@@ -6,7 +6,7 @@ using Acacia.Engine.Serialization;
 
 namespace ScriptTestAssembly;
 
-public static class TestHelper
+public static partial class TestHelper
 {
     private static void EnsureGeneratedRuntime()
     {
