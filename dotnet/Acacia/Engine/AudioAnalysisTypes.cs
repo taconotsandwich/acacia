@@ -1,0 +1,122 @@
+namespace Acacia.Engine;
+
+/// <summary>
+/// The taper applied to a window before its transform. A taper trades the exact reading of a tone centered on a bin for
+/// less leakage from tones between bins.
+/// </summary>
+public enum AudioSpectrumWindow : byte
+{
+    /// <summary>No taper: exact for tones centered on a bin, leaky otherwise.</summary>
+    Rectangular = 0,
+    /// <summary>The usual choice for a live display.</summary>
+    Hann = 1,
+    Hamming = 2,
+    /// <summary>The least leakage, with wider peaks.</summary>
+    Blackman = 3,
+}
+
+/// <summary>How a spectrum tap analyzes.</summary>
+public readonly record struct AudioSpectrumOptions
+{
+    public AudioSpectrumOptions() { }
+
+    /// <summary>
+    /// Samples per analysis, a power of two in 128..16384. A longer window tells nearby frequencies apart; a shorter one
+    /// follows changes sooner.
+    /// </summary>
+    public int WindowSize { get; init; } = 2048;
+    public AudioSpectrumWindow Window { get; init; } = AudioSpectrumWindow.Hann;
+    /// <summary>Samples between analyses, at most the window; 0 takes half the window.</summary>
+    public int HopSize { get; init; } = 0;
+}
+
+/// <summary>One analysis, as the game reads it.</summary>
+public sealed class AudioSpectrumSnapshot
+{
+    /// <summary>
+    /// The linear magnitude of each bin from DC to Nyquist, <c>WindowSize / 2 + 1</c> entries. A full-scale sine centered
+    /// on a bin reads 1.0 there.
+    /// </summary>
+    public float[] Magnitudes { get; internal set; } = [];
+    /// <summary>The rate the analyzed audio ran at.</summary>
+    public uint SampleRate { get; internal set; }
+    public int WindowSize { get; internal set; }
+    /// <summary>The output DSP clock just past the last sample analyzed.</summary>
+    public ulong DspSample { get; internal set; }
+    /// <summary>Analyses completed since the tap started; the same value as last time means nothing new.</summary>
+    public ulong Sequence { get; internal set; }
+    /// <summary>The RMS level of the analyzed window, before the taper.</summary>
+    public float Rms { get; internal set; }
+
+    /// <summary>Hz between neighboring bins.</summary>
+    public float BinWidthHz() => WindowSize == 0 ? 0f : (float)SampleRate / WindowSize;
+
+    /// <summary>The frequency at the center of <paramref name="bin"/>.</summary>
+    public float BinHz(int bin) => bin * BinWidthHz();
+
+    /// <summary>The loudest bin; null for an empty snapshot.</summary>
+    public (float Hz, float Magnitude)? Peak()
+    {
+        if (Magnitudes.Length == 0)
+            return null;
+        int best = 0;
+        for (int bin = 1; bin < Magnitudes.Length; bin++)
+        {
+            if (Magnitudes[bin] > Magnitudes[best])
+                best = bin;
+        }
+        return (BinHz(best), Magnitudes[best]);
+    }
+
+    /// <summary>The magnitude of the bin nearest <paramref name="hz"/>; zero outside the range.</summary>
+    public float MagnitudeAt(float hz)
+    {
+        float width = BinWidthHz();
+        if (width <= 0f || !float.IsFinite(hz) || hz < 0f)
+            return 0f;
+        float bin = MathF.Round(hz / width, MidpointRounding.AwayFromZero);
+        return bin < Magnitudes.Length ? Magnitudes[(int)bin] : 0f;
+    }
+
+    /// <summary>The magnitude-weighted mean frequency; zero for silence.</summary>
+    public float CentroidHz()
+    {
+        float total = 0f;
+        float weighted = 0f;
+        for (int bin = 0; bin < Magnitudes.Length; bin++)
+        {
+            total += Magnitudes[bin];
+            weighted += BinHz(bin) * Magnitudes[bin];
+        }
+        return total <= 0f ? 0f : weighted / total;
+    }
+}
+
+/// <summary>
+/// The loudness of a bus, as the game reads it. Levels are in LUFS, dB relative to full scale after K-weighting; minus
+/// infinity means nothing loud enough to measure has been heard.
+/// </summary>
+/// <param name="MomentaryLufs">The last 400 ms.</param>
+/// <param name="ShortTermLufs">The last 3 s.</param>
+/// <param name="IntegratedLufs">
+/// Everything since the tap started or was reset, gated as BS.1770 gates: silence and passages 10 LU under the rest do not
+/// count.
+/// </param>
+/// <param name="MaxMomentaryLufs">The loudest 400 ms since the start.</param>
+/// <param name="MaxShortTermLufs">The loudest 3 s since the start.</param>
+/// <param name="TruePeakDbtp">The highest peak since the start, between samples too, in dB relative to full scale.</param>
+/// <param name="SampleRate">The rate the measured audio ran at.</param>
+/// <param name="DspSample">The output DSP clock just past the last sample measured.</param>
+/// <param name="Sequence">
+/// Publications since the tap started, one per 100 ms block and one per reset; the same value as last time means nothing new.
+/// </param>
+public readonly record struct AudioLoudnessSnapshot(
+    float MomentaryLufs,
+    float ShortTermLufs,
+    float IntegratedLufs,
+    float MaxMomentaryLufs,
+    float MaxShortTermLufs,
+    float TruePeakDbtp,
+    uint SampleRate,
+    ulong DspSample,
+    ulong Sequence);

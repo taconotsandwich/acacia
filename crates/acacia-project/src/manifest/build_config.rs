@@ -280,6 +280,11 @@ pub struct BuildFeaturesSection {
     pub audio_opus: bool,
     pub audio_qoa: bool,
     pub audio_convolution: bool,
+    /// Keep the bus spectrum taps compiled in. Default `true`. `false`
+    /// drops the FFT from a release build that also turns
+    /// `audio_convolution` off; the managed spectrum calls then fail
+    /// with an error naming this knob.
+    pub audio_analysis: bool,
     pub audio_hrtf: bool,
     /// Use AudioWorklet for web audio. Default `true`; builds select nightly
     /// build-std and require cross-origin-isolated hosting in every profile.
@@ -319,6 +324,7 @@ impl Default for BuildFeaturesSection {
             audio_opus: true,
             audio_qoa: true,
             audio_convolution: true,
+            audio_analysis: true,
             audio_hrtf: false,
             audio_web_worklet: true,
             node_references: None,

@@ -176,6 +176,7 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
         "audio-opus".to_string(),
         "audio-qoa".to_string(),
         "audio-convolution".to_string(),
+        "audio-analysis".to_string(),
     ];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release, TargetPlatform::MacOS),
@@ -396,13 +397,13 @@ fn audio_wav_knob_strips_the_feature_from_release_builds_only() {
 #[test]
 fn audio_codecs_and_convolution_can_be_removed_from_release_builds() {
     let features = BuildFeaturesSection {
-        audio_flac: false, audio_mp3: false, audio_opus: false, audio_qoa: false, audio_convolution: false,
+        audio_flac: false, audio_mp3: false, audio_opus: false, audio_qoa: false, audio_convolution: false, audio_analysis: false,
         ..Default::default()
     };
     let release = build_features_cargo_features(&features, BuildProfile::Release, TargetPlatform::MacOS);
     let dev = build_features_cargo_features(&features, BuildProfile::Dev, TargetPlatform::MacOS);
     let defaults = build_features_cargo_features(&BuildFeaturesSection::default(), BuildProfile::Release, TargetPlatform::MacOS);
-    for feature in ["audio-flac", "audio-mp3", "audio-opus", "audio-qoa", "audio-convolution"] {
+    for feature in ["audio-flac", "audio-mp3", "audio-opus", "audio-qoa", "audio-convolution", "audio-analysis"] {
         assert!(!release.iter().any(|f| f == feature));
         assert!(dev.iter().any(|f| f == feature));
         assert!(defaults.iter().any(|f| f == feature));

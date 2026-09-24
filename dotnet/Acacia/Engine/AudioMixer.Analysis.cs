@@ -1,0 +1,128 @@
+using System.Numerics;
+
+namespace Acacia.Engine;
+
+public static unsafe partial class AudioMixer
+{
+    private const int MinSpectrumWindow = 128;
+    private const int MaxSpectrumWindow = 16_384;
+
+    /// <summary>
+    /// Start analyzing the bus's post-fader output; a tap already running on the bus is replaced. The first snapshot
+    /// arrives once a whole hop has been rendered. A build with the <c>audio_analysis</c> knob off throws.
+    /// </summary>
+    public static void StartSpectrum(AudioBusId bus, AudioSpectrumOptions options)
+    {
+        if (options.WindowSize is < MinSpectrumWindow or > MaxSpectrumWindow || !BitOperations.IsPow2(options.WindowSize))
+            throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioSpectrumOptions.WindowSize)}", options.WindowSize, "WindowSize must be a power of two in 128..16384.");
+        EnumGuards.ThrowIfUndefined(options.Window, $"{nameof(options)}.{nameof(AudioSpectrumOptions.Window)}");
+        if (options.HopSize < 0 || options.HopSize > options.WindowSize)
+            throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioSpectrumOptions.HopSize)}", options.HopSize, "HopSize must be between 0 and WindowSize.");
+
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_mixer_start_spectrum(bus.Value, (uint)options.WindowSize, (byte)options.Window, (uint)options.HopSize),
+            "Audio spectrum start failed");
+    }
+
+    /// <summary>Stop the bus's spectrum tap. A bus without one is left alone.</summary>
+    public static void StopSpectrum(AudioBusId bus) =>
+        AudioInterop.Check(NativeMethods.acacia_audio_mixer_stop_spectrum(bus.Value), "Audio spectrum stop failed");
+
+    /// <summary>Whether a spectrum tap runs on the bus.</summary>
+    public static bool IsSpectrumRunning(AudioBusId bus) =>
+        AudioInterop.ReadBool(NativeMethods.acacia_audio_mixer_is_spectrum_running(bus.Value), "Audio spectrum state read failed");
+
+    /// <summary>
+    /// The newest analysis of the bus, or null while no tap runs or none has completed a hop yet. This allocates the bins;
+    /// <see cref="ReadSpectrum"/> fills a snapshot the caller keeps.
+    /// </summary>
+    public static AudioSpectrumSnapshot? Spectrum(AudioBusId bus)
+    {
+        var snapshot = new AudioSpectrumSnapshot();
+        return ReadSpectrum(bus, snapshot) ? snapshot : null;
+    }
+
+    /// <summary>
+    /// Fill <paramref name="snapshot"/> with the newest analysis of the bus, without allocating when the snapshot was sized
+    /// by an earlier read. False means no new reading: no tap runs, none has completed a hop yet, or the render thread kept
+    /// overtaking the read.
+    /// </summary>
+    public static bool ReadSpectrum(AudioBusId bus, AudioSpectrumSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        FfiAudioSpectrumSnapshot header;
+        int bins = ReadSpectrumInto(bus, snapshot.Magnitudes, &header);
+        if (bins > snapshot.Magnitudes.Length)
+        {
+            snapshot.Magnitudes = new float[bins];
+            bins = ReadSpectrumInto(bus, snapshot.Magnitudes, &header);
+            if (bins > snapshot.Magnitudes.Length)
+                throw new InvalidOperationException("Audio spectrum changed while being read.");
+        }
+        if (bins == 0)
+            return false;
+        if (bins < snapshot.Magnitudes.Length)
+            snapshot.Magnitudes = snapshot.Magnitudes[..bins];
+        snapshot.SampleRate = header.SampleRate;
+        snapshot.WindowSize = checked((int)header.WindowSize);
+        snapshot.DspSample = header.DspSample;
+        snapshot.Sequence = header.Sequence;
+        snapshot.Rms = header.Rms;
+        return true;
+    }
+
+    /// <summary>
+    /// Start measuring the bus's post-fader loudness and true peak; a tap already running on the bus starts over. The first
+    /// reading arrives after 100 ms of audio, the momentary loudness after 400 ms and the short-term loudness after 3 s.
+    /// </summary>
+    public static void StartLoudness(AudioBusId bus) =>
+        AudioInterop.Check(NativeMethods.acacia_audio_mixer_start_loudness(bus.Value), "Audio loudness start failed");
+
+    /// <summary>Stop the bus's loudness tap. A bus without one is left alone.</summary>
+    public static void StopLoudness(AudioBusId bus) =>
+        AudioInterop.Check(NativeMethods.acacia_audio_mixer_stop_loudness(bus.Value), "Audio loudness stop failed");
+
+    /// <summary>Whether a loudness tap runs on the bus.</summary>
+    public static bool IsLoudnessRunning(AudioBusId bus) =>
+        AudioInterop.ReadBool(NativeMethods.acacia_audio_mixer_is_loudness_running(bus.Value), "Audio loudness state read failed");
+
+    /// <summary>
+    /// Start the bus's measurement over: the integrated loudness, the maxima and the true peak forget what they heard. A bus
+    /// without a tap is left alone.
+    /// </summary>
+    public static void ResetLoudness(AudioBusId bus) =>
+        AudioInterop.Check(NativeMethods.acacia_audio_mixer_reset_loudness(bus.Value), "Audio loudness reset failed");
+
+    /// <summary>The newest reading of the bus, or null while no tap runs or none has completed a block yet.</summary>
+    public static AudioLoudnessSnapshot? Loudness(AudioBusId bus)
+    {
+        FfiAudioLoudnessSnapshot value;
+        int status = NativeMethods.acacia_audio_mixer_get_loudness(bus.Value, (IntPtr)(&value));
+        if (status < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Audio loudness read failed"));
+        if (status == 0)
+            return null;
+        return new AudioLoudnessSnapshot(
+            value.MomentaryLufs,
+            value.ShortTermLufs,
+            value.IntegratedLufs,
+            value.MaxMomentaryLufs,
+            value.MaxShortTermLufs,
+            value.TruePeakDbtp,
+            value.SampleRate,
+            value.DspSample,
+            value.Sequence);
+    }
+
+    /// <summary>Returns the bin count; the analysis is written only when <paramref name="magnitudes"/> holds it.</summary>
+    private static int ReadSpectrumInto(AudioBusId bus, float[] magnitudes, FfiAudioSpectrumSnapshot* header)
+    {
+        fixed (float* data = magnitudes)
+        {
+            int bins = NativeMethods.acacia_audio_mixer_read_spectrum(bus.Value, (IntPtr)header, (IntPtr)data, magnitudes.Length);
+            if (bins < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio spectrum read failed"));
+            return bins;
+        }
+    }
+}

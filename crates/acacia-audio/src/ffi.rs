@@ -50,6 +50,8 @@ mod output;
 pub use output::*;
 mod input;
 pub use input::*;
+mod analysis;
+pub use analysis::*;
 mod effects;
 pub use effects::*;
 mod clock;
@@ -163,6 +165,15 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_input_monitor,
         acacia_audio_input_stop_monitor,
         acacia_audio_input_get_monitor_voice,
+        acacia_audio_mixer_start_spectrum,
+        acacia_audio_mixer_stop_spectrum,
+        acacia_audio_mixer_is_spectrum_running,
+        acacia_audio_mixer_read_spectrum,
+        acacia_audio_mixer_start_loudness,
+        acacia_audio_mixer_stop_loudness,
+        acacia_audio_mixer_is_loudness_running,
+        acacia_audio_mixer_reset_loudness,
+        acacia_audio_mixer_get_loudness,
         acacia_audio_snapshot_register,
         acacia_audio_snapshot_activate,
         acacia_audio_snapshot_deactivate,

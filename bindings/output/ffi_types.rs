@@ -107,6 +107,30 @@ pub struct FfiAudioInputDiagnostics {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioSpectrumSnapshot {
+    pub sample_rate: u32,
+    pub window_size: u32,
+    pub dsp_sample: u64,
+    pub sequence: u64,
+    pub rms: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioLoudnessSnapshot {
+    pub momentary_lufs: f32,
+    pub short_term_lufs: f32,
+    pub integrated_lufs: f32,
+    pub max_momentary_lufs: f32,
+    pub max_short_term_lufs: f32,
+    pub true_peak_dbtp: f32,
+    pub sample_rate: u32,
+    pub dsp_sample: u64,
+    pub sequence: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioSource {
     pub bus_id: u32,
     pub volume: f32,

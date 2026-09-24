@@ -59,6 +59,7 @@ default = [
     "audio-opus",
     "audio-qoa",
     "audio-convolution",
+    "audio-analysis",
 ]
 scripting = [
     "acacia-core",
@@ -180,6 +181,9 @@ audio-mp3 = ["acacia-audio?/mp3"]
 audio-opus = ["acacia-audio?/opus"]
 audio-qoa = ["acacia-audio?/qoa"]
 audio-convolution = ["acacia-audio?/convolution"]
+# Spectrum taps on buses. The FFT crate is shared with the convolution
+# reverb, so turning both knobs off is what removes it from a build.
+audio-analysis = ["acacia-audio?/analysis"]
 audio-hrtf = ["acacia-audio?/hrtf"]
 # cpal's AudioWorklet host for web builds. Weak forward on the same grounds
 # as `audio-vorbis`, but not in `default`: the worklet only exists in a wasm

@@ -102,6 +102,36 @@ fields = [
     { name = "monitor_underrun_frames", type = "u64" },
 ]
 
+[[types]]
+name = "AudioSpectrumSnapshot"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioSpectrumSnapshot"
+fields = [
+    { name = "sample_rate", type = "u32" },
+    { name = "window_size", type = "u32" },
+    { name = "dsp_sample", type = "u64" },
+    { name = "sequence", type = "u64" },
+    { name = "rms", type = "f32" },
+]
+
+[[types]]
+name = "AudioLoudnessSnapshot"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioLoudnessSnapshot"
+fields = [
+    { name = "momentary_lufs", type = "f32" },
+    { name = "short_term_lufs", type = "f32" },
+    { name = "integrated_lufs", type = "f32" },
+    { name = "max_momentary_lufs", type = "f32" },
+    { name = "max_short_term_lufs", type = "f32" },
+    { name = "true_peak_dbtp", type = "f32" },
+    { name = "sample_rate", type = "u32" },
+    { name = "dsp_sample", type = "u64" },
+    { name = "sequence", type = "u64" },
+]
+
 [[functions]]
 name = "acacia_audio_poll_notices"
 package = "acacia-audio"
@@ -1302,3 +1332,70 @@ package = "acacia-audio"
 ffi_group = "Audio"
 returns = "i32"
 params = [{ name = "out", type = "*mut u32" }]
+
+[[functions]]
+name = "acacia_audio_mixer_start_spectrum"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "window_size", type = "u32" },
+    { name = "window", type = "u8" },
+    { name = "hop_size", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_stop_spectrum"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "bus", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_mixer_is_spectrum_running"
+package = "acacia-audio"
+returns = "u8"
+params = [{ name = "bus", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_mixer_read_spectrum"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "out", type = "*mut AudioSpectrumSnapshot", web_single_value = true },
+    { name = "magnitudes", type = "*mut f32" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_start_loudness"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "bus", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_mixer_stop_loudness"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "bus", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_mixer_is_loudness_running"
+package = "acacia-audio"
+returns = "u8"
+params = [{ name = "bus", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_mixer_reset_loudness"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "bus", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_mixer_get_loudness"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "out", type = "*mut AudioLoudnessSnapshot" },
+]

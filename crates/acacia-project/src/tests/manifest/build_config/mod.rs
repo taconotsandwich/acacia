@@ -321,6 +321,7 @@ fn features_defaults_keep_current_behavior() {
             && features.audio_opus
             && features.audio_qoa
             && features.audio_convolution
+            && features.audio_analysis
     );
     assert!(features.audio_web_worklet);
     assert!(!features.audio_hrtf);
@@ -350,6 +351,7 @@ audio_mp3 = false
 audio_opus = false
 audio_qoa = false
 audio_convolution = false
+audio_analysis = false
 audio_web_worklet = true
 audio_hrtf = true
 node_references = false
@@ -374,6 +376,7 @@ tracing_level = "warn"
             && !features.audio_opus
             && !features.audio_qoa
             && !features.audio_convolution
+            && !features.audio_analysis
     );
     assert!(features.audio_web_worklet);
     assert!(features.audio_hrtf);

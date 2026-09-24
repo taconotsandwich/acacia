@@ -1,0 +1,196 @@
+//! The analysis exports: the managed twin of the bus spectrum and loudness
+//! taps on `AudioMixer`.
+
+#[cfg(feature = "analysis")]
+use std::cell::RefCell;
+
+use acacia_scripting_core::abi::{self, Out};
+use acacia_scripting_core::error_buffer::report;
+use acacia_scripting_core::{FfiAudioLoudnessSnapshot, FfiAudioSpectrumSnapshot, StatusCode};
+
+use super::{FFI_ERROR_BOOL, mixer, value};
+use crate::{BusId, LoudnessSnapshot};
+#[cfg(feature = "analysis")]
+use crate::{SpectrumOptions, SpectrumSnapshot, SpectrumWindow};
+
+#[cfg(feature = "analysis")]
+thread_local! {
+    /// The analysis a read lands in before it is copied out, kept so that
+    /// polling every frame does not allocate.
+    static SCRATCH: RefCell<SpectrumSnapshot> = RefCell::new(SpectrumSnapshot::default());
+}
+
+#[cfg(not(feature = "analysis"))]
+fn disabled() -> StatusCode {
+    value::invalid("spectrum analysis requires the audio_analysis build feature")
+}
+
+/// Start a spectrum tap on the bus, replacing one already running there.
+/// `window` is Rectangular 0, Hann 1, Hamming 2 or Blackman 3; a `hop_size`
+/// of 0 takes half the window.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_start_spectrum(
+    bus: u32,
+    window_size: u32,
+    window: u8,
+    hop_size: u32,
+) -> StatusCode {
+    #[cfg(feature = "analysis")]
+    {
+        let window = match window {
+            0 => SpectrumWindow::Rectangular,
+            1 => SpectrumWindow::Hann,
+            2 => SpectrumWindow::Hamming,
+            3 => SpectrumWindow::Blackman,
+            _ => return value::invalid("audio spectrum window must be 0, 1, 2 or 3"),
+        };
+        let options = SpectrumOptions {
+            window_size: window_size as usize,
+            window,
+            hop_size: hop_size as usize,
+        };
+        mixer::mutate(|mixer| mixer.start_spectrum(BusId(bus), &options))
+    }
+    #[cfg(not(feature = "analysis"))]
+    {
+        let _ = (bus, window_size, window, hop_size);
+        disabled()
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_stop_spectrum(bus: u32) -> StatusCode {
+    #[cfg(feature = "analysis")]
+    {
+        mixer::mutate(|mixer| mixer.stop_spectrum(BusId(bus)))
+    }
+    #[cfg(not(feature = "analysis"))]
+    {
+        let _ = bus;
+        disabled()
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_is_spectrum_running(bus: u32) -> u8 {
+    #[cfg(feature = "analysis")]
+    {
+        mixer::read(|mixer| Ok(u8::from(mixer.spectrum_running(BusId(bus)))))
+            .unwrap_or(FFI_ERROR_BOOL)
+    }
+    #[cfg(not(feature = "analysis"))]
+    {
+        let _ = bus;
+        disabled();
+        FFI_ERROR_BOOL
+    }
+}
+
+/// Write the newest analysis of the bus to `out` and its bins to
+/// `magnitudes`, and return the bin count; with a `capacity` short of that
+/// count nothing is written. 0 when there is no analysis: no tap runs, none
+/// has completed a hop yet, or the render thread kept overtaking the read.
+/// -1 on failure.
+///
+/// # Safety
+/// `magnitudes` must be null or point to at least `capacity` writable `f32`
+/// values.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_mixer_read_spectrum(
+    bus: u32,
+    out: Out<'_, FfiAudioSpectrumSnapshot>,
+    magnitudes: *mut f32,
+    capacity: i32,
+) -> i32 {
+    let Ok(out) = value::output(out) else {
+        return -1;
+    };
+    // SAFETY: the caller passes `magnitudes` as null or writable for
+    // `capacity` floats, as this export's contract states.
+    let magnitudes = match unsafe { abi::out_slice(magnitudes, capacity) } {
+        Ok(magnitudes) => magnitudes,
+        Err(err) => {
+            report("magnitudes", err);
+            return -1;
+        }
+    };
+    #[cfg(feature = "analysis")]
+    {
+        SCRATCH.with_borrow_mut(|snapshot| {
+            match mixer::read(|mixer| Ok(mixer.read_spectrum(BusId(bus), snapshot))) {
+                Err(_) => -1,
+                Ok(false) => 0,
+                Ok(true) => {
+                    let copied = abi::copy_exact(magnitudes, &snapshot.magnitudes);
+                    if copied.is_complete() {
+                        out.write(FfiAudioSpectrumSnapshot {
+                            sample_rate: snapshot.sample_rate,
+                            window_size: snapshot.window_size as u32,
+                            dsp_sample: snapshot.dsp_sample,
+                            sequence: snapshot.sequence,
+                            rms: snapshot.rms,
+                        });
+                    }
+                    copied.required as i32
+                }
+            }
+        })
+    }
+    #[cfg(not(feature = "analysis"))]
+    {
+        let _ = (bus, out, magnitudes);
+        disabled();
+        -1
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_start_loudness(bus: u32) -> StatusCode {
+    mixer::mutate(|mixer| mixer.start_loudness(BusId(bus)))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_stop_loudness(bus: u32) -> StatusCode {
+    mixer::mutate(|mixer| mixer.stop_loudness(BusId(bus)))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_is_loudness_running(bus: u32) -> u8 {
+    mixer::read(|mixer| Ok(u8::from(mixer.loudness_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_reset_loudness(bus: u32) -> StatusCode {
+    mixer::read(|mixer| mixer.reset_loudness(BusId(bus)))
+        .err()
+        .unwrap_or(StatusCode::Ok)
+}
+
+/// Returns 1 with the newest reading of the bus written to `out`, 0 while
+/// no tap runs or none has completed a block, and -1 on failure.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_get_loudness(
+    bus: u32,
+    out: Out<'_, FfiAudioLoudnessSnapshot>,
+) -> i32 {
+    let reading = mixer::read(|mixer| Ok(mixer.loudness(BusId(bus)).map(ffi_loudness)));
+    value::write_optional(out, reading)
+}
+
+fn ffi_loudness(reading: LoudnessSnapshot) -> FfiAudioLoudnessSnapshot {
+    FfiAudioLoudnessSnapshot {
+        momentary_lufs: reading.momentary_lufs,
+        short_term_lufs: reading.short_term_lufs,
+        integrated_lufs: reading.integrated_lufs,
+        max_momentary_lufs: reading.max_momentary_lufs,
+        max_short_term_lufs: reading.max_short_term_lufs,
+        true_peak_dbtp: reading.true_peak_dbtp,
+        sample_rate: reading.sample_rate,
+        dsp_sample: reading.dsp_sample,
+        sequence: reading.sequence,
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/ffi_analysis.rs"]
+mod tests;

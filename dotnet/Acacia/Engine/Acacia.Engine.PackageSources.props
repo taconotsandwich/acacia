@@ -264,6 +264,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO'))))">
     <Compile Include="Audio.cs" />
+    <Compile Include="AudioAnalysisTypes.cs" />
     <Compile Include="AudioBarEvent.cs" />
     <Compile Include="AudioBeatEvent.cs" />
     <Compile Include="AudioBus.cs" />
@@ -287,6 +288,7 @@
     <Compile Include="AudioListener3D.cs" />
     <Compile Include="Enablement/AudioListener3D.g.cs" />
     <Compile Include="AudioMarker.cs" />
+    <Compile Include="AudioMixer.Analysis.cs" />
     <Compile Include="AudioMixer.cs" />
     <Compile Include="AudioMixerSettings.cs" />
     <Compile Include="AudioNativeMethods.cs" />

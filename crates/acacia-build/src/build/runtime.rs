@@ -392,6 +392,7 @@ pub(super) fn build_features_cargo_features(
         (features.audio_opus, "audio-opus"),
         (features.audio_qoa, "audio-qoa"),
         (features.audio_convolution, "audio-convolution"),
+        (features.audio_analysis, "audio-analysis"),
     ] {
         if !release || enabled {
             list.push(feature.to_string());

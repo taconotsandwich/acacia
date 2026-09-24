@@ -96,6 +96,34 @@ internal struct FfiAudioInputDiagnostics
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioSpectrumSnapshot
+{
+    public uint SampleRate;
+    public uint WindowSize;
+    public ulong DspSample;
+    public ulong Sequence;
+    public float Rms;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioLoudnessSnapshot
+{
+    public float MomentaryLufs;
+    public float ShortTermLufs;
+    public float IntegratedLufs;
+    public float MaxMomentaryLufs;
+    public float MaxShortTermLufs;
+    public float TruePeakDbtp;
+    public uint SampleRate;
+    public ulong DspSample;
+    public ulong Sequence;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioSource
 {
     public uint BusId;

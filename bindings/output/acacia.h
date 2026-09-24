@@ -24,6 +24,8 @@ typedef struct acacia_audio_output_format acacia_audio_output_format;
 typedef struct acacia_audio_input_format acacia_audio_input_format;
 typedef struct acacia_audio_input_position acacia_audio_input_position;
 typedef struct acacia_audio_input_diagnostics acacia_audio_input_diagnostics;
+typedef struct acacia_audio_spectrum_snapshot acacia_audio_spectrum_snapshot;
+typedef struct acacia_audio_loudness_snapshot acacia_audio_loudness_snapshot;
 typedef struct acacia_audio_source acacia_audio_source;
 typedef struct acacia_audio_bus_info acacia_audio_bus_info;
 typedef struct acacia_audio_bus_meter acacia_audio_bus_meter;
@@ -580,6 +582,26 @@ struct acacia_audio_input_diagnostics {
     uint64_t overflows;
     uint64_t monitor_overflow_frames;
     uint64_t monitor_underrun_frames;
+};
+
+struct acacia_audio_spectrum_snapshot {
+    uint32_t sample_rate;
+    uint32_t window_size;
+    uint64_t dsp_sample;
+    uint64_t sequence;
+    float rms;
+};
+
+struct acacia_audio_loudness_snapshot {
+    float momentary_lufs;
+    float short_term_lufs;
+    float integrated_lufs;
+    float max_momentary_lufs;
+    float max_short_term_lufs;
+    float true_peak_dbtp;
+    uint32_t sample_rate;
+    uint64_t dsp_sample;
+    uint64_t sequence;
 };
 
 struct acacia_ray_hit {
@@ -1776,6 +1798,15 @@ int32_t acacia_audio_input_get_error(uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_input_monitor(uint32_t bus, float volume, uint8_t priority, uint32_t fade_ms, uint8_t fade_shape, uint32_t latency_ms, uint32_t* out);
 acacia_status_code acacia_audio_input_stop_monitor(uint32_t fade_ms, uint8_t fade_shape);
 int32_t acacia_audio_input_get_monitor_voice(uint32_t* out);
+acacia_status_code acacia_audio_mixer_start_spectrum(uint32_t bus, uint32_t window_size, uint8_t window, uint32_t hop_size);
+acacia_status_code acacia_audio_mixer_stop_spectrum(uint32_t bus);
+uint8_t acacia_audio_mixer_is_spectrum_running(uint32_t bus);
+int32_t acacia_audio_mixer_read_spectrum(uint32_t bus, acacia_audio_spectrum_snapshot* out, float* magnitudes, int32_t capacity);
+acacia_status_code acacia_audio_mixer_start_loudness(uint32_t bus);
+acacia_status_code acacia_audio_mixer_stop_loudness(uint32_t bus);
+uint8_t acacia_audio_mixer_is_loudness_running(uint32_t bus);
+acacia_status_code acacia_audio_mixer_reset_loudness(uint32_t bus);
+int32_t acacia_audio_mixer_get_loudness(uint32_t bus, acacia_audio_loudness_snapshot* out);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

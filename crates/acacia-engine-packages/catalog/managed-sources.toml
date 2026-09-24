@@ -293,6 +293,7 @@ files = [
 requirements = [["acacia-audio"]]
 files = [
   "Audio.cs",
+  "AudioAnalysisTypes.cs",
   "AudioBarEvent.cs",
   "AudioBeatEvent.cs",
   "AudioBus.cs",
@@ -316,6 +317,7 @@ files = [
   "AudioListener3D.cs",
   "Enablement/AudioListener3D.g.cs",
   "AudioMarker.cs",
+  "AudioMixer.Analysis.cs",
   "AudioMixer.cs",
   "AudioMixerSettings.cs",
   "AudioNativeMethods.cs",
