@@ -209,9 +209,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     editor_runtime_feature_entries: leak_string_slice(
                         raw.editor_runtime_feature_entries,
                     ),
-                    editor_app_feature_entries: leak_string_slice(
-                        raw.editor_app_feature_entries,
-                    ),
+                    editor_app_feature_entries: leak_string_slice(raw.editor_app_feature_entries),
                     facade_feature_entries: leak_string_slice(raw.facade_feature_entries),
                 }
             })

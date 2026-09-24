@@ -96,7 +96,11 @@ fn install_replace_and_uninstall_preserve_dev_slots_and_command_links() {
     assert!(fs::read_to_string(layout.desktop.as_ref().unwrap())
         .unwrap()
         .contains("normal prefix/share/acacia/application/bin/acacia-launcher-app\""));
-    fs::write(source.join("bin/acacia-launcher-app"), "replacement release").unwrap();
+    fs::write(
+        source.join("bin/acacia-launcher-app"),
+        "replacement release",
+    )
+    .unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     assert_eq!(
         fs::read(layout.payload.join("bin/acacia-launcher-app")).unwrap(),

@@ -10,8 +10,7 @@ const ACACIA_EDITOR_MANIFEST_CARGO_TOML: &str =
     include_str!("../../../acacia-editor-manifest/Cargo.toml");
 const ACACIA_EDITOR_RUNTIME_CARGO_TOML: &str =
     include_str!("../../../acacia-editor-runtime/Cargo.toml");
-const ACACIA_EDITOR_APP_CARGO_TOML: &str =
-    include_str!("../../../acacia-editor-app/Cargo.toml");
+const ACACIA_EDITOR_APP_CARGO_TOML: &str = include_str!("../../../acacia-editor-app/Cargo.toml");
 const ACACIA_IMPORT_CARGO_TOML: &str = include_str!("../../../acacia-import/Cargo.toml");
 const ACACIA_RUNTIME_CARGO_TOML: &str = include_str!("../../../acacia-runtime/Cargo.toml");
 const ACACIA_SCRIPTING_CARGO_TOML: &str = include_str!("../../../acacia-script-cs/Cargo.toml");

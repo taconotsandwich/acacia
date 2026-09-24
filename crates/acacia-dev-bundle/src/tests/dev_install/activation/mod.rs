@@ -19,7 +19,10 @@ fn activation_switches_commands_atomically_between_slots() {
     let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
     let first = layout.slot(&BundleId::parse("first").unwrap());
     let second = layout.slot(&BundleId::parse("second").unwrap());
-    let first_stage = stage(&temp.path().join("first"), &["acacia", "acacia-launcher-app"]);
+    let first_stage = stage(
+        &temp.path().join("first"),
+        &["acacia", "acacia-launcher-app"],
+    );
     let second_stage = stage(&temp.path().join("second"), &["acacia"]);
     install_bundle_slot(
         &first_stage,
