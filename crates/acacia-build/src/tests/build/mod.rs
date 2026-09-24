@@ -1,8 +1,8 @@
 use super::content_group_assets::ImportOutputIndex;
 use super::content_groups::{content_compression_cargo_features, parse_compression};
 use super::native_plugins::{
-    acquire_native_plugin_build_lock, dylib_filename_for_target, native_plugin_dylib_output_path,
-    snapshot_native_plugin_artifact, validate_rust_script_product,
+    acquire_native_plugin_build_lock, dylib_filename_for_target, inspection_runs_on_target,
+    native_plugin_dylib_output_path, snapshot_native_plugin_artifact, validate_rust_script_product,
 };
 use super::node_capabilities::{PackedNodeCapabilities, node_reference_cargo_feature};
 use super::runtime::{
