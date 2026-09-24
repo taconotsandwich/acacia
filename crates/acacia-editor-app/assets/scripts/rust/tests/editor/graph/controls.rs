@@ -116,7 +116,7 @@ fn graph_slider_cancels_escape_focus_loss_hide_and_document_reload() {
                     .document
                     .clone();
                 let markup = include_str!("../../../../../ui/editor.html")
-                    .replace("Save All", "Save Everything");
+                    .replace("Dock panel", "Redock panel");
                 assert!(handle.reload_with(load_document(&markup)));
                 app.world
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

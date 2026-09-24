@@ -13,7 +13,6 @@ pub fn result(result: acacia_editor::session::EditorCommandResult) -> Result<(),
 pub fn request(action: UiActionId) -> Option<EditorHostRequest> {
     [
         ("save", api::EDITOR_APPLICATION_SAVE_CURRENT_WORLD),
-        ("save-all", api::EDITOR_APPLICATION_SAVE_ALL),
         ("undo", api::UNDO_EDITOR_UNDO_UNDO),
         ("redo", api::UNDO_EDITOR_UNDO_REDO),
     ]

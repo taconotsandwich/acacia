@@ -205,6 +205,7 @@ impl EditorShell {
             &self.elements,
         );
         presentation::publish_workflow(&mut commands, document, &workflow);
+        presentation::publish_transport(&mut commands, document, &snapshot.snapshot, &workflow);
         build::publish(
             &mut commands,
             document,

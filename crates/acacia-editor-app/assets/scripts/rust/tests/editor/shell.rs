@@ -1,5 +1,42 @@
 use super::*;
 
+fn status_context(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> String {
+    let (label, detail, _, _) =
+        acacia_editor::presentation::preview::world_viewport_context(snapshot);
+    if detail.is_empty() {
+        label
+    } else {
+        format!("{label} | {detail}")
+    }
+}
+
+#[test]
+fn main_window_frame_has_no_toolbar_row_between_menubar_and_dock() {
+    let (mut app, thread, entity) = fixture();
+    settle(&mut app);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let rect = |id: &str| {
+            acacia_ui::presentation_element_rect(
+                &app.world,
+                document,
+                document.element_handle(id).unwrap(),
+            )
+            .unwrap()
+        };
+        assert!(document.element_handle("project-name").is_none());
+        let file = rect("menu-file-open");
+        assert_eq!((file.x, file.y, file.height.get()), (0.0, 3.0, 35.0));
+        let dock = rect("dock-area");
+        assert_eq!((dock.y, dock.y + dock.height.get()), (40.0, 700.0));
+        let status = rect("status");
+        assert_eq!((status.y, status.height.get()), (700.0, 20.0));
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 #[test]
 fn document_reload_rebinds_surfaces_and_session_presentation() {
     let (mut app, thread, entity) = fixture();
@@ -18,7 +55,7 @@ fn document_reload_rebinds_surfaces_and_session_presentation() {
         .unwrap()
         .document
         .clone();
-    let markup = include_str!("../../../../ui/editor.html").replace("Save All", "Save Everything");
+    let markup = include_str!("../../../../ui/editor.html").replace("Dock panel", "Redock panel");
     assert!(handle.reload_with(load_document(&markup)));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -43,10 +80,10 @@ fn document_reload_rebinds_surfaces_and_session_presentation() {
             .targets
             .iter()
             .any(|target| target.element == old_surface));
-        let title = document.element_handle("project-name").unwrap();
+        let context = document.element_handle("status-context").unwrap();
         assert_eq!(
-            acacia_ui::presentation_text(document, title).unwrap(),
-            thread.handle().read().snapshot.project_name
+            acacia_ui::presentation_text(document, context).unwrap(),
+            status_context(&thread.handle().read().snapshot)
         );
     }
     app.shutdown().unwrap();
@@ -60,10 +97,10 @@ fn authored_editor_mounts_and_tracks_the_session() {
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let title = document.element_handle("project-name").unwrap();
+        let context = document.element_handle("status-context").unwrap();
         assert_eq!(
-            acacia_ui::presentation_text(document, title).unwrap(),
-            snapshot.snapshot.project_name
+            acacia_ui::presentation_text(document, context).unwrap(),
+            status_context(&snapshot.snapshot)
         );
         assert!(document.element_handle("hierarchy").is_some());
     }
@@ -72,7 +109,7 @@ fn authored_editor_mounts_and_tracks_the_session() {
         .resource::<UiDocumentStore>()
         .get(entity)
         .unwrap()
-        .element_handle("undo")
+        .element_handle("menu-edit-open")
         .unwrap();
     let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
     stream.begin_frame();

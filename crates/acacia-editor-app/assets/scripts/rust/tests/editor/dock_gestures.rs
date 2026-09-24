@@ -57,7 +57,7 @@ fn interrupted_dock_drags_cancel_once_and_late_releases_do_not_select() {
                     .document
                     .clone();
                 let markup = include_str!("../../../../ui/editor.html")
-                    .replace("Save All", "Save Everything");
+                    .replace("Dock panel", "Redock panel");
                 assert!(handle.reload_with(load_document(&markup)));
                 app.world
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

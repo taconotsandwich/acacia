@@ -1,5 +1,5 @@
 type = "PlayerSettings"
-default_width = 1280
+default_width = 1100
 default_height = 720
 fullscreen_mode = "windowed"
 resizable = true

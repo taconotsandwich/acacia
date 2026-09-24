@@ -1,0 +1,201 @@
+use super::*;
+use acacia_editor::{
+    play::{PlayError, PlayModeBackend, PlaySessionState, PlayStepResult},
+    session::EditorSession,
+    state::EditorState,
+};
+use acacia_editor_ui::workflow::EditorWorkflow;
+use acacia_node::NodeFile;
+use std::sync::{
+    atomic::{AtomicUsize, Ordering},
+    Arc,
+};
+
+#[derive(Debug, Default)]
+struct Backend {
+    world: Option<NodeFile>,
+    steps: Arc<AtomicUsize>,
+}
+
+impl PlayModeBackend for Backend {
+    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+        Ok(())
+    }
+
+    fn enter(
+        &mut self,
+        world: &NodeFile,
+        _project_root: &std::path::Path,
+    ) -> Result<PlayStepResult, PlayError> {
+        self.world = Some(world.clone());
+        Ok(PlayStepResult::default())
+    }
+
+    fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
+        self.steps.fetch_add(frames as usize, Ordering::SeqCst);
+        Ok(PlayStepResult::default())
+    }
+
+    fn exit(&mut self) -> Result<(), PlayError> {
+        self.world = None;
+        Ok(())
+    }
+
+    fn snapshot(&self) -> Result<NodeFile, PlayError> {
+        self.world.clone().ok_or(PlayError::NotActive)
+    }
+
+    fn is_active(&self) -> bool {
+        self.world.is_some()
+    }
+
+    fn scripts_loaded(&self) -> bool {
+        false
+    }
+}
+
+fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool) {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let handle = document.element_handle(id).unwrap();
+    let active = document
+        .classes_at(document.resolve(handle).unwrap())
+        .iter()
+        .any(|class| class == "active");
+    (
+        acacia_ui::presentation_visible(document, handle).unwrap(),
+        acacia_ui::presentation_enabled(document, handle).unwrap(),
+        active,
+    )
+}
+
+fn press(app: &mut App, entity: acacia_core::Entity, id: &str) {
+    let point = menus::point(app, entity, id, None);
+    click_at(app, point);
+}
+
+fn play_state(thread: &SessionThread) -> PlaySessionState {
+    thread.handle().read().snapshot.play_session_state
+}
+
+#[test]
+fn transport_pill_floats_over_both_views_and_drives_play_mode() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::write(
+        temp.path().join("acacia.toml"),
+        "[project]\nname = \"transport\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let mut editor = EditorState::default();
+    editor.set_project("Transport", temp.path().display().to_string(), "Loaded");
+    editor.new_world("assets/worlds/main.acacia");
+    let (mut app, thread, entity) = service_fixture_with(EditorSession::from_state(editor));
+    let backend = Backend::default();
+    let steps = backend.steps.clone();
+    thread
+        .handle()
+        .with_session(move |session| session.install_play_backend(backend))
+        .unwrap()
+        .unwrap();
+    settle(&mut app);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let rect = |id: &str| {
+            acacia_ui::presentation_element_rect(
+                &app.world,
+                document,
+                document.element_handle(id).unwrap(),
+            )
+            .unwrap()
+        };
+        let view = rect("world-input");
+        let pill = rect("world-transport");
+        assert_eq!((pill.width.get(), pill.height.get()), (66.0, 24.0));
+        assert_eq!(pill.x + 66.0, view.x + view.width.get() - 8.0);
+        assert_eq!(pill.y, view.y + 8.0);
+        assert!(document.element_handle("game-transport-play").is_some());
+    }
+    assert_eq!(
+        state(&app, entity, "world-transport-play"),
+        (true, true, false)
+    );
+    assert!(!state(&app, entity, "world-transport-stop").0);
+    assert_eq!(
+        state(&app, entity, "world-transport-pause"),
+        (true, false, false)
+    );
+    assert_eq!(
+        state(&app, entity, "world-transport-step"),
+        (true, false, false)
+    );
+
+    app.world.resource_mut::<EditorWorkflow>().is_building = true;
+    settle(&mut app);
+    assert_eq!(
+        state(&app, entity, "world-transport-play"),
+        (true, false, false)
+    );
+    app.world.resource_mut::<EditorWorkflow>().is_building = false;
+    settle(&mut app);
+
+    press(&mut app, entity, "world-transport-play");
+    for _ in 0..200 {
+        if play_state(&thread) == PlaySessionState::Playing {
+            break;
+        }
+        thread
+            .handle()
+            .with_services(|services| {
+                services
+                    .play_presentation()
+                    .advance_build_check(services.background(), None)
+                    .map(|_| ())
+                    .map_err(|error| error.to_string())
+            })
+            .unwrap()
+            .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(play_state(&thread), PlaySessionState::Playing);
+    settle(&mut app);
+    assert!(!state(&app, entity, "world-transport-play").0);
+    assert_eq!(
+        state(&app, entity, "world-transport-stop"),
+        (true, true, true)
+    );
+    assert_eq!(
+        state(&app, entity, "world-transport-pause"),
+        (true, true, false)
+    );
+    assert_eq!(
+        state(&app, entity, "world-transport-step"),
+        (true, false, false)
+    );
+
+    press(&mut app, entity, "world-transport-pause");
+    assert_eq!(play_state(&thread), PlaySessionState::Paused);
+    assert_eq!(
+        state(&app, entity, "world-transport-pause"),
+        (true, true, true)
+    );
+    assert_eq!(
+        state(&app, entity, "world-transport-step"),
+        (true, true, false)
+    );
+
+    let before = steps.load(Ordering::SeqCst);
+    press(&mut app, entity, "world-transport-step");
+    assert_eq!(steps.load(Ordering::SeqCst), before + 1);
+    assert_eq!(play_state(&thread), PlaySessionState::Paused);
+
+    press(&mut app, entity, "world-transport-stop");
+    assert_eq!(play_state(&thread), PlaySessionState::Stopped);
+    assert_eq!(
+        state(&app, entity, "world-transport-play"),
+        (true, true, false)
+    );
+    assert!(!state(&app, entity, "world-transport-stop").0);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

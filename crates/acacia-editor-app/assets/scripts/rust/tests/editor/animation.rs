@@ -304,7 +304,7 @@ fn animation_asset_switch_and_ui_reload_discard_old_timing_drafts() {
         .unwrap()
         .document
         .clone();
-    let markup = include_str!("../../../../ui/editor.html").replace("Save All", "Save Everything");
+    let markup = include_str!("../../../../ui/editor.html").replace("Dock panel", "Redock panel");
     assert!(handle.reload_with(load_document(&markup)));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

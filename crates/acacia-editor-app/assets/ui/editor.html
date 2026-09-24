@@ -1,5 +1,5 @@
 <html>
-<head><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="slider.html"><link rel="stylesheet" href="editor.css"></head>
+<head><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="slider.html"><link rel="ui-component" href="transport.html"><link rel="stylesheet" href="editor.css"></head>
 <body>
   <ui-template name="notification">
     <button id="notification" class="notification" data-bind-class="$item.severity" data-item-key="$key" data-action="dismiss-notification" data-bind-text="$item.message"></button>
@@ -197,17 +197,6 @@
       <button id="menu-window-open" data-action="menu-window-open" data-bind-text="menu-window"></button>
       <button id="menu-managed-open" data-action="menu-managed-open" data-bind-text="menu-managed" data-bind-visible="managed-menu-visible"></button>
     </div>
-    <div class="toolbar" data-bind-visible="main-window">
-      <label id="project-name" class="project-name" data-bind-text="project-name"></label>
-      <button data-action="save" data-bind-enabled="can-save">Save</button>
-      <button data-action="save-all" data-bind-enabled="can-save">Save All</button>
-      <button id="undo" data-action="undo" data-bind-enabled="can-undo">Undo</button>
-      <button id="redo" data-action="redo" data-bind-enabled="can-redo">Redo</button>
-      <button data-action="build-scripts" data-bind-enabled="can-build">Build Scripts</button>
-      <button data-action="play" data-bind-enabled="can-play">Play</button>
-      <button data-action="pause" data-bind-enabled="can-pause">Pause</button>
-      <button data-action="stop" data-bind-enabled="can-stop">Stop</button>
-    </div>
     <div class="toolbar" data-bind-visible="floating-window">
       <button id="dock-redock" data-action="dock-redock">Dock panel</button>
     </div>
@@ -233,6 +222,7 @@
           <div id="world-input" class="viewport" tabindex="0" accessibility-label="World viewport" data-drop="asset">
             <img id="world-surface">
             <img id="world-overlay">
+            <ui-use component="transport-pill" id="world-transport"></ui-use>
           </div>
         </div>
         <div id="game-panel" class="panel">
@@ -243,7 +233,7 @@
               <option value="4">Android Portrait</option><option value="5">Android Landscape</option><option value="6">iOS Portrait</option><option value="7">iOS Landscape</option>
             </select>
           </div>
-          <div id="game-input" class="viewport" tabindex="0" accessibility-label="Game View"><img id="game-surface"></div>
+          <div id="game-input" class="viewport" tabindex="0" accessibility-label="Game View"><img id="game-surface"><ui-use component="transport-pill" id="game-transport"></ui-use></div>
         </div>
         <div id="assets-panel" class="panel">
           <label class="panel-title">Assets</label>

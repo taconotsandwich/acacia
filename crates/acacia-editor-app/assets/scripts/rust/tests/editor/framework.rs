@@ -68,21 +68,34 @@ impl ScriptTest for InspectorHistory {
                 self.edited = snapshot.selected_node_position.clone();
                 Expect::not_equal(&self.original, &self.edited)?;
                 Expect::is_true(self.edited.contains("12.5"))?;
-                window.element("undo").click();
+                // The focused field owns Undo until focus leaves it.
+                window
+                    .element("hierarchy")
+                    .item(snapshot.selected_node_id.clone(), "hierarchy-row")
+                    .click();
             }
-            8 => {
+            8 => window.element("menu-edit-open").click(),
+            9 => window
+                .element("menu-edit")
+                .item("undo", "menu-command")
+                .click(),
+            10 => {
                 Expect::equal(&self.original, &snapshot.selected_node_position)?;
-                window.element("redo").expect_enabled(true);
-                window.element("redo").click();
+                window.element("menu-edit-open").click();
             }
-            9 => {
+            11 => {
+                let redo = window.element("menu-edit").item("redo", "menu-command");
+                redo.expect_enabled(true);
+                redo.click();
+            }
+            12 => {
                 Expect::equal(&self.edited, &snapshot.selected_node_position)?;
                 window.element("hierarchy-filter").click();
             }
-            10 => window
+            13 => window
                 .element("hierarchy-filter")
                 .type_text("no-node-matches-this"),
-            11 => {
+            14 => {
                 window
                     .element("hierarchy-filter")
                     .expect_text("no-node-matches-this");

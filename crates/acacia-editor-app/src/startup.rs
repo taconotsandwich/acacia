@@ -37,7 +37,7 @@ fn report_ready(world: &mut World) {
                 .is_some_and(|canvas| {
                     canvas.target_window == PRIMARY_WINDOW_ID
                         && document
-                            .element_handle("project-name")
+                            .element_handle("status-context")
                             .is_some_and(|title| {
                                 acacia_ui::presentation_text(document, title)
                                     .is_ok_and(|text| !text.is_empty())

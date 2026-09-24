@@ -76,7 +76,6 @@ impl Elements {
             "inspector-fields",
             "inspector-component-menu",
             "inspector-overrides-menu",
-            "project-name",
             "logs",
             "console-command",
             "profiler-frames",
