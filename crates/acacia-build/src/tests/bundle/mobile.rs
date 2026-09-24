@@ -49,6 +49,43 @@ fn mobile_test_bundles_use_separate_ids_and_keep_production_assets() {
 }
 
 #[test]
+fn ios_bundles_pin_one_deployment_target_in_project_and_plist() {
+    let root = tempfile::tempdir().unwrap();
+    let linked = root.path().join("linked");
+    std::fs::create_dir_all(linked.join("data")).unwrap();
+    std::fs::write(linked.join("libacacia_runtime.a"), "native static library").unwrap();
+    std::fs::write(linked.join("data/catalog.bin"), "packed project assets").unwrap();
+    let output = root.path().join("shipping");
+    bundle_ios(
+        &output,
+        "TestGame",
+        &linked,
+        root.path(),
+        &BundleSection::default(),
+        TargetPlatform::IosSimulator,
+        false,
+    )
+    .unwrap();
+    let ios = output.join("TestGame-ios");
+    let floor = crate::bundle::ios::IOS_DEPLOYMENT_TARGET;
+    let project = std::fs::read_to_string(ios.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
+    assert_eq!(
+        project
+            .matches(&format!("IPHONEOS_DEPLOYMENT_TARGET = {floor};"))
+            .count(),
+        2
+    );
+    let plist = plist::Value::from_file(ios.join("App/Info.plist")).unwrap();
+    assert_eq!(
+        plist.as_dictionary().unwrap()["MinimumOSVersion"].as_string(),
+        Some(floor)
+    );
+    // Xcode 26 and 27 SDKs accept deployment targets of 15.0 and newer only.
+    let major: u32 = floor.split('.').next().unwrap().parse().unwrap();
+    assert!(major >= 15, "floor {floor} is below the SDK minimum");
+}
+
+#[test]
 fn canceled_mobile_assembly_does_not_resolve_tools_or_create_a_project() {
     let root = tempfile::tempdir().unwrap();
     let project = root.path().join("missing");

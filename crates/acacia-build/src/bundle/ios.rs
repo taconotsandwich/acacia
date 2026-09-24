@@ -28,6 +28,10 @@ const REQUIRED_INFO_PLIST_KEYS: [&str; 9] = [
     "UIApplicationSceneManifest",
 ];
 
+/// Oldest iOS the generated project targets. Xcode 26 and 27 refuse deployment
+/// targets below 15.0, so the floor follows the SDK's supported range.
+pub(super) const IOS_DEPLOYMENT_TARGET: &str = "15.0";
+
 pub fn bundle_ios(
     output_dir: &Path,
     app_name: &str,
@@ -157,6 +161,7 @@ int main(int argc, char * argv[]) {
             app_name,
             &bundle_id_suffix,
             sdkroot,
+            IOS_DEPLOYMENT_TARGET,
             &ldflags,
             &bundle_resources,
         ),
@@ -212,6 +217,7 @@ fn build_info_plist(
     } else {
         "AcaciaSceneDelegate"
     };
+    let deployment_target = IOS_DEPLOYMENT_TARGET;
     let mut plist = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -228,7 +234,7 @@ fn build_info_plist(
     <key>CFBundleVersion</key>
     <string>1.0</string>
     <key>MinimumOSVersion</key>
-    <string>13.0</string>
+    <string>{deployment_target}</string>
     <key>UILaunchScreen</key>
     <dict/>
     <key>UIApplicationSceneManifest</key>

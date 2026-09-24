@@ -8,6 +8,7 @@ pub(super) fn ios_pbxproj(
     app_name: &str,
     bundle_id_suffix: &str,
     sdkroot: &str,
+    deployment_target: &str,
     ldflags: &[String],
     bundle_resources: &[BundleResourceReference],
 ) -> String {
@@ -408,7 +409,7 @@ pub(super) fn ios_pbxproj(
             buildSettings = {{
                 CODE_SIGN_STYLE = Automatic;
                 INFOPLIST_FILE = App/Info.plist;
-                IPHONEOS_DEPLOYMENT_TARGET = 13.0;
+                IPHONEOS_DEPLOYMENT_TARGET = {deployment_target};
                 LIBRARY_SEARCH_PATHS = (
                     "$(PROJECT_DIR)/Libraries",
                     "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
@@ -429,7 +430,7 @@ pub(super) fn ios_pbxproj(
             buildSettings = {{
                 CODE_SIGN_STYLE = Automatic;
                 INFOPLIST_FILE = App/Info.plist;
-                IPHONEOS_DEPLOYMENT_TARGET = 13.0;
+                IPHONEOS_DEPLOYMENT_TARGET = {deployment_target};
                 LIBRARY_SEARCH_PATHS = (
                     "$(PROJECT_DIR)/Libraries",
                     "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
