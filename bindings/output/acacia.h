@@ -21,6 +21,9 @@ typedef struct acacia_audio_diagnostics acacia_audio_diagnostics;
 typedef struct acacia_audio_notice acacia_audio_notice;
 typedef struct acacia_audio_device_info acacia_audio_device_info;
 typedef struct acacia_audio_output_format acacia_audio_output_format;
+typedef struct acacia_audio_input_format acacia_audio_input_format;
+typedef struct acacia_audio_input_position acacia_audio_input_position;
+typedef struct acacia_audio_input_diagnostics acacia_audio_input_diagnostics;
 typedef struct acacia_audio_source acacia_audio_source;
 typedef struct acacia_audio_bus_info acacia_audio_bus_info;
 typedef struct acacia_audio_bus_meter acacia_audio_bus_meter;
@@ -388,6 +391,13 @@ struct acacia_audio_output_format {
     uint16_t channels;
 };
 
+struct acacia_audio_input_format {
+    uint32_t device_sample_rate;
+    uint16_t device_channels;
+    uint32_t sample_rate;
+    uint16_t channels;
+};
+
 struct acacia_audio_source {
     uint32_t bus_id;
     float volume;
@@ -557,6 +567,19 @@ struct acacia_audio_notice {
     uint64_t dsp_sample;
     uint32_t sample_rate;
     float position;
+};
+
+struct acacia_audio_input_position {
+    uint64_t captured;
+    uint64_t consumed;
+    uint64_t dsp_sample;
+};
+
+struct acacia_audio_input_diagnostics {
+    uint64_t overflow_frames;
+    uint64_t overflows;
+    uint64_t monitor_overflow_frames;
+    uint64_t monitor_underrun_frames;
 };
 
 struct acacia_ray_hit {
@@ -1737,6 +1760,22 @@ int32_t acacia_audio_get_output_device_id(uint8_t* out, int32_t capacity);
 int32_t acacia_audio_get_output_device_name(uint8_t* out, int32_t capacity);
 int32_t acacia_audio_get_output_error(uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_switch_output_device(const uint8_t* device, int32_t len);
+uint8_t acacia_audio_input_get_permission(void);
+acacia_status_code acacia_audio_input_request_permission(void);
+acacia_status_code acacia_audio_input_start(const uint8_t* device, int32_t device_len, uint16_t channels, uint32_t sample_rate, uint32_t latency_ms, uint32_t buffer_size);
+acacia_status_code acacia_audio_input_stop(void);
+uint8_t acacia_audio_input_is_capturing(void);
+int32_t acacia_audio_input_get_format(acacia_audio_input_format* out);
+int32_t acacia_audio_input_get_device_id(uint8_t* out, int32_t capacity);
+int32_t acacia_audio_input_get_device_name(uint8_t* out, int32_t capacity);
+int32_t acacia_audio_input_available_frames(void);
+int32_t acacia_audio_input_read(float* out, int32_t len);
+acacia_status_code acacia_audio_input_get_position(acacia_audio_input_position* out);
+acacia_status_code acacia_audio_input_get_diagnostics(acacia_audio_input_diagnostics* out);
+int32_t acacia_audio_input_get_error(uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_input_monitor(uint32_t bus, float volume, uint8_t priority, uint32_t fade_ms, uint8_t fade_shape, uint32_t latency_ms, uint32_t* out);
+acacia_status_code acacia_audio_input_stop_monitor(uint32_t fade_ms, uint8_t fade_shape);
+int32_t acacia_audio_input_get_monitor_voice(uint32_t* out);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

@@ -67,6 +67,41 @@ fields = [
     { name = "channels", type = "u16" },
 ]
 
+[[types]]
+name = "AudioInputFormat"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioInputFormat"
+fields = [
+    { name = "device_sample_rate", type = "u32" },
+    { name = "device_channels", type = "u16" },
+    { name = "sample_rate", type = "u32" },
+    { name = "channels", type = "u16" },
+]
+
+[[types]]
+name = "AudioInputPosition"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioInputPosition"
+fields = [
+    { name = "captured", type = "u64" },
+    { name = "consumed", type = "u64" },
+    { name = "dsp_sample", type = "u64" },
+]
+
+[[types]]
+name = "AudioInputDiagnostics"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioInputDiagnostics"
+fields = [
+    { name = "overflow_frames", type = "u64" },
+    { name = "overflows", type = "u64" },
+    { name = "monitor_overflow_frames", type = "u64" },
+    { name = "monitor_underrun_frames", type = "u64" },
+]
+
 [[functions]]
 name = "acacia_audio_poll_notices"
 package = "acacia-audio"
@@ -1125,3 +1160,145 @@ params = [
     { name = "device", type = "*const u8" },
     { name = "len", type = "i32" },
 ]
+
+[[functions]]
+name = "acacia_audio_input_get_permission"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "u8"
+params = []
+
+[[functions]]
+name = "acacia_audio_input_request_permission"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = []
+
+[[functions]]
+name = "acacia_audio_input_start"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "device", type = "*const u8" },
+    { name = "device_len", type = "i32" },
+    { name = "channels", type = "u16" },
+    { name = "sample_rate", type = "u32" },
+    { name = "latency_ms", type = "u32" },
+    { name = "buffer_size", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_input_stop"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = []
+
+[[functions]]
+name = "acacia_audio_input_is_capturing"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "u8"
+params = []
+
+[[functions]]
+name = "acacia_audio_input_get_format"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "i32"
+params = [{ name = "out", type = "*mut AudioInputFormat" }]
+
+[[functions]]
+name = "acacia_audio_input_get_device_id"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "i32"
+params = [
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_input_get_device_name"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "i32"
+params = [
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_input_available_frames"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "i32"
+params = []
+
+[[functions]]
+name = "acacia_audio_input_read"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "i32"
+params = [
+    { name = "out", type = "*mut f32" },
+    { name = "len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_input_get_position"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut AudioInputPosition" }]
+
+[[functions]]
+name = "acacia_audio_input_get_diagnostics"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut AudioInputDiagnostics" }]
+
+[[functions]]
+name = "acacia_audio_input_get_error"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "i32"
+params = [
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_input_monitor"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "volume", type = "f32" },
+    { name = "priority", type = "u8" },
+    { name = "fade_ms", type = "u32" },
+    { name = "fade_shape", type = "u8" },
+    { name = "latency_ms", type = "u32" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_input_stop_monitor"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "fade_ms", type = "u32" },
+    { name = "fade_shape", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_input_get_monitor_voice"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "i32"
+params = [{ name = "out", type = "*mut u32" }]

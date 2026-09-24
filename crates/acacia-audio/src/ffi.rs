@@ -48,6 +48,8 @@ mod devices;
 pub use devices::*;
 mod output;
 pub use output::*;
+mod input;
+pub use input::*;
 mod effects;
 pub use effects::*;
 mod clock;
@@ -145,6 +147,22 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_get_output_device_name,
         acacia_audio_get_output_error,
         acacia_audio_switch_output_device,
+        acacia_audio_input_get_permission,
+        acacia_audio_input_request_permission,
+        acacia_audio_input_start,
+        acacia_audio_input_stop,
+        acacia_audio_input_is_capturing,
+        acacia_audio_input_get_format,
+        acacia_audio_input_get_device_id,
+        acacia_audio_input_get_device_name,
+        acacia_audio_input_available_frames,
+        acacia_audio_input_read,
+        acacia_audio_input_get_position,
+        acacia_audio_input_get_diagnostics,
+        acacia_audio_input_get_error,
+        acacia_audio_input_monitor,
+        acacia_audio_input_stop_monitor,
+        acacia_audio_input_get_monitor_voice,
         acacia_audio_snapshot_register,
         acacia_audio_snapshot_activate,
         acacia_audio_snapshot_deactivate,

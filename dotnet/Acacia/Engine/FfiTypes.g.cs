@@ -64,6 +64,38 @@ internal struct FfiAudioOutputFormat
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioInputFormat
+{
+    public uint DeviceSampleRate;
+    public ushort DeviceChannels;
+    public uint SampleRate;
+    public ushort Channels;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioInputPosition
+{
+    public ulong Captured;
+    public ulong Consumed;
+    public ulong DspSample;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioInputDiagnostics
+{
+    public ulong OverflowFrames;
+    public ulong Overflows;
+    public ulong MonitorOverflowFrames;
+    public ulong MonitorUnderrunFrames;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioSource
 {
     public uint BusId;

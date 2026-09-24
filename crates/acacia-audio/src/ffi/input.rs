@@ -1,0 +1,300 @@
+//! The microphone exports: the managed twin of `AudioInput`.
+
+use core::mem::MaybeUninit;
+
+use acacia_ecs::Resource;
+use acacia_scripting_core::abi::{self, ArgError, Out};
+use acacia_scripting_core::error_buffer::{report, set_last_error};
+use acacia_scripting_core::ffi::access::{
+    read_resource_optional, write_resource_optional, write_world,
+};
+use acacia_scripting_core::{
+    FfiAudioInputDiagnostics, FfiAudioInputFormat, FfiAudioInputPosition, StatusCode,
+};
+
+use super::notices::permission_code;
+use super::options::resolve_fade;
+use super::{FFI_ERROR_BOOL, status_from_audio_error, value};
+use crate::{
+    AudioClock, AudioError, AudioInput, AudioInputMonitorOptions, AudioInputOptions, AudioState,
+    BusId,
+};
+
+const WITH_STATE: &str = "AudioInput or AudioState resource or world not found";
+
+fn missing(message: &str) -> StatusCode {
+    set_last_error(message);
+    StatusCode::InternalError
+}
+
+fn read<T>(operation: impl FnOnce(&AudioInput) -> T) -> Result<T, StatusCode> {
+    read_resource_optional::<AudioInput, _>(operation)
+        .flatten()
+        .ok_or_else(|| missing("AudioInput resource or world not found"))
+}
+
+fn change<T>(
+    operation: impl FnOnce(&mut AudioInput) -> Result<T, AudioError>,
+) -> Result<T, StatusCode> {
+    write_resource_optional::<AudioInput, _>(operation)
+        .flatten()
+        .ok_or_else(|| missing("AudioInput resource or world not found"))?
+        .map_err(status_from_audio_error)
+}
+
+/// Run `operation` on the input and the resource it works with, borrowed
+/// together; `absent` is the error when either is missing.
+fn change_with<R: Resource, T>(
+    absent: &str,
+    operation: impl FnOnce(&mut AudioInput, &mut R) -> Result<T, AudioError>,
+) -> Result<T, StatusCode> {
+    write_world(|world| {
+        let resources = world.resources();
+        let mut input = resources.borrow_mut::<AudioInput>()?;
+        let mut other = resources.borrow_mut::<R>()?;
+        Some(operation(&mut input, &mut other))
+    })
+    .flatten()
+    .ok_or_else(|| missing(absent))?
+    .map_err(status_from_audio_error)
+}
+
+fn command(result: Result<(), StatusCode>) -> StatusCode {
+    result.err().unwrap_or(StatusCode::Ok)
+}
+
+/// Copy a text of the input out; -1 when the input cannot be read.
+fn copy_input_text(
+    text: impl for<'a> FnOnce(&'a AudioInput) -> &'a str,
+    out: Result<&mut [MaybeUninit<u8>], ArgError>,
+) -> i32 {
+    read(|input| value::copy_text(text(input), out)).unwrap_or(-1)
+}
+
+/// Undetermined 0, Pending 1, Granted 2, Denied 3, as of this frame; 255
+/// when the input cannot be read.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_get_permission() -> u8 {
+    read(|input| permission_code(input.permission())).unwrap_or(FFI_ERROR_BOOL)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_request_permission() -> StatusCode {
+    command(change(AudioInput::request_permission))
+}
+
+/// Open `device`, or the host default when `device_len` is 0, and start
+/// capturing. A `sample_rate` of 0 follows the
+/// output clock.
+///
+/// # Safety
+/// `device` must be null or point to `device_len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_input_start(
+    device: *const u8,
+    device_len: i32,
+    channels: u16,
+    sample_rate: u32,
+    latency_ms: u32,
+    buffer_size: u32,
+) -> StatusCode {
+    // SAFETY: the caller passes `device` as null or readable for `device_len`
+    // bytes, as this export's contract states.
+    let device = match value::optional_name("device", unsafe { abi::utf8(device, device_len) }) {
+        Ok(device) => device,
+        Err(status) => return status,
+    };
+    let options = AudioInputOptions {
+        device: device.map(str::to_owned),
+        channels,
+        sample_rate: (sample_rate != 0).then_some(sample_rate),
+        latency_ms,
+        buffer_size,
+    };
+    command(change_with::<AudioClock, _>(
+        "AudioInput or AudioClock resource or world not found",
+        |input, clock| input.start(&options, clock),
+    ))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_stop() -> StatusCode {
+    command(change(|input| {
+        input.stop();
+        Ok(())
+    }))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_is_capturing() -> u8 {
+    read(|input| u8::from(input.is_capturing())).unwrap_or(FFI_ERROR_BOOL)
+}
+
+/// Returns 1 with `out` written while capturing, 0 when idle, and -1 when
+/// the input cannot be read.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_get_format(out: Out<'_, FfiAudioInputFormat>) -> i32 {
+    let format = read(|input| {
+        input.format().map(|format| FfiAudioInputFormat {
+            device_sample_rate: format.device_sample_rate,
+            device_channels: format.device_channels,
+            sample_rate: format.sample_rate,
+            channels: format.channels,
+        })
+    });
+    value::write_optional(out, format)
+}
+
+/// The id of the capturing device; empty when idle.
+///
+/// # Safety
+/// `out` must be null or point to at least `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_input_get_device_id(out: *mut u8, capacity: i32) -> i32 {
+    // SAFETY: the caller passes `out` as null or writable for `capacity`
+    // bytes, as this export's contract states.
+    let out = unsafe { abi::query_out_slice(out, capacity) };
+    copy_input_text(
+        |input| input.format().map_or("", |format| &format.device_id),
+        out,
+    )
+}
+
+/// The name of the capturing device; empty when idle.
+///
+/// # Safety
+/// `out` must be null or point to at least `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_input_get_device_name(out: *mut u8, capacity: i32) -> i32 {
+    // SAFETY: the caller passes `out` as null or writable for `capacity`
+    // bytes, as this export's contract states.
+    let out = unsafe { abi::query_out_slice(out, capacity) };
+    copy_input_text(
+        |input| input.format().map_or("", |format| &format.device_name),
+        out,
+    )
+}
+
+/// Frames waiting in the ring at the device rate, saturating at `i32::MAX`;
+/// -1 when the input cannot be read.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_available_frames() -> i32 {
+    read(|input| i32::try_from(input.available_frames()).unwrap_or(i32::MAX)).unwrap_or(-1)
+}
+
+/// Read whole frames into the `len` interleaved samples at `out` and
+/// return how many frames were written. The read that finds the device
+/// gone closes the capture and fails once with the host's message.
+///
+/// # Safety
+/// `out` must be null or point to `len` writable `f32` values.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_input_read(out: *mut f32, len: i32) -> i32 {
+    // SAFETY: the caller passes `out` as null or writable for `len` floats,
+    // as this export's contract states.
+    let buffer = match unsafe { abi::slice_mut(out, len) } {
+        Ok(buffer) => buffer,
+        Err(err) => {
+            report("out", err);
+            return -1;
+        }
+    };
+    change(|input| input.read(buffer))
+        .map_or(-1, |frames| i32::try_from(frames).unwrap_or(i32::MAX))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_get_position(
+    out: Out<'_, FfiAudioInputPosition>,
+) -> StatusCode {
+    let position = read(|input| {
+        let position = input.position();
+        FfiAudioInputPosition {
+            captured: position.captured,
+            consumed: position.consumed,
+            dsp_sample: position.dsp_sample,
+        }
+    });
+    value::write(out, position)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_get_diagnostics(
+    out: Out<'_, FfiAudioInputDiagnostics>,
+) -> StatusCode {
+    let diagnostics = read(|input| {
+        let diagnostics = input.diagnostics();
+        FfiAudioInputDiagnostics {
+            overflow_frames: diagnostics.overflow_frames,
+            overflows: diagnostics.overflows,
+            monitor_overflow_frames: diagnostics.monitor_overflow_frames,
+            monitor_underrun_frames: diagnostics.monitor_underrun_frames,
+        }
+    });
+    value::write(out, diagnostics)
+}
+
+/// The host's message from the last lost device or failed permission poll;
+/// 0 when there is none.
+///
+/// # Safety
+/// `out` must be null or point to at least `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_input_get_error(out: *mut u8, capacity: i32) -> i32 {
+    // SAFETY: the caller passes `out` as null or writable for `capacity`
+    // bytes, as this export's contract states.
+    let out = unsafe { abi::query_out_slice(out, capacity) };
+    copy_input_text(|input| input.error().unwrap_or(""), out)
+}
+
+/// Play the microphone on `bus` and write the voice to `out`. A null `out`
+/// is rejected before the monitor starts.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_monitor(
+    bus: u32,
+    volume: f32,
+    priority: u8,
+    fade_ms: u32,
+    fade_shape: u8,
+    latency_ms: u32,
+    out: Out<'_, u32>,
+) -> StatusCode {
+    let out = match value::output(out) {
+        Ok(out) => out,
+        Err(status) => return status,
+    };
+    let fade_in = match resolve_fade(fade_ms as f32 / 1_000.0, fade_shape) {
+        Ok(fade) => fade,
+        Err(error) => return status_from_audio_error(error),
+    };
+    let options = AudioInputMonitorOptions {
+        bus: BusId(bus),
+        volume,
+        priority,
+        fade_in,
+        latency_ms,
+    };
+    let voice =
+        change_with::<AudioState, _>(WITH_STATE, |input, audio| input.monitor(audio, &options));
+    value::write(out, voice.map(|voice| voice.0))
+}
+
+/// Stop the monitor voice behind the fade; the capture keeps running.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_stop_monitor(fade_ms: u32, fade_shape: u8) -> StatusCode {
+    let fade = match resolve_fade(fade_ms as f32 / 1_000.0, fade_shape) {
+        Ok(fade) => fade,
+        Err(error) => return status_from_audio_error(error),
+    };
+    command(change_with::<AudioState, _>(WITH_STATE, |input, audio| {
+        input.stop_monitor(audio, fade)
+    }))
+}
+
+/// Returns 1 with the monitor voice in `out` while one plays, 0 when none
+/// does, and -1 when the input cannot be read.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_get_monitor_voice(out: Out<'_, u32>) -> i32 {
+    let voice = read(|input| input.monitor_voice().map(|voice| voice.0));
+    value::write_optional(out, voice)
+}

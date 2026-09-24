@@ -7,3 +7,52 @@ public enum AudioInputPermission : byte
     Granted = 2,
     Denied = 3,
 }
+
+/// <summary>How to open the input device.</summary>
+public readonly record struct AudioInputOptions
+{
+    public AudioInputOptions() { }
+
+    /// <summary>The <see cref="AudioDeviceInfo.Id"/> of an input device; null takes the host default.</summary>
+    public string? Device { get; init; } = null;
+    /// <summary>Channels that <see cref="AudioInput.Read"/> delivers; 0 keeps the device's own count.</summary>
+    public ushort Channels { get; init; } = 1;
+    /// <summary>Sample rate that <see cref="AudioInput.Read"/> delivers; null follows the output clock.</summary>
+    public uint? SampleRate { get; init; } = null;
+    /// <summary>How much audio the ring holds, at the device rate, before frames drop.</summary>
+    public uint LatencyMs { get; init; } = 500;
+    /// <summary>Frames per device callback; 0 leaves the choice to the host.</summary>
+    public uint BufferSize { get; init; } = 0;
+}
+
+/// <summary>The format of a running capture on both sides of the conversion.</summary>
+public readonly record struct AudioInputFormat(
+    string DeviceId,
+    string DeviceName,
+    uint DeviceSampleRate,
+    ushort DeviceChannels,
+    uint SampleRate,
+    ushort Channels);
+
+/// <summary>Frames captured and consumed at the device rate, and the output clock sample of the last capture.</summary>
+public readonly record struct AudioInputPosition(ulong Captured, ulong Consumed, ulong DspSample);
+
+public readonly record struct AudioInputDiagnostics(
+    ulong OverflowFrames,
+    ulong Overflows,
+    ulong MonitorOverflowFrames,
+    ulong MonitorUnderrunFrames);
+
+/// <summary>How to play the microphone back.</summary>
+public readonly record struct AudioInputMonitorOptions
+{
+    public AudioInputMonitorOptions() { }
+
+    /// <summary>The bus the voice plays on, with its effects and meters.</summary>
+    public AudioBusId Bus { get; init; } = AudioBusId.Master;
+    public float Volume { get; init; } = 1f;
+    public byte Priority { get; init; } = 128;
+    public AudioFade FadeIn { get; init; } = AudioFade.Immediate;
+    /// <summary>Microphone audio queued before the voice starts; the voice plays that far behind the microphone.</summary>
+    public uint LatencyMs { get; init; } = 20;
+}

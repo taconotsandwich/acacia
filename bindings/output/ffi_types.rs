@@ -81,6 +81,32 @@ pub struct FfiAudioOutputFormat {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioInputFormat {
+    pub device_sample_rate: u32,
+    pub device_channels: u16,
+    pub sample_rate: u32,
+    pub channels: u16,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioInputPosition {
+    pub captured: u64,
+    pub consumed: u64,
+    pub dsp_sample: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioInputDiagnostics {
+    pub overflow_frames: u64,
+    pub overflows: u64,
+    pub monitor_overflow_frames: u64,
+    pub monitor_underrun_frames: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioSource {
     pub bus_id: u32,
     pub volume: f32,

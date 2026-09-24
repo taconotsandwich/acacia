@@ -23,23 +23,13 @@ fn copy_state_text(
 /// and -1 when the state cannot be read.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_output_format(out: Out<'_, FfiAudioOutputFormat>) -> i32 {
-    let Ok(out) = value::output(out) else {
-        return -1;
-    };
     let format = status::read(|state| {
         state.output_format().map(|format| FfiAudioOutputFormat {
             sample_rate: format.sample_rate,
             channels: format.channels,
         })
     });
-    match format {
-        Ok(Some(format)) => {
-            out.write(format);
-            1
-        }
-        Ok(None) => 0,
-        Err(_) => -1,
-    }
+    value::write_optional(out, format)
 }
 
 /// The id of the open output's device; empty without an open output.

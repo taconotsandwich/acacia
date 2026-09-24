@@ -57,6 +57,22 @@ pub(super) fn write<T>(out: Out<'_, T>, result: Result<T, StatusCode>) -> Status
     }
 }
 
+/// Returns 1 with the value written to `out`, 0 when there is none, and -1
+/// on failure.
+pub(super) fn write_optional<T>(out: Out<'_, T>, result: Result<Option<T>, StatusCode>) -> i32 {
+    let Ok(out) = output(out) else {
+        return -1;
+    };
+    match result {
+        Ok(Some(value)) => {
+            out.write(value);
+            1
+        }
+        Ok(None) => 0,
+        Err(_) => -1,
+    }
+}
+
 /// Copies `value` into `out` when it fits, and returns its UTF-8 byte count,
 /// or -1 when `out` is not a usable buffer.
 pub(super) fn copy_text(value: &str, out: Result<&mut [MaybeUninit<u8>], ArgError>) -> i32 {
