@@ -78,6 +78,12 @@ public sealed class AudioEventInstance : IDisposable
                 throw new InvalidOperationException(NativeErrors.Describe("Audio event timeline read failed"));
             return position;
         }
+        set
+        {
+            AudioGuards.RequireNonNegative(value, nameof(value));
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_timeline_position(Id, value), "Audio event timeline change failed");
+        }
     }
 
     public string? Error

@@ -54,6 +54,8 @@ mod analysis;
 pub use analysis::*;
 mod capture;
 pub use capture::*;
+mod transport;
+pub use transport::*;
 mod effects;
 pub use effects::*;
 mod clock;
@@ -205,6 +207,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_event_get_pitch,
         acacia_audio_event_set_pitch,
         acacia_audio_event_get_timeline_position,
+        acacia_audio_event_set_timeline_position,
         acacia_audio_event_get_error,
         acacia_audio_event_set_programmer_clip,
         acacia_audio_event_set_parameter,
@@ -224,6 +227,11 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_clock_get_beat,
         acacia_audio_clock_get_bar,
         acacia_audio_clock_quantize,
+        acacia_audio_clock_subscribe_subdivision,
+        acacia_audio_clock_unsubscribe_subdivision,
+        acacia_audio_clock_get_subdivisions,
+        acacia_audio_clock_get_output_latency_frames,
+        acacia_audio_clock_get_output_latency_seconds,
 
         acacia_audio_voice_set_cone,
         acacia_audio_voice_set_occlusion,
@@ -334,5 +342,11 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_voice_set_pitch,
         acacia_audio_voice_set_volume,
         acacia_audio_voice_stop,
+        acacia_audio_voice_seek,
+        acacia_audio_voice_set_loop_region,
+        acacia_audio_voice_get_loop_region,
+        acacia_audio_voice_set_looping,
+        acacia_audio_voice_get_looping,
+        acacia_audio_voice_stop_at,
     ],
 }

@@ -112,6 +112,9 @@ public readonly record struct AudioFade
     }
 }
 
+/// <summary>The source frames <see cref="Start"/> (inclusive) to <see cref="End"/> (exclusive) a voice loops over.</summary>
+public readonly record struct AudioLoopRegion(ulong Start, ulong End);
+
 /// <summary>Spatial falloff settings for a sound.</summary>
 public readonly record struct AudioAttenuation
 {

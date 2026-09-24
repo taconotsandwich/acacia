@@ -130,6 +130,12 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => voice.Pan);
         Assert.Throws<InvalidOperationException>(() => voice.Position);
         Assert.Throws<InvalidOperationException>(() => voice.Pan = 0.25f);
+        Assert.Throws<InvalidOperationException>(() => voice.Seek(0f));
+        Assert.Throws<InvalidOperationException>(() => voice.LoopRegion);
+        Assert.Throws<InvalidOperationException>(() => voice.LoopRegion = null);
+        Assert.Throws<InvalidOperationException>(() => voice.Looping);
+        Assert.Throws<InvalidOperationException>(() => voice.Looping = true);
+        Assert.Throws<InvalidOperationException>(() => voice.StopAt(0, AudioFade.Immediate));
     }
 
     [Fact]
@@ -141,6 +147,23 @@ public class AudioApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.Volume = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.Pitch = 0f);
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.Pan = -1.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.Seek(-1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.Seek(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.LoopRegion = new AudioLoopRegion(200, 100));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.LoopRegion = new AudioLoopRegion(100, 100));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.StopAt(0, new AudioFade { Seconds = float.NaN }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.StopAt(0, new AudioFade { Shape = (FadeShape)9 }));
+    }
+
+    [Fact]
+    public void AudioVoice_TransportThrowsWithoutAWorld()
+    {
+        var voice = new AudioVoice(42);
+
+        Assert.Throws<InvalidOperationException>(() => voice.Seek(0.5f));
+        Assert.Throws<InvalidOperationException>(() => voice.LoopRegion = new AudioLoopRegion(0, 10));
+        Assert.Throws<InvalidOperationException>(() => voice.Looping);
+        Assert.Throws<InvalidOperationException>(() => voice.StopAt(48_000, AudioFade.Linear(0.1f)));
     }
 
     [Fact]
@@ -388,6 +411,17 @@ public class AudioApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.BPM = 0);
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.TimeSignature = (0, 4));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.TimeSignature = (3, 0));
+    }
+
+    [Fact]
+    public void AudioClock_SubdivisionsAndLatencyGuardAndThrowWithoutAWorld()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.SubscribeSubdivision(0));
+        Assert.Throws<InvalidOperationException>(() => AudioClock.SubscribeSubdivision(16));
+        Assert.Throws<InvalidOperationException>(() => AudioClock.UnsubscribeSubdivision(16));
+        Assert.Throws<InvalidOperationException>(() => AudioClock.Subdivisions);
+        Assert.Throws<InvalidOperationException>(() => AudioClock.OutputLatencyFrames);
+        Assert.Throws<InvalidOperationException>(() => AudioClock.OutputLatencySeconds);
     }
 
     private sealed class TestAudioAsset : AudioAsset

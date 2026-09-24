@@ -29,6 +29,9 @@ public class AudioEventApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Start(Quantization.NextBeatMultiple, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Stop(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetPosition3D(new Vector3(float.PositiveInfinity, 0, 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.TimelinePosition = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.TimelinePosition = double.NaN);
+        Assert.Throws<InvalidOperationException>(() => instance.TimelinePosition = 1);
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.SetGlobalParameter("intensity", float.NaN));
         Assert.Throws<InvalidOperationException>(() => Audio.GetGlobalParameter("intensity"));
         Assert.Throws<InvalidOperationException>(() => instance.State);

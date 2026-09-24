@@ -274,6 +274,62 @@ returns = "u8"
 params = [{ name = "voice_id", type = "u32" }]
 doc = "Check if a voice has finished playback."
 
+[[functions]]
+name = "acacia_audio_voice_seek"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice_id", type = "u32" },
+    { name = "seconds", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_set_loop_region"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice_id", type = "u32" },
+    { name = "has_region", type = "u8" },
+    { name = "start", type = "u64" },
+    { name = "end", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_get_loop_region"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "voice_id", type = "u32" },
+    { name = "start", type = "*mut u64" },
+    { name = "end", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_set_looping"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice_id", type = "u32" },
+    { name = "looping", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_get_looping"
+package = "acacia-audio"
+returns = "u8"
+params = [{ name = "voice_id", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_voice_stop_at"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice_id", type = "u32" },
+    { name = "dsp_sample", type = "u64" },
+    { name = "fade_ms", type = "u32" },
+    { name = "shape", type = "u8" },
+]
+
 # --- Bus/mixer functions ---
 
 [[functions]]
@@ -806,6 +862,39 @@ params = [
 ]
 
 [[functions]]
+name = "acacia_audio_clock_subscribe_subdivision"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "division", type = "u8" }]
+
+[[functions]]
+name = "acacia_audio_clock_unsubscribe_subdivision"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "division", type = "u8" }]
+
+[[functions]]
+name = "acacia_audio_clock_get_subdivisions"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_clock_get_output_latency_frames"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_clock_get_output_latency_seconds"
+package = "acacia-audio"
+returns = "f64"
+params = []
+
+[[functions]]
 name = "acacia_audio_event_create"
 package = "acacia-audio"
 returns = "StatusCode"
@@ -927,9 +1016,20 @@ params = [
 [[functions]]
 name = "acacia_audio_event_get_timeline_position"
 package = "acacia-audio"
+ffi_group = "Audio"
 returns = "f64"
 params = [
     { name = "id", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_set_timeline_position"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "seconds", type = "f64" },
 ]
 
 [[functions]]

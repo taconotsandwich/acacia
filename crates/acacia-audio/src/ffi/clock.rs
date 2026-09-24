@@ -1,8 +1,8 @@
-use crate::{BeatClock, Quantization};
+use crate::{AudioClock, BeatClock, DspClock, Quantization};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
-use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
+use acacia_scripting_core::ffi::access::{read_resource, read_resource_optional, write_resource};
 
 pub(super) fn quantization(kind: u8, multiple: u8) -> Result<Quantization, StatusCode> {
     match kind {
@@ -113,4 +113,66 @@ pub extern "C" fn acacia_audio_clock_quantize(
         }
         Err(status) => status,
     }
+}
+
+fn change(operation: impl FnOnce(&mut BeatClock)) -> StatusCode {
+    match write_resource::<BeatClock, _>(operation) {
+        Ok(()) => StatusCode::Ok,
+        Err(status) => {
+            set_last_error("BeatClock resource or world not found");
+            status
+        }
+    }
+}
+
+/// Report the grid of `division` (8 for eighth notes, 16 for sixteenths, 12
+/// for eighth-note triplets) as subdivision notices.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_clock_subscribe_subdivision(division: u8) -> StatusCode {
+    if division == 0 {
+        return super::value::invalid("subdivision must be nonzero");
+    }
+    change(|clock| clock.subscribe_subdivision(division))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_clock_unsubscribe_subdivision(division: u8) -> StatusCode {
+    change(|clock| clock.unsubscribe_subdivision(division))
+}
+
+/// The subscribed subdivisions, ascending: returns their count and writes
+/// them to `out` when `capacity` holds them all; -1 on failure.
+///
+/// # Safety
+/// `out` must be null or point to at least `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_clock_get_subdivisions(out: *mut u8, capacity: i32) -> i32 {
+    // SAFETY: the caller passes `out` as null or writable for `capacity`
+    // bytes, as this export's contract states.
+    let out = match unsafe { abi::query_out_slice(out, capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out", err);
+            return -1;
+        }
+    };
+    read(|clock| abi::copy_exact(out, clock.subdivisions()).required as i32).unwrap_or(-1)
+}
+
+fn read_dsp<T>(operation: impl FnOnce(&DspClock) -> T) -> Result<T, StatusCode> {
+    read_resource::<AudioClock, _>(|clock| operation(&clock.0)).inspect_err(|_| {
+        set_last_error("AudioClock resource or world not found");
+    })
+}
+
+/// The estimated frames between a sample the mixer renders now and the
+/// device playing it; zero without an output stream.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_clock_get_output_latency_frames(out: Out<'_, u64>) -> StatusCode {
+    super::value::write(out, read_dsp(DspClock::output_latency_frames))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_clock_get_output_latency_seconds() -> f64 {
+    read_dsp(DspClock::output_latency_seconds).unwrap_or(f64::NAN)
 }

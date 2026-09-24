@@ -362,3 +362,39 @@ fn event_creation_rejects_wrong_unloaded_and_released_asset_handles() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn timeline_position_moves_through_ffi_and_keeps_its_value_on_bad_writes() {
+    let (mut world, _rx) = audio_world();
+    world.insert_resource(AudioEvents::default());
+    let id = enter_world(&mut world, |_| {
+        let definition = asset();
+        let id = create(definition);
+        release_asset_handle(definition).unwrap();
+
+        assert_eq!(acacia_audio_event_get_timeline_position(id), 0.0);
+        assert_eq!(
+            acacia_audio_event_set_timeline_position(id, 1.5),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_audio_event_get_timeline_position(id), 1.5);
+        for seconds in [-1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(
+                acacia_audio_event_set_timeline_position(id, seconds),
+                StatusCode::InvalidArgument
+            );
+        }
+        assert_eq!(acacia_audio_event_get_timeline_position(id), 1.5);
+        assert_eq!(
+            acacia_audio_event_set_timeline_position(id + 1, 0.0),
+            StatusCode::InvalidArgument
+        );
+        id
+    })
+    .expect("no world is bound");
+
+    assert_eq!(
+        acacia_audio_event_set_timeline_position(id, 0.0),
+        StatusCode::InternalError
+    );
+}

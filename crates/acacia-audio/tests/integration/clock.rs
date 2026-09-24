@@ -106,3 +106,91 @@ fn explicit_start_sample_crosses_ffi_without_truncation_or_confusion_with_absenc
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn subdivisions_and_output_latency_cross_ffi() {
+    let (mut world, _rx) = audio_world();
+    let dsp = world.resource::<AudioClock>().0.clone();
+    world.insert_resource(BeatClock::new(dsp));
+    let mut divisions = [0u8; 4];
+    let mut frames = u64::MAX;
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_audio_clock_subscribe_subdivision(16), StatusCode::Ok);
+        assert_eq!(acacia_audio_clock_subscribe_subdivision(8), StatusCode::Ok);
+        assert_eq!(acacia_audio_clock_subscribe_subdivision(16), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_clock_subscribe_subdivision(0),
+            StatusCode::InvalidArgument
+        );
+        // SAFETY: each buffer is null with capacity 0 or `divisions`, writable
+        // for the capacity passed with it; a negative capacity is refused before
+        // any write.
+        unsafe {
+            assert_eq!(
+                acacia_audio_clock_get_subdivisions(std::ptr::null_mut(), 0),
+                2
+            );
+            // A buffer short of the count is left alone.
+            assert_eq!(
+                acacia_audio_clock_get_subdivisions(divisions.as_mut_ptr(), 1),
+                2
+            );
+            assert_eq!(divisions, [0; 4]);
+            assert_eq!(
+                acacia_audio_clock_get_subdivisions(divisions.as_mut_ptr(), 4),
+                2
+            );
+            assert_eq!(divisions, [8, 16, 0, 0]);
+            assert_eq!(
+                acacia_audio_clock_get_subdivisions(divisions.as_mut_ptr(), -1),
+                -1
+            );
+        }
+        assert_eq!(
+            acacia_audio_clock_unsubscribe_subdivision(8),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_audio_clock_unsubscribe_subdivision(12),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            // SAFETY: `divisions` is writable for the capacity passed with it.
+            unsafe { acacia_audio_clock_get_subdivisions(divisions.as_mut_ptr(), 4) },
+            1
+        );
+        assert_eq!(divisions[0], 16);
+
+        // No output stream runs, so nothing is queued ahead of a device.
+        assert_eq!(
+            acacia_audio_clock_get_output_latency_frames(Out::from(&mut frames)),
+            StatusCode::Ok
+        );
+        assert_eq!(frames, 0);
+        assert_eq!(acacia_audio_clock_get_output_latency_seconds(), 0.0);
+        assert_eq!(
+            acacia_audio_clock_get_output_latency_frames(Out::null()),
+            StatusCode::InvalidArgument
+        );
+    })
+    .expect("no world is bound");
+
+    assert_eq!(
+        acacia_audio_clock_subscribe_subdivision(8),
+        StatusCode::InternalError
+    );
+    assert_eq!(
+        acacia_audio_clock_unsubscribe_subdivision(8),
+        StatusCode::InternalError
+    );
+    assert_eq!(
+        // SAFETY: a null buffer with capacity 0 only asks for the count.
+        unsafe { acacia_audio_clock_get_subdivisions(std::ptr::null_mut(), 0) },
+        -1
+    );
+    assert_eq!(
+        acacia_audio_clock_get_output_latency_frames(Out::from(&mut frames)),
+        StatusCode::InternalError
+    );
+    assert!(acacia_audio_clock_get_output_latency_seconds().is_nan());
+}

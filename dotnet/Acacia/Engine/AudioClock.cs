@@ -56,6 +56,46 @@ public static class AudioClock
         }
     }
 
+    /// <summary>Report the grid of <paramref name="division"/> (8 for eighth notes, 16 for sixteenths, 12 for eighth-note triplets) through <see cref="OnSubdivision"/>.</summary>
+    public static void SubscribeSubdivision(byte division)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(division);
+        AudioInterop.Check(NativeMethods.acacia_audio_clock_subscribe_subdivision(division), "Audio subdivision change failed");
+    }
+
+    public static void UnsubscribeSubdivision(byte division) =>
+        AudioInterop.Check(NativeMethods.acacia_audio_clock_unsubscribe_subdivision(division), "Audio subdivision change failed");
+
+    /// <summary>The subscribed subdivisions, ascending.</summary>
+    public static unsafe byte[] Subdivisions
+    {
+        get
+        {
+            int count = NativeMethods.acacia_audio_clock_get_subdivisions(IntPtr.Zero, 0);
+            if (count < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio subdivision read failed"));
+            byte[] divisions = new byte[count];
+            fixed (byte* buffer = divisions)
+            {
+                if (NativeMethods.acacia_audio_clock_get_subdivisions((IntPtr)buffer, divisions.Length) != divisions.Length)
+                    throw new InvalidOperationException("Audio subdivisions changed while being read.");
+            }
+            return divisions;
+        }
+    }
+
+    /// <summary>Estimated frames between a sample the mixer renders now and the device playing it; zero without an output stream.</summary>
+    public static unsafe ulong OutputLatencyFrames
+    {
+        get
+        {
+            ulong frames;
+            AudioInterop.Check(NativeMethods.acacia_audio_clock_get_output_latency_frames((IntPtr)(&frames)), "Audio output latency read failed");
+            return frames;
+        }
+    }
+
+    public static double OutputLatencySeconds => ReadFinite(NativeMethods.acacia_audio_clock_get_output_latency_seconds(), "Audio output latency read failed");
     public static double QuantizeTo(Quantization quantization, byte beatMultiple = 1) => Resolve(quantization, beatMultiple).Seconds;
 
     internal static void Validate(Quantization quantization, byte beatMultiple)

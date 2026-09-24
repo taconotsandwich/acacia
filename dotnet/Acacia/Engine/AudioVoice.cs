@@ -138,6 +138,61 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
         }
     }
 
+    /// <summary>Move this voice to <paramref name="seconds"/> from the start of its clip.</summary>
+    public void Seek(float seconds)
+    {
+        AudioGuards.RequireNonNegative(seconds, nameof(seconds));
+        ThrowIfInvalid();
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_seek(Id.NativeValue, seconds), "Audio voice seek failed");
+    }
+
+    /// <summary>The source frames this voice loops, or null for none. A region turns looping on; null turns it off.</summary>
+    public unsafe AudioLoopRegion? LoopRegion
+    {
+        get
+        {
+            ThrowIfInvalid();
+            ulong start, end;
+            return NativeMethods.acacia_audio_voice_get_loop_region(Id.NativeValue, (IntPtr)(&start), (IntPtr)(&end)) switch
+            {
+                1 => new AudioLoopRegion(start, end),
+                0 => null,
+                _ => throw new InvalidOperationException(NativeErrors.Describe("Audio voice loop region read failed")),
+            };
+        }
+        set
+        {
+            if (value is { } region && region.Start >= region.End)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Audio loop region must be a non-empty frame range.");
+            ThrowIfInvalid();
+            byte hasRegion = value.HasValue ? (byte)1 : (byte)0;
+            AudioInterop.Check(NativeMethods.acacia_audio_voice_set_loop_region(Id.NativeValue, hasRegion, value?.Start ?? 0, value?.End ?? 0), "Audio voice loop region change failed");
+        }
+    }
+
+    /// <summary>Whether this voice loops. Turning looping on or off keeps the loop region.</summary>
+    public bool Looping
+    {
+        get
+        {
+            ThrowIfInvalid();
+            return AudioInterop.ReadBool(NativeMethods.acacia_audio_voice_get_looping(Id.NativeValue), "Audio voice looping read failed");
+        }
+        set
+        {
+            ThrowIfInvalid();
+            AudioInterop.Check(NativeMethods.acacia_audio_voice_set_looping(Id.NativeValue, value ? (byte)1 : (byte)0), "Audio voice looping change failed");
+        }
+    }
+
+    /// <summary>Stop this voice once the output clock reaches <paramref name="dspSample"/>, fading out from there.</summary>
+    public void StopAt(ulong dspSample, AudioFade fade)
+    {
+        AudioGuards.RequireFade(fade, nameof(fade));
+        uint fadeMs = SecondsToMilliseconds(fade.Seconds);
+        ThrowIfInvalid();
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_stop_at(Id.NativeValue, dspSample, fadeMs, (byte)fade.Shape), "Audio voice scheduled stop failed");
+    }
     public unsafe void SetCone(AudioCone? cone)
     {
         FfiAudioCone value = cone?.ToNative() ?? default;

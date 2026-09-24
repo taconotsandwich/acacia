@@ -152,6 +152,14 @@ pub extern "C" fn acacia_audio_event_get_timeline_position(id: u32) -> f64 {
     read(|events| Ok(instance(events, id)?.timeline_position())).unwrap_or(f64::NAN)
 }
 
+/// Move the event's timeline cursor to `seconds`: a playing event seeks its
+/// voices on the next update, one not started yet begins there. Scatterer
+/// events have no timeline to move.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_set_timeline_position(id: u32, seconds: f64) -> StatusCode {
+    mutate(|events| events.set_timeline_position(AudioEventId(id), seconds))
+}
+
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
 #[unsafe(no_mangle)]

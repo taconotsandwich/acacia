@@ -25,6 +25,7 @@ mod snapshots;
 mod source;
 mod spatial;
 mod support;
+mod transport;
 mod voice;
 
 #[test]
