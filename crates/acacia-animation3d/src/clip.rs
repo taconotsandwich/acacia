@@ -243,14 +243,11 @@ pub struct AnimationClipLoader3D;
 impl AssetLoader for AnimationClipLoader3D {
     type Asset = AnimationClip3D;
 
-    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationClip3D, AssetError> {
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AnimationClip3D, AssetError> {
         let clip: AnimationClip3D = crate::asset_codec::decode(bytes)
             .map_err(|err| AssetError::Deserialize(err.to_string()))?;
         clip.validate_tracks()
             .map_err(|err| AssetError::Deserialize(err.to_string()))?;
-        if clip.skeleton_id != acacia_core::AssetId::NIL {
-            ctx.add_dependency(clip.skeleton_id);
-        }
         Ok(clip)
     }
 

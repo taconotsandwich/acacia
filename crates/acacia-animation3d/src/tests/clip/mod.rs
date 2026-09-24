@@ -227,6 +227,26 @@ fn test_animation_clip_loader_round_trip() {
     assert_eq!(loaded.tracks.resident().unwrap().bones[0].bone_index, 0);
 }
 
+#[test]
+fn test_animation_clip_loads_from_bytes_without_its_skeleton() {
+    // World hydration and the editor viewport seed clips with no catalog entry
+    // for the skeleton, so a clip must not wait for it.
+    let mut server = acacia_loader::AssetServer::new();
+    server.register_loader(AnimationClipLoader3D);
+    let clip = AnimationClip3D::new(AssetId::new(), 1.0, 30.0);
+    let handle = server.load_from_bytes::<AnimationClip3D>(
+        AssetId::new(),
+        &crate::asset_codec::encode(&clip).unwrap(),
+    );
+    server.process_dependencies();
+    assert_eq!(
+        handle.state(),
+        acacia_loader::HandleState::Loaded,
+        "{:?}",
+        handle.error()
+    );
+}
+
 // -----------------------------------------------------------------------
 // root motion tests
 // -----------------------------------------------------------------------
