@@ -1,6 +1,7 @@
 use super::*;
 use crate::{AssetLoader, Handle, HandleState, LoadContext};
-use std::time::{Duration, Instant};
+use core::time::Duration;
+use std::time::Instant;
 
 struct GameData(String);
 impl acacia_core::Resource for GameData {}
@@ -104,10 +105,8 @@ fn mounting_imports_recovers_a_handle_that_previously_had_no_catalog() {
 #[cfg(feature = "async-loading")]
 #[test]
 fn replacing_imports_during_a_load_cannot_restore_the_old_generation() {
-    use std::sync::{
-        atomic::{AtomicBool, Ordering},
-        mpsc, Mutex,
-    };
+    use core::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{mpsc, Mutex};
     struct BlockOnce {
         first: AtomicBool,
         started: mpsc::Sender<()>,
