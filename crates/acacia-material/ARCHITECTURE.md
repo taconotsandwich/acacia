@@ -134,7 +134,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules; GPU tests use `acacia-gpu-test-support`.
+- `src/tests/` mirrors the modules; GPU tests take a device from
+  `acacia-gpu-test-support`. The texture lifetime step also checks graph pipeline reuse across cutoffs.
 - `tests/integration/`: advanced graph compilation, failure modes, pass-order and LOD-dither snapshots,
   complementary crossfade dither, `SortKey` and `lighting_ibl_variant` (`shader-authoring`).
 - Steps: `breadth.acacia-material` (GPU), `breadth.acacia-material.advanced-graph`,

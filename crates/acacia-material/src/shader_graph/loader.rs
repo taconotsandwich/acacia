@@ -123,5 +123,5 @@ fn parse_alpha_mode(value: &str) -> Result<AlphaMode, AssetError> {
 }
 
 #[cfg(test)]
-#[path = "../tests/shader_graph/loader.rs"]
+#[path = "../tests/shader_graph/loader/mod.rs"]
 mod tests;

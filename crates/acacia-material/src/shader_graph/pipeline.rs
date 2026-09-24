@@ -165,5 +165,5 @@ fn color_targets(
 }
 
 #[cfg(test)]
-#[path = "../tests/shader_graph/pipeline.rs"]
+#[path = "../tests/shader_graph/pipeline/mod.rs"]
 mod tests;

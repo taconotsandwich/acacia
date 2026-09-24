@@ -23,7 +23,7 @@ gpu-lighting-direct:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-material-texture-lifetime:
-    cargo test -p acacia-material --lib draw::material_bind_groups::tests::texture_lifetime::material_slots_keep_distinct_instances_of_the_same_texture_alive --locked -- --exact
+    cargo test -p acacia-material --features shader-authoring --lib --locked -- --exact draw::material_bind_groups::tests::texture_lifetime::material_slots_keep_distinct_instances_of_the_same_texture_alive shader_graph::pipeline::tests::graph_pipeline_reuses_gpu_cache_across_cutoffs
 
 # per-object material groups: built from the overrides and rebuilt when an input changes
 [private, group("gpu")]
