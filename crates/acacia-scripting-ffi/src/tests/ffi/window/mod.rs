@@ -24,6 +24,7 @@ fn setup_world() -> World {
         width: 1280,
         height: 720,
         scale_factor: 2.0,
+        desktop_origin: None,
         focused: false,
         minimized: true,
         presentation_wait_seconds: 0.75,
