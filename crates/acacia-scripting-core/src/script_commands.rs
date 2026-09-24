@@ -68,14 +68,13 @@ pub enum CoreCommand {
     #[cfg(feature = "managed")]
     Despawn(Entity),
     DespawnRecursive(Entity),
-    /// Register a delayed-destroy timer for `entity` at the flush barrier,
-    /// mirroring the ECS `DespawnDelayedCommand` and the managed
-    /// `acacia_node_destroy_deferred` path. A declared-access script schedules a
-    /// positive-delay destroy through this: it captures the subtree at call time
-    /// (a gated `read(Children)` scan) and enqueues one command per node, so each
-    /// fires as its own timer counts down - identical end-state to the exclusive
-    /// arm, which registers the same per-node timers immediately.
-    DespawnDelayed {
+    /// Register delayed-destroy timers for `entity` and its descendants at the
+    /// flush barrier, one per node with the same delay, for the managed
+    /// `acacia_node_destroy_deferred` path and `ScriptCtx::destroy_delayed`. The
+    /// subtree is collected when the command applies, not when it is enqueued,
+    /// so children that earlier commands in the same drain attach (a queued node
+    /// spawn's hierarchy, a reparent) get timers too.
+    DespawnRecursiveDelayed {
         entity: Entity,
         delay_secs: f32,
     },

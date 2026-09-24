@@ -31,8 +31,6 @@
 //! the write until the component borrow ends or the node flushes. See
 //! its docs for the per-arm timing.
 
-use alloc::vec;
-
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::StatusCode;
@@ -67,7 +65,8 @@ pub struct CommandSeam {
     preflight_recursive_clone: fn(&World, Entity) -> StatusCode,
     /// Enqueue a recursive despawn of `entity`.
     destroy: fn(Entity),
-    /// Enqueue a delayed recursive despawn of `entity` after `delay_secs`.
+    /// Enqueue a delayed recursive despawn of `entity` after `delay_secs`; the
+    /// subtree is collected when the command applies.
     destroy_delayed: fn(Entity, f32),
     /// Enqueue a reparent of `child` under `parent`.
     set_parent: fn(Entity, Entity),
@@ -90,7 +89,10 @@ impl CommandSeam {
             preflight_recursive_clone: script_commands::preflight_recursive_clone,
             destroy: |entity| script_commands::push_command(CoreCommand::DespawnRecursive(entity)),
             destroy_delayed: |entity, delay_secs| {
-                script_commands::push_command(CoreCommand::DespawnDelayed { entity, delay_secs })
+                script_commands::push_command(CoreCommand::DespawnRecursiveDelayed {
+                    entity,
+                    delay_secs,
+                })
             },
             set_parent: |child, parent| {
                 script_commands::push_command(CoreCommand::SetParent { child, parent })
@@ -183,41 +185,36 @@ impl ScriptCtx<'_> {
         self.enqueue(|seam| (seam.destroy)(node));
     }
 
-    /// Destroy `node` and its *current* descendants after `seconds`.
+    /// Destroy `node` and its descendants after `seconds`.
     ///
-    /// Mirrors the managed `acacia_node_destroy_deferred`: a non-positive (or
-    /// non-finite) delay destroys immediately; otherwise the node and the
-    /// descendants captured *now* get delayed-destroy timers, and the despawns
-    /// fire when the world ticks the timers down.
+    /// A positive, finite delay mirrors the managed
+    /// `acacia_node_destroy_deferred`: it enqueues one
+    /// [`CoreCommand::DespawnRecursiveDelayed`] for `node`, and the subtree is
+    /// collected when that command applies at the flush, not at this call. So
+    /// children spawned or reparented under `node` earlier in the same callback
+    /// get timers too; the despawns fire when the world ticks the timers down.
+    /// Any other delay (zero, negative, NaN or infinite) cannot be scheduled, so
+    /// it destroys `node` at the callback flush through
+    /// [`destroy`](Self::destroy).
     ///
     /// # Declared-access scripts
     ///
-    /// The positive-delay path is fully available to a declared script. The
-    /// subtree is captured *now* through the gated `Children` reads (the same
-    /// pre-pass hierarchy the exclusive arm sees, since every reparent in this
-    /// pass is itself deferred), so a declared script must declare
-    /// `read(Children)` - else the capture raises the designed violation naming
-    /// `Children`. Each captured node's timer is then registered through a
-    /// deferred [`CoreCommand::DespawnDelayed`] at the flush barrier instead of
-    /// at the callback flush barrier; because every node gets the same delay in
-    /// the same frame, the end-state is identical across callback access modes.
+    /// Available to a declared script with no extra declaration: the call reads
+    /// no component, so it needs no `read(Children)`, and the command applies at
+    /// the flush barrier with exclusive world access. Every node in the subtree
+    /// gets the same delay in the same frame, so the end-state is identical
+    /// across callback access modes.
     pub fn destroy_delayed(&mut self, node: Entity, seconds: f32) {
-        // A non-positive (or non-finite, e.g. NaN) delay is not schedulable, so
-        // it destroys immediately - the managed `<= 0` branch. `NaN > 0.0` is
-        // false, so NaN also takes this immediate branch.
-        if seconds <= 0.0 {
+        // A NaN or infinite timer would never fire, and a non-positive one has
+        // nothing to wait for, so those delays take the managed zero-delay
+        // branch and destroy at the callback flush.
+        if !seconds.is_finite() || seconds <= 0.0 {
             self.destroy(node);
             return;
         }
-        let mut targets = vec![node];
-        let mut stack = self.children(node);
-        while let Some(next) = stack.pop() {
-            targets.push(next);
-            stack.extend(self.children(next));
-        }
-        for target in targets {
-            self.enqueue(|seam| (seam.destroy_delayed)(target, seconds));
-        }
+        // One command for the root: its apply arm collects the subtree at the
+        // flush, after every command queued ahead of it.
+        self.enqueue(|seam| (seam.destroy_delayed)(node, seconds));
     }
 
     /// Enable or disable `node`. Deferred like every command here.

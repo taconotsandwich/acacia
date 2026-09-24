@@ -467,6 +467,21 @@ impl World {
         result
     }
 
+    /// Register a delayed destroy for `root` and each of its current
+    /// descendants: one timer per entity, all set to `delay_secs`.
+    ///
+    /// No-op if `root` is not alive.
+    pub fn push_delayed_destroy_recursive(&mut self, root: Entity, delay_secs: f32) {
+        if !self.is_alive(root) {
+            return;
+        }
+        let descendants = self.collect_descendants(root);
+        self.push_delayed_destroy(root, delay_secs);
+        for entity in descendants {
+            self.push_delayed_destroy(entity, delay_secs);
+        }
+    }
+
     /// Recursively despawn `entity` and all descendants without touching
     /// parent relationships (used internally by `despawn_recursive`).
     fn despawn_subtree(&mut self, entity: Entity) {

@@ -368,8 +368,8 @@ fn delayed_destroy_expiry_fires_teardown() {
         1
     );
 
-    // The Update registers a 0.5s destroy timer immediately; the entity stays
-    // alive until the world ticks the timer to zero.
+    // The Update's delayed destroy registers a 0.5s timer at the pass flush; the
+    // entity stays alive until the world ticks the timer to zero.
     crate::runners::run_native_update(&mut world, &registry);
     assert!(world.is_alive(e), "delayed destroy has not expired yet");
     assert_eq!(*FUSE_DESTROYS.lock().unwrap(), 0);

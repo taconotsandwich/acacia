@@ -604,3 +604,26 @@ fn clone_recursive_into_roots_at_reserved_entity() {
     // The prototype is untouched (independent copy).
     assert_eq!(world.get_component::<Tag>(proto).unwrap().0, 7);
 }
+
+#[test]
+fn push_delayed_destroy_recursive_despawns_subtree_after_delay() {
+    let mut world = setup_world();
+    // root -> child -> grandchild
+    let subtree = build_chain(&mut world, 3);
+
+    world.push_delayed_destroy_recursive(subtree[0], 0.5);
+    world.tick_delayed_destroys(0.25);
+    assert!(subtree.iter().all(|&e| world.is_alive(e)), "still pending");
+    world.tick_delayed_destroys(0.25);
+    assert!(subtree.iter().all(|&e| !world.is_alive(e)), "all gone");
+}
+
+#[test]
+fn push_delayed_destroy_recursive_on_dead_root_is_noop() {
+    let mut world = setup_world();
+    let chain = build_chain(&mut world, 2);
+    world.despawn(chain[0]);
+    world.push_delayed_destroy_recursive(chain[0], 0.5);
+    world.tick_delayed_destroys(1.0);
+    assert!(world.is_alive(chain[1]), "former child untouched");
+}

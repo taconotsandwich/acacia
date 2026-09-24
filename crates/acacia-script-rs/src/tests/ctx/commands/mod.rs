@@ -232,7 +232,8 @@ fn seams_default_to_this_images_own_queue() {
     assert!(matches!(commands[0], CoreCommand::DespawnRecursive(entity) if entity == target));
     assert!(matches!(
         commands[1],
-        CoreCommand::DespawnDelayed { entity, delay_secs } if entity == target && delay_secs == 2.5
+        CoreCommand::DespawnRecursiveDelayed { entity, delay_secs }
+            if entity == target && delay_secs == 2.5
     ));
     assert!(matches!(
         commands[2],

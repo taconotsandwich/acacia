@@ -3,7 +3,9 @@ use acacia_ecs::World;
 use acacia_node::script_spawn::enqueue_node_file;
 use acacia_node::{ensure_node_runtime, node_dimension, NodeInstanceSource};
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodeFile};
-use acacia_scripting_core::script_commands::{flush_core_commands, DeferredWorldScope};
+use acacia_scripting_core::script_commands::{
+    flush_core_commands, push_command, CoreCommand, DeferredWorldScope,
+};
 use acacia_scripting_core::{spawn::SpawnOptions, StatusCode};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use uuid::Uuid;
@@ -131,6 +133,34 @@ fn queued_spawn_can_parent_a_later_spawn_in_the_same_callback() {
         parent
     );
     assert_eq!(world.alive_count(), 4);
+}
+
+#[test]
+fn delayed_destroy_of_a_pending_root_covers_the_spawned_children() {
+    let mut world = world();
+    let mut scope = DeferredWorldScope::enter(&mut world);
+    let root = enqueue_node_file(
+        scope.world(),
+        AssetId::from_uuid(Uuid::from_u128(100)),
+        file(),
+        SpawnOptions::default(),
+    )
+    .unwrap();
+    // Queued behind the spawn, so the subtree is collected after the spawn has
+    // materialized the root's child.
+    push_command(CoreCommand::DespawnRecursiveDelayed {
+        entity: root,
+        delay_secs: 0.5,
+    });
+    scope.commit();
+    assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+    let children = world.get_component::<acacia_ecs::Children>(root).unwrap();
+    let child = children.0[0];
+    drop(children);
+    assert!(world.is_alive(root) && world.is_alive(child));
+    world.tick_delayed_destroys(0.5);
+    assert!(!world.is_alive(root));
+    assert!(!world.is_alive(child));
 }
 
 #[test]

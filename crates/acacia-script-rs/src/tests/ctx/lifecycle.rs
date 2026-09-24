@@ -87,6 +87,73 @@ fn destroy_delayed_fires_after_delay_and_non_positive_is_immediate() {
     assert!(!world.is_alive(delayed), "timer elapsed -> despawned");
 }
 
+#[test]
+fn destroy_delayed_covers_a_child_reparented_earlier_in_the_callback() {
+    let mut world = World::new();
+    register_hierarchy(&mut world);
+    let self_entity = world.spawn();
+    let root = world.spawn();
+    let child = world.spawn();
+
+    let seams = ScriptSeams::default();
+    script_commands::enter_deferred_for(&mut world);
+    {
+        let mut ctx = ScriptCtx::new(
+            self_entity,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(&world),
+            &seams,
+        );
+        // The reparent is queued ahead of the destroy, so the subtree the
+        // destroy collects at the flush already holds `child`.
+        ctx.set_parent(child, root);
+        ctx.destroy_delayed(root, 0.5);
+    }
+    script_commands::flush_core_commands(&mut world);
+    script_commands::exit_deferred();
+
+    assert_eq!(world.get_component::<Parent>(child).unwrap().0, root);
+    assert!(world.is_alive(root) && world.is_alive(child));
+    world.tick_delayed_destroys(0.5);
+    assert!(!world.is_alive(root), "root despawned on timer");
+    assert!(!world.is_alive(child), "child despawned with its root");
+}
+
+#[test]
+fn destroy_delayed_non_finite_delay_destroys_at_the_flush() {
+    let mut world = World::new();
+    let self_entity = world.spawn();
+    let nan = world.spawn();
+    let forever = world.spawn();
+
+    let seams = ScriptSeams::default();
+    script_commands::enter_deferred_for(&mut world);
+    {
+        let mut ctx = ScriptCtx::new(
+            self_entity,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(&world),
+            &seams,
+        );
+        ctx.destroy_delayed(nan, f32::NAN);
+        ctx.destroy_delayed(forever, f32::INFINITY);
+        assert!(ctx.is_alive(nan), "waits for the callback flush");
+    }
+    script_commands::flush_core_commands(&mut world);
+    script_commands::exit_deferred();
+
+    // Gone at the flush with no tick: a NaN or infinite timer would never fire.
+    assert!(!world.is_alive(nan), "NaN delay destroys at the flush");
+    assert!(
+        !world.is_alive(forever),
+        "infinite delay destroys at the flush"
+    );
+}
+
 // ---- Structural commands: set_enabled --------------------------------------
 
 #[test]
