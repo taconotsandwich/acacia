@@ -160,3 +160,49 @@ fn component_sources_are_declared_inputs_and_reimported_into_the_document() {
     write_component("after");
     assert_eq!(imported_text(), ["after"]);
 }
+
+/// A build imports every `.html` under an application's `assets/` as its own
+/// entry document, so each shipped document must link every component it uses.
+#[test]
+fn every_application_ui_document_imports_on_its_own() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("the crates directory");
+    let cache = tempfile::tempdir().unwrap();
+    let mut failures = Vec::new();
+    for application in ["acacia-editor-app", "acacia-launcher-app"] {
+        let documents = html_documents(&crates.join(application).join("assets/ui"));
+        assert!(!documents.is_empty(), "{application} ships no UI documents");
+        for document in documents {
+            let context = make_ctx(cache.path(), &document);
+            if let Err(error) = UIDocumentImporter.execute(&context, &mut ()) {
+                failures.push(format!("{}: {error}", document.display()));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "application UI documents fail to import on their own:\n{}",
+        failures.join("\n")
+    );
+}
+
+/// Every `.html` file below `directory`, in path order.
+fn html_documents(directory: &Path) -> Vec<std::path::PathBuf> {
+    let entries = fs::read_dir(directory)
+        .unwrap_or_else(|error| panic!("read {}: {error}", directory.display()));
+    let mut documents = Vec::new();
+    for entry in entries {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            documents.extend(html_documents(&path));
+        } else if path
+            .extension()
+            .is_some_and(|extension| extension == "html")
+        {
+            documents.push(path);
+        }
+    }
+    documents.sort();
+    documents
+}

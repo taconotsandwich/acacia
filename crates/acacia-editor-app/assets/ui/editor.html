@@ -1,25 +1,6 @@
 <html>
-<head><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="stylesheet" href="editor.css"></head>
+<head><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="slider.html"><link rel="stylesheet" href="editor.css"></head>
 <body>
-  <ui-component name="flat-slider">
-    <ui-param name="id"></ui-param>
-    <ui-param name="binding"></ui-param>
-    <ui-param name="minimum" default="0"></ui-param>
-    <ui-param name="maximum" default="1"></ui-param>
-    <ui-param name="label"></ui-param>
-    <ui-param name="sliding"></ui-param>
-    <ui-param name="editing"></ui-param>
-    <ui-param name="draft"></ui-param>
-    <div id="$id-host" class="slider-host">
-      <slider id="$id" class="flat-slider" min="$minimum" max="$maximum" data-bind-value="$binding" data-bind-visible="$sliding" accessibility-label="$label">
-        <div class="slider-track">
-          <div id="$id-fill" class="slider-fill"></div>
-          <div id="$id-knob" class="slider-knob"></div>
-        </div>
-      </slider>
-      <input id="$id-input" class="slider-input" data-bind-visible="$editing" data-bind-value="$draft" accessibility-label="$label">
-    </div>
-  </ui-component>
   <ui-template name="notification">
     <button id="notification" class="notification" data-bind-class="$item.severity" data-item-key="$key" data-action="dismiss-notification" data-bind-text="$item.message"></button>
   </ui-template>

@@ -1,0 +1,21 @@
+<html><body>
+  <ui-component name="flat-slider">
+    <ui-param name="id"></ui-param>
+    <ui-param name="binding"></ui-param>
+    <ui-param name="minimum" default="0"></ui-param>
+    <ui-param name="maximum" default="1"></ui-param>
+    <ui-param name="label"></ui-param>
+    <ui-param name="sliding"></ui-param>
+    <ui-param name="editing"></ui-param>
+    <ui-param name="draft"></ui-param>
+    <div id="$id-host" class="slider-host">
+      <slider id="$id" class="flat-slider" min="$minimum" max="$maximum" data-bind-value="$binding" data-bind-visible="$sliding" accessibility-label="$label">
+        <div class="slider-track">
+          <div id="$id-fill" class="slider-fill"></div>
+          <div id="$id-knob" class="slider-knob"></div>
+        </div>
+      </slider>
+      <input id="$id-input" class="slider-input" data-bind-visible="$editing" data-bind-value="$draft" accessibility-label="$label">
+    </div>
+  </ui-component>
+</body></html>
