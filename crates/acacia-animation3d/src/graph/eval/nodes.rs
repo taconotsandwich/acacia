@@ -15,22 +15,23 @@ impl Evaluation<'_, '_, '_, '_> {
         let mut index = range.start;
         while index < range.end {
             let node = &nodes[index];
+            let at = index;
             index += 1;
             if let GraphNode::StateMachine { states, .. } = node {
                 self.evaluate_state_machine(node, index);
                 index = states_end(nodes, states, index);
             } else {
-                self.evaluate_node(node);
+                self.evaluate_node(node, at);
             }
         }
     }
 
-    fn evaluate_node(&mut self, node: &GraphNode) {
+    fn evaluate_node(&mut self, node: &GraphNode, index: usize) {
         let handled = self.evaluate_basic(node)
             || self.evaluate_montage(node)
             || self.evaluate_blend_spaces(node)
             || self.evaluate_constraints(node)
-            || self.evaluate_motion_matching(node);
+            || self.evaluate_motion_matching(node, index);
         debug_assert!(handled, "all graph node variants must be evaluated");
     }
 }

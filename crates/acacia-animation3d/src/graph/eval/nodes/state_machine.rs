@@ -70,6 +70,13 @@ impl Machine<'_> {
     }
 }
 
+/// The normalized times of the states a machine shows, read before it blends.
+enum ShownTimes {
+    Settled(Option<f32>),
+    /// The previous state's, then the target's.
+    Transition(Option<f32>, Option<f32>),
+}
+
 /// The highest-priority transition whose condition holds; the first listed
 /// wins a tie.
 fn choose<'graph>(
@@ -119,10 +126,89 @@ impl Evaluation<'_, '_, '_, '_> {
         if machine.in_transition(self.state) {
             self.interrupt(&machine);
         }
+        // Read before the machine's output slot is written, which may be a
+        // state's.
+        let times = self.debug.is_some().then(|| self.shown_times(&machine));
         if machine.in_transition(self.state) {
             self.blend_transition(&machine, *out);
         } else {
             self.show_current(&machine, *out);
+        }
+        if let Some(times) = times {
+            self.record_machine(&machine, times);
+        }
+    }
+
+    /// The normalized times of the states the machine shows: the current
+    /// state's, or a transition's previous and target states'.
+    fn shown_times(&self, machine: &Machine<'_>) -> ShownTimes {
+        if !machine.in_transition(self.state) {
+            let current = machine.read(self.state, STATE_MACHINE_CURRENT_OFFSET);
+            return ShownTimes::Settled(self.normalized_time(machine, current));
+        }
+        let previous = machine.read(self.state, STATE_MACHINE_PREVIOUS_OFFSET);
+        let target = machine.read(self.state, STATE_MACHINE_TARGET_OFFSET);
+        let previous = match self.frozen(machine) {
+            Some(_) => None,
+            None => self.normalized_time(machine, previous),
+        };
+        ShownTimes::Transition(previous, self.normalized_time(machine, target))
+    }
+
+    /// The cursor of the highest-weight clip state `index` sampled, the first
+    /// on a tie, over that clip's duration.
+    fn normalized_time(&self, machine: &Machine<'_>, index: usize) -> Option<f32> {
+        let slot = state_output_slot(self.nodes, &machine.states[index])?;
+        let clips = self.slot_sampled_clips.get(usize::from(slot))?;
+        let heaviest =
+            clips.iter().fold(
+                None,
+                |heaviest: Option<&SampledClipRange>, clip| match heaviest {
+                    Some(heaviest) if heaviest.weight >= clip.weight => Some(heaviest),
+                    _ => Some(clip),
+                },
+            )?;
+        let clip = resolve_clip_asset(self.ctx.asset_server, heaviest.clip_id)
+            .filter(|clip| clip.duration > 0.0)?;
+        let time = heaviest.cursor / clip.duration;
+        Some(if clip.loop_mode == crate::clip::LoopMode::Once {
+            time.clamp(0.0, 1.0)
+        } else {
+            time
+        })
+    }
+
+    fn record_machine(&mut self, machine: &Machine<'_>, times: ShownTimes) {
+        let blob = &*self.state;
+        let node = (machine.first - 1) as u16;
+        let entry = match times {
+            ShownTimes::Transition(previous, target) if machine.in_transition(blob) => {
+                let offset = machine.offset;
+                let duration = read_f32(blob, offset + STATE_MACHINE_DURATION_OFFSET);
+                let elapsed = read_f32(blob, offset + STATE_MACHINE_ELAPSED_OFFSET);
+                StateMachineDebug {
+                    node,
+                    state: machine.read(blob, STATE_MACHINE_PREVIOUS_OFFSET) as u16,
+                    normalized_time: previous,
+                    transition: Some(TransitionDebug {
+                        index: read_u16(blob, offset + STATE_MACHINE_ACTIVE_TRANSITION_OFFSET),
+                        target: machine.read(blob, STATE_MACHINE_TARGET_OFFSET) as u16,
+                        target_normalized_time: target,
+                        progress: (elapsed / duration).clamp(0.0, 1.0),
+                        frozen: self.frozen(machine).is_some(),
+                    }),
+                }
+            }
+            // A transition that completed here settled on its target.
+            ShownTimes::Settled(time) | ShownTimes::Transition(_, time) => StateMachineDebug {
+                node,
+                state: machine.read(blob, STATE_MACHINE_CURRENT_OFFSET) as u16,
+                normalized_time: time,
+                transition: None,
+            },
+        };
+        if let Some(debug) = self.debug.as_deref_mut() {
+            debug.record_state_machine(entry);
         }
     }
 

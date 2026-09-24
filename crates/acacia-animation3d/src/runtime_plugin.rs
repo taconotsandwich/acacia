@@ -10,6 +10,7 @@ use crate::components::{
     Animator3D, PoseOutput, RagdollMapping, SkeletonRef, SkinRef, SocketAttachment,
     TransformAnimationTarget3D,
 };
+use crate::debug::AnimatorDebug3D;
 use crate::graph::descriptor::AnimationGraphLoader;
 use crate::graph::node::MirrorMappingLoader;
 use crate::montage::MontageLoader;
@@ -27,7 +28,8 @@ use crate::socket::SocketAttachmentCache;
 use crate::systems::{
     AnimationControllerOutputCache, AnimationEvaluationCache, AnimationEvaluationCadence,
     AnimationFrameDemandCache, AnimationGraphSkeletonMismatchReports, animation_evaluate,
-    animation_transform_propagate, request_animation_frames, root_motion_apply,
+    animation_transform_propagate, count_clip_segment_evictions, request_animation_frames,
+    root_motion_apply,
 };
 use crate::tags::AnimationTagEvent;
 
@@ -77,6 +79,8 @@ impl Plugin for AnimationRuntimePlugin {
             .register_component::<RagdollMapping>("RagdollMapping");
         app.world
             .register_component::<crate::ragdoll::RagdollControl>("RagdollControl");
+        app.world
+            .register_component::<AnimatorDebug3D>("AnimatorDebug3D");
 
         if let Some(registry) = app
             .world
@@ -142,6 +146,13 @@ impl Plugin for AnimationRuntimePlugin {
             Phase::LateUpdate,
             "AnimationTransformPropagate",
             "AnimationFrameDemand",
+        );
+        app.schedule.upsert_system(
+            Phase::EarlyUpdate,
+            animation_key(9),
+            "AnimationClipEvictions",
+            ExecutionPlacement::AnyWorker,
+            count_clip_segment_evictions,
         );
         app.schedule.configure_set_order(
             Phase::FixedUpdate,

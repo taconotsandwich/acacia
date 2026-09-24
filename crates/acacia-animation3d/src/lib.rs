@@ -17,6 +17,8 @@ pub mod clip_source;
 #[cfg(feature = "runtime")]
 pub mod components;
 #[cfg(feature = "runtime")]
+pub mod debug;
+#[cfg(feature = "runtime")]
 pub mod fbik;
 #[cfg(feature = "runtime")]
 pub mod ik;
@@ -80,6 +82,11 @@ pub use components::{
     AnimationStateError, Animator3D, AnimatorState, SkinRef, TransformAnimationTarget3D,
 };
 pub use curve::{AnimationCurve, InterpolationMode, Keyframe};
+#[cfg(feature = "runtime")]
+pub use debug::{
+    AnimatorDebug3D, AnimatorDebugSnapshot, MotionCandidateDebug, MotionMatchDebug,
+    MotionQueryDebug, StateMachineDebug, TransitionDebug,
+};
 #[cfg(feature = "runtime")]
 pub use graph::lod::{LodAsset, LodDependency, derive_lod_bones, lod_dependencies};
 #[cfg(feature = "runtime")]

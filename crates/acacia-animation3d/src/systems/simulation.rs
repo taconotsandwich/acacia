@@ -59,6 +59,7 @@ pub fn animation_evaluate<const FIXED: bool>(
         global,
         mut root_motion,
         ragdoll,
+        mut debug,
     ) in query.iter_mut()
     {
         let scratch = evaluation_cache.get(entity, evaluation_frame);
@@ -147,6 +148,9 @@ pub fn animation_evaluate<const FIXED: bool>(
         // Physics overwrites PoseOutput after evaluation. Always regenerate the
         // graph pose for coupling, including a graph consisting only of rest.
         if ragdoll.is_none() && !scratch.needs_evaluation(skeleton, &graph, animator) {
+            if let Some(debug) = debug.as_deref_mut() {
+                debug.record_settled(animator.graph_instance.graph_id(), &animator.parameters);
+            }
             if interval.is_some_and(|interval| interval > 1 || scratch.cadence_alpha().is_some()) {
                 // The drawn pose keeps moving toward the evaluated one.
                 scratch.cadence.count_frame();
@@ -214,6 +218,7 @@ pub fn animation_evaluate<const FIXED: bool>(
                 motion_match_async_queries: Some(&motion_async_queries),
                 scratch,
                 prefetch: Some((&mut prefetch, &graph)),
+                debug,
             },
         );
         if interval > 1 {

@@ -220,6 +220,7 @@ fn travel_prefetch_holds_the_next_segment_only_near_the_crossing() {
                 prefetch_segments: 1,
                 refused_prefetches: 0,
                 loading_segments: 0,
+                evicted_segments: 0,
             },
             "frame {frame}"
         );

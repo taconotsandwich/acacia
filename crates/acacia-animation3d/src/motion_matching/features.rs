@@ -182,6 +182,19 @@ impl MotionFeatureSchema {
     /// Weighted squared distance between two encoded vectors, or `None` when
     /// either does not have this schema's dimension.
     pub fn cost(&self, query: &[f32], frame: &[f32], config: &MotionMatchConfig) -> Option<f32> {
+        Some(self.group_costs(query, frame, config)?.into_iter().sum())
+    }
+
+    /// The [`cost`](Self::cost) of each feature group, in the order pose
+    /// positions, pose velocities, trajectory positions and trajectory
+    /// facings, or `None` when either vector does not have this schema's
+    /// dimension. Summed in order they are the cost, bit for bit.
+    pub fn group_costs(
+        &self,
+        query: &[f32],
+        frame: &[f32],
+        config: &MotionMatchConfig,
+    ) -> Option<[f32; GROUPS]> {
         let dimension = self.dimension();
         if query.len() != dimension || frame.len() != dimension {
             return None;
@@ -192,21 +205,17 @@ impl MotionFeatureSchema {
             config.trajectory_weight,
             config.trajectory_weight,
         ];
-        let cost = self
-            .groups()
-            .into_iter()
-            .zip(self.weights.to_array())
-            .zip(node)
-            .map(|((range, weight), node)| {
-                let distance: f32 = query[range.clone()]
-                    .iter()
-                    .zip(&frame[range])
-                    .map(|(a, b)| (a - b) * (a - b))
-                    .sum();
-                weight * node * distance
-            })
-            .sum();
-        Some(cost)
+        let mut costs = [0.0; GROUPS];
+        let groups = self.groups().into_iter().zip(self.weights.to_array());
+        for ((cost, (range, weight)), node) in costs.iter_mut().zip(groups).zip(node) {
+            let distance: f32 = query[range.clone()]
+                .iter()
+                .zip(&frame[range])
+                .map(|(a, b)| (a - b) * (a - b))
+                .sum();
+            *cost = weight * node * distance;
+        }
+        Some(costs)
     }
 
     /// Append the unnormalized features of one frame to `out`.

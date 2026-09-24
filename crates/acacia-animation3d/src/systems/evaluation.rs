@@ -28,6 +28,7 @@ struct AnimationRuntimeInputs<'a, 'w> {
         &'a mut crate::clip_source::ClipPrefetch,
         &'a Arc<AnimationGraph>,
     )>,
+    debug: Option<&'a mut AnimatorDebug3D>,
 }
 
 type AnimationEvaluateItem<'a> = (
@@ -40,6 +41,7 @@ type AnimationEvaluateItem<'a> = (
     Option<&'a GlobalTransform3D>,
     Option<&'a mut RootMotionDelta>,
     Option<&'a crate::ragdoll::RagdollMapping>,
+    Option<&'a mut AnimatorDebug3D>,
 );
 
 type AnimationControllerItem<'a> = (
@@ -245,6 +247,7 @@ pub fn evaluate_single_entity_with_outputs(
             motion_match_async_queries: None,
             scratch: &mut scratch,
             prefetch: None,
+            debug: None,
         },
     );
 }
@@ -269,6 +272,7 @@ fn evaluate_single_entity_with_runtime(
         motion_match_async_queries,
         scratch,
         mut prefetch,
+        mut debug,
     } = runtime;
     scratch.bind_unshared(options.asset_server, skeleton_id, skeleton, graph, animator);
     let lod = match scratch.prepare_lod(skeleton, graph, animator) {
@@ -315,6 +319,12 @@ fn evaluate_single_entity_with_runtime(
             travel_scale = prefetch.lookahead() / options.dt;
         }
     }
+    if let Some(debug) = debug.as_deref_mut()
+        && (animator.restore_revision != scratch.restore_revision
+            || scratch.graph_identity != std::ptr::from_ref(graph).addr())
+    {
+        debug.forget_motion_matches();
+    }
 
     let ctx = EvalContext {
         sampling: crate::clip_source::ClipSamplingContext::new(
@@ -339,12 +349,13 @@ fn evaluate_single_entity_with_runtime(
 
     // Evaluate the graph. The output slot index tells us where the final pose
     // landed in the arena.
-    let eval_result = evaluate_detailed_with_instance(
+    let eval_result = evaluate_recorded_with_instance(
         &graph.nodes,
         &mut animator.graph_instance,
         &animator.parameters,
         &mut scratch.arena,
         &ctx,
+        debug.as_deref_mut(),
     );
 
     if let (Some((prefetch, _)), Some(server)) = (prefetch, options.asset_server) {
@@ -437,6 +448,13 @@ fn evaluate_single_entity_with_runtime(
         }
     }
 
+    if let Some(debug) = debug {
+        debug.record_evaluation(
+            animator.graph_instance.graph_id(),
+            &animator.parameters,
+            &eval_result.sampled_clips,
+        );
+    }
     // Reset triggers so they only fire for one evaluation frame.
     animator.parameters.reset_triggers();
     scratch.finish_evaluation(skeleton, graph, animator, pose_changed);

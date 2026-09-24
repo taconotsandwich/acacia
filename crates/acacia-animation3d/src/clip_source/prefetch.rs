@@ -45,6 +45,8 @@ pub struct ClipStreamingStats {
     pub refused_prefetches: u32,
     /// Referenced segments still loading.
     pub loading_segments: u32,
+    /// Clip segments the loader evicted since the resource was created.
+    pub evicted_segments: u64,
 }
 
 impl acacia_core::Resource for ClipStreamingStats {}

@@ -22,23 +22,8 @@ pub fn query_database(
     tag_mask: TagMask,
     config: &MotionMatchConfig,
 ) -> Option<MotionMatchResult> {
-    let dimension = db.schema.dimension();
-    if dimension == 0 || query.len() != dimension {
-        return None;
-    }
     let mut best: Option<MotionMatchResult> = None;
-    let frames = db
-        .features
-        .chunks_exact(dimension)
-        .zip(&db.clip_indices)
-        .zip(&db.clip_times)
-        .zip(&db.tags)
-        .take(db.frame_count as usize)
-        .enumerate();
-    for (frame, (((features, &clip_index), &time), &tags)) in frames {
-        if tags & tag_mask != tag_mask {
-            continue;
-        }
+    for (frame, features, clip_index, time) in considered(db, query, tag_mask)? {
         let cost = db.schema.cost(query, features, config)?;
         if cost < best.map_or(f32::INFINITY, |best| best.cost) {
             best = Some(MotionMatchResult {
@@ -50,6 +35,70 @@ pub fn query_database(
         }
     }
     best
+}
+
+/// The `limit` lowest-cost frames [`query_database`] considers, lowest first
+/// with ties to the earlier frame, into `out`. A frame whose cost is not below
+/// infinity is left out, as `query_database` never picks it, so the first is
+/// its result.
+pub fn rank_database(
+    db: &MotionDatabase,
+    query: &[f32],
+    tag_mask: TagMask,
+    config: &MotionMatchConfig,
+    limit: usize,
+    out: &mut Vec<MotionMatchResult>,
+) {
+    out.clear();
+    let Some(frames) = considered(db, query, tag_mask) else {
+        return;
+    };
+    for (frame, features, clip_index, time) in frames {
+        let Some(cost) = db.schema.cost(query, features, config) else {
+            out.clear();
+            return;
+        };
+        if cost < f32::INFINITY {
+            let at = out.partition_point(|ranked| ranked.cost <= cost);
+            if at < limit {
+                out.truncate(limit - 1);
+                out.insert(
+                    at,
+                    MotionMatchResult {
+                        frame,
+                        clip_index,
+                        time,
+                        cost,
+                    },
+                );
+            }
+        }
+    }
+}
+
+/// The frames carrying every bit of `tag_mask`, with their index, features,
+/// clip index and time, or `None` when `query` does not have the schema's
+/// dimension.
+fn considered<'a>(
+    db: &'a MotionDatabase,
+    query: &[f32],
+    tag_mask: TagMask,
+) -> Option<impl Iterator<Item = (usize, &'a [f32], u16, f32)> + 'a> {
+    let dimension = db.schema.dimension();
+    if dimension == 0 || query.len() != dimension {
+        return None;
+    }
+    let frames = db
+        .features
+        .chunks_exact(dimension)
+        .zip(&db.clip_indices)
+        .zip(&db.clip_times)
+        .zip(&db.tags)
+        .take(db.frame_count as usize)
+        .enumerate()
+        .filter(move |&(_, (_, &tags))| tags & tag_mask == tag_mask)
+        .map(|(frame, (((features, &clip_index), &time), _))| (frame, features, clip_index, time));
+    Some(frames)
 }
 
 /// Cost of database frame `frame` against `query`, with the same metric as [`query_database`].

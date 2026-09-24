@@ -7,12 +7,16 @@ pub struct PhysicsWorld3D;
 #[cfg(not(feature = "physics"))]
 impl acacia_core::Resource for PhysicsWorld3D {}
 use glam::Mat4;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::blend;
 use crate::clip::AnimationClip3D;
 use crate::clip_source::{ClipSampleDiagnostic, ClipSampleError, ClipSamplingContext, ClipSource};
+use crate::debug::{
+    AnimatorDebug3D, ConsumedQuery, MotionMatchDebug, StateMachineDebug, TransitionDebug,
+};
 use crate::fbik;
 use crate::graph::node::*;
 use crate::graph::parameter::AnimationParameters;
@@ -72,7 +76,7 @@ pub struct ActiveMontageSample {
     pub root_motion: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SampledClipRange {
     pub clip_id: AssetId,
     pub previous_cursor: f32,
@@ -177,7 +181,7 @@ pub fn evaluate_detailed(
     arena: &mut PoseArena,
     ctx: &EvalContext,
 ) -> EvalResult {
-    evaluate_detailed_inner(nodes, state, None, params, arena, ctx)
+    evaluate_detailed_inner(nodes, state, None, params, arena, ctx, None)
 }
 
 pub fn evaluate_detailed_with_instance(
@@ -187,6 +191,22 @@ pub fn evaluate_detailed_with_instance(
     arena: &mut PoseArena,
     ctx: &EvalContext,
 ) -> EvalResult {
+    evaluate_recorded_with_instance(nodes, instance, params, arena, ctx, None)
+}
+
+/// [`evaluate_detailed_with_instance`], recording the state machines and
+/// motion match nodes that run into `debug`.
+pub(crate) fn evaluate_recorded_with_instance(
+    nodes: &[GraphNode],
+    instance: &mut GraphInstance,
+    params: &AnimationParameters,
+    arena: &mut PoseArena,
+    ctx: &EvalContext,
+    mut debug: Option<&mut AnimatorDebug3D>,
+) -> EvalResult {
+    if let Some(debug) = debug.as_deref_mut() {
+        debug.begin_graph(instance.graph_id(), params);
+    }
     let result = evaluate_detailed_inner(
         nodes,
         &mut instance.state,
@@ -194,6 +214,7 @@ pub fn evaluate_detailed_with_instance(
         params,
         arena,
         ctx,
+        debug,
     );
     if let Some(slot) = result.output_slot {
         let previous = instance.runtime.previous_output_pose.take();
@@ -214,10 +235,14 @@ struct Evaluation<'graph, 'run, 'context, 'assets> {
     output_slot: Option<u8>,
     slot_root_motion: Vec<RootMotionDelta>,
     slot_sampled_clips: Vec<Vec<SampledClipRange>>,
+    debug: Option<&'run mut AnimatorDebug3D>,
 }
 
 impl Evaluation<'_, '_, '_, '_> {
     fn finish(self) -> EvalResult {
+        if let Some(debug) = self.debug {
+            debug.finish_graph();
+        }
         EvalResult {
             diagnostics: self.ctx.sampling.take_diagnostics(),
             output_slot: self.output_slot,
@@ -240,6 +265,7 @@ fn evaluate_detailed_inner<'graph, 'run, 'context, 'assets>(
     params: &'graph AnimationParameters,
     arena: &'run mut PoseArena,
     ctx: &'context EvalContext<'assets>,
+    debug: Option<&'run mut AnimatorDebug3D>,
 ) -> EvalResult {
     let mut evaluation = Evaluation {
         nodes,
@@ -251,6 +277,7 @@ fn evaluate_detailed_inner<'graph, 'run, 'context, 'assets>(
         output_slot: None,
         slot_root_motion: Vec::new(),
         slot_sampled_clips: Vec::new(),
+        debug,
     };
     evaluation.run(0..nodes.len());
     evaluation.finish()

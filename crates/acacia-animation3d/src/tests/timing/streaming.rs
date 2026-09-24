@@ -1,5 +1,7 @@
 use super::*;
+use crate::clip_source::ClipStreamingStats;
 use crate::graph::descriptor::*;
+use acacia_loader::MemoryProvider;
 use std::cell::RefCell;
 use std::sync::Once;
 
@@ -258,4 +260,82 @@ fn once_clip_ends_its_state_on_the_same_frame_while_its_pose_streams() {
     // segment.
     assert!(ended.is_some_and(|frame| frame >= 9), "{ended:?}");
     assert_eq!(second.state(), HandleState::Loading);
+}
+
+/// Serve `segments` from memory, cataloged at their size so that eviction
+/// weighs them. Once per app: the first memory provider answers for every
+/// group.
+fn serve_sized(server: &mut AssetServer, segments: &[BakedClipSegment]) {
+    let mut catalog =
+        String::from("schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n");
+    let mut provider = MemoryProvider::new();
+    let mut offset = 0;
+    for segment in segments {
+        let size = segment.bytes.len();
+        catalog.push_str(&format!(
+            "[[entries]]\nasset_id = '{id}'\ntype_name = '{}'\ncontent_group = 1\n\
+            offset = {offset}\ncompressed_size = {size}\nuncompressed_size = {size}\n\
+            keys = ['project://assets/{id}.acaciadata']\n",
+            ClipSegment::TYPE_NAME,
+            id = segment.id,
+        ));
+        provider.insert(segment.id, segment.bytes.clone());
+        offset += size;
+    }
+    server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
+    server.add_provider(provider);
+}
+
+#[test]
+fn evicted_segments_are_counted_once_and_kept_by_every_census() {
+    let ids = SceneIds::new();
+    let (mut app, _) = scene_with(AnimationUpdateMode::Frame, ids);
+    app.add_plugin(acacia_loader::AssetLoaderPlugin);
+    let server = app.world.resource_mut::<AssetServer>();
+    // Held so that eviction cannot remove the clip header itself.
+    let header = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
+    let baked = header.get().unwrap().segmented(ids.clip, "", 0.25).unwrap();
+    serve_sized(server, &baked.segments);
+    assert!(header.reload_with(baked.clip));
+    let evicted = |app: &App| app.world.resource::<ClipStreamingStats>().evicted_segments;
+    for _ in 0..6 {
+        tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+        assert_eq!(evicted(&app), 0);
+    }
+    {
+        let server = app.world.resource::<AssetServer>();
+        server.update_eviction_pool();
+        assert_eq!(server.run_eviction(0), vec![baked.segments[1].id]);
+    }
+    // The loader sends the unload on the next tick, which the count reads on
+    // the tick after; every census since keeps it.
+    for _ in 0..4 {
+        tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+    }
+    assert_eq!(evicted(&app), 1);
+
+    // An unload names no asset type: the catalog tells a segment's apart.
+    assert_eq!(
+        app.world
+            .resource::<AssetServer>()
+            .type_name_for_id(ids.clip)
+            .as_deref(),
+        Some(AnimationClip3D::TYPE_NAME)
+    );
+    for event in [
+        AssetEvent::Unloaded { id: ids.clip },
+        AssetEvent::Unloaded { id: AssetId::new() },
+        AssetEvent::Removed {
+            id: baked.segments[2].id,
+        },
+        AssetEvent::Unloaded {
+            id: baked.segments[3].id,
+        },
+    ] {
+        app.world.send_event(event);
+    }
+    for _ in 0..3 {
+        tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+    }
+    assert_eq!(evicted(&app), 2);
 }

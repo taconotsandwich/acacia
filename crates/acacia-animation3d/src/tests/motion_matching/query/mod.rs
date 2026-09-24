@@ -138,3 +138,92 @@ fn results_name_the_frame_that_produced_their_cost() {
     // The closest frame, then the closest carrying every tag of the mask.
     assert_eq!(frames, [2, 3, 1, 0]);
 }
+
+/// `rank_database` into a vector holding a stale result, as the frame and cost
+/// of each ranked result; each result names its frame's clip and time.
+fn ranked(
+    db: &MotionDatabase,
+    query: &[f32],
+    tag_mask: TagMask,
+    limit: usize,
+) -> Vec<(usize, f32)> {
+    let mut out = vec![MotionMatchResult {
+        frame: 99,
+        clip_index: 99,
+        time: 9.0,
+        cost: -1.0,
+    }];
+    rank_database(db, query, tag_mask, &make_config(), limit, &mut out);
+    for result in &out {
+        assert_eq!(
+            (result.clip_index, result.time),
+            (db.clip_indices[result.frame], db.clip_times[result.frame])
+        );
+    }
+    out.iter()
+        .map(|result| (result.frame, result.cost))
+        .collect()
+}
+
+/// Frames apart from the origin by each of `offsets` along the first dimension.
+fn along_x(offsets: &[f32]) -> Vec<[f32; 6]> {
+    offsets
+        .iter()
+        .map(|&x| [x, 0.0, 0.0, 0.0, 0.0, 0.0])
+        .collect()
+}
+
+#[test]
+fn ranking_is_by_cost_with_ties_to_the_earlier_frame_up_to_the_limit() {
+    let db = database(&along_x(&[2.0, 1.0, 0.0, -1.0, -2.0]), &[0; 5]);
+    let query = [0.0; 6];
+    let all = [(2, 0.0), (1, 1.0), (3, 1.0), (0, 4.0), (4, 4.0)];
+    assert_eq!(ranked(&db, &query, 0, 8), all);
+    // A tie at the limit keeps the earlier frame: 1 over 3, then 0 over 4.
+    for limit in 0..=all.len() {
+        assert_eq!(ranked(&db, &query, 0, limit), all[..limit]);
+    }
+}
+
+#[test]
+fn ranking_considers_the_frames_query_database_does() {
+    let db = database(
+        &along_x(&[2.0, 1.0, 0.0, -1.0, -2.0]),
+        &[0b01, 0b10, 0b11, 0b01, 0b11],
+    );
+    let config = make_config();
+    assert_eq!(
+        ranked(&db, &[0.0; 6], 0b10, 8),
+        [(2, 0.0), (1, 1.0), (4, 4.0)]
+    );
+    assert_eq!(ranked(&db, &[0.0; 6], 0b11, 8), [(2, 0.0), (4, 4.0)]);
+    for (query, tag_mask) in [(0.0, 0), (1.6, 0), (1.6, 0b10), (-3.0, 0b01), (0.4, 0b11)] {
+        let query = along_x(&[query])[0];
+        let best = query_database(&db, &query, tag_mask, &config).unwrap();
+        let first = ranked(&db, &query, tag_mask, 3)[0];
+        assert_eq!(
+            (first.0, first.1.to_bits()),
+            (best.frame, best.cost.to_bits())
+        );
+    }
+}
+
+#[test]
+fn ranking_leaves_out_frames_that_cost_nan_or_infinity() {
+    let db = database(
+        &along_x(&[f32::NAN, 1.0, f32::INFINITY, 0.0, f32::NEG_INFINITY]),
+        &[0; 5],
+    );
+    assert_eq!(ranked(&db, &[0.0; 6], 0, 8), [(3, 0.0), (1, 1.0)]);
+    let unmatched = database(&along_x(&[f32::NAN, f32::INFINITY]), &[0; 2]);
+    assert!(ranked(&unmatched, &[0.0; 6], 0, 8).is_empty());
+    assert!(query_database(&unmatched, &[0.0; 6], 0, &make_config()).is_none());
+}
+
+#[test]
+fn ranking_a_query_of_another_dimension_clears_the_output() {
+    let db = database(&along_x(&[0.0, 1.0]), &[0; 2]);
+    for query in [&[0.0; 5][..], &[0.0; 7][..], &[][..]] {
+        assert!(ranked(&db, query, 0, 8).is_empty());
+    }
+}

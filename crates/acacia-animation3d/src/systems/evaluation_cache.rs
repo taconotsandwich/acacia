@@ -202,7 +202,10 @@ impl AnimationEvaluationCache {
             .entries
             .values()
             .map(|scratch| &scratch.clip_sampling.streams);
-        *stats = prefetch.census(other, caches);
+        *stats = crate::clip_source::ClipStreamingStats {
+            evicted_segments: stats.evicted_segments,
+            ..prefetch.census(other, caches)
+        };
         self.prefetch[usize::from(fixed)] = prefetch;
     }
 }

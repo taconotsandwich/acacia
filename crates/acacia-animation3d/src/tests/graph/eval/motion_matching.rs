@@ -16,6 +16,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::Arc;
 
 mod async_acceptance;
+mod debug;
 mod steering;
 mod stored_state;
 

@@ -1,7 +1,8 @@
 use super::*;
 
 impl Evaluation<'_, '_, '_, '_> {
-    pub(super) fn evaluate_motion_matching(&mut self, node: &GraphNode) -> bool {
+    /// `index` is the node's index in the graph.
+    pub(super) fn evaluate_motion_matching(&mut self, node: &GraphNode, index: usize) -> bool {
         let Evaluation {
             state,
             runtime,
@@ -10,6 +11,7 @@ impl Evaluation<'_, '_, '_, '_> {
             ctx,
             slot_root_motion,
             slot_sampled_clips,
+            debug,
             ..
         } = self;
         match node {
@@ -85,6 +87,11 @@ impl Evaluation<'_, '_, '_, '_> {
                     .min(query_period)
                     .saturating_sub(ctx.frames_elapsed.saturating_sub(1));
                 let mut switched_pose = false;
+                // The request an asynchronous result completes, whose query the
+                // result was computed on, and whether a consumed result was
+                // accepted.
+                let mut pending = None;
+                let mut accepted = None;
 
                 if query_enabled && (frames_until_query == 0 || selected_out_of_range) {
                     let previous_clip_index = selected_clip_index;
@@ -101,20 +108,18 @@ impl Evaluation<'_, '_, '_, '_> {
                                 database_id: *db_id,
                                 state_offset: *state_offset,
                             };
-                            let completed = runtime
-                                .pending_motion_queries
-                                .remove(state_offset)
-                                .and_then(|request| {
-                                    if request.query.len() != dimension {
-                                        ctx.sampling.report(ClipSampleError::MotionQueryLength {
-                                            database: *db_id,
-                                            expected: dimension,
-                                            found: request.query.len(),
-                                        });
-                                        return None;
-                                    }
-                                    async_queries.complete(key, &database, &request)
-                                });
+                            pending = runtime.pending_motion_queries.remove(state_offset);
+                            let completed = pending.as_ref().and_then(|request| {
+                                if request.query.len() != dimension {
+                                    ctx.sampling.report(ClipSampleError::MotionQueryLength {
+                                        database: *db_id,
+                                        expected: dimension,
+                                        found: request.query.len(),
+                                    });
+                                    return None;
+                                }
+                                async_queries.complete(key, &database, request)
+                            });
                             let request = crate::motion_matching::async_query::MotionMatchRequest {
                                 database_id: *db_id,
                                 query: query.clone(),
@@ -150,6 +155,7 @@ impl Evaluation<'_, '_, '_, '_> {
                         } else {
                             true
                         };
+                        accepted = Some(should_accept);
 
                         if should_accept {
                             selected_clip_index = result.clip_index;
@@ -193,13 +199,35 @@ impl Evaluation<'_, '_, '_, '_> {
                 // A clip that fails to sample keeps its selection and, as
                 // `SampleClip` does, its cursor.
                 let sampled = sample.range.is_some();
+                let stored_cursor = if sampled { next_cursor } else { cursor };
                 write_u16(state, clip_offset, selected_clip_index);
-                write_f32(
-                    state,
-                    cursor_offset,
-                    if sampled { next_cursor } else { cursor },
-                );
+                write_f32(state, cursor_offset, stored_cursor);
                 write_u16(state, query_counter_offset, frames_until_query);
+                if let Some(debug) = debug.as_deref_mut() {
+                    let consumed = accepted.map(|accepted| {
+                        let (features, tag_mask, config) = match &pending {
+                            Some(request) => {
+                                (request.query.as_slice(), request.tag_mask, &request.config)
+                            }
+                            None => (query.as_slice(), 0, config),
+                        };
+                        ConsumedQuery {
+                            database: &database,
+                            features,
+                            tag_mask,
+                            config,
+                            accepted,
+                        }
+                    });
+                    let entry = MotionMatchDebug {
+                        node: index as u16,
+                        database: *db_id,
+                        clip_index: selected_clip_index,
+                        cursor: stored_cursor,
+                        query: None,
+                    };
+                    debug.record_motion_match(entry, consumed, ctx.delta_time);
+                }
                 if !sampled {
                     set_slot_root_motion(slot_root_motion, *out, RootMotionDelta::default());
                     set_slot_sampled_clips(slot_sampled_clips, *out, Vec::new());

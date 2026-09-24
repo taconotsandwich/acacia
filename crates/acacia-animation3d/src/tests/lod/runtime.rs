@@ -177,6 +177,7 @@ fn evaluate(
             motion_match_async_queries: None,
             scratch,
             prefetch: None,
+            debug: None,
         },
     );
     (pose, skinning)

@@ -1,6 +1,7 @@
 use super::*;
 
 mod cadence;
+mod debug;
 mod motion_replay;
 mod motion_slots;
 mod prefetch;

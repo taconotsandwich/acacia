@@ -207,3 +207,47 @@ fn normalization_scales_each_group_by_its_spread() {
     assert_eq!((features[9], features[19]), (0.0, 0.0));
     assert_eq!(schema.validate(), Ok(()));
 }
+
+#[test]
+fn group_costs_split_the_cost_by_feature_group() {
+    let weights = FeatureWeights {
+        pose_positions: 1.0,
+        pose_velocities: 2.0,
+        trajectory_positions: 3.0,
+        trajectory_facings: 4.0,
+    };
+    let schema =
+        MotionFeatureSchema::new(AssetId::NIL, &chain(1), vec![0], vec![0.5], weights).unwrap();
+    let weighted = config(10.0, 100.0);
+    let mut frame = vec![0.0; 10];
+    for index in [0, 3, 6, 8] {
+        frame[index] = 1.0;
+    }
+    assert_eq!(
+        schema.group_costs(&[0.0; 10], &frame, &weighted),
+        Some([10.0, 20.0, 300.0, 400.0])
+    );
+
+    let query: Vec<f32> = (0..10).map(|index| (index as f32 * 1.3).sin()).collect();
+    let frame: Vec<f32> = (0..10)
+        .map(|index| (index as f32 * 0.7).cos() * 2.0)
+        .collect();
+    let costs = schema.group_costs(&query, &frame, &weighted).unwrap();
+    // Group weight times node weight: 1 * 10, 2 * 10, 3 * 100 and 4 * 100.
+    let scales = [10.0, 20.0, 300.0, 400.0];
+    for ((cost, range), scale) in costs.iter().zip([0..3, 3..6, 6..8, 8..10]).zip(scales) {
+        let distance: f64 = range
+            .map(|index| (f64::from(query[index]) - f64::from(frame[index])).powi(2))
+            .sum();
+        let expected = scale * distance;
+        assert!(
+            (f64::from(*cost) - expected).abs() <= expected * 1e-6,
+            "{cost} != {expected}"
+        );
+    }
+    let cost = schema.cost(&query, &frame, &weighted).unwrap();
+    assert_eq!(costs.iter().sum::<f32>().to_bits(), cost.to_bits());
+    assert_eq!(schema.group_costs(&query[..9], &frame, &weighted), None);
+    let long = [frame.as_slice(), &[0.0]].concat();
+    assert_eq!(schema.group_costs(&query, &long, &weighted), None);
+}

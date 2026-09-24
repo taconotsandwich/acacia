@@ -5,12 +5,12 @@ use acacia_app::{FrameDemand, Time};
 use acacia_core::AssetId;
 use acacia_core::Entity;
 use acacia_ecs::hierarchy::Parent;
-use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
+use acacia_ecs::system::param::{EventReader, EventWriter, Query, Res, ResMut};
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::{Active, Deactivated, FixedTimestep, IncludeInactive};
 #[cfg(feature = "runtime-render")]
 use acacia_gpu::{BufferStore, BufferUsages, GpuDevice};
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::{AssetEvent, AssetServer, HandleState};
 #[cfg(feature = "runtime-render")]
 use acacia_mesh::Mesh;
 #[cfg(feature = "runtime-render")]
@@ -24,9 +24,10 @@ use crate::clip::AnimationClip3D;
 use crate::components::{
     Animator3D, PoseOutput, SkeletonRef, SkinRef, SocketAttachment, TransformAnimationTarget3D,
 };
+use crate::debug::AnimatorDebug3D;
 use crate::graph::eval::{
     ActiveMontageSample, EvalContext, PhysicsWorld3D, SampledClipRange,
-    evaluate_detailed_with_instance,
+    evaluate_recorded_with_instance,
 };
 use crate::graph::node::AnimationGraph;
 use crate::lod_mode::AnimationLodMode;
@@ -65,6 +66,7 @@ include!("systems/frame_demand.rs");
 include!("systems/simulation.rs");
 include!("systems/controller_outputs.rs");
 include!("systems/presentation.rs");
+include!("systems/clip_evictions.rs");
 #[path = "systems/rollback.rs"]
 mod rollback;
 pub use rollback::AnimationSnapshot;

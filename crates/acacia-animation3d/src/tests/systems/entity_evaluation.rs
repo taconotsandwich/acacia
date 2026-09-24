@@ -569,6 +569,7 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
             motion_match_async_queries: None,
             scratch: &mut evaluation_scratch,
             prefetch: None,
+            debug: None,
         },
     );
 

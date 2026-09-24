@@ -7,6 +7,7 @@ use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::descriptor::*;
 use acacia_loader::AssetServer;
 
+mod debug;
 mod entry;
 mod nested;
 mod rollback;
