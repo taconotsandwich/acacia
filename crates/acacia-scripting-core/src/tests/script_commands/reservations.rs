@@ -1,4 +1,5 @@
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use core::panic::AssertUnwindSafe;
+use std::panic::catch_unwind;
 
 use acacia_ecs::{Entity, World};
 
