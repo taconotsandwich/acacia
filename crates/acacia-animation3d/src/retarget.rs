@@ -231,6 +231,18 @@ impl RetargetMap {
         self.root_motion.is_some()
     }
 
+    pub(crate) fn goals(&self) -> &[ChainGoal] {
+        &self.goals
+    }
+
+    /// Whether the target side of this map is `target`, the skeleton asset
+    /// `target_id`, as compiled. Binding also validates the source side.
+    pub(crate) fn targets(&self, target_id: AssetId, target: &Skeleton) -> bool {
+        self.target_skeleton == target_id
+            && self.target_bone_count == target.bone_count
+            && self.target_signature == validation::skeleton_signature(target)
+    }
+
     pub fn validate_skeletons(
         &self,
         source: &Skeleton,

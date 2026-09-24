@@ -9,10 +9,24 @@ use crate::skeleton::{BoneLodLevel, SkeletonLod};
 mod constraints;
 #[path = "crowd.rs"]
 mod crowd;
+#[path = "dependencies.rs"]
+mod dependencies;
+#[path = "derivation.rs"]
+mod derivation;
+#[path = "entity_bones.rs"]
+mod entity_bones;
+#[path = "mirror.rs"]
+mod mirror;
+#[path = "motion_database.rs"]
+mod motion_database;
 #[path = "outputs.rs"]
 mod outputs;
+#[path = "retarget_goals.rs"]
+mod retarget_goals;
 #[path = "sampling.rs"]
 mod sampling;
+#[path = "scene.rs"]
+mod scene;
 #[path = "workload.rs"]
 mod workload;
 
@@ -41,10 +55,38 @@ fn skeleton() -> Skeleton {
     skeleton
 }
 
+/// Ten bones: the chains 1-2-3 and 4-5-6-7 and the leaves 8 and 9 hang from
+/// the root. Level 1 requires bone 9 and level 2 bone 3.
+fn body() -> Skeleton {
+    let mut skeleton = Skeleton::new(
+        (0..10).map(|bone| format!("bone_{bone}")).collect(),
+        vec![-1, 0, 1, 2, 0, 4, 5, 6, 0, 0],
+        (0..10)
+            .map(|bone| BoneTransform {
+                translation: Vec3::Y * bone as f32,
+                ..BoneTransform::IDENTITY
+            })
+            .collect(),
+        vec![Mat4::IDENTITY; 10],
+    );
+    skeleton.bone_lods = [9, 3]
+        .map(|bone| BoneLodLevel {
+            required_bones: vec![bone],
+        })
+        .to_vec();
+    skeleton
+}
+
 fn clip(id: AssetId, offset: f32) -> AnimationClip3D {
+    animated_clip(id, 5, offset)
+}
+
+/// Moves each of the first `bones` bones along +X from its index plus
+/// `offset`, by 2 over the 2 second loop.
+fn animated_clip(id: AssetId, bones: u16, offset: f32) -> AnimationClip3D {
     let mut clip = AnimationClip3D::new(id, 2.0, 30.0);
     clip.loop_mode = LoopMode::Loop;
-    for bone in 0..5 {
+    for bone in 0..bones {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,
             translations: AnimationCurve::new(
@@ -135,6 +177,19 @@ fn evaluate(
         },
     );
     (pose, skinning)
+}
+
+/// The original bones of the binding `scratch` evaluated with.
+fn bound_bones(scratch: &AnimationEntityEvaluationScratch) -> Vec<u16> {
+    let binding = scratch.binding.as_deref().unwrap();
+    binding.as_ref().unwrap().bones.clone()
+}
+
+/// Whether every component of `a` is within 1e-6 of `b`'s.
+fn near(a: &BoneTransform, b: &BoneTransform) -> bool {
+    a.translation.abs_diff_eq(b.translation, 1e-6)
+        && a.rotation.abs_diff_eq(b.rotation, 1e-6)
+        && a.scale.abs_diff_eq(b.scale, 1e-6)
 }
 
 #[test]

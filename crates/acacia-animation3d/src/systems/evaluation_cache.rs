@@ -1,6 +1,6 @@
 struct AnimationEntityEvaluationScratch {
     binding: Option<Arc<Result<AnimationPoseBinding, crate::skeleton::BoneLodError>>>,
-    lod_binding_key: Option<(usize, usize, u8)>,
+    lod_binding_key: Option<AnimationBindingKey>,
     expanded_pose: Vec<BoneTransform>,
     clip_sampling: crate::clip_source::ClipSamplingScratch,
     reported_sampling_errors: HashSet<String>,

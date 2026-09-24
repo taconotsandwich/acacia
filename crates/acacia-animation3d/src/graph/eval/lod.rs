@@ -44,6 +44,8 @@ impl EvalContext<'_> {
         }
     }
 
+    /// `chain` in evaluated indices. Pose bindings keep every bone a
+    /// constraint names, so this fails only for a bone outside the skeleton.
     pub(super) fn bone_chain<'a>(&self, chain: &'a [u16]) -> Option<Cow<'a, [u16]>> {
         if self.sampling.lod().is_none() {
             return chain
@@ -58,6 +60,8 @@ impl EvalContext<'_> {
             .map(Cow::Owned)
     }
 
+    /// `config` in evaluated indices. Pose bindings keep every effector bone,
+    /// so only bones outside the skeleton and settings of culled bones drop.
     pub(super) fn full_body_config<'a>(
         &self,
         config: &'a FullBodyIKConfig,

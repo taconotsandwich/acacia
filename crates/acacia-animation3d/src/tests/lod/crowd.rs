@@ -138,20 +138,26 @@ fn asset_replacement_rebinds_and_releases_old_immutable_layouts() {
     let skeleton = Arc::new(skeleton);
     let graph = Arc::new(graph);
     let mut bindings = AnimationBindingCache::default();
-    let first = bindings.resolve(&skeleton, &graph, 1);
-    let other = bindings.resolve(&skeleton, &graph, 1);
+    let source = AnimationBindingSource {
+        server: None,
+        skeleton_id: graph.skeleton_id,
+        entity: None,
+        ragdoll: None,
+    };
+    let first = bindings.resolve(source, &skeleton, &graph, 1);
+    let other = bindings.resolve(source, &skeleton, &graph, 1);
     assert!(Arc::ptr_eq(&first, &other));
     let mut changed = skeleton.as_ref().clone();
     changed.bone_lods[0].required_bones = vec![63];
     let changed = Arc::new(changed);
-    let replacement = bindings.resolve(&changed, &graph, 1);
+    let replacement = bindings.resolve(source, &changed, &graph, 1);
     assert!(!Arc::ptr_eq(&first, &replacement));
     assert_ne!(
         first.as_ref().as_ref().unwrap().bones,
         replacement.as_ref().as_ref().unwrap().bones
     );
     let changed_graph = Arc::new(graph.as_ref().clone());
-    let reloaded_graph = bindings.resolve(&changed, &changed_graph, 1);
+    let reloaded_graph = bindings.resolve(source, &changed, &changed_graph, 1);
     assert!(!Arc::ptr_eq(&replacement, &reloaded_graph));
     let old_skeleton = Arc::downgrade(&skeleton);
     drop(skeleton);

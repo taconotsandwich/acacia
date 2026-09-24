@@ -12,7 +12,10 @@
 /// Render-only frames never enter this system.
 #[allow(clippy::too_many_arguments)]
 pub fn animation_evaluate<const FIXED: bool>(
-    mut query: Query<AnimationEvaluateItem<'_>, Active>,
+    (mut query, sockets): (
+        Query<AnimationEvaluateItem<'_>, Active>,
+        Query<&SocketAttachment, Active>,
+    ),
     time: Res<Time>,
     fixed: Option<Res<FixedTimestep>>,
     server: Res<AssetServer>,
@@ -42,6 +45,7 @@ pub fn animation_evaluate<const FIXED: bool>(
     let physics_world = physics_world.as_deref();
     let evaluation_frame = evaluation_cache.begin_frame();
     let mut bindings = std::mem::take(&mut evaluation_cache.bindings);
+    bindings.begin_pass(sockets.iter());
     let (budget, mut stats) = streaming;
     let mut prefetch = evaluation_cache.begin_prefetch(FIXED, &budget);
 
@@ -132,7 +136,13 @@ pub fn animation_evaluate<const FIXED: bool>(
             continue;
         }
 
-        bindings.bind(&skeleton_arc, &graph, animator, scratch);
+        let source = AnimationBindingSource {
+            server: Some(&server),
+            skeleton_id,
+            entity: Some(entity),
+            ragdoll,
+        };
+        bindings.bind(source, &skeleton_arc, &graph, animator, scratch);
         // Physics overwrites PoseOutput after evaluation. Always regenerate the
         // graph pose for coupling, including a graph consisting only of rest.
         if ragdoll.is_none() && !scratch.needs_evaluation(skeleton, &graph, animator) {

@@ -1,5 +1,8 @@
 use super::*;
-use crate::graph::node::{ChainIKConfig, ChainIKSolver, LookAtConfig, TwoBoneIKConfig};
+use crate::graph::node::{
+    ChainIKConfig, ChainIKSolver, FBIKEffector, FBIKRootBehavior, FBIKSolverSettings,
+    FootPlacementConfig, FullBodyIKConfig, LookAtConfig, TwoBoneIKConfig,
+};
 
 fn constraint_graph(node: GraphNode, state_size: u32) -> AnimationGraph {
     AnimationGraph {
@@ -41,7 +44,7 @@ fn run_constraint(
 }
 
 #[test]
-fn retained_look_at_keeps_original_state_slot_when_preceding_bone_is_culled() {
+fn look_at_chain_the_level_omits_keeps_full_detail_state_and_pose() {
     let skeleton = skeleton();
     let graph = constraint_graph(
         GraphNode::LookAt {
@@ -60,26 +63,24 @@ fn retained_look_at_keeps_original_state_slot_when_preceding_bone_is_culled() {
         32,
     );
     let (full, full_pose) = run_constraint(&skeleton, &graph, 0);
+    // Level 1 requires only the head; the chain's finger comes from the node.
     let (compact, compact_pose) = run_constraint(&skeleton, &graph, 1);
-    assert_eq!(compact.graph_instance.state[..16], [0; 16]);
-    assert_eq!(
-        compact.graph_instance.state[16..],
-        full.graph_instance.state[16..]
-    );
-    assert!(
-        compact_pose.local_transforms[3]
-            .rotation
-            .abs_diff_eq(full_pose.local_transforms[3].rotation, 1e-6)
-    );
-    assert_ne!(
-        compact_pose.local_transforms[3].rotation,
-        skeleton.rest_pose[3].rotation
-    );
-    assert_eq!(compact_pose.local_transforms[4], skeleton.rest_pose[4]);
+    assert_eq!(compact.graph_instance.state, full.graph_instance.state);
+    for bone in [3, 4] {
+        assert!(
+            compact_pose.local_transforms[bone]
+                .rotation
+                .abs_diff_eq(full_pose.local_transforms[bone].rotation, 1e-6)
+        );
+        assert_ne!(
+            compact_pose.local_transforms[bone].rotation,
+            skeleton.rest_pose[bone].rotation
+        );
+    }
 }
 
 #[test]
-fn complete_ik_chains_remap_and_omitted_chains_bypass_solver() {
+fn ik_chains_the_level_omits_solve_as_at_full_detail() {
     let skeleton = skeleton();
     for solver in [None, Some(ChainIKSolver::CCD), Some(ChainIKSolver::FABRIK)] {
         let node = if let Some(solver) = solver {
@@ -112,17 +113,121 @@ fn complete_ik_chains_remap_and_omitted_chains_bypass_solver() {
         };
         let graph = constraint_graph(node, 0);
         let (_, full) = run_constraint(&skeleton, &graph, 0);
-        let (_, compact) = run_constraint(&skeleton, &graph, 1);
-        for bone in [0, 1, 3] {
-            assert!(
-                compact.local_transforms[bone]
-                    .rotation
-                    .abs_diff_eq(full.local_transforms[bone].rotation, 1e-6)
-            );
+        // Level 1 requires the chain's tip; level 2 requires none of it.
+        for lod in [1, 2] {
+            let (_, compact) = run_constraint(&skeleton, &graph, lod);
+            for bone in [0, 1, 3] {
+                assert!(
+                    compact.local_transforms[bone]
+                        .rotation
+                        .abs_diff_eq(full.local_transforms[bone].rotation, 1e-6),
+                    "{solver:?} at level {lod}, bone {bone}"
+                );
+            }
         }
-        let (_, omitted) = run_constraint(&skeleton, &graph, 2);
-        assert_eq!(omitted.local_transforms, skeleton.rest_pose);
     }
+}
+
+#[test]
+fn full_body_effector_the_level_omits_solves_as_at_full_detail() {
+    let skeleton = skeleton();
+    let solver = FBIKSolverSettings {
+        iterations: 10,
+        mass_multiplier: 1.0,
+        allow_stretch: false,
+        max_angle: 180.0,
+        over_relaxation: 1.0,
+        root_behavior: FBIKRootBehavior::Pinned,
+    };
+    // The effector's chain starts at the root, so the whole body turns.
+    let effector = FBIKEffector {
+        bone_index: 2,
+        target_position_param: 0,
+        target_rotation_param: 1,
+        position_alpha: 1.0,
+        rotation_alpha: 0.0,
+        strength: 1.0,
+        chain_depth: 1,
+    };
+    let graph = constraint_graph(
+        GraphNode::FullBodyIK {
+            input: 0,
+            out: 1,
+            config: FullBodyIKConfig {
+                effectors: vec![effector],
+                bone_settings: Vec::new(),
+                solver,
+            },
+        },
+        0,
+    );
+    let (_, full) = run_constraint(&skeleton, &graph, 0);
+    assert_ne!(
+        full.local_transforms[0].rotation,
+        skeleton.rest_pose[0].rotation
+    );
+    // Level 1 requires the head but not the effector.
+    let (_, compact) = run_constraint(&skeleton, &graph, 1);
+    for bone in 0..4 {
+        assert!(
+            near(
+                &compact.local_transforms[bone],
+                &full.local_transforms[bone]
+            ),
+            "bone {bone}: {:?} at full detail, {:?} at level 1",
+            full.local_transforms[bone],
+            compact.local_transforms[bone]
+        );
+    }
+    assert_eq!(compact.local_transforms[4], skeleton.rest_pose[4]);
+}
+
+#[test]
+fn foot_placement_keeps_its_feet_chains_and_hip() {
+    let names = [
+        "root", "hip", "l_foot", "r_foot", "l_thigh", "l_shin", "l_ankle", "r_thigh", "r_shin",
+        "r_ankle", "tail",
+    ];
+    let mut skeleton = Skeleton::new(
+        names.map(str::to_owned).to_vec(),
+        vec![-1, 0, 0, 0, 0, 4, 5, 0, 7, 8, 0],
+        vec![BoneTransform::IDENTITY; names.len()],
+        vec![Mat4::IDENTITY; names.len()],
+    );
+    skeleton.bone_lods = vec![BoneLodLevel {
+        required_bones: Vec::new(),
+    }];
+    let graph = constraint_graph(
+        GraphNode::FootPlacement {
+            input: 0,
+            out: 1,
+            state_offset: 0,
+            config: FootPlacementConfig {
+                left_foot_bone: 2,
+                right_foot_bone: 3,
+                left_ik_chain: [4, 5, 6],
+                right_ik_chain: [7, 8, 9],
+                hip_bone: 1,
+                raycast_height: 1.0,
+                raycast_distance: 2.0,
+                foot_offset: 0.0,
+                hip_adjustment_speed: 10.0,
+                max_correction: 0.5,
+            },
+        },
+        16,
+    );
+    let mut animator = Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
+    animator.lod_level = 1;
+    let mut scratch = AnimationEntityEvaluationScratch::default();
+    evaluate(
+        &Arc::new(skeleton),
+        &graph,
+        &mut animator,
+        &mut scratch,
+        None,
+    );
+    assert_eq!(bound_bones(&scratch), (0..10).collect::<Vec<_>>());
 }
 
 #[test]

@@ -124,7 +124,14 @@ fn frame(
 ) {
     for (index, character) in characters.iter_mut().enumerate() {
         if let Some(bindings) = bindings.as_deref_mut() {
+            let source = AnimationBindingSource {
+                server: Some(server),
+                skeleton_id: graph.skeleton_id,
+                entity: None,
+                ragdoll: None,
+            };
             bindings.bind(
+                source,
                 skeleton,
                 graph,
                 &mut character.animator,

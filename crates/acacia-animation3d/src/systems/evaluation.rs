@@ -270,6 +270,7 @@ fn evaluate_single_entity_with_runtime(
         scratch,
         mut prefetch,
     } = runtime;
+    scratch.bind_unshared(options.asset_server, skeleton_id, skeleton, graph, animator);
     let lod = match scratch.prepare_lod(skeleton, graph, animator) {
         Ok(lod) => lod,
         Err(error) => {

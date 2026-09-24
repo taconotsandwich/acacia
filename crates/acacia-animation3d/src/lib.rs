@@ -79,6 +79,8 @@ pub use components::{
 };
 pub use curve::{AnimationCurve, InterpolationMode, Keyframe};
 #[cfg(feature = "runtime")]
+pub use graph::lod::{LodAsset, LodDependency, derive_lod_bones, lod_dependencies};
+#[cfg(feature = "runtime")]
 pub use graph::parameter::{AnimationParameters, ParameterLayout};
 #[cfg(feature = "runtime")]
 pub use montage::MontageHandle;
