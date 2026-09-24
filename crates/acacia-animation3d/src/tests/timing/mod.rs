@@ -8,6 +8,8 @@ mod streaming;
 
 #[cfg(feature = "runtime-render")]
 mod render;
+#[cfg(feature = "runtime-render")]
+mod view_lod;
 use crate::clip::streaming::{BakedClipSegment, ClipSegment};
 use crate::clip::{BoneTrack, LoopMode, RootMotionTrack};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
@@ -403,6 +405,28 @@ fn update_mode_round_trips_and_rejects_unknown_values() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn lod_mode_round_trips_and_rejects_unknown_values() {
+    for (mode, name) in [
+        (AnimationLodMode::View, "View"),
+        (AnimationLodMode::Manual, "Manual"),
+    ] {
+        let encoded = mode.encode_field();
+        assert_eq!(encoded, acacia_binary::Value::String(name.into()));
+        assert_eq!(
+            AnimationLodMode::decode_field("Animator3D", "LodMode", &encoded).unwrap(),
+            mode
+        );
+    }
+    for value in [
+        acacia_binary::Value::String("view".into()),
+        acacia_binary::Value::String("Auto".into()),
+        acacia_binary::Value::Integer(1),
+    ] {
+        assert!(AnimationLodMode::decode_field("Animator3D", "LodMode", &value).is_err());
+    }
 }
 
 #[test]

@@ -101,6 +101,20 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
                 animator.update_mode = mode;
             }
         }
+        AnimationCommand::SetAnimator3DLodMode { entity, mode } => {
+            if let Some(animator) =
+                world.get_component_mut::<acacia_animation3d::Animator3D>(entity)
+            {
+                animator.lod_mode = mode;
+            }
+        }
+        AnimationCommand::SetAnimator3DLodLevel { entity, level } => {
+            if let Some(animator) =
+                world.get_component_mut::<acacia_animation3d::Animator3D>(entity)
+            {
+                crate::ffi::animation::lod::pin_lod_level(animator, level);
+            }
+        }
         AnimationCommand::SetAnimator3DRootMotionMode { entity, mode } => {
             if world.is_alive(entity)
                 && let Some(animator) =

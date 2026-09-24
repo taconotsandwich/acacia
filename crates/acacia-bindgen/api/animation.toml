@@ -8,6 +8,15 @@ public = true
 variants = ["Frame", "Fixed"]
 
 [[types]]
+name = "AnimationLodMode"
+namespace = "Acacia.Engine"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["View", "Manual"]
+
+[[types]]
 name = "RagdollPhase"
 namespace = "Acacia.Engine.Animation3D"
 kind = "enum"
@@ -260,6 +269,42 @@ params = [
     { name = "mode", type = "u8" },
 ]
 doc = "Select the simulation clock that advances this animator (0 = frame, 1 = fixed)."
+
+[[functions]]
+name = "acacia_animator3d_get_lod_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read who sets the animator's bone LOD level (0 = view, 1 = manual)."
+
+[[functions]]
+name = "acacia_animator3d_set_lod_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "mode", type = "u8" },
+]
+doc = "Select who sets the animator's bone LOD level (0 = view, 1 = manual)."
+
+[[functions]]
+name = "acacia_animator3d_get_lod_level"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read the animator's bone LOD level (0 = full detail)."
+
+[[functions]]
+name = "acacia_animator3d_set_lod_level"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "level", type = "u8" },
+]
+doc = "Set the animator's bone LOD level and switch it to manual LOD mode."
 
 [[functions]]
 name = "acacia_animator3d_set_root_motion_mode"

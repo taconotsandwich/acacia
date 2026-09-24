@@ -62,6 +62,11 @@ pub use ragdoll::{
     acacia_animator3d_configure_ragdoll, acacia_animator3d_ragdoll_state,
     acacia_animator3d_ragdoll_transition,
 };
+pub(crate) mod lod;
+pub use lod::{
+    acacia_animator3d_get_lod_level, acacia_animator3d_get_lod_mode,
+    acacia_animator3d_set_lod_level, acacia_animator3d_set_lod_mode,
+};
 
 // ===========================================================================
 // Animator3D properties

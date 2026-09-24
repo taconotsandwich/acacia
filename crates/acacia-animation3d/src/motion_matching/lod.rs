@@ -7,7 +7,8 @@ pub struct MotionMatchLodConfig {
     pub lod0_query_rate: u8,
     /// Query rate at LOD 1.
     pub lod1_query_rate: u8,
-    /// At LOD 2+, fall back to simple blend space (no motion matching).
+    /// At LOD 2+, stop querying: the node keeps playing its current clip.
+    /// Otherwise LOD 2+ queries at twice the LOD 1 interval.
     pub lod2_fallback: bool,
 }
 
@@ -25,7 +26,8 @@ impl Default for MotionMatchLodConfig {
 
 /// Determine the effective query rate for a given LOD level.
 ///
-/// Returns `None` when motion matching should be skipped entirely (LOD 2+ with fallback enabled).
+/// Returns `None` when motion matching stops querying (LOD 2+ with the
+/// fallback enabled) and keeps playing its current clip.
 pub fn effective_query_rate(config: &MotionMatchLodConfig, lod_level: u8) -> Option<u8> {
     match lod_level {
         0 => Some(config.lod0_query_rate),

@@ -34,6 +34,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_int();
         #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_get_lod_level();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_get_lod_mode();
+        #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_root_motion_delta();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_root_motion_mode();
@@ -65,6 +69,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animator3d_set_graph();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_int();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_set_lod_level();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_set_lod_mode();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_root_motion_mode();
         #[cfg(feature = "acacia-animation3d")]
@@ -2326,6 +2334,10 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_int as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_get_lod_level as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_get_lod_mode as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_root_motion_delta as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_root_motion_mode as *const () as usize);
@@ -2357,6 +2369,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator3d_set_graph as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_int as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_set_lod_level as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_set_lod_mode as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_root_motion_mode as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]

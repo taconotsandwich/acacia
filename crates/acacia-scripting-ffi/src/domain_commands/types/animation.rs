@@ -45,6 +45,15 @@ pub enum AnimationCommand {
         entity: Entity,
         mode: acacia_animation3d::AnimationUpdateMode,
     },
+    SetAnimator3DLodMode {
+        entity: Entity,
+        mode: acacia_animation3d::AnimationLodMode,
+    },
+    /// Sets the level and switches the animator to manual LOD mode.
+    SetAnimator3DLodLevel {
+        entity: Entity,
+        level: u8,
+    },
     SetAnimator3DRootMotionMode {
         entity: Entity,
         mode: RootMotionMode,

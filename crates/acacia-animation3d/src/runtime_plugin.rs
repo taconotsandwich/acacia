@@ -124,6 +124,8 @@ impl Plugin for AnimationRuntimePlugin {
         add_default_resource::<ClipStreamingBudget>(app);
         add_default_resource::<ClipStreamingStats>(app);
 
+        #[cfg(feature = "runtime-render")]
+        install_view_lod(app);
         install_simulation::<false>(app, Phase::LateUpdate);
         install_simulation::<true>(app, Phase::FixedUpdate);
         #[cfg(feature = "physics")]
@@ -156,6 +158,20 @@ fn add_default_resource<R: acacia_core::Resource + Default>(app: &mut App) {
 
 fn animation_key(value: u64) -> ScheduleNodeKey {
     ScheduleNodeKey::new(0x4143_414e_494d_3344, value)
+}
+
+/// Early update runs once per frame, before the fixed ticks and the frame
+/// clock's evaluation, so both clocks see one level per frame.
+#[cfg(feature = "runtime-render")]
+fn install_view_lod(app: &mut App) {
+    add_default_resource::<crate::systems::AnimationViewLodVotes>(app);
+    app.schedule.upsert_system(
+        Phase::EarlyUpdate,
+        animation_key(8),
+        "AnimationViewLod",
+        ExecutionPlacement::AnyWorker,
+        crate::systems::select_animation_view_lod,
+    );
 }
 
 #[cfg(feature = "physics")]

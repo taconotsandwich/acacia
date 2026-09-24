@@ -29,6 +29,7 @@ use crate::graph::eval::{
     evaluate_detailed_with_instance,
 };
 use crate::graph::node::AnimationGraph;
+use crate::lod_mode::AnimationLodMode;
 use crate::montage::Montage;
 #[cfg(feature = "runtime-render")]
 use crate::morph::ScriptedMorphWeights;
@@ -66,6 +67,11 @@ include!("systems/presentation.rs");
 #[path = "systems/rollback.rs"]
 mod rollback;
 pub use rollback::AnimationSnapshot;
+#[cfg(feature = "runtime-render")]
+#[path = "systems/view_lod.rs"]
+mod view_lod;
+#[cfg(feature = "runtime-render")]
+pub use view_lod::{AnimationViewLodVotes, select_animation_view_lod};
 #[cfg(feature = "physics")]
 include!("systems/physics_coupling.rs");
 #[cfg(feature = "physics")]

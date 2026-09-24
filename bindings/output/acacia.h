@@ -136,6 +136,10 @@ typedef uint8_t acacia_animation_update_mode;
 #define ACACIA_ANIMATION_UPDATE_MODE_FRAME 0
 #define ACACIA_ANIMATION_UPDATE_MODE_FIXED 1
 
+typedef uint8_t acacia_animation_lod_mode;
+#define ACACIA_ANIMATION_LOD_MODE_VIEW 0
+#define ACACIA_ANIMATION_LOD_MODE_MANUAL 1
+
 typedef uint8_t acacia_ragdoll_phase;
 #define ACACIA_RAGDOLL_PHASE_ANIMATED 0
 #define ACACIA_RAGDOLL_PHASE_ENTERING 1
@@ -1557,6 +1561,10 @@ acacia_status_code acacia_animator3d_set_speed(acacia_entity entity, float speed
 acacia_status_code acacia_animator3d_get_root_motion_mode(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_animator3d_get_update_mode(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_animator3d_set_update_mode(acacia_entity entity, uint8_t mode);
+acacia_status_code acacia_animator3d_get_lod_mode(acacia_entity entity, uint8_t* out);
+acacia_status_code acacia_animator3d_set_lod_mode(acacia_entity entity, uint8_t mode);
+acacia_status_code acacia_animator3d_get_lod_level(acacia_entity entity, uint8_t* out);
+acacia_status_code acacia_animator3d_set_lod_level(acacia_entity entity, uint8_t level);
 acacia_status_code acacia_animator3d_set_root_motion_mode(acacia_entity entity, uint8_t mode);
 acacia_status_code acacia_animator3d_get_root_motion_delta(acacia_entity entity, acacia_root_motion_delta* out);
 acacia_status_code acacia_animator3d_is_tag_active(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t* out);

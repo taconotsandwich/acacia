@@ -23,6 +23,8 @@ pub mod ik;
 #[cfg(feature = "runtime")]
 pub mod inertialization;
 #[cfg(feature = "runtime")]
+pub mod lod_mode;
+#[cfg(feature = "runtime")]
 pub mod montage;
 #[cfg(feature = "runtime")]
 pub mod morph;
@@ -82,6 +84,8 @@ pub use curve::{AnimationCurve, InterpolationMode, Keyframe};
 pub use graph::lod::{LodAsset, LodDependency, derive_lod_bones, lod_dependencies};
 #[cfg(feature = "runtime")]
 pub use graph::parameter::{AnimationParameters, ParameterLayout};
+#[cfg(feature = "runtime")]
+pub use lod_mode::AnimationLodMode;
 #[cfg(feature = "runtime")]
 pub use montage::MontageHandle;
 #[cfg(feature = "runtime")]

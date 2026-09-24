@@ -27,6 +27,9 @@ mod retarget_goals;
 mod sampling;
 #[path = "scene.rs"]
 mod scene;
+#[cfg(feature = "runtime-render")]
+#[path = "view.rs"]
+mod view;
 #[path = "workload.rs"]
 mod workload;
 

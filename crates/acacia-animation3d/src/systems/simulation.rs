@@ -153,7 +153,7 @@ pub fn animation_evaluate<const FIXED: bool>(
             continue;
         }
 
-        let lod_level = animator.lod_level;
+        let motion_match_lod_level = motion_match_lod_level(animator);
         evaluate_single_entity_with_runtime(
             &skeleton_arc,
             &graph,
@@ -174,7 +174,7 @@ pub fn animation_evaluate<const FIXED: bool>(
                 physics_world,
                 entity_global: global.map(|transform| global_transform_to_mat4(*transform)),
                 tag_events: Some(&mut tag_events),
-                motion_match_lod_level: lod_level,
+                motion_match_lod_level,
                 motion_match_lod_config: Some(&motion_lod),
                 motion_match_async_queries: Some(&motion_async_queries),
                 scratch,
@@ -189,4 +189,14 @@ pub fn animation_evaluate<const FIXED: bool>(
     bindings.release_unused();
     evaluation_cache.bindings = bindings;
     evaluation_cache.finish_prefetch(FIXED, prefetch, &server, &mut stats);
+}
+
+/// The level motion matching throttles its queries by. The view may pick any
+/// animator's bones, but a fixed-step animator in View mode queries as at
+/// level 0, so the camera never changes when it queries.
+fn motion_match_lod_level(animator: &Animator3D) -> u8 {
+    match (animator.update_mode, animator.lod_mode) {
+        (AnimationUpdateMode::Fixed, AnimationLodMode::View) => 0,
+        _ => animator.lod_level,
+    }
 }

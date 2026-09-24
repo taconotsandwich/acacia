@@ -11,6 +11,15 @@ impl FfiAnimationUpdateMode {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiAnimationLodMode(pub u8);
+
+impl FfiAnimationLodMode {
+    pub const VIEW: Self = Self(0);
+    pub const MANUAL: Self = Self(1);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiRagdollPhase(pub u8);
 
 impl FfiRagdollPhase {

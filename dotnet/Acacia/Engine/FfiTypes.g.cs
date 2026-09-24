@@ -10,6 +10,12 @@ public enum AnimationUpdateMode : byte
     Fixed = 1,
 }
 
+public enum AnimationLodMode : byte
+{
+    View = 0,
+    Manual = 1,
+}
+
 public enum RagdollPhase : byte
 {
     Animated = 0,

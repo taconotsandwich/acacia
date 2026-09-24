@@ -24,6 +24,7 @@ pub struct AnimatorState {
     speed: f32,
     enabled: bool,
     update_mode: AnimationUpdateMode,
+    lod_mode: AnimationLodMode,
     lod_level: u8,
 }
 
@@ -113,6 +114,7 @@ impl Animator3D {
             speed: self.speed,
             enabled: self.enabled,
             update_mode: self.update_mode,
+            lod_mode: self.lod_mode,
             lod_level: self.lod_level,
         };
         validation::validate(&state, &graph)?;
@@ -144,6 +146,7 @@ impl Animator3D {
         self.speed = state.speed;
         self.enabled = state.enabled;
         self.update_mode = state.update_mode;
+        self.lod_mode = state.lod_mode;
         self.lod_level = state.lod_level;
         self.last_synced_graph = Some(graph);
         self.restore_revision = self.restore_revision.wrapping_add(1).max(1);

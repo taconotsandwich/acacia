@@ -11,6 +11,7 @@ use crate::graph::eval::GraphInstance;
 use crate::graph::hot_reload::transfer_state;
 use crate::graph::node::AnimationGraph;
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
+use crate::lod_mode::AnimationLodMode;
 use crate::montage::{Montage, MontageHandle, MontageInstance};
 use crate::root_motion::RootMotionMode;
 use crate::skeleton::{BoneTransform, Skeleton};
@@ -149,6 +150,8 @@ pub struct Animator3D {
     pub speed: f32,
     #[node_component(rename = "UpdateMode")]
     pub update_mode: AnimationUpdateMode,
+    #[node_component(rename = "LodMode", display = "LOD Mode")]
+    pub lod_mode: AnimationLodMode,
     #[node_component(rename = "LodLevel", display = "LOD Level")]
     pub lod_level: u8,
     #[node_component(skip, default = HashMap::new())]
@@ -172,6 +175,7 @@ impl Animator3D {
             root_motion_mode: RootMotionMode::default(),
             speed: 1.0,
             update_mode: AnimationUpdateMode::Frame,
+            lod_mode: AnimationLodMode::View,
             lod_level: 0,
             montage_instances: HashMap::new(),
             tag_tracker: ActiveTagTracker::new(),
@@ -190,6 +194,7 @@ impl Animator3D {
                 root_motion_mode: RootMotionMode::default(),
                 speed: 1.0,
                 update_mode: AnimationUpdateMode::Frame,
+                lod_mode: AnimationLodMode::View,
                 lod_level: 0,
                 montage_instances: HashMap::new(),
                 tag_tracker: ActiveTagTracker::new(),
@@ -206,6 +211,7 @@ impl Animator3D {
             root_motion_mode: RootMotionMode::default(),
             speed: 1.0,
             update_mode: AnimationUpdateMode::Frame,
+            lod_mode: AnimationLodMode::View,
             lod_level: 0,
             montage_instances: HashMap::new(),
             tag_tracker: ActiveTagTracker::new(),
