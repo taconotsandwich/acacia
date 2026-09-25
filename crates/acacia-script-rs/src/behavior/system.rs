@@ -3,7 +3,7 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::any::TypeId;
 
-use acacia_ecs::{Access, ComponentTypeId, System, World, WorldAccess};
+use acacia_ecs::{Access, System, World, WorldAccess};
 
 use crate::registry::ScriptTypeEntry;
 use crate::{NativeScriptRegistry, ScriptTypeId};
