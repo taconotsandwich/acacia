@@ -4,7 +4,6 @@ use super::*;
 fn cloning_inherited_disabled_child_as_root_resets_derived_state() {
     let mut world = setup_world();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     let parent = world.spawn();
     let child = world.spawn();
     world.set_parent(child, parent);
@@ -16,7 +15,7 @@ fn cloning_inherited_disabled_child_as_root_resets_derived_state() {
         .expect("live child clones");
 
     assert!(world.get_component::<Parent>(cloned).is_none());
-    assert!(world.get_component::<DisabledByParent>(cloned).is_none());
+    assert!(!world.is_disabled_by_parent(cloned));
     assert!(world.is_active_in_hierarchy(cloned));
 }
 

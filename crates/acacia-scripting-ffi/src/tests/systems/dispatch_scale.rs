@@ -42,7 +42,6 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
 
         let mut world = setup_world_with_dispatcher();
         world.register_component::<acacia_ecs::Disabled>("Disabled");
-        world.register_component::<acacia_ecs::DisabledByParent>("DisabledByParent");
 
         let mut script_types = Vec::with_capacity(TYPE_COUNT);
         for type_index in 0..TYPE_COUNT {

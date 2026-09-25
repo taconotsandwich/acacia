@@ -27,13 +27,9 @@ pub(crate) struct RowActivity {
 }
 
 impl RowActivity {
-    pub(crate) fn len(&self) -> usize {
-        self.activation.len()
-    }
-
     pub(crate) fn push(&mut self, inherited_inactive: bool, activation: RowActivation) {
         let row = self.activation.len();
-        if row % WORD_BITS == 0 {
+        if row.is_multiple_of(WORD_BITS) {
             self.inherited_inactive.push(0);
             self.chunk_max.push(RowActivation::default());
         }
@@ -61,12 +57,18 @@ impl RowActivity {
     }
 
     pub(crate) fn inherited_inactive(&self, row: usize) -> bool {
-        assert!(row < self.activation.len(), "row activity index out of range");
+        assert!(
+            row < self.activation.len(),
+            "row activity index out of range"
+        );
         self.inherited_inactive[row / WORD_BITS] & (1 << (row % WORD_BITS)) != 0
     }
 
     pub(crate) fn set_inherited_inactive(&mut self, row: usize, inactive: bool) {
-        assert!(row < self.activation.len(), "row activity index out of range");
+        assert!(
+            row < self.activation.len(),
+            "row activity index out of range"
+        );
         self.set_bit(row, inactive);
     }
 

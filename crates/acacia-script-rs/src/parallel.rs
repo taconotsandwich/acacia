@@ -97,7 +97,7 @@ use core::mem;
 use acacia_core::__private::collections::HashSet;
 use acacia_core::__private::sync::{Mutex, MutexGuard};
 
-use acacia_ecs::{Access, ComponentTypeId, DisabledByParent, Entity, System, World, WorldAccess};
+use acacia_ecs::{Access, ComponentTypeId, Entity, System, World, WorldAccess};
 use acacia_scripting_core::script_commands::{apply_core_commands, CoreCommand};
 
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
@@ -184,8 +184,6 @@ pub struct DeclaredScriptNode {
     tick_thunk: Option<CallbackThunk>,
     /// The per-type started-set shared with this type's other stage nodes.
     started: StartedSet,
-    /// Host-consistent id of the `Disabled` marker (own-row activeness gate).
-    disabled_cid: ComponentTypeId,
     /// The host's script-facing allowlists, from which this node rebuilds its
     /// per-pass seams. Owned (`Arc`s) because the node runs on a worker thread
     /// with no access to the shared registry.
@@ -467,23 +465,9 @@ impl DeclaredScriptNode {
         entities
     }
 
-    /// Whether `entity` is active in the hierarchy, mirroring
-    /// [`acacia_ecs::World::is_active_in_hierarchy`] over the declared cell: alive,
-    /// no own `Disabled` marker, and not `DisabledByParent(true)`.
+    /// Whether `entity` is active in the hierarchy.
     fn is_active(&self, cell: WorldAccess<'_>, entity: Entity) -> bool {
-        if !cell.is_alive(entity) {
-            return false;
-        }
-        if cell.has_component_by_id(entity, self.disabled_cid) {
-            return false;
-        }
-        if cell
-            .get_component::<DisabledByParent>(entity)
-            .is_some_and(|gate| gate.0)
-        {
-            return false;
-        }
-        true
+        cell.is_active_in_hierarchy(entity)
     }
 
     /// The subset of `active` not yet in the started-set.

@@ -21,8 +21,7 @@ use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 
 use acacia_ecs::{
-    Children, Component, ComponentTypeId, Disabled, DisabledByParent, Entity, Name, Parent, World,
-    WorldAccess,
+    Children, Component, ComponentTypeId, Disabled, Entity, Name, Parent, World, WorldAccess,
 };
 use acacia_scripting_core::script_commands;
 
@@ -119,5 +118,4 @@ fn attach_value<T: Send + Sync + 'static>(
 fn register_hierarchy(world: &mut World) {
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    world.register_component::<DisabledByParent>("DisabledByParent");
 }

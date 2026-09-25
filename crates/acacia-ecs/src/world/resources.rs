@@ -60,6 +60,7 @@ impl World {
 
     pub fn swap_events(&mut self) {
         self.events.swap_all();
+        self.despawn_log.swap();
     }
 
     // ------------------------------------------------------------------

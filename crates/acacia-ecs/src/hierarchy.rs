@@ -7,8 +7,7 @@ use acacia_core::{ComponentTypeId, Entity};
 use acacia_derive::Component;
 use smallvec::SmallVec;
 
-use crate::command::Bundle;
-use crate::disable::{Disabled, DisabledByParent};
+use crate::disable::Disabled;
 #[cfg(feature = "dimension-2d")]
 use crate::transform2d::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
@@ -117,10 +116,9 @@ impl World {
         let parent_disabled =
             self.get::<Disabled>(parent).is_some() || self.is_disabled_by_parent(parent);
 
-        // Parent and inherited activity enter storage together. First-time
-        // parenting is one transition; reparenting overwrites both values in
-        // place without moving the child at all.
-        (Parent(parent), DisabledByParent(parent_disabled)).apply(child, self);
+        // Reparenting overwrites `Parent` in place without moving the child.
+        self.insert(child, Parent(parent));
+        self.set_disabled_by_parent(child, parent_disabled);
 
         if let Some(children) = self.get_component_mut::<Children>(parent) {
             if !children.0.contains(&child) {
@@ -168,9 +166,7 @@ impl World {
         }
         self.mark_hierarchy_transform_dirty(child);
 
-        // A detached node has no disabled ancestor. Keep the derived component
-        // in place and mutate its value so future hierarchy toggles are
-        // nonstructural.
+        // A detached node has no disabled ancestor.
         self.set_disabled_by_parent(child, false);
         if self.get::<Disabled>(child).is_none() {
             self.propagate_enabled(child);

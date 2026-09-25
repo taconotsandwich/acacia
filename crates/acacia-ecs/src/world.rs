@@ -276,6 +276,8 @@ pub struct World {
     /// Entities whose despawn observers are currently running. Prevents an
     /// observer from dispatching the same entity's observers recursively.
     despawn_in_progress: HashSet<Entity>,
+    /// Recent despawns, reported by [`iter_activity_changes`](Self::iter_activity_changes).
+    despawn_log: activity::DespawnLog,
     /// Observers fired once per cloned entity at the end of
     /// [`clone_single_entity`](Self::clone_single_entity), after the clone's
     /// component storage is populated (with `Parent`/`Children` still unset).
@@ -304,6 +306,7 @@ pub struct World {
     structural_epoch: u64,
 }
 
+mod activity;
 mod clone;
 mod component;
 mod dynamic;

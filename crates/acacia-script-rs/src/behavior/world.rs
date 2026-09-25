@@ -4,7 +4,7 @@ use super::{BehaviorFault, BehaviorInput, BehaviorStep, BehaviorThunk, WaitCondi
 use crate::invoke::{DeferredScope, FrameTiming};
 use crate::lifecycle::DeclaredToggleScope;
 use crate::{Callback, ScriptCtx, ScriptSeams};
-use acacia_ecs::{Access, ComponentTypeId, Disabled, DisabledByParent, Entity, World, WorldAccess};
+use acacia_ecs::{Access, ComponentTypeId, Entity, World, WorldAccess};
 use acacia_scripting_core::script_commands::{self, DeferredWorldScope};
 
 pub(super) enum WorldService<'w> {
@@ -24,12 +24,7 @@ impl WorldService<'_> {
         }
     }
     pub fn is_active(&self, entity: Entity) -> bool {
-        let world = self.view();
-        world.is_alive(entity)
-            && !world.has_component_by_id(entity, ComponentTypeId::of::<Disabled>())
-            && !world
-                .get_component::<DisabledByParent>(entity)
-                .is_some_and(|gate| gate.0)
+        self.view().is_active_in_hierarchy(entity)
     }
     pub fn resume(
         &mut self,

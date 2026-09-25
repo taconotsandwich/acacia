@@ -4,6 +4,7 @@ use alloc::vec::Vec;
 
 use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 
+use super::activity::{RowActivation, RowActivity};
 use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{
     ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
@@ -12,6 +13,7 @@ use crate::column::{
     ByteColumn, ColumnCell, ColumnRegistration, ColumnSet, ComponentColumn, ComponentSlot,
     ComponentSlotMut, ComponentSource, OwnedColumn, SplitBorrow, TypedColumn,
 };
+use crate::disable::Disabled;
 
 /// A table that stores all entities sharing the exact same set of component
 /// types. Storage is SoA (Structure of Arrays): each component type occupies
@@ -28,6 +30,8 @@ pub struct ArchetypeTable {
     /// Per-component row versions. Storage is fixed per row and does not grow
     /// with the number of systems or external change readers.
     pub(super) changes: HashMap<ComponentTypeId, ComponentChangeTrackers>,
+    /// Per-row hierarchy activity, kept in lockstep with `entities`.
+    pub(super) activity: RowActivity,
 }
 
 impl ArchetypeTable {
@@ -68,6 +72,7 @@ impl ArchetypeTable {
             entities: Vec::new(),
             columns,
             changes,
+            activity: RowActivity::default(),
         }
     }
 
@@ -148,6 +153,7 @@ impl ArchetypeTable {
                 .unwrap_or_else(|| panic!("component type {:?} has no change tracker", type_id))
                 .push(*change);
         }
+        self.activity.push(false, RowActivation::default());
 
         row
     }
@@ -180,6 +186,7 @@ impl ArchetypeTable {
         for trackers in self.changes.values_mut() {
             trackers.swap_remove(row);
         }
+        self.activity.swap_remove(row);
 
         if let Some(payload) = first_panic {
             resume_unwind(payload);
@@ -483,5 +490,28 @@ impl ArchetypeTable {
     #[inline]
     pub fn has_component(&self, type_id: ComponentTypeId) -> bool {
         self.columns.contains_key(&type_id)
+    }
+
+    /// Return `true` if this table stores entities whose own active state is
+    /// false.
+    #[inline]
+    pub(crate) fn is_self_disabled(&self) -> bool {
+        self.has_component(ComponentTypeId::of::<Disabled>())
+    }
+
+    /// Return `true` if the entity at `row` is active in the hierarchy.
+    #[inline]
+    pub(crate) fn row_active(&self, row: usize) -> bool {
+        !self.is_self_disabled() && !self.activity.inherited_inactive(row)
+    }
+
+    #[inline]
+    pub(crate) fn activity(&self) -> &RowActivity {
+        &self.activity
+    }
+
+    #[inline]
+    pub(crate) fn activity_mut(&mut self) -> &mut RowActivity {
+        &mut self.activity
     }
 }

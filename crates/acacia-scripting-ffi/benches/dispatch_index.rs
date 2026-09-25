@@ -1,5 +1,5 @@
 use acacia_benchmark_support::criterion_parameterized_cases;
-use acacia_ecs::{Disabled, DisabledByParent, World};
+use acacia_ecs::{Disabled, World};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
@@ -116,7 +116,6 @@ fn mixed_dispatch_world(entity_count: usize, sample_seed: u64) -> World {
 
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
 
     let mut type_map = ScriptTypeMap::new();
     for type_index in 0..TYPE_COUNT {

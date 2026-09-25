@@ -17,7 +17,6 @@ fn filled(rows: usize, inactive: impl Fn(usize) -> bool) -> RowActivity {
 #[test]
 fn push_and_set_track_bits_per_row() {
     let mut activity = filled(130, |row| row % 3 == 0);
-    assert_eq!(activity.len(), 130);
     for row in 0..130 {
         assert_eq!(activity.inherited_inactive(row), row % 3 == 0, "row {row}");
     }
@@ -39,7 +38,6 @@ fn swap_remove_moves_last_row_bit_and_stamps() {
 
     activity.swap_remove(3);
 
-    assert_eq!(activity.len(), 64);
     assert!(activity.inherited_inactive(3));
     assert_eq!(
         activity.activation(3),

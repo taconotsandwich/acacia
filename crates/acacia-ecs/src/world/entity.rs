@@ -31,6 +31,7 @@ impl World {
             multi_instance_map: MultiInstanceMap::new(),
             despawn_observers: Vec::new(),
             despawn_in_progress: HashSet::new(),
+            despawn_log: activity::DespawnLog::default(),
             clone_observers: Vec::new(),
             keyed_clone_observers: HashSet::new(),
             recursive_clone_scopes: Vec::new(),
@@ -194,6 +195,9 @@ impl World {
         if let Some(uuid) = self.entity_ids.remove(&entity) {
             self.id_to_entity.remove(&uuid);
         }
+
+        let cursor = self.next_change_cursor();
+        self.despawn_log.push(entity, cursor);
 
         // Bump generation to invalidate outstanding handles.
         {

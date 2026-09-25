@@ -3,7 +3,7 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::any::TypeId;
 
-use acacia_ecs::{Access, ComponentTypeId, Disabled, DisabledByParent, System, World, WorldAccess};
+use acacia_ecs::{Access, ComponentTypeId, System, World, WorldAccess};
 
 use crate::registry::ScriptTypeEntry;
 use crate::{NativeScriptRegistry, ScriptTypeId};
@@ -25,8 +25,6 @@ pub(super) fn declared_entries(registry: &NativeScriptRegistry) -> Vec<&ScriptTy
 pub(super) fn node_access(entry: &ScriptTypeEntry) -> Access {
     let mut access = crate::parallel::build_declared_node_access(
         entry.resolved_access().expect("declared script"),
-        ComponentTypeId::of::<Disabled>(),
-        ComponentTypeId::of::<DisabledByParent>(),
     );
     access.add_resource_read(TypeId::of::<BehaviorBatch>());
     access

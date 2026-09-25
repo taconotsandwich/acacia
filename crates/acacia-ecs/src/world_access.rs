@@ -313,6 +313,12 @@ impl<'w> WorldAccess<'w> {
         self.world.entity_location(entity).is_some()
     }
 
+    /// Whether `entity` is active in the hierarchy. Needs no declared access:
+    /// activity changes only under exclusive world access.
+    pub fn is_active_in_hierarchy(&self, entity: Entity) -> bool {
+        self.world.is_active_in_hierarchy(entity)
+    }
+
     /// Whether `entity` carries a component of `type_id`.
     pub fn has_component_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> bool {
         #[cfg(debug_assertions)]
@@ -413,7 +419,6 @@ impl<'w> WorldAccess<'w> {
             for &type_id in table.component_types() {
                 if type_id == ComponentTypeId::of::<crate::hierarchy::Parent>()
                     || type_id == ComponentTypeId::of::<Children>()
-                    || type_id == ComponentTypeId::of::<crate::disable::DisabledByParent>()
                     || table.get_owned_column(type_id).is_none()
                 {
                     continue;

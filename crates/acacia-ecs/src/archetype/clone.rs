@@ -32,6 +32,7 @@ impl ArchetypeTable {
             entities: self.entities.clone(),
             columns,
             changes,
+            activity: self.activity.clone(),
         }
     }
 }

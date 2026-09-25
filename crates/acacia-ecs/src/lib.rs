@@ -67,7 +67,7 @@ pub use change_detection::{ChangeCursor, ChangeRead, ChangeReader, ComponentChan
 pub use column::{ComponentSlot, ComponentSlotMut, SplitBorrow};
 pub use command::{Bundle, Command, CommandQueue, Commands};
 pub use component::Component;
-pub use disable::{Active, Disabled, DisabledByParent};
+pub use disable::{Active, ActivityChange, Disabled};
 pub use dynamic::DynamicComponents;
 pub use event::{Event, EventQueue, Events};
 pub use hierarchy::{Children, Parent};

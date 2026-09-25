@@ -29,7 +29,6 @@ fn phase_activity_world(target_initially_active: bool) -> (World, Entity) {
     reset_counts();
     let mut world = setup_world_with_dispatcher();
     world.register_component::<acacia_ecs::Disabled>("Disabled");
-    world.register_component::<acacia_ecs::DisabledByParent>("DisabledByParent");
     let update_type = ScriptTypeId(575);
     let late_type = ScriptTypeId(576);
     register_script_type(

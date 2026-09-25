@@ -1,4 +1,4 @@
-use acacia_ecs::{Disabled, DisabledByParent};
+use acacia_ecs::Disabled;
 use acacia_scripting_core::script_host::{GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{ManagedScriptEntry, ScriptTypeMap};
@@ -10,7 +10,6 @@ use crate::systems::index::{ensure_dispatch_index, index_attached_script};
 fn marking_started_skips_same_key_replacement_attachment() {
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     let entity = world.spawn();
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
     let script_type_id = ScriptTypeId(1);

@@ -102,7 +102,6 @@ fn live_apply_restores_native_state_after_late_component_failure() {
     let entity = world.spawn();
     let node_id = world.assign_id(entity);
     world.register_component::<acacia_ecs::Disabled>("Disabled");
-    world.register_component::<acacia_ecs::DisabledByParent>("DisabledByParent");
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<LocalTransform2D>("LocalTransform2D");

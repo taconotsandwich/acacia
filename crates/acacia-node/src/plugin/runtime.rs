@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 use acacia_api_desc as desc;
 use acacia_core::Entity;
 use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
-use acacia_ecs::disable::{Disabled, DisabledByParent};
+use acacia_ecs::disable::Disabled;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::tags::{GameTag, Layers, Name};
 #[cfg(feature = "dimension-2d")]
@@ -46,7 +46,6 @@ pub fn register_node_runtime_components(world: &mut World) {
     Name::register(world);
     GameTag::register(world);
     world.register_clonable_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     NodeInstance::register(world);
     NodeInstanceSource::register(world);
 }

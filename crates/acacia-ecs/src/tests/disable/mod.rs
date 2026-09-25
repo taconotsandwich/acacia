@@ -2,9 +2,7 @@ use super::*;
 use crate::hierarchy::{Children, Parent};
 
 fn inherited_disabled(world: &World, entity: Entity) -> bool {
-    world
-        .get::<DisabledByParent>(entity)
-        .is_some_and(|state| state.0)
+    world.is_disabled_by_parent(entity)
 }
 
 fn setup_world() -> World {
@@ -12,7 +10,6 @@ fn setup_world() -> World {
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     world.register_clonable_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     world
 }
 
@@ -198,9 +195,6 @@ fn active_filter_reads_row_local_inherited_state() {
     world.query_each::<Entity, Active>(|entity| active.push(entity));
     assert!(!active.contains(&root));
     assert!(!active.contains(&child));
-
-    let conflicting_query = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
-        world.query_each_mut::<&mut DisabledByParent, Active>(|_| {});
-    }));
-    assert!(conflicting_query.is_err());
 }
+
+mod activity;

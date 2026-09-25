@@ -260,11 +260,13 @@ impl Default for Archetypes {
 // Tests
 // ---------------------------------------------------------------------------
 
+mod activity;
 mod clone;
 mod occupancy;
 mod table;
 mod transfer;
 
+pub(crate) use activity::RowActivity;
 pub use table::ArchetypeTable;
 
 #[cfg(test)]

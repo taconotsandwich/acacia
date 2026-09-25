@@ -62,6 +62,10 @@ impl Archetypes {
 
         let new_row = target_table.entities.len();
         target_table.entities.push(entity);
+        target_table.activity.push(
+            source_table.activity.inherited_inactive(source_row),
+            source_table.activity.activation(source_row),
+        );
 
         for type_id in target_types {
             let change = if let Some(source) = added_types
@@ -120,6 +124,7 @@ impl Archetypes {
         for trackers in source_table.changes.values_mut() {
             trackers.swap_remove(source_row);
         }
+        source_table.activity.swap_remove(source_row);
         let swapped = if source_row == last {
             None
         } else {

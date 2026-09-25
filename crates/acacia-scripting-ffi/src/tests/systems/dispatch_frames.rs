@@ -187,7 +187,6 @@ fn active_hierarchy_transition_dispatches_enable_disable_once() {
 
     let mut world = setup_world_with_dispatcher();
     world.register_component::<acacia_ecs::Disabled>("Disabled");
-    world.register_component::<acacia_ecs::DisabledByParent>("DisabledByParent");
     let entity = world.spawn();
     let tid = ScriptTypeId(40);
     register_script_type(&mut world, tid, "ActiveTest", CallbackMask::ALL);
@@ -216,7 +215,6 @@ fn despawn_after_hierarchy_deactivation_does_not_disable_twice() {
 
     let mut world = setup_world_with_dispatcher();
     world.register_component::<acacia_ecs::Disabled>("Disabled");
-    world.register_component::<acacia_ecs::DisabledByParent>("DisabledByParent");
     install_script_teardown_observer(&mut world);
     let entity = world.spawn();
     let tid = ScriptTypeId(44);
@@ -245,7 +243,6 @@ fn active_transitions_steady_state_makes_no_managed_crossings() {
 
     let mut world = setup_world_with_dispatcher();
     world.register_component::<acacia_ecs::Disabled>("Disabled");
-    world.register_component::<acacia_ecs::DisabledByParent>("DisabledByParent");
     let entity = world.spawn();
     let tid = ScriptTypeId(41);
     register_script_type(&mut world, tid, "ActiveSteady", CallbackMask::ALL);
@@ -279,7 +276,6 @@ fn active_transitions_steady_state_does_not_mark_script_slots_changed() {
 
     let mut world = setup_world_with_dispatcher();
     world.register_component::<acacia_ecs::Disabled>("Disabled");
-    world.register_component::<acacia_ecs::DisabledByParent>("DisabledByParent");
     let entity = world.spawn();
     let tid = ScriptTypeId(42);
     register_script_type(&mut world, tid, "ActiveUnchanged", CallbackMask::ALL);

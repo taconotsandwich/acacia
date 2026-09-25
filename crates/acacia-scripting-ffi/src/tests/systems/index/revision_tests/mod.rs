@@ -24,7 +24,6 @@ fn slot(entity: Entity, handle: u64, mask: CallbackMask, started: bool) -> Scrip
 fn empty_world(script_type_id: ScriptTypeId, mask: CallbackMask) -> World {
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     let mut map = ScriptTypeMap::new();
     register(&mut map, script_type_id, mask);
     world.insert_resource(map);

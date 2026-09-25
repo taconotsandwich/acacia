@@ -1,7 +1,7 @@
 use alloc::sync::Arc;
 
 use super::*;
-use crate::disable::{Disabled, DisabledByParent};
+use crate::disable::Disabled;
 use crate::world::ComponentHook;
 use acacia_core::{ComponentTypeId, RemovalPolicy};
 
@@ -502,7 +502,6 @@ fn collect_descendants_dead_entity() {
 fn malformed_cycle_is_bounded_across_hierarchy_operations() {
     let mut world = setup_world();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
 
     let first = world.spawn();
     let second = world.spawn();
@@ -520,14 +519,10 @@ fn malformed_cycle_is_bounded_across_hierarchy_operations() {
 
     world.set_active(first, false);
     assert!(world.get::<Disabled>(first).is_some());
-    assert!(world.get::<DisabledByParent>(first).is_none());
-    assert!(world
-        .get::<DisabledByParent>(second)
-        .is_some_and(|state| state.0));
+    assert!(!world.is_disabled_by_parent(first));
+    assert!(world.is_disabled_by_parent(second));
     world.set_active(first, true);
-    assert!(!world
-        .get::<DisabledByParent>(second)
-        .is_some_and(|state| state.0));
+    assert!(!world.is_disabled_by_parent(second));
 
     let cloned = world.clone_entity_recursive(first, None).unwrap();
     assert_eq!(world.collect_descendants(cloned).len(), 1);
@@ -548,7 +543,6 @@ fn deep_hierarchy_operations_are_stack_safe() {
 
     let mut world = setup_world();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     let entities = build_chain(&mut world, ENTITY_COUNT);
     let root = entities[0];
     let leaf = entities[ENTITY_COUNT - 1];
@@ -558,13 +552,9 @@ fn deep_hierarchy_operations_are_stack_safe() {
     assert_eq!(descendants.last(), Some(&leaf));
 
     world.set_active(root, false);
-    assert!(world
-        .get::<DisabledByParent>(leaf)
-        .is_some_and(|state| state.0));
+    assert!(world.is_disabled_by_parent(leaf));
     world.set_active(root, true);
-    assert!(!world
-        .get::<DisabledByParent>(leaf)
-        .is_some_and(|state| state.0));
+    assert!(!world.is_disabled_by_parent(leaf));
 
     let cloned = world.clone_entity_recursive(root, None).unwrap();
     assert_eq!(world.collect_descendants(cloned).len(), ENTITY_COUNT - 1);

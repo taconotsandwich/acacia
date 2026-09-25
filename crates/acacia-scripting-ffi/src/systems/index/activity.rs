@@ -1,7 +1,7 @@
 use super::*;
 
 impl ScriptDispatchIndex {
-    pub(super) fn mark_activity_dirty(&mut self, entity: Entity) {
+    fn mark_activity_dirty(&mut self, entity: Entity) {
         if self.by_entity.contains_key(&entity) {
             self.phase_activity_dirty.insert(entity);
             self.transition_activity_dirty.insert(entity);
@@ -11,7 +11,7 @@ impl ScriptDispatchIndex {
     pub(crate) fn capture_activity_changes(&mut self, world: &World) {
         let read = world.change_read(&self.activity_changes);
         let changed = world
-            .iter_component_changes_by_id(ComponentTypeId::of::<DisabledByParent>(), read)
+            .iter_activity_changes(read)
             .map(|change| change.entity)
             .filter(|entity| self.by_entity.contains_key(entity))
             .collect::<Vec<_>>();

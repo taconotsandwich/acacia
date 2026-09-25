@@ -6,7 +6,6 @@ fn delayed_placeholder_adoption_keeps_store_order_after_rebuild() {
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     let early = world.spawn();
     let late = world.spawn();
 

@@ -15,7 +15,7 @@ use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::thread_local;
 
-use acacia_ecs::{Children, DisabledByParent, Entity, Parent, World, WorldAccess};
+use acacia_ecs::{Children, Entity, Parent, World, WorldAccess};
 
 use super::*;
 use crate::{ScriptCtx, ScriptSeams};
@@ -94,7 +94,6 @@ fn world_with_nodes() -> (World, Entity, Entity, Entity) {
     let mut world = World::new();
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     let prototype = world.spawn();
     let target = world.spawn();
     let caller = world.spawn();

@@ -1,42 +1,9 @@
 use super::*;
 
 #[test]
-fn dispatch_activity_hooks_install_once_across_metadata_revisions() {
+fn replacing_or_removing_type_map_rebuilds_the_index() {
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
-
-    let mut map = ScriptTypeMap::new();
-    register(
-        &mut map,
-        ScriptTypeId(1),
-        CallbackMask(CallbackMask::CB_UPDATE),
-    );
-    world.insert_resource(map);
-
-    assert!(ensure_dispatch_index(&mut world));
-    assert_eq!(hook_installation_count(&world), 1);
-
-    for _ in 0..4_096 {
-        assert!(ensure_dispatch_index(&mut world));
-    }
-    assert_eq!(hook_installation_count(&world), 1);
-
-    register(
-        world.resource_mut::<ScriptTypeMap>(),
-        ScriptTypeId(2),
-        CallbackMask(CallbackMask::CB_FIXED),
-    );
-    assert!(ensure_dispatch_index(&mut world));
-
-    assert_eq!(hook_installation_count(&world), 1);
-}
-
-#[test]
-fn replacing_or_removing_type_map_preserves_installed_activity_hooks() {
-    let mut world = World::new();
-    world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
 
     let mut original_map = ScriptTypeMap::new();
     register(&mut original_map, ScriptTypeId(10), CallbackMask::ALL);
@@ -48,19 +15,14 @@ fn replacing_or_removing_type_map_preserves_installed_activity_hooks() {
     world.insert_resource(replacement_map);
     assert!(ensure_dispatch_index(&mut world));
 
-    assert_eq!(hook_installation_count(&world), 1);
-
     world.remove_resource::<ScriptTypeMap>();
     assert!(!ensure_dispatch_index(&mut world));
     assert!(world.get_resource::<ScriptDispatchIndex>().is_none());
-    assert_eq!(hook_installation_count(&world), 1);
 
     let mut restored_map = ScriptTypeMap::new();
     register(&mut restored_map, ScriptTypeId(30), CallbackMask::ALL);
     world.insert_resource(restored_map);
     assert!(ensure_dispatch_index(&mut world));
-
-    assert_eq!(hook_installation_count(&world), 1);
 }
 
 #[test]
@@ -137,7 +99,6 @@ fn metadata_sync_readds_live_storage_when_type_is_reregistered() {
     let script_type = ScriptTypeId(21);
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     let mut map = ScriptTypeMap::new();
     register(&mut map, script_type, CallbackMask(CallbackMask::CB_UPDATE));
     world.insert_resource(map);
@@ -195,7 +156,6 @@ fn full_rebuild_uses_registered_callback_mask_instead_of_stale_slot_mask() {
     let script_type = ScriptTypeId(22);
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     let mut map = ScriptTypeMap::new();
     register(&mut map, script_type, CallbackMask(CallbackMask::CB_FIXED));
     world.insert_resource(map);

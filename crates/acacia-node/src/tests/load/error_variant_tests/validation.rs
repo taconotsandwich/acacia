@@ -8,7 +8,7 @@ use crate::registry::NodeComponentRegistry;
 use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
-use acacia_ecs::{Disabled, DisabledByParent, World};
+use acacia_ecs::{Disabled, World};
 
 fn setup_world() -> World {
     let mut world = World::new();

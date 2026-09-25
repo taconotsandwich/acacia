@@ -15,9 +15,7 @@ use core::any::TypeId;
 use acacia_core::__private::collections::HashSet;
 use acacia_core::__private::sync::Mutex;
 
-use acacia_ecs::{
-    Access, ComponentTypeId, Disabled, DisabledByParent, ExecutionPlacement, Schedule,
-};
+use acacia_ecs::{Access, ComponentTypeId, ExecutionPlacement, Schedule};
 use acacia_scripting_core::schedule_sets::{
     NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET,
     NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
@@ -37,8 +35,7 @@ use super::{Allowlists, DeclaredScriptNode, DeclaredStage, StartedSet};
 /// Build a declared node's [`Access`]: the script's resolved access (declared
 /// reads/writes plus the implicit `&mut self` write) widened with the read-only
 /// data the runner itself touches - `TimeResource`, the per-instance lifecycle
-/// table it gates on ([`NativeScriptStates`]), the two hierarchy-gate components,
-/// and the entity-allocator / structural-allocation reads its liveness and
+/// table it gates on ([`NativeScriptStates`]), and the entity-allocator / structural-allocation reads its liveness and
 /// archetype scans need.
 ///
 /// Every widening is a **read**, so it can only serialize this node against a
@@ -49,11 +46,7 @@ use super::{Allowlists, DeclaredScriptNode, DeclaredStage, StartedSet};
 /// [`Access::add_resource_read`] panic on a read-after-write. For the lifecycle
 /// table the guard is vacuous - it is not on the host's script-facing resource
 /// allowlist, so no script can declare it - but the shape stays uniform.
-pub(crate) fn build_declared_node_access(
-    resolved: &Access,
-    disabled_cid: ComponentTypeId,
-    dbp_cid: ComponentTypeId,
-) -> Access {
+pub(crate) fn build_declared_node_access(resolved: &Access) -> Access {
     let mut access = resolved.clone();
 
     for tid in [
@@ -65,14 +58,9 @@ pub(crate) fn build_declared_node_access(
         }
     }
 
-    for cid in [
-        disabled_cid,
-        dbp_cid,
-        ComponentTypeId::of::<crate::behavior::Behaviors>(),
-    ] {
-        if !access.component_writes().contains(&cid) {
-            access.add_component_read(cid);
-        }
+    let behaviors = ComponentTypeId::of::<crate::behavior::Behaviors>();
+    if !access.component_writes().contains(&behaviors) {
+        access.add_component_read(behaviors);
     }
 
     access.add_entity_allocator_read();
@@ -88,7 +76,6 @@ fn make_node(
     cid: ComponentTypeId,
     access: Access,
     started: StartedSet,
-    disabled_cid: ComponentTypeId,
     allowlists: Allowlists,
 ) -> DeclaredScriptNode {
     let suffix = match stage {
@@ -119,7 +106,6 @@ fn make_node(
             DeclaredStage::LateUpdate => entry.callback(Callback::LateUpdate),
         },
         started,
-        disabled_cid,
         allowlists,
         pending: Vec::new(),
         pending_states: Vec::new(),
@@ -148,8 +134,6 @@ pub fn install_declared_script_nodes(
     schedule: &mut Schedule,
     registry: &NativeScriptRegistry,
 ) -> usize {
-    let disabled_cid = ComponentTypeId::of::<Disabled>();
-    let dbp_cid = ComponentTypeId::of::<DisabledByParent>();
     let allowlists = Allowlists::from_registry(registry);
 
     let mut declared: Vec<&ScriptTypeEntry> = registry
@@ -166,7 +150,7 @@ pub fn install_declared_script_nodes(
         let resolved = entry
             .resolved_access()
             .expect("filtered to a resolved access above");
-        let node_access = build_declared_node_access(resolved, disabled_cid, dbp_cid);
+        let node_access = build_declared_node_access(resolved);
         let started: StartedSet = Arc::new(Mutex::new(HashSet::new()));
 
         let has_start = entry.callback(Callback::Start).is_some();
@@ -198,7 +182,6 @@ pub fn install_declared_script_nodes(
                 cid,
                 node_access.clone(),
                 started.clone(),
-                disabled_cid,
                 allowlists.clone(),
             );
             schedule.upsert_boxed_system(
@@ -218,7 +201,6 @@ pub fn install_declared_script_nodes(
                 cid,
                 node_access.clone(),
                 started.clone(),
-                disabled_cid,
                 allowlists.clone(),
             );
             schedule.upsert_boxed_system(
@@ -238,7 +220,6 @@ pub fn install_declared_script_nodes(
                 cid,
                 node_access,
                 started,
-                disabled_cid,
                 allowlists.clone(),
             );
             schedule.upsert_boxed_system(
