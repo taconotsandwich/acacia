@@ -62,7 +62,7 @@ fn oracle_app() -> App {
     let config = oracle_config();
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    plugins::pipeline::add_platform_plugins_for_config(&mut app, &config);
+    crate::plugins::add_platform_plugins_for_config(&mut app, &config);
     if let Some(failure) = app.world.get_resource::<StartupFailure>() {
         panic!("oracle app failed to start: {}", failure.summary());
     }
