@@ -174,8 +174,8 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
     MANAGED_REFERENCE_SCRIPTS.get_or_init(|| {
         let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../acacia-script-cs/tests/fixtures/ScriptTestAssembly");
-        let dotnet_artifacts = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/dotnet");
+        let dotnet_artifacts =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/dotnet");
         let fixture_obj = dotnet_artifacts.join("obj/ScriptTestAssembly");
         std::fs::create_dir_all(&fixture_obj).unwrap();
         let assembly_list = fixture_obj.join("acacia-runtime-test-metadata-assemblies.txt");

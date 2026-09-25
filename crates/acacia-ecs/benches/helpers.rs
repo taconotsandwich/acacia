@@ -1,6 +1,6 @@
 use acacia_ecs::component::Component;
-use acacia_ecs::{Children, Parent};
 use acacia_ecs::world::World;
+use acacia_ecs::{Children, Parent};
 
 #[derive(Debug, Clone, Copy)]
 #[allow(dead_code)]
