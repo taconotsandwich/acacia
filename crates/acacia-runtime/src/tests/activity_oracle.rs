@@ -55,7 +55,15 @@ fn oracle_config() -> RuntimeConfig {
             packages.push(package);
         }
     }
-    runtime_config_with_packages(&packages)
+    let mut config = runtime_config_with_packages(&packages);
+    // The adapter class comes from the test env, like the viewport tests.
+    config.graphics.software_adapter = match acacia_gpu::adapter::gpu_adapter_policy()
+        .expect("valid GPU test adapter env")
+    {
+        acacia_gpu::SoftwareAdapterPolicy::Forbid => acacia_loader::SoftwareAdapterPolicy::Forbid,
+        acacia_gpu::SoftwareAdapterPolicy::Require => acacia_loader::SoftwareAdapterPolicy::Require,
+    };
+    config
 }
 
 fn oracle_app() -> App {
@@ -107,10 +115,14 @@ fn sinks(world: &World) -> Sinks {
             .as_ref()
             .map_or(0, |state| state.voice_pool.virtual_count()),
         bodies_2d: physics_2d.as_ref().map_or(0, |world| world.body_count()),
-        colliders_2d: physics_2d.as_ref().map_or(0, |world| world.collider_count()),
+        colliders_2d: physics_2d
+            .as_ref()
+            .map_or(0, |world| world.collider_count()),
         joints_2d: physics_2d.as_ref().map_or(0, |world| world.joint_count()),
         bodies_3d: physics_3d.as_ref().map_or(0, |world| world.body_count()),
-        colliders_3d: physics_3d.as_ref().map_or(0, |world| world.collider_count()),
+        colliders_3d: physics_3d
+            .as_ref()
+            .map_or(0, |world| world.collider_count()),
         joints_3d: physics_3d.as_ref().map_or(0, |world| world.joint_count()),
     }
 }
@@ -389,7 +401,9 @@ fn despawn_leaves_no_frame_work() {
     }
     let alive = app.world.alive_count();
     if alive != expected_alive {
-        failures.push(format!("{alive} entities alive, empty world has {expected_alive}"));
+        failures.push(format!(
+            "{alive} entities alive, empty world has {expected_alive}"
+        ));
     }
 
     let _ = empty.shutdown();
