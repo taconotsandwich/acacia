@@ -1,4 +1,5 @@
 use acacia_ecs::component::Component;
+use acacia_ecs::{Children, Parent};
 use acacia_ecs::world::World;
 
 #[derive(Debug, Clone, Copy)]
@@ -138,6 +139,8 @@ pub(crate) fn world_with_hierarchy_activity(
     let mut world = World::new();
     world.register_component::<Position>("Position");
     world.register_component::<Velocity>("Velocity");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
     for group in 0..rows.div_ceil(GROUP_ROWS) {
         let parent = world.spawn();
         for index in group * GROUP_ROWS..((group + 1) * GROUP_ROWS).min(rows) {
