@@ -1,6 +1,6 @@
 extern crate acacia_launcher_ui;
 
-use acacia_app::App;
+use acacia_app::{App, FrameDemand};
 use acacia_launcher::{presentation::LauncherController, LauncherStore};
 use acacia_launcher_ui::state::LauncherState;
 use acacia_runtime::{
@@ -23,10 +23,11 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
     let manifest =
         acacia_launcher::current_editor_package_manifest().map_err(|error| error.to_string())?;
     let templates = acacia_launcher::template_presets().map_err(|error| error.to_string())?;
-    app.add_resource(LauncherState::new(
-        LauncherController::new(store, config, manifest),
-        templates,
-    ));
+    let waker = app.world.resource::<FrameDemand>().waker();
+    app.add_resource(
+        LauncherState::new(LauncherController::new(store, config, manifest), templates)
+            .with_waker(waker),
+    );
     app.world
         .resource_mut::<acacia_window::WindowCommands>()
         .set_title("Acacia Launcher");

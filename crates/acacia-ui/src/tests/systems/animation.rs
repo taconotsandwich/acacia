@@ -244,3 +244,78 @@ fn a_settled_animation_costs_the_frame_nothing() {
         "a value that has not changed costs nothing"
     );
 }
+
+/// `state` mounted in a world an on-demand host runs, with the frame every
+/// host starts with already taken.
+fn on_demand_canvas(state: MountedUiInstance) -> (World, acacia_app::FrameDemand) {
+    let mut world = World::new();
+    let canvas = world.spawn();
+    let mut store = UiDocumentStore::new();
+    store.insert(canvas, state);
+    world.insert_resource(store);
+    world.insert_resource(acacia_app::Time::new());
+    let demand = acacia_app::FrameDemand::new(
+        acacia_app::FrameUpdateMode::OnDemand,
+        acacia_app::FrameRenderMode::OnDemand,
+    );
+    demand.take_work();
+    world.insert_resource(demand.clone());
+    (world, demand)
+}
+
+/// Whether a frame run `advance_secs` after the last one asks for another.
+fn asks_for_another_frame(
+    world: &mut World,
+    demand: &acacia_app::FrameDemand,
+    advance_secs: f32,
+) -> bool {
+    world
+        .resource_mut::<acacia_app::Time>()
+        .advance_seconds_before_schedule(advance_secs);
+    ui_animation_system(world);
+    ui_transition_system(world);
+    ui_motion_frame_system(world);
+    demand.take_work().render
+}
+
+/// A canvas moves on its own clock, so nothing but the canvas itself can ask
+/// an on-demand host for the frames that move it.
+#[test]
+fn a_running_animation_asks_for_frames_until_it_is_over() {
+    let mut state = fading_canvas(FADE);
+    let mut style = declaring("fade", 1.0);
+    style.animation_delay = vec![0.5];
+    mount_at(&mut state, &style, 0.0);
+    let (mut world, demand) = on_demand_canvas(state);
+
+    assert!(
+        asks_for_another_frame(&mut world, &demand, 0.25),
+        "waiting out its delay"
+    );
+    assert!(
+        asks_for_another_frame(&mut world, &demand, 0.75),
+        "half way through its run"
+    );
+    assert!(
+        !asks_for_another_frame(&mut world, &demand, 1.0),
+        "over, and filling nothing"
+    );
+}
+
+#[test]
+fn a_running_transition_asks_for_frames_until_it_is_over() {
+    let mut state = settled_canvas();
+    state.transitions.insert(
+        0,
+        vec![running(
+            "opacity",
+            transition::AnimatableValue::Float(0.0),
+            transition::AnimatableValue::Float(1.0),
+            0.0,
+        )],
+    );
+    let (mut world, demand) = on_demand_canvas(state);
+
+    assert!(asks_for_another_frame(&mut world, &demand, 0.5));
+    assert!(!asks_for_another_frame(&mut world, &demand, 1.0));
+}

@@ -93,6 +93,14 @@ impl Graph {
         self.items.poll(snapshot)
     }
 
+    /// Seconds from `now` until a rejected port stops flashing.
+    pub fn next_expiry(&self, now: f64) -> Option<f64> {
+        self.input
+            .rejected_port
+            .as_ref()
+            .map(|(_, until)| (until - now).max(0.0))
+    }
+
     pub fn observe(
         &mut self,
         snapshot: &UiPresentationSnapshot,

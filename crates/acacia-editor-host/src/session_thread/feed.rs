@@ -1,0 +1,183 @@
+//! How a frontend that draws only when something changes learns that the
+//! session did.
+//!
+//! The session thread keeps two things for it in a [`SessionFeed`]: a revision
+//! raised whenever something the panels show changed, and the latest
+//! [`SessionFrame`] it has not taken yet. On its own side, the thread's
+//! [`Pump`] decides when a tick is due and whether a tick or a served message
+//! changed anything the frontend shows -- the snapshot, the dock, or what a
+//! tick made -- and wakes the frontend when one did. A tick that only made
+//! surface images wakes it without raising the revision: the images have to
+//! be drawn, but the panels around them show nothing new. A tick that changed
+//! nothing wakes nobody, so an idle editor stays idle.
+
+use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::task::Waker;
+use std::time::{Duration, Instant};
+
+use acacia_editor::state::{EditorPanelSnapshot, SnapshotHandle};
+
+use super::frame::{DockView, FrameFacts, SessionFrame, Tick};
+
+/// What the session thread has for the frontend, shared by every handle.
+#[derive(Default)]
+pub(super) struct SessionFeed {
+    revision: AtomicU64,
+    parked: Mutex<Option<SessionFrame>>,
+}
+
+impl SessionFeed {
+    pub(super) fn revision(&self) -> u64 {
+        self.revision.load(Ordering::Acquire)
+    }
+
+    pub(super) fn take(&self) -> Option<SessionFrame> {
+        self.parked
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+    }
+
+    fn park(&self, frame: SessionFrame) {
+        let mut parked = self.parked.lock().unwrap_or_else(PoisonError::into_inner);
+        let frame = match parked.take() {
+            Some(older) => frame.absorb(older),
+            None => frame,
+        };
+        *parked = Some(frame);
+    }
+}
+
+impl fmt::Debug for SessionFeed {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("SessionFeed")
+            .field("revision", &self.revision())
+            .finish_non_exhaustive()
+    }
+}
+
+/// When the frontend wants the session to advance without being asked.
+struct Frames {
+    interval: Duration,
+    waker: Waker,
+    due: Instant,
+}
+
+/// The session thread's side of the feed.
+pub(super) struct Pump {
+    feed: Arc<SessionFeed>,
+    frames: Option<Frames>,
+    snapshots: SnapshotHandle,
+    /// The snapshot contents the frontend was last told about.
+    seen: Arc<EditorPanelSnapshot>,
+    /// The dock the frontend was last told about.
+    dock: Option<DockView>,
+    /// The frame facts the frontend was last told about.
+    facts: Option<FrameFacts>,
+}
+
+impl Pump {
+    pub(super) fn new(feed: Arc<SessionFeed>, snapshots: SnapshotHandle) -> Self {
+        let seen = snapshots.read().snapshot;
+        Self {
+            feed,
+            frames: None,
+            snapshots,
+            seen,
+            dock: None,
+            facts: None,
+        }
+    }
+
+    /// Tick every `interval` from now on, and wake `waker` whenever a tick or
+    /// a served message changed something the frontend shows.
+    pub(super) fn run_frames(&mut self, interval: Duration, waker: Waker) {
+        self.frames = Some(Frames {
+            interval,
+            waker,
+            due: Instant::now(),
+        });
+    }
+
+    /// How long the thread may wait for a message before the next tick falls
+    /// due; `None` while it does not tick at all.
+    pub(super) fn until_tick(&self) -> Option<Duration> {
+        self.frames
+            .as_ref()
+            .map(|frames| frames.due.saturating_duration_since(Instant::now()))
+    }
+
+    pub(super) fn tick_due(&self) -> bool {
+        self.until_tick().is_some_and(|wait| wait.is_zero())
+    }
+
+    /// Take in what one tick made, and the dock it left. A tick that ran late
+    /// does not make the next ones hurry to catch up.
+    pub(super) fn ticked(&mut self, tick: Option<Tick>, dock: Option<DockView>) {
+        if let Some(frames) = &mut self.frames {
+            frames.due = (frames.due + frames.interval).max(Instant::now());
+        }
+        let mut news = self.shown_changed(dock);
+        let mut images = false;
+        if let Some(Tick { frame, refreshed }) = tick {
+            let facts = frame.facts();
+            news |=
+                refreshed || frame.rebuild_prompt.is_some() || self.facts.as_ref() != Some(&facts);
+            images = frame.carries_images();
+            self.facts = Some(facts);
+            if news || images {
+                self.feed.park(frame);
+            }
+        }
+        if news {
+            self.announce();
+        } else if images {
+            self.wake();
+        }
+    }
+
+    /// Take in what a served message changed, before its caller hears back.
+    pub(super) fn served(&mut self, dock: Option<DockView>) {
+        if self.shown_changed(dock) {
+            self.announce();
+        }
+    }
+
+    /// Whether the snapshot or the dock says something the frontend was not
+    /// told yet.
+    fn shown_changed(&mut self, dock: Option<DockView>) -> bool {
+        let snapshot = self.snapshot_changed();
+        let docked = self.dock != dock;
+        self.dock = dock;
+        snapshot || docked
+    }
+
+    /// Whether the published snapshot says something the last one seen did
+    /// not. Every publish is a new version, even an identical one, so the
+    /// contents are what count.
+    fn snapshot_changed(&mut self) -> bool {
+        let current = self.snapshots.read().snapshot;
+        if Arc::ptr_eq(&current, &self.seen) {
+            return false;
+        }
+        let changed = *current != *self.seen;
+        self.seen = current;
+        changed
+    }
+
+    /// Tell the frontend the panels have something new to show.
+    fn announce(&self) {
+        self.feed.revision.fetch_add(1, Ordering::AcqRel);
+        self.wake();
+    }
+
+    /// Have the frontend draw a frame.
+    fn wake(&self) {
+        if let Some(frames) = &self.frames {
+            frames.waker.wake_by_ref();
+        }
+    }
+}

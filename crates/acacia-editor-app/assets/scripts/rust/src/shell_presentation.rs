@@ -50,8 +50,16 @@ impl EditorShell {
             .resource::<EditorProfiler>()
             .map(|profiler| profiler.clone())
             .unwrap_or_default();
+        // Read before the snapshot is: whatever changes after this raises the
+        // revision again and is presented on the frame that follows.
+        let revision = session.revision();
+        let viewport_view = cx
+            .resource::<EditorSurfaces>()
+            .map(|surfaces| surfaces.viewport_view)
+            .unwrap_or_default();
         if self.document == Some((document, generation))
-            && self.version == session.version()
+            && self.revision == revision
+            && self.viewport_view == viewport_view
             && !changed
             && found.is_empty()
             && self.workflow == workflow
@@ -92,10 +100,6 @@ impl EditorShell {
         {
             menus.set(window, menu_model.clone());
         }
-        let viewport_view = cx
-            .resource::<EditorSurfaces>()
-            .map(|surfaces| surfaces.viewport_view)
-            .unwrap_or_default();
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
             return;
         };
@@ -242,6 +246,7 @@ impl EditorShell {
         }
         self.workflow = workflow;
         self.document = Some((document, generation));
-        self.version = snapshot.version;
+        self.revision = revision;
+        self.viewport_view = viewport_view;
     }
 }

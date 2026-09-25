@@ -72,7 +72,9 @@ pub mod workflow;
 #[derive(Default, Clone)]
 pub struct EditorShell {
     document: Option<(UiDocumentInstanceId, u32)>,
-    version: u64,
+    /// The session revision and viewport view last presented.
+    revision: u64,
+    viewport_view: (i32, bool),
     last_action: u64,
     elements: elements::Elements,
     workflow: EditorWorkflow,
@@ -569,6 +571,21 @@ impl Update for EditorShell {
                 text_focused,
             },
         );
+        // Nothing but time dismisses a message or ends a flash, so the frame
+        // that shows it is asked for ahead.
+        let now = cx.elapsed();
+        let expiry = [
+            self.notifications.next_expiry(now),
+            self.graph.next_expiry(now),
+        ]
+        .into_iter()
+        .flatten()
+        .reduce(f64::min);
+        if let (Some(left), Some(mut commands)) =
+            (expiry, cx.resource_mut::<UiPresentationCommands>())
+        {
+            commands.request_frame_after(std::time::Duration::from_secs_f64(left));
+        }
     }
 }
 

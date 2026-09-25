@@ -2,10 +2,10 @@ use std::{
     future::Future,
     pin::Pin,
     sync::Mutex,
-    task::{Context, Poll, Waker},
+    task::{Context, Poll},
 };
 
-use acacia_app::App;
+use acacia_app::{App, FrameDemand};
 use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 use acacia_launcher_ui::state::{FolderTarget, LauncherState};
@@ -49,17 +49,21 @@ fn update(world: &mut World) {
             _parent: parent,
         });
     }
+    // The picker wakes the host when the user answers it, and the script
+    // that shows the answer runs on the frame after this one.
+    let demand = world.resource::<FrameDemand>().clone();
     let state = world.resource_mut::<NativeDialog>().0.get_mut().unwrap();
     if let Some(pending) = state.as_mut() {
         if let Poll::Ready(path) = pending
             .picker
             .as_mut()
-            .poll(&mut Context::from_waker(Waker::noop()))
+            .poll(&mut Context::from_waker(&demand.waker()))
         {
             let target = state.take().unwrap().target;
             world
                 .resource_mut::<LauncherState>()
                 .folder_result(target, path.map(|path| path.path().to_owned()));
+            demand.request_frame();
         }
     }
 }

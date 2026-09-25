@@ -173,6 +173,17 @@ impl AcaciaApp {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
+    fn native_idle_control_flow(&self) -> winit::event_loop::ControlFlow {
+        idle_control_flow(
+            Instant::now(),
+            self.app
+                .world
+                .resource::<FrameDemand>()
+                .time_until_timed_frame(),
+        )
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     fn native_frame_due(&self) -> bool {
         native_frame_due(
             self.last_frame_start,

@@ -70,6 +70,7 @@ pub struct WorldViewportSurfaceDrive<'a> {
 
 pub struct AssetPreviewSurfaceDrive<'a> {
     pub selection: &'a acacia_editor::presentation::preview::AssetPreviewSelection,
+    pub published: &'a acacia_editor::state::EditorPanelSnapshot,
     pub session: &'a EditorSession,
     pub visible: bool,
     pub surface: Option<ViewportSurfaceMetrics>,
@@ -302,6 +303,7 @@ fn drive_asset_preview_surface(
 ) -> AssetPreviewSurfaceTick {
     let AssetPreviewSurfaceDrive {
         selection,
+        published,
         session,
         visible,
         surface,
@@ -310,8 +312,7 @@ fn drive_asset_preview_surface(
         playing,
     } = input;
     if visible {
-        let snapshot = session.snapshot();
-        if let Some(asset) = selected_static_image_preview_asset(&snapshot) {
+        if let Some(asset) = selected_static_image_preview_asset(published) {
             let key = static_image_preview_key(asset);
             if active_key.as_ref() == Some(&key) {
                 return AssetPreviewSurfaceTick {

@@ -108,6 +108,7 @@ impl AcaciaApp {
                 event_loop.exit();
                 return;
             }
+            self.request_frame_for_window_work();
         }
 
         #[cfg(target_arch = "wasm32")]
@@ -284,6 +285,24 @@ impl AcaciaApp {
                     window.request_redraw();
                 }
             }
+        }
+    }
+
+    /// The window commands and cursor changes an update leaves behind are
+    /// carried out at the start of the next frame, so that frame is asked for.
+    fn request_frame_for_window_work(&self) {
+        let commands_queued = self
+            .app
+            .world
+            .get_resource::<WindowCommands>()
+            .is_some_and(|commands| !commands.queue.is_empty());
+        let cursor_changed = self
+            .app
+            .world
+            .get_resource::<CursorState>()
+            .is_some_and(|cursor| cursor.dirty);
+        if commands_queued || cursor_changed {
+            self.request_frame();
         }
     }
 

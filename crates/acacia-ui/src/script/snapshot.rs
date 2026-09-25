@@ -106,21 +106,26 @@ impl UiPresentationSnapshot {
         arena_slice(self.arena.bytes(), record.bindings).unwrap_or_default()
     }
 
-    /// Replace everything this snapshot publishes.
+    /// Replace everything this snapshot publishes, answering whether a reader
+    /// finds anything in it that the previous one did not say.
     ///
     /// Publishing is a whole-snapshot swap rather than an edit: a reader either
-    /// sees the frame before or the frame after, never half of each.
+    /// sees the frame before or the frame after, never half of each. The frame
+    /// number alone is not news; a retired command always is, since whoever
+    /// queued it is waiting to read its result.
     pub(crate) fn publish(
         &mut self,
         frame: u64,
         documents: Vec<UiDocumentSnapshot>,
         results: Vec<UiCommandResult>,
         arena: UiMessageArena,
-    ) {
+    ) -> bool {
+        let news = !results.is_empty() || self.documents != documents || self.arena != arena;
         self.frame = frame;
         self.documents = documents;
         self.results = results;
         self.arena = arena;
+        news
     }
 }
 

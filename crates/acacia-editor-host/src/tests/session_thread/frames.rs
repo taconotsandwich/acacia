@@ -1,0 +1,343 @@
+//! A frontend that draws only when something changes is woken when, and only
+//! when, the session has something new for it.
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::task::{Wake, Waker};
+use std::time::Instant;
+
+use acacia_editor::viewport::{
+    ViewportOverlayPlane, ViewportPresentationSurface, ViewportReadiness, ViewportSurfaceKind,
+    ViewportTextureId,
+};
+
+use super::*;
+use crate::play_builds::PlayBuildPrompt;
+use crate::render_coordinator::readback::ViewportReadbackFrame;
+use crate::session_thread::frame::Tick;
+use crate::viewport_contract::ViewportViewMode;
+use crate::{
+    editor_services::EditorServiceInputs, render_coordinator::VisibleRenderers,
+    viewport_contract::ViewportRenderer,
+};
+
+/// How often the session ticks in these tests: fast, so waiting out a few
+/// dozen ticks stays short.
+const TICK: Duration = Duration::from_millis(2);
+
+/// How long without news counts as settled: many ticks' worth.
+const QUIET: Duration = Duration::from_millis(200);
+
+/// Counts the times the session woke the frontend.
+#[derive(Default)]
+struct Wakes(AtomicUsize);
+
+impl Wake for Wakes {
+    fn wake(self: Arc<Self>) {
+        self.wake_by_ref();
+    }
+
+    fn wake_by_ref(self: &Arc<Self>) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+impl Wakes {
+    fn count(&self) -> usize {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+/// Have the session tick for a frontend, and count the wakes it gets.
+fn watched(handle: &SessionHandle) -> Arc<Wakes> {
+    let wakes = Arc::new(Wakes::default());
+    handle.run_frames(TICK, Waker::from(wakes.clone()));
+    // Messages are served in order: once this answers, the thread ticks.
+    handle.with_session(|_| ());
+    wakes
+}
+
+fn live_session(temp: &tempfile::TempDir) -> (SessionThread, acacia_console::LogCollectorSender) {
+    let recents = temp.path().join("recent-projects.toml");
+    let (logs, receiver) = acacia_console::LogCollector::channel();
+    let thread = SessionThread::spawn_services(move || {
+        EditorServices::new(EditorServiceInputs {
+            session: std::rc::Rc::new(std::cell::RefCell::new(isolated_session(recents))),
+            managed_editor: std::rc::Rc::default(),
+            dock: acacia_editor::dock::controller::DockState::new(),
+            renderers: VisibleRenderers {
+                viewport: ViewportRenderer::new(1, 1),
+                asset_preview: ViewportRenderer::new(1, 1),
+                game_view: ViewportRenderer::new(1, 1),
+            },
+            thumbnail_renderer: ViewportRenderer::new(1, 1),
+            logs: receiver,
+        })
+    })
+    .expect("spawn the live session thread");
+    (thread, logs)
+}
+
+/// Wait until the revision has not moved for [`QUIET`], and say whether that
+/// happened before [`HANDOFF_TIMEOUT`].
+fn settles(handle: &SessionHandle) -> bool {
+    let started = Instant::now();
+    let mut revision = handle.revision();
+    let mut since = Instant::now();
+    while started.elapsed() < HANDOFF_TIMEOUT {
+        std::thread::sleep(TICK);
+        let now = handle.revision();
+        if now != revision {
+            revision = now;
+            since = Instant::now();
+        } else if since.elapsed() >= QUIET {
+            return true;
+        }
+    }
+    false
+}
+
+fn wait_for_revision_after(handle: &SessionHandle, revision: u64) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < HANDOFF_TIMEOUT {
+        if handle.revision() > revision {
+            return true;
+        }
+        std::thread::sleep(TICK);
+    }
+    false
+}
+
+fn frame() -> SessionFrame {
+    SessionFrame {
+        viewport_view: (ViewportViewMode::D3, false),
+        declarations: Default::default(),
+        world_frame: None,
+        asset_preview_frame: None,
+        game_view_frame: None,
+        profiler: None,
+        is_building: false,
+        rebuild_prompt: None,
+    }
+}
+
+/// A Game View image, as a tick in Play makes one.
+fn game_view_image() -> ViewportReadbackFrame {
+    ViewportReadbackFrame {
+        surface: ViewportPresentationSurface::cpu_readback(
+            ViewportSurfaceKind::RuntimeGameView,
+            ViewportTextureId::new(1),
+            1,
+            1,
+            1.0,
+            ViewportReadiness {
+                readback_pending: false,
+                completed_readbacks: 1,
+            },
+            ViewportOverlayPlane::None,
+        ),
+        pixels: vec![0; 4],
+        overlay: None,
+    }
+}
+
+fn tick(frame: SessionFrame) -> Option<Tick> {
+    Some(Tick {
+        frame,
+        refreshed: false,
+    })
+}
+
+#[test]
+fn a_changed_snapshot_raises_the_revision_and_wakes_the_frontend_before_the_reply() {
+    let temp = tempfile::tempdir().unwrap();
+    let thread = spawn_session(&temp);
+    let handle = thread.handle();
+    let wakes = watched(&handle);
+    let revision = handle.revision();
+    let woken = wakes.count();
+
+    handle.with_session(|session| session.lock_script_reload());
+
+    assert!(handle.revision() > revision);
+    assert!(wakes.count() > woken);
+    thread.stop().unwrap();
+}
+
+#[test]
+fn a_publish_that_changes_nothing_wakes_nobody() {
+    let temp = tempfile::tempdir().unwrap();
+    let thread = spawn_session(&temp);
+    let handle = thread.handle();
+    let wakes = watched(&handle);
+    let revision = handle.revision();
+    let version = handle.version();
+    let woken = wakes.count();
+
+    handle.with_session(|_| ());
+    std::thread::sleep(QUIET);
+
+    assert!(handle.version() > version, "the session did publish again");
+    assert_eq!(handle.revision(), revision);
+    assert_eq!(wakes.count(), woken);
+    assert!(handle.take_frame().is_none());
+    thread.stop().unwrap();
+}
+
+#[test]
+fn an_idle_live_session_hands_over_its_state_once_then_wakes_nobody() {
+    let temp = tempfile::tempdir().unwrap();
+    let (thread, _logs) = live_session(&temp);
+    let handle = thread.handle();
+    let wakes = watched(&handle);
+
+    assert!(
+        wait_for_revision_after(&handle, 0),
+        "the first tick reports the session's state"
+    );
+    assert!(settles(&handle), "an idle session keeps finding news");
+    handle.take_frame();
+    let revision = handle.revision();
+    let woken = wakes.count();
+    std::thread::sleep(QUIET);
+
+    assert_eq!(handle.revision(), revision);
+    assert_eq!(wakes.count(), woken, "an idle session wakes nobody");
+    assert!(handle.take_frame().is_none());
+    thread.stop().unwrap();
+}
+
+#[test]
+fn a_log_line_reaches_an_idle_frontend_at_once() {
+    let temp = tempfile::tempdir().unwrap();
+    let (thread, logs) = live_session(&temp);
+    let handle = thread.handle();
+    let wakes = watched(&handle);
+    assert!(settles(&handle), "an idle session keeps finding news");
+    let revision = handle.revision();
+    let woken = wakes.count();
+
+    logs.send(acacia_console::LogEntry {
+        id: 1,
+        timestamp_ms: 0.0,
+        frame_number: 0,
+        level: acacia_console::LogLevel::Warning,
+        category: "frames".into(),
+        message: "arrived while idle".into(),
+        source: acacia_console::LogSource::Engine,
+        stack_trace: None,
+        context_entity: None,
+    });
+
+    assert!(
+        wait_for_revision_after(&handle, revision),
+        "the next tick drains the log into the console and says so"
+    );
+    assert!(wakes.count() > woken);
+    assert!(handle
+        .read()
+        .snapshot
+        .console_entries
+        .iter()
+        .any(|entry| entry.message == "arrived while idle"));
+    thread.stop().unwrap();
+}
+
+#[test]
+fn a_dock_change_on_the_session_thread_wakes_the_frontend_before_the_reply() {
+    let temp = tempfile::tempdir().unwrap();
+    let (thread, _logs) = live_session(&temp);
+    let handle = thread.handle();
+    let wakes = watched(&handle);
+    assert!(settles(&handle), "an idle session keeps finding news");
+    let revision = handle.revision();
+    let woken = wakes.count();
+
+    handle.with_services(|services| {
+        services
+            .dock()
+            .borrow_mut()
+            .toggle_panel(acacia_editor::panels::PROFILER);
+    });
+
+    assert!(handle.revision() > revision);
+    assert!(wakes.count() > woken);
+    thread.stop().unwrap();
+}
+
+#[test]
+fn a_frame_not_yet_taken_keeps_what_happened_once_and_the_newest_state() {
+    let temp = tempfile::tempdir().unwrap();
+    let session = isolated_session(temp.path().join("recent-projects.toml"));
+    let feed = Arc::new(SessionFeed::default());
+    let mut pump = Pump::new(feed.clone(), session.snapshot_handle());
+    let wakes = Arc::new(Wakes::default());
+    pump.run_frames(TICK, Waker::from(wakes.clone()));
+
+    pump.ticked(tick(frame()), None);
+    assert_eq!(
+        wakes.count(),
+        1,
+        "the first tick reports the session's state"
+    );
+    pump.ticked(tick(frame()), None);
+    assert_eq!(wakes.count(), 1, "a tick that changed nothing wakes nobody");
+    pump.ticked(
+        tick(SessionFrame {
+            rebuild_prompt: Some(PlayBuildPrompt {
+                title: "Rebuild Scripts",
+                reason: "A script changed.".into(),
+            }),
+            ..frame()
+        }),
+        None,
+    );
+    pump.ticked(
+        tick(SessionFrame {
+            is_building: true,
+            ..frame()
+        }),
+        None,
+    );
+    assert_eq!(wakes.count(), 3);
+
+    let taken = feed.take().expect("a frame waits for the frontend");
+    assert!(taken.is_building, "the newest state wins");
+    assert_eq!(
+        taken.rebuild_prompt.map(|prompt| prompt.reason),
+        Some("A script changed.".to_owned()),
+        "the prompt shown once is not lost to a later tick"
+    );
+    assert!(feed.take().is_none());
+}
+
+#[test]
+fn a_tick_that_only_made_an_image_wakes_the_frontend_without_raising_the_revision() {
+    let temp = tempfile::tempdir().unwrap();
+    let session = isolated_session(temp.path().join("recent-projects.toml"));
+    let feed = Arc::new(SessionFeed::default());
+    let mut pump = Pump::new(feed.clone(), session.snapshot_handle());
+    let wakes = Arc::new(Wakes::default());
+    pump.run_frames(TICK, Waker::from(wakes.clone()));
+    pump.ticked(tick(frame()), None);
+    feed.take();
+    let revision = feed.revision();
+
+    pump.ticked(
+        tick(SessionFrame {
+            game_view_frame: Some(game_view_image()),
+            ..frame()
+        }),
+        None,
+    );
+
+    assert_eq!(wakes.count(), 2, "the image is drawn at once");
+    assert_eq!(
+        feed.revision(),
+        revision,
+        "the panels around the image have nothing new to show"
+    );
+    assert!(feed
+        .take()
+        .is_some_and(|frame| frame.game_view_frame.is_some()));
+}

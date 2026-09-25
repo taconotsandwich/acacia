@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_app::App;
+use acacia_app::{App, FrameDemand};
 use acacia_core::{Entity, Resource};
 use acacia_ecs::{Phase, World};
 use acacia_editor::dock::controller::{DockLeaf, DockTab, DockWindow};
@@ -226,7 +226,13 @@ fn sync(world: &mut World) {
             },
         );
     }
-    world.resource_mut::<EditorDock>().frames = frames;
+    // The editor script draws these on the next frame; a layout that changed
+    // here, after it ran, asks for that frame.
+    let dock = world.resource_mut::<EditorDock>();
+    if dock.frames != frames {
+        dock.frames = frames;
+        world.resource::<FrameDemand>().request_frame();
+    }
     *world.resource_mut::<DockWindows>() = state;
 }
 

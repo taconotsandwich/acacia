@@ -460,10 +460,14 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             WindowEvent::RedrawRequested if id == PRIMARY_WINDOW_ID => {
+                #[cfg(not(target_arch = "wasm32"))]
+                self.surface_work.entry(id).or_default().request();
                 self.redraw(event_loop);
             }
 
             WindowEvent::RedrawRequested => {
+                #[cfg(not(target_arch = "wasm32"))]
+                self.surface_work.entry(id).or_default().request();
                 self.render_secondary_window(id);
             }
 
@@ -471,11 +475,18 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         }
     }
 
-    fn user_event(&mut self, event_loop: &ActiveEventLoop, event: AcaciaEvent) {
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: AcaciaEvent) {
         match event {
-            AcaciaEvent::Redraw => self.redraw(event_loop),
+            // Natively a wake only has to end the loop's wait: `about_to_wait`
+            // draws once the window's pending events are in. Drawing here would
+            // let a wake that lands during every frame keep the loop draining
+            // its user events, and input, resizes and redraws would starve.
+            #[cfg(not(target_arch = "wasm32"))]
+            AcaciaEvent::Redraw => {}
+            #[cfg(target_arch = "wasm32")]
+            AcaciaEvent::Redraw => self.redraw(_event_loop),
             #[cfg(target_os = "ios")]
-            AcaciaEvent::IosSceneChanged => self.sync_ios_scene(event_loop),
+            AcaciaEvent::IosSceneChanged => self.sync_ios_scene(_event_loop),
             #[cfg(target_os = "macos")]
             AcaciaEvent::Menu(event) => self.activate_native_menu(event),
             #[cfg(target_os = "macos")]
@@ -511,6 +522,9 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             return;
         }
         if !self.has_frame_work() {
+            #[cfg(not(target_arch = "wasm32"))]
+            _event_loop.set_control_flow(self.native_idle_control_flow());
+            #[cfg(target_arch = "wasm32")]
             _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
             return;
         }
@@ -546,7 +560,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     winit::event_loop::ControlFlow::Poll
                 }
             } else {
-                winit::event_loop::ControlFlow::Wait
+                self.native_idle_control_flow()
             };
             _event_loop.set_control_flow(flow);
         }

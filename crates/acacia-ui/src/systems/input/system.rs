@@ -64,7 +64,24 @@ pub fn ui_input_system(world: &mut World) {
         );
         window::sync_window_cursor(world, answer.window, answer.cursor);
     }
+    request_tooltip_frame(world, now);
     crate::systems::selection_actions::flush_world(world);
+}
+
+/// Ask for the frame the earliest waiting tooltip opens on.
+fn request_tooltip_frame(world: &World, now: f64) {
+    let wait = world.get_resource::<UiDocumentStore>().and_then(|store| {
+        store
+            .iter()
+            .filter_map(|(_, state)| popup::tooltip_wait(state, now))
+            .reduce(f64::min)
+    });
+    let Some(wait) = wait.and_then(|wait| std::time::Duration::try_from_secs_f64(wait).ok()) else {
+        return;
+    };
+    if let Some(demand) = world.get_resource::<acacia_app::FrameDemand>() {
+        demand.request_frame_after(wait);
+    }
 }
 
 /// What one window's routing pass leaves for that window to be told.

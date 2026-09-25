@@ -311,6 +311,18 @@ fn tooltips(
     manager::open_as(state, stream, canvas, tooltip, opening, modifiers);
 }
 
+/// How long the tooltip the pointer rests on still waits before it opens, in
+/// seconds, when one is waiting. Nothing but time opens it, so the frame it
+/// opens on has to be asked for ahead.
+pub(super) fn tooltip_wait(state: &MountedUiInstance, now: f64) -> Option<f64> {
+    let hover = state.tooltip_hover?;
+    if hover.dismissed || state.popups.is_open(hover.tooltip) {
+        return None;
+    }
+    let wait = hover.since + authored::tooltip_delay(state.view(), hover.tooltip) - now;
+    (wait > 0.0).then_some(wait)
+}
+
 /// The tooltip the pointer is inside the anchor of, innermost first.
 ///
 /// An anchor nested inside another anchor explains something more particular,

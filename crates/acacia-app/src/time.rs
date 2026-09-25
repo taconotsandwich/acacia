@@ -3,15 +3,40 @@ use core::time::Duration;
 use acacia_ecs::Resource;
 
 #[cfg(all(feature = "std", target_arch = "wasm32"))]
-#[derive(Clone, Copy)]
-struct ClockInstant(f64);
+#[derive(Clone, Copy, PartialEq, PartialOrd)]
+pub(crate) struct ClockInstant(f64);
 
 #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
-type ClockInstant = std::time::Instant;
+pub(crate) type ClockInstant = std::time::Instant;
 
 #[cfg(feature = "std")]
 fn clock_now() -> ClockInstant {
     ClockInstant::now()
+}
+
+/// The instant `delay` from now, or `None` when the clock cannot hold it.
+#[cfg(all(feature = "std", not(target_arch = "wasm32")))]
+pub(crate) fn clock_after(delay: Duration) -> Option<ClockInstant> {
+    clock_now().checked_add(delay)
+}
+
+/// The instant `delay` from now, or `None` when the clock cannot hold it.
+#[cfg(all(feature = "std", target_arch = "wasm32"))]
+pub(crate) fn clock_after(delay: Duration) -> Option<ClockInstant> {
+    let at = clock_now().0 + delay.as_secs_f64();
+    at.is_finite().then_some(ClockInstant(at))
+}
+
+/// Time left until `deadline`, zero once it has passed.
+#[cfg(all(feature = "std", not(target_arch = "wasm32")))]
+pub(crate) fn clock_until(deadline: ClockInstant) -> Duration {
+    deadline.saturating_duration_since(clock_now())
+}
+
+/// Time left until `deadline`, zero once it has passed.
+#[cfg(all(feature = "std", target_arch = "wasm32"))]
+pub(crate) fn clock_until(deadline: ClockInstant) -> Duration {
+    Duration::from_secs_f64((deadline.0 - clock_now().0).max(0.0))
 }
 
 #[cfg(all(feature = "std", not(target_arch = "wasm32")))]

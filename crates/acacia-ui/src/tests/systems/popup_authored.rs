@@ -111,6 +111,36 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
         assert!(up(&world, canvas, hint));
     }
 
+    /// Nothing but time opens a tooltip, so an on-demand host is asked ahead
+    /// for the frame its delay runs out on.
+    #[test]
+    fn a_waiting_tooltip_asks_for_the_frame_it_opens_on() {
+        let (mut world, _canvas) = page();
+        let demand = acacia_app::FrameDemand::new(
+            acacia_app::FrameUpdateMode::OnDemand,
+            acacia_app::FrameRenderMode::OnDemand,
+        );
+        world.insert_resource(demand.clone());
+
+        wait(&mut world, 0.0, [180.0, 90.0]);
+        assert_eq!(
+            demand.time_until_timed_frame(),
+            None,
+            "a pointer resting on no anchor waits for nothing"
+        );
+
+        wait(&mut world, 0.0, [20.0, 10.0]);
+        wait(&mut world, 0.1, [20.0, 10.0]);
+        let remaining = demand
+            .time_until_timed_frame()
+            .expect("the frame the tooltip opens on is asked for");
+        assert!(
+            remaining > std::time::Duration::from_millis(300)
+                && remaining <= std::time::Duration::from_millis(500),
+            "the request falls due when the delay runs out, not before: {remaining:?}"
+        );
+    }
+
     #[test]
     pub(super) fn context_press_opens_at_the_pointer_without_dismissing_its_own_menu() {
         let (mut world, canvas) = page();

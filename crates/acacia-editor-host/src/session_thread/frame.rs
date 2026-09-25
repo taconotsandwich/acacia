@@ -1,23 +1,146 @@
 use std::time::Instant;
 
+use acacia_editor::dock::{controller::WindowMenuEntry, solve::Layout};
+use acacia_editor::state::EditorPanelSnapshot;
+
 use crate::{
-    background_work::BackgroundWorkUpdate,
+    managed_editor::presentation::EditorDeclarationSnapshot,
+    play_builds::PlayBuildPrompt,
     play_presentation::PlayBuildProgress,
-    render_coordinator::tick::{EditorFrameUpdate, EditorSurfaceMetrics},
+    render_coordinator::{readback::ViewportReadbackFrame, tick::ProfilerPanelUpdate},
+    viewport_contract::ViewportViewMode,
 };
 
 use super::state::SessionState;
 
+/// What the session thread hands the frontend after advancing on its own.
+///
+/// The surface images and the rebuild prompt happen once and are carried until
+/// the frontend takes them; everything else is the state the session was in
+/// when the frame was made.
 pub struct SessionFrame {
-    pub viewport_view: (crate::viewport_contract::ViewportViewMode, bool),
-    pub declarations: crate::managed_editor::presentation::EditorDeclarationSnapshot,
-    pub render: EditorFrameUpdate,
-    pub background: BackgroundWorkUpdate,
-    pub play_build: Result<PlayBuildProgress, String>,
+    /// The world viewport's view mode and whether its navigation overlay shows.
+    pub viewport_view: (ViewportViewMode, bool),
+    pub declarations: EditorDeclarationSnapshot,
+    pub world_frame: Option<ViewportReadbackFrame>,
+    pub asset_preview_frame: Option<ViewportReadbackFrame>,
+    pub game_view_frame: Option<ViewportReadbackFrame>,
+    pub profiler: Option<ProfilerPanelUpdate>,
+    pub is_building: bool,
+    /// Play is waiting on the user to decide whether to rebuild first.
+    pub rebuild_prompt: Option<PlayBuildPrompt>,
+}
+
+impl SessionFrame {
+    /// The state this frame reports, to tell whether it says anything new.
+    pub(super) fn facts(&self) -> FrameFacts {
+        FrameFacts {
+            viewport_view: self.viewport_view,
+            declarations: self.declarations.clone(),
+            is_building: self.is_building,
+            profiler: self.profiler.as_ref().map(ProfilerView::of),
+        }
+    }
+
+    /// Whether this frame carries a surface image, which would be lost if
+    /// the frontend never took it. An image only has to be drawn: the panels
+    /// around it show nothing new.
+    pub(super) fn carries_images(&self) -> bool {
+        self.world_frame.is_some()
+            || self.asset_preview_frame.is_some()
+            || self.game_view_frame.is_some()
+    }
+
+    /// Fold in a frame the frontend has not taken yet: this frame's state
+    /// wins, and what happened only in the older one is kept.
+    pub(super) fn absorb(self, older: Self) -> Self {
+        Self {
+            world_frame: self.world_frame.or(older.world_frame),
+            asset_preview_frame: self.asset_preview_frame.or(older.asset_preview_frame),
+            game_view_frame: self.game_view_frame.or(older.game_view_frame),
+            profiler: self.profiler.or(older.profiler),
+            rebuild_prompt: self.rebuild_prompt.or(older.rebuild_prompt),
+            ..self
+        }
+    }
+}
+
+/// One session tick: the frame it made, and whether background work changed
+/// anything the panels show that the snapshot does not carry, such as a
+/// rendered thumbnail.
+pub(super) struct Tick {
+    pub(super) frame: SessionFrame,
+    pub(super) refreshed: bool,
+}
+
+/// The state a [`SessionFrame`] reports, comparable between ticks.
+#[derive(PartialEq)]
+pub(super) struct FrameFacts {
+    viewport_view: (ViewportViewMode, bool),
+    declarations: EditorDeclarationSnapshot,
+    is_building: bool,
+    profiler: Option<ProfilerView>,
+}
+
+/// What the profiler panel shows of an update: which frames it lists and which
+/// one it details.
+#[derive(PartialEq)]
+struct ProfilerView {
+    enabled: bool,
+    follow_live: bool,
+    frames: usize,
+    newest: Option<u64>,
+    detail: Option<u64>,
+}
+
+impl ProfilerView {
+    fn of(update: &ProfilerPanelUpdate) -> Self {
+        Self {
+            enabled: update.enabled,
+            follow_live: update.follow_live,
+            frames: update.snapshot.summaries.len(),
+            newest: update
+                .snapshot
+                .summaries
+                .last()
+                .map(|summary| summary.frame_number),
+            detail: update
+                .snapshot
+                .selected_detail
+                .as_ref()
+                .map(|detail| detail.frame_number),
+        }
+    }
+}
+
+/// What the frontend draws of the dock: the solved layout, the Window menu and
+/// the floating panels, comparable between messages.
+#[derive(PartialEq)]
+pub(super) struct DockView {
+    layout: Layout,
+    menu: Vec<WindowMenuEntry>,
+    floating: Vec<String>,
 }
 
 impl SessionState {
-    pub(super) fn tick(&mut self, next: EditorSurfaceMetrics) -> Option<SessionFrame> {
+    /// The dock as the frontend would draw it now, while the editor is live.
+    /// The frontend solves the layout before it draws too, so solving it here
+    /// changes nothing it would see.
+    pub(super) fn dock_view(&self) -> Option<DockView> {
+        let mut dock = self.services()?.dock().borrow_mut();
+        dock.resolve();
+        Some(DockView {
+            layout: dock.layout().clone(),
+            menu: dock.window_menu_entries(),
+            floating: dock.floating_panels(),
+        })
+    }
+
+    /// Advance the visible surfaces and background work once, at the surface
+    /// sizes the frontend last reported. `published` is the snapshot the
+    /// session last published, which is current: whatever changes the
+    /// session publishes before its message is answered.
+    pub(super) fn tick(&mut self, published: &EditorPanelSnapshot) -> Option<Tick> {
         let Self::Live {
             services,
             metrics,
@@ -26,13 +149,14 @@ impl SessionState {
         else {
             return None;
         };
-        metrics.set(next);
+        let metrics = metrics.get();
         let now = Instant::now();
         let render = services.render().tick_visible(
             &mut services.session().borrow_mut(),
+            published,
             &services.dock().borrow(),
             &services.viewport_input().borrow(),
-            next,
+            metrics,
             now,
         );
         let mut background = services.background().tick(
@@ -43,8 +167,8 @@ impl SessionState {
         );
         background.builds.complete_extensions(services);
         let surface = crate::game_view_metrics::game_view_surface_metrics(
-            next.game_view,
-            next.world,
+            metrics.game_view,
+            metrics.world,
             services.play_presentation().game_view_profile_index(),
         );
         services
@@ -71,15 +195,22 @@ impl SessionState {
             }
         }
         services.session().borrow_mut().publish_snapshot();
-        Some(SessionFrame {
-            viewport_view: services.render().viewport_view_state(),
-            declarations:
-                crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(
-                    services,
-                ),
-            render,
-            background,
-            play_build,
+        let surfaces = render.surfaces;
+        Some(Tick {
+            refreshed: !background.refresh_hints.is_empty(),
+            frame: SessionFrame {
+                viewport_view: services.render().viewport_view_state(),
+                declarations: EditorDeclarationSnapshot::from_services(services),
+                world_frame: surfaces.world_frame,
+                asset_preview_frame: surfaces.asset_preview_frame,
+                game_view_frame: surfaces.game_view_frame,
+                profiler: render.profiler,
+                is_building: background.is_building,
+                rebuild_prompt: match play_build {
+                    Ok(PlayBuildProgress::Prompt(prompt)) => Some(prompt),
+                    _ => None,
+                },
+            },
         })
     }
 }

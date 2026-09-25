@@ -1,5 +1,5 @@
 use super::*;
-use acacia_editor_host::notifications::{EditorNotification, NotificationKind};
+use acacia_editor_host::notifications::{EditorNotification, NotificationKind, AUTO_DISMISS};
 
 #[test]
 fn notifications_mount_once_and_dismiss_by_their_stable_key() {
@@ -77,6 +77,31 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
         .unwrap()
         .is_empty());
     }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Nothing but time dismisses a toast, so a host that draws only on change is
+/// asked ahead for the frame it goes away on.
+#[test]
+fn a_toast_asks_for_the_frame_it_dismisses_itself_on() {
+    let (mut app, thread, _entity) = fixture();
+    let demand = app.world.resource::<acacia_app::FrameDemand>().clone();
+    app.world
+        .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
+        .notifications
+        .push(EditorNotification {
+            kind: NotificationKind::Info,
+            message: "World saved".into(),
+        });
+    settle(&mut app);
+    let remaining = demand
+        .time_until_timed_frame()
+        .expect("the frame the toast is dismissed on is asked for");
+    assert!(
+        remaining <= AUTO_DISMISS && remaining > AUTO_DISMISS / 2,
+        "the request falls due when the toast times out: {remaining:?}"
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

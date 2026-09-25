@@ -24,6 +24,24 @@ fn metrics() -> EditorSurfaceMetrics {
     }
 }
 
+/// One tick against the snapshot the session publishes just before it, as
+/// the session thread's ticks are.
+fn tick(
+    render: &RenderCoordinator,
+    session: &mut EditorSession,
+    dock: &DockState,
+) -> EditorFrameUpdate {
+    let published = session.publish_snapshot();
+    render.tick_visible(
+        session,
+        &published,
+        dock,
+        &ViewportInput::default(),
+        metrics(),
+        Instant::now(),
+    )
+}
+
 #[test]
 fn game_view_profiles_preserve_the_selected_windows_display_scale() {
     let main = RenderBufferMetrics::from_logical(800.0, 600.0, 1.0);
@@ -47,21 +65,20 @@ fn shared_tick_steps_only_visible_running_play_and_handles_floating_game_view() 
     session.enter_play_mode().unwrap();
     let render = render();
     let mut dock = DockState::new();
-    let input = ViewportInput::default();
     dock.select_panel(ASSET_PREVIEW);
     assert!(!dock.is_game_view_visible() && !dock.is_viewport_visible());
-    render.tick_visible(&mut session, &dock, &input, metrics(), Instant::now());
+    tick(&render, &mut session, &dock);
     assert_eq!(steps.load(Ordering::SeqCst), 0);
     assert!(dock.float_panel(GAME_VIEW));
-    let running = render.tick_visible(&mut session, &dock, &input, metrics(), Instant::now());
+    let running = tick(&render, &mut session, &dock);
     assert_eq!(running.play_state, PlaySessionState::Playing);
     assert_eq!(steps.load(Ordering::SeqCst), 1);
     session.pause_play_mode().unwrap();
-    let paused = render.tick_visible(&mut session, &dock, &input, metrics(), Instant::now());
+    let paused = tick(&render, &mut session, &dock);
     assert_eq!(paused.play_state, PlaySessionState::Paused);
     assert_eq!(steps.load(Ordering::SeqCst), 1);
     session.resume_play_mode().unwrap();
-    render.tick_visible(&mut session, &dock, &input, metrics(), Instant::now());
+    tick(&render, &mut session, &dock);
     assert_eq!(steps.load(Ordering::SeqCst), 2);
     session.exit_play_mode().unwrap();
     render.shutdown();
@@ -75,13 +92,7 @@ fn failed_runtime_step_publishes_stopped_state_and_error_in_the_same_tick() {
     });
     session.enter_play_mode().unwrap();
     let render = render();
-    let update = render.tick_visible(
-        &mut session,
-        &DockState::new(),
-        &ViewportInput::default(),
-        metrics(),
-        Instant::now(),
-    );
+    let update = tick(&render, &mut session, &DockState::new());
     assert!(update.play_state.can_enter());
     assert!(!session.play_backend_active());
     assert!(update
@@ -99,8 +110,7 @@ fn visible_live_profiler_drives_frames_after_request_budget_is_empty() {
     let mut dock = DockState::new();
     dock.select_panel(ASSET_PREVIEW);
     dock.open_or_select_panel(PROFILER);
-    let input = ViewportInput::default();
-    let update = render.tick_visible(&mut session, &dock, &input, metrics(), Instant::now());
+    let update = tick(&render, &mut session, &dock);
     assert!(update.surfaces.renderer_advanced);
     let profiler = update.profiler.unwrap();
     assert!(profiler.enabled && profiler.follow_live);
@@ -119,11 +129,10 @@ fn paused_profiler_refreshes_selection_without_advancing_the_renderer() {
         .presentation_mut()
         .profiler
         .select_frame(u64::MAX - 1);
-    let input = ViewportInput::default();
     for _ in 0..8 {
-        render.tick_visible(&mut session, &dock, &input, metrics(), Instant::now());
+        tick(&render, &mut session, &dock);
     }
-    let update = render.tick_visible(&mut session, &dock, &input, metrics(), Instant::now());
+    let update = tick(&render, &mut session, &dock);
     assert!(!update.surfaces.renderer_advanced);
     let profiler = update
         .profiler
@@ -142,15 +151,87 @@ fn game_view_profile_is_shared_session_state_and_drives_render_size() {
     assert_eq!(session.snapshot().presentation.game_view.profile_index, 3);
     let mut dock = DockState::new();
     dock.select_panel(GAME_VIEW);
+    tick(&render, &mut session, &dock);
+    assert_eq!(render.game_view_size(), (960, 448));
+    assert!(!render.set_game_view_profile(&mut session, i32::MAX));
+    assert_eq!(session.snapshot().presentation.game_view.profile_index, 3);
+    render.shutdown();
+}
+
+#[test]
+fn a_tick_reads_the_published_snapshot_instead_of_building_its_own() {
+    let render = render();
+    let mut session = session(Backend::default());
+    let snapshots = session.snapshot_handle();
+    let mut dock = DockState::new();
+    dock.select_panel(ASSET_PREVIEW);
+    assert!(dock.is_asset_preview_visible());
+    let version = snapshots.version();
     render.tick_visible(
         &mut session,
+        &snapshots.read().snapshot,
         &dock,
         &ViewportInput::default(),
         metrics(),
         Instant::now(),
     );
-    assert_eq!(render.game_view_size(), (960, 448));
-    assert!(!render.set_game_view_profile(&mut session, i32::MAX));
-    assert_eq!(session.snapshot().presentation.game_view.profile_index, 3);
+    assert_eq!(
+        snapshots.version(),
+        version,
+        "the session thread publishes once per tick, and the surfaces read that"
+    );
     render.shutdown();
+}
+
+/// A 2D scene whose sprites all loaded, none of which the view draws: the
+/// moment the idle fixture opens, where the startup frames never ended.
+fn loaded_but_undrawn() -> crate::viewport_contract::ViewportDebugStats {
+    crate::viewport_contract::ViewportDebugStats {
+        cameras_2d: 2,
+        sprite_renderers: 133,
+        sprite_loaded: 133,
+        asset_preload_sprites: 14,
+        sprite_prepared_frame: true,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn startup_frames_stop_once_loaded_content_has_nothing_to_draw() {
+    assert!(!crate::render_coordinator::viewport_needs_startup_render(
+        &loaded_but_undrawn()
+    ));
+}
+
+#[test]
+fn startup_frames_run_while_drawn_content_waits_on_its_atlas() {
+    use crate::render_coordinator::viewport_needs_startup_render;
+    use crate::viewport_contract::ViewportDebugStats;
+
+    let sprites = ViewportDebugStats {
+        collected_sprites: 3,
+        ..loaded_but_undrawn()
+    };
+    assert!(viewport_needs_startup_render(&sprites));
+    let sprites_ready = ViewportDebugStats {
+        prepared_viewable_atlases: 1,
+        ..sprites
+    };
+    assert!(!viewport_needs_startup_render(&sprites_ready));
+    let tiles = ViewportDebugStats {
+        asset_preload_tilesets: 1,
+        tilemaps: 1,
+        ..Default::default()
+    };
+    assert!(viewport_needs_startup_render(&tiles));
+    let tiles_ready = ViewportDebugStats {
+        prepared_tile_viewable_atlases: 1,
+        ..tiles
+    };
+    assert!(!viewport_needs_startup_render(&tiles_ready));
+    let loading = ViewportDebugStats {
+        asset_loading: 1,
+        ..Default::default()
+    };
+    assert!(viewport_needs_startup_render(&loading));
 }

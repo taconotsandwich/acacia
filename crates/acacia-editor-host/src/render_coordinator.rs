@@ -512,8 +512,13 @@ pub fn viewport_needs_startup_render(stats: &ViewportDebugStats) -> bool {
         return false;
     }
 
-    let expects_2d_content = stats.asset_preload_sprites > 0 || stats.asset_preload_tilesets > 0;
-    expects_2d_content
+    // Only content the view draws can still be waiting on its atlas. Sprites
+    // the view does not collect (no active 2D camera, or all out of view) gain
+    // nothing from another frame, and without this the surface would render
+    // every tick for as long as it stays open.
+    let sprites_waiting = stats.asset_preload_sprites > 0 && stats.collected_sprites > 0;
+    let tiles_waiting = stats.asset_preload_tilesets > 0 && stats.tilemaps > 0;
+    (sprites_waiting || tiles_waiting)
         && stats.prepared_viewable_atlases == 0
         && stats.prepared_tile_viewable_atlases == 0
 }

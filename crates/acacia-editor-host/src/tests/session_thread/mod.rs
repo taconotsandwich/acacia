@@ -55,6 +55,7 @@ fn temp_token(temp: &tempfile::TempDir) -> String {
 fn assert_send_sync_clone<T: Send + Sync + Clone>() {}
 
 mod declarations;
+mod frames;
 mod package_recovery;
 mod publication;
 mod services;

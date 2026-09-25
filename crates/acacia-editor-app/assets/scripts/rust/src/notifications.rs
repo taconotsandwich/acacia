@@ -42,6 +42,14 @@ impl Notifications {
         changed
     }
 
+    /// Seconds from `now` until the next message dismisses itself.
+    pub fn next_expiry(&self, now: f64) -> Option<f64> {
+        self.deadlines
+            .iter()
+            .map(|(_, deadline)| (deadline - now).max(0.0))
+            .reduce(f64::min)
+    }
+
     pub fn handle(&mut self, event: &UiActionEvent) -> bool {
         let Some(UiActionPayloadData::Command(command)) = event.payload() else {
             return false;

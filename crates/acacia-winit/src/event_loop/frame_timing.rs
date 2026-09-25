@@ -81,6 +81,19 @@ pub(super) fn native_frame_due(
     now.duration_since(last_frame_start) >= interval
 }
 
+/// How a native loop with nothing to do sleeps: until the earliest timed
+/// frame request falls due, or until the next event.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn idle_control_flow(
+    now: Instant,
+    timed_frame: Option<Duration>,
+) -> winit::event_loop::ControlFlow {
+    match timed_frame.and_then(|delay| now.checked_add(delay)) {
+        Some(deadline) => winit::event_loop::ControlFlow::WaitUntil(deadline),
+        None => winit::event_loop::ControlFlow::Wait,
+    }
+}
+
 #[cfg(any(target_arch = "wasm32", test))]
 pub(super) fn physical_canvas_extent(css_extent: f64, scale: f64) -> u32 {
     (css_extent * scale).round().clamp(1.0, u32::MAX as f64) as u32

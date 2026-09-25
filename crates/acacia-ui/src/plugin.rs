@@ -23,9 +23,10 @@ use crate::systems::{
     ui_accessibility_action_system, ui_accessibility_publish_system,
     ui_action_stream_begin_frame_system, ui_animation_system, ui_canvas_sync_system,
     ui_css_load_system, ui_css_restyle_system, ui_font_asset_sync_system, ui_frame_context_system,
-    ui_input_system, ui_layout_system, ui_paint_system, ui_popup_placement_system,
-    ui_popup_state_system, ui_semantics_system, ui_style_resolution_system, ui_text_shaping_system,
-    ui_transition_system, UiFrameContext, UiPointerCapture, UiTransitionScratch,
+    ui_input_system, ui_layout_system, ui_motion_frame_system, ui_paint_system,
+    ui_popup_placement_system, ui_popup_state_system, ui_semantics_system,
+    ui_style_resolution_system, ui_text_shaping_system, ui_transition_system, UiFrameContext,
+    UiPointerCapture, UiTransitionScratch,
 };
 use acacia_ui_core::CompiledUiDocumentLoader;
 
@@ -218,6 +219,9 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // Last of the frame's passes, so the boxes and values it publishes are the
     // settled ones.
     app.add_exclusive_system(Phase::LateUpdate, ui_script_snapshot_system);
+    // Once nothing else will start, tick or end an animation this frame, a
+    // canvas still moving asks for the frame that moves it further.
+    app.add_exclusive_system(Phase::LateUpdate, ui_motion_frame_system);
     app.add_exclusive_system(Phase::PreRender, ui_frame_context_system);
     app.add_exclusive_system(Phase::PreRender, ui_paint_system);
     app.add_exclusive_system(Phase::PreRender, ui_gpu_upload_system);

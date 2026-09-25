@@ -116,6 +116,8 @@ mod menu;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
+#[cfg(not(target_arch = "wasm32"))]
+use frame_timing::idle_control_flow;
 #[cfg(test)]
 use frame_timing::web_render_scale_from_values;
 #[cfg(test)]

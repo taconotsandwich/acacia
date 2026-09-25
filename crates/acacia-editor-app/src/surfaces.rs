@@ -34,9 +34,47 @@ pub fn install(app: &mut App) {
     app.world
         .resource_mut::<UiDynamicFramePumps>()
         .register(pump);
+    app.add_exclusive_system(Phase::EarlyUpdate, receive);
     app.add_exclusive_system(Phase::LateUpdate, tick);
 }
 
+/// Take in what the session thread made since the last frame, before the
+/// editor script reads it. The thread asked for this frame when it made it.
+fn receive(world: &mut World) {
+    let Some(frame) = world.resource::<SessionHandle>().take_frame() else {
+        return;
+    };
+    world.resource_mut::<EditorSurfaces>().viewport_view =
+        (frame.viewport_view.0.index(), frame.viewport_view.1);
+    world
+        .resource_mut::<acacia_editor_ui::authoring::EditorAuthoring>()
+        .declarations = frame.declarations;
+    if let Some(profiler) = frame.profiler {
+        world
+            .resource_mut::<acacia_editor_ui::profiler::EditorProfiler>()
+            .receive(profiler);
+    }
+    let workflow = world.resource_mut::<acacia_editor_ui::workflow::EditorWorkflow>();
+    workflow.is_building = frame.is_building;
+    if let Some(prompt) = frame.rebuild_prompt {
+        workflow.rebuild = Some((prompt.title.to_owned(), prompt.reason));
+    }
+    let frames = world.resource_mut::<SurfaceFrames>();
+    frames.receive(
+        SurfaceKind::World,
+        Some(SurfaceKind::WorldOverlay),
+        frame.world_frame,
+    );
+    frames.receive(
+        SurfaceKind::AssetPreview,
+        Some(SurfaceKind::AssetOverlay),
+        frame.asset_preview_frame,
+    );
+    frames.receive(SurfaceKind::GameView, None, frame.game_view_frame);
+}
+
+/// Measure the surfaces the editor script laid out, tell the session thread
+/// when their sizes change, and attach the images there are to them.
 fn tick(world: &mut World) {
     let targets = world.resource::<EditorSurfaces>().targets.clone();
     let bindings: Vec<_> = targets
@@ -71,42 +109,12 @@ fn tick(world: &mut World) {
         asset_preview: measured(SurfaceKind::AssetPreview),
         game_view: measured(SurfaceKind::GameView),
     };
-    let session = world.resource::<SessionHandle>().clone();
-    world.resource_mut::<EditorSurfaces>().metrics = metrics;
-    if let Some(frame) = session.tick(metrics) {
-        world.resource_mut::<EditorSurfaces>().viewport_view =
-            (frame.viewport_view.0.index(), frame.viewport_view.1);
+    let surfaces = world.resource_mut::<EditorSurfaces>();
+    if surfaces.metrics != metrics {
+        surfaces.metrics = metrics;
         world
-            .resource_mut::<acacia_editor_ui::authoring::EditorAuthoring>()
-            .declarations = frame.declarations;
-        if let Some(profiler) = frame.render.profiler {
-            world
-                .resource_mut::<acacia_editor_ui::profiler::EditorProfiler>()
-                .receive(profiler);
-        }
-        let workflow = world.resource_mut::<acacia_editor_ui::workflow::EditorWorkflow>();
-        workflow.is_building = frame.background.is_building;
-        if let Ok(acacia_editor_host::play_presentation::PlayBuildProgress::Prompt(prompt)) =
-            frame.play_build
-        {
-            workflow.rebuild = Some((prompt.title.to_owned(), prompt.reason));
-        }
-        let frames = world.resource_mut::<SurfaceFrames>();
-        frames.receive(
-            SurfaceKind::World,
-            Some(SurfaceKind::WorldOverlay),
-            frame.render.surfaces.world_frame,
-        );
-        frames.receive(
-            SurfaceKind::AssetPreview,
-            Some(SurfaceKind::AssetOverlay),
-            frame.render.surfaces.asset_preview_frame,
-        );
-        frames.receive(
-            SurfaceKind::GameView,
-            None,
-            frame.render.surfaces.game_view_frame,
-        );
+            .resource::<SessionHandle>()
+            .set_surface_metrics(metrics);
     }
     let kinds: Vec<_> = world
         .resource::<SurfaceFrames>()

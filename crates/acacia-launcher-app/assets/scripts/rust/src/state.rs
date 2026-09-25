@@ -1,6 +1,7 @@
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
+    task::Waker,
 };
 
 use acacia_core::Resource;
@@ -27,6 +28,7 @@ pub struct LauncherState {
     pub folder_request: Option<FolderTarget>,
     pub folder_open: bool,
     completion: Arc<Mutex<Vec<EditorStartup>>>,
+    waker: Waker,
 }
 impl Resource for LauncherState {}
 
@@ -46,7 +48,15 @@ impl LauncherState {
             folder_request: None,
             folder_open: false,
             completion: Arc::new(Mutex::new(Vec::new())),
+            waker: Waker::noop().clone(),
         }
+    }
+
+    /// Wake `waker` whenever work finishing off the frame, such as an editor
+    /// confirming that it opened a project, has something new to show.
+    pub fn with_waker(mut self, waker: Waker) -> Self {
+        self.waker = waker;
+        self
     }
 
     pub fn poll(&mut self) {
@@ -147,17 +157,20 @@ impl LauncherState {
             },
             "open-editor" => {
                 let completion = self.completion.clone();
-                self.status = match self
-                    .controller
-                    .open(self.controller.selected_index(), move |result| {
-                        completion.lock().unwrap().push(result)
-                    }) {
-                    Ok(ProjectOpen::Opening) => "Opening project in editor...".into(),
-                    Ok(ProjectOpen::AlreadyOpen(pid)) => {
-                        format!("Already open in editor (pid {pid})")
-                    }
-                    Err(error) => format!("Open failed: {error}"),
-                };
+                let waker = self.waker.clone();
+                self.status =
+                    match self
+                        .controller
+                        .open(self.controller.selected_index(), move |result| {
+                            completion.lock().unwrap().push(result);
+                            waker.wake();
+                        }) {
+                        Ok(ProjectOpen::Opening) => "Opening project in editor...".into(),
+                        Ok(ProjectOpen::AlreadyOpen(pid)) => {
+                            format!("Already open in editor (pid {pid})")
+                        }
+                        Err(error) => format!("Open failed: {error}"),
+                    };
             }
             "reveal" => {
                 self.status = match self.controller.reveal(self.controller.selected_index()) {

@@ -80,6 +80,7 @@ fn collect_actions(world: &World) -> Vec<UiActionEvent> {
 /// it. Taking the queue leaves it empty: a command is applied once, on the
 /// frame it was written.
 pub fn ui_script_command_system(world: &mut World) {
+    forward_frame_request(world);
     let Some((commands, arena)) = take_commands(world) else {
         return;
     };
@@ -101,6 +102,20 @@ pub fn ui_script_command_system(world: &mut World) {
     };
     if let Some(mut pending) = world.resources().borrow_mut::<UiScriptCommandResults>() {
         pending.hold(results, out);
+    }
+}
+
+/// Hand the host the frame a script asked for ahead of time.
+fn forward_frame_request(world: &World) {
+    let Some(delay) = world
+        .resources()
+        .borrow_mut::<UiPresentationCommands>()
+        .and_then(|mut commands| commands.take_frame_request())
+    else {
+        return;
+    };
+    if let Some(demand) = world.get_resource::<acacia_app::FrameDemand>() {
+        demand.request_frame_after(delay);
     }
 }
 
@@ -147,7 +162,32 @@ pub fn ui_script_snapshot_system(world: &mut World) {
         };
         project(world, &store, &declared, &mut arena)
     };
-    if let Some(mut snapshot) = world.resources().borrow_mut::<UiPresentationSnapshot>() {
-        snapshot.publish(frame, documents, results, arena);
+    let news = world
+        .resources()
+        .borrow_mut::<UiPresentationSnapshot>()
+        .is_some_and(|mut snapshot| snapshot.publish(frame, documents, results, arena));
+    // A script reads this snapshot, and the actions raised since this frame's
+    // publication, on the next frame. When either holds news, that frame is
+    // asked for rather than waiting for input that may never come.
+    if news || has_unread_actions(world) {
+        if let Some(demand) = world.get_resource::<acacia_app::FrameDemand>() {
+            demand.request_frame();
+        }
     }
+}
+
+/// Whether the stream holds actions the script consumer has not been handed,
+/// which are the ones raised after this frame's actions were published.
+fn has_unread_actions(world: &World) -> bool {
+    if world.events().read_queue::<UiActionEvent>().is_none() {
+        return false;
+    }
+    let resources = world.resources();
+    let (Some(stream), Some(cursor)) = (
+        resources.borrow::<UiActionStream>(),
+        resources.borrow::<UiScriptActionCursor>(),
+    ) else {
+        return false;
+    };
+    stream.next_cursor() > cursor.cursor().get()
 }

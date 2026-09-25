@@ -2,7 +2,9 @@
 
 extern crate acacia_editor_ui;
 
-use acacia_app::App;
+use std::time::Duration;
+
+use acacia_app::{App, FrameDemand};
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 use acacia_editor_host::startup::paths;
 use acacia_runtime::application::{ApplicationPlugin, APPLICATION_PLUGINS};
@@ -17,6 +19,11 @@ mod native_windows;
 mod services;
 mod startup;
 mod surfaces;
+
+/// How often the session thread advances the visible surfaces and background
+/// work on its own: the rate Play runs at in the editor, and the longest a
+/// background result waits before the editor draws it.
+const SESSION_FRAME_INTERVAL: Duration = Duration::from_millis(33);
 
 #[acacia_runtime::application::linkme::distributed_slice(APPLICATION_PLUGINS)]
 #[linkme(crate = acacia_runtime::application::linkme)]
@@ -57,6 +64,12 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
         .handle()
         .with_services(|services| services.initialize_extensions(false))
         .ok_or("Editor session stopped during extension startup")??;
+    // The editor draws only when something changed; the session thread says
+    // when that was.
+    thread.handle().run_frames(
+        SESSION_FRAME_INTERVAL,
+        app.world.resource::<FrameDemand>().waker(),
+    );
     app.add_resource(thread.handle());
     app.add_resource(thread);
     app.add_shutdown_hook("editor session", |world| {

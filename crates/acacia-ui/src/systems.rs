@@ -18,6 +18,7 @@ pub(crate) mod inline_layout;
 mod input;
 pub(crate) use input::{collection_focus_step, SplitGrab};
 mod layout;
+mod motion;
 mod paint;
 pub(crate) use paint::image_values::ui_object_image_layout;
 mod focus_actions;
@@ -116,6 +117,7 @@ use layout::{
 };
 #[cfg(test)]
 use layout::{canvas_viewport_size, text_direction, text_measure_key, width_bucket};
+pub use motion::ui_motion_frame_system;
 pub use paint::ui_paint_system;
 #[cfg(test)]
 use paint::{build_nine_slice, line_text_offset_x};

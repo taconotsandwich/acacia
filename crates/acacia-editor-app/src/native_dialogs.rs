@@ -3,10 +3,10 @@ use std::{
     path::PathBuf,
     pin::Pin,
     sync::Mutex,
-    task::{Context, Poll, Waker},
+    task::{Context, Poll},
 };
 
-use acacia_app::App;
+use acacia_app::{App, FrameDemand};
 use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 use acacia_editor_host::{
@@ -69,6 +69,10 @@ fn update(world: &mut World) {
             .push(PlatformRequest::Document(DocumentIntent::Quit));
     }
     let session = world.resource::<SessionHandle>().clone();
+    let demand = world.resource::<FrameDemand>().clone();
+    // The editor script reads what a dialog answer or a request changed on the
+    // next frame, so either one asks for it.
+    let mut changed = false;
     let mut pending = world
         .resource_mut::<NativeDialogs>()
         .0
@@ -76,11 +80,14 @@ fn update(world: &mut World) {
         .unwrap()
         .take();
     if let Some(dialog) = &mut pending {
+        // The answer arrives on another thread; it wakes the host for the
+        // frame that takes it in.
         if let Poll::Ready(response) = dialog
             .future
             .as_mut()
-            .poll(&mut Context::from_waker(Waker::noop()))
+            .poll(&mut Context::from_waker(&demand.waker()))
         {
+            changed = true;
             let dialog = pending.take().unwrap();
             match (dialog.kind, response) {
                 (DialogKind::Project, DialogResponse::File(Some(path))) => {
@@ -167,6 +174,7 @@ fn update(world: &mut World) {
             }
             platform.requests.remove(0)
         };
+        changed = true;
         pending = match request {
             PlatformRequest::OpenProject => Some(projects::open(world)),
             PlatformRequest::BrowseProjectLocation => Some(projects::browse(world)),
@@ -266,6 +274,9 @@ fn update(world: &mut World) {
     }
     world.resource_mut::<EditorPlatform>().dialog_open = pending.is_some();
     *world.resource_mut::<NativeDialogs>().0.get_mut().unwrap() = pending;
+    if changed {
+        demand.request_frame();
+    }
 }
 
 fn transition(

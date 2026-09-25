@@ -7,6 +7,7 @@ use acacia_editor::presentation::play::{
 };
 use acacia_editor::presentation::preview::AssetPreviewSelection;
 use acacia_editor::session::EditorSession;
+use acacia_editor::state::EditorPanelSnapshot;
 use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
@@ -20,7 +21,7 @@ use crate::viewport_input::ViewportInput;
 
 /// The native frontend reports measured sizes; visibility and render policy
 /// come from the shared dock and session.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EditorSurfaceMetrics {
     pub world: Option<RenderBufferMetrics>,
     pub asset_preview: Option<RenderBufferMetrics>,
@@ -40,9 +41,13 @@ pub struct EditorFrameUpdate {
 }
 
 impl RenderCoordinator {
+    /// Advance the visible surfaces once. `published` is the snapshot the
+    /// session last published; the surfaces read the asset selection from it
+    /// instead of building a snapshot of their own.
     pub fn tick_visible(
         &self,
         session: &mut EditorSession,
+        published: &EditorPanelSnapshot,
         dock: &DockState,
         input: &ViewportInput,
         metrics: EditorSurfaceMetrics,
@@ -84,7 +89,7 @@ impl RenderCoordinator {
         let play_state = session.play_session_state();
         let playing = play_state.is_active();
         let live_snapshot_enabled = viewport_should_consume_play_snapshot(play_state);
-        let selection = AssetPreviewSelection::from_snapshot(&session.snapshot());
+        let selection = AssetPreviewSelection::from_snapshot(published);
         let mut surfaces = self.drive_visible_surfaces(VisibleSurfaceDrive {
             world: WorldViewportSurfaceDrive {
                 session,
@@ -103,6 +108,7 @@ impl RenderCoordinator {
             },
             asset_preview: AssetPreviewSurfaceDrive {
                 selection: &selection,
+                published,
                 session,
                 visible: dock.is_asset_preview_visible(),
                 surface: metrics.asset_preview.map(|m| m.surface),
