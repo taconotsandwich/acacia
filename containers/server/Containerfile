@@ -1,6 +1,6 @@
 ARG ACACIA_RUNTIME_IMAGE=rust-runtime
 
-FROM registry.fedoraproject.org/fedora-minimal:43 AS rust-runtime
+FROM registry.fedoraproject.org/fedora-minimal:44 AS rust-runtime
 ARG ACACIA_REVISION
 LABEL org.opencontainers.image.revision="${ACACIA_REVISION}" \
       acacia.payload-class="pure-rust"
