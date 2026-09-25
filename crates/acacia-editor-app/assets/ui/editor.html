@@ -264,7 +264,7 @@
           </select>
         </div>
         <label class="asset-caption" data-bind-text="preview-detail"></label>
-        <label class="asset-caption" data-bind-text="preview-message"></label>
+        <label class="asset-caption preview-message" data-bind-text="preview-message"></label>
         <div id="asset-preview-input" class="viewport asset-preview" tabindex="0" accessibility-label="Asset Preview" data-bind-visible="preview-image">
           <img id="asset-preview-surface">
           <img id="asset-preview-overlay">
@@ -425,7 +425,7 @@
       <label class="panel-title" data-bind-text="picker-title"></label>
       <input id="picker-filter" type="search" placeholder="Search" data-bind-value="picker-filter">
       <list-view id="field-options" data-items="field-options" data-item-template="field-option" selection-mode="single" estimated-item-height="24" overscan="3"></list-view>
-      <label data-bind-visible="picker-empty" data-bind-text="picker-empty-message"></label>
+      <label class="picker-empty" data-bind-visible="picker-empty" data-bind-text="picker-empty-message"></label>
       <button id="picker-build" data-action="build-scripts" data-bind-visible="picker-can-build">Build Scripts</button>
       <button id="picker-cancel" data-action="picker-cancel" data-shortcut="Escape">Cancel</button>
     </context-menu>

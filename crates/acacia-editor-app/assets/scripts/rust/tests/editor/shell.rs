@@ -162,3 +162,50 @@ fn asynchronous_rebuild_prompt_updates_without_a_session_mutation() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn panel_text_follows_the_editor_type_scale() {
+    let (mut app, thread, entity) = fixture();
+    settle(&mut app);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        for (selector, size) in [
+            ("#menu-file-open", 18.667),
+            ("#hierarchy-filter", 12.0),
+            ("#world-panel > .panel-title", 12.0),
+            ("#game-profile", 11.0),
+            ("#asset-filter", 12.0),
+            ("#structure-filter", 12.0),
+            ("#preview-source", 11.0),
+            ("#graph-zoom-reset", 11.0),
+            ("#build-panel .build-label", 12.0),
+            ("#inspector-name", 11.0),
+            ("#picker-filter", 11.0),
+            ("#console-command", 12.0),
+            ("#tasks-panel > .empty-state", 12.0),
+            (".debugger-columns > .debugger-scope", 10.0),
+            ("#profiler-status", 11.0),
+            (".timeline-toolbar > label", 11.0),
+            ("#animation-key-duration", 11.0),
+            ("#rebuild-title", 15.0),
+            ("#status-selection", 11.0),
+        ] {
+            let node = document.dom().query_selector(selector).unwrap();
+            assert_eq!(document.style(node).font_size, size, "{selector}");
+        }
+        let tab = document
+            .collection_item_handle(
+                document.element_handle("dock-tabs").unwrap(),
+                &acacia_ui::UiSelectionKey::Text("log".into()),
+                "dock-tab",
+            )
+            .unwrap();
+        assert_eq!(
+            document.style(document.resolve(tab).unwrap()).font_size,
+            11.0
+        );
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

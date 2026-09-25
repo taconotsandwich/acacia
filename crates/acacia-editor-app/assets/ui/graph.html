@@ -8,7 +8,7 @@
 .graph-toolbar toggle:checked { background-color: #2b2b2b; border-color: #505050; }
 .graph-toolbar toggle:hover { background-color: #222222; }
 .graph-toolbar .graph-add { background-color: #282828; border-color: #505050; }
-.graph-toolbar .graph-zoom-label { width: 48px; padding: 0; background-color: transparent; border-color: transparent; color: #9a9a9a; }
+.graph-toolbar .graph-zoom-label { width: 48px; padding: 0; background-color: transparent; border-color: transparent; color: #9a9a9a; font-size: 11px; }
 .graph-toolbar .graph-separator { width: 1px; height: 22px; background-color: #343434; flex-shrink: 0; }
 .graph-toolbar > label { flex-grow: 1; min-width: 0; text-align: right; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; }
 .graph-item.dim { opacity: 0.4; }
@@ -23,11 +23,11 @@
 .graph-node:hover { background-color: #0a0a0a; }
 .graph-item.selected .graph-node { border-width: 2px; border-color: #eeeeee; box-shadow: 0 0 10px #ffffff55; }
 .graph-node-header { position: absolute; display: flex; align-items: center; left: 1px; right: 1px; top: 1px; height: 28px; padding: 0 10px; background-color: #111111; border-bottom-width: 1px; border-color: #202020; border-radius: 3px 3px 0 0; }
-.graph-node-title { width: 62%; font-weight: 700; overflow: hidden; white-space: nowrap; }
+.graph-node-title { width: 62%; font-weight: 700; overflow: hidden; white-space: nowrap; font-size: 11px; }
 .graph-node-kind { width: 38%; font-size: 10px; color: #9a9a9a; text-align: right; overflow: hidden; white-space: nowrap; }
 .graph-port { position: absolute; display: flex; align-items: center; width: 100%; height: 100%; padding: 0 0 0 20px; background-color: transparent; pointer-events: box-only; }
 .graph-port:hover { background-color: transparent; }
-.graph-port label { width: 100%; color: #9a9a9a; overflow: hidden; white-space: nowrap; }
+.graph-port label { width: 100%; color: #9a9a9a; overflow: hidden; white-space: nowrap; font-size: 10px; }
 .graph-item.output .graph-port { padding: 0 20px 0 0; text-align: right; }
 .graph-port-dot { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; border-width: 1.5px; border-radius: 50%; }
 .graph-item.output .graph-port-dot { left: auto; right: 0; }
@@ -43,8 +43,9 @@
 .graph-backdrop { background-color: #080808; border-width: 1px; border-color: #343434; border-radius: 4px; }
 .graph-backdrop.selected { border-color: #eeeeee; }
 .graph-backdrop.note { background-color: #111111; }
-.graph-backdrop-title { height: 26px; padding: 5px 8px; font-weight: 700; }
-.graph-backdrop-text { padding: 0 8px; white-space: pre-wrap; }
+.graph-backdrop-title { height: 26px; padding: 5px 8px; font-weight: 700; font-size: 10px; }
+.graph-backdrop.note .graph-backdrop-title { font-size: 11px; }
+.graph-backdrop-text { padding: 0 8px; white-space: pre-wrap; font-size: 10px; }
 #graph-minimap { position: absolute; right: 12px; bottom: 12px; width: 160px; height: 108px; padding: 0; background-color: #080808dd; border-width: 1px; border-color: #343434; border-radius: 3px; overflow: hidden; pointer-events: box-only; }
 .graph-minimap-node { background-color: #343434; border-width: 1px; border-color: #505050; }
 .graph-minimap-node.selected { background-color: #707070; border-color: #eeeeee; }
@@ -55,12 +56,12 @@
 #graph-create-popup { width: 320px; padding: 8px; gap: 6px; }
 #graph-create-filter { height: 26px; }
 #graph-create-options { max-height: 300px; overflow-y: auto; }
-.graph-option { display: flex; width: 100%; height: 28px; align-items: center; padding: 0 8px; gap: 8px; text-align: left; background-color: transparent; }
+.graph-option { display: flex; width: 100%; height: 28px; align-items: center; padding: 0 8px; gap: 8px; text-align: left; background-color: transparent; font-size: 11px; }
 .graph-option.highlighted { background-color: #282828; }
 .graph-option-category { flex-grow: 1; text-align: right; color: #9a9a9a; font-size: 10px; }
-.graph-footer { display: flex; gap: 8px; height: 20px; flex-shrink: 0; padding: 0 8px; background-color: #080808; border-top-width: 1px; border-color: #343434; color: #9a9a9a; font-size: 10px; }
+.graph-footer { display: flex; gap: 8px; height: 20px; flex-shrink: 0; padding: 0 8px; background-color: #080808; border-top-width: 1px; border-color: #343434; color: #9a9a9a; font-size: 11px; }
 .graph-footer label { overflow: hidden; white-space: nowrap; }
-.graph-footer .graph-status { flex-grow: 1; text-align: right; }
+.graph-footer .graph-status { flex-grow: 1; text-align: right; font-size: 10px; }
 </style></head><body>
 <ui-template name="graph-wire-row">
   <vector-path id="graph-wire" class="graph-wire" data-item-key="$key" data-bind-path="$item.path" data-bind-stroke-width="$item.stroke"></vector-path>
