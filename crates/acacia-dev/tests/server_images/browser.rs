@@ -27,7 +27,10 @@ impl Browser {
             directory.join("profile").into_os_string(),
             "--init-script".into(),
             init.as_os_str().to_owned(),
-            "--webgpu".into(),
+            // Headless Chromium exposes navigator.gpu but no adapter unless
+            // WebGPU is forced on, which falls back to SwiftShader.
+            "--args".into(),
+            "--enable-unsafe-webgpu".into(),
             "--ignore-https-errors".into(),
             "--json".into(),
         ];
