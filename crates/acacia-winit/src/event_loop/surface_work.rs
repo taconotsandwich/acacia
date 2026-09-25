@@ -74,9 +74,7 @@ pub(super) fn select_work(
             state.request();
         }
     }
-    work.render = windows
-        .get(&acacia_window::PRIMARY_WINDOW_ID)
-        .is_some_and(SurfaceWork::runnable);
+    work.render = windows.values().any(SurfaceWork::runnable);
     super::execution_for_work(work)
 }
 

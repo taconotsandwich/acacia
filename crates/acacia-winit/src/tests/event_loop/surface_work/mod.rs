@@ -14,7 +14,11 @@ fn on_demand_update_is_consumed_once_while_render_waits_for_readiness() {
         Some(FrameExecution::UpdateAndRender)
     );
     windows.get_mut(&PRIMARY_WINDOW_ID).unwrap().waiting = true;
-    assert_eq!(select_work(demand.take_work(), &mut windows), None);
+    // Another window's surface is ready, so the frame renders for it.
+    assert_eq!(
+        select_work(demand.take_work(), &mut windows),
+        Some(FrameExecution::RenderOnly)
+    );
     assert!(windows[&WindowId(1)].runnable());
     windows.get_mut(&WindowId(1)).unwrap().presented();
     demand.request_update();

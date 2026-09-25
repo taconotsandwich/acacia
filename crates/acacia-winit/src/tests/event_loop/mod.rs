@@ -6,7 +6,6 @@ use acacia_input_core::raw::TextInputEvent;
 
 use super::input::{touch_pointer_id, touch_window_events};
 
-mod frame;
 mod frame_timing;
 
 #[test]

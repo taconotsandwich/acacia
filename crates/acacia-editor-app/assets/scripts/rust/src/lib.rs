@@ -72,6 +72,9 @@ pub mod workflow;
 #[derive(Default, Clone)]
 pub struct EditorShell {
     document: Option<(UiDocumentInstanceId, u32)>,
+    /// Whether the document is shown: it stays hidden until it is laid out
+    /// for its window, so a window never opens on the unfilled markup.
+    presented: bool,
     /// The session revision and viewport view last presented.
     revision: u64,
     viewport_view: (i32, bool),
@@ -137,11 +140,24 @@ impl Update for EditorShell {
                     [rect.x, rect.y, rect.width.get(), rect.height.get()],
                 ))
             });
+        // The host lays a window's dock out for the area reported the frame
+        // before, so the layout fits once that area stops moving, or at once
+        // when the host keeps no dock for the window.
+        let mut settled = dock_bounds.is_some();
         let dock_frame = cx.resource_mut::<dock::EditorDock>().and_then(|mut dock| {
             let (window, bounds) = dock_bounds?;
-            dock.bounds.insert(window, bounds);
-            dock.frames.get(&window).cloned()
+            let previous = dock.bounds.insert(window, bounds);
+            let frame = dock.frames.get(&window).cloned();
+            settled = frame.is_none() || previous == Some(bounds);
+            frame
         });
+        // A host that draws on demand would wait for input before the frame
+        // that shows the document, so that frame is asked for here.
+        if dock_bounds.is_some() && !settled && !self.presented {
+            if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
+                commands.request_frame_after(std::time::Duration::ZERO);
+            }
+        }
         self.update_surfaces(cx, &session, dock_frame.as_ref());
         let mut changed = cx
             .resource::<UiPresentationSnapshot>()
@@ -567,6 +583,7 @@ impl Update for EditorShell {
                 found,
                 changed,
                 dock_frame,
+                settled,
                 window,
                 text_focused,
             },

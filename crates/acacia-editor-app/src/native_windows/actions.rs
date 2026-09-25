@@ -45,7 +45,7 @@ pub(super) fn apply(services: &EditorServices, owner: &DockWindow, action: DockA
             true
         }
         DockAction::Redock(panel) => {
-            dock.dock_floating_panel(&panel);
+            dock.close_floating_window(&panel);
             true
         }
         DockAction::Reset => {

@@ -459,16 +459,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 }
             }
 
-            WindowEvent::RedrawRequested if id == PRIMARY_WINDOW_ID => {
-                #[cfg(not(target_arch = "wasm32"))]
-                self.surface_work.entry(id).or_default().request();
-                self.redraw(event_loop);
-            }
-
             WindowEvent::RedrawRequested => {
                 #[cfg(not(target_arch = "wasm32"))]
                 self.surface_work.entry(id).or_default().request();
-                self.render_secondary_window(id);
+                self.redraw(event_loop);
             }
 
             _ => {}

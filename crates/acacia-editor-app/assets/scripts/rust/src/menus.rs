@@ -131,11 +131,11 @@ impl Menus {
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         menus: &[WindowMenu],
-        native: bool,
+        menu_bar: bool,
         text_focused: bool,
         rows: &mut UiCollectionRows,
     ) {
-        presentation::flag(commands, document, "authored-menu-bar", !native);
+        presentation::flag(commands, document, "authored-menu-bar", menu_bar);
         presentation::flag(
             commands,
             document,

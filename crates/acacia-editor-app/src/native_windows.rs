@@ -11,6 +11,8 @@ use acacia_ui::{UICanvas, UiDocumentStore};
 use acacia_window::{WindowCommands, WindowDescriptor, WindowId, Windows, PRIMARY_WINDOW_ID};
 
 mod actions;
+#[cfg(test)]
+mod tests;
 
 struct FloatingWindow {
     panel: String,
@@ -194,11 +196,10 @@ fn sync(world: &mut World) {
             .find(|(panel, _)| panel == &window.panel)
             .map(|(_, title)| title.clone())
             .unwrap_or_default();
-        let native_title = format!("{title} — Acacia");
-        if native.title != native_title {
+        if native.title != title {
             world
                 .resource_mut::<WindowCommands>()
-                .set_title_for(*id, native_title);
+                .set_title_for(*id, title.clone());
         }
         frames.insert(
             id.0,
@@ -236,6 +237,39 @@ fn sync(world: &mut World) {
     *world.resource_mut::<DockWindows>() = state;
 }
 
+/// A floating panel window's logical size when it opens, and the smallest it
+/// can be made.
+const FLOATING_SIZE: [u32; 2] = [520, 620];
+const FLOATING_MIN_SIZE: [u32; 2] = [320, 240];
+/// How far a floating panel window opens from the main window, in logical
+/// pixels on each axis.
+const FLOATING_OFFSET: f64 = 72.0;
+
+/// Opens the native window of a floating panel: at the panel's opening size, a
+/// little below and right of the main window, and no smaller than its minimum.
+fn open_floating_window(world: &mut World, title: &str) -> WindowId {
+    let descriptor = WindowDescriptor {
+        title: title.to_string(),
+        width: FLOATING_SIZE[0],
+        height: FLOATING_SIZE[1],
+        decorations: true,
+        ..Default::default()
+    };
+    let windows = world.resource_mut::<Windows>();
+    let origin = windows.primary().and_then(|main| {
+        let offset = (FLOATING_OFFSET * main.scale_factor).round() as i32;
+        main.desktop_origin.map(|[x, y]| [x + offset, y + offset])
+    });
+    let id = windows.create(&descriptor);
+    if let Some(state) = windows.get_mut(id) {
+        state.desktop_origin = origin;
+    }
+    let commands = world.resource_mut::<WindowCommands>();
+    commands.create_for(id, descriptor);
+    commands.set_min_size_for(id, Some(FLOATING_MIN_SIZE));
+    id
+}
+
 fn create_canvas_window(world: &mut World, title: &str) -> Option<(WindowId, Entity)> {
     let document = world
         .resource::<UiDocumentStore>()
@@ -244,17 +278,7 @@ fn create_canvas_window(world: &mut World, title: &str) -> Option<(WindowId, Ent
             let canvas = world.get_component::<UICanvas>(*entity)?;
             (canvas.target_window == PRIMARY_WINDOW_ID).then(|| canvas.document.clone())
         })?;
-    let descriptor = WindowDescriptor {
-        title: format!("{title} — Acacia"),
-        width: 900,
-        height: 600,
-        decorations: true,
-        ..Default::default()
-    };
-    let id = world.resource_mut::<Windows>().create(&descriptor);
-    world
-        .resource_mut::<WindowCommands>()
-        .create_for(id, descriptor);
+    let id = open_floating_window(world, title);
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -266,7 +290,7 @@ fn create_canvas_window(world: &mut World, title: &str) -> Option<(WindowId, Ent
             sort_order: 0,
             target_camera: None,
             world_placement: None,
-            reference_resolution: [900.0, 600.0],
+            reference_resolution: FLOATING_SIZE.map(|side| side as f32),
             screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,

@@ -56,7 +56,18 @@ impl AcaciaApp {
                     attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height))
                 }
             } else {
-                attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height))
+                // A window whose state already names a desktop origin opens there.
+                let origin = self
+                    .app
+                    .world
+                    .get_resource::<Windows>()
+                    .and_then(|windows| windows.get(id)?.desktop_origin);
+                let attrs =
+                    attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height));
+                match origin {
+                    Some([x, y]) => attrs.with_position(PhysicalPosition::new(x, y)),
+                    None => attrs,
+                }
             };
         }
         #[cfg(target_arch = "wasm32")]
@@ -349,21 +360,22 @@ impl AcaciaApp {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn frame_target_size(&self) -> PhysicalSize<u32> {
+    fn frame_target_size(&self, id: AcaciaWindowId) -> PhysicalSize<u32> {
         self.windows
-            .get(&PRIMARY_WINDOW_ID)
+            .get(&id)
             .map(|window| native_surface_size(window))
             .unwrap_or_default()
     }
 
     #[cfg(target_arch = "wasm32")]
-    fn frame_target_size(&self) -> PhysicalSize<u32> {
+    fn frame_target_size(&self, id: AcaciaWindowId) -> PhysicalSize<u32> {
         self.canvas
             .as_ref()
+            .filter(|_| id == PRIMARY_WINDOW_ID)
             .map(|canvas| PhysicalSize::new(canvas.width().max(1), canvas.height().max(1)))
             .unwrap_or_else(|| {
                 self.windows
-                    .get(&PRIMARY_WINDOW_ID)
+                    .get(&id)
                     .map(|window| window.inner_size())
                     .unwrap_or_default()
             })

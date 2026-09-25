@@ -95,6 +95,8 @@ fn visibility_says_whether_a_bar_is_drawn_at_all() {
         ("scrollbar-visibility: always;", fits, 4),
         ("scrollbar-visibility: always;", HALF_ON_SCREEN, 4),
         ("scrollbar-visibility: hidden;", HALF_ON_SCREEN, 0),
+        // A box `visibility` hides draws nothing, its bars included.
+        ("visibility: hidden;", HALF_ON_SCREEN, 0),
     ] {
         let (world, _) = bar_canvas(css, content);
         let (tracks, thumbs) = painted_bars(&world);
@@ -183,6 +185,15 @@ fn transformed_scrollbar_thumbs_follow_pointer_movement_in_their_own_space() {
 fn a_collapsed_scrollbar_cannot_capture_a_pointer() {
     let (mut world, entity) = bar_canvas("transform: scale(0);", HALF_ON_SCREEN);
     pointer_at(&mut world, [94.0, 12.0], &["LeftButton"]);
+    assert!(canvas(&world, entity).scrollbar_grab.is_none());
+    assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 0.0]);
+}
+
+#[test]
+fn a_hidden_scrollbar_cannot_capture_a_pointer() {
+    let (mut world, entity) = bar_canvas("visibility: hidden;", HALF_ON_SCREEN);
+    pointer_at(&mut world, [94.0, 12.0], &["LeftButton"]);
+    pointer_at(&mut world, [94.0, 40.0], &["LeftButton"]);
     assert!(canvas(&world, entity).scrollbar_grab.is_none());
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 0.0]);
 }

@@ -187,3 +187,182 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// Open `panel` in a native window of its own the way the host does: the
+/// window, a frame that fills it until the document reports its dock area, and
+/// a canvas that shows the editor document there.
+fn open_panel_window(
+    app: &mut App,
+    main: acacia_core::Entity,
+    panel: &str,
+) -> (acacia_window::WindowId, acacia_core::Entity) {
+    use acacia_editor::dock::controller::DockWindow;
+
+    let window = acacia_window::WindowId(7);
+    app.world.resource_mut::<Windows>().states.insert(
+        window,
+        WindowState {
+            id: window,
+            width: 520,
+            height: 620,
+            ..Default::default()
+        },
+    );
+    let mut frame = app.world.resource::<EditorDock>().frames[&0].clone();
+    frame.owner = DockWindow::Floating(panel.into());
+    frame
+        .leaves
+        .retain(|leaf| leaf.tabs.iter().any(|tab| tab.panel_id == panel));
+    let leaf = &mut frame.leaves[0];
+    leaf.tabs.retain(|tab| tab.panel_id == panel);
+    leaf.selected_panel = panel.into();
+    (leaf.x, leaf.y, leaf.w, leaf.h) = (0.0, 0.0, 520.0, 620.0);
+    frame.splitters.clear();
+    app.world
+        .resource_mut::<EditorDock>()
+        .frames
+        .insert(window.0, frame);
+    let document = app
+        .world
+        .get_component::<UICanvas>(main)
+        .unwrap()
+        .document
+        .clone();
+    let canvas = app.world.spawn();
+    app.world.add_component(
+        canvas,
+        UICanvas {
+            document,
+            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            target_window: window,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [520.0, 620.0],
+            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: false,
+            face_camera: false,
+        },
+    );
+    let mut scripts = acacia_scripting_core::PendingScriptFields::default();
+    scripts.insert_authored_fields_with_enabled(
+        "acacia_editor_ui::EditorShell".to_owned(),
+        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        true,
+    );
+    app.world.add_component(canvas, scripts);
+    acacia_runtime::NativeScriptHost::attach_authored(app).unwrap();
+    (window, canvas)
+}
+
+#[test]
+fn a_new_panel_window_shows_nothing_until_it_is_laid_out() {
+    let (mut app, thread, main) = fixture();
+    let (_, canvas) = open_panel_window(&mut app, main, "inspector");
+
+    // Once the window's document is mounted and described: whether a reader
+    // perceives its Dock panel button, which only a panel window shows.
+    let redock_shown = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(canvas)?;
+        let button = document.element_handle("dock-redock")?;
+        let semantics = document.semantics();
+        (!semantics.is_empty()).then(|| semantics.get(button).is_some())
+    };
+    for _ in 0..3 {
+        if redock_shown(&app).is_some() {
+            break;
+        }
+        app.update();
+    }
+    assert_eq!(
+        redock_shown(&app),
+        Some(false),
+        "the window shows none of the document before the shell lays it out"
+    );
+    settle(&mut app);
+    settle(&mut app);
+    assert_eq!(
+        redock_shown(&app),
+        Some(true),
+        "the laid-out window shows its panel"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn each_window_keeps_its_own_hover() {
+    let (mut app, thread, main) = fixture();
+    settle(&mut app);
+    let (window, canvas) = open_panel_window(&mut app, main, "inspector");
+    settle(&mut app);
+    settle(&mut app);
+    let hovered = |app: &App, entity: acacia_core::Entity| {
+        let store = app.world.resource::<UiDocumentStore>();
+        store.get(entity).unwrap().hovered_node
+    };
+    let tab_center = |app: &App, panel: &str| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(main).unwrap();
+        let tabs = document.element_handle("dock-tabs").unwrap();
+        let key = acacia_ui::UiSelectionKey::Text(panel.into());
+        let tab = document
+            .collection_item_handle(tabs, &key, "dock-tab")
+            .unwrap();
+        let rect = acacia_ui::presentation_element_rect(&app.world, document, tab).unwrap();
+        [
+            rect.x + rect.width.get() / 2.0,
+            rect.y + rect.height.get() / 2.0,
+        ]
+    };
+    let (button, redock) = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(canvas).unwrap();
+        let handle = document.element_handle("dock-redock").unwrap();
+        let rect = acacia_ui::presentation_element_rect(&app.world, document, handle).unwrap();
+        (
+            document.resolve(handle).unwrap(),
+            [
+                rect.x + rect.width.get() / 2.0,
+                rect.y + rect.height.get() / 2.0,
+            ],
+        )
+    };
+
+    let log = tab_center(&app, "log");
+    pointer_frame(&mut app, log, false);
+    settle(&mut app);
+    let main_hover = hovered(&app, main);
+    assert!(main_hover.is_some(), "the pointer rests on the Log tab");
+
+    // The pointer moves into the panel window, onto its Dock panel button.
+    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(window, redock, &[]);
+    app.update();
+    settle(&mut app);
+    assert_eq!(hovered(&app, canvas), Some(button));
+    assert_eq!(
+        hovered(&app, main),
+        main_hover,
+        "a pointer in the panel window does not move the main window's hover"
+    );
+
+    // And back in the main window, onto the Viewport tab.
+    let viewport = tab_center(&app, "viewport");
+    pointer_frame(&mut app, viewport, false);
+    settle(&mut app);
+    assert!(hovered(&app, main).is_some() && hovered(&app, main) != main_hover);
+    assert_eq!(
+        hovered(&app, canvas),
+        Some(button),
+        "a pointer in the main window does not move the panel window's hover"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

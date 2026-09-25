@@ -221,6 +221,36 @@ fn drawing_one_window_keeps_the_order_the_entries_were_given_in() {
     assert_eq!(drawn(second), vec![2, 4]);
 }
 
+#[test]
+fn a_window_graph_builds_passes_only_for_its_own_canvases() {
+    let second = acacia_window::WindowId(1);
+    let mut world = World::new();
+    world.insert_resource(UiOverlayDrawList {
+        entries: vec![
+            entry_named(1, PRIMARY_WINDOW_ID),
+            entry_named(2, second),
+            entry_named(3, second),
+        ],
+    });
+    world.insert_resource(UiDrawList::new());
+    let overlay_passes = |world: &World| {
+        let mut graph = RenderGraph::new(64, 64);
+        graph.add_pass("tonemap", |builder| {
+            builder.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
+        });
+        build_ui_overlay_pass("ldr", &mut graph, world);
+        acacia_render::debug::pass_names(&graph)
+            .into_iter()
+            .filter(|name| *name == "ui_overlay")
+            .count()
+    };
+
+    world.insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
+    assert_eq!(overlay_passes(&world), 1);
+    world.insert_resource(CurrentRenderWindow(second));
+    assert_eq!(overlay_passes(&world), 2);
+}
+
 #[cfg(feature = "dimension-2d")]
 #[test]
 fn world_text_raster_density_tracks_dpi_and_camera_extent_without_changing_world_size() {

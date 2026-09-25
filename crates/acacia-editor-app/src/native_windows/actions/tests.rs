@@ -1,5 +1,7 @@
 use super::*;
-use acacia_editor::dock::controller::DockState;
+use acacia_editor::dock::controller::{DockState, ManagedPanelDescriptor};
+use acacia_editor::dock::registry::Region;
+use acacia_editor::panels::PanelRole;
 use acacia_editor_host::{
     editor_services::EditorServiceInputs, render_coordinator::VisibleRenderers,
     viewport_contract::ViewportRenderer,
@@ -117,4 +119,30 @@ fn a_missing_window_origin_cancels_instead_of_docking_at_a_wrong_position() {
     let dock = services.dock().borrow();
     assert!(dock.panel_drag().is_none());
     assert!(dock.is_floating("assets"));
+}
+
+#[test]
+fn docking_back_a_panel_that_only_lives_in_its_own_window_closes_it() {
+    let services = services();
+    let panel = "acacia.tests.floating.window";
+    {
+        let mut dock = services.dock().borrow_mut();
+        dock.set_managed_panels(vec![ManagedPanelDescriptor {
+            id: panel.to_string(),
+            title: "Floating Plugin".to_string(),
+            closable: true,
+            role: PanelRole::Render,
+            default_region: Region::Center,
+            default_floating: true,
+        }]);
+        dock.toggle_panel(panel);
+        assert!(dock.is_floating(panel));
+    }
+
+    let owner = DockWindow::Floating(panel.into());
+    assert!(apply(&services, &owner, DockAction::Redock(panel.into())));
+
+    let dock = services.dock().borrow();
+    assert!(!dock.is_floating(panel));
+    assert!(!dock.is_panel_mounted(panel));
 }

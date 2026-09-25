@@ -4,6 +4,8 @@ pub(super) struct PresentationFrame {
     pub found: Vec<acacia_ui_api::UiElementId>,
     pub changed: bool,
     pub dock_frame: Option<dock::DockFrame>,
+    /// Whether the document's layout fits its window.
+    pub settled: bool,
     pub window: Option<acacia_window::WindowId>,
     pub text_focused: bool,
 }
@@ -19,6 +21,7 @@ impl EditorShell {
             found,
             mut changed,
             dock_frame,
+            settled,
             window,
             text_focused,
         } = frame;
@@ -65,6 +68,7 @@ impl EditorShell {
             && self.workflow == workflow
             && self.dock.matches(dock_frame.as_ref())
             && self.profiler.current(&profiler)
+            && (self.presented || !settled)
         {
             return;
         }
@@ -109,6 +113,7 @@ impl EditorShell {
             self.collections.clear();
             self.menus = menus::Menus::default();
             self.rename = rename::Rename::default();
+            self.presented = false;
         }
         if let Some(window) = window {
             self.projects
@@ -120,11 +125,19 @@ impl EditorShell {
         }
         presentation::publish(&mut commands, document, &snapshot.snapshot);
         viewport::toolbar::publish(&mut commands, document, &snapshot.snapshot, viewport_view);
+        // A floating panel window keeps its menus, so their shortcuts still
+        // work there, but only the main window shows a menu bar.
+        let floating = dock_frame.as_ref().is_some_and(|frame| {
+            matches!(
+                frame.owner,
+                acacia_editor::dock::controller::DockWindow::Floating(_)
+            )
+        });
         self.menus.publish(
             &mut commands,
             document,
             &menu_model,
-            native_menus,
+            !native_menus && !floating,
             text_focused,
             &mut self.collections,
         );
@@ -243,6 +256,10 @@ impl EditorShell {
                 &self.elements,
                 &mut self.collections,
             );
+        }
+        if settled && !self.presented {
+            presentation::text(&mut commands, document, "editor-class", "presented");
+            self.presented = true;
         }
         self.workflow = workflow;
         self.document = Some((document, generation));

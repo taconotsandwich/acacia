@@ -18,15 +18,9 @@ use acacia_app::{
     FullscreenMode, PlayerConfig, ShutdownFailure, Time,
 };
 use acacia_ecs::{FixedTimestep, World};
-use acacia_gpu::api::{
-    CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor,
-    TextureViewDescriptor,
-};
 use acacia_gpu::device::GpuDevice;
-use acacia_gpu::surface::{Surface, SurfaceAlpha};
-use acacia_gpu::{
-    Color, Extent3d, LoadOp, Operations, StoreOp, TextureFormat, TextureStore, TextureUsages,
-};
+use acacia_gpu::surface::{Surface, SurfaceAlpha, SurfaceFrame};
+use acacia_gpu::{Extent3d, TextureStore, TextureUsages};
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::cursor::{CursorLockMode as InputCursorLockMode, CursorState};
 use acacia_input_core::pointer::PointerOperation;

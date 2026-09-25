@@ -19,7 +19,7 @@
 
 use acacia_ui_api::UiPointerId;
 use acacia_ui_paint::UiRectInstance;
-use acacia_ui_style::{Display, ScrollbarVisibility};
+use acacia_ui_style::{ComputedStyle, Display, ScrollbarVisibility, Visibility};
 
 use crate::mounted::MountedUiInstance;
 use crate::systems::coordinates::{absolute_node_coordinates, node_coordinates, ChildSpace};
@@ -85,6 +85,16 @@ fn shown(area: &ScrollArea, visibility: ScrollbarVisibility, axis: usize) -> boo
         ScrollbarVisibility::Hidden => false,
         ScrollbarVisibility::Always => scrolls,
         ScrollbarVisibility::Auto => scrolls && area.limit()[axis] > 0.0,
+    }
+}
+
+/// Which bars the box styled by `style` shows. A box `visibility` hides draws
+/// nothing, so it shows none, whatever `scrollbar-visibility` says.
+fn visibility(style: &ComputedStyle) -> ScrollbarVisibility {
+    if style.visibility == Visibility::Hidden {
+        ScrollbarVisibility::Hidden
+    } else {
+        style.scrollbar_visibility
     }
 }
 
@@ -190,7 +200,7 @@ fn walk(
     let layout = coordinates.border_box;
     let bars = bars(
         &area,
-        style.scrollbar_visibility,
+        visibility(style),
         [layout.x, layout.y, layout.width, layout.height],
     );
     for (axis, bar) in bars.iter().enumerate() {
@@ -268,8 +278,8 @@ pub(crate) fn drag(
     let rect = coordinates.border_box;
     let point = coordinates.transform.inverse()?.apply(point);
     let area = area(view, grab.node)?;
-    let visibility = view.dom.style(grab.node).scrollbar_visibility;
-    let bar = bars(&area, visibility, [rect.x, rect.y, rect.width, rect.height])[axis]?;
+    let shown = visibility(view.dom.style(grab.node));
+    let bar = bars(&area, shown, [rect.x, rect.y, rect.width, rect.height])[axis]?;
     let travel = (bar.track[2 + axis] - bar.thumb[2 + axis]).max(0.0);
     if travel <= 0.0 {
         return None;
@@ -300,7 +310,7 @@ pub(crate) fn for_each_rect(
     let Some(area) = area(view, node) else {
         return;
     };
-    for bar in bars(&area, style.scrollbar_visibility, border_box)
+    for bar in bars(&area, visibility(style), border_box)
         .into_iter()
         .flatten()
     {

@@ -27,11 +27,7 @@ impl AcaciaApp {
             .is_none_or(|delay| delay.is_zero());
         let execution = if due {
             self.take_frame_execution()
-        } else if self
-            .surface_work
-            .get(&PRIMARY_WINDOW_ID)
-            .is_some_and(SurfaceWork::runnable)
-        {
+        } else if self.surface_work.values().any(SurfaceWork::runnable) {
             Some(FrameExecution::RenderOnly)
         } else {
             None
@@ -114,110 +110,36 @@ impl AcaciaApp {
         #[cfg(target_arch = "wasm32")]
         self.sync_primary_canvas_backing_size();
 
-        let acquired_frame = if execution.renders() {
-            let waker = self.surface_waker(PRIMARY_WINDOW_ID);
-            if let Some(surface) = self.surfaces.get(&PRIMARY_WINDOW_ID) {
-                match surface.acquire(&waker) {
-                    Ok(Poll::Ready(frame)) => {
-                        self.surface_work
-                            .entry(PRIMARY_WINDOW_ID)
-                            .or_default()
-                            .waiting = false;
-                        let size = self.frame_target_size();
-                        let width = size.width.max(1);
-                        let height = size.height.max(1);
-                        if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
-                            let texture_handle = textures.import_external(
-                                &frame.texture,
-                                surface.format(),
-                                Extent3d {
-                                    width,
-                                    height,
-                                    depth_or_array_layers: 1,
-                                },
-                                1,
-                            );
-                            self.app.world.insert_resource(FrameTarget::imported(
-                                FrameTargetKind::Swapchain,
-                                texture_handle,
-                                width,
-                                height,
-                                surface.format(),
-                            ));
-                            self.app
-                                .world
-                                .insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
-                            #[cfg(not(all(
-                                not(target_arch = "wasm32"),
-                                feature = "frame-capture"
-                            )))]
-                            frame.schedule_present_with_submission();
-                            #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
-                            if self
-                                .capture
-                                .as_ref()
-                                .is_none_or(|capture| !capture.needs_readback())
-                            {
-                                frame.schedule_present_with_submission();
-                            }
-                            Some((texture_handle, frame))
-                        } else {
-                            if let Err(err) = Surface::present(frame) {
-                                eprintln!("failed to present surface frame: {err}");
-                            } else {
-                                self.surface_work
-                                    .entry(PRIMARY_WINDOW_ID)
-                                    .or_default()
-                                    .presented();
-                            }
-                            None
-                        }
-                    }
-                    Ok(Poll::Pending) => {
-                        self.surface_work
-                            .entry(PRIMARY_WINDOW_ID)
-                            .or_default()
-                            .waiting = true;
-                        None
-                    }
-                    Err(err) => {
-                        eprintln!("failed to acquire surface frame: {err}");
-                        None
-                    }
-                }
-            } else {
-                None
-            }
+        let frames = if execution.renders() {
+            self.acquire_window_frames()
         } else {
-            None
+            Vec::new()
         };
 
         // A frame that updated but does not render still ends: the systems a
         // rendered frame runs at PostRender run once after its update half.
         #[cfg(not(target_arch = "wasm32"))]
-        if acquired_frame.is_some() {
-            self.app.run_frame(FrameExecution::RenderOnly);
+        if !frames.is_empty() {
+            self.render_window_frames(&frames);
         } else if execution.updates() {
             self.app.end_unrendered_frame();
         }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(started) = frame_started {
             tracing::trace!(target: "acacia_winit::frame", elapsed_us = started.elapsed().as_micros() as u64,
-                updates = execution.updates(), renders = acquired_frame.is_some(), "frame schedule complete");
+                updates = execution.updates(), renders = frames.len(), "frame schedule complete");
         }
 
         #[cfg(target_arch = "wasm32")]
-        let finished = if acquired_frame.is_some() {
-            self.app.run_frame_guarded(FrameExecution::RenderOnly)
+        let update_failed = if !frames.is_empty() {
+            !self.render_window_frames(&frames)
         } else if execution.updates() {
-            self.app.end_unrendered_frame_guarded()
-        } else {
-            Ok(())
-        };
-        #[cfg(target_arch = "wasm32")]
-        let update_failed = if let Err(err) = finished {
-            set_web_runtime_error(format!("Acacia runtime update failed: {}", err.message));
-            true
+            if let Err(err) = self.app.end_unrendered_frame_guarded() {
+                set_web_runtime_error(format!("Acacia runtime update failed: {}", err.message));
+                true
+            } else {
+                false
+            }
         } else {
             false
         };
@@ -227,46 +149,16 @@ impl AcaciaApp {
         #[cfg(feature = "accessibility")]
         self.publish_accessibility();
 
-        if let Some((texture_handle, frame)) = acquired_frame {
+        if !frames.is_empty() {
             if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
-                let _ = textures.remove_imported(texture_handle);
+                for frame in &frames {
+                    let _ = textures.remove_imported(frame.target.texture);
+                }
             }
             self.app.world.remove_resource::<FrameTarget>();
-
-            // Headless frame capture (native only): copy the freshly rendered
-            // swapchain texture back to the CPU before presenting it, then
-            // exit once the requested frame has been written.
-            #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
-            if self
-                .capture
-                .as_ref()
-                .is_some_and(|capture| capture.needs_readback())
-            {
-                frame.schedule_present_with_submission();
-            }
-
-            #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
-            let exit_after_capture = match (
-                self.capture.as_mut(),
-                self.app.world.get_resource::<GpuDevice>(),
-            ) {
-                (Some(capture), Some(gpu)) => capture.on_frame(&gpu, &frame.texture),
-                _ => false,
-            };
-
-            if let Err(err) = Surface::present(frame) {
-                eprintln!("failed to present surface frame: {err}");
-            } else {
-                self.surface_work
-                    .entry(PRIMARY_WINDOW_ID)
-                    .or_default()
-                    .presented();
-            }
-
-            #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
-            if exit_after_capture {
-                event_loop.exit();
-            }
+        }
+        for frame in frames {
+            self.present_window_frame(frame, event_loop);
         }
 
         #[cfg(target_arch = "wasm32")]
@@ -431,121 +323,159 @@ impl AcaciaApp {
         self.window_command_scratch = drained;
     }
 
-    fn render_secondary_window(&mut self, id: AcaciaWindowId) {
-        #[cfg(target_os = "ios")]
-        if !self.ios_scene_ready() {
-            return;
-        }
-        if !self
-            .surface_work
-            .get(&id)
-            .is_some_and(SurfaceWork::runnable)
-        {
-            return;
-        }
-        let waker = self.surface_waker(id);
-        let Some(gpu) = self.app.world.get_resource::<GpuDevice>() else {
-            return;
-        };
-        let Some(surface) = self.surfaces.get(&id) else {
-            return;
-        };
-
-        let frame = match surface.acquire(&waker) {
-            Ok(Poll::Ready(frame)) => frame,
-            Ok(Poll::Pending) => {
-                self.surface_work.entry(id).or_default().waiting = true;
-                return;
+    /// Takes a frame from every window surface that has render work, the
+    /// primary first, and imports each one as that window's render target.
+    fn acquire_window_frames(&mut self) -> Vec<WindowFrame> {
+        let ids: Vec<_> = self
+            .surfaces
+            .keys()
+            .copied()
+            .filter(|id| self.surface_work.get(id).is_some_and(SurfaceWork::runnable))
+            .collect();
+        let mut frames = Vec::with_capacity(ids.len());
+        for id in ids {
+            let waker = self.surface_waker(id);
+            let Some(surface) = self.surfaces.get(&id) else {
+                continue;
+            };
+            let format = surface.format();
+            let frame = match surface.acquire(&waker) {
+                Ok(Poll::Ready(frame)) => frame,
+                Ok(Poll::Pending) => {
+                    self.surface_work.entry(id).or_default().waiting = true;
+                    continue;
+                }
+                Err(err) => {
+                    eprintln!("failed to acquire surface frame for window {}: {err}", id.0);
+                    continue;
+                }
+            };
+            self.surface_work.entry(id).or_default().waiting = false;
+            let size = self.frame_target_size(id);
+            let width = size.width.max(1);
+            let height = size.height.max(1);
+            let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() else {
+                if let Err(err) = Surface::present(frame) {
+                    eprintln!("failed to present surface frame for window {}: {err}", id.0);
+                } else {
+                    self.surface_work.entry(id).or_default().presented();
+                }
+                continue;
+            };
+            let texture = textures.import_external(
+                &frame.texture,
+                format,
+                Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                1,
+            );
+            #[cfg(not(all(not(target_arch = "wasm32"), feature = "frame-capture")))]
+            frame.schedule_present_with_submission();
+            #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
+            if id != PRIMARY_WINDOW_ID
+                || self
+                    .capture
+                    .as_ref()
+                    .is_none_or(|capture| !capture.needs_readback())
+            {
+                frame.schedule_present_with_submission();
             }
-            Err(err) => {
-                eprintln!("failed to acquire surface frame for window {}: {err}", id.0);
-                return;
-            }
-        };
-        frame.schedule_present_with_submission();
-        let view = frame.texture.create_view(&TextureViewDescriptor::default());
-        let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
-            label: Some("acacia_secondary_window_clear"),
-        });
-        {
-            let _pass = encoder.begin_render_pass(&RenderPassDescriptor {
-                label: Some("acacia_secondary_window_clear"),
-                color_attachments: &[Some(RenderPassColorAttachment {
-                    view: &view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: Operations {
-                        load: LoadOp::Clear(secondary_window_clear_color(
-                            id,
-                            surface.format(),
-                        )),
-                        store: StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                ..Default::default()
+            frames.push(WindowFrame {
+                id,
+                frame,
+                target: FrameTarget::imported(
+                    FrameTargetKind::Swapchain,
+                    texture,
+                    width,
+                    height,
+                    format,
+                ),
             });
         }
-        if let Err(err) = gpu.submit(encoder.finish()) {
-            eprintln!("failed to submit clear for window {}: {err}", id.0);
-            return;
+        frames
+    }
+
+    /// Draws each acquired window frame. The first runs the frame's render
+    /// schedule, which prepares the content of every window once; each other
+    /// window then draws its own render graph from that content. False when a
+    /// render system panicked on the web.
+    fn render_window_frames(&mut self, frames: &[WindowFrame]) -> bool {
+        let Some((first, rest)) = frames.split_first() else {
+            return true;
+        };
+        self.app.world.insert_resource(first.target.clone());
+        self.app.world.insert_resource(CurrentRenderWindow(first.id));
+        #[cfg(not(target_arch = "wasm32"))]
+        let rendered = {
+            self.app.run_frame(FrameExecution::RenderOnly);
+            true
+        };
+        #[cfg(target_arch = "wasm32")]
+        let rendered = match self.app.run_frame_guarded(FrameExecution::RenderOnly) {
+            Ok(()) => true,
+            Err(err) => {
+                set_web_runtime_error(format!("Acacia runtime update failed: {}", err.message));
+                false
+            }
+        };
+        if rendered {
+            for frame in rest {
+                self.app.world.insert_resource(frame.target.clone());
+                self.app.world.insert_resource(CurrentRenderWindow(frame.id));
+                acacia_render::render_pipeline_system(&mut self.app.world);
+            }
         }
+        self.app
+            .world
+            .insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
+        rendered
+    }
+
+    fn present_window_frame(&mut self, window_frame: WindowFrame, event_loop: &ActiveEventLoop) {
+        let WindowFrame { id, frame, .. } = window_frame;
+        #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
+        let exit_after_capture = id == PRIMARY_WINDOW_ID && self.capture_frame(&frame);
+        #[cfg(not(all(not(target_arch = "wasm32"), feature = "frame-capture")))]
+        let _ = event_loop;
+
         if let Err(err) = Surface::present(frame) {
             eprintln!("failed to present surface frame for window {}: {err}", id.0);
         } else {
             self.surface_work.entry(id).or_default().presented();
         }
+
+        #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
+        if exit_after_capture {
+            event_loop.exit();
+        }
+    }
+
+    /// Headless frame capture (native only): copies the freshly rendered
+    /// swapchain texture back to the CPU before it is presented. True once the
+    /// requested frame has been written, so the app can exit.
+    #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
+    fn capture_frame(&mut self, frame: &SurfaceFrame) -> bool {
+        let Some(capture) = self.capture.as_mut() else {
+            return false;
+        };
+        if capture.needs_readback() {
+            frame.schedule_present_with_submission();
+        }
+        let Some(gpu) = self.app.world.get_resource::<GpuDevice>() else {
+            return false;
+        };
+        capture.on_frame(&gpu, &frame.texture)
     }
 }
 
-/// The placeholder color of a secondary window. The colors are linear; a
-/// surface without sRGB stores the clear value as given, so it gets the
-/// encoded color to show the same shade.
-fn secondary_window_clear_color(id: AcaciaWindowId, format: TextureFormat) -> Color {
-    const COLORS: [Color; 4] = [
-        Color {
-            r: 0.05,
-            g: 0.16,
-            b: 0.32,
-            a: 1.0,
-        },
-        Color {
-            r: 0.18,
-            g: 0.09,
-            b: 0.26,
-            a: 1.0,
-        },
-        Color {
-            r: 0.10,
-            g: 0.24,
-            b: 0.18,
-            a: 1.0,
-        },
-        Color {
-            r: 0.28,
-            g: 0.20,
-            b: 0.06,
-            a: 1.0,
-        },
-    ];
-    let index = id.0.saturating_sub(1) as usize % COLORS.len();
-    let color = COLORS[index];
-    if format.is_srgb() {
-        return color;
-    }
-    let encode = |channel: f64| {
-        if channel <= 0.003_130_8 {
-            channel * 12.92
-        } else {
-            1.055 * channel.powf(1.0 / 2.4) - 0.055
-        }
-    };
-    Color {
-        r: encode(color.r),
-        g: encode(color.g),
-        b: encode(color.b),
-        a: color.a,
-    }
+/// A window's surface frame, imported as its render target until presented.
+struct WindowFrame {
+    id: AcaciaWindowId,
+    frame: SurfaceFrame,
+    target: FrameTarget,
 }
 
 /// The platform shape winit draws for one of the engine's cursor icons.
