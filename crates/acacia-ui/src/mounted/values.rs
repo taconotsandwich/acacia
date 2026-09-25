@@ -239,9 +239,12 @@ impl MountedUiInstance {
             && !crate::systems::controls::is_text_input(self.view(), element)
             && !crate::systems::controls::select::is_select(self.view(), element)
         {
-            // Only the first write needs an anonymous formatting context.
-            // Rebuild derived layout, never the immutable document topology.
-            self.rebuild_layout_scaffold();
+            // Only the first write needs an anonymous formatting context, and
+            // it is added where the element stands. Derived layout is rebuilt
+            // only when it cannot be, never the immutable document topology.
+            if !crate::systems::inline_layout::establish_context(self, element) {
+                self.rebuild_layout_scaffold();
+            }
         }
         Ok(true)
     }

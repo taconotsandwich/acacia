@@ -20,19 +20,11 @@ pub(crate) fn build_inline_layout_state(
     roots.sort_unstable();
     let mut contexts = HashMap::with_capacity(roots.len());
     for root in roots {
-        let context = layout_tree.add_node(inline_context_style(0.0, 0.0, false), root);
-        contexts.insert(
-            root,
-            InlineContextState {
-                taffy_node: context,
-                height: 0.0,
-                max_content_width: 0.0,
-                intrinsic_size: [0.0, 0.0],
-            },
-        );
+        let context = context_box(layout_tree, root);
         if let Some(parent) = view.nodes[root as usize].taffy_node {
-            layout_tree.add_child(parent, context);
+            layout_tree.add_child(parent, context.taffy_node);
         }
+        contexts.insert(root, context);
     }
 
     let mut boxes: Vec<(u32, u32)> = discovery
@@ -74,6 +66,39 @@ pub(crate) fn build_inline_layout_state(
         box_owner: discovery.box_owner,
         node_boxes: HashMap::new(),
         fragments: HashMap::new(),
+    }
+}
+
+/// Give `element` the anonymous formatting context for the text it now holds
+/// on itself, as a scaffold build would: the context becomes the element's
+/// layout child, between any derived boxes it has.
+///
+/// Returns `false` when that cannot be done in place, because the element has
+/// document children the context would take over.
+pub(crate) fn establish_context(state: &mut MountedUiInstance, element: u32) -> bool {
+    if !state.view().children(element).is_empty() {
+        return false;
+    }
+    // A node with no layout node is a copy a projection has just made. The
+    // scaffold build that gives it one finds this context from its text.
+    let Some(parent) = state.nodes[element as usize].taffy_node else {
+        return true;
+    };
+    let context = context_box(&mut state.layout_tree, element);
+    let mut children = vec![context.taffy_node];
+    state.generated.bracket(element, &mut children);
+    state.layout_tree.set_children(parent, &children);
+    state.inline_layout.contexts.insert(element, context);
+    true
+}
+
+/// A new anonymous context box for `root`, not yet sized to its text.
+fn context_box(layout_tree: &mut LayoutTree, root: u32) -> InlineContextState {
+    InlineContextState {
+        taffy_node: layout_tree.add_node(inline_context_style(0.0, 0.0, false), root),
+        height: 0.0,
+        max_content_width: 0.0,
+        intrinsic_size: [0.0, 0.0],
     }
 }
 
