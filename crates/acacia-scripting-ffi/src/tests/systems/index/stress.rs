@@ -87,6 +87,8 @@ fn activity_and_slot_changes_update_only_the_affected_entity() {
     );
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
     let entity = world.spawn();
     let script_slot = slot(
         entity,
