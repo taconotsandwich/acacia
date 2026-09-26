@@ -3,6 +3,7 @@
 //! only a 3D scene can drive.
 
 pub mod camera3d;
+pub mod camera_selection3d;
 pub mod camera_serde;
 pub mod camera_source3d;
 pub mod components;
@@ -27,6 +28,7 @@ pub use camera3d::{
     camera3d_viewports_into, current_render_view_from_camera3d, is_camera3d_target, Camera3D,
     CameraOverlayStack, ExposureSettings, Frustum, Projection,
 };
+pub use camera_selection3d::{main_camera3d, render_camera3d};
 pub use camera_serde::register_camera_descriptor;
 pub use camera_source3d::{camera3d_render_source, camera3d_sources_into};
 pub use components::{BillboardRenderer, MaterialId, MeshFilter3D, MeshRenderer3D};

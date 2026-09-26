@@ -1,0 +1,88 @@
+use super::*;
+use acacia_render::camera::CameraRenderType;
+
+fn world() -> World {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    world
+}
+
+fn spawn_camera(world: &mut World, priority: i32) -> Entity {
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        Camera3D {
+            priority,
+            ..Camera3D::default()
+        },
+    );
+    world.add_component(entity, GlobalTransform3D::identity());
+    entity
+}
+
+fn main_entity(world: &World) -> Option<Entity> {
+    main_camera3d(world).map(|(entity, _, _)| entity)
+}
+
+fn render_entity(world: &World) -> Option<Entity> {
+    render_camera3d(world).map(|(entity, _, _)| entity)
+}
+
+fn draw(world: &mut World, entity: Entity) {
+    world.insert_resource(CurrentRenderCamera {
+        entity: Some(entity),
+        is_main: false,
+        target_texture: None,
+    });
+}
+
+#[test]
+fn main_camera_prefers_priority_then_lower_entity_index() {
+    let mut world = world();
+    let first = spawn_camera(&mut world, 1);
+    let _second = spawn_camera(&mut world, 1);
+    let _low = spawn_camera(&mut world, -1);
+
+    assert_eq!(main_entity(&world), Some(first));
+}
+
+#[test]
+fn main_camera_skips_inactive_disabled_and_overlay_cameras() {
+    let mut world = world();
+    let base = spawn_camera(&mut world, 0);
+    let inactive = spawn_camera(&mut world, 5);
+    world.set_active(inactive, false);
+    let disabled = spawn_camera(&mut world, 6);
+    world
+        .get_component_mut::<Camera3D>(disabled)
+        .expect("camera")
+        .enabled = false;
+    let overlay = spawn_camera(&mut world, 7);
+    world
+        .get_component_mut::<Camera3D>(overlay)
+        .expect("camera")
+        .render_type = CameraRenderType::Overlay;
+
+    assert_eq!(main_entity(&world), Some(base));
+}
+
+#[test]
+fn render_camera_prefers_the_camera_being_drawn() {
+    let mut world = world();
+    let _main = spawn_camera(&mut world, 5);
+    let drawn = spawn_camera(&mut world, 0);
+    draw(&mut world, drawn);
+
+    assert_eq!(render_entity(&world), Some(drawn));
+}
+
+#[test]
+fn render_camera_falls_back_when_the_drawn_camera_became_inactive() {
+    let mut world = world();
+    let main = spawn_camera(&mut world, 5);
+    let drawn = spawn_camera(&mut world, 0);
+    draw(&mut world, drawn);
+    world.set_active(drawn, false);
+
+    assert_eq!(render_entity(&world), Some(main));
+}
