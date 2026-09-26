@@ -4,10 +4,10 @@
 /// per-vertex influences imported with the mesh. The render pipeline consumes
 /// the resulting `SkinnedMeshRenderer3D` when building draw lists.
 pub fn sync_skinned_mesh_renderers(
-    mut query: Query<SkinnedMeshSyncItem<'_>>,
+    mut query: Query<SkinnedMeshSyncItem<'_>, IncludeInactive>,
     server: Res<AssetServer>,
 ) {
-    for (skin_ref, skinning, renderer) in query.iter_mut() {
+    for (_, (skin_ref, skinning, renderer)) in query.iter_mut() {
         let skin_id = skin_ref.skin.id();
         if skin_id == AssetId::NIL {
             renderer.clear_skinning();
@@ -88,7 +88,7 @@ pub fn sync_skinned_mesh_renderers(
 /// so skinning can apply them before bone matrices. Static meshes publish a
 /// per-entity vertex-buffer override for the render collector.
 pub fn sync_morph_targets_to_render(
-    mut query: Query<MorphTargetSyncItem<'_>>,
+    mut query: Query<MorphTargetSyncItem<'_>, IncludeInactive>,
     server: Res<AssetServer>,
     mut sync_cache: ResMut<SkinnedMorphSyncCache>,
     gpu: Option<Res<GpuDevice>>,
@@ -96,7 +96,7 @@ pub fn sync_morph_targets_to_render(
     mut vertex_overrides: Option<ResMut<MeshVertexOverrideStore>>,
 ) {
     sync_cache.seen.clear();
-    for (entity, morph_ref, weights, scripted, mesh_filter, mut skinned_renderer) in
+    for (_, (entity, morph_ref, weights, scripted, mesh_filter, mut skinned_renderer)) in
         query.iter_mut()
     {
         if skinned_renderer.is_some() {

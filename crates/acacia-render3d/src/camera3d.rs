@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use acacia_api_desc as desc;
 use acacia_binary::Table;
 use acacia_core::Entity;
-use acacia_ecs::{Component, GlobalTransform3D, Resource, World};
+use acacia_ecs::{Component, GlobalTransform3D, IncludeInactive, Resource, World};
 use acacia_node::node_component::group_key;
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
 use glam::camera::rh::proj::directx::{orthographic, perspective};
@@ -138,7 +138,7 @@ pub struct Camera3D {
 }
 
 pub fn camera3d_viewports_into(world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
-    world.query_each::<(Entity, &Camera3D), ()>(|(entity, camera)| {
+    world.query_each::<(Entity, &Camera3D), IncludeInactive, ()>(|(_, (entity, camera))| {
         viewports.insert(entity, camera.viewport.sanitized());
     });
 }

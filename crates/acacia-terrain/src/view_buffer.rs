@@ -24,7 +24,7 @@
 //! pass executes. Registered by
 //! [`crate::render_plugin::TerrainRenderPlugin`].
 
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{GlobalTransform3D, IncludeInactive, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::CameraRenderType;
 use acacia_render3d::{Camera3D, Frustum};
@@ -69,17 +69,19 @@ pub fn prepare_terrain_view_uniform_system(world: &mut World) {
 /// as before frustum culling was wired in.
 pub fn active_camera_frustum(world: &World) -> Option<Frustum> {
     let mut best: Option<(i32, Frustum)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
-        if !camera.enabled || camera.render_type != CameraRenderType::Base {
-            return;
-        }
-        if best
-            .as_ref()
-            .is_none_or(|(priority, _)| camera.priority > *priority)
-        {
-            best = Some((camera.priority, camera.frustum(transform)));
-        }
-    });
+    world.query_each::<(&Camera3D, &GlobalTransform3D), IncludeInactive, ()>(
+        |(_, (camera, transform))| {
+            if !camera.enabled || camera.render_type != CameraRenderType::Base {
+                return;
+            }
+            if best
+                .as_ref()
+                .is_none_or(|(priority, _)| camera.priority > *priority)
+            {
+                best = Some((camera.priority, camera.frustum(transform)));
+            }
+        },
+    );
     best.map(|(_, frustum)| frustum)
 }
 
@@ -90,17 +92,19 @@ pub fn active_camera_frustum(world: &World) -> Option<Frustum> {
 /// fallback in [`crate::plugin::TerrainPlugin`].
 pub fn active_camera_world_position(world: &World) -> Vec3 {
     let mut best: Option<(i32, Vec3)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
-        if !camera.enabled || camera.render_type != CameraRenderType::Base {
-            return;
-        }
-        if best
-            .as_ref()
-            .is_none_or(|(priority, _)| camera.priority > *priority)
-        {
-            best = Some((camera.priority, transform.position));
-        }
-    });
+    world.query_each::<(&Camera3D, &GlobalTransform3D), IncludeInactive, ()>(
+        |(_, (camera, transform))| {
+            if !camera.enabled || camera.render_type != CameraRenderType::Base {
+                return;
+            }
+            if best
+                .as_ref()
+                .is_none_or(|(priority, _)| camera.priority > *priority)
+            {
+                best = Some((camera.priority, transform.position));
+            }
+        },
+    );
     best.map(|(_, pos)| pos).unwrap_or(Vec3::ZERO)
 }
 
@@ -124,7 +128,7 @@ pub fn prepare_terrain_grid_meshes_system(world: &mut World) {
     // — querying components and mutating a resource simultaneously
     // would conflict on the world.
     let mut needed: Vec<u32> = Vec::new();
-    world.query_each::<&Terrain3D, ()>(|terrain| {
+    world.query_each::<&Terrain3D, IncludeInactive, ()>(|(_, terrain)| {
         let res = terrain.clipmap_base_resolution;
         if !needed.contains(&res) {
             needed.push(res);
@@ -158,19 +162,21 @@ pub fn prepare_terrain_grid_meshes_system(world: &mut World) {
 /// unspecified.
 fn active_camera_view_uniform(world: &World) -> Option<ViewUniform> {
     let mut best: Option<(i32, Mat4, Vec3)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
-        if !camera.enabled || camera.render_type != CameraRenderType::Base {
-            return;
-        }
-        if best
-            .as_ref()
-            .is_none_or(|(priority, _, _)| camera.priority > *priority)
-        {
-            let view = camera.view_matrix(transform);
-            let proj = camera.projection_matrix();
-            best = Some((camera.priority, proj * view, transform.position));
-        }
-    });
+    world.query_each::<(&Camera3D, &GlobalTransform3D), IncludeInactive, ()>(
+        |(_, (camera, transform))| {
+            if !camera.enabled || camera.render_type != CameraRenderType::Base {
+                return;
+            }
+            if best
+                .as_ref()
+                .is_none_or(|(priority, _, _)| camera.priority > *priority)
+            {
+                let view = camera.view_matrix(transform);
+                let proj = camera.projection_matrix();
+                best = Some((camera.priority, proj * view, transform.position));
+            }
+        },
+    );
     best.map(|(_, view_projection, camera_world)| ViewUniform {
         view_projection: view_projection.to_cols_array_2d(),
         camera_world: [camera_world.x, camera_world.y, camera_world.z, 1.0],

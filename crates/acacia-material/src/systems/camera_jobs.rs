@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ecs::IncludeInactive;
 
 #[derive(Clone, Copy)]
 pub(super) struct ActiveCameraSettings {
@@ -93,7 +94,7 @@ pub(super) fn overlay_camera_settings(camera: &Camera3D) -> ActiveCameraSettings
 
 pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraSettings {
     let mut best: Option<(i32, ActiveCameraSettings)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, _)| {
+    world.query_each::<(&Camera3D, &GlobalTransform3D), IncludeInactive, ()>(|(_, (camera, _))| {
         if camera.enabled
             && camera.render_type == CameraRenderType::Base
             && best
@@ -119,8 +120,8 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
 pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJob> {
     let mut base_cameras = Vec::new();
     let mut overlay_cameras = Vec::new();
-    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), ()>(
-        |(entity, camera, transform)| {
+    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), IncludeInactive, ()>(
+        |(_, (entity, camera, transform))| {
             if !camera.enabled {
                 return;
             }

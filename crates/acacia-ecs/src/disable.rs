@@ -5,44 +5,12 @@ use acacia_core::Entity;
 use acacia_derive::Component;
 use serde::{Deserialize, Serialize};
 
-use crate::archetype::{ArchetypeTable, RowActivity};
-use crate::change_detection::ChangeRead;
 use crate::hierarchy::Children;
-use crate::query::filter::QueryFilter;
 use crate::world::World;
 
 /// Marker: entity's own active state is false (ActiveSelf=false).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Component)]
 pub struct Disabled;
-
-/// Query filter: include only entities active in the hierarchy.
-pub struct Active;
-
-pub struct ActiveFetch<'w> {
-    activity: &'w RowActivity,
-}
-
-impl QueryFilter for Active {
-    type Fetch<'w> = ActiveFetch<'w>;
-
-    fn matches_archetype(table: &ArchetypeTable) -> bool {
-        !table.is_self_disabled()
-    }
-
-    fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
-        ActiveFetch {
-            activity: table.activity(),
-        }
-    }
-
-    fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, _read: ChangeRead) -> bool {
-        !fetch.activity.chunk_inherited_inactive(chunk)
-    }
-
-    fn matches_row(fetch: &Self::Fetch<'_>, row: usize, _read: ChangeRead) -> bool {
-        !fetch.activity.inherited_inactive(row)
-    }
-}
 
 /// An entity whose activity in the hierarchy changed inside a change window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

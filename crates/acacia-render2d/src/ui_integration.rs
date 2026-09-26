@@ -5,6 +5,7 @@ use acacia_render::CameraViewportProviders;
 use acacia_ui_paint::{ResolvedUiImage, UiImageResolveContext, UiImageResolvers};
 
 use crate::{Camera2D, Sprite, TextureAtlas};
+use acacia_ecs::IncludeInactive;
 
 pub fn register_ui_integration(app: &mut App) {
     if app
@@ -33,9 +34,11 @@ pub fn camera2d_ui_viewports_into(
     world: &acacia_ecs::World,
     viewports: &mut HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
 ) {
-    world.query_each::<(acacia_core::Entity, &Camera2D), ()>(|(entity, camera)| {
-        viewports.insert(entity, camera.viewport().sanitized());
-    });
+    world.query_each::<(acacia_core::Entity, &Camera2D), IncludeInactive, ()>(
+        |(_, (entity, camera))| {
+            viewports.insert(entity, camera.viewport().sanitized());
+        },
+    );
 }
 
 pub fn is_camera2d_target(world: &acacia_ecs::World, target: acacia_core::Entity) -> bool {

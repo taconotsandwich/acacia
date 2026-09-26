@@ -1,4 +1,4 @@
-use acacia_ecs::{Component, GlobalTransform3D};
+use acacia_ecs::{Component, GlobalTransform3D, IncludeInactive};
 use glam::{Affine3A, Vec3};
 
 use crate::mesh_gen::{
@@ -239,11 +239,14 @@ fn transform_z_axis(transform: Option<&GlobalTransform3D>) -> Vec3 {
 
 /// Rebuild dirty line renderer meshes before rendering.
 pub fn line_renderer_rebuild_meshes(
-    mut lines: acacia_ecs::Query<(&mut LineRendererData, Option<&GlobalTransform3D>)>,
-    cameras: acacia_ecs::Query<(&acacia_render3d::Camera3D, &GlobalTransform3D)>,
+    mut lines: acacia_ecs::Query<
+        (&mut LineRendererData, Option<&GlobalTransform3D>),
+        IncludeInactive,
+    >,
+    cameras: acacia_ecs::Query<(&acacia_render3d::Camera3D, &GlobalTransform3D), IncludeInactive>,
 ) {
     let camera_position = active_camera_position(cameras);
-    for (line, transform) in lines.iter_mut() {
+    for (_, (line, transform)) in lines.iter_mut() {
         if !line.enabled {
             continue;
         }
@@ -252,13 +255,13 @@ pub fn line_renderer_rebuild_meshes(
 }
 
 pub(crate) fn active_camera_position(
-    cameras: acacia_ecs::Query<(&acacia_render3d::Camera3D, &GlobalTransform3D)>,
+    cameras: acacia_ecs::Query<(&acacia_render3d::Camera3D, &GlobalTransform3D), IncludeInactive>,
 ) -> Vec3 {
     cameras
         .iter()
-        .filter(|(camera, _)| camera.enabled)
-        .max_by_key(|(camera, _)| camera.priority)
-        .map_or(Vec3::new(0.0, 0.0, 1.0), |(_, transform)| {
+        .filter(|(_, (camera, _))| camera.enabled)
+        .max_by_key(|(_, (camera, _))| camera.priority)
+        .map_or(Vec3::new(0.0, 0.0, 1.0), |(_, (_, transform))| {
             transform.position
         })
 }

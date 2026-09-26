@@ -9,28 +9,37 @@ use crate::query::access::Access;
 
 use super::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use super::filter::QueryFilter;
+use super::policy::ActivityPolicy;
 
-pub(crate) struct TableGuard<'w, Q: WorldQuery, F: QueryFilter> {
+pub(crate) struct TableGuard<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> {
     pub(crate) guard: Q::Guard<'w>,
+    pub(crate) policy: P::Fetch<'w>,
     pub(crate) filter: F::Fetch<'w>,
     pub(crate) len: usize,
 }
 
-impl<'w, Q: WorldQuery, F: QueryFilter> TableGuard<'w, Q, F> {
+impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableGuard<'w, Q, P, F> {
     pub(crate) fn acquire(table: &'w ArchetypeTable, write_cursor: ChangeCursor) -> Self {
         Self {
             guard: Q::init_guard(table, write_cursor),
+            policy: P::init_fetch(table),
             filter: F::init_fetch(table),
             len: table.len(),
         }
     }
 }
 
-pub(crate) fn acquire_matched<'w, Q: WorldQuery, F: QueryFilter>(
+pub(crate) fn matches_table<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
+    table: &ArchetypeTable,
+) -> bool {
+    Q::matches_archetype(table) && P::matches_table(table) && F::matches_archetype(table)
+}
+
+pub(crate) fn acquire_matched<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
     archetypes: &'w Archetypes,
     cached: Option<&[ArchetypeId]>,
     write_cursor: ChangeCursor,
-) -> Vec<TableGuard<'w, Q, F>> {
+) -> Vec<TableGuard<'w, Q, P, F>> {
     let mut access = Access::new();
     Q::update_access(&mut access);
     F::validate_query_access(&access);
@@ -51,21 +60,23 @@ pub(crate) fn acquire_matched<'w, Q: WorldQuery, F: QueryFilter>(
 
     for &id in archetypes.active_ids() {
         let table = archetypes.get(id);
-        if Q::matches_archetype(table) && F::matches_archetype(table) && !table.is_empty() {
+        if matches_table::<Q, P, F>(table) && !table.is_empty() {
             tables.push(TableGuard::acquire(table, write_cursor));
         }
     }
     tables
 }
 
-pub struct QueryIter<'q, 'w, Q: ReadOnlyWorldQuery, F: QueryFilter = ()> {
-    tables: slice::Iter<'q, TableGuard<'w, Q, F>>,
-    current: Option<TableRows<'q, 'w, Q, F>>,
+pub struct QueryIter<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P> = ()> {
+    tables: slice::Iter<'q, TableGuard<'w, Q, P, F>>,
+    current: Option<TableRows<'q, 'w, Q, P, F>>,
     read: ChangeRead,
 }
 
-impl<'q, 'w, Q: ReadOnlyWorldQuery, F: QueryFilter> QueryIter<'q, 'w, Q, F> {
-    pub(crate) fn new(tables: &'q [TableGuard<'w, Q, F>], read: ChangeRead) -> Self {
+impl<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>>
+    QueryIter<'q, 'w, Q, P, F>
+{
+    pub(crate) fn new(tables: &'q [TableGuard<'w, Q, P, F>], read: ChangeRead) -> Self {
         Self {
             tables: tables.iter(),
             current: None,
@@ -74,8 +85,10 @@ impl<'q, 'w, Q: ReadOnlyWorldQuery, F: QueryFilter> QueryIter<'q, 'w, Q, F> {
     }
 }
 
-impl<'q, 'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Iterator for QueryIter<'q, 'w, Q, F> {
-    type Item = Q::Item<'q>;
+impl<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterator
+    for QueryIter<'q, 'w, Q, P, F>
+{
+    type Item = P::Item<Q::Item<'q>>;
 
     fn next(&mut self) -> Option<Self::Item> {
         loop {
@@ -86,6 +99,7 @@ impl<'q, 'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Iterator for QueryIter<'q, '
             let table = self.tables.next()?;
             self.current = Some(TableRows {
                 fetch: Q::fetch_shared(&table.guard),
+                policy: table.policy,
                 filter: &table.filter,
                 row: 0,
                 len: table.len,
@@ -94,14 +108,14 @@ impl<'q, 'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Iterator for QueryIter<'q, '
     }
 }
 
-pub struct QueryIterMut<'q, 'w, Q: WorldQuery, F: QueryFilter = ()> {
-    tables: slice::IterMut<'q, TableGuard<'w, Q, F>>,
-    current: Option<TableRows<'q, 'w, Q, F>>,
+pub struct QueryIterMut<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P> = ()> {
+    tables: slice::IterMut<'q, TableGuard<'w, Q, P, F>>,
+    current: Option<TableRows<'q, 'w, Q, P, F>>,
     read: ChangeRead,
 }
 
-impl<'q, 'w, Q: WorldQuery, F: QueryFilter> QueryIterMut<'q, 'w, Q, F> {
-    pub(crate) fn new(tables: &'q mut [TableGuard<'w, Q, F>], read: ChangeRead) -> Self {
+impl<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryIterMut<'q, 'w, Q, P, F> {
+    pub(crate) fn new(tables: &'q mut [TableGuard<'w, Q, P, F>], read: ChangeRead) -> Self {
         Self {
             tables: tables.iter_mut(),
             current: None,
@@ -110,8 +124,10 @@ impl<'q, 'w, Q: WorldQuery, F: QueryFilter> QueryIterMut<'q, 'w, Q, F> {
     }
 }
 
-impl<'q, 'w, Q: WorldQuery, F: QueryFilter> Iterator for QueryIterMut<'q, 'w, Q, F> {
-    type Item = Q::Item<'q>;
+impl<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterator
+    for QueryIterMut<'q, 'w, Q, P, F>
+{
+    type Item = P::Item<Q::Item<'q>>;
 
     fn next(&mut self) -> Option<Self::Item> {
         loop {
@@ -120,9 +136,15 @@ impl<'q, 'w, Q: WorldQuery, F: QueryFilter> Iterator for QueryIterMut<'q, 'w, Q,
             }
 
             let table = self.tables.next()?;
-            let TableGuard { guard, filter, len } = table;
+            let TableGuard {
+                guard,
+                policy,
+                filter,
+                len,
+            } = table;
             self.current = Some(TableRows {
                 fetch: Q::fetch_mut(guard),
+                policy: *policy,
                 filter,
                 row: 0,
                 len: *len,
@@ -131,19 +153,22 @@ impl<'q, 'w, Q: WorldQuery, F: QueryFilter> Iterator for QueryIterMut<'q, 'w, Q,
     }
 }
 
-struct TableRows<'q, 'w, Q: WorldQuery, F: QueryFilter> {
+struct TableRows<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> {
     fetch: Q::Fetch<'q>,
+    policy: P::Fetch<'w>,
     filter: &'q F::Fetch<'w>,
     row: usize,
     len: usize,
 }
 
-impl<'q, Q: WorldQuery, F: QueryFilter> TableRows<'q, '_, Q, F> {
-    fn next(&mut self, read: ChangeRead) -> Option<Q::Item<'q>> {
+impl<'q, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableRows<'q, '_, Q, P, F> {
+    fn next(&mut self, read: ChangeRead) -> Option<P::Item<Q::Item<'q>>> {
         while self.row < self.len {
             if self.row.is_multiple_of(CHANGE_CHUNK_ROWS) {
                 let chunk = self.row / CHANGE_CHUNK_ROWS;
-                if !F::matches_chunk(self.filter, chunk, read) {
+                if !P::matches_chunk(self.policy, chunk)
+                    || !F::matches_chunk(self.filter, chunk, read)
+                {
                     self.row = self.row.saturating_add(CHANGE_CHUNK_ROWS).min(self.len);
                     continue;
                 }
@@ -151,11 +176,11 @@ impl<'q, Q: WorldQuery, F: QueryFilter> TableRows<'q, '_, Q, F> {
 
             let row = self.row;
             self.row += 1;
-            if !F::matches_row(self.filter, row, read) {
+            if !P::matches_row(self.policy, row) || !F::matches_row(self.filter, row, read) {
                 continue;
             }
             let item = Q::fetch(&mut self.fetch, row);
-            return Some(item);
+            return Some(P::item(self.policy, row, item));
         }
         None
     }

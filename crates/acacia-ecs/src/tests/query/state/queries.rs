@@ -23,7 +23,7 @@ fn query_single_component() {
     );
 
     let mut positions = Vec::new();
-    world.query_each::<&Position, ()>(|pos| {
+    world.query_each::<&Position, Active, ()>(|pos| {
         positions.push(*pos);
     });
     assert_eq!(positions.len(), 2);
@@ -61,7 +61,7 @@ fn query_tuple() {
     );
 
     let mut count = 0;
-    world.query_each::<(&Position, &Velocity), ()>(|(pos, vel)| {
+    world.query_each::<(&Position, &Velocity), Active, ()>(|(pos, vel)| {
         assert_eq!(pos.x, 1.0);
         assert_eq!(vel.y, 1.0);
         count += 1;
@@ -75,7 +75,7 @@ fn query_mut_modifies() {
     let e = world.spawn();
     world.insert(e, Health { hp: 100 });
 
-    world.query_each_mut::<&mut Health, ()>(|health| {
+    world.query_each_mut::<&mut Health, Active, ()>(|health| {
         health.hp = 50;
     });
 
@@ -89,7 +89,7 @@ fn query_rejects_duplicate_mutable_component_in_tuple() {
     let e = world.spawn();
     world.insert(e, Health { hp: 100 });
 
-    world.query_each_mut::<(&mut Health, &mut Health), ()>(|(_, _)| {});
+    world.query_each_mut::<(&mut Health, &mut Health), Active, ()>(|(_, _)| {});
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn query_rejects_mutable_and_shared_same_component_in_tuple() {
     let e = world.spawn();
     world.insert(e, Health { hp: 100 });
 
-    world.query_each_mut::<(&mut Health, &Health), ()>(|(_, _)| {});
+    world.query_each_mut::<(&mut Health, &Health), Active, ()>(|(_, _)| {});
 }
 
 #[test]
@@ -109,7 +109,7 @@ fn query_mut_with_added_filter_is_allowed() {
     world.insert(e, Health { hp: 5 });
 
     let mut seen = 0;
-    world.query_each_mut::<&mut Health, Added<Health>>(|health| {
+    world.query_each_mut::<&mut Health, Active, Added<Health>>(|health| {
         health.hp += 1;
         seen += 1;
     });
@@ -150,7 +150,7 @@ fn query_option_includes_missing() {
     );
 
     let mut results = Vec::new();
-    world.query_each::<(&Position, Option<&Velocity>), ()>(|(pos, vel)| {
+    world.query_each::<(&Position, Option<&Velocity>), Active, ()>(|(pos, vel)| {
         results.push((pos.x, vel.is_some()));
     });
     assert_eq!(results.len(), 2);
@@ -181,7 +181,7 @@ fn query_with_filter() {
     );
 
     let mut count = 0;
-    world.query_each::<&Position, With<Tag>>(|_pos| {
+    world.query_each::<&Position, Active, With<Tag>>(|_pos| {
         count += 1;
     });
     assert_eq!(count, 1, "only e1 has Tag");
@@ -212,7 +212,7 @@ fn query_without_filter() {
     );
 
     let mut count = 0;
-    world.query_each::<&Position, Without<Tag>>(|_pos| {
+    world.query_each::<&Position, Active, Without<Tag>>(|_pos| {
         count += 1;
     });
     assert_eq!(count, 1, "only e2 lacks Tag");
@@ -256,7 +256,7 @@ fn query_combined_filters() {
     world.insert(e3, Health { hp: 50 });
 
     let mut count = 0;
-    world.query_each::<&Position, (With<Tag>, Without<Health>)>(|_pos| {
+    world.query_each::<&Position, Active, (With<Tag>, Without<Health>)>(|_pos| {
         count += 1;
     });
     assert_eq!(count, 1, "only e2 has Tag but not Health");
@@ -276,7 +276,7 @@ fn query_entity_fetch() {
     );
 
     let mut entities = Vec::new();
-    world.query_each::<(Entity, &Position), ()>(|(entity, _pos)| {
+    world.query_each::<(Entity, &Position), Active, ()>(|(entity, _pos)| {
         entities.push(entity);
     });
     assert_eq!(entities.len(), 1);
@@ -289,7 +289,7 @@ fn query_empty_result() {
     world.spawn();
 
     let mut count = 0;
-    world.query_each::<&Position, ()>(|_pos| {
+    world.query_each::<&Position, Active, ()>(|_pos| {
         count += 1;
     });
     assert_eq!(count, 0);
@@ -327,7 +327,7 @@ fn query_multiple_archetypes() {
     );
 
     let mut count = 0;
-    world.query_each::<&Position, ()>(|_pos| {
+    world.query_each::<&Position, Active, ()>(|_pos| {
         count += 1;
     });
     assert_eq!(count, 2, "should find Position in both archetypes");

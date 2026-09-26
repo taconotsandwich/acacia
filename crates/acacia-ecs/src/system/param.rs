@@ -33,7 +33,7 @@ pub trait SystemParam {
 }
 
 mod query;
-pub use query::{Query, QueryParamState};
+pub use query::{ActiveQuery, AllQuery, Query, QueryParamState};
 
 // ---------------------------------------------------------------------------
 // Res<'w, R> -- shared resource reference

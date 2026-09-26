@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_app::{App, Plugin};
 use acacia_core::Entity;
-use acacia_ecs::{Phase, World};
+use acacia_ecs::{IncludeInactive, Phase, World};
 use acacia_graph_view::{
     GraphView, GraphViewElementId, GraphViewPlugin, GraphViewSelectionMode, GraphViewer,
 };
@@ -47,8 +47,8 @@ pub fn graph_view_ui_system(world: &mut World) {
     let interactions = collect_interactions(world);
     let mut projections = Vec::new();
 
-    world.query_each_mut::<(Entity, &mut GraphViewer, &mut GraphViewUi, &mut UICanvas), ()>(
-        |(entity, graph, surface, canvas)| {
+    world.query_each_mut::<(Entity, &mut GraphViewer, &mut GraphViewUi, &mut UICanvas), IncludeInactive, ()>(
+        |(_, (entity, graph, surface, canvas))| {
             let Some(asset) = graph.asset().get() else {
                 return;
             };

@@ -97,7 +97,8 @@ type ChangedColliderQuery<'w> = Query<
         Option<&'static ColliderProps2D>,
         Option<&'static Layers2D>,
     ),
-    (Changed<Collider2D>, Active),
+    Active,
+    Changed<Collider2D>,
 >;
 
 /// Snapshot of a `Collider2D` (no `Rigidbody2D`) entity.
@@ -112,7 +113,8 @@ type ChildColliderQuery2D<'w> = Query<
         Option<&'static Parent>,
         Option<&'static LocalTransform2D>,
     ),
-    (Without<Rigidbody2D>, Active),
+    Active,
+    Without<Rigidbody2D>,
 >;
 
 type ParentQuery<'w> = Query<'w, (Entity, &'static Parent), Active>;

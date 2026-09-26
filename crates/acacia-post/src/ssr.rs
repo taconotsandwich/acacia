@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{GlobalTransform3D, IncludeInactive, World};
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
     BindGroupLayoutEntry, BindingResource, BindingType, BufferBindingType, BufferInitDescriptor,

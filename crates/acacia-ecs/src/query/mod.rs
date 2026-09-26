@@ -2,10 +2,12 @@ pub mod access;
 pub mod fetch;
 pub mod filter;
 pub mod iter;
+pub mod policy;
 pub mod state;
 
 pub use access::{Access, LogicalAccessKey};
 pub use fetch::{ReadOnlyWorldQuery, WorldQuery};
 pub use filter::{Added, Changed, With, Without};
 pub use iter::{QueryIter, QueryIterMut};
+pub use policy::{Active, Activity, ActivityPolicy, ActivityPolicyKind, IncludeInactive};
 pub use state::QueryState;

@@ -67,14 +67,15 @@ pub use change_detection::{ChangeCursor, ChangeRead, ChangeReader, ComponentChan
 pub use column::{ComponentSlot, ComponentSlotMut, SplitBorrow};
 pub use command::{Bundle, Command, CommandQueue, Commands};
 pub use component::Component;
-pub use disable::{Active, ActivityChange, Disabled};
+pub use disable::{ActivityChange, Disabled};
 pub use dynamic::DynamicComponents;
 pub use event::{Event, EventQueue, Events};
 pub use hierarchy::{Children, Parent};
 pub use multi_instance::MultiInstanceMap;
 pub use query::{
-    Access, Added, Changed, LogicalAccessKey, QueryIter, QueryIterMut, QueryState,
-    ReadOnlyWorldQuery, With, Without, WorldQuery,
+    Access, Active, Activity, ActivityPolicy, ActivityPolicyKind, Added, Changed, IncludeInactive,
+    LogicalAccessKey, QueryIter, QueryIterMut, QueryState, ReadOnlyWorldQuery, With, Without,
+    WorldQuery,
 };
 pub use resource::{Resource, Resources};
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
@@ -83,7 +84,7 @@ pub use schedule::{
     ExecutionPlacement, FixedTimestep, FrameExecution, IntoSystemConfig, Phase, PhaseExecutor,
     Schedule, ScheduleNodeKey, SystemConfig, SystemSet, DEFAULT_FIXED_DELTA_SECS,
 };
-pub use system::param::{EventReader, EventWriter, Query, Res, ResMut};
+pub use system::param::{ActiveQuery, AllQuery, EventReader, EventWriter, Query, Res, ResMut};
 pub use system::{FunctionSystem, IntoSystem, System, SystemParam};
 pub use tags::{GameTag, Layers, Name};
 #[cfg(feature = "dimension-2d")]

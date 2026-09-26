@@ -1,6 +1,6 @@
 //! 3D ECS collection helpers for the shared navmesh baker.
 
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{GlobalTransform3D, IncludeInactive, World};
 use glam::{Quat, Vec3};
 
 pub use acacia_navigation_core::bake::*;
@@ -11,8 +11,8 @@ use crate::components::NavMeshAreaModifier;
 /// to the shared builder.
 pub fn add_area_modifiers_from_world(builder: &mut NavMeshBuilder3D, world: &World) {
     let mut collected: Vec<(NavMeshAreaModifier, Option<GlobalTransform3D>)> = Vec::new();
-    world.query_each::<(&NavMeshAreaModifier, Option<&GlobalTransform3D>), ()>(
-        |(modifier, transform)| {
+    world.query_each::<(&NavMeshAreaModifier, Option<&GlobalTransform3D>), IncludeInactive, ()>(
+        |(_, (modifier, transform))| {
             collected.push((modifier.clone(), transform.cloned()));
         },
     );

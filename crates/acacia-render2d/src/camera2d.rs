@@ -5,7 +5,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::{Component, World};
+use acacia_ecs::{Component, IncludeInactive, World};
 use acacia_render::camera::{CameraClearMode, CameraRenderType};
 pub use acacia_render::ScreenSize;
 use acacia_render::{CameraRenderSource, CameraSourceKind};
@@ -168,7 +168,7 @@ pub(crate) fn clear_mode_to_raw(mode: CameraClearMode) -> u8 {
 }
 
 pub fn camera2d_sources_into(world: &World, sources: &mut Vec<CameraRenderSource>) {
-    world.query_each::<(Entity, &Camera2D), ()>(|(entity, camera)| {
+    world.query_each::<(Entity, &Camera2D), IncludeInactive, ()>(|(_, (entity, camera))| {
         sources.retain(|source| source.entity != entity);
         if !camera.enabled {
             return;

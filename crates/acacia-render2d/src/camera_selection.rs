@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform2D, World};
+use acacia_ecs::{GlobalTransform2D, IncludeInactive, World};
 
 use crate::camera2d::Camera2D;
 
@@ -63,7 +63,7 @@ pub fn select_active_camera2d<T>(
 /// Select the active enabled `Camera2D`, without requiring a transform.
 pub fn active_camera2d(world: &World) -> Option<(Entity, Camera2D)> {
     let mut selector = CameraSelector2D { selected: None };
-    world.query_each::<(Entity, &Camera2D), ()>(|(entity, camera)| {
+    world.query_each::<(Entity, &Camera2D), IncludeInactive, ()>(|(_, (entity, camera))| {
         selector.consider(entity, *camera, ());
     });
     selector
@@ -76,8 +76,8 @@ pub fn active_camera2d_with_transform(
     world: &World,
 ) -> Option<(Entity, Camera2D, GlobalTransform2D)> {
     let mut selector = CameraSelector2D { selected: None };
-    world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), ()>(
-        |(entity, camera, transform)| selector.consider(entity, *camera, *transform),
+    world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), IncludeInactive, ()>(
+        |(_, (entity, camera, transform))| selector.consider(entity, *camera, *transform),
     );
     selector.finish()
 }

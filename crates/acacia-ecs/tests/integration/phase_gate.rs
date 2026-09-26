@@ -8,6 +8,7 @@ use acacia_ecs::schedule::{FrameExecution, Phase, Schedule};
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::world::World;
 use acacia_ecs::world_access::WorldAccess;
+use acacia_ecs::Active;
 
 // ---------------------------------------------------------------------------
 // Test 6: query_state_archetype_list_snapshot
@@ -49,8 +50,8 @@ fn query_state_archetype_list_snapshot() {
     let e3 = world.spawn();
     world.insert(e3, Health { hp: 100 });
 
-    let state_pos = QueryState::<&Position>::new(&world);
-    let state_vel = QueryState::<&Velocity>::new(&world);
+    let state_pos = QueryState::<&Position, Active>::new(&world);
+    let state_vel = QueryState::<&Velocity, Active>::new(&world);
 
     let matched_pos_count = state_pos.matched_archetypes().len();
     let matched_vel_count = state_vel.matched_archetypes().len();
@@ -176,7 +177,7 @@ fn thousand_entity_velocity_update() {
     let _test_context = crate::test_context();
     use acacia_ecs::system::param::Query;
 
-    fn velocity_system(mut query: Query<(&mut Position, &Velocity)>) {
+    fn velocity_system(mut query: Query<(&mut Position, &Velocity), Active>) {
         for (pos, vel) in query.iter_mut() {
             pos.x += vel.x;
             pos.y += vel.y;
@@ -216,7 +217,7 @@ fn thousand_entity_velocity_update() {
     }
 
     let mut count = 0usize;
-    world.query_each::<(&Position, &Velocity), ()>(|(pos, vel)| {
+    world.query_each::<(&Position, &Velocity), Active, ()>(|(pos, vel)| {
         assert!((vel.x - 1.0f32).abs() < f32::EPSILON);
         assert!((vel.y - 0.5f32).abs() < f32::EPSILON);
         assert!(
@@ -255,7 +256,7 @@ fn spawn_invisible_until_flush() {
     };
 
     let mut count_before = 0usize;
-    world.query_each::<&Position, ()>(|_pos| {
+    world.query_each::<&Position, Active, ()>(|_pos| {
         count_before += 1;
     });
     assert_eq!(
@@ -266,7 +267,7 @@ fn spawn_invisible_until_flush() {
     queue.apply(&mut world);
 
     let mut count_after = 0usize;
-    world.query_each::<&Position, ()>(|_pos| {
+    world.query_each::<&Position, Active, ()>(|_pos| {
         count_after += 1;
     });
     assert_eq!(count_after, 1, "entity should appear in query after flush");
@@ -354,7 +355,7 @@ fn parallel_commands_flush_correctly() {
 #[test]
 fn par_each_read_visits_all_entities() {
     let _test_context = crate::test_context();
-    fn count_positions(query: Query<&Position>) {
+    fn count_positions(query: Query<&Position, Active>) {
         let count = AtomicU32::new(0);
         query.par_each(|_pos| {
             count.fetch_add(1, Ordering::Relaxed);
@@ -384,7 +385,7 @@ fn par_each_read_visits_all_entities() {
 #[test]
 fn par_each_mut_modifies_all_entities() {
     let _test_context = crate::test_context();
-    fn double_health(mut query: Query<&mut Health>) {
+    fn double_health(mut query: Query<&mut Health, Active>) {
         query.par_each_mut(|h| {
             h.hp *= 2;
         });
@@ -401,7 +402,7 @@ fn par_each_mut_modifies_all_entities() {
     schedule.run_once(&mut world);
 
     let mut count = 0u32;
-    world.query_each::<&Health, ()>(|h| {
+    world.query_each::<&Health, Active, ()>(|h| {
         assert_eq!(h.hp, 20);
         count += 1;
     });
@@ -411,7 +412,7 @@ fn par_each_mut_modifies_all_entities() {
 #[test]
 fn par_each_empty_query() {
     let _test_context = crate::test_context();
-    fn count_entities(query: Query<&Health>) {
+    fn count_entities(query: Query<&Health, Active>) {
         let count = AtomicU32::new(0);
         query.par_each(|_| {
             count.fetch_add(1, Ordering::Relaxed);
@@ -428,7 +429,7 @@ fn par_each_empty_query() {
 #[test]
 fn par_each_single_entity() {
     let _test_context = crate::test_context();
-    fn check_single(query: Query<&Position>) {
+    fn check_single(query: Query<&Position, Active>) {
         let count = AtomicU32::new(0);
         query.par_each(|pos| {
             assert!((pos.x - 42.0).abs() < f32::EPSILON);

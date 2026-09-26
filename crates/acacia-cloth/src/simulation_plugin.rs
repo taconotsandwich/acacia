@@ -1,5 +1,5 @@
 use acacia_app::{App, Plugin};
-use acacia_ecs::{FixedTimestep, Phase, Query, Res};
+use acacia_ecs::{FixedTimestep, IncludeInactive, Phase, Query, Res};
 use acacia_node::NodeComponentRegistry;
 
 use crate::cloth_data::ClothData;
@@ -16,7 +16,7 @@ const CLOTH_SOLVE_SET: &str = "ClothSolve";
 
 /// Advance authoritative cloth state without requiring mesh or GPU output.
 pub fn cloth_fixed_update_system(
-    mut cloths: Query<'_, &'static mut ClothData>,
+    mut cloths: Query<'_, &'static mut ClothData, IncludeInactive>,
     fixed_timestep: Option<Res<'_, FixedTimestep>>,
 ) {
     let dt = fixed_timestep
@@ -28,7 +28,7 @@ pub fn cloth_fixed_update_system(
         return;
     }
 
-    cloths.each_mut(|cloth| simulate(cloth, dt));
+    cloths.each_mut(|(_, cloth)| simulate(cloth, dt));
 }
 
 /// Data registration and fixed-step simulation shared by clients and

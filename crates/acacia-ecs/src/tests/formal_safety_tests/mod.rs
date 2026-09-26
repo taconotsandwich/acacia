@@ -8,7 +8,7 @@ use acacia_core::{ComponentTypeId, DropFn, Entity};
 use crate::column::ByteColumn;
 use crate::command::Commands;
 use crate::component::Component;
-use crate::query::With;
+use crate::query::{Active, With};
 use crate::schedule::{Phase, Schedule};
 use crate::world::World;
 
@@ -206,7 +206,7 @@ fn parallel_spawn_and_zst_transfer_have_exact_ownership_semantics() {
     scheduled_handles.extend(second_handles);
     scheduled_handles.sort_unstable();
     let mut queried_handles = Vec::new();
-    world.query_each::<Entity, With<OwnershipZst>>(|entity| queried_handles.push(entity));
+    world.query_each::<Entity, Active, With<OwnershipZst>>(|entity| queried_handles.push(entity));
     queried_handles.sort_unstable();
     let drops_after_spawn = OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);
 
@@ -231,7 +231,7 @@ fn parallel_spawn_and_zst_transfer_have_exact_ownership_semantics() {
     }
     let alive_after_partial_despawn = world.alive_count();
     let mut survivor_handles = Vec::new();
-    world.query_each::<Entity, With<OwnershipZst>>(|entity| survivor_handles.push(entity));
+    world.query_each::<Entity, Active, With<OwnershipZst>>(|entity| survivor_handles.push(entity));
     survivor_handles.sort_unstable();
     let drops_after_partial_despawn =
         byte_drops.load(Ordering::SeqCst) + OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);

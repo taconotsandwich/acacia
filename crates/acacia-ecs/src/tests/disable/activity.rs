@@ -1,6 +1,7 @@
 use super::*;
 use crate::change_detection::ChangeReader;
 use crate::component::Position;
+use crate::query::policy::Active;
 
 fn activity_changes(world: &World, reader: &mut ChangeReader) -> Vec<ActivityChange> {
     let read = world.change_read(reader);
@@ -20,7 +21,7 @@ fn change(entity: Entity, active: bool) -> ActivityChange {
 
 fn active_entities(world: &World) -> Vec<Entity> {
     let mut active = Vec::new();
-    world.query_each::<Entity, Active>(|entity| active.push(entity));
+    world.query_each::<Entity, Active, ()>(|entity| active.push(entity));
     active.sort();
     active
 }

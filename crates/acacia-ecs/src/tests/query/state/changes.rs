@@ -23,7 +23,7 @@ fn added_filter_matches_spawned_entities() {
     );
 
     let mut added = Vec::new();
-    world.query_each::<(Entity, &Position), Added<Position>>(|(entity, _pos)| {
+    world.query_each::<(Entity, &Position), Active, Added<Position>>(|(entity, _pos)| {
         added.push(entity);
     });
     assert_eq!(
@@ -62,7 +62,7 @@ fn added_filter_matches_after_archetype_move() {
     );
 
     let mut found_vel = false;
-    world.query_each_tracked::<(Entity, &Velocity), Added<Velocity>>(
+    world.query_each_tracked::<(Entity, &Velocity), Active, Added<Velocity>>(
         &mut reader,
         |(entity, _vel)| {
             assert_eq!(entity, e);
@@ -102,7 +102,7 @@ fn added_filter_excludes_non_added_entities() {
     );
 
     let mut added = Vec::new();
-    world.query_each_tracked::<(Entity, &Position), Added<Position>>(
+    world.query_each_tracked::<(Entity, &Position), Active, Added<Position>>(
         &mut reader,
         |(entity, _pos)| {
             added.push(entity);
@@ -127,13 +127,13 @@ fn tracked_reader_consumes_added_changes() {
     );
 
     let mut count_before = 0;
-    world.query_each_tracked::<&Position, Added<Position>>(&mut reader, |_pos| {
+    world.query_each_tracked::<&Position, Active, Added<Position>>(&mut reader, |_pos| {
         count_before += 1;
     });
     assert_eq!(count_before, 1, "added change should be visible once");
 
     let mut count_after = 0;
-    world.query_each_tracked::<&Position, Added<Position>>(&mut reader, |_pos| {
+    world.query_each_tracked::<&Position, Active, Added<Position>>(&mut reader, |_pos| {
         count_after += 1;
     });
     assert_eq!(
@@ -163,7 +163,7 @@ fn changed_filter_skips_clean_chunks_before_row_checks() {
     CHANGED_ROW_CHECKS.store(0, Ordering::SeqCst);
 
     let mut seen = Vec::new();
-    world.query_each_tracked::<Entity, CountingChangedHealth>(&mut reader, |entity| {
+    world.query_each_tracked::<Entity, Active, CountingChangedHealth>(&mut reader, |entity| {
         seen.push(entity);
     });
 
@@ -191,7 +191,7 @@ fn added_filter_uses_only_added_chunk_summary() {
     ADDED_ROW_CHECKS.store(0, Ordering::SeqCst);
 
     let mut seen = Vec::new();
-    world.query_each_tracked::<Entity, CountingAddedHealth>(&mut reader, |entity| {
+    world.query_each_tracked::<Entity, Active, CountingAddedHealth>(&mut reader, |entity| {
         seen.push(entity);
     });
 

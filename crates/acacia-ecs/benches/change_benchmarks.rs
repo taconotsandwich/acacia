@@ -1,6 +1,6 @@
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
 use acacia_ecs::world::World;
-use acacia_ecs::ChangeReader;
+use acacia_ecs::{ChangeReader, IncludeInactive};
 use criterion::{BatchSize, Criterion};
 
 use super::helpers::{
@@ -12,7 +12,7 @@ fn bench_archetype_iteration(c: &mut Criterion, sample_bias: u32) {
 
     criterion_case!(c, "ecs.iterate-10k-position-velocity", |b| {
         b.iter(|| {
-            world.query_each::<(&Position, &Velocity), ()>(|(pos, vel)| {
+            world.query_each::<(&Position, &Velocity), IncludeInactive, ()>(|(_, (pos, vel))| {
                 std::hint::black_box((pos, vel));
             });
         });
@@ -34,7 +34,7 @@ fn bench_change_reader_count(c: &mut Criterion, sample_bias: u32) {
             let readers = vec![ChangeReader::from_cursor(world.change_cursor()); reader_count];
             b.iter(|| {
                 std::hint::black_box(&readers);
-                world.query_each_mut::<&mut Position, ()>(|position| {
+                world.query_each_mut::<&mut Position, IncludeInactive, ()>(|(_, position)| {
                     position.x += 1.0;
                 });
             });
@@ -55,7 +55,7 @@ fn bench_change_mutable_rows(c: &mut Criterion, sample_bias: u32) {
         |b, &rows| {
             let mut world = world_with_positions(rows, sample_bias);
             b.iter(|| {
-                world.query_each_mut::<&mut Position, ()>(|position| {
+                world.query_each_mut::<&mut Position, IncludeInactive, ()>(|(_, position)| {
                     position.x += 1.0;
                 });
             });

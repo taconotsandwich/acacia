@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Commands, Component, Resource};
+use acacia_ecs::{Commands, Component, IncludeInactive, Resource};
 use acacia_gpu::{BufferHandle, BufferStore, BufferUsages, GpuDevice};
 use acacia_mesh::{generate_normals, generate_tangents, Mesh, SurfaceVertex};
 use acacia_render3d::{MeshFilter3D, MeshVertexOverrideStore};
@@ -194,10 +194,10 @@ type ClothMeshOutputUploadQuery<'a> = ClothMeshOutputSyncQuery<'a>;
 
 /// Synchronize simulated particle positions into a render-facing component.
 pub fn cloth_mesh_output_sync_system(
-    mut items: Query<'_, ClothMeshOutputSyncQuery<'_>>,
+    mut items: Query<'_, ClothMeshOutputSyncQuery<'_>, IncludeInactive>,
     mut commands: Commands<'_>,
 ) {
-    for (entity, cloth, mesh, output) in items.iter_mut() {
+    for (_, (entity, cloth, mesh, output)) in items.iter_mut() {
         match (cloth, output) {
             (Some(cloth), Some(output)) => {
                 let mesh = mesh.and_then(|filter| filter.mesh.get());
@@ -219,7 +219,7 @@ pub fn cloth_mesh_output_sync_system(
 
 /// Upload cloth mesh output buffers when GPU resources are available.
 pub fn cloth_mesh_output_upload_system(
-    mut items: Query<'_, ClothMeshOutputUploadQuery<'_>>,
+    mut items: Query<'_, ClothMeshOutputUploadQuery<'_>, IncludeInactive>,
     gpu: Option<Res<'_, GpuDevice>>,
     buffers: Option<ResMut<'_, BufferStore>>,
     store: Option<ResMut<'_, ClothMeshGpuStore>>,
@@ -232,7 +232,7 @@ pub fn cloth_mesh_output_upload_system(
     };
     let mut live_cloths = HashSet::new();
 
-    items.each_mut(|(entity, cloth, mesh, output)| {
+    items.each_mut(|(_, (entity, cloth, mesh, output))| {
         let Some(cloth) = cloth else {
             store.remove(entity, &mut buffers);
             overrides.remove(entity);

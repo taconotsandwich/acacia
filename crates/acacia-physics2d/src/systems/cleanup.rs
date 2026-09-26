@@ -11,7 +11,7 @@ use crate::resources::PhysicsWorlds2D;
 
 pub fn physics_cleanup_2d(
     bodies: Query<(Entity, &Rigidbody2D), Active>,
-    bare_colliders: Query<(Entity, &Collider2D), (Without<Rigidbody2D>, Active)>,
+    bare_colliders: Query<(Entity, &Collider2D), Active, Without<Rigidbody2D>>,
     mut worlds: ResMut<PhysicsWorlds2D>,
 ) {
     let alive = worlds.cleanup_live_entities_mut();

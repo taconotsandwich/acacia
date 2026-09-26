@@ -298,12 +298,14 @@ pub(super) fn audio_source_cleanup(
     #[cfg(feature = "dimension-3d")] alive_sources_3d: Query<
         '_,
         Entity,
-        (With<AudioSource3D>, Active),
+        Active,
+        With<AudioSource3D>,
     >,
     #[cfg(feature = "dimension-2d")] alive_sources_2d: Query<
         '_,
         Entity,
-        (With<AudioSource2D>, Active),
+        Active,
+        With<AudioSource2D>,
     >,
     mut scratch: ResMut<'_, AudioCleanupScratch>,
     state: Option<ResMut<'_, AudioState>>,

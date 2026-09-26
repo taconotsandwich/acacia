@@ -11,7 +11,7 @@ const SHADOW_UNIFORMS_BYTES: usize = 5488;
 /// `active_camera_projection` in `ssao.rs`/`ssr.rs`.
 fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
     let mut selected: Option<(i32, Mat4, f32, f32)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, _)| {
+    world.query_each::<(&Camera3D, &GlobalTransform3D), IncludeInactive, ()>(|(_, (camera, _))| {
         if !camera.enabled {
             return;
         }
@@ -39,7 +39,7 @@ fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
 /// positions to world-space for shadow projection.
 fn active_camera_view(world: &World) -> Mat4 {
     let mut selected: Option<(i32, Mat4)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
+    world.query_each::<(&Camera3D, &GlobalTransform3D), IncludeInactive, ()>(|(_, (camera, transform))| {
         if !camera.enabled {
             return;
         }

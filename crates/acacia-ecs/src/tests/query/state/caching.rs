@@ -15,7 +15,7 @@ fn query_state_caches_archetypes() {
         },
     );
 
-    let state = QueryState::<&Position>::new(&world);
+    let state = QueryState::<&Position, Active>::new(&world);
     assert_eq!(state.matched_archetypes().len(), 1);
 }
 
@@ -24,7 +24,7 @@ fn query_state_initial_scan_includes_empty_archetype() {
     let mut world = World::new();
     let _ = world.spawn();
 
-    let state = super::QueryState::<Entity>::new(&world);
+    let state = super::QueryState::<Entity, Active>::new(&world);
 
     assert_eq!(state.matched_archetypes(), &[ArchetypeId::EMPTY]);
 }
@@ -33,7 +33,7 @@ fn query_state_initial_scan_includes_empty_archetype() {
 fn query_state_scans_only_appended_archetypes() {
     ARCHETYPE_CHECKS.store(0, Ordering::SeqCst);
     let mut world = World::new();
-    let mut state = super::QueryState::<Entity, CountingArchetypes>::new(&world);
+    let mut state = super::QueryState::<Entity, Active, CountingArchetypes>::new(&world);
 
     assert_eq!(ARCHETYPE_CHECKS.load(Ordering::SeqCst), 1);
     assert_eq!(state.matched_archetypes(), &[ArchetypeId::EMPTY]);
@@ -89,7 +89,7 @@ fn query_state_detects_new_archetypes() {
         },
     );
 
-    let mut state = QueryState::<&Position>::new(&world);
+    let mut state = QueryState::<&Position, Active>::new(&world);
     assert_eq!(state.matched_archetypes().len(), 1);
 
     let e2 = world.spawn();
@@ -142,7 +142,7 @@ fn query_option_mut_modifies() {
         },
     );
 
-    world.query_each_mut::<(&Position, Option<&mut Health>), ()>(|(_pos, health)| {
+    world.query_each_mut::<(&Position, Option<&mut Health>), Active, ()>(|(_pos, health)| {
         if let Some(h) = health {
             h.hp = 42;
         }
@@ -167,7 +167,7 @@ fn query_unit_matches_all_non_empty() {
     world.insert(e2, Tag);
 
     let mut count = 0;
-    world.query_each::<(), ()>(|()| {
+    world.query_each::<(), Active, ()>(|()| {
         count += 1;
     });
     assert!(

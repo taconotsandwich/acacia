@@ -2,7 +2,7 @@ use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::{
     system::param::{Query, Res},
-    Commands, Component, GlobalTransform3D,
+    Commands, Component, GlobalTransform3D, IncludeInactive,
 };
 use glam::Vec3;
 
@@ -493,13 +493,13 @@ pub struct TrailUpdate {
 /// Sample TrailRenderer3D entity positions, evict expired points, and queue
 /// autodestruct despawns when non-emitting trails have fully faded.
 pub fn trail_renderer_update(
-    mut trails: Query<'_, (Entity, &mut TrailRendererData, &GlobalTransform3D)>,
+    mut trails: Query<'_, (Entity, &mut TrailRendererData, &GlobalTransform3D), IncludeInactive>,
     time: Option<Res<'_, Time>>,
     mut commands: Commands<'_>,
 ) {
     let current_time = time.map_or(0.0, |time| time.total_secs() as f32);
 
-    for (entity, trail, transform) in trails.iter_mut() {
+    for (_, (entity, trail, transform)) in trails.iter_mut() {
         if !trail.enabled {
             continue;
         }
@@ -515,11 +515,11 @@ pub fn trail_renderer_update(
 }
 
 pub fn trail_renderer_rebuild_meshes(
-    mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D)>,
-    cameras: Query<'_, (&acacia_render3d::Camera3D, &GlobalTransform3D)>,
+    mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D), IncludeInactive>,
+    cameras: Query<'_, (&acacia_render3d::Camera3D, &GlobalTransform3D), IncludeInactive>,
 ) {
     let camera_position = active_camera_position(cameras);
-    for (trail, transform) in trails.iter_mut() {
+    for (_, (trail, transform)) in trails.iter_mut() {
         if !trail.enabled {
             continue;
         }

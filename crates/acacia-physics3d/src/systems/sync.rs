@@ -58,7 +58,8 @@ type ChildColliderQuery<'w> = Query<
         Option<&'static GlobalTransform3D>,
         Option<&'static Parent>,
     ),
-    (Without<Rigidbody3D>, Active),
+    Active,
+    Without<Rigidbody3D>,
 >;
 
 const MAX_PARENT_CHAIN_DEPTH: usize = 32;
@@ -74,7 +75,8 @@ type ChangedColliderQuery<'w> = Query<
         Option<&'static ColliderProps3D>,
         Option<&'static Layers3D>,
     ),
-    (Changed<EcsCollider>, Active),
+    Active,
+    Changed<EcsCollider>,
 >;
 
 /// Query for entities whose `ColliderProps3D` has been mutated since last sync.
@@ -88,7 +90,8 @@ type ChangedPropsQuery<'w> = Query<
         &'static ColliderProps3D,
         Option<&'static Layers3D>,
     ),
-    (Changed<ColliderProps3D>, Active),
+    Active,
+    Changed<ColliderProps3D>,
 >;
 
 pub fn physics_sync(

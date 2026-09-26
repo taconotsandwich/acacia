@@ -9,20 +9,28 @@ use crate::query::access::Access;
 use crate::query::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use crate::query::filter::QueryFilter;
 use crate::query::iter::{acquire_matched, QueryIter, QueryIterMut, TableGuard};
+use crate::query::policy::{Active, ActivityPolicy, IncludeInactive};
 use crate::query::state::QueryState;
 use crate::world::World;
 use crate::world_access::WorldAccess;
 
 // ---------------------------------------------------------------------------
-// Query<'w, Q, F> -- component query parameter
+// Query<'w, Q, P, F> -- component query parameter
 // ---------------------------------------------------------------------------
 
-pub struct Query<'w, Q: WorldQuery, F: QueryFilter = ()> {
-    tables: Vec<TableGuard<'w, Q, F>>,
+/// Rows matching `Q` and `F` under the activity policy `P`.
+pub struct Query<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P> = ()> {
+    tables: Vec<TableGuard<'w, Q, P, F>>,
     read: ChangeRead,
 }
 
-impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
+/// A query over entities active in the hierarchy.
+pub type ActiveQuery<'w, Q, F = ()> = Query<'w, Q, Active, F>;
+
+/// A query over every live entity, yielding `(Activity, item)`.
+pub type AllQuery<'w, Q, F = ()> = Query<'w, Q, IncludeInactive, F>;
+
+impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, Q, P, F> {
     pub(crate) fn acquire(
         archetypes: &'w Archetypes,
         cached: Option<&[ArchetypeId]>,
@@ -39,10 +47,11 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     #[cfg(feature = "parallel")]
     pub(super) fn par_iterate_table<'q>(
         fetch: Q::Fetch<'q>,
+        policy: P::Fetch<'_>,
         filter: &F::Fetch<'_>,
         len: usize,
         read: ChangeRead,
-        f: &(impl Fn(Q::Item<'_>) + Send + Sync),
+        f: &(impl Fn(P::Item<Q::Item<'_>>) + Send + Sync),
     ) {
         const MIN_BATCH_SIZE: usize = 64;
         if len == 0 {
@@ -74,13 +83,17 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
                         let chunk = row / CHANGE_CHUNK_ROWS;
                         let chunk_end = ((chunk + 1) * CHANGE_CHUNK_ROWS).min(batch_end);
 
-                        if F::matches_chunk(filter_ref, chunk, read) {
+                        if P::matches_chunk(policy, chunk)
+                            && F::matches_chunk(filter_ref, chunk, read)
+                        {
                             for candidate_row in row..chunk_end {
-                                if !F::matches_row(filter_ref, candidate_row, read) {
+                                if !P::matches_row(policy, candidate_row)
+                                    || !F::matches_row(filter_ref, candidate_row, read)
+                                {
                                     continue;
                                 }
                                 let item = Q::fetch(&mut batch_fetch, candidate_row);
-                                f_ref(item);
+                                f_ref(P::item(policy, candidate_row, item));
                             }
                         }
 
@@ -97,20 +110,24 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     #[cfg(not(feature = "parallel"))]
     pub(super) fn par_iterate_table<'q>(
         mut fetch: Q::Fetch<'q>,
+        policy: P::Fetch<'_>,
         filter: &F::Fetch<'_>,
         len: usize,
         read: ChangeRead,
-        f: &(impl Fn(Q::Item<'_>) + Send + Sync),
+        f: &(impl Fn(P::Item<Q::Item<'_>>) + Send + Sync),
     ) {
         let mut row = 0;
         while row < len {
             let chunk = row / CHANGE_CHUNK_ROWS;
             let chunk_end = ((chunk + 1) * CHANGE_CHUNK_ROWS).min(len);
 
-            if F::matches_chunk(filter, chunk, read) {
+            if P::matches_chunk(policy, chunk) && F::matches_chunk(filter, chunk, read) {
                 for candidate_row in row..chunk_end {
-                    if F::matches_row(filter, candidate_row, read) {
-                        f(Q::fetch(&mut fetch, candidate_row));
+                    if P::matches_row(policy, candidate_row)
+                        && F::matches_row(filter, candidate_row, read)
+                    {
+                        let item = Q::fetch(&mut fetch, candidate_row);
+                        f(P::item(policy, candidate_row, item));
                     }
                 }
             }
@@ -119,12 +136,12 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
         }
     }
 
-    pub fn iter_mut(&mut self) -> QueryIterMut<'_, 'w, Q, F> {
+    pub fn iter_mut(&mut self) -> QueryIterMut<'_, 'w, Q, P, F> {
         QueryIterMut::new(&mut self.tables, self.read)
     }
 
     /// Iterate over all matching entities with exclusive query access.
-    pub fn each_mut(&mut self, mut f: impl FnMut(Q::Item<'_>)) {
+    pub fn each_mut(&mut self, mut f: impl FnMut(P::Item<Q::Item<'_>>)) {
         for item in self.iter_mut() {
             f(item);
         }
@@ -136,22 +153,27 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// overlapping iterators from the same query parameter. Rows are split into
     /// disjoint batches before `Q::fetch` is called.
     /// Without the `parallel` feature rows are visited in order on the calling context.
-    pub fn par_each_mut(&mut self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
+    pub fn par_each_mut(&mut self, f: impl Fn(P::Item<Q::Item<'_>>) + Send + Sync) {
         for table in &mut self.tables {
-            let TableGuard { guard, filter, len } = table;
+            let TableGuard {
+                guard,
+                policy,
+                filter,
+                len,
+            } = table;
             let fetch = Q::fetch_mut(guard);
-            Self::par_iterate_table(fetch, filter, *len, self.read, &f);
+            Self::par_iterate_table(fetch, *policy, filter, *len, self.read, &f);
         }
     }
 }
 
-impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
-    pub fn iter(&self) -> QueryIter<'_, 'w, Q, F> {
+impl<'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, Q, P, F> {
+    pub fn iter(&self) -> QueryIter<'_, 'w, Q, P, F> {
         QueryIter::new(&self.tables, self.read)
     }
 
     /// Iterate over all matching entities, calling `f` for each.
-    pub fn each(&self, mut f: impl FnMut(Q::Item<'_>)) {
+    pub fn each(&self, mut f: impl FnMut(P::Item<Q::Item<'_>>)) {
         for item in self.iter() {
             f(item);
         }
@@ -166,18 +188,18 @@ impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// Rows are split into batches of at least `MIN_BATCH_SIZE` for efficient
     /// work distribution.
     /// Without the `parallel` feature rows are visited in order on the calling context.
-    pub fn par_each(&self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
+    pub fn par_each(&self, f: impl Fn(P::Item<Q::Item<'_>>) + Send + Sync) {
         for table in &self.tables {
             let fetch = Q::fetch_shared(&table.guard);
-            Self::par_iterate_table(fetch, &table.filter, table.len, self.read, &f);
+            Self::par_iterate_table(fetch, table.policy, &table.filter, table.len, self.read, &f);
         }
     }
 }
 
 /// State for a Query system param: caches matched archetypes and, only for
 /// change filters, an independent observation cursor.
-pub struct QueryParamState<Q: WorldQuery, F: QueryFilter> {
-    pub query_state: QueryState<Q, F>,
+pub struct QueryParamState<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> {
+    pub query_state: QueryState<Q, P, F>,
     pub change_cursor: Option<ChangeCursor>,
     pub writes_components: bool,
 }
@@ -186,14 +208,16 @@ pub struct QueryParamState<Q: WorldQuery, F: QueryFilter> {
 #[allow(dead_code)]
 const _: () = {
     fn assert_send_sync<T: Send + Sync>() {}
-    fn _assertions<Q: WorldQuery, F: QueryFilter>() {
-        assert_send_sync::<QueryParamState<Q, F>>();
+    fn _assertions<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>() {
+        assert_send_sync::<QueryParamState<Q, P, F>>();
     }
 };
 
-impl<Q: WorldQuery + 'static, F: QueryFilter + 'static> SystemParam for Query<'_, Q, F> {
-    type State = QueryParamState<Q, F>;
-    type Item<'w> = Query<'w, Q, F>;
+impl<Q: WorldQuery + 'static, P: ActivityPolicy, F: QueryFilter<P> + 'static> SystemParam
+    for Query<'_, Q, P, F>
+{
+    type State = QueryParamState<Q, P, F>;
+    type Item<'w> = Query<'w, Q, P, F>;
 
     fn init_state(world: &mut World) -> Self::State {
         let mut access = Access::new();

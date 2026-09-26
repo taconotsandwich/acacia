@@ -3,12 +3,17 @@ use core::marker::PhantomData;
 use acacia_core::ComponentTypeId;
 
 use super::access::Access;
+use super::policy::ActivityPolicy;
 use crate::archetype::ArchetypeTable;
 use crate::change_detection::ChangeRead;
 use crate::component::Component;
 
 /// Trait for compile-time archetype filters applied during query iteration.
-pub trait QueryFilter {
+///
+/// A filter is valid under the activity policies `P` it implements the trait
+/// for, so a filter that only makes sense for one policy fails to compile
+/// under the other.
+pub trait QueryFilter<P: ActivityPolicy> {
     type Fetch<'w>: Send + Sync;
 
     /// Record component change-state access performed by this filter.
@@ -47,7 +52,7 @@ pub trait QueryFilter {
 /// Filter: archetype must contain component T.
 pub struct With<T: Component>(PhantomData<T>);
 
-impl<T: Component> QueryFilter for With<T> {
+impl<P: ActivityPolicy, T: Component> QueryFilter<P> for With<T> {
     type Fetch<'w> = ();
 
     fn matches_archetype(table: &ArchetypeTable) -> bool {
@@ -60,7 +65,7 @@ impl<T: Component> QueryFilter for With<T> {
 /// Filter: archetype must NOT contain component T.
 pub struct Without<T: Component>(PhantomData<T>);
 
-impl<T: Component> QueryFilter for Without<T> {
+impl<P: ActivityPolicy, T: Component> QueryFilter<P> for Without<T> {
     type Fetch<'w> = ();
 
     fn matches_archetype(table: &ArchetypeTable) -> bool {
@@ -71,7 +76,7 @@ impl<T: Component> QueryFilter for Without<T> {
 }
 
 /// Unit type: no filter (matches everything).
-impl QueryFilter for () {
+impl<P: ActivityPolicy> QueryFilter<P> for () {
     type Fetch<'w> = ();
 
     fn matches_archetype(_table: &ArchetypeTable) -> bool {
@@ -85,7 +90,7 @@ impl QueryFilter for () {
 macro_rules! impl_query_filter_tuple {
     ($($name:ident),+) => {
         #[allow(non_snake_case)]
-        impl<$($name: QueryFilter),+> QueryFilter for ($($name,)+) {
+        impl<P: ActivityPolicy, $($name: QueryFilter<P>),+> QueryFilter<P> for ($($name,)+) {
             type Fetch<'w> = ($($name::Fetch<'w>,)+);
 
             fn matches_archetype(table: &ArchetypeTable) -> bool {
@@ -145,7 +150,7 @@ pub struct ChangeFilterFetch<'w> {
     trackers: &'w crate::change_detection::ComponentChangeTrackers,
 }
 
-impl<T: Component + 'static> QueryFilter for Changed<T> {
+impl<P: ActivityPolicy, T: Component + 'static> QueryFilter<P> for Changed<T> {
     type Fetch<'w> = ChangeFilterFetch<'w>;
 
     fn update_access(access: &mut Access) {
@@ -191,7 +196,7 @@ pub struct Added<T: Component> {
     _marker: PhantomData<T>,
 }
 
-impl<T: Component + 'static> QueryFilter for Added<T> {
+impl<P: ActivityPolicy, T: Component + 'static> QueryFilter<P> for Added<T> {
     type Fetch<'w> = ChangeFilterFetch<'w>;
 
     fn update_access(access: &mut Access) {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::query::policy::Active;
 
 #[test]
 fn single_system_runs() {
@@ -133,7 +134,7 @@ fn system_with_commands_insert() {
 
     assert_eq!(world.alive_count(), 1);
     let mut found = false;
-    world.query_each::<&Health, ()>(|h| {
+    world.query_each::<&Health, Active, ()>(|h| {
         assert_eq!(h.hp, 42);
         found = true;
     });

@@ -3,6 +3,7 @@ use core::alloc::Layout;
 use acacia_core::{CloneFn, DropFn};
 
 use super::*;
+use crate::query::policy::Active;
 
 fn register_dynamic_u32(world: &mut World, name: &'static str) -> ComponentTypeId {
     let id = ComponentTypeId::next_dynamic();
@@ -198,7 +199,7 @@ fn chunked_dynamic_changes_observe_mutable_query_writes() {
     }
     let reader = crate::change_detection::ChangeReader::from_cursor(world.change_cursor());
 
-    world.query_each_mut::<&mut Position, ()>(|position| position.y = 1.0);
+    world.query_each_mut::<&mut Position, Active, ()>(|position| position.y = 1.0);
 
     let read = world.change_read(&reader);
     let changed = world

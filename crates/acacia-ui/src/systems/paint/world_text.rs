@@ -24,7 +24,7 @@ pub(super) fn prepare_world_text(world: &World) -> Vec<PreparedWorldText> {
         return prepared;
     };
     let server = resources.borrow::<AssetServer>();
-    world.query_each::<(Entity, &TextRenderer), acacia_ecs::Active>(|(entity, renderer)| {
+    world.query_each::<(Entity, &TextRenderer), acacia_ecs::Active, ()>(|(entity, renderer)| {
         if !renderer.visible || renderer.text.is_empty() || renderer.validate().is_err() {
             return;
         }

@@ -8,6 +8,7 @@ use crate::archetype::ArchetypeTable;
 use crate::component::Health;
 use crate::query::filter::{Changed, QueryFilter};
 use crate::query::iter::TableGuard;
+use crate::query::policy::{Active, ActivityPolicy};
 use crate::world_access::WorldAccess;
 
 static PARALLEL_ROW_CHECKS: AtomicUsize = AtomicUsize::new(0);
@@ -21,7 +22,7 @@ struct Historical<const N: usize>;
 
 struct ActiveScanCountingFilter;
 
-impl QueryFilter for ActiveScanCountingFilter {
+impl<P: ActivityPolicy> QueryFilter<P> for ActiveScanCountingFilter {
     type Fetch<'w> = ();
 
     fn update_access(_access: &mut Access) {}
@@ -36,7 +37,7 @@ impl QueryFilter for ActiveScanCountingFilter {
 
 struct CachedSourceCountingFilter;
 
-impl QueryFilter for CachedSourceCountingFilter {
+impl<P: ActivityPolicy> QueryFilter<P> for CachedSourceCountingFilter {
     type Fetch<'w> = ();
 
     fn update_access(_access: &mut Access) {}
@@ -86,15 +87,15 @@ macro_rules! for_historical_types {
 
 struct ParallelCountingChangedHealth;
 
-impl QueryFilter for ParallelCountingChangedHealth {
-    type Fetch<'w> = <Changed<Health> as QueryFilter>::Fetch<'w>;
+impl<P: ActivityPolicy> QueryFilter<P> for ParallelCountingChangedHealth {
+    type Fetch<'w> = <Changed<Health> as QueryFilter<P>>::Fetch<'w>;
 
     fn update_access(access: &mut Access) {
-        <Changed<Health> as QueryFilter>::update_access(access);
+        <Changed<Health> as QueryFilter<P>>::update_access(access);
     }
 
     fn matches_archetype(table: &ArchetypeTable) -> bool {
-        <Changed<Health> as QueryFilter>::matches_archetype(table)
+        <Changed<Health> as QueryFilter<P>>::matches_archetype(table)
     }
 
     fn tracks_changes() -> bool {
@@ -102,16 +103,16 @@ impl QueryFilter for ParallelCountingChangedHealth {
     }
 
     fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
-        <Changed<Health> as QueryFilter>::init_fetch(table)
+        <Changed<Health> as QueryFilter<P>>::init_fetch(table)
     }
 
     fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
-        <Changed<Health> as QueryFilter>::matches_chunk(fetch, chunk, read)
+        <Changed<Health> as QueryFilter<P>>::matches_chunk(fetch, chunk, read)
     }
 
     fn matches_row(fetch: &Self::Fetch<'_>, row: usize, read: ChangeRead) -> bool {
         PARALLEL_ROW_CHECKS.fetch_add(1, Ordering::SeqCst);
-        <Changed<Health> as QueryFilter>::matches_row(fetch, row, read)
+        <Changed<Health> as QueryFilter<P>>::matches_row(fetch, row, read)
     }
 }
 
@@ -140,8 +141,8 @@ fn ordinary_queries_do_not_allocate_change_readers() {
     let mut world = World::new();
     world.register_component::<Health>("Health");
 
-    let read_state = <Query<'_, &Health> as SystemParam>::init_state(&mut world);
-    let write_state = <Query<'_, &mut Health> as SystemParam>::init_state(&mut world);
+    let read_state = <Query<'_, &Health, Active> as SystemParam>::init_state(&mut world);
+    let write_state = <Query<'_, &mut Health, Active> as SystemParam>::init_state(&mut world);
 
     assert!(read_state.change_cursor.is_none());
     assert!(write_state.change_cursor.is_none());
@@ -152,8 +153,10 @@ fn change_filtered_queries_allocate_independent_readers() {
     let mut world = World::new();
     world.register_component::<Health>("Health");
 
-    let first = <Query<'_, &Health, Changed<Health>> as SystemParam>::init_state(&mut world);
-    let second = <Query<'_, &Health, Changed<Health>> as SystemParam>::init_state(&mut world);
+    let first =
+        <Query<'_, &Health, Active, Changed<Health>> as SystemParam>::init_state(&mut world);
+    let second =
+        <Query<'_, &Health, Active, Changed<Health>> as SystemParam>::init_state(&mut world);
 
     assert_eq!(first.change_cursor, Some(world.change_cursor()));
     assert_eq!(second.change_cursor, Some(world.change_cursor()));
@@ -180,18 +183,26 @@ fn parallel_change_filter_skips_clean_chunks_before_row_checks() {
         .archetypes()
         .tables_iter()
         .find(|table| {
-            <Changed<Health> as QueryFilter>::matches_archetype(table) && !table.is_empty()
+            <Changed<Health> as QueryFilter<Active>>::matches_archetype(table) && !table.is_empty()
         })
         .unwrap();
 
-    let mut table_guard =
-        TableGuard::<Entity, ParallelCountingChangedHealth>::acquire(table, ChangeCursor::START);
-    let TableGuard { guard, filter, len } = &mut table_guard;
+    let mut table_guard = TableGuard::<Entity, Active, ParallelCountingChangedHealth>::acquire(
+        table,
+        ChangeCursor::START,
+    );
+    let TableGuard {
+        guard,
+        policy,
+        filter,
+        len,
+    } = &mut table_guard;
     let fetch = <Entity as crate::query::WorldQuery>::fetch_mut(guard);
     PARALLEL_ROW_CHECKS.store(0, Ordering::SeqCst);
     let visited = AtomicUsize::new(0);
-    Query::<'_, Entity, ParallelCountingChangedHealth>::par_iterate_table(
+    Query::<'_, Entity, Active, ParallelCountingChangedHealth>::par_iterate_table(
         fetch,
+        *policy,
         filter,
         *len,
         read,
@@ -217,14 +228,15 @@ fn historical_cache_uses_active_candidates_for_serial_and_parallel_iteration() {
     world.add_component(live, Rare(77));
 
     let mut state =
-        <Query<'_, &Rare, ActiveScanCountingFilter> as SystemParam>::init_state(&mut world);
+        <Query<'_, &Rare, Active, ActiveScanCountingFilter> as SystemParam>::init_state(&mut world);
     assert!(
         world.archetypes().active_ids().len() * 2 < state.query_state.matched_archetypes().len()
     );
     ACTIVE_SCAN_MATCH_CHECKS.store(0, Ordering::SeqCst);
     let cell = WorldAccess::from_world(&mut world);
-    let query =
-        <Query<'_, &Rare, ActiveScanCountingFilter> as SystemParam>::get_param(&mut state, cell);
+    let query = <Query<'_, &Rare, Active, ActiveScanCountingFilter> as SystemParam>::get_param(
+        &mut state, cell,
+    );
     assert!(ACTIVE_SCAN_MATCH_CHECKS.load(Ordering::SeqCst) > 0);
 
     ACTIVE_SCAN_MATCH_CHECKS.store(0, Ordering::SeqCst);
@@ -249,13 +261,16 @@ fn selective_cache_stays_cached_for_serial_and_parallel_iteration() {
     for_historical_types!(create_active_unrelated_archetype, &mut world);
 
     let mut state =
-        <Query<'_, &Rare, CachedSourceCountingFilter> as SystemParam>::init_state(&mut world);
+        <Query<'_, &Rare, Active, CachedSourceCountingFilter> as SystemParam>::init_state(
+            &mut world,
+        );
     assert_eq!(state.query_state.matched_archetypes().len(), 1);
     assert!(world.archetypes().active_ids().len() > 1);
     CACHED_SOURCE_MATCH_CHECKS.store(0, Ordering::SeqCst);
     let cell = WorldAccess::from_world(&mut world);
-    let query =
-        <Query<'_, &Rare, CachedSourceCountingFilter> as SystemParam>::get_param(&mut state, cell);
+    let query = <Query<'_, &Rare, Active, CachedSourceCountingFilter> as SystemParam>::get_param(
+        &mut state, cell,
+    );
     assert_eq!(CACHED_SOURCE_MATCH_CHECKS.load(Ordering::SeqCst), 0);
 
     CACHED_SOURCE_MATCH_CHECKS.store(0, Ordering::SeqCst);

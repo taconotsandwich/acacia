@@ -1,5 +1,6 @@
 use super::*;
 use crate::hierarchy::{Children, Parent};
+use crate::query::policy::Active;
 
 fn inherited_disabled(world: &World, entity: Entity) -> bool {
     world.is_disabled_by_parent(entity)
@@ -186,13 +187,13 @@ fn active_filter_reads_row_local_inherited_state() {
     world.set_parent(child, root);
 
     let mut active = Vec::new();
-    world.query_each::<Entity, Active>(|entity| active.push(entity));
+    world.query_each::<Entity, Active, ()>(|entity| active.push(entity));
     assert!(active.contains(&root));
     assert!(active.contains(&child));
 
     world.set_active(root, false);
     active.clear();
-    world.query_each::<Entity, Active>(|entity| active.push(entity));
+    world.query_each::<Entity, Active, ()>(|entity| active.push(entity));
     assert!(!active.contains(&root));
     assert!(!active.contains(&child));
 }

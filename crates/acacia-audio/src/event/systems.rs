@@ -2,7 +2,7 @@ use crate::{AudioError, AudioEvents, AudioMixer, AudioNotice, AudioState, BeatCl
 pub(crate) fn audio_snapshot_update(mut mixer: ResMut<'_, AudioMixer>) {
     let _ = mixer.update_snapshots();
 }
-use acacia_ecs::{EventWriter, Res, ResMut};
+use acacia_ecs::{EventWriter, IncludeInactive, Res, ResMut};
 use acacia_loader::server::AssetServer;
 
 #[allow(clippy::too_many_arguments)] // ECS parameters declare each resource and query access.
@@ -18,10 +18,12 @@ pub(crate) fn audio_event_update(
     #[cfg(feature = "dimension-3d")] positions_3d: acacia_ecs::Query<
         '_,
         (acacia_core::Entity, &'static acacia_ecs::GlobalTransform3D),
+        IncludeInactive,
     >,
     #[cfg(feature = "dimension-2d")] positions_2d: acacia_ecs::Query<
         '_,
         (acacia_core::Entity, &'static acacia_ecs::GlobalTransform2D),
+        IncludeInactive,
     >,
 ) {
     if let Some(listener) = listener {
@@ -36,13 +38,13 @@ pub(crate) fn audio_event_update(
                 #[cfg(feature = "dimension-3d")]
                 crate::Placement::Attached3D(entity) => positions_3d
                     .iter()
-                    .find(|(id, _)| *id == entity)
-                    .map(|(_, transform)| transform.position),
+                    .find(|(_, (id, _))| *id == entity)
+                    .map(|(_, (_, transform))| transform.position),
                 #[cfg(feature = "dimension-2d")]
                 crate::Placement::Attached2D(entity) => positions_2d
                     .iter()
-                    .find(|(id, _)| *id == entity)
-                    .map(|(_, transform)| transform.position.extend(0.0)),
+                    .find(|(_, (id, _))| *id == entity)
+                    .map(|(_, (_, transform))| transform.position.extend(0.0)),
             },
         );
     }
