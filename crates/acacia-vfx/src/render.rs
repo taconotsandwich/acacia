@@ -77,9 +77,11 @@ use crate::instance::{self, ParticleInstance3D};
 use acacia_app::App;
 use acacia_core::{AssetId, AssetRef, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
-use acacia_ecs::Phase;
 #[cfg(feature = "particles3d")]
-use acacia_ecs::{GlobalTransform3D, IncludeInactive};
+use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::Phase;
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+use acacia_ecs::{Active, IncludeInactive};
 use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::AssetServer;
@@ -88,14 +90,12 @@ use acacia_mesh::Mesh;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
-#[cfg(feature = "particles3d")]
-use acacia_render::CurrentRenderCamera;
 #[cfg(feature = "particles2d")]
 use acacia_render2d::{
     active_camera2d_with_transform, build_view_projection, Camera2D, PixelsPerUnit, ScreenSize,
 };
 #[cfg(feature = "particles3d")]
-use acacia_render3d::Camera3D;
+use acacia_render3d::{render_camera3d, Camera3D};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
 #[cfg(feature = "particles2d")]

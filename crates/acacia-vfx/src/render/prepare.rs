@@ -57,7 +57,7 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
     };
 
     #[cfg(feature = "particles3d")]
-    if let Some((camera, transform)) = active_camera(world) {
+    if let Some((_, camera, transform)) = render_camera3d(world) {
         let uniform = build_view_uniform(&camera, &transform, max_active_stretch_3d(world));
         if let Err(error) = gpu.write_buffer(&view.buffer_3d, 0, bytemuck::bytes_of(&uniform)) {
             tracing::warn!(%error, "failed to update VFX 3D view buffer");
@@ -139,8 +139,8 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         .expect("GpuDevice confirmed present above")
         .clone();
     #[cfg(feature = "particles3d")]
-    let (camera_pos_3d, camera_facing_3d) = active_camera(world)
-        .map(|(_, xf)| (camera_world_position(&xf), camera_facing(&xf)))
+    let (camera_pos_3d, camera_facing_3d) = render_camera3d(world)
+        .map(|(_, _, xf)| (camera_world_position(&xf), camera_facing(&xf)))
         .unwrap_or((Vec3::ZERO, Vec3::Z));
     #[cfg(feature = "particles2d")]
     let camera_pos_2d = active_camera_2d(world)
@@ -190,7 +190,9 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                         .existing
                         .insert(EmitterKey::three_d_sub(entity, index));
                 }
-                if emitter.state() == EmitterState::Stopped {
+                // Inactive emitters keep their cached buffers but draw nothing.
+                if emitter.state() == EmitterState::Stopped || !world.is_active_in_hierarchy(entity)
+                {
                     continue;
                 }
 
@@ -280,7 +282,9 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                         .existing
                         .insert(EmitterKey::two_d_sub(entity, index));
                 }
-                if emitter.state() == EmitterState::Stopped {
+                // Inactive emitters keep their cached buffers but draw nothing.
+                if emitter.state() == EmitterState::Stopped || !world.is_active_in_hierarchy(entity)
+                {
                     continue;
                 }
 

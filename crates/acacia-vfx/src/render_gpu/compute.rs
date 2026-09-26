@@ -248,11 +248,11 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
     let emitter_tid = ComponentTypeId::of::<ParticleSystem3D>();
     // Snapshot the entity list so we can take the emitter component mutably later.
     let mut gpu_entities: Vec<Entity> = Vec::new();
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables(Active) {
         if !table.has_component(emitter_tid) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
+        for (_, entity) in table.rows(Active) {
             gpu_entities.push(entity);
         }
     }

@@ -48,7 +48,7 @@ use crate::shape::MeshSampleData;
 use acacia_app::App;
 use acacia_core::{AssetId, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
-use acacia_ecs::{GlobalTransform3D, IncludeInactive, Phase};
+use acacia_ecs::{Active, GlobalTransform3D, Phase};
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_loader::AssetServer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};

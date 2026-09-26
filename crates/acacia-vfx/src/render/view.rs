@@ -162,65 +162,6 @@ impl VfxViewBuffer {
 // Camera3D selection + view uniform math
 // ---------------------------------------------------------------------------
 
-/// Pick the camera to render particles against: the `CurrentRenderCamera` if
-/// the render pipeline set one, otherwise the highest-priority enabled
-/// `Camera3D` with a `GlobalTransform3D`. Returns `(Camera3D, GlobalTransform3D)`.
-#[cfg(feature = "particles3d")]
-fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
-    // Prefer the camera the pipeline is actively rendering (set by the
-    // material/render systems each frame), matching how decals resolve it.
-    if let Some(entity) = world
-        .get_resource::<CurrentRenderCamera>()
-        .and_then(|c| c.entity)
-    {
-        let cam = world
-            .get_component::<Camera3D>(entity)
-            .map(|camera| camera.clone());
-        let xf = world
-            .get_component::<GlobalTransform3D>(entity)
-            .map(|transform| *transform);
-        if let (Some(cam), Some(xf)) = (cam, xf) {
-            return Some((cam, xf));
-        }
-    }
-
-    // Fallback: highest-priority enabled camera (used by standalone / test
-    // setups that haven't run the camera-stack systems).
-    let camera_tid = ComponentTypeId::of::<Camera3D>();
-    let transform_tid = ComponentTypeId::of::<GlobalTransform3D>();
-    let mut best: Option<(Camera3D, GlobalTransform3D)> = None;
-    for table in world.archetypes().tables(IncludeInactive) {
-        if !(table.has_component(camera_tid) && table.has_component(transform_tid)) {
-            continue;
-        }
-        for (_, entity) in table.rows(IncludeInactive) {
-            let Some(cam) = world
-                .get_component::<Camera3D>(entity)
-                .map(|camera| camera.clone())
-            else {
-                continue;
-            };
-            if !cam.enabled {
-                continue;
-            }
-            let Some(xf) = world
-                .get_component::<GlobalTransform3D>(entity)
-                .map(|transform| *transform)
-            else {
-                continue;
-            };
-            if best
-                .as_ref()
-                .map(|(c, _)| cam.priority > c.priority)
-                .unwrap_or(true)
-            {
-                best = Some((cam, xf));
-            }
-        }
-    }
-    best
-}
-
 /// Pick the active 2D camera using the same priority and entity-index rule as
 /// the sprite renderer.
 #[cfg(feature = "particles2d")]
@@ -470,11 +411,11 @@ fn stretch_for_mode(mode: RenderMode) -> f32 {
 fn max_active_stretch_3d(world: &World) -> f32 {
     let emitter_tid = ComponentTypeId::of::<ParticleSystem3D>();
     let mut stretch = 0.0f32;
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables(Active) {
         if !table.has_component(emitter_tid) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
+        for (_, entity) in table.rows(Active) {
             let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) else {
                 continue;
             };
@@ -496,11 +437,11 @@ fn max_active_stretch_3d(world: &World) -> f32 {
 fn max_active_stretch_2d(world: &World) -> f32 {
     let emitter_tid = ComponentTypeId::of::<ParticleSystem2D>();
     let mut stretch = 0.0f32;
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables(Active) {
         if !table.has_component(emitter_tid) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
+        for (_, entity) in table.rows(Active) {
             let Some(emitter) = world.get_component::<ParticleSystem2D>(entity) else {
                 continue;
             };
