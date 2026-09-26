@@ -342,3 +342,36 @@ fn required_component_masks_agree_across_chunk_and_batch_boundaries() {
         .sum();
     assert_eq!(sum.load(Ordering::SeqCst), expected_sum);
 }
+
+#[test]
+fn setting_the_existing_enable_state_does_not_repeat_change_notifications() {
+    let mut world = setup();
+    let entity = spawn(&mut world, 1.0);
+    let mut added = ChangeReader::from_cursor(world.change_cursor());
+    let mut changed = added;
+    assert!(world.set_component_enabled::<Position>(entity, true));
+    assert!(active_tracked::<Added<Position>>(&world, &mut added).is_empty());
+    assert!(active_tracked::<Changed<Position>>(&world, &mut changed).is_empty());
+
+    let mut deactivated = added;
+    assert!(world.set_component_enabled::<Position>(entity, false));
+    assert_eq!(
+        all_tracked::<Deactivated<Position>>(&world, &mut deactivated),
+        vec![entity]
+    );
+    assert!(world.set_component_enabled::<Position>(entity, false));
+    assert!(all_tracked::<Deactivated<Position>>(&world, &mut deactivated).is_empty());
+
+    assert!(world.set_component_enabled::<Position>(entity, true));
+    assert_eq!(
+        active_tracked::<Added<Position>>(&world, &mut added),
+        vec![entity]
+    );
+    assert_eq!(
+        active_tracked::<Changed<Position>>(&world, &mut changed),
+        vec![entity]
+    );
+    assert!(world.set_component_enabled::<Position>(entity, true));
+    assert!(active_tracked::<Added<Position>>(&world, &mut added).is_empty());
+    assert!(active_tracked::<Changed<Position>>(&world, &mut changed).is_empty());
+}
