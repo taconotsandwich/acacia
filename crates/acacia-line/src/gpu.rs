@@ -3,13 +3,13 @@ use std::collections::BTreeSet;
 use std::mem::size_of;
 use std::sync::Arc;
 
-use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::{GlobalTransform3D, IncludeInactive, Resource, World};
+use acacia_core::Entity;
+use acacia_ecs::{GlobalTransform3D, Resource, World};
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::{
     scene_referred_scale, FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
 };
-use acacia_render3d::Camera3D;
+use acacia_render3d::{main_camera3d, Camera3D};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
 
@@ -364,7 +364,7 @@ pub fn prepare_line_gpu_resources(world: &mut World) {
         }
     }
 
-    let Some((camera, transform)) = active_camera(world) else {
+    let Some((_, camera, transform)) = main_camera3d(world) else {
         world.resource_mut::<LineGpuResources>().clear_draws();
         return;
     };
@@ -440,35 +440,6 @@ fn compensate_rgb_for_exposure(vertices: &mut [RibbonVertex], exposure_multiplie
             *component *= scale;
         }
     }
-}
-
-fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
-    let camera_id = ComponentTypeId::of::<Camera3D>();
-    let transform_id = ComponentTypeId::of::<GlobalTransform3D>();
-    let mut active: Option<(Camera3D, GlobalTransform3D)> = None;
-    for table in world.archetypes().tables(IncludeInactive) {
-        if !table.has_component(camera_id) || !table.has_component(transform_id) {
-            continue;
-        }
-        for (_, entity) in table.rows(IncludeInactive) {
-            let Some(camera) = world.get_component::<Camera3D>(entity) else {
-                continue;
-            };
-            let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
-                continue;
-            };
-            if !camera.enabled {
-                continue;
-            }
-            if active
-                .as_ref()
-                .is_none_or(|(current, _)| camera.priority > current.priority)
-            {
-                active = Some((camera.clone(), *transform));
-            }
-        }
-    }
-    active
 }
 
 pub(crate) fn line_color_format(world: &World, target: &str) -> acacia_gpu::api::TextureFormat {

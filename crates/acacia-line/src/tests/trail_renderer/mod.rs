@@ -522,3 +522,31 @@ fn clear_resets_subframe_sampling_state() {
     assert_eq!(update.recorded_points, 1);
     assert_eq!(trail.ring_buffer.len(), 1);
 }
+
+#[test]
+fn deactivation_drops_recorded_points_and_inactive_trails_stop_sampling() {
+    let mut world = World::new();
+    world.register_component::<TrailRendererData>("TrailRenderer3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    let entity = world.spawn();
+    world.add_component(entity, TrailRendererData::default());
+    world.add_component(entity, GlobalTransform3D::default());
+    let mut update = trail_renderer_update.into_system();
+    update.initialize(&mut world);
+    let mut clear = trail_renderer_clear_deactivated.into_system();
+    clear.initialize(&mut world);
+    update.run(&mut world);
+    assert!(!world
+        .get_component::<TrailRendererData>(entity)
+        .unwrap()
+        .ring_buffer
+        .is_empty());
+
+    world.set_active(entity, false);
+    clear.run(&mut world);
+    update.run(&mut world);
+
+    let trail = world.get_component::<TrailRendererData>(entity).unwrap();
+    assert!(trail.ring_buffer.is_empty());
+    assert!(trail.partial_point.is_none());
+}

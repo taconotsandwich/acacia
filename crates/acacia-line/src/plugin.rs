@@ -6,7 +6,8 @@ use crate::gpu::{prepare_line_gpu_resources, LineRenderTarget};
 use crate::line_renderer::{line_renderer_rebuild_meshes, LineRendererData};
 use crate::render_feature::ensure_line_render_feature;
 use crate::trail_renderer::{
-    trail_renderer_rebuild_meshes, trail_renderer_update, TrailRendererData,
+    trail_renderer_clear_deactivated, trail_renderer_rebuild_meshes, trail_renderer_update,
+    TrailRendererData,
 };
 
 /// Plugin that registers line and trail components, mesh preparation, and the
@@ -30,6 +31,11 @@ impl Plugin for LinePlugin {
         );
         app.schedule.add_system_to_set(
             Phase::PreRender,
+            "TrailRendererClearDeactivated",
+            trail_renderer_clear_deactivated,
+        );
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
             "TrailRendererUpdate",
             trail_renderer_update,
         );
@@ -47,6 +53,11 @@ impl Plugin for LinePlugin {
             Phase::PreRender,
             "LineRendererRebuildMeshes",
             "LineRendererCollectDraws",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "TrailRendererClearDeactivated",
+            "TrailRendererUpdate",
         );
         app.schedule.configure_set_order(
             Phase::PreRender,

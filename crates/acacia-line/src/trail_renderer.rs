@@ -2,7 +2,7 @@ use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::{
     system::param::{Query, Res},
-    Commands, Component, GlobalTransform3D, IncludeInactive,
+    Active, Commands, Component, Deactivated, GlobalTransform3D, IncludeInactive,
 };
 use glam::Vec3;
 
@@ -493,13 +493,13 @@ pub struct TrailUpdate {
 /// Sample TrailRenderer3D entity positions, evict expired points, and queue
 /// autodestruct despawns when non-emitting trails have fully faded.
 pub fn trail_renderer_update(
-    mut trails: Query<'_, (Entity, &mut TrailRendererData, &GlobalTransform3D), IncludeInactive>,
+    mut trails: Query<'_, (Entity, &mut TrailRendererData, &GlobalTransform3D), Active>,
     time: Option<Res<'_, Time>>,
     mut commands: Commands<'_>,
 ) {
     let current_time = time.map_or(0.0, |time| time.total_secs() as f32);
 
-    for (_, (entity, trail, transform)) in trails.iter_mut() {
+    for (entity, trail, transform) in trails.iter_mut() {
         if !trail.enabled {
             continue;
         }
@@ -514,12 +514,22 @@ pub fn trail_renderer_update(
     }
 }
 
+/// Drop the recorded points of trails whose entity became inactive, so a
+/// re-enabled trail starts fresh instead of bridging the gap.
+pub fn trail_renderer_clear_deactivated(
+    mut trails: Query<'_, &mut TrailRendererData, IncludeInactive, Deactivated>,
+) {
+    for (_, trail) in trails.iter_mut() {
+        trail.clear();
+    }
+}
+
 pub fn trail_renderer_rebuild_meshes(
-    mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D), IncludeInactive>,
-    cameras: Query<'_, (&acacia_render3d::Camera3D, &GlobalTransform3D), IncludeInactive>,
+    mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D), Active>,
+    cameras: Query<'_, (&acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
 ) {
     let camera_position = active_camera_position(cameras);
-    for (_, (trail, transform)) in trails.iter_mut() {
+    for (trail, transform) in trails.iter_mut() {
         if !trail.enabled {
             continue;
         }

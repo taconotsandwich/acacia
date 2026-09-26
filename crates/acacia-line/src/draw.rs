@@ -1,7 +1,7 @@
 use acacia_core::Entity;
 use acacia_ecs::{
     system::param::{Query, ResMut},
-    GlobalTransform3D, IncludeInactive, Resource,
+    Active, GlobalTransform3D, Resource,
 };
 use acacia_material::SortKey;
 use glam::Vec3;
@@ -72,15 +72,15 @@ impl LineDrawLists {
 
 /// Collect line renderer mesh caches into frame-local transparent draw commands.
 pub fn line_renderer_collect_draws(
-    lines: Query<'_, (Entity, &LineRendererData, Option<&GlobalTransform3D>), IncludeInactive>,
-    trails: Query<'_, (Entity, &TrailRendererData), IncludeInactive>,
-    cameras: Query<'_, (&acacia_render3d::Camera3D, &GlobalTransform3D), IncludeInactive>,
+    lines: Query<'_, (Entity, &LineRendererData, Option<&GlobalTransform3D>), Active>,
+    trails: Query<'_, (Entity, &TrailRendererData), Active>,
+    cameras: Query<'_, (&acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
     mut draw_lists: ResMut<'_, LineDrawLists>,
 ) {
     let camera_position = active_camera_position(cameras);
     draw_lists.clear();
 
-    for (_, (entity, line, transform)) in lines.iter() {
+    for (entity, line, transform) in lines.iter() {
         if !line.enabled {
             continue;
         }
@@ -98,7 +98,7 @@ pub fn line_renderer_collect_draws(
         );
     }
 
-    for (_, (entity, trail)) in trails.iter() {
+    for (entity, trail) in trails.iter() {
         if !trail.enabled || trail.mesh.is_empty() {
             continue;
         }
