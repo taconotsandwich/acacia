@@ -5,7 +5,6 @@ use acacia_scripting_core::ffi::access::{
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use super::FfiCamera3D;
-use acacia_ecs::IncludeInactive;
 
 /// Lower an `FfiCamera3D` into the core read-through overlay representation.
 ///
@@ -176,27 +175,14 @@ pub unsafe extern "C" fn acacia_camera3d_get_main(out: *mut FfiEntity) -> Status
         return StatusCode::InvalidArgument;
     }
 
-    match with_world(|world| {
-        let mut best: Option<(acacia_core::Entity, i32)> = None;
-        for entity in world.entities(IncludeInactive) {
-            if let Some(cam) = world.get_component::<acacia_render3d::Camera3D>(entity) {
-                if cam.enabled
-                    && cam.render_type == acacia_render::CameraRenderType::Base
-                    && best.is_none_or(|(_, p)| cam.priority > p)
-                {
-                    best = Some((entity, cam.priority));
-                }
-            }
+    match with_world(|world| match acacia_render3d::main_camera3d(world) {
+        Some((entity, _, _)) => {
+            unsafe { *out = FfiEntity::from(entity) };
+            StatusCode::Ok
         }
-        match best {
-            Some((entity, _)) => {
-                unsafe { *out = FfiEntity::from(entity) };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("no enabled camera found");
-                StatusCode::ComponentNotFound
-            }
+        None => {
+            set_last_error("no enabled camera found");
+            StatusCode::ComponentNotFound
         }
     }) {
         Some(status) => status,

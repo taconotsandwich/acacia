@@ -403,39 +403,42 @@
         clear_world_ptr();
     }
 
+    /// A camera the renderer could draw with: it carries a world transform.
+    fn spawn_camera(world: &mut World, priority: i32, enabled: u8) -> FfiEntity {
+        let entity = acacia_entity_create();
+        let camera = FfiCamera3D {
+            fov: 1.0,
+            near: 0.1,
+            far: 100.0,
+            priority,
+            enabled,
+            projection_type: FfiProjectionType::PERSPECTIVE,
+            ..Default::default()
+        };
+        unsafe { acacia_camera3d_set(entity, &camera) };
+        world.add_component(
+            acacia_core::Entity::from(entity),
+            acacia_ecs::GlobalTransform3D::identity(),
+        );
+        entity
+    }
+
+    fn main_camera() -> FfiEntity {
+        let mut out = FfiEntity(0);
+        let status = unsafe { acacia_camera3d_get_main(&mut out as *mut FfiEntity) };
+        assert_eq!(status, StatusCode::Ok);
+        out
+    }
+
     #[test]
     fn get_main_picks_highest_priority() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
 
-        let e1 = acacia_entity_create();
-        let cam1 = FfiCamera3D {
-            fov: 1.0,
-            near: 0.1,
-            far: 100.0,
-            priority: 1,
-            enabled: 1,
-            projection_type: FfiProjectionType::PERSPECTIVE,
-            ..Default::default()
-        };
-        unsafe { acacia_camera3d_set(e1, &cam1) };
+        spawn_camera(&mut world, 1, 1);
+        let high = spawn_camera(&mut world, 10, 1);
 
-        let e2 = acacia_entity_create();
-        let cam2 = FfiCamera3D {
-            fov: 1.0,
-            near: 0.1,
-            far: 100.0,
-            priority: 10,
-            enabled: 1,
-            projection_type: FfiProjectionType::PERSPECTIVE,
-            ..Default::default()
-        };
-        unsafe { acacia_camera3d_set(e2, &cam2) };
-
-        let mut out = FfiEntity(0);
-        let status = unsafe { acacia_camera3d_get_main(&mut out as *mut FfiEntity) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(out, e2);
+        assert_eq!(main_camera(), high);
 
         clear_world_ptr();
     }
@@ -445,34 +448,24 @@
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
 
-        let e1 = acacia_entity_create();
-        let cam1 = FfiCamera3D {
-            fov: 1.0,
-            near: 0.1,
-            far: 100.0,
-            priority: 100,
-            enabled: 0,
-            projection_type: FfiProjectionType::PERSPECTIVE,
-            ..Default::default()
-        };
-        unsafe { acacia_camera3d_set(e1, &cam1) };
+        spawn_camera(&mut world, 100, 0);
+        let enabled = spawn_camera(&mut world, 1, 1);
 
-        let e2 = acacia_entity_create();
-        let cam2 = FfiCamera3D {
-            fov: 1.0,
-            near: 0.1,
-            far: 100.0,
-            priority: 1,
-            enabled: 1,
-            projection_type: FfiProjectionType::PERSPECTIVE,
-            ..Default::default()
-        };
-        unsafe { acacia_camera3d_set(e2, &cam2) };
+        assert_eq!(main_camera(), enabled);
 
-        let mut out = FfiEntity(0);
-        let status = unsafe { acacia_camera3d_get_main(&mut out as *mut FfiEntity) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(out, e2);
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn get_main_skips_inactive() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let inactive = spawn_camera(&mut world, 100, 1);
+        world.set_active(acacia_core::Entity::from(inactive), false);
+        let active = spawn_camera(&mut world, 1, 1);
+
+        assert_eq!(main_camera(), active);
 
         clear_world_ptr();
     }
