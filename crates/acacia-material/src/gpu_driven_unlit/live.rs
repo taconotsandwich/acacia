@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ecs::IncludeInactive;
+use acacia_ecs::Active;
 
 #[cfg(test)]
 #[path = "../tests/gpu_driven_unlit/live/mod.rs"]
@@ -371,7 +371,7 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
     let mut entity_indices: Vec<u32> = Vec::new();
     let mut any_unlit = false;
 
-    let entities: Vec<_> = world.entities(IncludeInactive).collect();
+    let entities: Vec<_> = world.entities(Active).collect();
     for entity in entities {
         let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
             continue;
