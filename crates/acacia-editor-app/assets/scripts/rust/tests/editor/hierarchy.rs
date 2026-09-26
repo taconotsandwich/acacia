@@ -315,3 +315,63 @@ fn hierarchy_creation_submenu_uses_registered_node_declarations() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// A row fills while the pointer rests on its label, the way Slint fills a
+/// hierarchy row while the TouchArea covering it is hovered: `:hover` holds on
+/// the row the label sits in.
+#[test]
+fn a_hierarchy_row_fills_while_the_pointer_rests_on_its_label() {
+    let (mut app, thread, entity) = fixture();
+    let (first, _) = roots(&thread);
+    settle(&mut app);
+    let row = source(&app, entity, &first, "hierarchy-row");
+    let fill = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let color = document
+            .style(document.resolve(row.element).unwrap())
+            .background_color;
+        [color.r, color.g, color.b, color.a]
+    };
+    let (label, height) = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let node = document
+            .view()
+            .children(document.resolve(row.element).unwrap())[0];
+        let rect = acacia_ui::presentation_element_rect(&app.world, document, row.element);
+        (
+            acacia_ui::UiActionSource::new(document, node),
+            rect.unwrap().height.get(),
+        )
+    };
+    let on_label = center(&app, entity, label.element);
+
+    pointer_frame(&mut app, on_label, false);
+    settle(&mut app);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        assert_eq!(
+            document.hovered_node,
+            Some(document.resolve(label.element).unwrap()),
+            "the pointer rests on the label"
+        );
+    }
+    let hover = 24.0 / 255.0;
+    assert!(
+        fill(&app)
+            .iter()
+            .zip([hover, hover, hover, 1.0])
+            .all(|(channel, expected)| (channel - expected).abs() < 0.001),
+        "{:?}",
+        fill(&app)
+    );
+
+    // On the next row down, this one is bare again.
+    pointer_frame(&mut app, [on_label[0], on_label[1] + height], false);
+    settle(&mut app);
+    assert_eq!(fill(&app)[3], 0.0);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

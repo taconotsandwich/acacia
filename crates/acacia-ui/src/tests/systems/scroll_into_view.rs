@@ -139,7 +139,7 @@ fn nearest_moves_as_little_as_it_takes_and_nothing_when_it_is_already_shown() {
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 90.0]);
 
     // Above what is shown: down to the top edge, the other way round.
-    wheel_at(&mut world, [20.0, 20.0], [0.0, 1.5]);
+    wheel_at(&mut world, [20.0, 20.0], [0.0, -30.0]);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 120.0]);
     let (moved, _) = show_element(
         &mut world,

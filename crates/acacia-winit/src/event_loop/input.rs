@@ -4,7 +4,10 @@ use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
 use acacia_input_core::raw::{touch::MAX_FINGERS, TextInputEvent};
 use acacia_input_core::types::{ActionValue, ControlBindingKind};
-use acacia_window::{WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind};
+use acacia_window::{
+    WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowWheelUnit,
+};
+use winit::event::MouseScrollDelta;
 use winit::keyboard::KeyCode;
 
 const KEYBOARD_CONTROLS: &[(KeyCode, &str, &str)] = &[
@@ -346,6 +349,40 @@ pub(super) fn touch_window_events(
         TouchKind::Moved => vec![moved],
         TouchKind::Ended => vec![moved, contact(false)],
         TouchKind::Canceled => vec![contact(false)],
+    }
+}
+
+/// Translate one winit wheel report into the window event the frame retains.
+///
+/// A line delta counts in lines and a pixel delta in physical pixels. The sign
+/// is winit's: a positive delta moves the content right and down.
+pub(super) fn wheel_window_event(delta: MouseScrollDelta) -> WindowEventKind {
+    let (unit, delta_x, delta_y) = match delta {
+        MouseScrollDelta::LineDelta(x, y) => (WindowWheelUnit::Lines, x, y),
+        MouseScrollDelta::PixelDelta(position) => (
+            WindowWheelUnit::Pixels,
+            position.x as f32,
+            position.y as f32,
+        ),
+    };
+    WindowEventKind::PointerWheel {
+        pointer: WindowPointerId::MOUSE,
+        kind: WindowPointerKind::Mouse,
+        unit,
+        delta_x,
+        delta_y,
+    }
+}
+
+/// The window event for the cursor leaving a window.
+///
+/// A native window keeps following a cursor that leaves holding a button until
+/// it lets go. An HTML canvas reports no move or release once the cursor is
+/// outside it, so on the web leaving ends the press.
+pub(super) fn pointer_left_window_event() -> WindowEventKind {
+    WindowEventKind::PointerLeft {
+        pointer: WindowPointerId::MOUSE,
+        ends_press: cfg!(target_arch = "wasm32"),
     }
 }
 

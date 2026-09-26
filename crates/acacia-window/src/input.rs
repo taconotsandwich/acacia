@@ -26,7 +26,7 @@ mod pointer;
 
 pub use pointer::{
     WindowButtonTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
-    WindowPointerSample,
+    WindowPointerSample, WindowWheelUnit,
 };
 
 /// One key edge reported inside the frame, in arrival order.
@@ -115,10 +115,19 @@ impl WindowInputFrame {
             .map_or(WindowMouseButtons::EMPTY, WindowPointer::buttons)
     }
 
-    /// Wheel movement accumulated over this frame by the mouse cursor.
+    /// Wheel movement accumulated over this frame by the mouse cursor, as it
+    /// was reported. See [`WindowPointer::wheel`].
     pub fn wheel(&self) -> [f32; 2] {
         self.pointer(WindowPointerId::MOUSE)
             .map_or([0.0, 0.0], WindowPointer::wheel)
+    }
+
+    /// How far the mouse cursor's wheel carries content this frame, in logical
+    /// pixels on a window drawn at `scale_factor`. See
+    /// [`WindowPointer::wheel_travel`].
+    pub fn wheel_travel(&self, scale_factor: f32) -> [f32; 2] {
+        self.pointer(WindowPointerId::MOUSE)
+            .map_or([0.0, 0.0], |pointer| pointer.wheel_travel(scale_factor))
     }
 
     /// Key edges reported inside this frame, in arrival order.
@@ -238,11 +247,21 @@ impl WindowInputFrame {
             WindowEventKind::PointerWheel {
                 pointer,
                 kind,
+                unit,
                 delta_x,
                 delta_y,
             } => {
                 self.pointer_mut(*pointer, *kind)
-                    .accumulate_wheel([*delta_x, *delta_y]);
+                    .accumulate_wheel(*unit, [*delta_x, *delta_y]);
+            }
+            WindowEventKind::PointerLeft {
+                pointer,
+                ends_press,
+            } => {
+                // A pointer this window never saw has not left it.
+                if let Some(left) = self.pointers.get_mut(pointer) {
+                    left.leave(*ends_press, &mut self.pointer_sequence);
+                }
             }
             WindowEventKind::Text(event) => self.text.ingest(event),
             WindowEventKind::Clipboard(result) => self.clipboard.ingest(result),
@@ -309,6 +328,7 @@ fn carries_input_fact(kind: &WindowEventKind) -> bool {
         | WindowEventKind::PointerButton { .. }
         | WindowEventKind::PointerMoved { .. }
         | WindowEventKind::PointerWheel { .. }
+        | WindowEventKind::PointerLeft { .. }
         | WindowEventKind::Text(_)
         | WindowEventKind::Clipboard(_) => true,
         WindowEventKind::Resized { .. }
@@ -343,8 +363,12 @@ impl WindowInputFrames {
             return;
         }
         // A clipboard answer only means something to the window that asked, and
-        // asking already built that window's frame. It never materializes one.
-        if matches!(event.kind, WindowEventKind::Clipboard(_)) {
+        // asking already built that window's frame. A pointer can only leave a
+        // window it was reported on. Neither materializes a frame.
+        if matches!(
+            event.kind,
+            WindowEventKind::Clipboard(_) | WindowEventKind::PointerLeft { .. }
+        ) {
             if let Some(frame) = self.frames.get_mut(&event.id) {
                 frame.ingest(&event.kind);
             }
@@ -452,13 +476,15 @@ impl WindowInputFrames {
     }
 
     /// Accumulate wheel movement on `window`'s mouse cursor for this frame,
-    /// the driving counterpart to [`drive_pointer`](Self::drive_pointer).
-    pub fn drive_wheel(&mut self, window: WindowId, delta: [f32; 2]) {
+    /// counted in `unit`, the driving counterpart to
+    /// [`drive_pointer`](Self::drive_pointer).
+    pub fn drive_wheel(&mut self, window: WindowId, unit: WindowWheelUnit, delta: [f32; 2]) {
         self.ingest(&WindowEvent {
             id: window,
             kind: WindowEventKind::PointerWheel {
                 pointer: WindowPointerId::MOUSE,
                 kind: WindowPointerKind::Mouse,
+                unit,
                 delta_x: delta[0],
                 delta_y: delta[1],
             },

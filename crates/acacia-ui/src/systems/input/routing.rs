@@ -21,18 +21,11 @@ pub(super) fn route_window(
     let keyboard = super::keyboard::read_keyboard_frame(world, window)?;
     let steps = read_pointer_frames(world, window, context.window_scale(window))?;
     if super::cancel::required(world, window) {
-        return super::cancel::window(
-            world,
-            window,
-            canvases,
-            keyboard.modifiers,
-            &steps.last()?.primary(),
-            now,
-        );
+        return super::cancel::window(world, window, canvases, keyboard.modifiers);
     }
-    let mut answer = None;
+    let mut answer: Option<WindowAnswer> = None;
     for (index, pointers) in steps.iter().enumerate() {
-        let routed = super::dispatch::route_step(
+        let mut routed = super::dispatch::route_step(
             world,
             context,
             window,
@@ -45,6 +38,8 @@ pub(super) fn route_window(
             },
         )?;
         finish_step(world, canvases, &routed, keyboard.modifiers);
+        // A box any step scrolled moved content under the pointer.
+        routed.scrolled |= answer.as_ref().is_some_and(|earlier| earlier.scrolled);
         answer = Some(routed);
     }
     answer

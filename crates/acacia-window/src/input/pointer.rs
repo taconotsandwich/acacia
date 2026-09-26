@@ -127,13 +127,30 @@ pub struct WindowPointerSample {
     pub position: [f32; 2],
     pub buttons: WindowMouseButtons,
     pub pressure: f32,
+    /// Whether the pointer had left the window. Its position is the last one
+    /// reported inside, and it is over nothing there.
+    pub outside: bool,
+}
+
+/// What one wheel report counts in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowWheelUnit {
+    /// Lines, which is what a wheel that clicks through notches reports.
+    Lines,
+    /// Physical window pixels, which is what a trackpad reports.
+    Pixels,
+}
+
+impl WindowWheelUnit {
+    /// How far one line carries content, in logical pixels.
+    pub const LINE: f32 = 60.0;
 }
 
 /// Retained facts for one pointer on one window.
 ///
-/// `position` and `buttons` survive across frames; `transitions`, `wheel`, and
-/// `moved` describe only the current frame and are reset by
-/// [`crate::WindowInputFrame::begin_frame`].
+/// `position`, `buttons` and whether the pointer is outside survive across
+/// frames; `transitions`, the wheel, and `moved` describe only the current
+/// frame and are reset by [`crate::WindowInputFrame::begin_frame`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowPointer {
     id: WindowPointerId,
@@ -143,8 +160,10 @@ pub struct WindowPointer {
     reported_pressure: Option<f32>,
     buttons: WindowMouseButtons,
     transitions: Vec<WindowButtonTransition>,
-    wheel: [f32; 2],
+    wheel_lines: [f32; 2],
+    wheel_pixels: [f32; 2],
     moved: bool,
+    outside: bool,
 }
 
 impl WindowPointer {
@@ -157,8 +176,10 @@ impl WindowPointer {
             reported_pressure: None,
             buttons: WindowMouseButtons::EMPTY,
             transitions: Vec::new(),
-            wheel: [0.0, 0.0],
+            wheel_lines: [0.0, 0.0],
+            wheel_pixels: [0.0, 0.0],
             moved: false,
+            outside: false,
         }
     }
 
@@ -185,13 +206,16 @@ impl WindowPointer {
             position: self.position,
             buttons: self.buttons,
             pressure: self.pressure(),
+            outside: self.outside,
         }
     }
 
     /// Record one position report, with the force the device sent alongside it.
+    /// A pointer reported at a position is inside the window again.
     pub(super) fn report_position(&mut self, position: [f32; 2], pressure: Option<f32>) {
         self.position = position;
         self.moved = true;
+        self.outside = false;
         if let Some(pressure) = pressure {
             self.reported_pressure = Some(pressure.clamp(0.0, 1.0));
         }
@@ -226,6 +250,12 @@ impl WindowPointer {
         self.moved
     }
 
+    /// Whether the pointer has left the window. It keeps the last position it
+    /// was reported at, over nothing, until it is reported inside again.
+    pub fn is_outside(&self) -> bool {
+        self.outside
+    }
+
     pub fn buttons(&self) -> WindowMouseButtons {
         self.buttons
     }
@@ -251,22 +281,57 @@ impl WindowPointer {
             .any(|edge| edge.button == button && !edge.pressed)
     }
 
-    /// Wheel movement accumulated over this frame.
+    /// Wheel movement accumulated over this frame, as it was reported: lines
+    /// and pixels are added together, whichever unit each report counted in.
     pub fn wheel(&self) -> [f32; 2] {
-        self.wheel
+        [
+            self.wheel_lines[0] + self.wheel_pixels[0],
+            self.wheel_lines[1] + self.wheel_pixels[1],
+        ]
+    }
+
+    /// How far this frame's wheel movement carries content, in logical pixels
+    /// on a window drawn at `scale_factor`.
+    ///
+    /// A line carries [`WindowWheelUnit::LINE`] at any scale, and a pixel is
+    /// the physical pixel it was reported as. The sign is the platform's: a
+    /// positive travel moves the content right and down.
+    pub fn wheel_travel(&self, scale_factor: f32) -> [f32; 2] {
+        [0, 1].map(|axis| {
+            self.wheel_lines[axis] * WindowWheelUnit::LINE + self.wheel_pixels[axis] / scale_factor
+        })
     }
 
     /// Add one wheel report to this frame's accumulation.
-    pub(super) fn accumulate_wheel(&mut self, delta: [f32; 2]) {
-        self.wheel[0] += delta[0];
-        self.wheel[1] += delta[1];
+    pub(super) fn accumulate_wheel(&mut self, unit: WindowWheelUnit, delta: [f32; 2]) {
+        let wheel = match unit {
+            WindowWheelUnit::Lines => &mut self.wheel_lines,
+            WindowWheelUnit::Pixels => &mut self.wheel_pixels,
+        };
+        wheel[0] += delta[0];
+        wheel[1] += delta[1];
     }
 
     pub(super) fn begin_frame(&mut self) {
         self.transitions.clear();
-        self.wheel = [0.0, 0.0];
+        self.wheel_lines = [0.0, 0.0];
+        self.wheel_pixels = [0.0, 0.0];
         self.moved = false;
         self.frame_start = self.sample();
+    }
+
+    /// The pointer left the window.
+    ///
+    /// A pointer holding a button stays the window's until it lets go, so
+    /// leaving means nothing yet -- unless `ends_press` says leaving ended the
+    /// press, which releases every button outside. A pointer holding nothing
+    /// is over nothing from here on.
+    pub(super) fn leave(&mut self, ends_press: bool, sequence: &mut usize) {
+        if !ends_press && !self.buttons.is_empty() {
+            return;
+        }
+        self.outside = true;
+        self.release_all(sequence);
     }
 
     pub(super) fn set_button(&mut self, button: WindowMouseButton, pressed: bool, sequence: usize) {

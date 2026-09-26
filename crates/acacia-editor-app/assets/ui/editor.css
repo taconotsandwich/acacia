@@ -271,7 +271,6 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 #console-command { flex-grow: 1; min-width: 80px; }
 #logs, #tasks, #debugger { flex-grow: 1; min-height: 0; }
 .log-row, .task-row, .debugger-row, .debugger-columns, .log-detail-heading { display: flex; flex-direction: row; align-items: center; gap: 8px; height: 24px; padding: 0 8px; overflow: hidden; }
-.log-row:hover { background-color: #181818; }
 .log-row:selected { background-color: #2b2b2b; }
 .log-row.Error, .debugger-row.Error .debugger-signal { color: #ff6b6b; }
 .log-row.Warn { color: #ffbb66; }

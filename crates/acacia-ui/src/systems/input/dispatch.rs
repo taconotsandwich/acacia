@@ -44,6 +44,7 @@ pub(super) fn route_step(
         candidate_area: None,
         cursor: acacia_window::WindowCursorIcon::default(),
         focus_took: None,
+        scrolled: false,
     };
     // Whether a canvas nearer the front has already stated the window's cursor.
     let mut cursor_stated = false;
@@ -102,6 +103,7 @@ pub(super) fn route_step(
                                 frame_context.authoring_preview.as_ref(),
                                 viewport,
                             )
+                            .filter(|_| !pointer.away)
                         })
                         .collect()
                 };
@@ -581,8 +583,10 @@ pub(super) fn route_step(
 
             // The wheel and the pan, last, and then the frame's whole answer
             // about what moved.
-            scrolling.travel(state, hovered_node, pointer.scroll, panned);
-            scrolling.publish(state, stream.as_deref_mut(), entity, window, modifiers);
+            let primary = pointers.primary_index();
+            scrolling.travel(state, hovered_node, primary, &pointer, modifiers, panned);
+            answer.scrolled |=
+                scrolling.publish(state, stream.as_deref_mut(), entity, window, modifiers);
 
             // Only a focused text input drives the window IME; a focused slider
             // takes keyboard steps without opening text input. The topmost such

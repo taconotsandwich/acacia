@@ -55,6 +55,15 @@ pub fn ui_input_system(world: &mut World) {
         .collect();
     capture::release_spent(world, &still_held);
 
+    // Content that scrolled moved under a pointer that may never move again,
+    // so the next frame reads what that pointer is over now -- the move Slint
+    // synthesizes after a wheel scroll.
+    if answers.iter().any(|answer| answer.scrolled) {
+        if let Some(demand) = world.get_resource::<acacia_app::FrameDemand>() {
+            demand.request_frame();
+        }
+    }
+
     for answer in answers {
         text_edit::sync_window_text_input(
             world,
@@ -103,4 +112,6 @@ pub(super) struct WindowAnswer {
     /// The canvas a press on it moved focus onto, which is the one that keeps
     /// the window's focus when the frame is settled.
     pub(super) focus_took: Option<acacia_core::Entity>,
+    /// Whether a box on it scrolled this frame.
+    pub(super) scrolled: bool,
 }

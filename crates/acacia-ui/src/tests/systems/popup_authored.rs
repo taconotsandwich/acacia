@@ -141,6 +141,58 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
         );
     }
 
+    /// The pointer leaves the window, holding nothing, and the frame that
+    /// reports it is routed.
+    fn leave(world: &mut World) {
+        let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+        frames.begin_frame();
+        frames.ingest(&acacia_window::WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: acacia_window::WindowEventKind::PointerLeft {
+                pointer: acacia_window::WindowPointerId::MOUSE,
+                ends_press: false,
+            },
+        });
+        route_frame(world);
+        settle(world);
+    }
+
+    /// Let `seconds` pass with nothing reported, and route the frame they end
+    /// on.
+    fn wait_outside(world: &mut World, seconds: f32) {
+        world
+            .resource_mut::<acacia_app::Time>()
+            .advance_seconds_before_schedule(seconds);
+        world
+            .resource_mut::<acacia_window::WindowInputFrames>()
+            .begin_frame();
+        route_frame(world);
+        settle(world);
+    }
+
+    /// A pointer that leaves the window leaves every anchor on it: the open
+    /// tooltip closes at once, the way Slint's does when its area loses the
+    /// pointer, and one still waiting never opens.
+    #[test]
+    fn leaving_the_window_closes_its_tooltip_and_drops_a_waiting_one() {
+        let (mut world, canvas) = page();
+        let hint = node_index(&world, canvas, "#hint-a");
+        wait(&mut world, 0.0, [20.0, 10.0]);
+        wait(&mut world, 0.51, [20.0, 10.0]);
+        assert!(up(&world, canvas, hint));
+
+        leave(&mut world);
+        assert!(!up(&world, canvas, hint), "an open tooltip closes on leave");
+
+        wait(&mut world, 0.0, [20.0, 10.0]);
+        leave(&mut world);
+        wait_outside(&mut world, 1.0);
+        assert!(
+            !up(&world, canvas, hint),
+            "a tooltip still waiting when the pointer left never opens"
+        );
+    }
+
     #[test]
     pub(super) fn context_press_opens_at_the_pointer_without_dismissing_its_own_menu() {
         let (mut world, canvas) = page();

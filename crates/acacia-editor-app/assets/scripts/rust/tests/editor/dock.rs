@@ -306,6 +306,19 @@ fn each_window_keeps_its_own_hover() {
         let store = app.world.resource::<UiDocumentStore>();
         store.get(entity).unwrap().hovered_node
     };
+    let leave = |app: &mut App, window: acacia_window::WindowId| {
+        let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+        frames.begin_frame();
+        frames.ingest(&acacia_window::WindowEvent {
+            id: window,
+            kind: acacia_window::WindowEventKind::PointerLeft {
+                pointer: acacia_window::WindowPointerId::MOUSE,
+                ends_press: false,
+            },
+        });
+        app.update();
+        settle(app);
+    };
     let tab_center = |app: &App, panel: &str| {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(main).unwrap();
@@ -352,6 +365,11 @@ fn each_window_keeps_its_own_hover() {
         main_hover,
         "a pointer in the panel window does not move the main window's hover"
     );
+    // The pointer left the main window to get here, which ends that window's
+    // hover and no other.
+    leave(&mut app, PRIMARY_WINDOW_ID);
+    assert_eq!(hovered(&app, main), None);
+    assert_eq!(hovered(&app, canvas), Some(button));
 
     // And back in the main window, onto the Viewport tab.
     let viewport = tab_center(&app, "viewport");
@@ -363,6 +381,9 @@ fn each_window_keeps_its_own_hover() {
         Some(button),
         "a pointer in the main window does not move the panel window's hover"
     );
+    leave(&mut app, window);
+    assert_eq!(hovered(&app, canvas), None);
+    assert!(hovered(&app, main).is_some());
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

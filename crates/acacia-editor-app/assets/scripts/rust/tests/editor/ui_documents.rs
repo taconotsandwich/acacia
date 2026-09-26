@@ -25,7 +25,11 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, inspector, &[]);
-    frames.drive_wheel(PRIMARY_WINDOW_ID, [0.0, 1000.0]);
+    frames.drive_wheel(
+        PRIMARY_WINDOW_ID,
+        acacia_window::WindowWheelUnit::Lines,
+        [0.0, -1000.0],
+    );
     app.update();
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()

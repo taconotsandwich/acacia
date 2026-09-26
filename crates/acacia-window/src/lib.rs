@@ -30,7 +30,7 @@ pub use cursor::{pointer_grab, PointerCapabilities, PointerOperation, WindowCurs
 pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyModifiers,
     WindowKeyTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
-    WindowPointerSample,
+    WindowPointerSample, WindowWheelUnit,
 };
 pub use menu::{
     WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult, WindowMenu,
@@ -124,11 +124,22 @@ pub enum WindowEventKind {
         /// pressure from its held buttons.
         pressure: Option<f32>,
     },
+    /// Wheel movement from one pointer. The deltas count in `unit`, and a
+    /// positive delta moves the content under the pointer right and down.
     PointerWheel {
         pointer: WindowPointerId,
         kind: WindowPointerKind,
+        unit: WindowWheelUnit,
         delta_x: f32,
         delta_y: f32,
+    },
+    /// The pointer left the window. A pointer holding a button stays the
+    /// window's until it lets go, unless `ends_press` says leaving ended the
+    /// press, as it does where the platform stops following a pointer the
+    /// moment it leaves.
+    PointerLeft {
+        pointer: WindowPointerId,
+        ends_press: bool,
     },
     /// Committed text or a composition change reported for this window.
     Text(WindowTextEvent),

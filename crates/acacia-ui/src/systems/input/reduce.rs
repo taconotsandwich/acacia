@@ -7,6 +7,8 @@
 //! set it. Publishing what happened stays with the caller, which knows what it
 //! was reacting to.
 
+use acacia_ui_style::StateReach;
+
 use super::*;
 
 /// The element focus settles on when the interaction started at `from`: the
@@ -79,36 +81,43 @@ pub(crate) fn seat_focus(
 ///
 /// Every one of these states is a fact about the frame rather than about the
 /// element, so they are settled in one pass instead of being written by
-/// whichever event happened to move them. Only a node whose state actually
-/// changed is marked, which is what keeps a pointer crossing a document from
-/// restyling all of it.
+/// whichever event happened to move them. A changed state restyles only as
+/// far as the rules that read it reach, which is what keeps a pointer
+/// crossing a document from restyling all of it.
 ///
 /// `pressed` is the node this window's pointer is holding on this canvas, or
 /// `None` where it holds nothing here: a press binds a pointer rather than a
 /// canvas, so the canvas has no pressed node of its own to ask.
+///
+/// `:hover`, `:active` and `:focus-within` hold on their node and on every
+/// node it sits inside, which is how HTML's "Pseudo-classes" defines each of
+/// them: a row is hovered while the pointer is on its label, and pressed
+/// while the label is.
 pub(crate) fn refresh_pseudo_states(
     state: &mut MountedUiInstance,
     hovered: Option<u32>,
     pressed: Option<u32>,
 ) {
-    // `:focus-within` holds on the focused node and on everything it sits
-    // inside, so the ancestors are walked once here rather than asked about
-    // node by node below.
-    let mut focus_line: Vec<u32> = Vec::new();
-    let mut climb = state.focused_node;
-    while let Some(node) = climb {
-        focus_line.push(node);
-        climb = state.dom().nodes[node as usize].parent;
+    // Each line of ancestors is walked once here rather than asked about node
+    // by node below.
+    let mut lines = vec![PseudoState::empty(); state.node_count()];
+    for (from, flag) in [
+        (hovered, PseudoState::HOVER),
+        (pressed, PseudoState::ACTIVE),
+        (state.focused_node, PseudoState::FOCUS_WITHIN),
+    ] {
+        let mut climb = from;
+        while let Some(node) = climb {
+            lines[node as usize] |= flag;
+            climb = state.dom().nodes[node as usize].parent;
+        }
     }
 
-    for i in 0..state.node_count() {
+    for (i, &line) in lines.iter().enumerate() {
         let idx = i as u32;
-        let mut new_state = PseudoState::empty();
+        let mut new_state = line;
 
-        if hovered == Some(idx) {
-            new_state |= PseudoState::HOVER;
-        }
-        if pressed == Some(idx) || controls::select::is_active(state.view(), idx) {
+        if controls::select::is_active(state.view(), idx) {
             new_state |= PseudoState::ACTIVE;
         }
         if state.focused_node == Some(idx) {
@@ -117,13 +126,22 @@ pub(crate) fn refresh_pseudo_states(
                 new_state |= PseudoState::FOCUS_VISIBLE;
             }
         }
-        if focus_line.contains(&idx) {
-            new_state |= PseudoState::FOCUS_WITHIN;
-        }
 
         if state.nodes[i].pseudo_state != new_state {
+            let changed = state.nodes[i].pseudo_state ^ new_state;
             state.nodes[i].pseudo_state = new_state;
-            state.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+            let reach =
+                acacia_ui_style::state_flip_reach(&state.view(), &state.stylesheets, idx, changed);
+            let from = match reach {
+                StateReach::Nowhere => None,
+                StateReach::Itself | StateReach::Within => Some(idx),
+                // The siblings after it share its parent, the nearest node
+                // holding all of them.
+                StateReach::Beside => Some(state.dom().nodes[i].parent.unwrap_or(idx)),
+            };
+            if let Some(from) = from {
+                state.mark_dirty(from, DirtyFlags::STYLE_DIRTY);
+            }
         }
     }
 }

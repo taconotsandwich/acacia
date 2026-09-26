@@ -240,32 +240,40 @@ fn graph_wheel_zoom_keeps_the_surface_point_under_the_pointer() {
     let bounds = canvas(&app, entity);
     let local = [90.0, 72.0];
     drive(&mut app, [bounds[0] + local[0], bounds[1] + local[1]], &[]);
-    let frames = app.world.resource_mut::<WindowInputFrames>();
-    frames.begin_frame();
-    frames.ingest(&acacia_window::WindowEvent {
-        id: PRIMARY_WINDOW_ID,
-        kind: acacia_window::WindowEventKind::PointerWheel {
-            pointer: acacia_window::WindowPointerId::MOUSE,
-            kind: acacia_window::WindowPointerKind::Mouse,
-            delta_x: 0.0,
-            delta_y: 1.0,
-        },
-    });
-    app.update();
-    app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(&mut app);
-    let view = thread
-        .handle()
-        .read()
-        .snapshot
-        .graph_editor
-        .as_ref()
-        .unwrap()
-        .view
-        .clone();
-    assert!((view.zoom - 1.12).abs() < 0.001, "{view:?}");
-    for axis in 0..2 {
-        assert!(((local[axis] - view.pan[axis]) / view.zoom - (local[axis] + 200.0)).abs() < 0.001);
+    let wheel = |app: &mut App, lines: f32| {
+        let frames = app.world.resource_mut::<WindowInputFrames>();
+        frames.begin_frame();
+        frames.ingest(&acacia_window::WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: acacia_window::WindowEventKind::PointerWheel {
+                pointer: acacia_window::WindowPointerId::MOUSE,
+                kind: acacia_window::WindowPointerKind::Mouse,
+                unit: acacia_window::WindowWheelUnit::Lines,
+                delta_x: 0.0,
+                delta_y: lines,
+            },
+        });
+        app.update();
+        app.world.resource_mut::<WindowInputFrames>().begin_frame();
+        settle(app);
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .graph_editor
+            .as_ref()
+            .unwrap()
+            .view
+            .clone()
+    };
+    // A line down zooms in a step, the way Slint's graph takes a wheel, and a
+    // line up zooms back out.
+    for (lines, zoom) in [(-1.0, 1.12), (1.0, 1.0)] {
+        let view = wheel(&mut app, lines);
+        assert!((view.zoom - zoom).abs() < 0.001, "{view:?}");
+        for (point, pan) in local.into_iter().zip(view.pan) {
+            assert!(((point - pan) / view.zoom - (point + 200.0)).abs() < 0.001);
+        }
     }
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();

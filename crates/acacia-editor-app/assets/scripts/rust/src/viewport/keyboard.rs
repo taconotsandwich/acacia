@@ -1,11 +1,12 @@
 use super::*;
 use acacia_editor_host::viewport_input::{active_tool_index, frame_selection, ViewportKeyAction};
-use acacia_window::{WindowId, WindowInputFrames};
+use acacia_window::{WindowId, WindowInputFrames, Windows};
 
 impl Viewport {
     pub fn keyboard(
         &mut self,
         frames: &WindowInputFrames,
+        windows: Option<&Windows>,
         snapshot: &UiPresentationSnapshot,
         session: &SessionHandle,
     ) {
@@ -16,11 +17,12 @@ impl Viewport {
             self.hovered = None;
         }
         if let Some((View::World, window, _)) = self.hovered {
-            if let Some(frame) = frames
-                .get(WindowId(window))
-                .filter(|frame| frame.focused() && !frame.focus_lost())
-            {
-                let dy = frame.wheel()[1];
+            let window = WindowId(window);
+            if let Some(frame) = frames.get(window).filter(|frame| !frame.focus_lost()) {
+                // The host zooms by the logical pixels the wheel carries, which
+                // is what Slint's viewport hands it, whether or not the window
+                // has the keyboard.
+                let dy = crate::wheel::travel(frame, windows, window)[1];
                 if dy != 0.0 {
                     session.with_services(move |services| {
                         services.render().zoom_viewport(dy);

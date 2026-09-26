@@ -6,7 +6,9 @@
 //! stands in front of the document rather than in it. Every movement is
 //! collected as the box that took it and the pixels it took, and the frame's
 //! whole answer is published together, in the logical pixels the payload is
-//! documented in, so nothing downstream re-derives a scroll.
+//! documented in, so nothing downstream re-derives a scroll. Whether anything
+//! moved is part of the answer, because content that moved under a still
+//! pointer changes what that pointer is over.
 //!
 //! How far a box may move is the scroll seam's answer, not this module's; this
 //! only says which box is being asked, and in what order.
@@ -122,26 +124,32 @@ impl Scrolling {
 
     /// Move the box a wheel turns over, and the box a pan drags.
     ///
-    /// The two are one movement in two units, which is why they arrive here
-    /// together: a wheel reports the lines it turned and a pan the pixels the
-    /// contact travelled.
+    /// The two are one movement, which is why they arrive here together: both
+    /// are how far the content travels, in logical pixels, with positive
+    /// carrying it right and down. The wheel of the primary `pointer`, at
+    /// `index`, reaches the box it is over, or the box a bar it is over stands
+    /// for, and Shift turns it across the way Slint's Flickable does.
     pub(super) fn travel(
         &mut self,
         state: &mut MountedUiInstance,
         hovered: Option<u32>,
-        lines: [f32; 2],
+        index: usize,
+        pointer: &PointerFrame,
+        modifiers: UiActionModifiers,
         panned: Option<(u32, [f32; 2])>,
     ) {
-        if let Some(hovered) = hovered.filter(|_| lines != [0.0, 0.0]) {
-            self.moved.extend(scroll::wheel(state, hovered, lines));
+        let over = hovered.or_else(|| self.bars.get(index).copied().flatten().map(|hit| hit.node));
+        if let Some(over) = over.filter(|_| pointer.scroll != [0.0, 0.0]) {
+            let wheel = wheel_axes(pointer.scroll, modifiers, cfg!(target_os = "macos"));
+            self.moved.extend(scroll::travel(state, over, wheel));
         }
         if let Some((node, travel)) = panned {
-            self.moved.extend(scroll::pan(state, node, travel));
+            self.moved.extend(scroll::travel(state, node, travel));
         }
     }
 
     /// Publish what each box took, once the frame has asked everything it is
-    /// going to ask.
+    /// going to ask, and say whether any box moved.
     pub(super) fn publish(
         self,
         state: &MountedUiInstance,
@@ -149,7 +157,8 @@ impl Scrolling {
         canvas: acacia_core::Entity,
         window: WindowId,
         modifiers: UiActionModifiers,
-    ) {
+    ) -> bool {
+        let moved = !self.moved.is_empty();
         for (node, delta) in self.moved {
             push_scroll(
                 stream.as_deref_mut(),
@@ -160,5 +169,33 @@ impl Scrolling {
                 delta,
             );
         }
+        moved
+    }
+}
+
+/// The wheel as a box reads it. Shift turns a vertical wheel horizontal and a
+/// horizontal one vertical, swapping the axes as Slint's Flickable does,
+/// except on macOS, where the platform reports a shifted wheel already turned.
+fn wheel_axes(wheel: [f32; 2], modifiers: UiActionModifiers, macos: bool) -> [f32; 2] {
+    if modifiers.contains(UiActionModifiers::SHIFT) && !macos {
+        [wheel[1], wheel[0]]
+    } else {
+        wheel
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shift_swaps_the_wheel_axes_everywhere_but_macos() {
+        let shift = UiActionModifiers::SHIFT;
+        assert_eq!(wheel_axes([1.0, -2.0], shift, false), [-2.0, 1.0]);
+        assert_eq!(wheel_axes([1.0, -2.0], shift, true), [1.0, -2.0]);
+        assert_eq!(
+            wheel_axes([1.0, -2.0], UiActionModifiers::EMPTY, false),
+            [1.0, -2.0]
+        );
     }
 }

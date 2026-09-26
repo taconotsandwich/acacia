@@ -162,3 +162,45 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// A log row paints no fill under the pointer, even while the pointer rests on
+/// one of its labels and `:hover` holds on the row, the way Slint's log row
+/// paints only its selection.
+#[test]
+fn a_log_row_takes_no_fill_under_the_pointer() {
+    let (mut app, thread, canvas) = fixture();
+    show(&mut app, "log");
+    thread
+        .handle()
+        .with_session(|session| {
+            session.clear_console();
+            session.push_console_entry(ConsoleEntry::info("Entry", "test"));
+        })
+        .unwrap();
+    settle(&mut app);
+    settle(&mut app);
+    let logs = source(&app, canvas, "logs").element;
+    let rect = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(canvas).unwrap();
+        acacia_ui::presentation_element_rect(&app.world, document, logs).unwrap()
+    };
+    pointer_frame(&mut app, [rect.x + 20.0, rect.y + 12.0], false);
+    settle(&mut app);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(canvas).unwrap();
+    let on = document.hovered_node.expect("the pointer rests on the log");
+    let row = std::iter::successors(Some(on), |&node| document.view().parent(node))
+        .find(|&node| {
+            document
+                .classes_at(node)
+                .iter()
+                .any(|class| class == "log-row")
+        })
+        .expect("the pointer rests on a log row");
+    assert_ne!(on, row, "the pointer rests on one of the row's labels");
+    assert_eq!(document.style(row).background_color.a, 0.0);
+    drop(store);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

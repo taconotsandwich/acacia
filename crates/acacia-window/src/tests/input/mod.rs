@@ -4,6 +4,7 @@ use crate::{
     PRIMARY_WINDOW_ID,
 };
 
+mod leave_and_wheel;
 mod text_and_clipboard;
 
 const SECONDARY: WindowId = WindowId(1);
@@ -71,6 +72,7 @@ fn wheel(id: WindowId, delta_x: f32, delta_y: f32) -> WindowEvent {
         kind: WindowEventKind::PointerWheel {
             pointer: WindowPointerId::MOUSE,
             kind: WindowPointerKind::Mouse,
+            unit: WindowWheelUnit::Lines,
             delta_x,
             delta_y,
         },

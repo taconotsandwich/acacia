@@ -14,6 +14,7 @@ pub use authored::{PseudoClass, PseudoElement, SelectorParser};
 pub use canonical::CanonicalSelector;
 pub(crate) use compile::parse_selectors;
 use cssparser::{Parser, ParserInput};
+pub use matching::StateReach;
 
 /// Trait providing read-only DOM tree access for CSS selector matching.
 ///

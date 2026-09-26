@@ -122,6 +122,7 @@ pub use input::WinitInputProvider;
 #[cfg(any(not(target_arch = "wasm32"), test))]
 use input::{allocate_touch_slot, emit_touch_control_events, touch_window_events, TouchKind};
 use input::{is_text_input, keycode_to_control_name, SharedInputQueue, WinitInputQueue};
+use input::{pointer_left_window_event, wheel_window_event};
 #[cfg(target_arch = "wasm32")]
 use web::{set_web_runtime_error, sync_canvas_backing_metrics, WebFramePump, WebInputBridge};
 

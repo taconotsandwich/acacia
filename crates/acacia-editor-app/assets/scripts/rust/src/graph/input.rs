@@ -9,7 +9,7 @@ use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionKind, UiActionModifiers, UiActionPayloadData, UiElementId, UiPointerButton,
 };
-use acacia_window::{WindowId, WindowInputFrames};
+use acacia_window::{WindowId, WindowInputFrames, WindowWheelUnit, Windows};
 
 use super::Graph;
 use crate::elements::Elements;
@@ -468,6 +468,7 @@ impl Graph {
     pub fn keyboard(
         &mut self,
         frames: &WindowInputFrames,
+        windows: Option<&Windows>,
         snapshot: &UiPresentationSnapshot,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
@@ -475,17 +476,18 @@ impl Graph {
             return Some(result);
         }
         if let Some((window, _)) = self.input.hovered {
-            if let (Some(frame), Some(panel)) = (frames.get(WindowId(window)), self.panel.as_ref())
-            {
-                let wheel = frame.wheel()[1];
-                if frame.focused()
-                    && !frame.focus_lost()
-                    && wheel != 0.0
+            let window = WindowId(window);
+            if let (Some(frame), Some(panel)) = (frames.get(window), self.panel.as_ref()) {
+                let travel = crate::wheel::travel(frame, windows, window)[1];
+                if !frame.focus_lost()
+                    && travel != 0.0
                     && self.input.capture.is_none()
                     && self.bounds[2] > 0.0
                     && self.bounds[3] > 0.0
                 {
-                    let zoom = panel.zoom * if wheel > 0.0 { 1.12 } else { 1.0 / 1.12 };
+                    // Every line down zooms in a step, the way Slint's graph
+                    // takes a wheel, whether or not its window has the keyboard.
+                    let zoom = panel.zoom * 1.12f32.powf(-travel / WindowWheelUnit::LINE);
                     return Some(self.zoom(session, zoom, self.input.cursor));
                 }
             }

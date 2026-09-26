@@ -410,19 +410,13 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             WindowEvent::MouseWheel { delta, .. } => {
-                let (delta_x, delta_y) = match delta {
-                    winit::event::MouseScrollDelta::LineDelta(x, y) => (x, y),
-                    winit::event::MouseScrollDelta::PixelDelta(pos) => (pos.x as f32, pos.y as f32),
-                };
-                self.push_window_event(
-                    id,
-                    WindowEventKind::PointerWheel {
-                        pointer: WindowPointerId::MOUSE,
-                        kind: WindowPointerKind::Mouse,
-                        delta_x,
-                        delta_y,
-                    },
-                );
+                self.push_window_event(id, wheel_window_event(delta));
+                #[cfg(target_arch = "wasm32")]
+                self.request_web_redraw();
+            }
+
+            WindowEvent::CursorLeft { .. } => {
+                self.push_window_event(id, pointer_left_window_event());
                 #[cfg(target_arch = "wasm32")]
                 self.request_web_redraw();
             }

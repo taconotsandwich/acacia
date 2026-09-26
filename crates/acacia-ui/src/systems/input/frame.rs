@@ -46,13 +46,18 @@ pub(super) struct PointerFrame {
     pub(super) up: Option<UiPointerButton>,
     /// Buttons held this frame.
     pub(super) buttons: UiPointerButtons,
-    /// Wheel or trackpad movement this frame.
+    /// How far the wheel or trackpad carries content this frame, in logical
+    /// pixels, with the platform's sign: positive moves the content right and
+    /// down.
     pub(super) scroll: [f32; 2],
+    /// Whether the pointer is over nothing: it has left the window, or the
+    /// window has reported no pointer at all.
+    pub(super) away: bool,
 }
 
 impl PointerFrame {
     /// The state of a window that has reported no pointer at all: a mouse that
-    /// has never moved, holding nothing.
+    /// has never moved, holding nothing and over nothing.
     fn none_reported() -> Self {
         Self {
             pointer: ui_pointer_id(WindowPointerId::MOUSE),
@@ -65,6 +70,7 @@ impl PointerFrame {
             up: None,
             buttons: UiPointerButtons::EMPTY,
             scroll: [0.0, 0.0],
+            away: true,
         }
     }
 }
@@ -247,7 +253,7 @@ pub(super) fn read_pointer_frames(
             frame.position[0] - previous[0],
             frame.position[1] - previous[1],
         ];
-        frame.scroll = pointer.wheel();
+        frame.scroll = pointer.wheel_travel(scale);
     }
     routed.push(PointerFrames::new(current));
     Some(routed)
@@ -297,6 +303,7 @@ fn pointer_frame(pointer: &WindowPointer, sample: WindowPointerSample, scale: f3
         up: None,
         buttons,
         scroll: [0.0; 2],
+        away: sample.outside,
     }
 }
 

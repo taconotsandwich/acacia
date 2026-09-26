@@ -25,7 +25,8 @@ pub use authoring::{
     STYLE_AUTHORING_SCHEMA_VERSION,
 };
 pub use cascade::{
-    any_rule_targets, condition_flip_readers, container_flip_readers, StyleContext, StyleResolver,
+    any_rule_targets, condition_flip_readers, container_flip_readers, state_flip_reach,
+    StyleContext, StyleResolver,
 };
 pub use computed::ComputedStyle;
 pub use custom::{CustomDependencies, CustomProperties};
@@ -63,7 +64,7 @@ pub use property::{
 pub use pseudo::PseudoState;
 pub use selector::{
     match_selector_text, parse_selector_list, CanonicalSelector, DomAccess, PseudoElement,
-    SelectorMatch, SelectorMatchError,
+    SelectorMatch, SelectorMatchError, StateReach,
 };
 pub use specified::{
     presentation_declaration, presentation_declarations, ComputedValue, Declaration,

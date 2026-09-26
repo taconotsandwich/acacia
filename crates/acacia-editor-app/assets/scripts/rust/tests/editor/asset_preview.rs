@@ -185,7 +185,7 @@ fn preview_zoom_keeps_render_resolution_stable_and_resets_for_a_new_asset() {
 }
 
 #[test]
-fn preview_wheel_zoom_is_owned_by_the_hovered_focused_window() {
+fn preview_wheel_zoom_is_owned_by_the_hovered_window() {
     let (_temp, mut app, thread, entity) = project_fixture();
     show(&mut app, "viewport", "asset-preview");
     let point = menus::point(&app, entity, "asset-preview-input", None);
@@ -199,6 +199,7 @@ fn preview_wheel_zoom_is_owned_by_the_hovered_focused_window() {
             kind: acacia_window::WindowEventKind::PointerWheel {
                 pointer: acacia_window::WindowPointerId::MOUSE,
                 kind: acacia_window::WindowPointerKind::Mouse,
+                unit: acacia_window::WindowWheelUnit::Lines,
                 delta_x: 0.0,
                 delta_y: 1.0,
             },
@@ -217,6 +218,7 @@ fn preview_wheel_zoom_is_owned_by_the_hovered_focused_window() {
     };
     wheel(&mut app, acacia_window::WindowId(9));
     assert_eq!(scale(&app), "100%");
+    // A line up zooms in a step, the way Slint's preview takes a wheel.
     wheel(&mut app, PRIMARY_WINDOW_ID);
     assert_eq!(scale(&app), "112%");
     pointer_frame(&mut app, [1.0, 1.0], false);

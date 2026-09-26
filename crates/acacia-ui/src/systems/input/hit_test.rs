@@ -352,6 +352,7 @@ pub(super) fn world_space_pointer_positions(
                         pointer.position,
                         &frame_context.window_sizes,
                     )
+                    .filter(|_| !pointer.away)
                 })
                 .collect(),
         );

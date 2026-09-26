@@ -56,25 +56,27 @@ impl AssetPreview {
     pub fn input(
         &mut self,
         frames: &acacia_window::WindowInputFrames,
+        windows: Option<&acacia_window::Windows>,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
         if self
             .window
             .and_then(|window| frames.get(acacia_window::WindowId(window)))
-            .is_some_and(|frame| !frame.focused() || frame.focus_lost())
+            .is_some_and(|frame| frame.focus_lost())
         {
             self.cancel();
             return Some(Ok(()));
         }
-        let frame = frames.get(acacia_window::WindowId(self.hovered?))?;
-        let wheel = frame.wheel()[1];
-        if !frame.focused() || frame.focus_lost() || wheel == 0.0 || self.control.last.is_some() {
+        let window = acacia_window::WindowId(self.hovered?);
+        let frame = frames.get(window)?;
+        let travel = crate::wheel::travel(frame, windows, window)[1];
+        if frame.focus_lost() || travel == 0.0 || self.control.last.is_some() {
             return None;
         }
-        Some(self.transition(
-            Event::Zoom(if wheel > 0.0 { 1.12 } else { 1.0 / 1.12 }),
-            session,
-        ))
+        // Every line up zooms in a step, the way Slint's preview takes a wheel,
+        // whether or not the window it is in has the keyboard.
+        let lines = travel / acacia_window::WindowWheelUnit::LINE;
+        Some(self.transition(Event::Zoom(1.12f32.powf(lines)), session))
     }
 
     pub fn handle(

@@ -9,7 +9,8 @@ use crate::media::container::QueryContainers;
 use crate::media::MediaEnvironment;
 use crate::parser::{StyleRule, Stylesheet};
 use crate::property::*;
-use crate::selector::{DomAccess, PseudoElement};
+use crate::pseudo::PseudoState;
+use crate::selector::{DomAccess, PseudoElement, StateReach};
 use crate::specified::{Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic};
 use crate::units;
 
@@ -408,6 +409,31 @@ pub fn any_rule_targets(stylesheets: &[Stylesheet], slot: PseudoElement) -> bool
                 .any(|selector| selector.pseudo_element() == Some(slot))
         })
     })
+}
+
+/// How far flipping the interaction states in `changed` on `node` carries
+/// into the document's winning declarations.
+///
+/// `:hover` holds on every element the pointer is inside, so a pointer that
+/// crosses from one panel to another flips it on each element it left or
+/// entered, the panels themselves included. Restyling each of those with
+/// everything inside it would restyle most of the document for a change a
+/// few rules read: only a rule that reads a flipped state, of an element its
+/// other conditions hold on, can answer differently, and only as far as its
+/// combinators carry.
+pub fn state_flip_reach(
+    dom: &dyn DomAccess,
+    stylesheets: &[Stylesheet],
+    node: u32,
+    changed: PseudoState,
+) -> StateReach {
+    std::iter::once(&*UA_STYLESHEET)
+        .chain(stylesheets)
+        .flat_map(|sheet| &sheet.rules)
+        .flat_map(|rule| &rule.selectors)
+        .map(|selector| selector.state_reach(dom, node, changed))
+        .max()
+        .unwrap_or(StateReach::Nowhere)
 }
 
 /// Read one winning declaration and give its longhand what it says, keeping

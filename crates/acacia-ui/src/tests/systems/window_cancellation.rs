@@ -114,10 +114,12 @@ fn window_focus_loss_cancels_presses_and_a_late_release_never_activates() {
                     .count(),
                 0
             );
-            assert!(canvas(&world, entity).hovered_node.is_none());
-            assert!(!canvas(&world, entity).nodes[target as usize]
-                .pseudo_state
-                .intersects(PseudoState::ACTIVE | PseudoState::HOVER));
+            // Losing focus is not the pointer leaving: the window keeps the
+            // hover it had, as Slint's does, and lets go of the press alone.
+            assert_eq!(canvas(&world, entity).hovered_node, Some(target));
+            let pseudo = canvas(&world, entity).nodes[target as usize].pseudo_state;
+            assert!(pseudo.contains(PseudoState::HOVER), "{kind:?}");
+            assert!(!pseudo.contains(PseudoState::ACTIVE), "{kind:?}");
             assert_eq!(focused(&world, entity), Some(target));
 
             begin(&mut world);

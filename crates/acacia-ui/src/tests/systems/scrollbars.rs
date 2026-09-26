@@ -73,7 +73,7 @@ fn a_thumb_sits_where_the_content_it_stands_for_sits() {
     let (mut world, _) = bar_canvas("", HALF_ON_SCREEN);
 
     // A fifth of the 50 pixels of travel.
-    wheel_at(&mut world, [20.0, 20.0], [0.0, 0.5]);
+    wheel_at(&mut world, [20.0, 20.0], [0.0, -10.0]);
     ui_paint_system(&mut world);
 
     let (_, thumbs) = painted_bars(&world);
@@ -81,6 +81,19 @@ fn a_thumb_sits_where_the_content_it_stands_for_sits() {
         thumbs,
         vec![[88.0, 5.0, 12.0, 25.0]],
         "a fifth of the way down the content is a fifth of the way down the track"
+    );
+}
+
+#[test]
+fn a_wheel_over_a_bar_scrolls_the_box_the_bar_belongs_to() {
+    let (mut world, entity) = bar_canvas("", HALF_ON_SCREEN);
+
+    // The track runs down x 88..100, drawn over the box's own content.
+    wheel_at(&mut world, [94.0, 12.0], [0.0, -10.0]);
+    assert_eq!(
+        offset_of(&world, entity, "#viewport"),
+        [0.0, 10.0],
+        "a bar stands for its box, so a wheel over the bar scrolls that box"
     );
 }
 

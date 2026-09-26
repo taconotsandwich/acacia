@@ -47,6 +47,7 @@ mod timeline;
 mod tree_drag;
 mod tree_input;
 mod viewport;
+mod wheel;
 pub mod workflow;
 
 #[script(access(
@@ -561,8 +562,11 @@ impl Update for EditorShell {
                 cx.resource::<WindowInputFrames>(),
                 cx.resource::<UiPresentationSnapshot>(),
             ) {
-                self.viewport.keyboard(&frames, &snapshot, &session);
-                if let Some(result) = self.asset_preview.input(&frames, &session) {
+                let windows = cx.resource::<Windows>();
+                let windows = windows.as_deref();
+                self.viewport
+                    .keyboard(&frames, windows, &snapshot, &session);
+                if let Some(result) = self.asset_preview.input(&frames, windows, &session) {
                     self.notifications.report(cx.elapsed(), result);
                     changed = true;
                 }
@@ -570,7 +574,7 @@ impl Update for EditorShell {
                     self.notifications.report(cx.elapsed(), result);
                     changed = true;
                 }
-                if let Some(result) = self.graph.keyboard(&frames, &snapshot, &session) {
+                if let Some(result) = self.graph.keyboard(&frames, windows, &snapshot, &session) {
                     self.notifications.report(cx.elapsed(), result);
                     changed = true;
                 }

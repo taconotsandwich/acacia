@@ -56,6 +56,116 @@ impl CanonicalSelector {
     }
 }
 
+/// How far flipping interaction states on one element carries into what the
+/// selectors match, from the narrowest reach to the widest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum StateReach {
+    /// No element's answer changes.
+    Nowhere,
+    /// Only the element's own answer changes. What it inherits down changes
+    /// with it, so the elements inside it are still read again.
+    Itself,
+    /// The answers of the element and of elements inside it change.
+    Within,
+    /// Those, and the answers of the siblings after it and of everything
+    /// inside them: a sibling combinator carries a state sideways.
+    Beside,
+}
+
+impl CanonicalSelector {
+    /// How far flipping the interaction states in `changed` on `node` can
+    /// move this selector's answer, for whichever element it is asked about.
+    ///
+    /// Only a compound that reads a flipped state, and whose other conditions
+    /// hold on `node`, can start or stop matching there. A combinator climbs
+    /// to a parent or steps back to an earlier sibling, so the element asked
+    /// about sits inside `node`, or inside a sibling after it when the
+    /// combinator next to `node`'s compound is a sibling one.
+    pub(crate) fn state_reach(
+        &self,
+        dom: &dyn DomAccess,
+        node: u32,
+        changed: PseudoState,
+    ) -> StateReach {
+        let mut reach = StateReach::Nowhere;
+        for (index, compound) in self.compounds.iter().enumerate() {
+            let found = compound.state_reach(dom, node, changed);
+            if found == StateReach::Nowhere {
+                continue;
+            }
+            let below = index
+                .checked_sub(1)
+                .and_then(|below| self.compounds[below].relation);
+            let carried = match below {
+                None => found,
+                Some(Relation::Child | Relation::Descendant) => found.max(StateReach::Within),
+                Some(Relation::NextSibling | Relation::LaterSibling) => StateReach::Beside,
+            };
+            reach = reach.max(carried);
+        }
+        reach
+    }
+}
+
+impl Compound {
+    /// Where the element this compound is asked about sits, when flipping the
+    /// states in `changed` on `node` can change its answer.
+    fn state_reach(&self, dom: &dyn DomAccess, node: u32, changed: PseudoState) -> StateReach {
+        let mut reads = false;
+        let mut holds = true;
+        let mut nested = StateReach::Nowhere;
+        for simple in &self.simple {
+            match simple {
+                Simple::State(class)
+                    if class
+                        .interaction()
+                        .is_some_and(|state| changed.intersects(state)) =>
+                {
+                    reads = true;
+                }
+                Simple::Not(selectors) => {
+                    let inner = selectors
+                        .iter()
+                        .map(|selector| selector.state_reach(dom, node, changed))
+                        .max()
+                        .unwrap_or(StateReach::Nowhere);
+                    match inner {
+                        StateReach::Nowhere => holds &= simple.matches(dom, node, None),
+                        // Asked of `node` itself, the negation reads the flip
+                        // the way a state written beside it would.
+                        StateReach::Itself => reads = true,
+                        // Asked of another element, which the rest of this
+                        // compound says nothing about.
+                        _ => nested = nested.max(inner),
+                    }
+                }
+                _ => holds &= simple.matches(dom, node, None),
+            }
+        }
+        let own = if reads && holds {
+            StateReach::Itself
+        } else {
+            StateReach::Nowhere
+        };
+        own.max(nested)
+    }
+}
+
+impl PseudoClass {
+    /// The interaction state this class reads, for the classes the input pass
+    /// answers rather than the tree.
+    fn interaction(self) -> Option<PseudoState> {
+        match self {
+            Self::Hover => Some(PseudoState::HOVER),
+            Self::Active => Some(PseudoState::ACTIVE),
+            Self::Focus => Some(PseudoState::FOCUS),
+            Self::FocusVisible => Some(PseudoState::FOCUS_VISIBLE),
+            Self::FocusWithin => Some(PseudoState::FOCUS_WITHIN),
+            _ => None,
+        }
+    }
+}
+
 fn previous_sibling(dom: &dyn DomAccess, node: u32) -> Option<u32> {
     let parent = dom.parent_idx(node)?;
     let position = (0..dom.child_count(parent))

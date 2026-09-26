@@ -2,7 +2,7 @@ use super::*;
 
 use acacia_window::{
     WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowMouseButton,
-    WindowPointerKind, PRIMARY_WINDOW_ID,
+    WindowPointerKind, WindowWheelUnit, PRIMARY_WINDOW_ID,
 };
 
 const SECONDARY: WindowId = WindowId(1);
@@ -38,6 +38,7 @@ fn wheel(id: WindowId, delta_x: f32, delta_y: f32) -> WindowEvent {
         kind: WindowEventKind::PointerWheel {
             pointer: WindowPointerId::MOUSE,
             kind: WindowPointerKind::Mouse,
+            unit: WindowWheelUnit::Lines,
             delta_x,
             delta_y,
         },
