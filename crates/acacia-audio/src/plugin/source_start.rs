@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use acacia_app::App;
 use acacia_core::Entity;
-use acacia_ecs::{Active, Added, IncludeInactive, Phase, Query, Res, ResMut};
+use acacia_ecs::{Active, Added, Phase, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 
 #[cfg(feature = "dimension-2d")]
@@ -11,7 +11,7 @@ use crate::AudioSource2D;
 use crate::AudioSource3D;
 use crate::{
     Attenuation, AudioClip, AudioError, AudioSourceDomain, AudioSourceKey, AudioSourceSettings,
-    AudioState, Placement, PlayOptions,
+    AudioState, Fade, Placement, PlayOptions,
 };
 
 #[derive(Default)]
@@ -28,29 +28,19 @@ pub(super) fn install(app: &mut App) {
 }
 
 fn reset_added(
-    #[cfg(feature = "dimension-3d")] sources_3d: Query<
-        '_,
-        Entity,
-        IncludeInactive,
-        Added<AudioSource3D>,
-    >,
-    #[cfg(feature = "dimension-2d")] sources_2d: Query<
-        '_,
-        Entity,
-        IncludeInactive,
-        Added<AudioSource2D>,
-    >,
+    #[cfg(feature = "dimension-3d")] sources_3d: Query<'_, Entity, Active, Added<AudioSource3D>>,
+    #[cfg(feature = "dimension-2d")] sources_2d: Query<'_, Entity, Active, Added<AudioSource2D>>,
     mut starts: ResMut<'_, SourceStarts>,
 ) {
     #[cfg(feature = "dimension-3d")]
-    for (_, entity) in sources_3d.iter() {
+    for entity in sources_3d.iter() {
         starts.finished.remove(&AudioSourceKey {
             entity,
             domain: AudioSourceDomain::Source3D,
         });
     }
     #[cfg(feature = "dimension-2d")]
-    for (_, entity) in sources_2d.iter() {
+    for entity in sources_2d.iter() {
         starts.finished.remove(&AudioSourceKey {
             entity,
             domain: AudioSourceDomain::Source2D,
@@ -135,6 +125,9 @@ fn update_source(
     let Some(clip) = source.sound.as_ref().and_then(|sound| sound.get()) else {
         return;
     };
+    if !stop_previous_voices(state, key, source) {
+        return;
+    }
     let placement = match key.domain {
         #[cfg(feature = "dimension-3d")]
         AudioSourceDomain::Source3D => Some(Placement::Attached3D(key.entity)),
@@ -172,6 +165,28 @@ fn update_source(
             );
             starts.finished.insert(key);
         }
+    }
+}
+
+fn stop_previous_voices(
+    state: &mut AudioState,
+    key: AudioSourceKey,
+    source: &mut AudioSourceSettings,
+) -> bool {
+    let mut voices = state.tracked_audio_sources.remove(&key).unwrap_or_default();
+    voices.retain(|&voice| {
+        if state.stop(voice, Fade::NONE).is_err() {
+            return true;
+        }
+        state.voice_pool.free(voice);
+        false
+    });
+    source.instances.retain(|voice| voices.contains(voice));
+    if voices.is_empty() {
+        true
+    } else {
+        state.tracked_audio_sources.insert(key, voices);
+        false
     }
 }
 

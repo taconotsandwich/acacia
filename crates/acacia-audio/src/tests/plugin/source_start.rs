@@ -146,15 +146,151 @@ fn replacing_a_source_component_on_the_same_entity_starts_the_new_source() {
         },
     );
     app.run_once();
-    let first = rx.try_recv().unwrap();
-    assert!(matches!(first, AudioCommand::PlayVoice { .. }));
+    let AudioCommand::PlayVoice {
+        voice_id: first, ..
+    } = rx.try_recv().unwrap()
+    else {
+        panic!("initial play command")
+    };
     app.world.remove_component::<AudioSource3D>(entity);
     app.world.add_component(entity, AudioSource3D { settings });
+    app.run_once();
+    assert!(
+        matches!(rx.try_recv().unwrap(), AudioCommand::StopVoice { voice_id, .. } if voice_id == first)
+    );
+    assert!(matches!(
+        rx.try_recv().unwrap(),
+        AudioCommand::PlayVoice { .. }
+    ));
+    app.run_once();
+    assert!(rx.is_empty());
+}
+
+#[test]
+fn an_inactive_source_starts_on_enable_and_restarts_on_every_enable() {
+    let (mut app, rx) = setup(8);
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        AudioSource2D {
+            settings: AudioSourceSettings {
+                sound: Some(loaded()),
+                play_on_start: true,
+                ..Default::default()
+            },
+        },
+    );
+    app.world.set_active(entity, false);
+    app.run_once();
+    assert!(rx.is_empty());
+
+    app.world.set_active(entity, true);
     app.run_once();
     assert!(matches!(
         rx.try_recv().unwrap(),
         AudioCommand::PlayVoice { .. }
     ));
+    app.run_once();
+    assert!(rx.is_empty());
+
+    let first = app
+        .world
+        .get_component::<AudioSource2D>(entity)
+        .unwrap()
+        .instances[0];
+    app.world.set_active(entity, false);
+    app.world.set_active(entity, true);
+    app.run_once();
+    assert!(
+        matches!(rx.try_recv().unwrap(), AudioCommand::StopVoice { voice_id, .. } if voice_id == first)
+    );
+    let AudioCommand::PlayVoice {
+        voice_id: second, ..
+    } = rx.try_recv().unwrap()
+    else {
+        panic!("restarted play command")
+    };
+    assert_eq!(
+        app.world
+            .get_component::<AudioSource2D>(entity)
+            .unwrap()
+            .instances,
+        [second]
+    );
+    let key = AudioSourceKey {
+        entity,
+        domain: AudioSourceDomain::Source2D,
+    };
+    assert_eq!(
+        app.world.resource::<AudioState>().tracked_audio_sources[&key],
+        [second]
+    );
+    assert!(rx.is_empty());
+}
+
+#[test]
+fn source_restart_retries_stop_before_play_when_the_queue_is_full() {
+    let (mut app, rx) = setup(1);
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        AudioSource2D {
+            settings: AudioSourceSettings {
+                sound: Some(loaded()),
+                play_on_start: true,
+                ..Default::default()
+            },
+        },
+    );
+    app.run_once();
+    let AudioCommand::PlayVoice {
+        voice_id: first, ..
+    } = rx.try_recv().unwrap()
+    else {
+        panic!("initial play command")
+    };
+    app.world
+        .resource::<AudioState>()
+        .try_send(AudioCommand::SetMasterVolume { volume: 0.8 })
+        .unwrap();
+    app.world.set_active(entity, false);
+    app.world.set_active(entity, true);
+    app.run_once();
+    assert_eq!(
+        app.world
+            .get_component::<AudioSource2D>(entity)
+            .unwrap()
+            .instances,
+        [first]
+    );
+    assert!(matches!(
+        rx.try_recv().unwrap(),
+        AudioCommand::SetMasterVolume { .. }
+    ));
+    app.run_once();
+    assert!(
+        matches!(rx.try_recv().unwrap(), AudioCommand::StopVoice { voice_id, .. } if voice_id == first)
+    );
+    assert!(app
+        .world
+        .get_component::<AudioSource2D>(entity)
+        .unwrap()
+        .instances
+        .is_empty());
+    app.run_once();
+    let AudioCommand::PlayVoice {
+        voice_id: second, ..
+    } = rx.try_recv().unwrap()
+    else {
+        panic!("restarted play command")
+    };
+    assert_eq!(
+        app.world
+            .get_component::<AudioSource2D>(entity)
+            .unwrap()
+            .instances,
+        [second]
+    );
     app.run_once();
     assert!(rx.is_empty());
 }
