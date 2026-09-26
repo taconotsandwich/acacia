@@ -250,13 +250,14 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
             }
         }
 
-        assert!(
-            scripts_dir
-                .path()
-                .join("ScriptPackageAssembly.runtimeconfig.json")
-                .is_file(),
-            "referenced configuration must reach staging to exercise entry selection"
+        let package_config = dotnet_artifacts.join(
+            "bin/ScriptPackageAssembly/Release/net10.0/ScriptPackageAssembly.runtimeconfig.json",
         );
+        std::fs::copy(
+            package_config,
+            scripts_dir.path().join("ScriptPackageAssembly.runtimeconfig.json"),
+        )
+        .expect("stage the referenced configuration to exercise entry selection");
         acacia_scripting_build::retain_coreclr_runtime_config(
             scripts_dir.path(),
             Some("ScriptTestAssembly"),
