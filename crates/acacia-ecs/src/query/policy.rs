@@ -119,26 +119,17 @@ impl<'w> RowGate<'w> {
         }
     }
 
-    /// Whether `P` visits some row of `chunk`.
-    pub(crate) fn visits_chunk<P: ActivityPolicy>(&self, chunk: usize) -> bool {
-        P::KIND == ActivityPolicyKind::IncludeInactive
-            || !(self.self_disabled
-                || self.rows.chunk_inactive(chunk)
-                || self
-                    .components
-                    .iter()
-                    .any(|component| component.chunk_inactive(chunk)))
-    }
-
-    /// Whether `P` visits `row`, and if so whether the row is active.
-    pub(crate) fn visit<P: ActivityPolicy>(&self, row: usize) -> Option<bool> {
-        let active = !self.self_disabled
-            && !self.rows.inactive(row)
-            && self
-                .components
-                .iter()
-                .all(|component| !component.inactive(row));
-        (active || P::KIND == ActivityPolicyKind::IncludeInactive).then_some(active)
+    /// Active rows in one 64-row chunk. Combine the required columns once
+    /// for the chunk instead of walking them again for every row.
+    pub(crate) fn active_mask(&self, chunk: usize) -> u64 {
+        if self.self_disabled {
+            return 0;
+        }
+        self.components
+            .iter()
+            .fold(!self.rows.inactive_word(chunk), |mask, component| {
+                mask & !component.inactive_word(chunk)
+            })
     }
 }
 

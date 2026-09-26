@@ -297,3 +297,48 @@ fn raw_iteration_skips_disabled_instances_under_active() {
     world.for_each_component::<Position>(Active, |_, position| base.push(position.x));
     assert!(base.is_empty());
 }
+
+#[test]
+fn required_component_masks_agree_across_chunk_and_batch_boundaries() {
+    let mut world = setup();
+    let count = CHANGE_CHUNK_ROWS * 3 + 7;
+    let mut expected = Vec::new();
+    for index in 0..count {
+        let entity = spawn(&mut world, index as f32);
+        let position_enabled = index >= CHANGE_CHUNK_ROWS && index % 3 != 0;
+        let health_enabled = index % 5 != 0;
+        world.set_component_enabled::<Position>(entity, position_enabled);
+        world.set_component_enabled::<Health>(entity, health_enabled);
+        expected.push(position_enabled && health_enabled);
+    }
+    let mut flags = Vec::new();
+    world.query_each::<(&Position, &Health), IncludeInactive, ()>(|(activity, (position, _))| {
+        flags.push((position.x as usize, activity.is_active()));
+    });
+    assert_eq!(
+        flags,
+        expected.iter().copied().enumerate().collect::<Vec<_>>()
+    );
+    world.query_each_mut::<(&Position, &mut Health), Active, ()>(|(_, health)| health.hp = 2);
+    world.query_each::<(&Position, &Health), IncludeInactive, ()>(|(_, (position, health))| {
+        assert_eq!(health.hp, if expected[position.x as usize] { 2 } else { 1 });
+    });
+    let read = ChangeRead::new(ChangeCursor::START, world.change_cursor());
+    let query = Query::<(&Position, &Health), Active>::acquire(
+        world.archetypes(),
+        None,
+        read,
+        ChangeCursor::START,
+    );
+    let sum = AtomicUsize::new(0);
+    query.par_each(|(position, _)| {
+        sum.fetch_add(position.x as usize, Ordering::SeqCst);
+    });
+    let expected_sum: usize = expected
+        .iter()
+        .enumerate()
+        .filter(|(_, enabled)| **enabled)
+        .map(|(index, _)| index)
+        .sum();
+    assert_eq!(sum.load(Ordering::SeqCst), expected_sum);
+}

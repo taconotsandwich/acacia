@@ -9,7 +9,7 @@ use crate::query::access::Access;
 
 use super::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use super::filter::QueryFilter;
-use super::policy::{policy_matches_table, ActivityPolicy, RowGate};
+use super::policy::{policy_matches_table, ActivityPolicy, ActivityPolicyKind, RowGate};
 
 pub(crate) struct TableGuard<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> {
     pub(crate) guard: Q::Guard<'w>,
@@ -108,6 +108,7 @@ impl<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterat
                 gate: &table.gate,
                 filter: &table.filter,
                 row: 0,
+                active_mask: 0,
                 len: table.len,
             });
         }
@@ -153,6 +154,7 @@ impl<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterator
                 gate,
                 filter,
                 row: 0,
+                active_mask: 0,
                 len: *len,
             });
         }
@@ -164,6 +166,7 @@ struct TableRows<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> {
     gate: &'q RowGate<'w>,
     filter: &'q F::Fetch<'w>,
     row: usize,
+    active_mask: u64,
     len: usize,
 }
 
@@ -172,7 +175,8 @@ impl<'q, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableRows<'q, '_, 
         while self.row < self.len {
             if self.row.is_multiple_of(CHANGE_CHUNK_ROWS) {
                 let chunk = self.row / CHANGE_CHUNK_ROWS;
-                if !self.gate.visits_chunk::<P>(chunk)
+                self.active_mask = self.gate.active_mask(chunk);
+                if (P::KIND == ActivityPolicyKind::Active && self.active_mask == 0)
                     || !F::matches_chunk(self.filter, chunk, read)
                 {
                     self.row = self.row.saturating_add(CHANGE_CHUNK_ROWS).min(self.len);
@@ -182,9 +186,10 @@ impl<'q, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableRows<'q, '_, 
 
             let row = self.row;
             self.row += 1;
-            let Some(active) = self.gate.visit::<P>(row) else {
+            let active = self.active_mask & (1 << (row % CHANGE_CHUNK_ROWS)) != 0;
+            if P::KIND == ActivityPolicyKind::Active && !active {
                 continue;
-            };
+            }
             if !F::matches_row(self.filter, row, read) {
                 continue;
             }

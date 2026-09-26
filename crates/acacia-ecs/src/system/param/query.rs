@@ -9,7 +9,7 @@ use crate::query::access::Access;
 use crate::query::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use crate::query::filter::QueryFilter;
 use crate::query::iter::{acquire_matched, QueryIter, QueryIterMut, TableGuard};
-use crate::query::policy::{Active, ActivityPolicy, IncludeInactive, RowGate};
+use crate::query::policy::{Active, ActivityPolicy, ActivityPolicyKind, IncludeInactive, RowGate};
 use crate::query::state::QueryState;
 use crate::world::World;
 use crate::world_access::WorldAccess;
@@ -83,13 +83,16 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, Q, P, F>
                         let chunk = row / CHANGE_CHUNK_ROWS;
                         let chunk_end = ((chunk + 1) * CHANGE_CHUNK_ROWS).min(batch_end);
 
-                        if gate.visits_chunk::<P>(chunk)
+                        let active_mask = gate.active_mask(chunk);
+                        if (P::KIND == ActivityPolicyKind::IncludeInactive || active_mask != 0)
                             && F::matches_chunk(filter_ref, chunk, read)
                         {
                             for candidate_row in row..chunk_end {
-                                let Some(active) = gate.visit::<P>(candidate_row) else {
+                                let active =
+                                    active_mask & (1 << (candidate_row % CHANGE_CHUNK_ROWS)) != 0;
+                                if P::KIND == ActivityPolicyKind::Active && !active {
                                     continue;
-                                };
+                                }
                                 if !F::matches_row(filter_ref, candidate_row, read) {
                                     continue;
                                 }
@@ -122,11 +125,15 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, Q, P, F>
             let chunk = row / CHANGE_CHUNK_ROWS;
             let chunk_end = ((chunk + 1) * CHANGE_CHUNK_ROWS).min(len);
 
-            if gate.visits_chunk::<P>(chunk) && F::matches_chunk(filter, chunk, read) {
+            let active_mask = gate.active_mask(chunk);
+            if (P::KIND == ActivityPolicyKind::IncludeInactive || active_mask != 0)
+                && F::matches_chunk(filter, chunk, read)
+            {
                 for candidate_row in row..chunk_end {
-                    let Some(active) = gate.visit::<P>(candidate_row) else {
+                    let active = active_mask & (1 << (candidate_row % CHANGE_CHUNK_ROWS)) != 0;
+                    if P::KIND == ActivityPolicyKind::Active && !active {
                         continue;
-                    };
+                    }
                     if F::matches_row(filter, candidate_row, read) {
                         let item = Q::fetch(&mut fetch, candidate_row);
                         f(P::item(active, item));

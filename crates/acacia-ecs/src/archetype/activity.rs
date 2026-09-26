@@ -93,6 +93,11 @@ impl ActivityBits {
         self.raise_chunk_max(row, self.activation[row]);
     }
 
+    #[inline]
+    pub(crate) fn inactive_word(&self, chunk: usize) -> u64 {
+        self.inactive[chunk]
+    }
+
     /// Whether every row of `chunk` is inactive.
     pub(crate) fn chunk_inactive(&self, chunk: usize) -> bool {
         let start = chunk * WORD_BITS;
