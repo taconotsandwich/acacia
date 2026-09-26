@@ -8,7 +8,6 @@ pub struct DirectionalLight3D {
     pub color: Vec3,
     /// Illuminance in lux.
     pub intensity: f32,
-    pub enabled: bool,
 }
 
 impl Component for DirectionalLight3D {
@@ -22,7 +21,6 @@ impl Default for DirectionalLight3D {
         Self {
             color: Vec3::ONE,
             intensity: 100_000.0,
-            enabled: true,
         }
     }
 }
@@ -39,7 +37,6 @@ pub struct PointLight3D {
     pub intensity: f32,
     /// Attenuation cutoff distance.
     pub range: f32,
-    pub enabled: bool,
 }
 
 impl Component for PointLight3D {
@@ -54,7 +51,6 @@ impl Default for PointLight3D {
             color: Vec3::ONE,
             intensity: 800.0,
             range: 20.0,
-            enabled: true,
         }
     }
 }
@@ -71,7 +67,6 @@ pub struct SpotLight3D {
     pub inner_angle: f32,
     /// Outer cone angle in radians (light fades to zero at this cone).
     pub outer_angle: f32,
-    pub enabled: bool,
 }
 
 impl Component for SpotLight3D {
@@ -88,7 +83,6 @@ impl Default for SpotLight3D {
             range: 30.0,
             inner_angle: 0.3491,
             outer_angle: std::f32::consts::FRAC_PI_6,
-            enabled: true,
         }
     }
 }

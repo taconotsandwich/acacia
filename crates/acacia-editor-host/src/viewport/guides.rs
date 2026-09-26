@@ -41,7 +41,7 @@ impl ViewportRenderer {
             self.app
                 .world
                 .for_each_instance::<acacia_render2d::Camera2D>(Active, |entity, camera| {
-                    if entity == self.editor_camera_2d || !camera.enabled {
+                    if entity == self.editor_camera_2d {
                         return;
                     }
                     let position = self.camera2d_position(entity);

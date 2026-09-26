@@ -45,11 +45,11 @@ fn excludes_disabled_camera() {
         disabled,
         Camera3D {
             priority: 2,
-            enabled: false,
             ..make_camera()
         },
     );
     world.add_component(disabled, GlobalTransform3D::identity());
+    world.set_component_enabled::<Camera3D>(disabled, false);
 
     let jobs = camera_render_jobs(&world);
     assert_eq!(jobs.len(), 1);
@@ -104,7 +104,6 @@ fn excludes_disabled_overlay_in_stack() {
         overlay,
         Camera3D {
             priority: 100,
-            enabled: false,
             render_type: CameraRenderType::Overlay,
             ..make_camera()
         },
@@ -115,6 +114,7 @@ fn excludes_disabled_overlay_in_stack() {
     stack.add_overlay(base, overlay);
     world.insert_resource(stack);
 
+    world.set_component_enabled::<Camera3D>(overlay, false);
     let jobs = camera_render_jobs(&world);
     assert_eq!(
         jobs.iter().map(|job| job.entity).collect::<Vec<_>>(),

@@ -232,6 +232,22 @@ fn spawn_inactive(world: &mut World, failures: &mut Vec<String>) -> InactiveSet 
 #[test]
 #[ignore = "requires a GPU adapter and a baked player shader library"]
 fn inactive_entities_cost_no_frame_work() {
+    assert_no_frame_work(false);
+}
+
+#[test]
+#[ignore = "requires a GPU adapter and a baked player shader library"]
+fn disabled_components_cost_no_frame_work() {
+    assert_no_frame_work(true);
+}
+
+fn set_components_enabled(world: &mut World, entity: Entity, enabled: bool) {
+    for (type_id, _) in component_types(world, entity) {
+        world.set_instance_enabled_by_id(entity, type_id, 0, enabled);
+    }
+}
+
+fn assert_no_frame_work(components: bool) {
     let mut empty = oracle_app();
     empty.run_once();
     let empty_alive = empty.world.alive_count();
@@ -242,7 +258,16 @@ fn inactive_entities_cost_no_frame_work() {
     let mut app = oracle_app();
     app.run_once();
     let mut failures = Vec::new();
-    let inactive = spawn_inactive(&mut app.world, &mut failures);
+    let inactive = if components {
+        let entities = spawn_active(&mut app.world, &mut failures);
+        for &(_, entity) in &entities {
+            set_components_enabled(&mut app.world, entity, false);
+            assert!(app.world.is_active_in_hierarchy(entity));
+        }
+        InactiveSet { entities }
+    } else {
+        spawn_inactive(&mut app.world, &mut failures)
+    };
     let before: Vec<_> = inactive
         .entities
         .iter()
@@ -328,6 +353,16 @@ fn spawn_active(world: &mut World, failures: &mut Vec<String>) -> Vec<(&'static 
 #[test]
 #[ignore = "requires a GPU adapter and a baked player shader library"]
 fn enabling_catches_up_in_one_frame() {
+    assert_enabling_catches_up(false);
+}
+
+#[test]
+#[ignore = "requires a GPU adapter and a baked player shader library"]
+fn enabling_components_catches_up_in_one_frame() {
+    assert_enabling_catches_up(true);
+}
+
+fn assert_enabling_catches_up(components: bool) {
     let mut failures = Vec::new();
 
     let mut reference = oracle_app();
@@ -339,13 +374,21 @@ fn enabling_catches_up_in_one_frame() {
     app.run_once();
     let entities = spawn_active(&mut app.world, &mut failures);
     for &(_, entity) in &entities {
-        app.world.set_active(entity, false);
+        if components {
+            set_components_enabled(&mut app.world, entity, false);
+        } else {
+            app.world.set_active(entity, false);
+        }
     }
     for _ in 0..ROUND_TRIP_FRAMES {
         app.update();
     }
     for &(_, entity) in &entities {
-        app.world.set_active(entity, true);
+        if components {
+            set_components_enabled(&mut app.world, entity, true);
+        } else {
+            app.world.set_active(entity, true);
+        }
     }
     app.update();
 

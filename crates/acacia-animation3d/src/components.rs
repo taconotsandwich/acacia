@@ -137,8 +137,6 @@ pub struct Animator3D {
         group = crate::node_descriptors::FiniteF32Key
     )]
     pub speed: f32,
-    #[node_component(rename = "Enabled", default = true)]
-    pub enabled: bool,
     #[node_component(rename = "LodLevel", display = "LOD Level")]
     pub lod_level: u8,
     #[node_component(skip, default = HashMap::new())]
@@ -159,7 +157,6 @@ impl Animator3D {
             parameter_layout: layout.clone(),
             root_motion_mode: RootMotionMode::default(),
             speed: 1.0,
-            enabled: true,
             lod_level: 0,
             montage_instances: HashMap::new(),
             tag_tracker: ActiveTagTracker::new(),
@@ -176,7 +173,6 @@ impl Animator3D {
                 parameter_layout: ParameterLayout::default(),
                 root_motion_mode: RootMotionMode::default(),
                 speed: 1.0,
-                enabled: true,
                 lod_level: 0,
                 montage_instances: HashMap::new(),
                 tag_tracker: ActiveTagTracker::new(),
@@ -191,7 +187,6 @@ impl Animator3D {
             parameter_layout: compiled.parameter_layout.clone(),
             root_motion_mode: RootMotionMode::default(),
             speed: 1.0,
-            enabled: true,
             lod_level: 0,
             montage_instances: HashMap::new(),
             tag_tracker: ActiveTagTracker::new(),

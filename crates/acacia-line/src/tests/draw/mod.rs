@@ -62,9 +62,9 @@ fn collect_draws_skips_disabled_lines() {
     world.register_component::<LineRendererData>("LineRenderer3D");
     world.insert_resource(LineDrawLists::new());
     let entity = world.spawn();
-    let mut line = rebuild_line(&[Vec3::ZERO, Vec3::X], None, Vec3::ZERO);
-    line.enabled = false;
+    let line = rebuild_line(&[Vec3::ZERO, Vec3::X], None, Vec3::ZERO);
     world.add_component(entity, line);
+    world.set_component_enabled::<LineRendererData>(entity, false);
 
     let mut system = acacia_ecs::IntoSystem::into_system(line_renderer_collect_draws);
     system.initialize(&mut world);

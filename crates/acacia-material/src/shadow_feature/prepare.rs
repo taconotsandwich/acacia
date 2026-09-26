@@ -60,11 +60,8 @@ pub fn prepare_shadows(
     state.cascades.clear();
     state.local_shadows.clear();
 
-    let active_camera = cameras
-        .iter()
-        .filter(|(c, _)| c.enabled)
-        .max_by_key(|(c, _)| c.priority);
-    let csm_light = directional_lights.iter().find(|(l, _)| l.enabled);
+    let active_camera = cameras.iter().max_by_key(|(c, _)| c.priority);
+    let csm_light = directional_lights.iter().next();
     let atlas_size = config.atlas_size.max(1);
 
     let cascade_count = if active_camera.is_some() && csm_light.is_some() {
@@ -99,15 +96,13 @@ pub fn prepare_shadows(
     let use_spot_array = supports_multiview_views(&gpu, SPOT_MULTIVIEW_VIEWS);
 
     let mut planned_local_slots = 0u32;
-    for (light, _) in point_lights.iter() {
-        if light.enabled
-            && planned_local_slots + POINT_SHADOW_FACE_COUNT <= MAX_LOCAL_SHADOW_SLOTS as u32
-        {
+    for _ in point_lights.iter() {
+        if planned_local_slots + POINT_SHADOW_FACE_COUNT <= MAX_LOCAL_SHADOW_SLOTS as u32 {
             planned_local_slots += POINT_SHADOW_FACE_COUNT;
         }
     }
-    for (light, _) in spot_lights.iter() {
-        if light.enabled && planned_local_slots < MAX_LOCAL_SHADOW_SLOTS as u32 {
+    for _ in spot_lights.iter() {
+        if planned_local_slots < MAX_LOCAL_SHADOW_SLOTS as u32 {
             planned_local_slots += 1;
         }
     }
@@ -177,9 +172,6 @@ pub fn prepare_shadows(
     let mut assigned_directional_shadow = false;
 
     for (light, transform) in directional_lights.iter() {
-        if !light.enabled {
-            continue;
-        }
         if gpu_lights.len() >= MAX_LIGHTS_3D {
             break;
         }
@@ -207,9 +199,6 @@ pub fn prepare_shadows(
     // Spot VPs accumulated per multiview window for upload (array path only).
     let mut spot_window_vps: Vec<Vec<Mat4>> = vec![Vec::new(); SPOT_MULTIVIEW_WINDOWS as usize];
     for (light, transform) in point_lights.iter() {
-        if !light.enabled {
-            continue;
-        }
         if gpu_lights.len() >= MAX_LIGHTS_3D {
             break;
         }
@@ -292,9 +281,6 @@ pub fn prepare_shadows(
     }
 
     for (light, transform) in spot_lights.iter() {
-        if !light.enabled {
-            continue;
-        }
         if gpu_lights.len() >= MAX_LIGHTS_3D {
             break;
         }

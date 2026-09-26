@@ -79,7 +79,6 @@ pub struct FfiCamera2D {
     pub target_texture: u64,
     pub culling_mask: u32,
     pub priority: i32,
-    pub enabled: u8,
     pub clear_mode: u8,
 }
 
@@ -114,7 +113,7 @@ impl FfiLightType2D {
 /// Fields that are not relevant for a given `light_type` are present for
 /// padding / alignment parity and should be treated as zero on read.
 ///
-/// Layout (40 bytes on all targets, all fields `f32` or `i32`/`u8`):
+/// Layout (36 bytes on all targets, all fields `f32` or `i32`):
 ///   - `light_type`  : i32  — FfiLightType2D discriminator
 ///   - `color_r/g/b` : f32  — linear-RGB, no alpha
 ///   - `intensity`   : f32  — linear multiplier
@@ -122,9 +121,6 @@ impl FfiLightType2D {
 ///   - `falloff`     : f32  — PointLight2D exponent (1=linear, 2=quadratic)
 ///   - `direction_x` : f32  — DirectionalLight2D normalized direction X
 ///   - `direction_y` : f32  — DirectionalLight2D normalized direction Y
-///   - `enabled`     : u8   — 0 = disabled, non-zero = enabled (unused by 2D
-///     lights today but kept for ABI parity with FfiLight)
-///   - 3 bytes implicit trailing padding
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiLight2D {
@@ -137,7 +133,6 @@ pub struct FfiLight2D {
     pub falloff: f32,
     pub direction_x: f32,
     pub direction_y: f32,
-    pub enabled: u8,
 }
 
 /// FFI-safe boolean (0 = false, non-zero = true).

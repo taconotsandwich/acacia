@@ -13,11 +13,7 @@ pub fn prepare_camera_uniforms(
         return;
     };
 
-    let Some((camera, transform)) = cameras
-        .iter()
-        .filter(|(c, _)| c.enabled)
-        .max_by_key(|(c, _)| c.priority)
-    else {
+    let Some((camera, transform)) = cameras.iter().max_by_key(|(c, _)| c.priority) else {
         return;
     };
 
@@ -124,9 +120,6 @@ pub fn collect_draw_lists(
         renderables.iter()
     {
         if skinned_renderer.is_some() {
-            continue;
-        }
-        if !renderer.enabled {
             continue;
         }
         if !visibility.test(entity.index()) {
@@ -254,9 +247,6 @@ pub fn collect_draw_lists(
         for (entity, transform, mesh_filter, renderer, skinned_renderer, crossfade) in
             skinned_renderables.iter()
         {
-            if !renderer.enabled {
-                continue;
-            }
             if !visibility.test(entity.index()) {
                 continue;
             }

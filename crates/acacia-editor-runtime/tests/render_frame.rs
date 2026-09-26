@@ -84,7 +84,6 @@ Mesh = "00000000-0000-0000-0000-0000000000f0"
 
 [node.components.MeshRenderer3D]
 Material = "00000000-0000-0000-0000-0000000000f1"
-Enabled = true
 "#;
 
 // A camera plus an animated node, written the way the editor saves a scene:
@@ -121,11 +120,10 @@ name = "Animated"
 order = 1
 dimension = "3d"
 
-# Animator3D: Speed = 1.0, LodLevel = 0, Enabled = true.
+# Animator3D: Speed = 1.0, LodLevel = 0.
 [node.components.267c3952-600c-59c9-a66a-1cdf91bddbbb.fields]
 17ed646f-2c2e-5b4e-b8c7-55108950a3ee = 1.0
 2003feab-64c3-541d-b854-4d0debbbe0cc = 0
-9086343c-d216-51b1-b733-aed4377e5aee = true
 "#;
 
 const UI_DOCUMENT_ID: &str = "11111111-1111-4111-8111-111111111111";

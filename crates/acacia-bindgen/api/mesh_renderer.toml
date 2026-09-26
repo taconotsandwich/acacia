@@ -15,7 +15,6 @@ csharp_name = "FfiMeshRenderer"
 fields = [
     { name = "material", type = "AssetRef<Material>" },
     { name = "sort_order", type = "u16" },
-    { name = "enabled", type = "u8" },
     { name = "sort_layer", type = "u8" },
     { name = "casts_shadows", type = "u8" },
 ]
@@ -46,7 +45,6 @@ fields = [
     { name = "priority", type = "i32" },
     { name = "layer_mask", type = "u32" },
     { name = "channels", type = "u8" },
-    { name = "enabled", type = "u8" },
 ]
 
 [[types]]
@@ -59,7 +57,6 @@ fields = [
     { name = "size_x", type = "f32" },
     { name = "size_y", type = "f32" },
     { name = "sort_order", type = "u16" },
-    { name = "enabled", type = "u8" },
     { name = "sort_layer", type = "u8" },
 ]
 

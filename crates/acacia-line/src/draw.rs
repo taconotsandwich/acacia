@@ -81,9 +81,6 @@ pub fn line_renderer_collect_draws(
     draw_lists.clear();
 
     for (entity, line, transform) in lines.iter() {
-        if !line.enabled {
-            continue;
-        }
         if line.mesh.is_empty() {
             continue;
         }
@@ -99,7 +96,7 @@ pub fn line_renderer_collect_draws(
     }
 
     for (entity, trail) in trails.iter() {
-        if !trail.enabled || trail.mesh.is_empty() {
+        if trail.mesh.is_empty() {
             continue;
         }
         push_mesh_draw(

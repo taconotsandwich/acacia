@@ -8,7 +8,6 @@ fn component_name_matches_3d_public_api() {
 #[test]
 fn rebuild_mesh_generates_cache_and_clears_dirty() {
     let mut line = LineRendererData::default();
-    assert!(line.enabled);
     line.set_positions(&[Vec3::ZERO, Vec3::X, Vec3::new(2.0, 0.0, 0.0)]);
     line.start_width = 0.5;
     line.end_width = 1.0;

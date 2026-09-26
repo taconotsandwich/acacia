@@ -359,9 +359,9 @@ impl ViewportRenderer {
                 }
             });
         for entity in others {
-            if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(entity) {
-                camera.enabled = false;
-            }
+            self.app
+                .world
+                .set_component_enabled::<Camera3D>(entity, false);
         }
     }
 }

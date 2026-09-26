@@ -35,7 +35,6 @@ fn point_light2d_round_trip() {
         falloff: 2.0,
         direction_x: 0.0,
         direction_y: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light2d_set(entity, &light as *const FfiLight2D) };
     assert_eq!(status, StatusCode::Ok);
@@ -50,7 +49,6 @@ fn point_light2d_round_trip() {
         falloff: 0.0,
         direction_x: 0.0,
         direction_y: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light2d_get(entity, &mut out as *mut FfiLight2D) };
     assert_eq!(status, StatusCode::Ok);
@@ -59,7 +57,6 @@ fn point_light2d_round_trip() {
     assert_eq!(out.intensity, 4.0);
     assert_eq!(out.radius, 10.0);
     assert_eq!(out.falloff, 2.0);
-    assert_eq!(out.enabled, 0);
 
     clear_world_ptr();
 }
@@ -83,7 +80,6 @@ fn directional_light2d_round_trip() {
         falloff: 0.0,
         direction_x: 0.0,
         direction_y: -1.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light2d_set(entity, &light as *const FfiLight2D) };
     assert_eq!(status, StatusCode::Ok);
@@ -98,7 +94,6 @@ fn directional_light2d_round_trip() {
         falloff: 0.0,
         direction_x: 0.0,
         direction_y: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light2d_get(entity, &mut out as *mut FfiLight2D) };
     assert_eq!(status, StatusCode::Ok);
@@ -106,7 +101,6 @@ fn directional_light2d_round_trip() {
     assert_eq!(out.direction_x, 0.0);
     assert_eq!(out.direction_y, -1.0);
     assert_eq!(out.intensity, 2.0);
-    assert_eq!(out.enabled, 0);
 
     clear_world_ptr();
 }
@@ -130,7 +124,6 @@ fn ambient_light2d_round_trip() {
         falloff: 0.0,
         direction_x: 0.0,
         direction_y: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light2d_set(entity, &light as *const FfiLight2D) };
     assert_eq!(status, StatusCode::Ok);
@@ -145,14 +138,12 @@ fn ambient_light2d_round_trip() {
         falloff: 0.0,
         direction_x: 0.0,
         direction_y: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light2d_get(entity, &mut out as *mut FfiLight2D) };
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(out.light_type, FfiLightType2D::AMBIENT);
     assert_eq!(out.color_b, 0.15);
     assert_eq!(out.intensity, 0.3);
-    assert_eq!(out.enabled, 0);
 
     clear_world_ptr();
 }
@@ -173,7 +164,6 @@ fn light2d_set_rejects_invalid_ffi_values() {
         falloff: 2.0,
         direction_x: 0.0,
         direction_y: 0.0,
-        enabled: 1,
     };
 
     light.light_type = FfiLightType2D(255);
@@ -183,13 +173,6 @@ fn light2d_set_rejects_invalid_ffi_values() {
     );
 
     light.light_type = FfiLightType2D::POINT;
-    light.enabled = 2;
-    assert_eq!(
-        unsafe { acacia_light2d_set(entity, &light as *const FfiLight2D) },
-        StatusCode::InvalidArgument
-    );
-
-    light.enabled = 1;
     light.color_g = 2.0;
     assert_eq!(
         unsafe { acacia_light2d_set(entity, &light as *const FfiLight2D) },
@@ -267,7 +250,6 @@ fn light2d_get_dead_entity() {
         falloff: 0.0,
         direction_x: 0.0,
         direction_y: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light2d_get(entity, &mut out as *mut FfiLight2D) };
     assert_eq!(status, StatusCode::EntityDead);
@@ -291,7 +273,6 @@ fn light2d_get_no_component() {
         falloff: 0.0,
         direction_x: 0.0,
         direction_y: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light2d_get(entity, &mut out as *mut FfiLight2D) };
     assert_eq!(status, StatusCode::ComponentNotFound);
@@ -312,7 +293,6 @@ fn light2d_get_no_world() {
         falloff: 0.0,
         direction_x: 0.0,
         direction_y: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light2d_get(FfiEntity(1), &mut out as *mut FfiLight2D) };
     assert_eq!(status, StatusCode::InternalError);

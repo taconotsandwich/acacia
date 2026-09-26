@@ -10,7 +10,7 @@ struct MainCameraSelector3D<T> {
 
 impl<T> MainCameraSelector3D<T> {
     fn consider(&mut self, entity: Entity, camera: &Camera3D, value: T) {
-        if !camera.enabled || camera.render_type != CameraRenderType::Base {
+        if camera.render_type != CameraRenderType::Base {
             return;
         }
         let wins = self.selected.as_ref().is_none_or(|(best_entity, best, _)| {
@@ -57,11 +57,15 @@ pub fn render_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransfo
     let current = world
         .get_resource::<CurrentRenderCamera>()
         .and_then(|current| current.entity)
-        .filter(|&entity| world.is_active_in_hierarchy(entity))
+        .filter(|&entity| {
+            world.is_active_in_hierarchy(entity)
+                && world.is_component_enabled::<Camera3D>(entity)
+                && world.is_component_enabled::<GlobalTransform3D>(entity)
+        })
         .and_then(|entity| {
             let camera = world.get_component::<Camera3D>(entity)?;
             let transform = world.get_component::<GlobalTransform3D>(entity)?;
-            camera.enabled.then(|| (entity, camera.clone(), *transform))
+            Some((entity, camera.clone(), *transform))
         });
     current.or_else(|| main_camera3d(world))
 }

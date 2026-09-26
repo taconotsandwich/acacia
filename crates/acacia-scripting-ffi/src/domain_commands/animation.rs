@@ -79,15 +79,6 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
                 }
             }
         }
-        AnimationCommand::SetAnimator3DEnabled { entity, enabled } => {
-            if world.is_alive(entity) {
-                if let Some(animator) =
-                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
-                {
-                    animator.enabled = enabled;
-                }
-            }
-        }
         AnimationCommand::SetAnimator3DRootMotionMode { entity, mode } => {
             if world.is_alive(entity) {
                 if let Some(animator) =

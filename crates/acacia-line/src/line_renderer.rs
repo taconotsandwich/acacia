@@ -49,8 +49,6 @@ struct LineMeshInputKey {
 /// user-supplied points. Supports width/color gradients and UV texture mapping.
 #[derive(Debug, Clone)]
 pub struct LineRendererData {
-    /// Whether this renderer emits draw commands.
-    pub enabled: bool,
     /// Ordered list of polyline points.
     pub points: Vec<Vec3>,
     /// Width at the start of the line.
@@ -88,7 +86,6 @@ impl Component for LineRendererData {
 impl Default for LineRendererData {
     fn default() -> Self {
         Self {
-            enabled: true,
             points: Vec::new(),
             start_width: 1.0,
             end_width: 1.0,
@@ -245,9 +242,6 @@ pub fn line_renderer_rebuild_meshes(
 ) {
     let camera_position = active_camera_position(cameras);
     for (line, transform) in lines.iter_mut() {
-        if !line.enabled {
-            continue;
-        }
         line.rebuild_mesh(transform, camera_position);
     }
 }

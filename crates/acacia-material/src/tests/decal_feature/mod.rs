@@ -63,7 +63,6 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
         low,
         Decal {
             material: AssetId::new(),
-            enabled: true,
             priority: 20,
             layer_mask: u32::MAX,
             channels: DecalChannels::ALBEDO,
@@ -76,7 +75,6 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
         high,
         Decal {
             material: AssetId::new(),
-            enabled: true,
             priority: 10,
             layer_mask: u32::MAX,
             channels: DecalChannels::ALBEDO,
@@ -89,7 +87,6 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
         also_high,
         Decal {
             material: AssetId::new(),
-            enabled: true,
             priority: 10,
             layer_mask: u32::MAX,
             channels: DecalChannels::NORMAL,
@@ -124,7 +121,6 @@ fn collect_decal_render_items_skips_empty_channels() {
         entity,
         Decal {
             material: AssetId::new(),
-            enabled: true,
             priority: 0,
             layer_mask: u32::MAX,
             channels: DecalChannels::NONE,
@@ -146,12 +142,13 @@ fn collect_decal_render_items_skips_disabled_decals() {
         entity,
         Decal {
             material: AssetId::new(),
-            enabled: false,
             priority: 0,
             layer_mask: u32::MAX,
             channels: DecalChannels::ALBEDO,
         },
     );
+
+    world.set_component_enabled::<Decal>(entity, false);
 
     assert!(collect_decal_render_items(&world).is_empty());
 }
@@ -170,7 +167,6 @@ fn collect_decal_render_items_filters_layer_mask() {
         rejected,
         Decal {
             material: AssetId::new(),
-            enabled: true,
             priority: 0,
             layer_mask: 0b0100,
             channels: DecalChannels::ALBEDO,
@@ -184,7 +180,6 @@ fn collect_decal_render_items_filters_layer_mask() {
         accepted,
         Decal {
             material: AssetId::new(),
-            enabled: true,
             priority: 0,
             layer_mask: 0b0100,
             channels: DecalChannels::ALBEDO,

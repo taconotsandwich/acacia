@@ -81,8 +81,6 @@ impl MeshFilter3D {
 pub struct MeshRenderer3D {
     #[node_component(rename = "Material")]
     pub material: MaterialId,
-    #[node_component(rename = "Enabled", default = true)]
-    pub enabled: bool,
     #[node_component(rename = "SortLayer")]
     pub sort_layer: u8,
     #[node_component(rename = "SortOrder")]
@@ -101,7 +99,6 @@ impl Default for MeshRenderer3D {
     fn default() -> Self {
         Self {
             material: MaterialId(AssetId::new()),
-            enabled: true,
             sort_layer: 0,
             sort_order: 0,
             casts_shadows: true,
@@ -113,7 +110,6 @@ impl Default for MeshRenderer3D {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct BillboardRenderer {
     pub material: MaterialId,
-    pub enabled: bool,
     pub size: Vec2,
     pub sort_layer: u8,
     pub sort_order: u16,
@@ -129,7 +125,6 @@ impl Default for BillboardRenderer {
     fn default() -> Self {
         Self {
             material: MaterialId(AssetId::NIL),
-            enabled: true,
             size: Vec2::ONE,
             sort_layer: 0,
             sort_order: 0,

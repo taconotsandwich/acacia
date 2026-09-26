@@ -139,7 +139,6 @@ fn sample_light(intensity: f32) -> FfiLight {
         range: 10.0,
         inner_angle: 0.1,
         outer_angle: 0.2,
-        enabled: 1,
     }
 }
 

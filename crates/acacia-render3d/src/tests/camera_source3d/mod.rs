@@ -52,11 +52,11 @@ fn collect_camera_sources_skips_disabled_camera3d() {
     world.add_component(
         disabled,
         Camera3D {
-            enabled: false,
             ..Camera3D::default()
         },
     );
 
+    world.set_component_enabled::<Camera3D>(disabled, false);
     assert!(collect_camera_sources(&world).is_empty());
 }
 

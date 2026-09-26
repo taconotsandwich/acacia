@@ -49,8 +49,9 @@ fn spawn_terrain(app: &mut App, grid: UVec2, tile_world_size: f32) {
 
 fn spawn_source(app: &mut App, position: Vec3, enabled: bool) {
     let entity = app.world.spawn();
+    app.world.add_component(entity, TerrainStreamingSource {});
     app.world
-        .add_component(entity, TerrainStreamingSource { enabled });
+        .set_component_enabled::<TerrainStreamingSource>(entity, enabled);
     app.world.add_component(
         entity,
         GlobalTransform3D {

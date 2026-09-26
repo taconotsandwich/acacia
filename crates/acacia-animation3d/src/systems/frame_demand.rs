@@ -7,7 +7,6 @@ struct AnimationFrameDemandSnapshot {
     parameter_revision: u64,
     montage_count: usize,
     speed_bits: u32,
-    enabled: bool,
     lod_level: u8,
     root_motion_mode: RootMotionMode,
 }
@@ -20,7 +19,6 @@ impl AnimationFrameDemandSnapshot {
             parameter_revision: animator.parameters.revision(),
             montage_count: animator.montage_instances().len(),
             speed_bits: animator.speed.to_bits(),
-            enabled: animator.enabled,
             lod_level: animator.lod_level,
             root_motion_mode: animator.root_motion_mode,
         }
@@ -79,9 +77,6 @@ fn animation_requires_another_frame(
     animator: &Animator3D,
     evaluation_cache: &AnimationEvaluationCache,
 ) -> bool {
-    if !animator.enabled {
-        return false;
-    }
     let Some(skeleton) = skeleton_ref.skeleton.get() else {
         return false;
     };

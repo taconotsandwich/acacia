@@ -54,10 +54,7 @@ fn main_camera_skips_inactive_disabled_and_overlay_cameras() {
     let inactive = spawn_camera(&mut world, 5);
     world.set_active(inactive, false);
     let disabled = spawn_camera(&mut world, 6);
-    world
-        .get_component_mut::<Camera3D>(disabled)
-        .expect("camera")
-        .enabled = false;
+    world.set_component_enabled::<Camera3D>(disabled, false);
     let overlay = spawn_camera(&mut world, 7);
     world
         .get_component_mut::<Camera3D>(overlay)
@@ -90,11 +87,6 @@ fn render_camera_falls_back_when_the_drawn_camera_became_inactive() {
 
 #[test]
 fn select_main_camera_applies_the_main_camera_rule_to_given_candidates() {
-    let disabled = Camera3D {
-        priority: 9,
-        enabled: false,
-        ..Camera3D::default()
-    };
     let overlay = Camera3D {
         priority: 8,
         render_type: CameraRenderType::Overlay,
@@ -105,7 +97,6 @@ fn select_main_camera_applies_the_main_camera_rule_to_given_candidates() {
         ..Camera3D::default()
     };
     let candidates = [
-        (Entity::new(4, 0), disabled, ()),
         (Entity::new(3, 0), overlay, ()),
         (Entity::new(2, 0), base.clone(), ()),
         (Entity::new(1, 0), base, ()),
@@ -114,4 +105,19 @@ fn select_main_camera_applies_the_main_camera_rule_to_given_candidates() {
     let selected = select_main_camera3d(candidates).map(|(entity, _, ())| entity);
 
     assert_eq!(selected, Some(Entity::new(1, 0)));
+}
+
+#[test]
+fn render_camera_falls_back_when_drawn_components_are_disabled() {
+    let mut world = world();
+    let main = spawn_camera(&mut world, 5);
+    let drawn = spawn_camera(&mut world, 0);
+    draw(&mut world, drawn);
+    world.set_component_enabled::<Camera3D>(drawn, false);
+    assert_eq!(render_entity(&world), Some(main));
+    world.set_component_enabled::<Camera3D>(drawn, true);
+    world.set_component_enabled::<GlobalTransform3D>(drawn, false);
+    assert_eq!(render_entity(&world), Some(main));
+    world.set_component_enabled::<GlobalTransform3D>(drawn, true);
+    assert_eq!(render_entity(&world), Some(drawn));
 }

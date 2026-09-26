@@ -89,7 +89,6 @@ pub unsafe extern "C" fn acacia_mesh_renderer_set(
                 e,
                 ffi_mr.material,
                 ffi_mr.sort_order,
-                ffi_mr.enabled,
                 ffi_mr.sort_layer,
                 ffi_mr.casts_shadows,
             );

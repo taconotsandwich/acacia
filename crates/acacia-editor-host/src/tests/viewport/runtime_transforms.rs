@@ -59,12 +59,7 @@ fn gizmo_follows_the_node_immediately_after_a_reload_world_transform_edit() {
     renderer.update_gizmo();
     for &e in &renderer.gizmo_axes {
         assert!(
-            renderer
-                .app
-                .world
-                .get_component::<MeshRenderer3D>(e)
-                .unwrap()
-                .enabled,
+            renderer.app.world.is_component_enabled::<MeshRenderer3D>(e),
             "gizmo should be visible for the initial selection"
         );
     }
@@ -78,12 +73,7 @@ fn gizmo_follows_the_node_immediately_after_a_reload_world_transform_edit() {
 
     for &e in &renderer.gizmo_axes {
         assert!(
-            renderer
-                .app
-                .world
-                .get_component::<MeshRenderer3D>(e)
-                .unwrap()
-                .enabled,
+            renderer.app.world.is_component_enabled::<MeshRenderer3D>(e),
             "gizmo must stay visible immediately after a reload_world transform edit"
         );
     }

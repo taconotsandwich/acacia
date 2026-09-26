@@ -21,7 +21,6 @@ pub fn register_billboard_renderer_descriptor(registry: &mut NodeComponentRegist
             "Billboard Renderer",
             vec![
                 asset_ref_field("material", "Material"),
-                field("enabled", "Enabled", desc::FieldType::Bool),
                 field("size", "Size", desc::FieldType::Vec2),
                 field("sort_layer", "Sort Layer", desc::FieldType::U32),
                 field("sort_order", "Sort Order", desc::FieldType::U32),

@@ -259,7 +259,6 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
                 far: 1000.0,
             },
             priority: 0,
-            enabled: true,
             ..Default::default()
         },
     );

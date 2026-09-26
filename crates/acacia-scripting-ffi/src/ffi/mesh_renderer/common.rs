@@ -43,7 +43,6 @@ pub(crate) fn write_mesh_filter(
 pub struct FfiMeshRenderer {
     pub material: [u8; 16],
     pub sort_order: u16,
-    pub enabled: u8,
     pub sort_layer: u8,
     pub casts_shadows: u8,
 }
@@ -53,7 +52,6 @@ impl From<MeshRenderer3D> for FfiMeshRenderer {
         FfiMeshRenderer {
             material: *mr.material.0.uuid().as_bytes(),
             sort_order: mr.sort_order,
-            enabled: if mr.enabled { 1 } else { 0 },
             sort_layer: mr.sort_layer,
             casts_shadows: if mr.casts_shadows { 1 } else { 0 },
         }
@@ -65,7 +63,6 @@ impl From<FfiMeshRenderer> for MeshRenderer3D {
         MeshRenderer3D {
             material: MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))),
             sort_order: ffi.sort_order,
-            enabled: ffi.enabled != 0,
             sort_layer: ffi.sort_layer,
             casts_shadows: ffi.casts_shadows != 0,
         }
@@ -90,7 +87,6 @@ pub(super) fn require_bool_byte(value: u8, name: &str) -> Result<(), StatusCode>
 }
 
 pub(super) fn validate_mesh_renderer(data: &FfiMeshRenderer) -> Result<(), StatusCode> {
-    require_bool_byte(data.enabled, "enabled")?;
     require_bool_byte(data.casts_shadows, "casts_shadows")?;
     Ok(())
 }
@@ -104,7 +100,6 @@ pub(super) fn ffi_from_pending_mesh_renderer(
         None => FfiMeshRenderer {
             material: pending.material?,
             sort_order: pending.sort_order?,
-            enabled: pending.enabled?,
             sort_layer: pending.sort_layer?,
             casts_shadows: pending.casts_shadows?,
         },
@@ -114,9 +109,6 @@ pub(super) fn ffi_from_pending_mesh_renderer(
     }
     if let Some(sort_order) = pending.sort_order {
         out.sort_order = sort_order;
-    }
-    if let Some(enabled) = pending.enabled {
-        out.enabled = enabled;
     }
     if let Some(sort_layer) = pending.sort_layer {
         out.sort_layer = sort_layer;

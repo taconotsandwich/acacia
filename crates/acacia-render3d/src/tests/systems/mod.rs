@@ -159,15 +159,17 @@ fn disabled_camera_not_selected() {
             far: 100.0,
         },
         priority: 0,
-        enabled: false,
         ..Default::default()
     };
 
-    let cameras = [(camera, GlobalTransform3D::identity())];
-    let selected = cameras
-        .iter()
-        .filter(|(c, _)| c.enabled)
-        .max_by_key(|(c, _)| c.priority);
+    let mut world = acacia_ecs::World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    let entity = world.spawn();
+    world.add_component(entity, camera);
+    world.add_component(entity, GlobalTransform3D::identity());
+    world.set_component_enabled::<Camera3D>(entity, false);
+    let selected = crate::main_camera3d(&world);
     assert!(selected.is_none(), "disabled camera should not be selected");
 }
 
@@ -175,12 +177,10 @@ fn disabled_camera_not_selected() {
 fn highest_priority_camera_selected() {
     let cam_low = Camera3D {
         priority: 0,
-        enabled: true,
         ..make_camera()
     };
     let cam_high = Camera3D {
         priority: 10,
-        enabled: true,
         ..make_camera()
     };
 
@@ -188,10 +188,7 @@ fn highest_priority_camera_selected() {
         (&cam_low, GlobalTransform3D::identity()),
         (&cam_high, GlobalTransform3D::identity()),
     ];
-    let selected = cameras
-        .iter()
-        .filter(|(c, _)| c.enabled)
-        .max_by_key(|(c, _)| c.priority);
+    let selected = cameras.iter().max_by_key(|(c, _)| c.priority);
     assert_eq!(selected.unwrap().0.priority, 10);
 }
 

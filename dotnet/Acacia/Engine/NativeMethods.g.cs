@@ -461,54 +461,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Get whether the Animator3D is enabled (writes 0 or 1).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_enabled")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator3d_get_enabled_native(Entity entity, IntPtr @out);
-
-    internal static StatusCode acacia_animator3d_get_enabled(Entity entity, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator3d_get_enabled_native(entity, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator3d_get_enabled_native(entity, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_get_enabled", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Enable or disable the Animator3D (0 = disabled, non-zero = enabled).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_enabled")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator3d_set_enabled_native(Entity entity, byte enabled);
-
-    internal static StatusCode acacia_animator3d_set_enabled(Entity entity, byte enabled)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator3d_set_enabled_native(entity, enabled);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator3d_set_enabled_native(entity, enabled);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_set_enabled", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Get the root motion mode as a RootMotionMode enum value.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_root_motion_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10915,54 +10867,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read whether the LineRenderer3D emits draw commands.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_get_enabled")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_get_enabled_native(Entity entity, IntPtr @out);
-
-    internal static StatusCode acacia_line_renderer3d_get_enabled(Entity entity, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_line_renderer3d_get_enabled_native(entity, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_line_renderer3d_get_enabled_native(entity, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_get_enabled", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set whether the LineRenderer3D emits draw commands.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_enabled")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_set_enabled_native(Entity entity, byte value);
-
-    internal static StatusCode acacia_line_renderer3d_set_enabled(Entity entity, byte value)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_line_renderer3d_set_enabled_native(entity, value);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_line_renderer3d_set_enabled_native(entity, value);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_enabled", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set the number of points in the LineRenderer3D component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_point_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19844,54 +19748,6 @@ internal static partial class NativeMethods
         }
     }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read whether the TrailRenderer3D updates and emits draw data.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_get_enabled")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_trail_renderer3d_get_enabled_native(Entity entity, IntPtr @out);
-
-    internal static StatusCode acacia_trail_renderer3d_get_enabled(Entity entity, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_trail_renderer3d_get_enabled_native(entity, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_trail_renderer3d_get_enabled_native(entity, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_get_enabled", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set whether the TrailRenderer3D updates and emits draw data.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_enabled")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_trail_renderer3d_set_enabled_native(Entity entity, byte value);
-
-    internal static StatusCode acacia_trail_renderer3d_set_enabled(Entity entity, byte value)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_trail_renderer3d_set_enabled_native(entity, value);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_trail_renderer3d_set_enabled_native(entity, value);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_enabled", __ffiStart);
-        }
-    }
-
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set the TrailRenderer3D lifetime in seconds.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_time")]

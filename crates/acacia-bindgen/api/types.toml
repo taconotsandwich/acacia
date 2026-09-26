@@ -110,7 +110,6 @@ fields = [
     { name = "target_texture", type = "u64" },
     { name = "culling_mask", type = "u32" },
     { name = "priority", type = "i32" },
-    { name = "enabled", type = "u8" },
     { name = "clear_mode", type = "u8" },
 ]
 

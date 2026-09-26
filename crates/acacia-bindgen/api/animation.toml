@@ -171,24 +171,6 @@ params = [
 doc = "Set the playback speed multiplier of the Animator3D."
 
 [[functions]]
-name = "acacia_animator3d_get_enabled"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut u8" },
-]
-doc = "Get whether the Animator3D is enabled (writes 0 or 1)."
-
-[[functions]]
-name = "acacia_animator3d_set_enabled"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "enabled", type = "u8" },
-]
-doc = "Enable or disable the Animator3D (0 = disabled, non-zero = enabled)."
-
-[[functions]]
 name = "acacia_animator3d_get_root_motion_mode"
 returns = "StatusCode"
 params = [

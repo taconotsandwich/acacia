@@ -239,7 +239,6 @@ struct acacia_light {
     float range;
     float inner_angle;
     float outer_angle;
-    uint8_t enabled;
 };
 
 struct acacia_b_vec3 {
@@ -268,7 +267,6 @@ struct acacia_b_vec2 {
 struct acacia_mesh_renderer {
     acacia_asset_ref_t material;
     uint16_t sort_order;
-    uint8_t enabled;
     uint8_t sort_layer;
     uint8_t casts_shadows;
 };
@@ -289,7 +287,6 @@ struct acacia_billboard_renderer {
     float size_x;
     float size_y;
     uint16_t sort_order;
-    uint8_t enabled;
     uint8_t sort_layer;
 };
 
@@ -622,7 +619,6 @@ struct acacia_camera3_d {
     int32_t priority;
     uint64_t target_texture;
     uint32_t culling_mask;
-    uint8_t enabled;
     acacia_projection_type projection_type;
     acacia_camera_clear_mode clear_mode;
     acacia_camera_render_type render_type;
@@ -694,7 +690,6 @@ struct acacia_light2_d {
     float falloff;
     float direction_x;
     float direction_y;
-    uint8_t enabled;
 };
 
 struct acacia_decal {
@@ -702,7 +697,6 @@ struct acacia_decal {
     int32_t priority;
     uint32_t layer_mask;
     uint8_t channels;
-    uint8_t enabled;
 };
 
 struct acacia_ffi_replication_bridge_lease {
@@ -862,7 +856,6 @@ struct acacia_camera2_d {
     uint64_t target_texture;
     uint32_t culling_mask;
     int32_t priority;
-    uint8_t enabled;
     uint8_t clear_mode;
 };
 
@@ -1110,8 +1103,6 @@ acacia_status_code acacia_animator3d_set_graph(acacia_entity entity, const uint8
 acacia_status_code acacia_animator3d_graph(acacia_entity entity, uint8_t* out_asset_id_ptr);
 acacia_status_code acacia_animator3d_get_speed(acacia_entity entity, float* out);
 acacia_status_code acacia_animator3d_set_speed(acacia_entity entity, float speed);
-acacia_status_code acacia_animator3d_get_enabled(acacia_entity entity, uint8_t* out);
-acacia_status_code acacia_animator3d_set_enabled(acacia_entity entity, uint8_t enabled);
 acacia_status_code acacia_animator3d_get_root_motion_mode(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_animator3d_set_root_motion_mode(acacia_entity entity, uint8_t mode);
 acacia_status_code acacia_animator3d_get_root_motion_delta(acacia_entity entity, acacia_root_motion_delta* out);
@@ -1562,8 +1553,6 @@ acacia_status_code acacia_collision_matrix_2d_enable(uint8_t layer_a, uint8_t la
 acacia_status_code acacia_collision_matrix_2d_disable(uint8_t layer_a, uint8_t layer_b);
 acacia_status_code acacia_light_get(acacia_entity entity, acacia_light* out);
 acacia_status_code acacia_light_set(acacia_entity entity, const acacia_light* data);
-acacia_status_code acacia_line_renderer3d_get_enabled(acacia_entity entity, uint8_t* out);
-acacia_status_code acacia_line_renderer3d_set_enabled(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_line_renderer3d_set_point_count(acacia_entity entity, int32_t count);
 acacia_status_code acacia_line_renderer3d_set_position(acacia_entity entity, int32_t index, float x, float y, float z);
 acacia_status_code acacia_line_renderer3d_get_position(acacia_entity entity, int32_t index, float* out_x, float* out_y, float* out_z);
@@ -1992,8 +1981,6 @@ uint64_t acacia_time_get_fixed_tick_count(void);
 double acacia_time_get_elapsed(void);
 float acacia_time_get_scale(void);
 acacia_status_code acacia_time_set_scale(float scale);
-acacia_status_code acacia_trail_renderer3d_get_enabled(acacia_entity entity, uint8_t* out);
-acacia_status_code acacia_trail_renderer3d_set_enabled(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_trail_renderer3d_set_time(acacia_entity entity, float time);
 acacia_status_code acacia_trail_renderer3d_set_min_vertex_distance(acacia_entity entity, float distance);
 acacia_status_code acacia_trail_renderer3d_set_start_width(acacia_entity entity, float width);

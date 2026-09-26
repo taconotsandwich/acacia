@@ -376,7 +376,11 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
         let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
             continue;
         };
-        if !renderer.enabled || !visibility.test(entity.index()) {
+        if !world.is_component_enabled::<MeshRenderer3D>(entity)
+            || !world.is_component_enabled::<MeshFilter3D>(entity)
+            || !world.is_component_enabled::<GlobalTransform3D>(entity)
+            || !visibility.test(entity.index())
+        {
             continue;
         }
         let Some(material) = material_store.material(renderer.material) else {
@@ -406,6 +410,9 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
             // batch them.
             if world
                 .get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity)
+                .filter(|_| {
+                    world.is_component_enabled::<acacia_render3d::SkinnedMeshRenderer3D>(entity)
+                })
                 .is_some()
             {
                 return None;
@@ -432,6 +439,7 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
 
             let level = world
                 .get_component::<LodIndex>(entity)
+                .filter(|_| world.is_component_enabled::<LodIndex>(entity))
                 .map(|l| l.0)
                 .unwrap_or(0);
             let gpu_mesh = cached_lod_gpu_mesh(&mesh_filter, level, &mesh_gpu_store)?;

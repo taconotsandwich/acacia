@@ -57,11 +57,7 @@ pub fn frustum_cull_system(
     mut visibility: ResMut<VisibilityBitset3D>,
 ) {
     visibility.clear();
-    let Some((camera, cam_transform)) = cameras
-        .iter()
-        .filter(|(c, _)| c.enabled)
-        .max_by_key(|(c, _)| c.priority)
-    else {
+    let Some((camera, cam_transform)) = cameras.iter().max_by_key(|(c, _)| c.priority) else {
         return;
     };
 

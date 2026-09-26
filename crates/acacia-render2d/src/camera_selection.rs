@@ -27,9 +27,6 @@ struct CameraSelector2D<T> {
 
 impl<T> CameraSelector2D<T> {
     fn consider(&mut self, entity: Entity, camera: Camera2D, value: T) {
-        if !camera.enabled {
-            return;
-        }
         if self
             .selected
             .as_ref()

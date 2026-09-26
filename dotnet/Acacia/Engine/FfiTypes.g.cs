@@ -196,7 +196,6 @@ internal struct FfiCamera3D
     public int Priority;
     public ulong TargetTexture;
     public uint CullingMask;
-    public byte Enabled;
     public ProjectionType ProjectionType;
     public CameraClearMode ClearMode;
     public CameraRenderType RenderType;
@@ -536,7 +535,6 @@ internal struct FfiLight
     public float Range;
     public float InnerAngle;
     public float OuterAngle;
-    public byte Enabled;
 }
 
 #endif
@@ -554,7 +552,6 @@ internal struct FfiMeshRenderer
 {
     public FfiAssetRef Material;
     public ushort SortOrder;
-    public byte Enabled;
     public byte SortLayer;
     public byte CastsShadows;
 }
@@ -583,7 +580,6 @@ internal struct FfiDecal
     public int Priority;
     public uint LayerMask;
     public byte Channels;
-    public byte Enabled;
 }
 
 #endif
@@ -595,7 +591,6 @@ internal struct FfiBillboardRenderer
     public float SizeX;
     public float SizeY;
     public ushort SortOrder;
-    public byte Enabled;
     public byte SortLayer;
 }
 
@@ -887,7 +882,6 @@ internal struct FfiCamera2D
     public ulong TargetTexture;
     public uint CullingMask;
     public int Priority;
-    public byte Enabled;
     public byte ClearMode;
 }
 

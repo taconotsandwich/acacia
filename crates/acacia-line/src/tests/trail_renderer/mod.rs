@@ -134,7 +134,6 @@ fn grow_preserves_order() {
 #[test]
 fn trail_update_records_current_position() {
     let mut trail = TrailRendererData::default();
-    assert!(trail.enabled);
     let update = trail.update_points(Vec3::new(1.0, 2.0, 3.0), 0.25);
 
     assert!(update.recorded);
@@ -265,12 +264,12 @@ fn system_skips_disabled_trails() {
     world.add_component(
         entity,
         TrailRendererData {
-            enabled: false,
             ..Default::default()
         },
     );
     world.add_component(entity, GlobalTransform3D::default());
 
+    world.set_component_enabled::<TrailRendererData>(entity, false);
     let mut system = trail_renderer_update.into_system();
     system.initialize(&mut world);
     system.run(&mut world);

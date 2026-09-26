@@ -95,8 +95,7 @@ pub(super) fn overlay_camera_settings(camera: &Camera3D) -> ActiveCameraSettings
 pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraSettings {
     let mut best: Option<(i32, ActiveCameraSettings)> = None;
     world.query_each::<(&Camera3D, &GlobalTransform3D), Active, ()>(|(camera, _)| {
-        if camera.enabled
-            && camera.render_type == CameraRenderType::Base
+        if camera.render_type == CameraRenderType::Base
             && best
                 .as_ref()
                 .is_none_or(|(priority, _)| camera.priority > *priority)
@@ -122,10 +121,6 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
     let mut overlay_cameras = Vec::new();
     world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
         |(entity, camera, transform)| {
-            if !camera.enabled {
-                return;
-            }
-
             let job = CameraRenderJob {
                 entity,
                 camera: camera.clone(),
@@ -223,6 +218,11 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
 
     let entities = world.entities(Active).collect::<Vec<_>>();
     for entity in entities {
+        if !world.is_component_enabled::<GlobalTransform3D>(entity)
+            || !world.is_component_enabled::<MeshFilter3D>(entity)
+        {
+            continue;
+        }
         let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
             continue;
         };
@@ -231,6 +231,7 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
         };
         let entity_layers = world
             .get_component::<Layers>(entity)
+            .filter(|_| world.is_component_enabled::<Layers>(entity))
             .map(|layers| *layers)
             .unwrap_or_default();
         if !entity_layers.intersects(job.camera.culling_mask) {

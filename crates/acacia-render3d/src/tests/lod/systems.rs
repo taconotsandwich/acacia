@@ -63,7 +63,6 @@ fn spawn_test_camera(world: &mut acacia_ecs::World) -> acacia_core::Entity {
                 far: 100_000.0,
             },
             priority: 0,
-            enabled: true,
             ..Default::default()
         },
     );

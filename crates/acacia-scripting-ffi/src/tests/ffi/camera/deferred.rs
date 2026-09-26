@@ -13,7 +13,6 @@
             near: 0.1,
             far: 1000.0,
             priority,
-            enabled: 1,
             projection_type: FfiProjectionType::PERSPECTIVE,
             ..Default::default()
         }
@@ -87,7 +86,6 @@
         let read = get_cam(entity);
         assert_eq!(read.culling_mask, 0b1011, "changed field must read through");
         assert_eq!(read.priority, 9, "untouched priority must match live");
-        assert_eq!(read.enabled, 1, "untouched enabled must match live");
         assert_eq!(
             read.exposure_ev100, -2.0,
             "untouched EV100 must match live"

@@ -14,7 +14,6 @@ fn build_ambient(color: Vec3, intensity: f32) -> GpuLight2D {
 #[test]
 fn ambient_gpu_light_fields() {
     let light = AmbientLight2D {
-        enabled: true,
         color: Vec3::new(0.2, 0.3, 0.4),
         intensity: 0.5,
     };

@@ -355,7 +355,11 @@ fn native_state_digest(
                 script_type_id: script_type.0,
                 gc_handle: entry.slot().gc_handle,
                 callback_mask: entry.slot().callback_mask,
-                enabled: entry.slot().enabled,
+                enabled: u8::from(acacia_scripting_core::managed_component::is_enabled(
+                    world,
+                    entry_entity,
+                    script_type,
+                )),
                 started: entry.slot().started,
                 lifecycle_active: entry.is_lifecycle_active(),
                 attachment_identity: entry.attachment_identity(),

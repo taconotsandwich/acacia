@@ -122,20 +122,17 @@ fn light2d_round_trips_non_default_values() {
     let entity = app.world.spawn();
 
     let point = PointLight2D {
-        enabled: false,
         color: Vec3::new(1.0, 0.5, 0.0),
         intensity: 3.0,
         radius: 8.0,
         falloff: 2.0,
     };
     let directional = DirectionalLight2D {
-        enabled: false,
         color: Vec3::new(0.8, 0.8, 1.0),
         intensity: 0.5,
         direction: Vec2::new(1.0, 0.0),
     };
     let ambient = AmbientLight2D {
-        enabled: false,
         color: Vec3::new(0.2, 0.2, 0.2),
         intensity: 0.1,
     };
@@ -272,7 +269,6 @@ fn gpu_light2d_directional_field_encoding() {
     use glam::Vec2;
 
     let light = DirectionalLight2D {
-        enabled: true,
         color: Vec3::new(1.0, 0.9, 0.8),
         intensity: 2.0,
         direction: Vec2::new(1.0, 0.0),
@@ -324,7 +320,6 @@ fn gpu_light2d_ambient_field_encoding() {
     use acacia_light2d::light_buffer::LIGHT_2D_TYPE_AMBIENT;
 
     let light = AmbientLight2D {
-        enabled: true,
         color: Vec3::new(0.1, 0.2, 0.3),
         intensity: 0.5,
     };

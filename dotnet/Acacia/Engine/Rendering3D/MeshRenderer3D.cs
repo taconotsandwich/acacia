@@ -67,7 +67,6 @@ public sealed partial class MeshRenderer3D : Renderer3D
     internal static MeshRenderer3D Add(
         EntityRef entity,
         AssetRef<MaterialAsset> material,
-        bool enabled = true,
         byte sortingLayer = 0,
         ushort sortingOrder = 0,
         bool castShadows = true)
@@ -78,7 +77,6 @@ public sealed partial class MeshRenderer3D : Renderer3D
         {
             Material = FfiAssetRef.FromGuid(material.Id.Value),
             SortOrder = sortingOrder,
-            Enabled = enabled ? (byte)1 : (byte)0,
             SortLayer = sortingLayer,
             CastsShadows = castShadows ? (byte)1 : (byte)0,
         };

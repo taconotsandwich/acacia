@@ -57,7 +57,6 @@ fn decal_channels_from_bits_masks_unknown_bits() {
 #[test]
 fn decal_default_has_zero_priority() {
     let decal = Decal::default();
-    assert!(decal.enabled);
     assert_eq!(decal.priority, 0);
     assert_eq!(decal.channels, DecalChannels::ALL);
 }

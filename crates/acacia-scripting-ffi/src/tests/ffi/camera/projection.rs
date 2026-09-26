@@ -32,7 +32,6 @@
             near: 0.1,
             far: 1000.0,
             priority,
-            enabled: 1,
             projection_type: FfiProjectionType::ORTHOGRAPHIC,
             ..Default::default()
         }

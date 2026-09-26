@@ -22,10 +22,9 @@
         assert_eq!(std::mem::offset_of!(FfiCamera3D, priority), 60);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 64);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 72);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, enabled), 76);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 77);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 78);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 79);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 76);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 77);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 78);
     }
 
     #[test]
@@ -42,7 +41,6 @@
             near: 0.1,
             far: 1000.0,
             priority: 5,
-            enabled: 1,
             projection_type: FfiProjectionType::PERSPECTIVE,
             clear_mode: FfiCameraClearMode::SOLID_COLOR,
             render_type: FfiCameraRenderType::OVERLAY,
@@ -72,7 +70,6 @@
         assert_eq!(out.near, 0.1);
         assert_eq!(out.far, 1000.0);
         assert_eq!(out.priority, 5);
-        assert_eq!(out.enabled, 1);
         assert_eq!(out.projection_type, FfiProjectionType::PERSPECTIVE);
         assert_eq!(out.clear_mode, FfiCameraClearMode::SOLID_COLOR);
         assert_eq!(out.render_type, FfiCameraRenderType::OVERLAY);
@@ -211,15 +208,6 @@
         let cam = FfiCamera3D {
             viewport_x: 0.75,
             viewport_width: 0.5,
-            ..FfiCamera3D::default()
-        };
-        assert_eq!(
-            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
-            StatusCode::InvalidArgument
-        );
-
-        let cam = FfiCamera3D {
-            enabled: 2,
             ..FfiCamera3D::default()
         };
         assert_eq!(
@@ -411,11 +399,11 @@
             near: 0.1,
             far: 100.0,
             priority,
-            enabled,
             projection_type: FfiProjectionType::PERSPECTIVE,
             ..Default::default()
         };
         unsafe { acacia_camera3d_set(entity, &camera) };
+        world.set_component_enabled::<acacia_render3d::Camera3D>(entity.into(), enabled != 0);
         world.add_component(
             acacia_core::Entity::from(entity),
             acacia_ecs::GlobalTransform3D::identity(),

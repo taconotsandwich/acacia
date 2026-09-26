@@ -44,7 +44,6 @@ fn test_animator_creation() {
 
     assert_eq!(animator.graph_instance.graph_id(), AssetId::NIL);
     assert_eq!(animator.speed, 1.0);
-    assert!(animator.enabled);
     assert_eq!(animator.lod_level, 0);
     assert_eq!(animator.root_motion_mode, RootMotionMode::None);
     assert_eq!(animator.graph_instance.state.len(), 64);

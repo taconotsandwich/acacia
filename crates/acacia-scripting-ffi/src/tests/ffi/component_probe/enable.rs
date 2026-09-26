@@ -79,3 +79,35 @@ fn deferred_component_enable_reads_writes_and_waits_for_flush() {
     script_commands::end_script_overlay();
     assert!(!world.is_component_enabled::<LocalTransform3D>(entity));
 }
+
+#[cfg(feature = "acacia-rendering3d")]
+#[test]
+fn line_and_trail_enable_use_the_common_component_api() {
+    let mut world = World::new();
+    world.register_component::<acacia_line::LineRendererData>("LineRendererData");
+    world.register_component::<acacia_line::TrailRendererData>("TrailRendererData");
+    let entity = world.spawn();
+    world.add_component(entity, acacia_line::LineRendererData::default());
+    world.add_component(entity, acacia_line::TrailRendererData::default());
+    let _context = enter_world_ptr(&mut world).unwrap();
+    for kind in [16, 17] {
+        let mut enabled = FfiBool::FALSE;
+        assert_eq!(
+            unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
+            StatusCode::Ok
+        );
+        assert!(bool::from(enabled));
+        assert_eq!(
+            acacia_component_set_enabled(entity.into(), kind, FfiBool::FALSE),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
+            StatusCode::Ok
+        );
+        assert!(!bool::from(enabled));
+        assert_eq!(acacia_component_exists(entity.into(), kind), StatusCode::Ok);
+    }
+    assert!(!world.is_component_enabled::<acacia_line::LineRendererData>(entity));
+    assert!(!world.is_component_enabled::<acacia_line::TrailRendererData>(entity));
+}

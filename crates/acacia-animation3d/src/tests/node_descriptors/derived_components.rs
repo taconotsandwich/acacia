@@ -8,7 +8,7 @@ use crate::graph::parameter::ParameterLayout;
 use crate::montage::{BlendCurve, BlendParams, Montage};
 use crate::root_motion::RootMotionMode;
 
-const ANIMATOR_KEYS: [&str; 4] = ["Graph", "Speed", "Enabled", "LodLevel"];
+const ANIMATOR_KEYS: [&str; 3] = ["Graph", "Speed", "LodLevel"];
 const POSE_OUTPUT_KEYS: [&str; 1] = ["BoneCount"];
 const SKINNING_DATA_KEYS: [&str; 1] = ["BoneCount"];
 const MORPH_WEIGHTS_KEYS: [&str; 1] = ["Weights"];
@@ -37,13 +37,7 @@ fn encoded_table(descriptor: &NodeComponentDescriptor, world: &World, entity: En
     value.as_table().unwrap().clone()
 }
 
-fn assert_fresh_animator(
-    animator: &Animator3D,
-    graph: AssetId,
-    speed: f32,
-    enabled: bool,
-    lod_level: u8,
-) {
+fn assert_fresh_animator(animator: &Animator3D, graph: AssetId, speed: f32, lod_level: u8) {
     assert_eq!(animator.graph_instance.graph_id(), graph);
     assert_eq!(animator.graph_instance.graph.id(), graph);
     assert!(animator.graph_instance.state.is_empty());
@@ -86,7 +80,6 @@ fn assert_fresh_animator(
     assert_eq!(animator.parameter_layout, ParameterLayout::default());
     assert_eq!(animator.root_motion_mode, RootMotionMode::default());
     assert_eq!(animator.speed, speed);
-    assert_eq!(animator.enabled, enabled);
     assert_eq!(animator.lod_level, lod_level);
     assert!(animator.montage_instances().is_empty());
     assert!(!animator.is_tag_active("unused"));
@@ -119,7 +112,6 @@ fn default_animator_value() -> Value {
     let mut table = Table::new();
     table.insert("Graph".to_string(), Value::String(AssetId::NIL.to_string()));
     table.insert("Speed".to_string(), Value::Float(1.0));
-    table.insert("Enabled".to_string(), Value::Boolean(true));
     table.insert("LodLevel".to_string(), Value::Integer(0));
     Value::Table(table)
 }
@@ -160,7 +152,6 @@ fn animator3d_round_trips_the_complete_on_disk_table() {
     let mut authored = Table::new();
     authored.insert("Graph".to_string(), Value::String(graph.to_string()));
     authored.insert("Speed".to_string(), Value::Float(0.5));
-    authored.insert("Enabled".to_string(), Value::Boolean(false));
     authored.insert("LodLevel".to_string(), Value::Integer(2));
     assert_exact_keys(&authored, &ANIMATOR_KEYS);
 
@@ -171,7 +162,6 @@ fn animator3d_round_trips_the_complete_on_disk_table() {
         &world.get_component::<Animator3D>(entity).unwrap(),
         graph,
         0.5,
-        false,
         2,
     );
     let handle = world
@@ -307,7 +297,6 @@ fn migrated_components_decode_and_reencode_the_spec_defaults() {
         &world.get_component::<Animator3D>(animator_entity).unwrap(),
         AssetId::NIL,
         1.0,
-        true,
         0,
     );
     let animator_default = default_animator_value();

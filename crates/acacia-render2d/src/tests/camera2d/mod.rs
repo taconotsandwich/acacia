@@ -14,7 +14,6 @@ fn default_camera2d_matches_spec() {
     assert_eq!(c.zoom, 1.0);
     assert_eq!(c.background_color, [0.0, 0.0, 0.0, 1.0]);
     assert_eq!(c.priority, 0);
-    assert!(c.enabled);
 }
 
 #[test]
@@ -34,7 +33,6 @@ fn camera2d_sources_into_collects_enabled_camera_sources() {
     world.add_component(
         disabled,
         Camera2D {
-            enabled: false,
             ..Default::default()
         },
     );
@@ -50,6 +48,7 @@ fn camera2d_sources_into_collects_enabled_camera_sources() {
         },
     );
 
+    world.set_component_enabled::<Camera2D>(disabled, false);
     let mut sources = Vec::new();
     camera2d_sources_into(&world, &mut sources);
 

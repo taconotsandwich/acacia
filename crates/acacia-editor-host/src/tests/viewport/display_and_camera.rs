@@ -148,8 +148,10 @@ fn editor_camera2d_preserves_world_height_across_resize() {
 
     assert_eq!(first_transform.position, Vec2::new(2.0, 3.0));
     assert_eq!(resized_transform.position, first_transform.position);
-    assert!(first.enabled);
-    assert!(resized.enabled);
+    assert!(r
+        .app
+        .world
+        .is_component_enabled::<acacia_render2d::Camera2D>(r.editor_camera_2d));
     assert!((first.zoom - 2.0).abs() < 1.0e-4);
     assert!((resized.zoom - 4.0).abs() < 1.0e-4);
 
@@ -166,7 +168,6 @@ fn disabled_runtime_camera2d_still_keeps_viewport_2d() {
     r.app.world.add_component(
         entity,
         acacia_render2d::Camera2D {
-            enabled: false,
             zoom: 2.0,
             priority: 7,
             ..Default::default()
@@ -176,15 +177,15 @@ fn disabled_runtime_camera2d_still_keeps_viewport_2d() {
         .world
         .add_component(entity, GlobalTransform2D::identity());
 
+    r.app
+        .world
+        .set_component_enabled::<acacia_render2d::Camera2D>(entity, false);
     r.configure_editor_camera_2d();
 
-    let editor_camera = r
-        .app
-        .world
-        .get_component::<acacia_render2d::Camera2D>(r.editor_camera_2d)
-        .expect("editor camera should exist");
     assert!(
-        editor_camera.enabled,
+        r.app
+            .world
+            .is_component_enabled::<acacia_render2d::Camera2D>(r.editor_camera_2d),
         "Viewport should use its editor 2D camera even when the authored Camera2D is disabled"
     );
     assert!(

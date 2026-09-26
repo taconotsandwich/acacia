@@ -45,7 +45,6 @@ fields = [
     { name = "falloff", type = "f32" },
     { name = "direction_x", type = "f32" },
     { name = "direction_y", type = "f32" },
-    { name = "enabled", type = "u8" },
 ]
 
 [[types]]

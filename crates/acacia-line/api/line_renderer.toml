@@ -17,24 +17,6 @@ skip_csharp = true
 variants = ["Stretch", "Tile", "DistributePerSegment"]
 
 [[functions]]
-name = "acacia_line_renderer3d_get_enabled"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut u8" },
-]
-doc = "Read whether the LineRenderer3D emits draw commands."
-
-[[functions]]
-name = "acacia_line_renderer3d_set_enabled"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "value", type = "u8" },
-]
-doc = "Set whether the LineRenderer3D emits draw commands."
-
-[[functions]]
 name = "acacia_line_renderer3d_set_point_count"
 returns = "StatusCode"
 params = [

@@ -259,6 +259,9 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
     let camera_culling_mask = world
         .get_resource::<CurrentRenderCamera>()
         .and_then(|current| current.entity)
+        .filter(|&entity| {
+            world.is_active_in_hierarchy(entity) && world.is_component_enabled::<Camera3D>(entity)
+        })
         .and_then(|entity| world.get_component::<Camera3D>(entity))
         .map(|camera| camera.culling_mask)
         .unwrap_or(u32::MAX);
@@ -267,7 +270,9 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
         let Some(decal) = world.get_component::<Decal>(entity) else {
             continue;
         };
-        if !decal.enabled {
+        if !world.is_component_enabled::<Decal>(entity)
+            || !world.is_component_enabled::<GlobalTransform3D>(entity)
+        {
             continue;
         }
         if decal.layer_mask == 0 {
@@ -275,6 +280,7 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
         }
         let entity_layers = world
             .get_component::<Layers>(entity)
+            .filter(|_| world.is_component_enabled::<Layers>(entity))
             .map(|layers| *layers)
             .unwrap_or_default();
         if !entity_layers.intersects(decal.layer_mask)

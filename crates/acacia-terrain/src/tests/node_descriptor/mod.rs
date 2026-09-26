@@ -31,20 +31,11 @@ classification ComponentClassification { authoring: true, runtime_only: false, h
 dimension Requires3D
 required 0
 layout_hash None
-field 0 Enabled
-  id c3124ef7-6693-565a-9aa9-ea211142c63b
-  type Bool
-  display Enabled
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
-/// The authored table a freshly added streaming source starts from: enabled,
-/// which is also what a node file carrying no `Enabled` key decodes to.
+/// A streaming source has no authored fields.
 const SOURCE_DEFAULT_VALUE_PIN: &str = "\
 table
-  Enabled = bool true
 ";
 
 fn fresh_world_and_registry() -> (World, NodeComponentRegistry) {
@@ -231,10 +222,10 @@ fn registration_is_idempotent() {
 }
 
 #[test]
-fn streaming_source_descriptor_round_trips_enabled_state() {
+fn streaming_source_descriptor_round_trips_marker() {
     let (mut world, registry) = fresh_world_and_registry();
     let entity = world.spawn();
-    world.add_component(entity, TerrainStreamingSource { enabled: false });
+    world.add_component(entity, TerrainStreamingSource {});
 
     let descriptor = registry.get_by_name(SOURCE_SCHEMA_NAME).unwrap();
     let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
@@ -247,7 +238,7 @@ fn streaming_source_descriptor_round_trips_enabled_state() {
         world
             .get_component::<TerrainStreamingSource>(loaded)
             .map(|source| *source),
-        Some(TerrainStreamingSource { enabled: false })
+        Some(TerrainStreamingSource {})
     );
 }
 
@@ -267,10 +258,8 @@ fn streaming_source_authored_default_is_unchanged() {
     );
 }
 
-/// A table carrying no `Enabled` key decodes to an enabled source, not to the
-/// leaf type's own `false`: a source authored without the key still streams.
 #[test]
-fn absent_enabled_key_decodes_to_an_enabled_source() {
+fn empty_table_attaches_an_enabled_source() {
     let (mut world, registry) = fresh_world_and_registry();
     let descriptor = registry.get_by_name(SOURCE_SCHEMA_NAME).unwrap();
     let entity = world.spawn();
@@ -286,41 +275,8 @@ fn absent_enabled_key_decodes_to_an_enabled_source() {
         world
             .get_component::<TerrainStreamingSource>(entity)
             .map(|source| *source),
-        Some(TerrainStreamingSource { enabled: true })
+        Some(TerrainStreamingSource {})
     );
-}
-
-/// The key is read strictly: an integer, a float or a string spelling of a
-/// boolean is refused, with the wording the hand-written decoder used.
-#[test]
-fn enabled_key_refuses_anything_but_a_boolean() {
-    let (mut world, registry) = fresh_world_and_registry();
-    let descriptor = registry.get_by_name(SOURCE_SCHEMA_NAME).unwrap();
-
-    for authored in [
-        acacia_binary::Value::Integer(1),
-        acacia_binary::Value::Integer(0),
-        acacia_binary::Value::Float(1.0),
-        acacia_binary::Value::String("true".to_string()),
-    ] {
-        let mut table = acacia_binary::Table::new();
-        table.insert("Enabled".into(), authored.clone());
-        let entity = world.spawn();
-
-        let error =
-            (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
-                .expect_err("only a boolean enables a source");
-
-        assert!(
-            error
-                .to_string()
-                .contains("field 'Enabled' must be a boolean"),
-            "{authored:?} reported {error}"
-        );
-        assert!(world
-            .get_component::<TerrainStreamingSource>(entity)
-            .is_none());
-    }
 }
 
 #[test]

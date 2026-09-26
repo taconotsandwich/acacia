@@ -90,7 +90,6 @@ pub fn overlay_record_mesh_renderer(
     entity: Entity,
     material: [u8; 16],
     sort_order: u16,
-    enabled: u8,
     sort_layer: u8,
     casts_shadows: u8,
 ) {
@@ -99,7 +98,6 @@ pub fn overlay_record_mesh_renderer(
         let entry = map.entry(entity).or_default();
         entry.material = Some(material);
         entry.sort_order = Some(sort_order);
-        entry.enabled = Some(enabled);
         entry.sort_layer = Some(sort_layer);
         entry.casts_shadows = Some(casts_shadows);
     });

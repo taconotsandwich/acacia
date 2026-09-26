@@ -41,7 +41,6 @@ fn spawn_decal_at(
         entity,
         Decal {
             material: AssetId::new(),
-            enabled: true,
             priority,
             layer_mask: u32::MAX,
             channels,

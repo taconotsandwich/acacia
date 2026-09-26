@@ -1,7 +1,6 @@
 use acacia_ecs::world::World;
 use acacia_line::ffi::{
-    acacia_trail_renderer3d_get_enabled, acacia_trail_renderer3d_set_autodestruct,
-    acacia_trail_renderer3d_set_emitting, acacia_trail_renderer3d_set_enabled,
+    acacia_trail_renderer3d_set_autodestruct, acacia_trail_renderer3d_set_emitting,
     acacia_trail_renderer3d_set_end_color, acacia_trail_renderer3d_set_end_width,
     acacia_trail_renderer3d_set_min_vertex_distance, acacia_trail_renderer3d_set_start_color,
     acacia_trail_renderer3d_set_start_width, acacia_trail_renderer3d_set_time,
@@ -144,37 +143,6 @@ fn set_emitting() {
             .unwrap()
             .emitting
     );
-
-    clear_world_ptr();
-}
-
-#[test]
-fn get_set_enabled() {
-    let mut world = setup_world();
-    let entity = create_entity_with_trail(&mut world);
-    let e = acacia_core::Entity::from(entity);
-
-    let mut enabled = 0;
-    assert_eq!(
-        unsafe { acacia_trail_renderer3d_get_enabled(entity, &mut enabled) },
-        StatusCode::Ok
-    );
-    assert_eq!(enabled, 1);
-    assert_eq!(
-        acacia_trail_renderer3d_set_enabled(entity, 0),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_trail_renderer3d_set_enabled(entity, 2),
-        StatusCode::InvalidArgument
-    );
-    assert!(!world.get_component::<TrailRendererData>(e).unwrap().enabled);
-
-    assert_eq!(
-        unsafe { acacia_trail_renderer3d_get_enabled(entity, &mut enabled) },
-        StatusCode::Ok
-    );
-    assert_eq!(enabled, 0);
 
     clear_world_ptr();
 }

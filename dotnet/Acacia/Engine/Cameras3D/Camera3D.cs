@@ -32,7 +32,6 @@ public sealed partial class Camera3D : Component3D
         Priority = 0,
         TargetTexture = 0,
         CullingMask = uint.MaxValue,
-        Enabled = 1,
         ProjectionType = ProjectionType.Perspective,
         ClearMode = CameraClearMode.Skybox,
         RenderType = CameraRenderType.Base,

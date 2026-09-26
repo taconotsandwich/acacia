@@ -88,7 +88,6 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
                 far: 100_000.0,
             },
             priority: 0,
-            enabled: true,
             ..Default::default()
         },
     );

@@ -225,8 +225,6 @@ impl<'a> ExactSizeIterator for TrailPointIter<'a> {}
 /// moves and renders a fading ribbon behind it.
 #[derive(Debug, Clone)]
 pub struct TrailRendererData {
-    /// Whether this renderer updates and emits trail draw data.
-    pub enabled: bool,
     /// Duration in seconds that each trail point persists.
     pub time: f32,
     /// Minimum world-space distance before a new point is recorded.
@@ -270,7 +268,6 @@ impl Component for TrailRendererData {
 impl Default for TrailRendererData {
     fn default() -> Self {
         Self {
-            enabled: true,
             time: 5.0,
             min_vertex_distance: 0.1,
             start_width: 1.0,
@@ -500,9 +497,6 @@ pub fn trail_renderer_update(
     let current_time = time.map_or(0.0, |time| time.total_secs() as f32);
 
     for (entity, trail, transform) in trails.iter_mut() {
-        if !trail.enabled {
-            continue;
-        }
         trail.update_points(transform.position, current_time);
         if trail.autodestruct
             && !trail.emitting
@@ -530,9 +524,6 @@ pub fn trail_renderer_rebuild_meshes(
 ) {
     let camera_position = active_camera_position(cameras);
     for (trail, transform) in trails.iter_mut() {
-        if !trail.enabled {
-            continue;
-        }
         let transform_z_axis = (transform.rotation * Vec3::Z).normalize_or_zero();
         trail.rebuild_mesh(camera_position, transform_z_axis);
     }

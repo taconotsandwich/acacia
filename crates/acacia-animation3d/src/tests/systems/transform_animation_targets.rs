@@ -114,9 +114,9 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
             skeleton: loaded_handle(AssetId::new(), make_test_skeleton(1)),
         },
     );
-    let mut disabled_animator = Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default());
-    disabled_animator.enabled = false;
+    let disabled_animator = Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default());
     world.add_component(controller_disabled, disabled_animator);
+    world.set_component_enabled::<Animator3D>(controller_disabled, false);
     world.add_component(
         controller_disabled,
         PoseOutput {

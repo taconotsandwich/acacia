@@ -13,7 +13,7 @@ pub fn camera3d_render_source(entity: Entity, camera: &Camera3D) -> CameraRender
         entity,
         kind: CameraSourceKind::Camera3D,
         priority: camera.priority,
-        enabled: camera.enabled,
+        enabled: true,
         render_type: camera.render_type,
         clear_mode: camera.clear_mode,
         viewport: camera.viewport.sanitized(),
@@ -24,9 +24,7 @@ pub fn camera3d_render_source(entity: Entity, camera: &Camera3D) -> CameraRender
 
 pub fn camera3d_sources_into(world: &World, sources: &mut Vec<CameraRenderSource>) {
     world.query_each::<(Entity, &Camera3D), Active, ()>(|(entity, camera)| {
-        if camera.enabled {
-            sources.push(camera3d_render_source(entity, camera));
-        }
+        sources.push(camera3d_render_source(entity, camera));
     });
 }
 

@@ -14,9 +14,9 @@ namespace Acacia.Engine.Tests;
 public class Light2DLayoutTests
 {
     [Fact]
-    public void FfiLight2D_Size_Is_40()
+    public void FfiLight2D_Size_Is_36()
     {
-        Assert.Equal(40, Marshal.SizeOf<FfiLight2D>());
+        Assert.Equal(36, Marshal.SizeOf<FfiLight2D>());
     }
 
     [Fact]
@@ -47,12 +47,6 @@ public class Light2DLayoutTests
     public void FfiLight2D_DirectionX_Offset_Is_28()
     {
         Assert.Equal(28, Marshal.OffsetOf<FfiLight2D>(nameof(FfiLight2D.DirectionX)).ToInt32());
-    }
-
-    [Fact]
-    public void FfiLight2D_Enabled_Offset_Is_36()
-    {
-        Assert.Equal(36, Marshal.OffsetOf<FfiLight2D>(nameof(FfiLight2D.Enabled)).ToInt32());
     }
 
     [Fact]

@@ -119,8 +119,6 @@ pub struct Camera3D {
     #[serde(default)]
     #[node_component(rename = "Exposure", group = ExposureSettings)]
     pub exposure: ExposureSettings,
-    #[node_component(rename = "Enabled", default = true)]
-    pub enabled: bool,
     #[node_component(rename = "Priority")]
     pub priority: i32,
     #[node_component(rename = "ClearMode")]
@@ -217,7 +215,6 @@ impl Default for Camera3D {
                 far: 1000.0,
             },
             exposure: ExposureSettings::default(),
-            enabled: true,
             priority: 0,
             clear_mode: CameraClearMode::Skybox,
             render_type: CameraRenderType::Base,

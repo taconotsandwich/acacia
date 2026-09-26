@@ -1,22 +1,4 @@
 [[functions]]
-name = "acacia_trail_renderer3d_get_enabled"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut u8" },
-]
-doc = "Read whether the TrailRenderer3D updates and emits draw data."
-
-[[functions]]
-name = "acacia_trail_renderer3d_set_enabled"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "value", type = "u8" },
-]
-doc = "Set whether the TrailRenderer3D updates and emits draw data."
-
-[[functions]]
 name = "acacia_trail_renderer3d_set_time"
 returns = "StatusCode"
 params = [

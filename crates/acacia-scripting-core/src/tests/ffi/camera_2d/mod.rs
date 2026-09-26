@@ -21,7 +21,6 @@ struct TestCamera2D {
     target_texture: u64,
     culling_mask: u32,
     priority: i32,
-    enabled: u8,
     clear_mode: u8,
 }
 
@@ -45,7 +44,6 @@ fn setup() -> (World, FfiEntity) {
             target_texture: 0,
             culling_mask: u32::MAX,
             priority: 2,
-            enabled: 1,
             clear_mode: 1,
         },
     );
@@ -66,7 +64,6 @@ fn camera(zoom: f32, priority: i32) -> FfiCamera2D {
         target_texture: 0,
         culling_mask: u32::MAX,
         priority,
-        enabled: 1,
         clear_mode: 1,
     }
 }
@@ -85,7 +82,6 @@ fn get_cam(entity: FfiEntity) -> FfiCamera2D {
         target_texture: 0,
         culling_mask: 0,
         priority: -1,
-        enabled: 0,
         clear_mode: 0,
     };
     let status = unsafe { acacia_camera2d_get(entity, &mut out) };
@@ -118,10 +114,6 @@ fn camera_2d_set_rejects_invalid_ffi_values() {
 
     cam = camera(1.0, 0);
     cam.viewport_width = 0.0;
-    assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
-
-    cam = camera(1.0, 0);
-    cam.enabled = 2;
     assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
 
     cam = camera(1.0, 0);

@@ -88,61 +88,6 @@ where
     }
 }
 
-/// # Safety
-///
-/// `out` must point to a valid writable `u8`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_trail_renderer3d_get_enabled(
-    entity: FfiEntity,
-    out: *mut u8,
-) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component::<TrailRendererData>(e) {
-            Some(tr) => {
-                unsafe {
-                    *out = if tr.enabled { 1 } else { 0 };
-                }
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no TrailRendererData");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-#[no_mangle]
-pub extern "C" fn acacia_trail_renderer3d_set_enabled(
-    entity: FfiEntity,
-    enabled: u8,
-) -> StatusCode {
-    let enabled = match bool_from_u8(enabled, "enabled") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    with_trail_renderer_mut(entity, move |tr| {
-        tr.enabled = enabled;
-        StatusCode::Ok
-    })
-}
-
 #[no_mangle]
 pub extern "C" fn acacia_trail_renderer3d_set_time(entity: FfiEntity, time: f32) -> StatusCode {
     let time = match require_finite_nonnegative(time, "time") {
