@@ -70,7 +70,7 @@
 
 use alloc::vec::Vec;
 
-use acacia_ecs::{ComponentTypeId, Entity, IncludeInactive, World};
+use acacia_ecs::{Active, ActivityPolicyKind, ComponentTypeId, Entity, IncludeInactive, World};
 use acacia_scripting_core::script_commands;
 
 use crate::invoke::{invoke_callback, FrameTiming};
@@ -416,24 +416,25 @@ fn collect_tick_plan<'a>(
         .collect()
 }
 
-/// Every instance in column `cid`, ascending by entity index - no activity
-/// filter, so a hierarchy-inactive instance is still seen (it may be owed an
-/// `OnDisable` transition).
+/// Every instance in column `cid`, ascending by entity index - including
+/// hierarchy-inactive ones, which may be owed an `OnDisable` transition.
 fn column_instances(world: &World, cid: ComponentTypeId) -> Vec<Entity> {
-    let mut entities = Vec::new();
-    for table in world.archetypes().tables(IncludeInactive) {
-        if table.has_component(cid) {
-            entities.extend(table.rows(IncludeInactive).map(|(_, entity)| entity));
-        }
-    }
-    entities.sort_by_key(|e| e.index());
-    entities
+    instances(world, cid, IncludeInactive.into())
 }
 
 /// The active-in-hierarchy instances in column `cid`, ascending by entity index.
 pub(crate) fn active_instances(world: &World, cid: ComponentTypeId) -> Vec<Entity> {
-    let mut entities = column_instances(world, cid);
-    entities.retain(|&e| world.is_active_in_hierarchy(e));
+    instances(world, cid, Active.into())
+}
+
+fn instances(world: &World, cid: ComponentTypeId, policy: ActivityPolicyKind) -> Vec<Entity> {
+    let mut entities = Vec::new();
+    for table in world.archetypes().tables(policy) {
+        if table.has_component(cid) {
+            entities.extend(table.rows(policy).map(|(_, entity)| entity));
+        }
+    }
+    entities.sort_by_key(|e| e.index());
     entities
 }
 

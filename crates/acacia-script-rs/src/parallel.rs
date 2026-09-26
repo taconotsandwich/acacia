@@ -97,7 +97,10 @@ use core::mem;
 use acacia_core::__private::collections::HashSet;
 use acacia_core::__private::sync::{Mutex, MutexGuard};
 
-use acacia_ecs::{Access, ComponentTypeId, Entity, IncludeInactive, System, World, WorldAccess};
+use acacia_ecs::{
+    Access, Active, ActivityPolicyKind, ComponentTypeId, Entity, IncludeInactive, System, World,
+    WorldAccess,
+};
 use acacia_scripting_core::script_commands::{apply_core_commands, CoreCommand};
 
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
@@ -447,21 +450,22 @@ impl DeclaredScriptNode {
     /// per-type dispatch order) - no activity filter, so a hierarchy-inactive
     /// instance is still seen and can be owed an `OnDisable` transition.
     fn column_entities(&self, cell: WorldAccess<'_>) -> Vec<Entity> {
-        let mut entities = Vec::new();
-        let archetypes = cell.archetypes();
-        for table in archetypes.tables(IncludeInactive) {
-            if table.has_component(self.cid) {
-                entities.extend(table.rows(IncludeInactive).map(|(_, entity)| entity));
-            }
-        }
-        entities.sort_by_key(|e| e.index());
-        entities
+        self.instances(cell, IncludeInactive.into())
     }
 
     /// The active-in-hierarchy instances of `self.cid`, ascending by entity index.
     fn active_instances(&self, cell: WorldAccess<'_>) -> Vec<Entity> {
-        let mut entities = self.column_entities(cell);
-        entities.retain(|&e| self.is_active(cell, e));
+        self.instances(cell, Active.into())
+    }
+
+    fn instances(&self, cell: WorldAccess<'_>, policy: ActivityPolicyKind) -> Vec<Entity> {
+        let mut entities = Vec::new();
+        for table in cell.archetypes().tables(policy) {
+            if table.has_component(self.cid) {
+                entities.extend(table.rows(policy).map(|(_, entity)| entity));
+            }
+        }
+        entities.sort_by_key(|e| e.index());
         entities
     }
 
