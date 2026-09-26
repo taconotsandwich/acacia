@@ -74,6 +74,7 @@ fn dispatch_world(script_count: usize, sample_seed: u64) -> World {
                 0,
             )
             .expect("benchmark script slot");
+        acacia_scripting_core::managed_component::attach(&mut world, entity, script_type_id, true);
     }
     script_update(&mut world, 1.0 / 60.0);
     assert_eq!(world.resource::<ScriptDispatchIndex>().len(), script_count);
@@ -157,6 +158,12 @@ fn mixed_dispatch_world(entity_count: usize, sample_seed: u64) -> World {
                     0,
                 )
                 .expect("mixed benchmark script slot");
+            acacia_scripting_core::managed_component::attach(
+                &mut world,
+                entity,
+                script_type_id,
+                true,
+            );
             next_handle += 1;
             expected_slots += 1;
         }

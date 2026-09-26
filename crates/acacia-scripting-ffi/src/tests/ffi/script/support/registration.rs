@@ -64,5 +64,6 @@ pub(crate) fn insert_registration_test_script(
             4,
         )
         .expect("registration test script storage");
+    acacia_scripting_core::managed_component::attach(world, entity, type_id, true);
     entity
 }

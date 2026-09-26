@@ -107,7 +107,11 @@ fn set_enabled_false_disables_script() {
     clear_world_ptr();
 
     let e = acacia_core::Entity::from(entity);
-    assert!(!script_entry(&world, e, TYPE_ID).slot().is_enabled());
+    assert!(!acacia_scripting_core::managed_component::is_enabled(
+        &world,
+        e,
+        ScriptTypeId::from(TYPE_ID)
+    ));
 }
 
 #[test]
@@ -159,20 +163,20 @@ fn stale_attachment_identity_cannot_toggle_same_key_replacement() {
         acacia_script_set_enabled(entity, TYPE_ID, stale_identity, FfiBool::FALSE),
         StatusCode::InvalidHandle
     );
-    assert!(
-        script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID)
-            .slot()
-            .is_enabled()
-    );
+    assert!(acacia_scripting_core::managed_component::is_enabled(
+        &world,
+        acacia_core::Entity::from(entity),
+        ScriptTypeId::from(TYPE_ID)
+    ));
     assert_eq!(
         acacia_script_set_enabled(entity, TYPE_ID, replacement_identity, FfiBool::FALSE),
         StatusCode::Ok
     );
-    assert!(
-        !script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID)
-            .slot()
-            .is_enabled()
-    );
+    assert!(!acacia_scripting_core::managed_component::is_enabled(
+        &world,
+        acacia_core::Entity::from(entity),
+        ScriptTypeId::from(TYPE_ID)
+    ));
 
     clear_world_ptr();
 }

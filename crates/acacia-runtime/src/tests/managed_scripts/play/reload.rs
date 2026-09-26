@@ -77,8 +77,8 @@ fn reload_intent_collection_is_read_only_until_staging_is_committed() {
         CallbackMask::NONE,
     );
     let mut store = ManagedScriptStore::new();
-    let mut slot = ScriptSlot::new(GCHandle(11), entity_bits(entity), CallbackMask::NONE);
-    slot.enabled = 0;
+    let slot = ScriptSlot::new(GCHandle(11), entity_bits(entity), CallbackMask::NONE);
+    acacia_scripting_core::managed_component::attach(&mut world, entity, script_type_id, false);
     store
         .insert(
             entity,

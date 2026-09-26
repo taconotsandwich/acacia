@@ -55,7 +55,9 @@ pub(super) fn prepare_script_application(
                     type_id,
                     gc_handle: entry.slot().gc_handle,
                     attachment_identity: entry.attachment_identity(),
-                    enabled: entry.slot().is_enabled(),
+                    enabled: acacia_scripting_core::managed_component::is_enabled(
+                        world, entity, type_id,
+                    ),
                     fixed_len: entry.fixed_fields().len(),
                 })
                 .collect::<Vec<_>>()
@@ -231,9 +233,13 @@ pub(super) fn apply_script_application(
                 );
             }
             if existing.gc_handle == 0 {
-                store
-                    .set_enabled(entity, desired.type_id, desired.enabled)
-                    .expect("managed script placeholder remains present");
+                acacia_scripting_core::managed_component::set_enabled(
+                    world,
+                    entity,
+                    desired.type_id,
+                    desired.enabled,
+                )
+                .expect("managed script placeholder remains present");
                 pending.insert_existing_native(desired.canonical_name.clone());
                 pending.set_enabled(&desired.canonical_name, desired.enabled);
             } else if existing.enabled != desired.enabled {
@@ -307,7 +313,8 @@ fn validate_script_application_state(
             })?;
         if entry.slot().gc_handle != expected.gc_handle
             || entry.attachment_identity() != expected.attachment_identity
-            || entry.slot().is_enabled() != expected.enabled
+            || acacia_scripting_core::managed_component::is_enabled(world, entity, expected.type_id)
+                != expected.enabled
             || entry.fixed_fields().len() != expected.fixed_len
         {
             return Err(PlayError::backend(format!(

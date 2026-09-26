@@ -505,10 +505,14 @@ fn save_materialized_clone_before_reattach_decodes_fixed_and_dynamic_fields() {
         2.5f32.to_le_bytes().to_vec(),
         dynamic,
     );
+    acacia_scripting_core::managed_component::set_enabled(
+        &mut world,
+        entity,
+        ScriptTypeId(type_id),
+        false,
+    )
+    .unwrap();
     let store = world.resource_mut::<ManagedScriptStore>();
-    store
-        .set_enabled(entity, ScriptTypeId(type_id), false)
-        .unwrap();
     store.neutralize(entity, ScriptTypeId(type_id));
 
     let tree = save_node(&world, &registry, Uuid::new_v4(), "Clone", &[entity]).unwrap();

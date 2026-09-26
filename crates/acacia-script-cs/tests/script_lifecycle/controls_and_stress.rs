@@ -89,7 +89,7 @@ fn enabled_setter_defers_reentrant_controls_and_preserves_hierarchy_enable_token
         let entry = store
             .get(entity, type_id)
             .expect("script storage must survive its authored disable");
-        assert!(!entry.slot().is_enabled());
+        assert!(!acacia_scripting_core::managed_component::is_enabled(&world, entity, type_id));
         assert!(!entry.is_lifecycle_active());
     }
 
@@ -107,7 +107,7 @@ fn enabled_setter_defers_reentrant_controls_and_preserves_hierarchy_enable_token
         let entry = store
             .get(entity, type_id)
             .expect("script storage must survive its inactive authored enable");
-        assert!(entry.slot().is_enabled());
+        assert!(acacia_scripting_core::managed_component::is_enabled(&world, entity, type_id));
         assert!(!entry.is_lifecycle_active());
     }
 
@@ -256,6 +256,7 @@ fn managed_product_scale_empty_and_field_transform_callbacks() {
                 std::mem::size_of::<f32>(),
             )
             .expect("managed product-scale script storage");
+        acacia_scripting_core::managed_component::attach(&mut world, entity, mover_type_id, true);
         mover_entities.push(entity);
     }
     bind_script_attachments(

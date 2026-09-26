@@ -103,8 +103,7 @@ fn insert_stored_script(
     enabled: bool,
 ) {
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
-    let mut slot = ScriptSlot::new(GCHandle(gc_handle), entity_bits, CallbackMask::ALL);
-    slot.enabled = u8::from(enabled);
+    let slot = ScriptSlot::new(GCHandle(gc_handle), entity_bits, CallbackMask::ALL);
     world
         .resource_mut::<ManagedScriptStore>()
         .insert(
@@ -114,6 +113,7 @@ fn insert_stored_script(
             0,
         )
         .expect("test script insertion");
+    acacia_scripting_core::managed_component::attach(world, entity, script_type_id, enabled);
 }
 
 #[test]

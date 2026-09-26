@@ -180,7 +180,9 @@ fn live_apply_replaces_fixed_dynamic_and_enabled_script_state() {
         f32::from_le_bytes(script.fixed_fields().try_into().unwrap()),
         7.5
     );
-    assert!(!script.slot().is_enabled());
+    assert!(!acacia_scripting_core::managed_component::is_enabled(
+        &world, entity, type_id
+    ));
     let dynamic = store
         .dynamic_fields(entity)
         .and_then(|fields| fields.get(type_id.0, "Label"))
@@ -268,5 +270,7 @@ fn live_apply_rejects_invalid_references_before_mutating_script_storage() {
         f32::from_le_bytes(script.fixed_fields().try_into().unwrap()),
         2.0
     );
-    assert!(script.slot().is_enabled());
+    assert!(acacia_scripting_core::managed_component::is_enabled(
+        &world, entity, type_id
+    ));
 }

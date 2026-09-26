@@ -174,6 +174,12 @@ fn mock_dispatcher_parity() {
                     0,
                 )
                 .expect("parity script insertion");
+            acacia_scripting_core::managed_component::attach(
+                &mut world,
+                entity,
+                script_type_id,
+                true,
+            );
         }
 
         for _ in 0..scenario.frames {

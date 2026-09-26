@@ -112,6 +112,11 @@ fn insert_script(
             0,
         )
         .expect("teardown test script insertion");
+    crate::managed_component::attach(world, entity, type_id, true);
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .set_lifecycle_active(entity, type_id, true)
+        .unwrap();
 }
 
 #[test]

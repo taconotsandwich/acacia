@@ -58,7 +58,11 @@ fn phase_callback_defers_script_originated_lifecycle_controls() {
 
     assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
     let entry = script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID);
-    assert!(!entry.slot().is_enabled());
+    assert!(!acacia_scripting_core::managed_component::is_enabled(
+        &world,
+        entity.into(),
+        ScriptTypeId::from(TYPE_ID)
+    ));
     assert!(!entry.is_lifecycle_active());
     assert_eq!(
         BIND_ATTACHMENTS.with(|entries| entries.borrow().last().copied()),
@@ -156,7 +160,11 @@ fn attach_to_inactive_entity_defers_on_enable() {
     assert_eq!(AWAKE_COUNT.with(Cell::get), 1);
     assert_eq!(ENABLE_COUNT.with(Cell::get), 0);
     let entry = script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID);
-    assert!(entry.slot().is_enabled());
+    assert!(acacia_scripting_core::managed_component::is_enabled(
+        &world,
+        entity.into(),
+        ScriptTypeId::from(TYPE_ID)
+    ));
     assert!(!entry.is_lifecycle_active());
 
     clear_world_ptr();
@@ -188,7 +196,11 @@ fn authored_enable_while_hierarchy_inactive_defers_on_enable() {
     );
     assert_eq!(ENABLE_COUNT.with(Cell::get), 0);
     let entry = script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID);
-    assert!(entry.slot().is_enabled());
+    assert!(acacia_scripting_core::managed_component::is_enabled(
+        &world,
+        entity.into(),
+        ScriptTypeId::from(TYPE_ID)
+    ));
     assert!(!entry.is_lifecycle_active());
 
     clear_world_ptr();
@@ -358,3 +370,53 @@ fn detach_uses_stored_disable_mask_when_type_map_is_absent() {
 }
 
 // --- Despawn teardown tests ---
+
+#[test]
+fn get_enabled_reads_ecs_state_and_rejects_replaced_attachment() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    let identity = script_attachment_identity(&world, entity, TYPE_ID);
+    let mut enabled = FfiBool::FALSE;
+    assert_eq!(
+        unsafe { acacia_script_get_enabled(entity, TYPE_ID, identity, &mut enabled) },
+        StatusCode::Ok
+    );
+    assert!(bool::from(enabled));
+    let id =
+        acacia_scripting_core::managed_component::component_id(&world, TYPE_ID.into()).unwrap();
+    world.set_instance_enabled_by_id(entity.into(), id, 0, false);
+    assert_eq!(
+        unsafe { acacia_script_get_enabled(entity, TYPE_ID, identity, &mut enabled) },
+        StatusCode::Ok
+    );
+    assert!(!bool::from(enabled));
+    assert_eq!(acacia_script_detach(entity, TYPE_ID), StatusCode::Ok);
+    assert!(!world.has_component_by_id(entity.into(), id));
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        unsafe { acacia_script_get_enabled(entity, TYPE_ID, identity, &mut enabled) },
+        StatusCode::InvalidHandle
+    );
+    assert!(
+        !bool::from(enabled),
+        "failed reads must leave the output untouched"
+    );
+    let replacement = script_attachment_identity(&world, entity, TYPE_ID);
+    assert_ne!(replacement, identity);
+    assert_eq!(
+        unsafe { acacia_script_get_enabled(entity, TYPE_ID, replacement, &mut enabled) },
+        StatusCode::Ok
+    );
+    assert!(bool::from(enabled));
+    clear_world_ptr();
+}

@@ -34,6 +34,7 @@ fn marking_started_skips_same_key_replacement_attachment() {
         )
         .unwrap();
     world.insert_resource(store);
+    acacia_scripting_core::managed_component::attach(&mut world, entity, script_type_id, true);
     assert!(ensure_dispatch_index(&mut world));
 
     let mut phase_entries = Vec::new();

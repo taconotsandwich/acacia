@@ -165,6 +165,11 @@ fn attach_fixed_script(app: &mut App) {
             0,
         )
         .expect("fixed script attachment must be unique");
+    acacia_scripting_core::managed_component::attach(&mut app.world, entity, TYPE_ID, true);
+    app.world
+        .resource_mut::<ManagedScriptStore>()
+        .set_lifecycle_active(entity, TYPE_ID, true)
+        .unwrap();
 }
 
 fn entity_bits(entity: Entity) -> u64 {

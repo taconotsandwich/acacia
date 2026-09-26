@@ -18348,6 +18348,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Read an exact managed attachment's ECS enable state.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_get_enabled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_get_enabled_native(Entity entity, ScriptTypeId type_id, ulong attachment_identity, IntPtr out_enabled);
+
+    internal static StatusCode acacia_script_get_enabled(Entity entity, ScriptTypeId type_id, ulong attachment_identity, IntPtr out_enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_get_enabled_native(entity, type_id, attachment_identity, out_enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_get_enabled_native(entity, type_id, attachment_identity, out_enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_get_enabled", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Replace the Sprite handle on an entity's SpriteRenderer component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_sprite")]

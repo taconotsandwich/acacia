@@ -37,7 +37,6 @@ pub(super) fn add_script(
     let bits = entity_bits(entity);
     let mut slot = ScriptSlot::new(GCHandle(gc_handle), bits, mask);
     slot.started = if started { 1 } else { 0 };
-    slot.enabled = if enabled { 1 } else { 0 };
 
     let fixed_size = world
         .resource::<ScriptTypeMap>()
@@ -51,6 +50,11 @@ pub(super) fn add_script(
             fixed_size,
         )
         .expect("script storage must be unique");
+    acacia_scripting_core::managed_component::attach(world, entity, script_type_id, enabled);
+    let active = enabled && world.is_active_in_hierarchy(entity);
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .set_lifecycle_active(entity, script_type_id, active);
 }
 
 pub(super) fn attach_indexed_script(
@@ -73,6 +77,11 @@ pub(super) fn attach_indexed_script(
             0,
         )
         .expect("hot-attached script storage");
+    acacia_scripting_core::managed_component::attach(world, entity, script_type_id, true);
+    let active = world.is_active_in_hierarchy(entity);
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .set_lifecycle_active(entity, script_type_id, active);
     index_attached_script(world, entity, script_type_id, revisions_before);
 }
 

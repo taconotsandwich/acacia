@@ -334,7 +334,11 @@ pub(super) fn collect_managed_reload_intents(
                 script_type_id: script_type_id.0,
                 attachment_identity: entry.attachment_identity(),
                 script_type_name: script_type_name.clone(),
-                enabled: entry.slot().is_enabled(),
+                enabled: acacia_scripting_core::managed_component::is_enabled(
+                    world,
+                    entity,
+                    script_type_id,
+                ),
             });
         }
     }

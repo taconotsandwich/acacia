@@ -324,6 +324,7 @@ fn cleanup_detached_storage(world: &mut World, plan: &DetachPlan) -> StatusCode 
         world
             .resource_mut::<ManagedScriptStore>()
             .remove(plan.entity, plan.script_type_id);
+        acacia_scripting_core::managed_component::remove(world, plan.entity, plan.script_type_id);
     } else {
         world
             .resource_mut::<ManagedScriptStore>()

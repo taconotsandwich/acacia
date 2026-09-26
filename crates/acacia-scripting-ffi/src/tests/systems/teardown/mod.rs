@@ -283,7 +283,7 @@ fn setup_world() -> (World, Entity, ScriptTypeId) {
     );
     let mut slot = ScriptSlot::new(GCHandle(0x51), entity_bits(entity), CallbackMask::ALL);
     slot.started = 1;
-    slot.enabled = 1;
+
     world
         .resource_mut::<ManagedScriptStore>()
         .insert(
@@ -293,6 +293,7 @@ fn setup_world() -> (World, Entity, ScriptTypeId) {
             0,
         )
         .expect("test script must be unique");
+    acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, true);
     assert!(ensure_dispatch_index(&mut world));
     (world, entity, script_type)
 }

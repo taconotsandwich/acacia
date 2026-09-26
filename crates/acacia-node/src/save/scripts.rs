@@ -128,7 +128,10 @@ pub(super) fn collect_script_tables(
                 })?;
                 fields.insert(field.name.clone(), toml_value);
             }
-            set_component_table_enabled(&mut fields, script.slot().is_enabled());
+            set_component_table_enabled(
+                &mut fields,
+                acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id),
+            );
             if scripts
                 .insert(script_name.to_string(), acacia_binary::Value::Table(fields))
                 .is_some()

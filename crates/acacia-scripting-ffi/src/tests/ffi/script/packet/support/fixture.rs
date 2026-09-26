@@ -83,6 +83,12 @@ impl Fixture {
                 8,
             )
             .unwrap();
+        acacia_scripting_core::managed_component::attach(
+            &mut world,
+            entity,
+            ScriptTypeId(TYPE_A),
+            true,
+        );
         if two_scripts {
             world
                 .resource_mut::<ManagedScriptStore>()
@@ -96,6 +102,12 @@ impl Fixture {
                     8,
                 )
                 .unwrap();
+            acacia_scripting_core::managed_component::attach(
+                &mut world,
+                entity,
+                ScriptTypeId(TYPE_B),
+                true,
+            );
         }
         let attachment_a = world
             .resource::<ManagedScriptStore>()
@@ -134,6 +146,12 @@ impl Fixture {
                 8,
             )
             .unwrap();
+        acacia_scripting_core::managed_component::attach(
+            &mut self.world,
+            entity,
+            ScriptTypeId(TYPE_A),
+            true,
+        );
         OwnerKey::script(
             entity_bits,
             TYPE_A,

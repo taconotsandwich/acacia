@@ -16,6 +16,7 @@ pub fn discard_all_managed_script_storage(world: &mut acacia_ecs::World) -> usiz
         world
             .resource_mut::<ManagedScriptStore>()
             .remove(*entity, *script_type_id);
+        acacia_scripting_core::managed_component::remove(world, *entity, *script_type_id);
         crate::systems::remove_indexed_script(world, *entity, *script_type_id, revisions_before);
     }
     crate::systems::clear_script_teardown_state(world);

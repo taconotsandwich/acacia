@@ -168,41 +168,6 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
 
             Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
 
-            Assert.True(script.Enabled);
-            Assert.Equal(
-                ScriptOwnerKey.ForScript(
-                    AttachmentEntityBits,
-                    typeId,
-                    script.ScriptLayoutId,
-                    attachmentIdentity),
-                script.PacketOwnerKey);
-        }
-        finally
-        {
-            ScriptBridge.InvokeDestroy(handle, AttachmentEntityBits);
-        }
-    }
-
-    [Fact]
-    public void AttachmentControlSynchronizesDisabledStateWithoutLifecycleCallback()
-    {
-        var script = new DispatchPacketAttachmentOnlyScript();
-        ulong typeId = RegisterManagedType(script);
-        const ulong attachmentIdentity = 0xa15;
-        ulong handle = MarshalHelper.Alloc(script);
-        try
-        {
-            Assert.True(script.Enabled);
-            byte[] packet = BuildAttachmentControls(
-                handle,
-                typeId,
-                attachmentIdentity,
-                includeLifecycle: false,
-                enabled: false);
-
-            Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
-
-            Assert.False(script.Enabled);
             Assert.Equal(
                 ScriptOwnerKey.ForScript(
                     AttachmentEntityBits,

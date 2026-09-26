@@ -32,6 +32,7 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
                 0,
             )
             .unwrap();
+        acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, true);
         index_attached_script(&mut world, entity, script_type, revisions_before);
         entities.push(entity);
     }
@@ -105,6 +106,11 @@ fn activity_and_slot_changes_update_only_the_affected_entity() {
         )
         .unwrap();
     world.insert_resource(store);
+    acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, true);
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .set_lifecycle_active(entity, script_type, true)
+        .unwrap();
     world.insert_resource(map);
     assert!(ensure_dispatch_index(&mut world));
     let attachment_identity = world

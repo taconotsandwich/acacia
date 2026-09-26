@@ -55,6 +55,7 @@ pub(super) fn insert_managed_script(
     }
     let fixed_size = fixed_fields.len();
     let slot = ScriptSlot::new(GCHandle(1), FfiEntity::from(entity).0, CallbackMask::ALL);
+    acacia_scripting_core::managed_component::attach(world, entity, script_type_id, true);
     let store = world.resource_mut::<ManagedScriptStore>();
     store
         .insert(

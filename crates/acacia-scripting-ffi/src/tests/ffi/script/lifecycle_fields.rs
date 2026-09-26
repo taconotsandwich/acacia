@@ -34,11 +34,11 @@ fn attach_preserves_disabled_pending_attachment_state() {
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::Ok
     );
-    assert!(
-        !script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID)
-            .slot()
-            .is_enabled()
-    );
+    assert!(!acacia_scripting_core::managed_component::is_enabled(
+        &world,
+        acacia_core::Entity::from(entity),
+        ScriptTypeId::from(TYPE_ID)
+    ));
 
     clear_world_ptr();
 }

@@ -250,10 +250,13 @@ fn save_scripts_from_active_managed_script_store() {
         speed.to_vec(),
         dynamic_fields,
     );
-    world
-        .resource_mut::<ManagedScriptStore>()
-        .set_enabled(entity, script_type_id, false)
-        .unwrap();
+    acacia_scripting_core::managed_component::set_enabled(
+        &mut world,
+        entity,
+        script_type_id,
+        false,
+    )
+    .unwrap();
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(
         "EnemyAI".to_string(),

@@ -255,7 +255,9 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
         );
         std::fs::copy(
             package_config,
-            scripts_dir.path().join("ScriptPackageAssembly.runtimeconfig.json"),
+            scripts_dir
+                .path()
+                .join("ScriptPackageAssembly.runtimeconfig.json"),
         )
         .expect("stage the referenced configuration to exercise entry selection");
         acacia_scripting_build::retain_coreclr_runtime_config(

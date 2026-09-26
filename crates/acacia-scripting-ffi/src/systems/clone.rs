@@ -62,7 +62,7 @@ fn reshell_cloned_scripts(world: &mut World, source: Entity, cloned: Entity) {
         pending.insert_materialized_with_enabled(
             type_name,
             cloned_script.fixed_fields,
-            cloned_script.enabled,
+            acacia_scripting_core::managed_component::is_enabled(world, cloned, tid),
         );
     }
 

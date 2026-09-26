@@ -6,6 +6,7 @@ use acacia_scripting_core::{ManagedScriptStore, PendingScriptFieldOrigin, Pendin
 pub(super) struct ManagedScriptRetrySnapshot {
     store: Option<ManagedScriptStore>,
     pending: Vec<(Entity, PendingScriptFields)>,
+    enabled: Vec<(Entity, acacia_scripting_core::ScriptTypeId, bool)>,
 }
 
 impl ManagedScriptRetrySnapshot {
@@ -14,7 +15,27 @@ impl ManagedScriptRetrySnapshot {
         world.for_each_component::<PendingScriptFields>(IncludeInactive, |entity, fields| {
             pending.push((entity, fields.clone()));
         });
+        let enabled = world
+            .get_resource::<ManagedScriptStore>()
+            .map(|store| {
+                store
+                    .iter()
+                    .map(|(entity, script_type, _)| {
+                        (
+                            entity,
+                            script_type,
+                            acacia_scripting_core::managed_component::is_enabled(
+                                world,
+                                entity,
+                                script_type,
+                            ),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         Self {
+            enabled,
             store: world
                 .get_resource::<ManagedScriptStore>()
                 .map(|store| store.clone()),
@@ -44,6 +65,32 @@ impl ManagedScriptRetrySnapshot {
     }
 
     pub(super) fn restore(&self, world: &mut acacia_ecs::World) {
+        let current = world
+            .get_resource::<ManagedScriptStore>()
+            .map(|store| {
+                store
+                    .iter()
+                    .map(|(entity, script_type, _)| (entity, script_type))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        for (entity, script_type) in current {
+            if !self.enabled.iter().any(|&(saved_entity, saved_type, _)| {
+                saved_entity == entity && saved_type == script_type
+            }) {
+                acacia_scripting_core::managed_component::remove(world, entity, script_type);
+            }
+        }
+        for &(entity, script_type, enabled) in &self.enabled {
+            if world.is_alive(entity) {
+                acacia_scripting_core::managed_component::attach(
+                    world,
+                    entity,
+                    script_type,
+                    enabled,
+                );
+            }
+        }
         match self.store.clone() {
             Some(mut snapshot) => {
                 let dead_entities = snapshot

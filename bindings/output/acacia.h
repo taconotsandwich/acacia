@@ -1929,6 +1929,7 @@ acacia_status_code acacia_script_set_execution_order(acacia_script_type_id type_
 acacia_status_code acacia_script_set_lifecycle_descriptor(acacia_script_type_id type_id, uint16_t callback_bit, uint8_t access_mode, const uint64_t* read_keys, int32_t read_key_count, const uint64_t* write_keys, int32_t write_key_count);
 acacia_status_code acacia_script_set_required_components(acacia_script_type_id type_id, const uint64_t* component_ids, int32_t count);
 acacia_status_code acacia_field_map_load(const uint8_t* path_ptr, int32_t path_len);
+acacia_status_code acacia_script_get_enabled(acacia_entity entity, acacia_script_type_id type_id, uint64_t attachment_identity, uint8_t* out_enabled);
 acacia_status_code acacia_render2d_sprite_renderer_set_sprite(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_render2d_sprite_renderer_get_sprite(acacia_entity entity, uint8_t* out_asset_id_ptr);
 acacia_status_code acacia_render2d_sprite_renderer_set_color(acacia_entity entity, const acacia_ffi_color* color);

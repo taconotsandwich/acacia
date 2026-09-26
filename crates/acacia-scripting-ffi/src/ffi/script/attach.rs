@@ -22,8 +22,8 @@ mod storage;
 pub use batch::acacia_script_attach_batch_to_world;
 pub use lifecycle::{
     acacia_script_detach, acacia_script_detach_for_reload_from_world,
-    acacia_script_detach_from_world, acacia_script_remove_placeholder_from_world,
-    acacia_script_set_enabled,
+    acacia_script_detach_from_world, acacia_script_get_enabled,
+    acacia_script_remove_placeholder_from_world, acacia_script_set_enabled,
 };
 pub use storage::discard_all_managed_script_storage;
 
@@ -189,8 +189,8 @@ fn attach_script_storage(
         None => (None, None),
     };
 
-    let mut slot = ScriptSlot::new(GCHandle::from(gc_handle), bits, mask);
-    slot.enabled = u8::from(pending_script_enabled(world, e, &type_name));
+    let slot = ScriptSlot::new(GCHandle::from(gc_handle), bits, mask);
+    let pending_enabled = pending_script_enabled(world, e, &type_name);
     let fixed = resolved_blob.unwrap_or_default();
     let (inserted, revisions_before) = {
         let store = world.resource_mut::<ManagedScriptStore>();
@@ -227,6 +227,7 @@ fn attach_script_storage(
         (inserted, revisions_before)
     };
     if inserted {
+        acacia_scripting_core::managed_component::attach(world, e, tid, pending_enabled);
         if let Some(resolved) = resolved_dynamic.take() {
             let fields = world
                 .resource_mut::<ManagedScriptStore>()
@@ -235,12 +236,8 @@ fn attach_script_storage(
             hydrate_resolved_dynamic_fields_value(fields, tid, resolved);
         }
     }
-    let authoritative_slot = *world
-        .resource::<ManagedScriptStore>()
-        .get(e, tid)
-        .expect("attached script storage is present")
-        .slot();
-    let lifecycle_active = authoritative_slot.is_enabled() && world.is_active_in_hierarchy(e);
+    let enabled = acacia_scripting_core::managed_component::is_enabled(world, e, tid);
+    let lifecycle_active = enabled && world.is_active_in_hierarchy(e);
     world
         .resource_mut::<ManagedScriptStore>()
         .set_lifecycle_active(e, tid, lifecycle_active)
@@ -260,7 +257,7 @@ fn attach_script_storage(
         gc,
         script_type_id: tid.0,
         attachment_identity,
-        enabled: authoritative_slot.is_enabled(),
+        enabled,
         call_awake: mask.has(CallbackMask::CB_AWAKE),
         call_enable: lifecycle_active,
         graph_enable: lifecycle_active

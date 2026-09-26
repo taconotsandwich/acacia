@@ -102,21 +102,28 @@ fn disabled_neutralized_adoption_does_not_dispatch_enable() {
     if world.get_resource::<ManagedScriptStore>().is_none() {
         world.insert_resource(ManagedScriptStore::new());
     }
-    let mut slot = ScriptSlot::new(GCHandle(0), entity.0, CallbackMask::ALL);
-    slot.enabled = 0;
+    let slot = ScriptSlot::new(GCHandle(0), entity.0, CallbackMask::ALL);
     let placeholder = ManagedScriptEntry::new(slot, Vec::new());
     world
         .resource_mut::<ManagedScriptStore>()
         .insert(native_entity, ScriptTypeId::from(TYPE_ID), placeholder, 0)
         .expect("disabled placeholder insertion");
+    acacia_scripting_core::managed_component::attach(
+        &mut world,
+        native_entity,
+        ScriptTypeId::from(TYPE_ID),
+        false,
+    );
 
     assert_eq!(
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::Ok
     );
-    assert!(!script_entry(&world, native_entity, TYPE_ID)
-        .slot()
-        .is_enabled());
+    assert!(!acacia_scripting_core::managed_component::is_enabled(
+        &world,
+        native_entity,
+        ScriptTypeId::from(TYPE_ID)
+    ));
     let attachment_identity = script_entry(&world, native_entity, TYPE_ID).attachment_identity();
     BIND_ATTACHMENTS.with(|entries| {
         assert_eq!(

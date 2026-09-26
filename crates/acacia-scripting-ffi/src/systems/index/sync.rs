@@ -106,7 +106,12 @@ impl ScriptDispatchIndex {
             }
             let slot = stored.slot();
             phase_indexes_dirty |= dispatch.script.started != slot.started;
-            dispatch.script.enabled = slot.enabled;
+            dispatch.script.enabled =
+                u8::from(acacia_scripting_core::managed_component::is_enabled(
+                    world,
+                    dispatch.script.key.entity,
+                    dispatch.script.key.script_type_id,
+                ));
             dispatch.script.started = slot.started;
         }
         self.phase_indexes_dirty |= phase_indexes_dirty;
@@ -220,7 +225,11 @@ impl ScriptDispatchIndex {
                     gc_handle: slot.gc_handle,
                     entity_bits: slot.entity_bits,
                     callback_mask,
-                    enabled: slot.enabled,
+                    enabled: u8::from(acacia_scripting_core::managed_component::is_enabled(
+                        world,
+                        key.entity,
+                        key.script_type_id,
+                    )),
                     started: slot.started,
                     script_type_id: key.script_type_id.0,
                     active_in_hierarchy,

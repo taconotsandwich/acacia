@@ -21,6 +21,11 @@ fn clone_neutralizes_slot_and_stages_pending_fields() {
     );
 
     assert_eq!(slot_gc_handle(&world, clone), 0);
+    assert!(acacia_scripting_core::managed_component::is_enabled(
+        &world,
+        clone,
+        TYPE_ID.into()
+    ));
 
     // Instead it carries a pending-attach entry holding the exact field bytes, so
     // the runtime attach pass will give it a fresh managed shell with equal data.
@@ -165,7 +170,11 @@ fn disabled_script_clone_replaces_colliding_pending_and_preserves_unrelated() {
         .get(clone, ScriptTypeId::from(TYPE_ID))
         .expect("disabled clone keeps neutralized storage");
     assert_eq!(cloned_entry.slot().gc_handle, 0);
-    assert!(!cloned_entry.slot().is_enabled());
+    assert!(!acacia_scripting_core::managed_component::is_enabled(
+        &world,
+        clone,
+        ScriptTypeId::from(TYPE_ID)
+    ));
     assert_eq!(cloned_entry.fixed_fields(), 2.0f32.to_le_bytes());
     let clone_pending = world
         .get_component::<PendingScriptFields>(clone)
@@ -296,6 +305,7 @@ fn clone_with_missing_script_type_map_preserves_neutralized_storage() {
             0,
         )
         .unwrap();
+    acacia_scripting_core::managed_component::attach(&mut world, source, script_type_id, true);
     let mut pending = PendingScriptFields::default();
     pending.insert_materialized(removed_type_name.to_string(), Vec::new());
     let other_payload = authored_fields("value = 9\n");

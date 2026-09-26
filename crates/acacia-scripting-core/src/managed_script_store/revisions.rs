@@ -74,7 +74,7 @@ impl ManagedScriptStore {
         }
     }
 
-    pub(super) fn bump_dispatch_state_revision(&mut self) {
+    pub(crate) fn bump_dispatch_state_revision(&mut self) {
         self.revisions.dispatch_state = self.revisions.dispatch_state.wrapping_add(1);
         if self.revisions.dispatch_state == 0 {
             self.revisions.dispatch_state = 1;

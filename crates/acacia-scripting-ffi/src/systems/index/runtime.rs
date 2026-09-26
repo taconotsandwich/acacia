@@ -87,6 +87,7 @@ pub(crate) fn index_attached_script(
             insertion_sequence,
             &slot,
             &type_map,
+            acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id),
             world.is_active_in_hierarchy(entity),
         );
     }

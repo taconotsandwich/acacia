@@ -275,7 +275,8 @@ fn live_component_update<'a>(
             .and_then(|key| registry.get_by_descriptor_key(&key))
     }) {
         let fields = if let Some(table) = value.as_table() {
-            acacia_node::file::validate_component_table_metadata(table).map_err(PlayError::backend)?;
+            acacia_node::file::validate_component_table_metadata(table)
+                .map_err(PlayError::backend)?;
             acacia_binary::Value::Table(acacia_node::component_fields_without_metadata(table))
         } else {
             value.clone()

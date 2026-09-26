@@ -269,6 +269,7 @@ fn pending_batch_rolls_back_storage_and_keeps_response_handles_owned_on_failure(
             0,
         )
         .unwrap();
+    acacia_scripting_core::managed_component::attach(&mut world, second, type_b, true);
 
     let report = attach_pending_managed_scripts_report(&mut world);
 

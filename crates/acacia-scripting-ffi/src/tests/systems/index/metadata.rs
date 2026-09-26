@@ -45,6 +45,7 @@ fn metadata_revision_reorders_without_rebuilding() {
         &slot(entity_b, 20, CallbackMask::ALL),
         &map,
         true,
+        true,
     );
     index.upsert(
         DispatchIndexKey {
@@ -55,6 +56,7 @@ fn metadata_revision_reorders_without_rebuilding() {
         10,
         &slot(entity_a, 10, CallbackMask::ALL),
         &map,
+        true,
         true,
     );
     index.prepare_dispatch();
@@ -76,6 +78,7 @@ fn metadata_revision_reorders_without_rebuilding() {
         10,
         &slot(entity_a, 10, CallbackMask::ALL),
         &map,
+        true,
         true,
     );
     let mut world = World::new();
