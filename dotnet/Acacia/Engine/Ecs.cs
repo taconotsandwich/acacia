@@ -133,57 +133,6 @@ internal static class Ecs
             throw new InvalidOperationException($"RemoveData failed with status {status}.");
     }
 
-    /// <summary>Begin a zero-copy batched query over all archetypes that contain both component types.</summary>
-    internal static unsafe ArchetypeQuery<T1, T2> Query<T1, T2>()
-        where T1 : unmanaged
-        where T2 : unmanaged
-    {
-        var ids = stackalloc ComponentTypeId[2];
-        ids[0] = ResolveTypeId<T1>();
-        ids[1] = ResolveTypeId<T2>();
-        uint handle;
-        var status = NativeMethods.acacia_query_begin((IntPtr)ids, 2, (IntPtr)(&handle));
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException($"Query begin failed with status {status}.");
-        return new ArchetypeQuery<T1, T2>(handle);
-    }
-
-    /// <summary>Begin a zero-copy batched query over all archetypes that contain three component types.</summary>
-    internal static unsafe ArchetypeQuery<T1, T2, T3> Query<T1, T2, T3>()
-        where T1 : unmanaged
-        where T2 : unmanaged
-        where T3 : unmanaged
-    {
-        var ids = stackalloc ComponentTypeId[3];
-        ids[0] = ResolveTypeId<T1>();
-        ids[1] = ResolveTypeId<T2>();
-        ids[2] = ResolveTypeId<T3>();
-        uint handle;
-        var status = NativeMethods.acacia_query_begin((IntPtr)ids, 3, (IntPtr)(&handle));
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException($"Query begin failed with status {status}.");
-        return new ArchetypeQuery<T1, T2, T3>(handle);
-    }
-
-    /// <summary>Begin a zero-copy batched query over all archetypes that contain four component types.</summary>
-    internal static unsafe ArchetypeQuery<T1, T2, T3, T4> Query<T1, T2, T3, T4>()
-        where T1 : unmanaged
-        where T2 : unmanaged
-        where T3 : unmanaged
-        where T4 : unmanaged
-    {
-        var ids = stackalloc ComponentTypeId[4];
-        ids[0] = ResolveTypeId<T1>();
-        ids[1] = ResolveTypeId<T2>();
-        ids[2] = ResolveTypeId<T3>();
-        ids[3] = ResolveTypeId<T4>();
-        uint handle;
-        var status = NativeMethods.acacia_query_begin((IntPtr)ids, 4, (IntPtr)(&handle));
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException($"Query begin failed with status {status}.");
-        return new ArchetypeQuery<T1, T2, T3, T4>(handle);
-    }
-
     /// <summary>Add another instance of raw ECS data <typeparamref name="T"/> to the entity.</summary>
     internal static unsafe int AddDataInstance<T>(EntityRef entity, T value) where T : unmanaged
     {

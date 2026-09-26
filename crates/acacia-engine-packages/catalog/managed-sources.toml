@@ -140,7 +140,6 @@ files = [
   "Profiler.cs",
   "ProjectSettings.cs",
   "ProjectSettingsAttribute.cs",
-  "QueryEnumerator.cs",
   "RangeAttribute.cs",
   "ReferenceAttachment.cs",
   "ReferenceAttribute.cs",

@@ -1363,9 +1363,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_project_material_set_texture();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_project_material_set_uniform();
-        fn acacia_query_begin();
-        fn acacia_query_end();
-        fn acacia_query_next_archetype();
         #[cfg(feature = "acacia-compute")]
         fn acacia_readback_get_data();
         #[cfg(feature = "acacia-compute")]
@@ -3257,9 +3254,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_project_material_set_texture as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_project_material_set_uniform as *const () as usize);
-    black_box(acacia_query_begin as *const () as usize);
-    black_box(acacia_query_end as *const () as usize);
-    black_box(acacia_query_next_archetype as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_readback_get_data as *const () as usize);
     #[cfg(feature = "acacia-compute")]
