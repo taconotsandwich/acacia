@@ -303,6 +303,9 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
             continue;
         }
         for (_, entity) in table.rows(Active) {
+            if !world.is_component_enabled::<TerrainTile>(entity) {
+                continue;
+            }
             let Some(tile) = world.get_component::<TerrainTile>(entity) else {
                 continue;
             };

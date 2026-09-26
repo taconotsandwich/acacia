@@ -99,6 +99,14 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
             continue;
         }
         for (_, entity) in table.rows(Active) {
+            if !world.is_component_enabled::<Rigidbody3D>(entity)
+                || (world.get_component::<LocalTransform3D>(entity).is_some()
+                    && !world.is_component_enabled::<LocalTransform3D>(entity))
+                || (world.get_component::<GlobalTransform3D>(entity).is_some()
+                    && !world.is_component_enabled::<GlobalTransform3D>(entity))
+            {
+                continue;
+            }
             let Some(rb) = world.get_component::<Rigidbody3D>(entity) else {
                 continue;
             };
@@ -124,7 +132,10 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
                 scale: prev_global.scale,
             };
 
-            let parent_entity = world.get_component::<Parent>(entity).map(|parent| parent.0);
+            let parent_entity = world
+                .get_component::<Parent>(entity)
+                .filter(|_| world.is_component_enabled::<Parent>(entity))
+                .map(|parent| parent.0);
             let new_local = if let Some(parent_entity) = parent_entity {
                 if let Some((parent_pos, parent_rot)) = physics_world.body_pose(parent_entity) {
                     let inv_parent_rot = parent_rot.inverse();
@@ -133,8 +144,12 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
                         rotation: inv_parent_rot * world_rot,
                         scale: prev_local.scale,
                     }
-                } else if let Some(parent_global) =
-                    world.get_component::<GlobalTransform3D>(parent_entity)
+                } else if let Some(parent_global) = world
+                    .get_component::<GlobalTransform3D>(parent_entity)
+                    .filter(|_| {
+                        world.is_active_in_hierarchy(parent_entity)
+                            && world.is_component_enabled::<GlobalTransform3D>(parent_entity)
+                    })
                 {
                     let (position, rotation) =
                         local_from_parent_global(&parent_global, world_pos, world_rot);

@@ -209,7 +209,15 @@ fn draw_terrain_passes(
     let mut terrains: Vec<Entity> = Vec::new();
     for table in world.archetypes().tables(Active) {
         if table.has_component(terrain_tid) && table.has_component(storage_tid) {
-            terrains.extend(table.rows(Active).map(|(_, entity)| entity));
+            terrains.extend(
+                table
+                    .rows(Active)
+                    .map(|(_, entity)| entity)
+                    .filter(|entity| {
+                        world.is_component_enabled::<Terrain3D>(*entity)
+                            && world.is_component_enabled::<TerrainGpuStorage>(*entity)
+                    }),
+            );
         }
     }
     if terrains.is_empty() {

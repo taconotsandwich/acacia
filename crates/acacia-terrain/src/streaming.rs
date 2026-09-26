@@ -570,7 +570,12 @@ fn collect_terrain_entities(world: &World) -> Vec<Entity> {
         if !table.has_component(terrain_tid) {
             continue;
         }
-        out.extend(table.rows(Active).map(|(_, entity)| entity));
+        out.extend(
+            table
+                .rows(Active)
+                .map(|(_, entity)| entity)
+                .filter(|entity| world.is_component_enabled::<Terrain3D>(*entity)),
+        );
     }
     out
 }

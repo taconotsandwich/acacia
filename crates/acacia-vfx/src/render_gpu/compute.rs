@@ -253,6 +253,9 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             continue;
         }
         for (_, entity) in table.rows(Active) {
+            if !world.is_component_enabled::<ParticleSystem3D>(entity) {
+                continue;
+            }
             gpu_entities.push(entity);
         }
     }

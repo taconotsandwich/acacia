@@ -114,6 +114,9 @@ fn collect(world: &World) -> Vec<(Entity, ResolvedColliders)> {
             continue;
         }
         for (_, entity) in table.rows(Active) {
+            if !world.is_component_enabled::<ClothData>(entity) {
+                continue;
+            }
             let Some(cloth) = world.get_component::<ClothData>(entity) else {
                 continue;
             };

@@ -1,5 +1,6 @@
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::hierarchy::Parent;
+use acacia_ecs::query::filter::Without;
 use acacia_ecs::{Active, GlobalTransform2D, IncludeInactive, LocalTransform2D, World};
 use hashbrown::HashMap;
 
@@ -116,80 +117,55 @@ pub(crate) fn collect_child_collider_snapshots_into(
     out: &mut Vec<ChildColliderSnapshot2D>,
 ) {
     out.clear();
-    let collider_tid = ComponentTypeId::of::<Collider2D>();
-    let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
-    for table in world.archetypes().tables(Active) {
-        if !table.has_component(collider_tid) || table.has_component(rb_tid) {
-            continue;
-        }
-        for (_, entity) in table.rows(Active) {
-            let collider = match world.get_component::<Collider2D>(entity) {
-                Some(c) => c.clone(),
-                None => continue,
-            };
-            let parent = world.get_component::<Parent>(entity).map(|parent| parent.0);
-            let props = world
-                .get_component::<ColliderProps2D>(entity)
-                .map(|props| *props);
-            let layers = world
-                .get_component::<Layers2D>(entity)
-                .map(|layers| *layers);
-            let lt = world
-                .get_component::<LocalTransform2D>(entity)
-                .map(|transform| *transform)
-                .unwrap_or_else(LocalTransform2D::identity);
-            let gt = world
-                .get_component::<GlobalTransform2D>(entity)
-                .map(|transform| *transform)
-                .unwrap_or_else(GlobalTransform2D::identity);
-            out.push((entity, collider, props, layers, parent, lt, gt));
-        }
-    }
+    world.query_each::<(
+        Entity,
+        &Collider2D,
+        Option<&ColliderProps2D>,
+        Option<&Layers2D>,
+        Option<&Parent>,
+        Option<&LocalTransform2D>,
+        Option<&GlobalTransform2D>,
+    ), Active, Without<Rigidbody2D>>(
+        |(entity, collider, props, layers, parent, lt, gt)| {
+            out.push((
+                entity,
+                collider.clone(),
+                props.copied(),
+                layers.copied(),
+                parent.map(|parent| parent.0),
+                lt.copied().unwrap_or_else(LocalTransform2D::identity),
+                gt.copied().unwrap_or_else(GlobalTransform2D::identity),
+            ));
+        },
+    );
 }
 
 pub(crate) fn collect_parent_map_into(world: &World, out: &mut HashMap<Entity, Entity>) {
     out.clear();
-    let parent_tid = ComponentTypeId::of::<Parent>();
-    for table in world.archetypes().tables(Active) {
-        if !table.has_component(parent_tid) {
-            continue;
-        }
-        for (_, entity) in table.rows(Active) {
-            if let Some(p) = world.get_component::<Parent>(entity) {
-                out.insert(entity, p.0);
-            }
-        }
-    }
+    world.query_each::<(Entity, &Parent), Active, ()>(|(entity, parent)| {
+        out.insert(entity, parent.0);
+    });
 }
 
 pub(crate) fn collect_rigidbody_snapshots_into(world: &World, out: &mut Vec<RigidbodySnapshot2D>) {
     out.clear();
-    let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
-    for table in world.archetypes().tables(Active) {
-        if !table.has_component(rb_tid) {
-            continue;
-        }
-        for (_, entity) in table.rows(Active) {
-            let rb = match world.get_component::<Rigidbody2D>(entity) {
-                Some(r) => *r,
-                None => continue,
-            };
-            let gt = world
-                .get_component::<GlobalTransform2D>(entity)
-                .map(|transform| *transform)
-                .unwrap_or_else(GlobalTransform2D::identity);
-            let collider = world
-                .get_component::<Collider2D>(entity)
-                .map(|collider| collider.clone());
-            let props = world
-                .get_component::<ColliderProps2D>(entity)
-                .map(|props| *props);
-            let layers = world
-                .get_component::<Layers2D>(entity)
-                .map(|layers| *layers);
-            out.push((entity, rb, gt, collider, props, layers));
-        }
-    }
+    world.query_each::<(
+        Entity,
+        &Rigidbody2D,
+        Option<&GlobalTransform2D>,
+        Option<&Collider2D>,
+        Option<&ColliderProps2D>,
+        Option<&Layers2D>,
+    ), Active, ()>(|(entity, rb, gt, collider, props, layers)| {
+        out.push((
+            entity,
+            *rb,
+            gt.copied().unwrap_or_else(GlobalTransform2D::identity),
+            collider.cloned(),
+            props.copied(),
+            layers.copied(),
+        ));
+    });
 }
 
 /// Walk archetypes; for each Rigidbody2D entity whose `interpolation` was
@@ -207,13 +183,22 @@ pub(crate) fn collect_interpolation_toggles_into(
             continue;
         }
         for (_, entity) in table.rows(Active) {
+            if !world.is_component_enabled::<Rigidbody2D>(entity) {
+                continue;
+            }
             let needs_init = !table.has_component(prev_tid);
             let rb = match world.get_component::<Rigidbody2D>(entity) {
                 Some(r) => *r,
                 None => continue,
             };
+            if table.has_component(prev_tid)
+                && !world.is_component_enabled::<PrevGlobalTransform2D>(entity)
+            {
+                continue;
+            }
             let gt = world
                 .get_component::<GlobalTransform2D>(entity)
+                .filter(|_| world.is_component_enabled::<GlobalTransform2D>(entity))
                 .map(|transform| *transform)
                 .unwrap_or_else(GlobalTransform2D::identity);
             if needs_init || rb.interpolation == Interpolation2D::Interpolate {

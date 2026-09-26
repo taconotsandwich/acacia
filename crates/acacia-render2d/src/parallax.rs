@@ -56,6 +56,9 @@ pub fn parallax_offset_system(world: &mut World) {
             continue;
         }
         for (_, entity) in table.rows(Active) {
+            if !world.is_component_enabled::<ParallaxLayer>(entity) {
+                continue;
+            }
             let Some(layer) = world
                 .get_component::<ParallaxLayer>(entity)
                 .map(|layer| *layer)

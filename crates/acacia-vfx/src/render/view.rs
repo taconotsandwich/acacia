@@ -416,6 +416,9 @@ fn max_active_stretch_3d(world: &World) -> f32 {
             continue;
         }
         for (_, entity) in table.rows(Active) {
+            if !world.is_component_enabled::<ParticleSystem3D>(entity) {
+                continue;
+            }
             let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) else {
                 continue;
             };
@@ -442,6 +445,9 @@ fn max_active_stretch_2d(world: &World) -> f32 {
             continue;
         }
         for (_, entity) in table.rows(Active) {
+            if !world.is_component_enabled::<ParticleSystem2D>(entity) {
+                continue;
+            }
             let Some(emitter) = world.get_component::<ParticleSystem2D>(entity) else {
                 continue;
             };

@@ -33,6 +33,11 @@ fn parallax_writes_offset_from_camera_and_scroll_factor() {
     );
     world.add_component(bg, make_global(Vec2::ZERO));
 
+    world.set_component_enabled::<ParallaxLayer>(bg, false);
+    parallax_offset_system(&mut world);
+    assert!(world.get_component::<ParallaxOffset>(bg).is_none());
+    world.set_component_enabled::<ParallaxLayer>(bg, true);
+
     parallax_offset_system(&mut world);
 
     let offset = world

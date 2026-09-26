@@ -38,6 +38,11 @@ pub fn generate_tilemap_colliders_system(world: &mut World) {
             continue;
         }
         for (_, entity) in table.rows(Active) {
+            if !world.is_component_enabled::<Tilemap2D>(entity)
+                || !world.is_component_enabled::<Rigidbody2D>(entity)
+            {
+                continue;
+            }
             candidates.push(entity);
         }
     }
