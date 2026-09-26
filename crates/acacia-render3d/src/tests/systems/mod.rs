@@ -220,3 +220,70 @@ fn culling_mask_rejects_non_intersecting_layers() {
     }
     assert!(!vis.test(0), "masked layer should not be visible");
 }
+
+fn cull_world() -> (acacia_ecs::World, acacia_core::Entity, acacia_core::Entity) {
+    use crate::components::MeshFilter3D;
+
+    let mut world = acacia_ecs::World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.insert_resource(VisibilityBitset3D::new());
+    let camera = world.spawn();
+    world.add_component(camera, make_camera());
+    world.add_component(camera, GlobalTransform3D::identity());
+    let renderable = world.spawn();
+    world.add_component(
+        renderable,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, 0.0, 5.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(
+        renderable,
+        MeshFilter3D {
+            mesh: make_unit_mesh_handle(),
+            lod_meshes: Vec::new(),
+        },
+    );
+    (world, camera, renderable)
+}
+
+fn run_cull(world: &mut acacia_ecs::World) {
+    use acacia_ecs::{IntoSystem, System};
+
+    let mut system = crate::systems::frustum_cull_system.into_system();
+    system.initialize(world);
+    system.run(world);
+}
+
+#[test]
+fn cull_marks_inactive_renderables_invisible() {
+    let (mut world, _, renderable) = cull_world();
+    run_cull(&mut world);
+    assert!(world
+        .resource::<VisibilityBitset3D>()
+        .test(renderable.index()));
+
+    world.set_active(renderable, false);
+    run_cull(&mut world);
+    assert!(!world
+        .resource::<VisibilityBitset3D>()
+        .test(renderable.index()));
+}
+
+#[test]
+fn cull_without_an_active_camera_leaves_nothing_visible() {
+    let (mut world, camera, renderable) = cull_world();
+    run_cull(&mut world);
+    assert!(world
+        .resource::<VisibilityBitset3D>()
+        .test(renderable.index()));
+
+    world.set_active(camera, false);
+    run_cull(&mut world);
+    assert!(!world
+        .resource::<VisibilityBitset3D>()
+        .test(renderable.index()));
+}

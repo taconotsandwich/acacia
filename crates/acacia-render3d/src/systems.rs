@@ -56,6 +56,7 @@ pub fn frustum_cull_system(
     renderables: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter3D, Option<&Layers>), Active>,
     mut visibility: ResMut<VisibilityBitset3D>,
 ) {
+    visibility.clear();
     let Some((camera, cam_transform)) = cameras
         .iter()
         .filter(|(c, _)| c.enabled)
@@ -65,7 +66,6 @@ pub fn frustum_cull_system(
     };
 
     let frustum = camera.frustum(cam_transform);
-    visibility.clear();
 
     for (entity, transform, mesh_filter, layers) in renderables.iter() {
         let entity_layers = layers.copied().unwrap_or_default();

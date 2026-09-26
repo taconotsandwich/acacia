@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{GlobalTransform3D, IncludeInactive, Resource};
+use acacia_ecs::{Active, GlobalTransform3D, Resource};
 use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
 
@@ -190,14 +190,14 @@ pub fn extract_instance_buffer_system(
             Option<&LodIndex>,
             Option<&LodCrossfade>,
         ),
-        IncludeInactive,
+        Active,
     >,
     visibility: Res<VisibilityBitset3D>,
     mut buffer: ResMut<InstanceBuffer>,
 ) {
     buffer.clear();
 
-    for (_, (entity, transform, mesh_filter, renderer, lod, crossfade)) in renderables.iter() {
+    for (entity, transform, mesh_filter, renderer, lod, crossfade) in renderables.iter() {
         if !visibility.test(entity.index()) {
             continue;
         }

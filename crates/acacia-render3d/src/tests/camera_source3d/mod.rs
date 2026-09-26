@@ -59,3 +59,20 @@ fn collect_camera_sources_skips_disabled_camera3d() {
 
     assert!(collect_camera_sources(&world).is_empty());
 }
+
+#[test]
+fn collect_camera_sources_skips_inactive_camera3d() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    world.insert_resource(CameraSourceProviders::new());
+    world
+        .resource_mut::<CameraSourceProviders>()
+        .register(camera3d_sources_into);
+    let root = world.spawn();
+    let camera = world.spawn();
+    world.add_component(camera, Camera3D::default());
+    world.set_parent(camera, root);
+    world.set_active(root, false);
+
+    assert!(collect_camera_sources(&world).is_empty());
+}

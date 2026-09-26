@@ -1,25 +1,23 @@
-use acacia_ecs::{GlobalTransform3D, IncludeInactive, World};
+use acacia_ecs::{Active, GlobalTransform3D, World};
 use glam::Mat4;
 
 use crate::camera3d::{Camera3D, Frustum};
 
 pub(super) fn active_camera_frustum(world: &World) -> (Frustum, Mat4) {
     let mut selected: Option<(i32, Frustum, Mat4)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), IncludeInactive, ()>(
-        |(_, (camera, transform))| {
-            if !camera.enabled {
-                return;
-            }
-            if selected
-                .as_ref()
-                .is_some_and(|(priority, _, _)| *priority >= camera.priority)
-            {
-                return;
-            }
-            let view_proj = camera.projection_matrix() * camera.view_matrix(transform);
-            selected = Some((camera.priority, camera.frustum(transform), view_proj));
-        },
-    );
+    world.query_each::<(&Camera3D, &GlobalTransform3D), Active, ()>(|(camera, transform)| {
+        if !camera.enabled {
+            return;
+        }
+        if selected
+            .as_ref()
+            .is_some_and(|(priority, _, _)| *priority >= camera.priority)
+        {
+            return;
+        }
+        let view_proj = camera.projection_matrix() * camera.view_matrix(transform);
+        selected = Some((camera.priority, camera.frustum(transform), view_proj));
+    });
 
     selected
         .map(|(_, frustum, view_proj)| (frustum, view_proj))
