@@ -13,7 +13,7 @@
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::world::World;
-use acacia_ecs::{Component, IncludeInactive, Resource};
+use acacia_ecs::{Active, Component, Resource};
 use glam::Vec2;
 
 use crate::camera_selection::active_camera2d_with_transform;
@@ -51,11 +51,11 @@ pub fn parallax_offset_system(world: &mut World) {
         .get_resource_mut::<ParallaxOffsetScratch>()
         .map_or_else(Vec::new, |scratch| std::mem::take(&mut scratch.targets));
     targets.clear();
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables(Active) {
         if !table.has_component(parallax_tid) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
+        for (_, entity) in table.rows(Active) {
             let Some(layer) = world
                 .get_component::<ParallaxLayer>(entity)
                 .map(|layer| *layer)

@@ -49,7 +49,7 @@ use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricProjection, IsometricSort, YSort, YSortScale};
 use crate::sort_key::{encode, MAX_ATLAS_INDEX};
 use crate::sprite_asset::{AlphaMode, Sprite, TextureAtlas};
-use acacia_ecs::IncludeInactive;
+use acacia_ecs::Active;
 
 mod contributor;
 pub use contributor::{
@@ -223,7 +223,7 @@ pub(crate) fn collect_sprites_into(
     let iso_tid = ComponentTypeId::of::<IsometricSort>();
     let parallax_tid = TypedComponentTypeId::<ParallaxOffset>::of();
 
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables(Active) {
         if !(table.has_component(renderer_tid.raw()) && table.has_component(transform_tid.raw())) {
             continue;
         }
@@ -236,7 +236,7 @@ pub(crate) fn collect_sprites_into(
             &mut scratch.active_overrides,
         );
 
-        for (_, entity) in table.rows(IncludeInactive) {
+        for (_, entity) in table.rows(Active) {
             let Some(renderer) = world
                 .get_component_with_id(entity, renderer_tid)
                 .map(|renderer| renderer.clone())
