@@ -13,8 +13,17 @@ fn committed_registry_has_the_required_public_inventory() {
 fn registry_accepts_manifest_defined_set_extensions() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
+    let all = BenchmarkRegistry::parse(&text)
+        .unwrap()
+        .select("all")
+        .unwrap()
+        .case_count();
     let extended = text
-        .replacen("expected_count = 126", "expected_count = 127", 1)
+        .replacen(
+            &format!("expected_count = {all}"),
+            &format!("expected_count = {}", all + 1),
+            1,
+        )
         .replacen(
             "\"tilemap\", \"terrain\", \"build\"]",
             "\"tilemap\", \"terrain\", \"build\", \"smoke\"]",
@@ -25,7 +34,7 @@ fn registry_accepts_manifest_defined_set_extensions() {
         );
     let registry = BenchmarkRegistry::parse(&extended).unwrap();
     assert_eq!(registry.select("smoke").unwrap().case_count(), 1);
-    assert_eq!(registry.select("all").unwrap().case_count(), 127);
+    assert_eq!(registry.select("all").unwrap().case_count(), all + 1);
 }
 
 #[test]
