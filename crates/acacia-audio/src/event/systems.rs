@@ -2,7 +2,9 @@ use crate::{AudioError, AudioEvents, AudioMixer, AudioNotice, AudioState, BeatCl
 pub(crate) fn audio_snapshot_update(mut mixer: ResMut<'_, AudioMixer>) {
     let _ = mixer.update_snapshots();
 }
-use acacia_ecs::{Active, EventWriter, Res, ResMut};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_ecs::Active;
+use acacia_ecs::{EventWriter, Res, ResMut};
 use acacia_loader::server::AssetServer;
 
 #[allow(clippy::too_many_arguments)] // ECS parameters declare each resource and query access.
