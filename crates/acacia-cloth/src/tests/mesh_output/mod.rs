@@ -166,6 +166,17 @@ fn gpu_upload_keeps_inactive_cloth_buffers_resident_without_uploading() {
             ..Default::default()
         },
     );
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    let mesh = acacia_loader::Handle::new(acacia_core::AssetId::new());
+    mesh.set_loading();
+    mesh.set_loaded(test_mesh());
+    world.add_component(
+        entity,
+        MeshFilter3D {
+            mesh,
+            lod_meshes: Vec::new(),
+        },
+    );
     run_sync_system(&mut world);
     run_upload_system(&mut world);
     let handle = world.resource::<ClothMeshGpuStore>().get(entity).unwrap();
@@ -186,6 +197,22 @@ fn gpu_upload_keeps_inactive_cloth_buffers_resident_without_uploading() {
         .get_component::<ClothMeshOutput>(entity)
         .unwrap()
         .is_dirty());
+
+    world.set_active(entity, true);
+    run_upload_system(&mut world);
+    assert!(!world
+        .get_component::<ClothMeshOutput>(entity)
+        .unwrap()
+        .is_dirty());
+    assert_eq!(
+        world.resource::<ClothMeshGpuStore>().get(entity),
+        Some(handle)
+    );
+
+    world.despawn(entity);
+    run_upload_system(&mut world);
+    assert!(world.resource::<ClothMeshGpuStore>().get(entity).is_none());
+    assert!(world.resource::<BufferStore>().get(handle).is_err());
 }
 
 #[test]

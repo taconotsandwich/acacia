@@ -213,33 +213,37 @@ mod tests {
 
     #[test]
     fn latched_tile_with_auto_save_writes_to_disk() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let prefix = dir.path().join("tile").to_string_lossy().into_owned();
-        let mut world = World::new();
-        register(&mut world);
-        let terrain_entity = spawn_terrain(&mut world, prefix.clone(), /* auto_save */ true);
-        let original = small_tile(UVec2::new(0, 0), u16::MAX / 2);
-        spawn_active_tile(
-            &mut world,
-            terrain_entity,
-            UVec2::new(0, 0),
-            original.clone(),
-            /* latched */ true,
-        );
+        for active in [true, false] {
+            let dir = tempfile::tempdir().expect("tempdir");
+            let prefix = dir.path().join("tile").to_string_lossy().into_owned();
+            let mut world = World::new();
+            register(&mut world);
+            let terrain_entity = spawn_terrain(&mut world, prefix.clone(), /* auto_save */ true);
+            let original = small_tile(UVec2::new(0, 0), u16::MAX / 2);
+            spawn_active_tile(
+                &mut world,
+                terrain_entity,
+                UVec2::new(0, 0),
+                original.clone(),
+                /* latched */ true,
+            );
 
-        persist_tile_edits_system(&mut world);
+            world.set_active(terrain_entity, active);
+            persist_tile_edits_system(&mut world);
+            join_all_writes(&mut world);
 
-        let path = PathBuf::from(format!("{prefix}-x0-y0.terrain-tile"));
-        assert!(
-            wait_for_path(&path, 2_000),
-            "expected {path:?} to be created by the background write",
-        );
-        let bytes = std::fs::read(&path).expect("read back");
-        let decoded = decode_tile(&bytes).expect("decode round-trip");
-        assert_eq!(
-            decoded, original,
-            "round-trip through encode_tile/decode_tile must be lossless",
-        );
+            let path = PathBuf::from(format!("{prefix}-x0-y0.terrain-tile"));
+            assert!(
+                wait_for_path(&path, 2_000),
+                "expected {path:?} to be created by the background write",
+            );
+            let bytes = std::fs::read(&path).expect("read back");
+            let decoded = decode_tile(&bytes).expect("decode round-trip");
+            assert_eq!(
+                decoded, original,
+                "round-trip through encode_tile/decode_tile must be lossless",
+            );
+        }
     }
 
     /// A second stroke writes the post-edit data, not a stale snapshot.

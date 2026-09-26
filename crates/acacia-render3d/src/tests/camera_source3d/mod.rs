@@ -64,6 +64,8 @@ fn collect_camera_sources_skips_disabled_camera3d() {
 fn collect_camera_sources_skips_inactive_camera3d() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<acacia_ecs::hierarchy::Parent>("Parent");
+    world.register_component::<acacia_ecs::hierarchy::Children>("Children");
     world.insert_resource(CameraSourceProviders::new());
     world
         .resource_mut::<CameraSourceProviders>()
