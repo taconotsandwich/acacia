@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use acacia_ecs::{GlobalTransform3D, IncludeInactive, World};
+use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
     BindGroupLayoutEntry, BindingResource, BindingType, BufferBindingType, BufferInitDescriptor,
@@ -20,7 +20,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render3d::Camera3D;
+use acacia_render3d::render_camera3d;
 use glam::Mat4;
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};

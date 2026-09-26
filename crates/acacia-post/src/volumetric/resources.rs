@@ -10,27 +10,8 @@ const SHADOW_UNIFORMS_BYTES: usize = 5488;
 /// Resolve the active camera's projection matrix and near/far planes, mirroring
 /// `active_camera_projection` in `ssao.rs`/`ssr.rs`.
 fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
-    let mut selected: Option<(i32, Mat4, f32, f32)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), IncludeInactive, ()>(|(_, (camera, _))| {
-        if !camera.enabled {
-            return;
-        }
-        if selected
-            .as_ref()
-            .is_some_and(|(priority, _, _, _)| *priority >= camera.priority)
-        {
-            return;
-        }
-        selected = Some((
-            camera.priority,
-            camera.projection_matrix(),
-            camera.near(),
-            camera.far(),
-        ));
-    });
-
-    selected
-        .map(|(_, proj, near, far)| (proj, near, far))
+    render_camera3d(world)
+        .map(|(_, camera, _)| (camera.projection_matrix(), camera.near(), camera.far()))
         .unwrap_or((Mat4::IDENTITY, 0.1, 100.0))
 }
 
@@ -38,21 +19,9 @@ fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
 /// configured). Used by the scatter pass to convert view-space froxel
 /// positions to world-space for shadow projection.
 fn active_camera_view(world: &World) -> Mat4 {
-    let mut selected: Option<(i32, Mat4)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), IncludeInactive, ()>(|(_, (camera, transform))| {
-        if !camera.enabled {
-            return;
-        }
-        if selected
-            .as_ref()
-            .is_some_and(|(priority, _)| *priority >= camera.priority)
-        {
-            return;
-        }
-        selected = Some((camera.priority, camera.view_matrix(transform)));
-    });
-
-    selected.map(|(_, view)| view).unwrap_or(Mat4::IDENTITY)
+    render_camera3d(world)
+        .map(|(_, camera, transform)| camera.view_matrix(&transform))
+        .unwrap_or(Mat4::IDENTITY)
 }
 
 struct VolumetricShaderPackages {
