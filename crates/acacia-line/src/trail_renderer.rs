@@ -514,10 +514,10 @@ pub fn trail_renderer_update(
     }
 }
 
-/// Drop the recorded points of trails whose entity became inactive, so a
-/// re-enabled trail starts fresh instead of bridging the gap.
+/// Drop the recorded points of trails that became inactive, so a re-enabled
+/// trail starts fresh instead of bridging the gap.
 pub fn trail_renderer_clear_deactivated(
-    mut trails: Query<'_, &mut TrailRendererData, IncludeInactive, Deactivated>,
+    mut trails: Query<'_, &mut TrailRendererData, IncludeInactive, Deactivated<TrailRendererData>>,
 ) {
     for (_, trail) in trails.iter_mut() {
         trail.clear();

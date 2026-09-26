@@ -81,11 +81,9 @@ impl World {
 
     pub(crate) fn is_disabled_by_parent(&self, entity: Entity) -> bool {
         match self.entity_location(entity) {
-            Some((archetype_id, row)) if row != u32::MAX as usize => self
-                .archetypes
-                .get(archetype_id)
-                .activity()
-                .inherited_inactive(row),
+            Some((archetype_id, row)) if row != u32::MAX as usize => {
+                self.archetypes.get(archetype_id).activity().inactive(row)
+            }
             _ => false,
         }
     }
@@ -105,7 +103,7 @@ impl World {
             return;
         };
         let table = self.archetypes.get_mut(archetype_id);
-        table.activity_mut().set_inherited_inactive(row, disabled);
+        table.activity_mut().set_inactive(row, disabled);
         if !table.is_self_disabled() {
             self.stamp_activity(archetype_id, row, !disabled);
         }
@@ -114,11 +112,8 @@ impl World {
     /// Record that the row's effective activity just flipped to `active`.
     pub(super) fn stamp_activity(&mut self, archetype_id: ArchetypeId, row: usize, active: bool) {
         let cursor = self.next_change_cursor();
-        let activity = self.archetypes.get_mut(archetype_id).activity_mut();
-        if active {
-            activity.stamp_activated(row, cursor);
-        } else {
-            activity.stamp_deactivated(row, cursor);
-        }
+        self.archetypes
+            .get_mut(archetype_id)
+            .stamp_activity(row, active, cursor);
     }
 }

@@ -270,7 +270,7 @@ mod occupancy;
 mod table;
 mod transfer;
 
-pub(crate) use activity::RowActivity;
+pub(crate) use activity::{ActivityBits, RowActivation};
 pub use table::ArchetypeTable;
 
 #[cfg(test)]

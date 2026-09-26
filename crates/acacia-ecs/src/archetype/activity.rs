@@ -7,34 +7,40 @@ const WORD_BITS: usize = u64::BITS as usize;
 // One bit word per change chunk, so chunk skips line up across both.
 const _: () = assert!(CHANGE_CHUNK_ROWS == WORD_BITS);
 
-/// Cursors at which a row last became active or inactive in the hierarchy.
+/// Cursors at which a row, or a component on it, last became active or
+/// inactive.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct RowActivation {
     pub(crate) activated: ChangeCursor,
     pub(crate) deactivated: ChangeCursor,
 }
 
-/// Per-row activity state of one archetype table.
+/// Per-row activity of one archetype table, or of one component column in it.
 ///
-/// A set bit means an ancestor is inactive (activeInHierarchy false while
-/// activeSelf may be true). A row's own state is its table's `Disabled`
-/// column, so moving a row into or out of a `Disabled` table keeps the bit.
+/// A set bit makes the row inactive for this track's reason. The table's
+/// track sets it for an inactive ancestor (activeInHierarchy false while
+/// activeSelf may be true); a row's own state is its table's `Disabled`
+/// column, so moving a row into or out of a `Disabled` table keeps the bit. A
+/// column's track sets it for a disabled component. The stamps record when
+/// the row, or for a column the row and its component together, last became
+/// active or inactive.
+#[doc(hidden)]
 #[derive(Clone, Default)]
-pub(crate) struct RowActivity {
-    inherited_inactive: Vec<u64>,
+pub struct ActivityBits {
+    inactive: Vec<u64>,
     activation: Vec<RowActivation>,
     chunk_max: Vec<RowActivation>,
 }
 
-impl RowActivity {
-    pub(crate) fn push(&mut self, inherited_inactive: bool, activation: RowActivation) {
+impl ActivityBits {
+    pub(crate) fn push(&mut self, inactive: bool, activation: RowActivation) {
         let row = self.activation.len();
         if row.is_multiple_of(WORD_BITS) {
-            self.inherited_inactive.push(0);
+            self.inactive.push(0);
             self.chunk_max.push(RowActivation::default());
         }
         self.activation.push(activation);
-        self.set_bit(row, inherited_inactive);
+        self.set_bit(row, inactive);
         self.raise_chunk_max(row, activation);
     }
 
@@ -44,7 +50,7 @@ impl RowActivity {
             .len()
             .checked_sub(1)
             .expect("row activity is empty");
-        let moved_bit = self.inherited_inactive(last);
+        let moved_bit = self.inactive(last);
         self.set_bit(last, false);
         self.activation.swap_remove(row);
         if row < last {
@@ -52,19 +58,19 @@ impl RowActivity {
             self.raise_chunk_max(row, self.activation[row]);
         }
         let words = last.div_ceil(WORD_BITS);
-        self.inherited_inactive.truncate(words);
+        self.inactive.truncate(words);
         self.chunk_max.truncate(words);
     }
 
-    pub(crate) fn inherited_inactive(&self, row: usize) -> bool {
+    pub(crate) fn inactive(&self, row: usize) -> bool {
         assert!(
             row < self.activation.len(),
             "row activity index out of range"
         );
-        self.inherited_inactive[row / WORD_BITS] & (1 << (row % WORD_BITS)) != 0
+        self.inactive[row / WORD_BITS] & (1 << (row % WORD_BITS)) != 0
     }
 
-    pub(crate) fn set_inherited_inactive(&mut self, row: usize, inactive: bool) {
+    pub(crate) fn set_inactive(&mut self, row: usize, inactive: bool) {
         assert!(
             row < self.activation.len(),
             "row activity index out of range"
@@ -76,18 +82,19 @@ impl RowActivity {
         self.activation[row]
     }
 
-    pub(crate) fn stamp_activated(&mut self, row: usize, cursor: ChangeCursor) {
-        self.activation[row].activated = cursor;
+    /// Record that the row just became active or inactive.
+    pub(crate) fn stamp(&mut self, row: usize, active: bool, cursor: ChangeCursor) {
+        let activation = &mut self.activation[row];
+        if active {
+            activation.activated = cursor;
+        } else {
+            activation.deactivated = cursor;
+        }
         self.raise_chunk_max(row, self.activation[row]);
     }
 
-    pub(crate) fn stamp_deactivated(&mut self, row: usize, cursor: ChangeCursor) {
-        self.activation[row].deactivated = cursor;
-        self.raise_chunk_max(row, self.activation[row]);
-    }
-
-    /// Whether every row of `chunk` has an inactive ancestor.
-    pub(crate) fn chunk_inherited_inactive(&self, chunk: usize) -> bool {
+    /// Whether every row of `chunk` is inactive.
+    pub(crate) fn chunk_inactive(&self, chunk: usize) -> bool {
         let start = chunk * WORD_BITS;
         let rows = self.activation.len().saturating_sub(start).min(WORD_BITS);
         if rows == 0 {
@@ -98,7 +105,12 @@ impl RowActivity {
         } else {
             (1 << rows) - 1
         };
-        self.inherited_inactive[chunk] & mask == mask
+        self.inactive[chunk] & mask == mask
+    }
+
+    /// Whether any row of `chunk` is inactive.
+    pub(crate) fn chunk_any_inactive(&self, chunk: usize) -> bool {
+        self.inactive.get(chunk).is_some_and(|word| *word != 0)
     }
 
     pub(crate) fn activated_chunk_may_match(&self, chunk: usize, read: ChangeRead) -> bool {
@@ -114,7 +126,7 @@ impl RowActivity {
     }
 
     fn set_bit(&mut self, row: usize, value: bool) {
-        let word = &mut self.inherited_inactive[row / WORD_BITS];
+        let word = &mut self.inactive[row / WORD_BITS];
         let bit = 1 << (row % WORD_BITS);
         if value {
             *word |= bit;

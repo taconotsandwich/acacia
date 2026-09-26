@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 
 use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 
-use super::activity::{RowActivation, RowActivity};
+use super::activity::{ActivityBits, RowActivation};
 use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{
     ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
@@ -33,7 +33,7 @@ pub struct ArchetypeTable {
     /// with the number of systems or external change readers.
     pub(super) changes: HashMap<ComponentTypeId, ComponentChangeTrackers>,
     /// Per-row hierarchy activity, kept in lockstep with `entities`.
-    pub(super) activity: RowActivity,
+    pub(super) activity: ActivityBits,
 }
 
 impl ArchetypeTable {
@@ -74,7 +74,7 @@ impl ArchetypeTable {
             entities: Vec::new(),
             columns,
             changes,
-            activity: RowActivity::default(),
+            activity: ActivityBits::default(),
         }
     }
 
@@ -122,13 +122,33 @@ impl ArchetypeTable {
             self.len()
         };
         (0..len.div_ceil(CHANGE_CHUNK_ROWS))
-            .filter(move |&chunk| !active_only || !self.activity.chunk_inherited_inactive(chunk))
+            .filter(move |&chunk| !active_only || !self.activity.chunk_inactive(chunk))
             .flat_map(move |chunk| {
                 let start = chunk * CHANGE_CHUNK_ROWS;
                 start..(start + CHANGE_CHUNK_ROWS).min(len)
             })
-            .filter(move |&row| !active_only || !self.activity.inherited_inactive(row))
+            .filter(move |&row| !active_only || !self.activity.inactive(row))
             .map(move |row| (row, self.entities[row]))
+    }
+
+    /// Iterate over the rows whose `component` is visited under `policy`:
+    /// [`rows`](Self::rows), minus the rows where `component` is disabled
+    /// under [`Active`](crate::Active). Yields nothing without the column.
+    pub(crate) fn component_rows(
+        &self,
+        component: ComponentTypeId,
+        policy: impl Into<ActivityPolicyKind>,
+    ) -> impl Iterator<Item = (usize, Entity)> + '_ {
+        let policy = policy.into();
+        let active_only = policy == ActivityPolicyKind::Active;
+        let track = self
+            .changes
+            .get(&component)
+            .map(|trackers| trackers.activity());
+        track.into_iter().flat_map(move |track| {
+            self.rows(policy)
+                .filter(move |&(row, _)| !active_only || !track.inactive(row))
+        })
     }
 
     /// Push a new row: append `entity` to the entity list and push the
@@ -527,16 +547,57 @@ impl ArchetypeTable {
     /// Return `true` if the entity at `row` is active in the hierarchy.
     #[inline]
     pub(crate) fn row_active(&self, row: usize) -> bool {
-        !self.is_self_disabled() && !self.activity.inherited_inactive(row)
+        !self.is_self_disabled() && !self.activity.inactive(row)
+    }
+
+    /// Return whether `component` is enabled on `row`, or `None` when this
+    /// table has no such column.
+    #[inline]
+    pub(crate) fn component_enabled(&self, component: ComponentTypeId, row: usize) -> Option<bool> {
+        self.changes
+            .get(&component)
+            .map(|trackers| !trackers.activity().inactive(row))
+    }
+
+    /// Enable or disable `component` on `row`, stamping the flip with
+    /// `cursor` when the row is active. The column must exist.
+    pub(crate) fn set_component_enabled(
+        &mut self,
+        component: ComponentTypeId,
+        row: usize,
+        enabled: bool,
+        cursor: ChangeCursor,
+    ) {
+        let row_active = self.row_active(row);
+        let activity = self
+            .changes
+            .get_mut(&component)
+            .expect("component enable targets a column the table has")
+            .activity_mut();
+        activity.set_inactive(row, !enabled);
+        if row_active {
+            activity.stamp(row, enabled, cursor);
+        }
+    }
+
+    /// Record that the row just became active or inactive, along with each of
+    /// its enabled components.
+    pub(crate) fn stamp_activity(&mut self, row: usize, active: bool, cursor: ChangeCursor) {
+        self.activity.stamp(row, active, cursor);
+        for trackers in self.changes.values_mut() {
+            if !trackers.activity().inactive(row) {
+                trackers.activity_mut().stamp(row, active, cursor);
+            }
+        }
     }
 
     #[inline]
-    pub(crate) fn activity(&self) -> &RowActivity {
+    pub(crate) fn activity(&self) -> &ActivityBits {
         &self.activity
     }
 
     #[inline]
-    pub(crate) fn activity_mut(&mut self) -> &mut RowActivity {
+    pub(crate) fn activity_mut(&mut self) -> &mut ActivityBits {
         &mut self.activity
     }
 }

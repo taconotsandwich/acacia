@@ -1,11 +1,11 @@
 use super::*;
 use crate::change_detection::{ChangeCursor, ChangeReader};
-use crate::component::Position;
+use crate::component::{Health, Position};
 use crate::query::filter::{Added, Changed, Deactivated, QueryFilter};
 use crate::query::policy::{Active, IncludeInactive};
 
 // Deactivated under Active must stay a compile error: this is ambiguous, and
-// fails to build, once `Deactivated: QueryFilter<Active>` holds.
+// fails to build, once `Deactivated<T>: QueryFilter<Active>` holds.
 const _: fn() = || {
     trait AmbiguousIfActiveFilter<Marker> {
         fn check() {}
@@ -13,7 +13,7 @@ const _: fn() = || {
     impl<T> AmbiguousIfActiveFilter<()> for T {}
     struct ActiveFilter;
     impl<T: QueryFilter<Active>> AmbiguousIfActiveFilter<ActiveFilter> for T {}
-    <Deactivated as AmbiguousIfActiveFilter<_>>::check();
+    <Deactivated<Position> as AmbiguousIfActiveFilter<_>>::check();
 };
 
 fn position() -> Position {
@@ -67,9 +67,10 @@ fn changed_or_added_all(world: &World, reader: ChangeReader) -> Vec<Entity> {
 
 fn deactivated(world: &World, reader: &mut ChangeReader) -> Vec<Entity> {
     let mut seen = Vec::new();
-    world.query_each_tracked::<Entity, IncludeInactive, Deactivated>(reader, |(_, entity)| {
-        seen.push(entity)
-    });
+    world.query_each_tracked::<Entity, IncludeInactive, Deactivated<Position>>(
+        reader,
+        |(_, entity)| seen.push(entity),
+    );
     seen.sort();
     seen
 }
@@ -120,9 +121,9 @@ fn include_inactive_change_filters_ignore_activation() {
 
 #[test]
 fn deactivated_reports_each_row_that_became_inactive_once() {
-    let mut world = setup_world();
-    let root = world.spawn();
-    let child = world.spawn();
+    let mut world = setup_positions();
+    let root = spawn_with_position(&mut world);
+    let child = spawn_with_position(&mut world);
     world.set_parent(child, root);
     let mut reader = ChangeReader::from_cursor(world.change_cursor());
 
@@ -187,11 +188,12 @@ fn reparenting_across_activity_counts_as_deactivation_and_activation() {
 #[test]
 fn archetype_moves_keep_a_pending_deactivation() {
     let mut world = setup_positions();
-    let entity = world.spawn();
+    world.register_component::<Health>("Health");
+    let entity = spawn_with_position(&mut world);
     let mut teardown = ChangeReader::from_cursor(world.change_cursor());
 
     world.set_active(entity, false);
-    world.add_component(entity, position());
+    world.add_component(entity, Health { hp: 1 });
 
     assert_eq!(deactivated(&world, &mut teardown), vec![entity]);
 }

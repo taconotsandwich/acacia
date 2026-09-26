@@ -310,6 +310,7 @@ mod activity;
 mod clone;
 mod component;
 mod dynamic;
+mod enable;
 mod entity;
 mod instances;
 pub use instances::InstanceBytes;

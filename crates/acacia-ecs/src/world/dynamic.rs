@@ -441,10 +441,11 @@ impl World {
     }
 
     /// Visit every `(Entity, &T)` visited under `policy` across all
-    /// archetypes that contain a typed column for `T`. Each archetype's column
-    /// guard is held only while its rows are visited. A dynamically registered
-    /// component id panics inside `typed_slice` rather than silently
-    /// reinterpreting its bytes.
+    /// archetypes that contain a typed column for `T`; under `Active` a
+    /// disabled `T` is skipped. Each archetype's column guard is held only
+    /// while its rows are visited. A dynamically registered component id
+    /// panics inside `typed_slice` rather than silently reinterpreting its
+    /// bytes.
     pub fn for_each_component<T: Component>(
         &self,
         policy: impl Into<ActivityPolicyKind>,
@@ -456,14 +457,14 @@ impl World {
             let Some(values) = table.typed_slice::<T>() else {
                 continue;
             };
-            for (row, entity) in table.rows(policy) {
+            for (row, entity) in table.component_rows(ComponentTypeId::of::<T>(), policy) {
                 f(entity, &values[row]);
             }
         }
     }
 
-    /// Visit every typed component under `policy` mutably and mark each
-    /// visited row changed.
+    /// Visit every typed component under `policy` (skipping a disabled `T`
+    /// under `Active`) mutably and mark each visited row changed.
     pub fn for_each_component_mut<T: Component>(
         &mut self,
         policy: impl Into<ActivityPolicyKind>,
@@ -475,8 +476,8 @@ impl World {
         for active_index in 0..active_len {
             let id = self.archetypes.active_ids()[active_index];
             let table = self.archetypes.get_mut(id);
-            let rows: Vec<(usize, Entity)> = table.rows(policy).collect();
             let type_id = ComponentTypeId::of::<T>();
+            let rows: Vec<(usize, Entity)> = table.component_rows(type_id, policy).collect();
             let Some((column, trackers)) = table.column_and_changes_mut(type_id) else {
                 continue;
             };
@@ -493,8 +494,8 @@ impl World {
         }
     }
 
-    /// Visit every byte-registered component row under `policy` under its
-    /// column guard.
+    /// Visit every byte-registered component row under `policy` (skipping a
+    /// disabled component under `Active`) under its column guard.
     pub fn for_each_component_bytes(
         &self,
         type_id: ComponentTypeId,
@@ -510,7 +511,7 @@ impl World {
         }
         for &id in self.archetypes.active_ids() {
             let table = self.archetypes.get(id);
-            for (row, entity) in table.rows(policy) {
+            for (row, entity) in table.component_rows(type_id, policy) {
                 if let Some(bytes) = table.byte_slice_by_id(type_id, row) {
                     f(entity, &bytes);
                 }
@@ -518,8 +519,9 @@ impl World {
         }
     }
 
-    /// Visit every byte-registered component row under `policy` mutably and
-    /// mark each visited row changed.
+    /// Visit every byte-registered component row under `policy` (skipping a
+    /// disabled component under `Active`) mutably and mark each visited row
+    /// changed.
     pub fn for_each_component_bytes_mut(
         &mut self,
         type_id: ComponentTypeId,
@@ -538,7 +540,7 @@ impl World {
         for active_index in 0..active_len {
             let id = self.archetypes.active_ids()[active_index];
             let table = self.archetypes.get_mut(id);
-            let rows: Vec<(usize, Entity)> = table.rows(policy).collect();
+            let rows: Vec<(usize, Entity)> = table.component_rows(type_id, policy).collect();
             let Some((column, trackers)) = table.column_and_changes_mut(type_id) else {
                 continue;
             };

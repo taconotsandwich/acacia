@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 use core::slice;
 
-use acacia_core::ArchetypeId;
+use acacia_core::{ArchetypeId, ComponentTypeId};
 
 use crate::archetype::{ArchetypeTable, Archetypes};
 use crate::change_detection::{ChangeCursor, ChangeRead, CHANGE_CHUNK_ROWS};
@@ -9,20 +9,24 @@ use crate::query::access::Access;
 
 use super::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use super::filter::QueryFilter;
-use super::policy::ActivityPolicy;
+use super::policy::{policy_matches_table, ActivityPolicy, RowGate};
 
 pub(crate) struct TableGuard<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> {
     pub(crate) guard: Q::Guard<'w>,
-    pub(crate) policy: P::Fetch<'w>,
+    pub(crate) gate: RowGate<'w>,
     pub(crate) filter: F::Fetch<'w>,
     pub(crate) len: usize,
 }
 
 impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableGuard<'w, Q, P, F> {
-    pub(crate) fn acquire(table: &'w ArchetypeTable, write_cursor: ChangeCursor) -> Self {
+    pub(crate) fn acquire(
+        table: &'w ArchetypeTable,
+        write_cursor: ChangeCursor,
+        required: &[ComponentTypeId],
+    ) -> Self {
         Self {
-            guard: Q::init_guard(table, write_cursor),
-            policy: P::init_fetch(table),
+            guard: Q::init_guard(table, write_cursor, P::KIND),
+            gate: RowGate::new(table, required),
             filter: F::init_fetch(table),
             len: table.len(),
         }
@@ -32,7 +36,7 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableGuard<'w, Q, 
 pub(crate) fn matches_table<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
     table: &ArchetypeTable,
 ) -> bool {
-    Q::matches_archetype(table) && P::matches_table(table) && F::matches_archetype(table)
+    Q::matches_archetype(table) && policy_matches_table::<P>(table) && F::matches_archetype(table)
 }
 
 pub(crate) fn acquire_matched<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
@@ -46,13 +50,15 @@ pub(crate) fn acquire_matched<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilt
     let mut filter_access = Access::new();
     F::update_access(&mut filter_access);
     access.merge(&filter_access);
+    let mut required = Vec::new();
+    Q::required_components(&mut required);
 
     let mut tables = Vec::new();
     if let Some(cached) = cached.filter(|ids| !archetypes.should_scan_active(ids.len())) {
         for &id in cached {
             let table = archetypes.get(id);
             if !table.is_empty() {
-                tables.push(TableGuard::acquire(table, write_cursor));
+                tables.push(TableGuard::acquire(table, write_cursor, &required));
             }
         }
         return tables;
@@ -61,7 +67,7 @@ pub(crate) fn acquire_matched<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilt
     for &id in archetypes.active_ids() {
         let table = archetypes.get(id);
         if matches_table::<Q, P, F>(table) && !table.is_empty() {
-            tables.push(TableGuard::acquire(table, write_cursor));
+            tables.push(TableGuard::acquire(table, write_cursor, &required));
         }
     }
     tables
@@ -99,7 +105,7 @@ impl<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterat
             let table = self.tables.next()?;
             self.current = Some(TableRows {
                 fetch: Q::fetch_shared(&table.guard),
-                policy: table.policy,
+                gate: &table.gate,
                 filter: &table.filter,
                 row: 0,
                 len: table.len,
@@ -138,13 +144,13 @@ impl<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterator
             let table = self.tables.next()?;
             let TableGuard {
                 guard,
-                policy,
+                gate,
                 filter,
                 len,
             } = table;
             self.current = Some(TableRows {
                 fetch: Q::fetch_mut(guard),
-                policy: *policy,
+                gate,
                 filter,
                 row: 0,
                 len: *len,
@@ -155,7 +161,7 @@ impl<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterator
 
 struct TableRows<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> {
     fetch: Q::Fetch<'q>,
-    policy: P::Fetch<'w>,
+    gate: &'q RowGate<'w>,
     filter: &'q F::Fetch<'w>,
     row: usize,
     len: usize,
@@ -166,7 +172,7 @@ impl<'q, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableRows<'q, '_, 
         while self.row < self.len {
             if self.row.is_multiple_of(CHANGE_CHUNK_ROWS) {
                 let chunk = self.row / CHANGE_CHUNK_ROWS;
-                if !P::matches_chunk(self.policy, chunk)
+                if !self.gate.visits_chunk::<P>(chunk)
                     || !F::matches_chunk(self.filter, chunk, read)
                 {
                     self.row = self.row.saturating_add(CHANGE_CHUNK_ROWS).min(self.len);
@@ -176,11 +182,14 @@ impl<'q, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableRows<'q, '_, 
 
             let row = self.row;
             self.row += 1;
-            if !P::matches_row(self.policy, row) || !F::matches_row(self.filter, row, read) {
+            let Some(active) = self.gate.visit::<P>(row) else {
+                continue;
+            };
+            if !F::matches_row(self.filter, row, read) {
                 continue;
             }
             let item = Q::fetch(&mut self.fetch, row);
-            return Some(P::item(self.policy, row, item));
+            return Some(P::item(active, item));
         }
         None
     }

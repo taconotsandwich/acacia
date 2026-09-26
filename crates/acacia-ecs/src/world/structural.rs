@@ -102,9 +102,7 @@ impl World {
         // Adding or removing `Disabled` flips effective activity unless an
         // ancestor keeps the row inactive either way.
         let table = self.archetypes.get(new_archetype_id);
-        if table.is_self_disabled() != was_self_disabled
-            && !table.activity().inherited_inactive(new_row)
-        {
+        if table.is_self_disabled() != was_self_disabled && !table.activity().inactive(new_row) {
             self.stamp_activity(new_archetype_id, new_row, was_self_disabled);
         }
 

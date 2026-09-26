@@ -190,10 +190,11 @@ fn parallel_change_filter_skips_clean_chunks_before_row_checks() {
     let mut table_guard = TableGuard::<Entity, Active, ParallelCountingChangedHealth>::acquire(
         table,
         ChangeCursor::START,
+        &[],
     );
     let TableGuard {
         guard,
-        policy,
+        gate,
         filter,
         len,
     } = &mut table_guard;
@@ -202,7 +203,7 @@ fn parallel_change_filter_skips_clean_chunks_before_row_checks() {
     let visited = AtomicUsize::new(0);
     Query::<'_, Entity, Active, ParallelCountingChangedHealth>::par_iterate_table(
         fetch,
-        *policy,
+        gate,
         filter,
         *len,
         read,

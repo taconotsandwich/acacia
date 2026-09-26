@@ -129,9 +129,9 @@ impl World {
     }
 
     /// Visit every instance of `T` (base component + extras) across the
-    /// entities visited under `policy`. Base columns are visited under their
-    /// archetype's column guard; extra instances come from the multi-instance
-    /// side table.
+    /// entities visited under `policy`; under `Active` disabled instances are
+    /// skipped too. Base columns are visited under their archetype's column
+    /// guard; extra instances come from the multi-instance side table.
     pub fn for_each_instance<T: 'static>(
         &self,
         policy: impl Into<ActivityPolicyKind>,
@@ -147,19 +147,22 @@ impl World {
             let values = table
                 .typed_slice::<T>()
                 .expect("typed multi-instance iteration resolved to a raw component column");
-            for (row, entity) in table.rows(policy) {
+            for (row, entity) in table.component_rows(base_id, policy) {
                 f(entity, &values[row]);
             }
         }
-        for (entity, values) in self
+        for (entity, values, disabled) in self
             .multi_instance_map
             .iter_typed_extras_for_type::<T>(base_id)
         {
-            if policy == ActivityPolicyKind::Active && !self.is_active_in_hierarchy(entity) {
+            let active = policy == ActivityPolicyKind::Active;
+            if active && !self.is_active_in_hierarchy(entity) {
                 continue;
             }
-            for value in values {
-                f(entity, value);
+            for (value, &disabled) in values.iter().zip(disabled) {
+                if !(active && disabled) {
+                    f(entity, value);
+                }
             }
         }
     }

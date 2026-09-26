@@ -3,8 +3,10 @@ use core::marker::PhantomData;
 use acacia_core::ComponentTypeId;
 
 use super::access::Access;
+#[cfg(doc)]
+use super::policy::Active;
 use super::policy::{ActivityPolicy, ActivityPolicyKind, IncludeInactive};
-use crate::archetype::{ArchetypeTable, RowActivity};
+use crate::archetype::{ActivityBits, ArchetypeTable};
 use crate::change_detection::{ChangeRead, ComponentChangeTrackers};
 use crate::component::Component;
 
@@ -49,30 +51,67 @@ pub trait QueryFilter<P: ActivityPolicy> {
     }
 }
 
-/// Filter: archetype must contain component T.
+/// The enable track of `component` that filters under `P` consult: only
+/// [`Active`] treats a disabled component as absent. `None` under
+/// [`IncludeInactive`] or when the table lacks the column.
+fn enable_track<P: ActivityPolicy>(
+    table: &ArchetypeTable,
+    component: ComponentTypeId,
+) -> Option<&ActivityBits> {
+    if P::KIND != ActivityPolicyKind::Active {
+        return None;
+    }
+    table
+        .change_trackers(component)
+        .map(ComponentChangeTrackers::activity)
+}
+
+/// Filter: the row has component T. Under [`Active`], T must also be
+/// enabled.
 pub struct With<T: Component>(PhantomData<T>);
 
 impl<P: ActivityPolicy, T: Component> QueryFilter<P> for With<T> {
-    type Fetch<'w> = ();
+    type Fetch<'w> = Option<&'w ActivityBits>;
 
     fn matches_archetype(table: &ArchetypeTable) -> bool {
         table.has_component(ComponentTypeId::of::<T>())
     }
 
-    fn init_fetch(_table: &ArchetypeTable) -> Self::Fetch<'_> {}
+    fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
+        enable_track::<P>(table, ComponentTypeId::of::<T>())
+    }
+
+    fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, _read: ChangeRead) -> bool {
+        !fetch.is_some_and(|disabled| disabled.chunk_inactive(chunk))
+    }
+
+    fn matches_row(fetch: &Self::Fetch<'_>, row: usize, _read: ChangeRead) -> bool {
+        !fetch.is_some_and(|disabled| disabled.inactive(row))
+    }
 }
 
-/// Filter: archetype must NOT contain component T.
+/// Filter: the row does not have component T. Under [`Active`], a disabled
+/// T counts as absent.
 pub struct Without<T: Component>(PhantomData<T>);
 
 impl<P: ActivityPolicy, T: Component> QueryFilter<P> for Without<T> {
-    type Fetch<'w> = ();
+    type Fetch<'w> = Option<&'w ActivityBits>;
 
     fn matches_archetype(table: &ArchetypeTable) -> bool {
-        !table.has_component(ComponentTypeId::of::<T>())
+        P::KIND == ActivityPolicyKind::Active || !table.has_component(ComponentTypeId::of::<T>())
     }
 
-    fn init_fetch(_table: &ArchetypeTable) -> Self::Fetch<'_> {}
+    fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
+        enable_track::<P>(table, ComponentTypeId::of::<T>())
+    }
+
+    fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, _read: ChangeRead) -> bool {
+        fetch.is_none_or(|disabled| disabled.chunk_any_inactive(chunk))
+    }
+
+    fn matches_row(fetch: &Self::Fetch<'_>, row: usize, _read: ChangeRead) -> bool {
+        fetch.is_none_or(|disabled| disabled.inactive(row))
+    }
 }
 
 /// Unit type: no filter (matches everything).
@@ -141,18 +180,16 @@ impl_query_filter_tuple!(A, B, C, D, E, F);
 /// previous observation.
 ///
 /// This filter requires the archetype to contain T, and then checks the
-/// per-row change version written by mutable access. Under [`Active`], a row
-/// that became active also counts as changed: the system skipped it while it
-/// was inactive, so its current values are unseen.
-///
-/// [`Active`]: super::Active
+/// per-row change version written by mutable access. Under [`Active`], T must
+/// be enabled, and a row whose T became active (the row became active with T
+/// enabled, or T was enabled on an active row) also counts as changed: the
+/// system skipped it while it was inactive, so its current values are unseen.
 pub struct Changed<T: Component> {
     _marker: PhantomData<T>,
 }
 
 pub struct ChangeFilterFetch<'w> {
     trackers: &'w ComponentChangeTrackers,
-    activity: &'w RowActivity,
 }
 
 impl<'w> ChangeFilterFetch<'w> {
@@ -161,18 +198,25 @@ impl<'w> ChangeFilterFetch<'w> {
             trackers: table
                 .change_trackers(type_id)
                 .expect("change filter matched an archetype without change state"),
-            activity: table.activity(),
         }
     }
 
     fn activated_chunk_may_match<P: ActivityPolicy>(&self, chunk: usize, read: ChangeRead) -> bool {
         P::KIND == ActivityPolicyKind::Active
-            && self.activity.activated_chunk_may_match(chunk, read)
+            && self
+                .trackers
+                .activity()
+                .activated_chunk_may_match(chunk, read)
+    }
+
+    /// Whether `P` sees the row's T at all: under [`Active`], T is enabled.
+    fn visible<P: ActivityPolicy>(&self, row: usize) -> bool {
+        P::KIND != ActivityPolicyKind::Active || !self.trackers.activity().inactive(row)
     }
 
     fn activated<P: ActivityPolicy>(&self, row: usize, read: ChangeRead) -> bool {
         P::KIND == ActivityPolicyKind::Active
-            && read.contains(self.activity.activation(row).activated)
+            && read.contains(self.trackers.activity().activation(row).activated)
     }
 }
 
@@ -201,7 +245,8 @@ impl<P: ActivityPolicy, T: Component + 'static> QueryFilter<P> for Changed<T> {
     }
 
     fn matches_row(fetch: &Self::Fetch<'_>, row: usize, read: ChangeRead) -> bool {
-        read.contains(fetch.trackers.get(row).changed) || fetch.activated::<P>(row, read)
+        fetch.visible::<P>(row)
+            && (read.contains(fetch.trackers.get(row).changed) || fetch.activated::<P>(row, read))
     }
 }
 
@@ -214,10 +259,9 @@ impl<P: ActivityPolicy, T: Component + 'static> QueryFilter<P> for Changed<T> {
 ///
 /// This covers both initial spawn and archetype moves caused by inserting a
 /// new component. Retained components keep their original addition version
-/// across archetype moves. Under [`Active`], a row that became active also
-/// counts as added, so first-seen setup reruns on enable.
-///
-/// [`Active`]: super::Active
+/// across archetype moves. Under [`Active`], T must be enabled, and a row
+/// whose T became active also counts as added, so first-seen setup reruns on
+/// enable.
 pub struct Added<T: Component> {
     _marker: PhantomData<T>,
 }
@@ -247,35 +291,37 @@ impl<P: ActivityPolicy, T: Component + 'static> QueryFilter<P> for Added<T> {
     }
 
     fn matches_row(fetch: &Self::Fetch<'_>, row: usize, read: ChangeRead) -> bool {
-        read.contains(fetch.trackers.get(row).added) || fetch.activated::<P>(row, read)
+        fetch.visible::<P>(row)
+            && (read.contains(fetch.trackers.get(row).added) || fetch.activated::<P>(row, read))
     }
 }
 
 // ---------------------------------------------------------------------------
-// Deactivated -- row-level filter: rows that became inactive after the cursor
+// Deactivated<T> -- row-level filter: T became inactive after the cursor
 // ---------------------------------------------------------------------------
 
-/// Filter: only include rows that became inactive in the hierarchy since this
-/// system's previous observation and are still inactive.
+/// Filter: only include rows whose component T became inactive since this
+/// system's previous observation and is still inactive: the row left the
+/// hierarchy's active set with T enabled, or T was disabled on an active row.
 ///
-/// When a row is toggled off and on within one observation window, the latest
+/// When T is toggled off and on within one observation window, the latest
 /// state wins: it matches `Added`/`Changed` under [`Active`] and not this
 /// filter. Only [`IncludeInactive`] queries accept it, since [`Active`] never
 /// visits inactive rows. Despawned entities have no row; teardown for them
 /// goes through removal observers.
-///
-/// [`Active`]: super::Active
-pub struct Deactivated;
-
-pub struct DeactivatedFetch<'w> {
-    activity: &'w RowActivity,
+pub struct Deactivated<T: Component> {
+    _marker: PhantomData<T>,
 }
 
-impl QueryFilter<IncludeInactive> for Deactivated {
-    type Fetch<'w> = DeactivatedFetch<'w>;
+impl<T: Component + 'static> QueryFilter<IncludeInactive> for Deactivated<T> {
+    type Fetch<'w> = &'w ActivityBits;
 
-    fn matches_archetype(_table: &ArchetypeTable) -> bool {
-        true
+    fn update_access(access: &mut Access) {
+        access.add_component_read(ComponentTypeId::of::<T>());
+    }
+
+    fn matches_archetype(table: &ArchetypeTable) -> bool {
+        table.has_component(ComponentTypeId::of::<T>())
     }
 
     fn tracks_changes() -> bool {
@@ -283,17 +329,18 @@ impl QueryFilter<IncludeInactive> for Deactivated {
     }
 
     fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
-        DeactivatedFetch {
-            activity: table.activity(),
-        }
+        table
+            .change_trackers(ComponentTypeId::of::<T>())
+            .expect("deactivation filter matched an archetype without change state")
+            .activity()
     }
 
     fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
-        fetch.activity.deactivated_chunk_may_match(chunk, read)
+        fetch.deactivated_chunk_may_match(chunk, read)
     }
 
     fn matches_row(fetch: &Self::Fetch<'_>, row: usize, read: ChangeRead) -> bool {
-        let activation = fetch.activity.activation(row);
+        let activation = fetch.activation(row);
         read.contains(activation.deactivated) && activation.deactivated > activation.activated
     }
 }

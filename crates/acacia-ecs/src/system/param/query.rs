@@ -9,7 +9,7 @@ use crate::query::access::Access;
 use crate::query::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use crate::query::filter::QueryFilter;
 use crate::query::iter::{acquire_matched, QueryIter, QueryIterMut, TableGuard};
-use crate::query::policy::{Active, ActivityPolicy, IncludeInactive};
+use crate::query::policy::{Active, ActivityPolicy, IncludeInactive, RowGate};
 use crate::query::state::QueryState;
 use crate::world::World;
 use crate::world_access::WorldAccess;
@@ -47,7 +47,7 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, Q, P, F>
     #[cfg(feature = "parallel")]
     pub(super) fn par_iterate_table<'q>(
         fetch: Q::Fetch<'q>,
-        policy: P::Fetch<'_>,
+        gate: &RowGate<'_>,
         filter: &F::Fetch<'_>,
         len: usize,
         read: ChangeRead,
@@ -83,17 +83,18 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, Q, P, F>
                         let chunk = row / CHANGE_CHUNK_ROWS;
                         let chunk_end = ((chunk + 1) * CHANGE_CHUNK_ROWS).min(batch_end);
 
-                        if P::matches_chunk(policy, chunk)
+                        if gate.visits_chunk::<P>(chunk)
                             && F::matches_chunk(filter_ref, chunk, read)
                         {
                             for candidate_row in row..chunk_end {
-                                if !P::matches_row(policy, candidate_row)
-                                    || !F::matches_row(filter_ref, candidate_row, read)
-                                {
+                                let Some(active) = gate.visit::<P>(candidate_row) else {
+                                    continue;
+                                };
+                                if !F::matches_row(filter_ref, candidate_row, read) {
                                     continue;
                                 }
                                 let item = Q::fetch(&mut batch_fetch, candidate_row);
-                                f_ref(P::item(policy, candidate_row, item));
+                                f_ref(P::item(active, item));
                             }
                         }
 
@@ -110,7 +111,7 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, Q, P, F>
     #[cfg(not(feature = "parallel"))]
     pub(super) fn par_iterate_table<'q>(
         mut fetch: Q::Fetch<'q>,
-        policy: P::Fetch<'_>,
+        gate: &RowGate<'_>,
         filter: &F::Fetch<'_>,
         len: usize,
         read: ChangeRead,
@@ -121,13 +122,14 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, Q, P, F>
             let chunk = row / CHANGE_CHUNK_ROWS;
             let chunk_end = ((chunk + 1) * CHANGE_CHUNK_ROWS).min(len);
 
-            if P::matches_chunk(policy, chunk) && F::matches_chunk(filter, chunk, read) {
+            if gate.visits_chunk::<P>(chunk) && F::matches_chunk(filter, chunk, read) {
                 for candidate_row in row..chunk_end {
-                    if P::matches_row(policy, candidate_row)
-                        && F::matches_row(filter, candidate_row, read)
-                    {
+                    let Some(active) = gate.visit::<P>(candidate_row) else {
+                        continue;
+                    };
+                    if F::matches_row(filter, candidate_row, read) {
                         let item = Q::fetch(&mut fetch, candidate_row);
-                        f(P::item(policy, candidate_row, item));
+                        f(P::item(active, item));
                     }
                 }
             }
@@ -157,12 +159,12 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, Q, P, F>
         for table in &mut self.tables {
             let TableGuard {
                 guard,
-                policy,
+                gate,
                 filter,
                 len,
             } = table;
             let fetch = Q::fetch_mut(guard);
-            Self::par_iterate_table(fetch, *policy, filter, *len, self.read, &f);
+            Self::par_iterate_table(fetch, gate, filter, *len, self.read, &f);
         }
     }
 }
@@ -191,7 +193,7 @@ impl<'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, 
     pub fn par_each(&self, f: impl Fn(P::Item<Q::Item<'_>>) + Send + Sync) {
         for table in &self.tables {
             let fetch = Q::fetch_shared(&table.guard);
-            Self::par_iterate_table(fetch, table.policy, &table.filter, table.len, self.read, &f);
+            Self::par_iterate_table(fetch, &table.gate, &table.filter, table.len, self.read, &f);
         }
     }
 }

@@ -6,8 +6,8 @@ fn cursors(count: usize) -> Vec<ChangeCursor> {
     (0..count).map(|_| clock.next()).collect()
 }
 
-fn filled(rows: usize, inactive: impl Fn(usize) -> bool) -> RowActivity {
-    let mut activity = RowActivity::default();
+fn filled(rows: usize, inactive: impl Fn(usize) -> bool) -> ActivityBits {
+    let mut activity = ActivityBits::default();
     for row in 0..rows {
         activity.push(inactive(row), RowActivation::default());
     }
@@ -18,12 +18,12 @@ fn filled(rows: usize, inactive: impl Fn(usize) -> bool) -> RowActivity {
 fn push_and_set_track_bits_per_row() {
     let mut activity = filled(130, |row| row % 3 == 0);
     for row in 0..130 {
-        assert_eq!(activity.inherited_inactive(row), row % 3 == 0, "row {row}");
+        assert_eq!(activity.inactive(row), row % 3 == 0, "row {row}");
     }
-    activity.set_inherited_inactive(64, false);
-    activity.set_inherited_inactive(65, true);
-    assert!(!activity.inherited_inactive(64));
-    assert!(activity.inherited_inactive(65));
+    activity.set_inactive(64, false);
+    activity.set_inactive(65, true);
+    assert!(!activity.inactive(64));
+    assert!(activity.inactive(65));
 }
 
 #[test]
@@ -32,13 +32,13 @@ fn swap_remove_moves_last_row_bit_and_stamps() {
         unreachable!()
     };
     let mut activity = filled(65, |_| false);
-    activity.set_inherited_inactive(64, true);
-    activity.stamp_activated(64, first);
-    activity.stamp_deactivated(64, second);
+    activity.set_inactive(64, true);
+    activity.stamp(64, true, first);
+    activity.stamp(64, false, second);
 
     activity.swap_remove(3);
 
-    assert!(activity.inherited_inactive(3));
+    assert!(activity.inactive(3));
     assert_eq!(
         activity.activation(3),
         RowActivation {
@@ -46,7 +46,7 @@ fn swap_remove_moves_last_row_bit_and_stamps() {
             deactivated: second,
         }
     );
-    assert!(!activity.chunk_inherited_inactive(1));
+    assert!(!activity.chunk_inactive(1));
 }
 
 #[test]
@@ -54,22 +54,22 @@ fn swap_remove_of_last_row_clears_its_bit() {
     let mut activity = filled(2, |row| row == 1);
     activity.swap_remove(1);
     activity.push(false, RowActivation::default());
-    assert!(!activity.inherited_inactive(1));
+    assert!(!activity.inactive(1));
 }
 
 #[test]
-fn chunk_is_inherited_inactive_only_when_every_row_is() {
+fn chunk_is_inactive_only_when_every_row_is() {
     let mut activity = filled(64 + 10, |_| true);
-    assert!(activity.chunk_inherited_inactive(0));
-    assert!(activity.chunk_inherited_inactive(1));
-    assert!(!activity.chunk_inherited_inactive(2));
+    assert!(activity.chunk_inactive(0));
+    assert!(activity.chunk_inactive(1));
+    assert!(!activity.chunk_inactive(2));
 
-    activity.set_inherited_inactive(70, false);
-    assert!(!activity.chunk_inherited_inactive(1));
-    activity.set_inherited_inactive(70, true);
+    activity.set_inactive(70, false);
+    assert!(!activity.chunk_inactive(1));
+    activity.set_inactive(70, true);
     activity.swap_remove(0);
-    assert!(activity.chunk_inherited_inactive(0));
-    assert!(activity.chunk_inherited_inactive(1));
+    assert!(activity.chunk_inactive(0));
+    assert!(activity.chunk_inactive(1));
 }
 
 #[test]
@@ -78,8 +78,8 @@ fn chunk_summaries_skip_stamps_older_than_the_read() {
         unreachable!()
     };
     let mut activity = filled(128, |_| false);
-    activity.stamp_activated(5, old);
-    activity.stamp_deactivated(70, fresh);
+    activity.stamp(5, true, old);
+    activity.stamp(70, false, fresh);
 
     let read = ChangeRead::new(old, fresh);
     assert!(!activity.activated_chunk_may_match(0, read));
@@ -87,4 +87,18 @@ fn chunk_summaries_skip_stamps_older_than_the_read() {
     assert!(activity.deactivated_chunk_may_match(1, read));
     assert!(!activity.activated_chunk_may_match(1, read));
     assert!(!activity.activated_chunk_may_match(2, read));
+}
+
+#[test]
+fn chunk_has_an_inactive_row_until_the_last_one_is_cleared() {
+    let mut activity = filled(64 + 10, |row| row == 70);
+    assert!(!activity.chunk_any_inactive(0));
+    assert!(activity.chunk_any_inactive(1));
+    assert!(!activity.chunk_any_inactive(2));
+
+    activity.set_inactive(70, false);
+    assert!(!activity.chunk_any_inactive(1));
+    activity.set_inactive(73, true);
+    activity.swap_remove(73);
+    assert!(!activity.chunk_any_inactive(1));
 }
