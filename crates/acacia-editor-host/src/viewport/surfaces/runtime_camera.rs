@@ -1,6 +1,7 @@
 use acacia_core::Entity;
+use acacia_ecs::{Active, IncludeInactive};
 #[cfg(feature = "editor-package-acacia-rendering2d")]
-use acacia_ecs::{GlobalTransform2D, IncludeInactive, LocalTransform2D};
+use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
 use acacia_render3d::Camera3D;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
@@ -52,21 +53,18 @@ impl ViewportRenderer {
         self.active_runtime_camera2d()
     }
 
-    fn active_camera3d(&self) -> Option<(Entity, Camera3D)> {
-        let mut active: Option<(Entity, Camera3D)> = None;
+    /// The Camera3D the runtime would draw, by the runtime main-camera rule,
+    /// ignoring the editor's own camera.
+    pub(in crate::viewport) fn active_camera3d(&self) -> Option<(Entity, Camera3D)> {
+        let mut cameras = Vec::new();
         self.app
             .world
-            .for_each_instance::<Camera3D>(IncludeInactive, |entity, camera| {
-                if entity != self.camera
-                    && camera.enabled
-                    && active
-                        .as_ref()
-                        .is_none_or(|(_, current)| camera.priority >= current.priority)
-                {
-                    active = Some((entity, camera.clone()));
+            .for_each_instance::<Camera3D>(Active, |entity, camera| {
+                if entity != self.camera {
+                    cameras.push((entity, camera.clone(), ()));
                 }
             });
-        active
+        acacia_render3d::select_main_camera3d(cameras).map(|(entity, camera, ())| (entity, camera))
     }
 
     #[cfg(feature = "editor-package-acacia-rendering2d")]
@@ -99,7 +97,7 @@ impl ViewportRenderer {
         let mut cameras = Vec::new();
         self.app
             .world
-            .for_each_instance::<acacia_render2d::Camera2D>(IncludeInactive, |entity, camera| {
+            .for_each_instance::<acacia_render2d::Camera2D>(Active, |entity, camera| {
                 if entity != self.editor_camera_2d {
                     cameras.push((entity, *camera, ()));
                 }
