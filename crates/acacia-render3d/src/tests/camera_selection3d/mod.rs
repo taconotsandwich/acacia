@@ -86,3 +86,31 @@ fn render_camera_falls_back_when_the_drawn_camera_became_inactive() {
 
     assert_eq!(render_entity(&world), Some(main));
 }
+
+#[test]
+fn select_main_camera_applies_the_main_camera_rule_to_given_candidates() {
+    let disabled = Camera3D {
+        priority: 9,
+        enabled: false,
+        ..Camera3D::default()
+    };
+    let overlay = Camera3D {
+        priority: 8,
+        render_type: CameraRenderType::Overlay,
+        ..Camera3D::default()
+    };
+    let base = Camera3D {
+        priority: 1,
+        ..Camera3D::default()
+    };
+    let candidates = [
+        (Entity::new(4, 0), disabled, ()),
+        (Entity::new(3, 0), overlay, ()),
+        (Entity::new(2, 0), base.clone(), ()),
+        (Entity::new(1, 0), base, ()),
+    ];
+
+    let selected = select_main_camera3d(candidates).map(|(entity, _, ())| entity);
+
+    assert_eq!(selected, Some(Entity::new(1, 0)));
+}
