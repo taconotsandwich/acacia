@@ -21,7 +21,8 @@ fn create_default_white_texture(
         sample_count: 1,
         dimension: acacia_gpu::api::TextureDimension::D2,
         format: acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
-        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
+        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
+            | acacia_gpu::api::TextureUsages::COPY_DST,
         view_formats: &[],
     })?;
     gpu.write_texture(
@@ -86,10 +87,7 @@ unsafe impl Sync for VfxViewBuffer {}
 impl Resource for VfxViewBuffer {}
 
 impl VfxViewBuffer {
-    fn new(
-        gpu: &GpuDevice,
-        layout: &acacia_gpu::api::BindGroupLayout,
-    ) -> Result<Self, GpuError> {
+    fn new(gpu: &GpuDevice, layout: &acacia_gpu::api::BindGroupLayout) -> Result<Self, GpuError> {
         #[cfg(feature = "particles3d")]
         let buffer_3d = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
             label: Some("acacia.particles.view_uniform"),
@@ -175,7 +173,9 @@ fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
         .get_resource::<CurrentRenderCamera>()
         .and_then(|c| c.entity)
     {
-        let cam = world.get_component::<Camera3D>(entity).map(|camera| camera.clone());
+        let cam = world
+            .get_component::<Camera3D>(entity)
+            .map(|camera| camera.clone());
         let xf = world
             .get_component::<GlobalTransform3D>(entity)
             .map(|transform| *transform);
@@ -189,11 +189,11 @@ fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
     let camera_tid = ComponentTypeId::of::<Camera3D>();
     let transform_tid = ComponentTypeId::of::<GlobalTransform3D>();
     let mut best: Option<(Camera3D, GlobalTransform3D)> = None;
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !(table.has_component(camera_tid) && table.has_component(transform_tid)) {
             continue;
         }
-        for &entity in table.entities() {
+        for (_, entity) in table.rows(IncludeInactive) {
             let Some(cam) = world
                 .get_component::<Camera3D>(entity)
                 .map(|camera| camera.clone())
@@ -440,10 +440,11 @@ fn resolve_mesh_geometry(
     let Some(server) = world.get_resource::<AssetServer>() else {
         return false;
     };
-    let Some(handle) = server
-        .get_handle::<Mesh>(mesh)
-        .or_else(|| server.has_catalog_entry(mesh).then(|| server.load::<Mesh>(mesh)))
-    else {
+    let Some(handle) = server.get_handle::<Mesh>(mesh).or_else(|| {
+        server
+            .has_catalog_entry(mesh)
+            .then(|| server.load::<Mesh>(mesh))
+    }) else {
         return false;
     };
     let Some(asset) = handle.get() else {
@@ -469,11 +470,11 @@ fn stretch_for_mode(mode: RenderMode) -> f32 {
 fn max_active_stretch_3d(world: &World) -> f32 {
     let emitter_tid = ComponentTypeId::of::<ParticleSystem3D>();
     let mut stretch = 0.0f32;
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(emitter_tid) {
             continue;
         }
-        for &entity in table.entities() {
+        for (_, entity) in table.rows(IncludeInactive) {
             let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) else {
                 continue;
             };
@@ -495,11 +496,11 @@ fn max_active_stretch_3d(world: &World) -> f32 {
 fn max_active_stretch_2d(world: &World) -> f32 {
     let emitter_tid = ComponentTypeId::of::<ParticleSystem2D>();
     let mut stretch = 0.0f32;
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(emitter_tid) {
             continue;
         }
-        for &entity in table.entities() {
+        for (_, entity) in table.rows(IncludeInactive) {
             let Some(emitter) = world.get_component::<ParticleSystem2D>(entity) else {
                 continue;
             };
@@ -509,7 +510,7 @@ fn max_active_stretch_2d(world: &World) -> f32 {
             {
                 continue;
             }
-                    let effect = resolve_effect_2d(world, &emitter);
+            let effect = resolve_effect_2d(world, &emitter);
             stretch = stretch.max(stretch_for_mode(effect.render_mode));
         }
     }
@@ -552,7 +553,13 @@ fn dist2(p: [f32; 3], c: Vec3) -> f32 {
 /// graph output) via [`billboard_color_format`], so the cached pipeline matches
 /// whatever attachment the pass writes; depth + sample count come from
 /// `RenderTargetSettings` (the pass always depth-tests the shared `"depth"`).
-fn target_formats(world: &World) -> (acacia_gpu::api::TextureFormat, acacia_gpu::api::TextureFormat, u32) {
+fn target_formats(
+    world: &World,
+) -> (
+    acacia_gpu::api::TextureFormat,
+    acacia_gpu::api::TextureFormat,
+    u32,
+) {
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .map(|settings| *settings)

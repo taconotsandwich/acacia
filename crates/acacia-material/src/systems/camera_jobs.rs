@@ -221,7 +221,7 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
         .unwrap_or_default();
     visibility.clear();
 
-    let entities = world.all_entities().collect::<Vec<_>>();
+    let entities = world.entities(IncludeInactive).collect::<Vec<_>>();
     for entity in entities {
         let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
             continue;

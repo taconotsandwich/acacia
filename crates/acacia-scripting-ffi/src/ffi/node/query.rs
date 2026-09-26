@@ -1,5 +1,5 @@
 use acacia_ecs::tags::{GameTag, Name};
-use acacia_ecs::Parent;
+use acacia_ecs::{IncludeInactive, Parent};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -21,7 +21,7 @@ pub unsafe extern "C" fn acacia_node_find_by_name(name_ptr: *const u8, name_len:
     };
 
     with_world(|world| {
-        for entity in world.all_entities() {
+        for entity in world.entities(IncludeInactive) {
             if !acacia_node::is_node_entity(world, entity) {
                 continue;
             }
@@ -68,7 +68,7 @@ pub unsafe extern "C" fn acacia_node_find_by_tag(
 
     with_world(|world| {
         let mut count = 0i32;
-        for entity in world.all_entities() {
+        for entity in world.entities(IncludeInactive) {
             if !acacia_node::is_node_entity(world, entity) {
                 continue;
             }
@@ -141,7 +141,7 @@ pub unsafe extern "C" fn acacia_node_find_by_id(
 pub extern "C" fn acacia_node_get_root_count() -> i32 {
     with_world(|world| {
         world
-            .all_entities()
+            .entities(IncludeInactive)
             .filter(|&entity| {
                 acacia_node::is_node_entity(world, entity)
                     && world.get_component::<Parent>(entity).is_none()
@@ -167,7 +167,7 @@ pub unsafe extern "C" fn acacia_node_get_roots(out_buf: *mut FfiEntity, buf_len:
 
     with_world(|world| {
         let mut count = 0i32;
-        for entity in world.all_entities() {
+        for entity in world.entities(IncludeInactive) {
             if !acacia_node::is_node_entity(world, entity)
                 || world.get_component::<Parent>(entity).is_some()
             {

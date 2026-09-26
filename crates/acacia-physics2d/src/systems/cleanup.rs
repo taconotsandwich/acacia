@@ -3,7 +3,7 @@
 use acacia_core::Entity;
 use acacia_ecs::query::filter::Without;
 use acacia_ecs::system::param::{Query, ResMut};
-use acacia_ecs::{Active, World};
+use acacia_ecs::{Active, IncludeInactive, World};
 use hashbrown::HashSet;
 
 use crate::components::{Collider2D, Rigidbody2D};
@@ -42,16 +42,16 @@ fn collect_live_physics_entities_into(world: &World, alive: &mut HashSet<Entity>
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let collider_tid = ComponentTypeId::of::<Collider2D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if table.has_component(disabled_tid) {
             continue;
         }
         let has_rb = table.has_component(rb_tid);
         let has_bare_collider = !has_rb && table.has_component(collider_tid);
         if has_rb || has_bare_collider {
-            for e in table.entities() {
-                if world.is_active_in_hierarchy(*e) {
-                    alive.insert(*e);
+            for (_, e) in table.rows(IncludeInactive) {
+                if world.is_active_in_hierarchy(e) {
+                    alive.insert(e);
                 }
             }
         }

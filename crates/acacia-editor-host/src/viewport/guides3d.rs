@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::{GlobalTransform3D, IncludeInactive};
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_render3d::{Camera3D, Projection};
 use glam::camera::rh::proj::directx::perspective;
@@ -148,7 +148,7 @@ impl ViewportRenderer {
 
         self.app
             .world
-            .for_each_instance::<PointLight3D>(|entity, _light| {
+            .for_each_instance::<PointLight3D>(IncludeInactive, |entity, _light| {
                 let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity)
                 else {
                     return;
@@ -163,7 +163,7 @@ impl ViewportRenderer {
 
         self.app
             .world
-            .for_each_instance::<SpotLight3D>(|entity, _light| {
+            .for_each_instance::<SpotLight3D>(IncludeInactive, |entity, _light| {
                 let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity)
                 else {
                     return;
@@ -177,9 +177,9 @@ impl ViewportRenderer {
                 self.draw_light_direction(frame, &transform, view_proj, width, height, color);
             });
 
-        self.app
-            .world
-            .for_each_instance::<DirectionalLight3D>(|entity, _light| {
+        self.app.world.for_each_instance::<DirectionalLight3D>(
+            IncludeInactive,
+            |entity, _light| {
                 let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity)
                 else {
                     return;
@@ -191,7 +191,8 @@ impl ViewportRenderer {
                 };
                 self.draw_light_icon(frame, transform.position, view_proj, width, height, color);
                 self.draw_light_direction(frame, &transform, view_proj, width, height, color);
-            });
+            },
+        );
     }
 
     /// Small wireframe octahedron ("light bulb" marker) centered on

@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_ecs::IncludeInactive;
 use acacia_scripting_core::{ManagedScriptStore, PendingScriptFieldOrigin, PendingScriptFields};
 
 #[derive(Clone)]
@@ -10,7 +11,7 @@ pub(super) struct ManagedScriptRetrySnapshot {
 impl ManagedScriptRetrySnapshot {
     pub(super) fn capture(world: &acacia_ecs::World) -> Self {
         let mut pending = Vec::new();
-        world.for_each_component::<PendingScriptFields>(|entity, fields| {
+        world.for_each_component::<PendingScriptFields>(IncludeInactive, |entity, fields| {
             pending.push((entity, fields.clone()));
         });
         Self {

@@ -2,11 +2,11 @@ use std::collections::HashSet;
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
-#[cfg(feature = "dimension-2d")]
-use acacia_ecs::GlobalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::{Active, Phase, Query, Res, ResMut, With};
+#[cfg(feature = "dimension-2d")]
+use acacia_ecs::{GlobalTransform2D, IncludeInactive};
 
 use crate::command::AudioCommand;
 #[cfg(feature = "dimension-2d")]
@@ -84,7 +84,7 @@ fn retain_component_instances<T>(
         .get(acacia_core::ComponentTypeId::of::<T>())
         .is_some()
     {
-        world.for_each_component_mut::<T>(|_, component| {
+        world.for_each_component_mut::<T>(IncludeInactive, |_, component| {
             component
                 .settings_mut()
                 .instances

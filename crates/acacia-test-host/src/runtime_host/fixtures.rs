@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_ecs::{Name, World};
+use acacia_ecs::{IncludeInactive, Name, World};
 use acacia_runtime::PlayerBootInfo;
 use acacia_script_rs::NodeRef;
 use acacia_test::{FailureKind, TestDescriptor, TestFailure, TestOptions, TestPresentation};
@@ -35,7 +35,7 @@ pub(crate) fn managed_tests(world: &mut World) -> Result<Vec<TestDescriptor>, St
 
 pub(crate) fn aliases(world: &World) -> BTreeMap<String, NodeRef> {
     let mut nodes = Vec::new();
-    world.for_each_component::<Name>(|entity, name| {
+    world.for_each_component::<Name>(IncludeInactive, |entity, name| {
         if let Some(id) = world.get_entity_id(entity) {
             nodes.push((id, name.0.clone()));
         }

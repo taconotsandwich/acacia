@@ -11,6 +11,7 @@ use crate::managed_scripts::play::reload::{
 };
 
 use super::{entity_bits, install_test_dispatch, replace_before_dispatch_scope, SCOPE_REPLACEMENT};
+use acacia_ecs::IncludeInactive;
 
 #[test]
 fn reload_staging_is_empty_without_live_scripts() {
@@ -22,7 +23,7 @@ fn reload_staging_is_empty_without_live_scripts() {
         .expect("empty reload staging")
         .is_empty());
     let mut pending_count = 0;
-    world.for_each_component::<PendingScriptFields>(|_, _| pending_count += 1);
+    world.for_each_component::<PendingScriptFields>(IncludeInactive, |_, _| pending_count += 1);
     assert_eq!(pending_count, 0);
 }
 

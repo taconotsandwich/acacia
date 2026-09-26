@@ -77,9 +77,9 @@ use crate::instance::{self, ParticleInstance3D};
 use acacia_app::App;
 use acacia_core::{AssetId, AssetRef, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
-#[cfg(feature = "particles3d")]
-use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::Phase;
+#[cfg(feature = "particles3d")]
+use acacia_ecs::{GlobalTransform3D, IncludeInactive};
 use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::AssetServer;

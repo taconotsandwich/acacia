@@ -10,7 +10,7 @@
 use crate::test_prelude::*;
 use std::sync::Mutex;
 
-use acacia_ecs::{Entity, Name, Parent, World};
+use acacia_ecs::{Entity, IncludeInactive, Name, Parent, World};
 use acacia_scripting_core::time::TimeResource;
 
 use super::eq_record;
@@ -268,8 +268,8 @@ fn delayed_destroy_of_a_subtree_is_equivalent() {
     // The children (indices root+1, root+2) are gone too - captured via the
     // gated Children walk in the declared arm.
     assert_eq!(
-        dw.all_entities().count(),
-        ew.all_entities().count(),
+        dw.entities(IncludeInactive).count(),
+        ew.entities(IncludeInactive).count(),
         "same number of survivors",
     );
 }
@@ -323,7 +323,7 @@ fn find_node_by_name_is_equivalent() {
 /// The `Position.x` (as whole numbers) of every entity carrying one.
 fn snapshot_positions(world: &World) -> Vec<u32> {
     let mut xs: Vec<u32> = world
-        .all_entities()
+        .entities(IncludeInactive)
         .filter_map(|e| world.get_component::<Position>(e).map(|p| p.x as u32))
         .collect();
     xs.sort_unstable();

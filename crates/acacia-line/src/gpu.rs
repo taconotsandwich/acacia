@@ -4,7 +4,7 @@ use std::mem::size_of;
 use std::sync::Arc;
 
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::{GlobalTransform3D, Resource, World};
+use acacia_ecs::{GlobalTransform3D, IncludeInactive, Resource, World};
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::{
     scene_referred_scale, FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
@@ -446,11 +446,11 @@ fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
     let camera_id = ComponentTypeId::of::<Camera3D>();
     let transform_id = ComponentTypeId::of::<GlobalTransform3D>();
     let mut active: Option<(Camera3D, GlobalTransform3D)> = None;
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(camera_id) || !table.has_component(transform_id) {
             continue;
         }
-        for &entity in table.entities() {
+        for (_, entity) in table.rows(IncludeInactive) {
             let Some(camera) = world.get_component::<Camera3D>(entity) else {
                 continue;
             };

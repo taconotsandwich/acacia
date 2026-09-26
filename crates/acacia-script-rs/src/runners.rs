@@ -70,7 +70,7 @@
 
 use alloc::vec::Vec;
 
-use acacia_ecs::{ComponentTypeId, Entity, World};
+use acacia_ecs::{ComponentTypeId, Entity, IncludeInactive, World};
 use acacia_scripting_core::script_commands;
 
 use crate::invoke::{invoke_callback, FrameTiming};
@@ -421,9 +421,9 @@ fn collect_tick_plan<'a>(
 /// `OnDisable` transition).
 fn column_instances(world: &World, cid: ComponentTypeId) -> Vec<Entity> {
     let mut entities = Vec::new();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if table.has_component(cid) {
-            entities.extend_from_slice(table.entities());
+            entities.extend(table.rows(IncludeInactive).map(|(_, entity)| entity));
         }
     }
     entities.sort_by_key(|e| e.index());

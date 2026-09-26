@@ -5,6 +5,7 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 
 use super::{read_utf8, require_non_blank};
+use acacia_ecs::IncludeInactive;
 
 #[derive(Clone)]
 pub(super) struct NodeGroups(pub(super) Vec<String>);
@@ -250,7 +251,7 @@ pub unsafe extern "C" fn acacia_node_find_by_group(
 
     with_world(|world| {
         let mut count = 0i32;
-        for entity in world.all_entities() {
+        for entity in world.entities(IncludeInactive) {
             if !acacia_node::is_node_entity(world, entity) {
                 continue;
             }
@@ -350,7 +351,7 @@ pub unsafe extern "C" fn acacia_node_find_by_group_batch(
     }
 
     match with_world(|world| {
-        for entity in world.all_entities() {
+        for entity in world.entities(IncludeInactive) {
             if !acacia_node::is_node_entity(world, entity) {
                 continue;
             }

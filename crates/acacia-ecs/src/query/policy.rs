@@ -10,6 +10,18 @@ pub enum ActivityPolicyKind {
     IncludeInactive,
 }
 
+impl From<Active> for ActivityPolicyKind {
+    fn from(_: Active) -> Self {
+        Self::Active
+    }
+}
+
+impl From<IncludeInactive> for ActivityPolicyKind {
+    fn from(_: IncludeInactive) -> Self {
+        Self::IncludeInactive
+    }
+}
+
 /// Activity in the hierarchy of a row visited under [`IncludeInactive`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Activity {

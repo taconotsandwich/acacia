@@ -1,6 +1,8 @@
 use super::*;
 use alloc::borrow::ToOwned;
 
+use crate::query::ActivityPolicyKind;
+
 /// A borrowed view of one instance's bytes: the base instance lives under its
 /// archetype column's guard, extras are plain side-table references.
 pub enum InstanceBytes<'a> {
@@ -126,10 +128,16 @@ impl World {
         true
     }
 
-    /// Visit every instance of `T` (base component + extras) across all
-    /// entities. Base columns are visited under their archetype's column
-    /// guard; extra instances come from the multi-instance side table.
-    pub fn for_each_instance<T: 'static>(&self, mut f: impl FnMut(Entity, &T)) {
+    /// Visit every instance of `T` (base component + extras) across the
+    /// entities visited under `policy`. Base columns are visited under their
+    /// archetype's column guard; extra instances come from the multi-instance
+    /// side table.
+    pub fn for_each_instance<T: 'static>(
+        &self,
+        policy: impl Into<ActivityPolicyKind>,
+        mut f: impl FnMut(Entity, &T),
+    ) {
+        let policy = policy.into();
         let base_id = ComponentTypeId::of::<T>();
         for &archetype_id in self.archetypes.active_ids() {
             let table = self.archetypes.get(archetype_id);
@@ -139,14 +147,17 @@ impl World {
             let values = table
                 .typed_slice::<T>()
                 .expect("typed multi-instance iteration resolved to a raw component column");
-            for (entity, value) in table.entities().iter().copied().zip(values.iter()) {
-                f(entity, value);
+            for (row, entity) in table.rows(policy) {
+                f(entity, &values[row]);
             }
         }
         for (entity, values) in self
             .multi_instance_map
             .iter_typed_extras_for_type::<T>(base_id)
         {
+            if policy == ActivityPolicyKind::Active && !self.is_active_in_hierarchy(entity) {
+                continue;
+            }
             for value in values {
                 f(entity, value);
             }

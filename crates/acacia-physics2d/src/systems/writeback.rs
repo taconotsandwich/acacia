@@ -7,7 +7,7 @@
 use acacia_core::{ComponentTypeId, Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, Commands, GlobalTransform2D, LocalTransform2D, World};
+use acacia_ecs::{Active, Commands, GlobalTransform2D, IncludeInactive, LocalTransform2D, World};
 use glam::Vec2;
 
 use crate::components::{BodyType2D, PrevGlobalTransform2D, Rigidbody2D};
@@ -200,12 +200,11 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
     let worlds = world.resource::<PhysicsWorlds2D>();
     out.clear();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(rb_tid) || table.has_component(disabled_tid) {
             continue;
         }
-        for entity in table.entities() {
-            let entity = *entity;
+        for (_, entity) in table.rows(IncludeInactive) {
             if !world.is_active_in_hierarchy(entity) {
                 continue;
             }

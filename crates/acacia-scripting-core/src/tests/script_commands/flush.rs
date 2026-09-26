@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ecs::IncludeInactive;
 
 #[test]
 fn deferred_mode_default_off() {
@@ -442,7 +443,7 @@ fn flush_clone_recursive_into_rejects_nested_unclonable_component() {
     world.add_component(child, UnclonableComponent);
     world.set_parent(child, proto);
     let root = world.reserve_entity();
-    let before_entities = world.all_entities().collect::<Vec<_>>();
+    let before_entities = world.entities(IncludeInactive).collect::<Vec<_>>();
 
     push_command(CoreCommand::CloneRecursiveInto {
         source: proto,
@@ -456,7 +457,7 @@ fn flush_clone_recursive_into_rejects_nested_unclonable_component() {
         "the rejected reservation is recycled"
     );
     assert_eq!(
-        world.all_entities().collect::<Vec<_>>(),
+        world.entities(IncludeInactive).collect::<Vec<_>>(),
         before_entities
             .into_iter()
             .filter(|entity| *entity != root)

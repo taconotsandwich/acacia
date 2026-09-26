@@ -8,12 +8,14 @@ use super::activity::{RowActivation, RowActivity};
 use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{
     ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
+    CHANGE_CHUNK_ROWS,
 };
 use crate::column::{
     ByteColumn, ColumnCell, ColumnRegistration, ColumnSet, ComponentColumn, ComponentSlot,
     ComponentSlotMut, ComponentSource, OwnedColumn, SplitBorrow, TypedColumn,
 };
 use crate::disable::Disabled;
+use crate::query::ActivityPolicyKind;
 
 /// A table that stores all entities sharing the exact same set of component
 /// types. Storage is SoA (Structure of Arrays): each component type occupies
@@ -102,8 +104,31 @@ impl ArchetypeTable {
 
     /// Return the slice of entity handles, indexed by row.
     #[inline]
-    pub fn entities(&self) -> &[Entity] {
+    pub(crate) fn entities(&self) -> &[Entity] {
         &self.entities
+    }
+
+    /// Iterate over the rows visited under `policy`, with their entities.
+    /// [`Active`](crate::Active) yields nothing from a table of entities that
+    /// are disabled themselves and skips rows inactive through an ancestor.
+    pub fn rows(
+        &self,
+        policy: impl Into<ActivityPolicyKind>,
+    ) -> impl Iterator<Item = (usize, Entity)> + '_ {
+        let active_only = policy.into() == ActivityPolicyKind::Active;
+        let len = if active_only && self.is_self_disabled() {
+            0
+        } else {
+            self.len()
+        };
+        (0..len.div_ceil(CHANGE_CHUNK_ROWS))
+            .filter(move |&chunk| !active_only || !self.activity.chunk_inherited_inactive(chunk))
+            .flat_map(move |chunk| {
+                let start = chunk * CHANGE_CHUNK_ROWS;
+                start..(start + CHANGE_CHUNK_ROWS).min(len)
+            })
+            .filter(move |&row| !active_only || !self.activity.inherited_inactive(row))
+            .map(move |row| (row, self.entities[row]))
     }
 
     /// Push a new row: append `entity` to the entity list and push the
@@ -482,7 +507,7 @@ impl ArchetypeTable {
     ///
     /// Panics if `row >= self.len()`.
     #[inline]
-    pub fn entity_at(&self, row: usize) -> Entity {
+    pub(crate) fn entity_at(&self, row: usize) -> Entity {
         self.entities[row]
     }
 

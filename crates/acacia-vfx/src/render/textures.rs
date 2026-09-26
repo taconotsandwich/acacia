@@ -69,11 +69,11 @@ fn collect_authored_texture_ids(world: &World, out: &mut Vec<AssetId>) {
     #[cfg(feature = "particles3d")]
     {
         let emitter_tid = ComponentTypeId::of::<ParticleSystem3D>();
-        for table in world.archetypes().tables_iter() {
+        for table in world.archetypes().tables(IncludeInactive) {
             if !table.has_component(emitter_tid) {
                 continue;
             }
-            for &entity in table.entities() {
+            for (_, entity) in table.rows(IncludeInactive) {
                 if let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) {
                     push_texture_id(out, resolve_effect_texture(world, emitter.effect));
                 }
@@ -84,11 +84,11 @@ fn collect_authored_texture_ids(world: &World, out: &mut Vec<AssetId>) {
     #[cfg(feature = "particles2d")]
     {
         let emitter2d_tid = ComponentTypeId::of::<ParticleSystem2D>();
-        for table in world.archetypes().tables_iter() {
+        for table in world.archetypes().tables(IncludeInactive) {
             if !table.has_component(emitter2d_tid) {
                 continue;
             }
-            for &entity in table.entities() {
+            for (_, entity) in table.rows(IncludeInactive) {
                 if let Some(emitter) = world.get_component::<ParticleSystem2D>(entity) {
                     push_texture_id(out, resolve_effect_texture(world, emitter.effect));
                 }
@@ -115,9 +115,11 @@ fn push_texture_id(out: &mut Vec<AssetId>, id: Option<AssetId>) {
 /// yields `None` and is simply retried next frame.
 fn resolve_texture_image(world: &World, texture_id: AssetId) -> Option<Arc<Texture>> {
     let server = world.get_resource::<AssetServer>()?;
-    let handle = server
-        .get_handle::<Texture>(texture_id)
-        .or_else(|| server.has_catalog_entry(texture_id).then(|| server.load(texture_id)))?;
+    let handle = server.get_handle::<Texture>(texture_id).or_else(|| {
+        server
+            .has_catalog_entry(texture_id)
+            .then(|| server.load(texture_id))
+    })?;
     handle.get()
 }
 
@@ -162,8 +164,8 @@ fn upload_particle_image(
         return None;
     }
     let format = particle_texture_format(image.format);
-    let usage = acacia_gpu::api::TextureUsages::TEXTURE_BINDING
-        | acacia_gpu::api::TextureUsages::COPY_DST;
+    let usage =
+        acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
     if !gpu
         .texture_format_capabilities(format)
         .is_some_and(|capabilities| capabilities.allowed_usages.contains(usage))

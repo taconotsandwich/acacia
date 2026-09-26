@@ -1,7 +1,7 @@
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_core::{AssetId, Entity};
 #[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_ecs::World;
+use acacia_ecs::{IncludeInactive, World};
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_loader::Handle;
 #[cfg(feature = "editor-package-acacia-rendering3d")]
@@ -50,7 +50,7 @@ pub(super) fn inject_placeholder_geometry(world: &mut World) {
     placeholder.set_loaded(cube_mesh());
 
     let mut renderers: Vec<(Entity, MaterialId)> = Vec::new();
-    world.for_each_instance::<MeshRenderer3D>(|entity, renderer| {
+    world.for_each_instance::<MeshRenderer3D>(IncludeInactive, |entity, renderer| {
         renderers.push((entity, renderer.material));
     });
 

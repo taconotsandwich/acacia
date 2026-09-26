@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ecs::IncludeInactive;
 
 pub(super) fn collect_draw_lists_for_camera(
     world: &mut acacia_ecs::World,
@@ -54,7 +55,7 @@ pub(super) fn collect_draw_lists_for_camera(
         let material_store = world.resource::<MaterialStore>();
         let authored_materials = world.resource::<AuthoredMaterialGpuStore>();
         let vertex_overrides = world.get_resource::<MeshVertexOverrideStore>();
-        let entities = world.all_entities().collect::<Vec<_>>();
+        let entities = world.entities(IncludeInactive).collect::<Vec<_>>();
         let frustum = job.camera.frustum(&job.transform);
 
         for entity in &entities {

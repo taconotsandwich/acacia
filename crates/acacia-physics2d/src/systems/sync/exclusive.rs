@@ -1,6 +1,6 @@
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::hierarchy::Parent;
-use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
+use acacia_ecs::{GlobalTransform2D, IncludeInactive, LocalTransform2D, World};
 use hashbrown::HashMap;
 
 use crate::components::{
@@ -119,15 +119,14 @@ pub(crate) fn collect_child_collider_snapshots_into(
     let collider_tid = ComponentTypeId::of::<Collider2D>();
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(collider_tid)
             || table.has_component(rb_tid)
             || table.has_component(disabled_tid)
         {
             continue;
         }
-        for entity in table.entities() {
-            let entity = *entity;
+        for (_, entity) in table.rows(IncludeInactive) {
             if !world.is_active_in_hierarchy(entity) {
                 continue;
             }
@@ -159,16 +158,16 @@ pub(crate) fn collect_parent_map_into(world: &World, out: &mut HashMap<Entity, E
     out.clear();
     let parent_tid = ComponentTypeId::of::<Parent>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(parent_tid) || table.has_component(disabled_tid) {
             continue;
         }
-        for entity in table.entities() {
-            if !world.is_active_in_hierarchy(*entity) {
+        for (_, entity) in table.rows(IncludeInactive) {
+            if !world.is_active_in_hierarchy(entity) {
                 continue;
             }
-            if let Some(p) = world.get_component::<Parent>(*entity) {
-                out.insert(*entity, p.0);
+            if let Some(p) = world.get_component::<Parent>(entity) {
+                out.insert(entity, p.0);
             }
         }
     }
@@ -178,12 +177,11 @@ pub(crate) fn collect_rigidbody_snapshots_into(world: &World, out: &mut Vec<Rigi
     out.clear();
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(rb_tid) || table.has_component(disabled_tid) {
             continue;
         }
-        for entity in table.entities() {
-            let entity = *entity;
+        for (_, entity) in table.rows(IncludeInactive) {
             if !world.is_active_in_hierarchy(entity) {
                 continue;
             }
@@ -220,12 +218,11 @@ pub(crate) fn collect_interpolation_toggles_into(
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let prev_tid = ComponentTypeId::of::<PrevGlobalTransform2D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(rb_tid) || table.has_component(disabled_tid) {
             continue;
         }
-        for entity in table.entities() {
-            let entity = *entity;
+        for (_, entity) in table.rows(IncludeInactive) {
             if !world.is_active_in_hierarchy(entity) {
                 continue;
             }
@@ -286,13 +283,13 @@ fn insert_prev_global_transforms(
 pub(crate) fn collect_world_ids(world: &World) -> HashMap<Entity, WorldId2D> {
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let mut out = HashMap::new();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(rb_tid) {
             continue;
         }
-        for entity in table.entities() {
-            if let Some(rb) = world.get_component::<Rigidbody2D>(*entity) {
-                out.insert(*entity, rb.world);
+        for (_, entity) in table.rows(IncludeInactive) {
+            if let Some(rb) = world.get_component::<Rigidbody2D>(entity) {
+                out.insert(entity, rb.world);
             }
         }
     }

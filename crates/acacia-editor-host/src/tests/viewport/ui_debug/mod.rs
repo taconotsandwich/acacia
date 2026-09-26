@@ -1,4 +1,5 @@
 use super::ViewportRenderer;
+use acacia_ecs::IncludeInactive;
 
 impl ViewportRenderer {
     #[allow(dead_code)]
@@ -49,7 +50,7 @@ impl ViewportRenderer {
         let mut cached_documents = 0;
         self.app
             .world
-            .for_each_instance::<acacia_ui::UICanvas>(|_, canvas| {
+            .for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_, canvas| {
                 canvases += 1;
                 loaded_documents += usize::from(canvas.document.get().is_some());
                 cached_documents += usize::from(

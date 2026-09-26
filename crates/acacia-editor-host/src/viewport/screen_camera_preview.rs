@@ -4,7 +4,7 @@ use acacia_core::Entity;
     feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::{GlobalTransform2D, IncludeInactive};
 #[cfg(all(
     feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
@@ -148,7 +148,7 @@ impl ViewportRenderer {
         let mut active = None;
         self.app
             .world
-            .for_each_instance::<Camera3D>(|entity, camera| {
+            .for_each_instance::<Camera3D>(IncludeInactive, |entity, camera| {
                 if entity != self.camera
                     && active
                         .as_ref()

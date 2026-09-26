@@ -11,10 +11,12 @@ fn compile_kernel(
     let package = shaders
         .package(&VariantKey::new(package_name, defines))?
         .clone();
-    Ok(gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-        label: Some(label),
-        package: &package,
-    })?)
+    Ok(
+        gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some(label),
+            package: &package,
+        })?,
+    )
 }
 
 fn create_compute_pipeline(
@@ -24,11 +26,12 @@ fn create_compute_pipeline(
     module: &acacia_gpu::api::ShaderModule,
     entry_point: &str,
 ) -> Result<acacia_gpu::api::ComputePipeline, GpuError> {
-    let pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-        label: Some(label),
-        bind_group_layouts: &[Some(layout)],
-        immediate_size: 0,
-    })?;
+    let pipeline_layout =
+        gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some(label),
+            bind_group_layouts: &[Some(layout)],
+            immediate_size: 0,
+        })?;
     gpu.create_compute_pipeline(&acacia_gpu::api::ComputePipelineDescriptor {
         label: Some(label),
         layout: Some(&pipeline_layout),
@@ -99,7 +102,9 @@ fn sim_bind_group_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupLa
     })
 }
 
-fn compact_bind_group_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
+fn compact_bind_group_layout(
+    gpu: &GpuDevice,
+) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
     // Four storage buffers (particles, alive_indices, dead_indices,
     // indirect_args) — within the downlevel maxStorageBuffersPerShaderStage = 4
     // limit. The alive count is folded into indirect_args.instance_count.
@@ -243,11 +248,11 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
     let emitter_tid = ComponentTypeId::of::<ParticleSystem3D>();
     // Snapshot the entity list so we can take the emitter component mutably later.
     let mut gpu_entities: Vec<Entity> = Vec::new();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(emitter_tid) {
             continue;
         }
-        for &entity in table.entities() {
+        for (_, entity) in table.rows(IncludeInactive) {
             gpu_entities.push(entity);
         }
     }
@@ -489,7 +494,6 @@ fn dispatch_emitter(
     entity: Entity,
     step: &Step,
 ) -> Result<(), GpuError> {
-
     // Resolve the mesh-surface triangle buffer FIRST (mutable borrow of `state`),
     // before the immutable `emitter_buffers` borrow below. For a MeshSurface
     // emitter with resolved data, build/cache the packed triangle buffer and use

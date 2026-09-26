@@ -7,7 +7,7 @@ use acacia_ecs::resource::Resource;
 use acacia_ecs::schedule::{Phase, Schedule};
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::world::World;
-use acacia_ecs::{Active, ChangeReader};
+use acacia_ecs::{Active, ChangeReader, IncludeInactive};
 
 // ---------------------------------------------------------------------------
 // Shared test resources
@@ -428,7 +428,7 @@ fn direct_dynamic_mutable_access_is_observable() {
     pointer_reader.commit(read);
 
     let mut iterator_reader = ChangeReader::from_cursor(world.change_cursor());
-    world.for_each_component_bytes_mut(type_id, |_entity, bytes| {
+    world.for_each_component_bytes_mut(type_id, IncludeInactive, |_entity, bytes| {
         let hp = u32::from_ne_bytes(bytes.try_into().expect("u32 row"));
         bytes.copy_from_slice(&(hp + 1).to_ne_bytes());
     });

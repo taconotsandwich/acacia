@@ -47,7 +47,7 @@
 //! / cutoff can only be reproduced byte-identically via the group-3
 //! `MaterialParams`).
 
-use acacia_ecs::{GlobalTransform3D, Resource, World};
+use acacia_ecs::{GlobalTransform3D, IncludeInactive, Resource, World};
 use acacia_gpu::{BufferStore, GpuDevice, TextureStore};
 use acacia_mesh::VertexFormat;
 use acacia_render::feature::RenderFeature;
@@ -467,7 +467,7 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
     let mut entity_indices: Vec<u32> = Vec::new();
     let mut any_lit = false;
 
-    let entities: Vec<_> = world.all_entities().collect();
+    let entities: Vec<_> = world.entities(IncludeInactive).collect();
     for entity in entities {
         let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
             continue;

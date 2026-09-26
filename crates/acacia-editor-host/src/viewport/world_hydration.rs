@@ -18,6 +18,7 @@ use crate::viewport_world::{hydrate_animation_assets, refresh_animation_assets};
 use super::assets::{preload_viewport_asset_handles, read_imported_output};
 use super::ViewportRenderer;
 use crate::viewport_contract::ImportedAssetRefresh;
+use acacia_ecs::IncludeInactive;
 
 impl ViewportRenderer {
     pub(super) fn hydrate_loaded_world_assets(&mut self) -> Result<(), String> {
@@ -71,7 +72,7 @@ impl ViewportRenderer {
         let mut removed_lod_ids = HashSet::new();
         self.app
             .world
-            .for_each_instance::<MeshFilter3D>(|_, filter| {
+            .for_each_instance::<MeshFilter3D>(IncludeInactive, |_, filter| {
                 if removed.contains(&filter.mesh.id()) {
                     removed_lod_ids.extend(filter.lod_meshes.iter().map(|handle| handle.id()));
                 }
@@ -86,7 +87,7 @@ impl ViewportRenderer {
         let mut reloaded_lod_ids = HashSet::new();
         self.app
             .world
-            .for_each_instance::<MeshFilter3D>(|_, filter| {
+            .for_each_instance::<MeshFilter3D>(IncludeInactive, |_, filter| {
                 if changed.contains(&filter.mesh.id()) {
                     reloaded_lod_ids.extend(filter.lod_meshes.iter().map(|handle| handle.id()));
                 }

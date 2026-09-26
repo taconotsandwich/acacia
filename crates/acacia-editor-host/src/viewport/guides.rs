@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::{GlobalTransform3D, IncludeInactive};
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_render::ScreenSize;
 use acacia_render3d::Camera3D;
@@ -40,20 +40,23 @@ impl ViewportRenderer {
                 .unwrap_or_default();
             self.app
                 .world
-                .for_each_instance::<acacia_render2d::Camera2D>(|entity, camera| {
-                    if entity == self.editor_camera_2d || !camera.enabled {
-                        return;
-                    }
-                    let position = self.camera2d_position(entity);
-                    let camera_rect =
-                        acacia_render2d::viewport_rect(camera, position, &screen, &ppu);
-                    let color = if Some(entity) == selected {
-                        EDITOR_GUIDE_CAMERA_SELECTED
-                    } else {
-                        EDITOR_GUIDE_CAMERA
-                    };
-                    self.draw_world_rect_2d(frame, rect, camera_rect, color);
-                });
+                .for_each_instance::<acacia_render2d::Camera2D>(
+                    IncludeInactive,
+                    |entity, camera| {
+                        if entity == self.editor_camera_2d || !camera.enabled {
+                            return;
+                        }
+                        let position = self.camera2d_position(entity);
+                        let camera_rect =
+                            acacia_render2d::viewport_rect(camera, position, &screen, &ppu);
+                        let color = if Some(entity) == selected {
+                            EDITOR_GUIDE_CAMERA_SELECTED
+                        } else {
+                            EDITOR_GUIDE_CAMERA
+                        };
+                        self.draw_world_rect_2d(frame, rect, camera_rect, color);
+                    },
+                );
             return;
         }
 
@@ -62,7 +65,7 @@ impl ViewportRenderer {
         };
         self.app
             .world
-            .for_each_instance::<Camera3D>(|entity, camera| {
+            .for_each_instance::<Camera3D>(IncludeInactive, |entity, camera| {
                 if entity == self.camera {
                     return;
                 }
@@ -82,9 +85,9 @@ impl ViewportRenderer {
     #[cfg(feature = "editor-package-acacia-ui")]
     fn draw_canvas_guides(&self, frame: &mut [u8]) {
         let selected = self.selected_entity();
-        self.app
-            .world
-            .for_each_instance::<acacia_ui::UICanvas>(|entity, canvas| {
+        self.app.world.for_each_instance::<acacia_ui::UICanvas>(
+            IncludeInactive,
+            |entity, canvas| {
                 let selected_canvas = Some(entity) == selected;
                 match canvas.mode {
                     acacia_ui::RenderMode::WorldSpace => {
@@ -133,7 +136,8 @@ impl ViewportRenderer {
                         }
                     }
                 }
-            });
+            },
+        );
     }
 
     #[cfg(feature = "editor-package-acacia-ui")]

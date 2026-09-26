@@ -42,8 +42,8 @@
 
 use acacia_core::Entity;
 use acacia_ecs::world::World;
-use acacia_ecs::Component;
 use acacia_ecs::LocalTransform3D;
+use acacia_ecs::{Component, IncludeInactive};
 use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D, PhysicsMaterial3D};
 use glam::{Quat, UVec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -298,22 +298,22 @@ enum ColliderActionKind {
 fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
     let mut work = Vec::new();
     let tile_tid = acacia_core::ComponentTypeId::of::<TerrainTile>();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(tile_tid) {
             continue;
         }
-        for entity in table.entities() {
-            let Some(tile) = world.get_component::<TerrainTile>(*entity) else {
+        for (_, entity) in table.rows(IncludeInactive) {
+            let Some(tile) = world.get_component::<TerrainTile>(entity) else {
                 continue;
             };
-            let has_marker = world.get_component::<TerrainCollider>(*entity).is_some();
+            let has_marker = world.get_component::<TerrainCollider>(entity).is_some();
             let should_have_collider = tile.state == TileState::Active;
             if should_have_collider && !has_marker {
                 if let Some((collider, origin, props, layers)) =
-                    build_collider_for_tile(world, *entity, &tile)
+                    build_collider_for_tile(world, entity, &tile)
                 {
                     work.push(ColliderAction {
-                        entity: *entity,
+                        entity: entity,
                         kind: ColliderActionKind::Insert(collider, origin, props, layers),
                     });
                 }
@@ -324,10 +324,10 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
                 // the heightfield collider so the physics surface
                 // matches the visible mesh. Spec §7 line ~717.
                 if let Some((collider, _origin, _props, _layers)) =
-                    build_collider_for_tile(world, *entity, &tile)
+                    build_collider_for_tile(world, entity, &tile)
                 {
                     work.push(ColliderAction {
-                        entity: *entity,
+                        entity: entity,
                         kind: ColliderActionKind::Rebuild(collider),
                     });
                 } else {
@@ -351,13 +351,13 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
                         tile.coord,
                     );
                     work.push(ColliderAction {
-                        entity: *entity,
+                        entity: entity,
                         kind: ColliderActionKind::ClearStaleRebuildLatch,
                     });
                 }
             } else if !should_have_collider && has_marker {
                 work.push(ColliderAction {
-                    entity: *entity,
+                    entity: entity,
                     kind: ColliderActionKind::Remove,
                 });
             }

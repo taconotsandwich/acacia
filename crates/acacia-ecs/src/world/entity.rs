@@ -1,4 +1,5 @@
 use super::*;
+use crate::query::ActivityPolicyKind;
 use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 impl World {
@@ -267,8 +268,18 @@ impl World {
         self.alive_count + self.next_index.load(Ordering::Relaxed) - self.entities.len() as u32
     }
 
+    /// Iterate over the live entities visited under `policy`, in index order.
+    pub fn entities(
+        &self,
+        policy: impl Into<ActivityPolicyKind>,
+    ) -> impl Iterator<Item = Entity> + '_ {
+        let active_only = policy.into() == ActivityPolicyKind::Active;
+        self.all_entities()
+            .filter(move |&entity| !active_only || self.is_active_in_hierarchy(entity))
+    }
+
     /// Iterate over all currently-alive entities.
-    pub fn all_entities(&self) -> impl Iterator<Item = Entity> + '_ {
+    pub(crate) fn all_entities(&self) -> impl Iterator<Item = Entity> + '_ {
         let pending = self.entities.len() as u32..self.next_index.load(Ordering::Relaxed);
         self.entities
             .iter()

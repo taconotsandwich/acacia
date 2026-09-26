@@ -35,7 +35,7 @@
 use ::alloc::string::String;
 use ::alloc::vec::Vec;
 
-use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
+use acacia_ecs::{ComponentTypeId, Entity, IncludeInactive, World, WorldAccess};
 use acacia_scripting_core::{
     script_commands, PendingScriptFields, ScriptTypeId, PENDING_SCRIPT_FIELDS_COMPONENT_NAME,
 };
@@ -205,7 +205,7 @@ fn collect_native(
     registry: &NativeScriptRegistry,
 ) -> Vec<Staged> {
     let mut staged = Vec::new();
-    for entity in world.all_entities() {
+    for entity in world.entities(IncludeInactive) {
         let Some(row) = WorldAccess::from_shared(world).component_row_by_id(entity, pending_id)
         else {
             continue;

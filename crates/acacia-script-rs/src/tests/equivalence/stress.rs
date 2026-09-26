@@ -13,7 +13,7 @@
 
 use std::sync::Mutex;
 
-use acacia_ecs::{Entity, World};
+use acacia_ecs::{Entity, IncludeInactive, World};
 
 use super::eq_record;
 use super::{
@@ -233,7 +233,7 @@ fn declared_instantiate_is_a_designed_violation_not_a_silent_noop() {
     // Declared: the violation fires every frame (caught per-callback), so no
     // clone is ever performed - the entity set is unchanged.
     assert_eq!(
-        dw.all_entities().count(),
+        dw.entities(IncludeInactive).count(),
         base,
         "declared instantiate must not create entities (designed violation)",
     );
@@ -241,7 +241,7 @@ fn declared_instantiate_is_a_designed_violation_not_a_silent_noop() {
     // once per frame - proving the declared run's stillness is the *violation*
     // path, not instantiate silently doing nothing.
     assert_eq!(
-        ew.all_entities().count(),
+        ew.entities(IncludeInactive).count(),
         base + FRAMES,
         "exclusive instantiate clones once per frame",
     );

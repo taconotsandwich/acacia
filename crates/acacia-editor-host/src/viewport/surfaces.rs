@@ -1,5 +1,5 @@
 #[cfg(feature = "editor-package-acacia-rendering2d")]
-use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::{GlobalTransform2D, IncludeInactive, LocalTransform2D};
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
 use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::Camera3D;
@@ -17,7 +17,9 @@ impl ViewportRenderer {
         let mut has_sprite = false;
         self.app
             .world
-            .for_each_instance::<acacia_render2d::SpriteRenderer>(|_, _| has_sprite = true);
+            .for_each_instance::<acacia_render2d::SpriteRenderer>(IncludeInactive, |_, _| {
+                has_sprite = true
+            });
         self.has_authored_camera2d()
             || has_sprite
             || self.has_tilemap_surface()
@@ -29,7 +31,7 @@ impl ViewportRenderer {
         let mut found = false;
         self.app
             .world
-            .for_each_instance::<acacia_tilemap::Tilemap2D>(|_, _| found = true);
+            .for_each_instance::<acacia_tilemap::Tilemap2D>(IncludeInactive, |_, _| found = true);
         found
     }
 
@@ -68,7 +70,7 @@ impl ViewportRenderer {
         let mut found = false;
         self.app
             .world
-            .for_each_instance::<acacia_ui::UICanvas>(|_, canvas| {
+            .for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_, canvas| {
                 found |= canvas.mode == acacia_ui::RenderMode::WorldSpace
                     && self.canvas_has_2d_world_placement(canvas);
             });
@@ -85,7 +87,7 @@ impl ViewportRenderer {
         let mut found = false;
         self.app
             .world
-            .for_each_instance::<acacia_ui::UICanvas>(|_, canvas| {
+            .for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_, canvas| {
                 found |= canvas.mode == acacia_ui::RenderMode::WorldSpace
                     && self.canvas_has_3d_world_placement(canvas);
             });
@@ -167,7 +169,7 @@ impl ViewportRenderer {
         let mut found = false;
         self.app
             .world
-            .for_each_instance::<acacia_render2d::Camera2D>(|entity, _| {
+            .for_each_instance::<acacia_render2d::Camera2D>(IncludeInactive, |entity, _| {
                 found |= entity != self.editor_camera_2d;
             });
         found

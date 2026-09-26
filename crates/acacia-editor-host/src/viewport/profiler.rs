@@ -9,6 +9,7 @@ use acacia_profiler::{trace_export::export_chrome_trace, ProfilerSnapshot};
 
 use super::ViewportRenderer;
 use crate::viewport_contract::ViewportDebugStats;
+use acacia_ecs::IncludeInactive;
 
 /// How many recent frames the profiler panel's timeline graph displays. The
 /// underlying ring buffer keeps far more (`ProfilerConfig::ring_buffer_capacity`);
@@ -38,7 +39,7 @@ impl ViewportRenderer {
         let server = world.get_resource::<AssetServer>();
         let asset_status = self.viewport_asset_status();
         let mut global_transforms_2d = 0;
-        world.for_each_instance::<acacia_ecs::GlobalTransform2D>(|_, _| {
+        world.for_each_instance::<acacia_ecs::GlobalTransform2D>(IncludeInactive, |_, _| {
             global_transforms_2d += 1;
         });
         #[cfg_attr(not(feature = "editor-package-acacia-rendering2d"), allow(unused_mut))]
@@ -60,7 +61,7 @@ impl ViewportRenderer {
         };
         #[cfg(feature = "editor-package-acacia-rendering2d")]
         {
-            world.for_each_instance::<acacia_render2d::Camera2D>(|_, _| {
+            world.for_each_instance::<acacia_render2d::Camera2D>(IncludeInactive, |_, _| {
                 stats.cameras_2d += 1;
             });
             stats.collected_sprites = acacia_render2d::collect_sprites(world).sprites.len();
@@ -145,49 +146,55 @@ impl ViewportRenderer {
                 }
             }
 
-            world.for_each_instance::<acacia_render2d::SpriteRenderer>(|_, renderer| {
-                stats.sprite_renderers += 1;
-                let id = renderer.sprite.id();
-                if server
-                    .as_ref()
-                    .is_some_and(|server| server.has_catalog_entry(id))
-                {
-                    stats.sprite_catalog_hits += 1;
-                }
-                let loaded = renderer.sprite.get().is_some()
-                    || server
-                        .as_ref()
-                        .and_then(|server| server.get_handle::<acacia_render2d::Sprite>(id))
-                        .and_then(|handle| handle.get())
-                        .is_some();
-                if loaded {
-                    stats.sprite_loaded += 1;
-                }
-            });
-
-            #[cfg(feature = "editor-package-acacia-tilemap")]
-            {
-                world.for_each_instance::<acacia_tilemap::Tilemap2D>(|_, tilemap| {
-                    stats.tilemaps += 1;
-                    let tileset_id = tilemap.tileset().id();
+            world.for_each_instance::<acacia_render2d::SpriteRenderer>(
+                IncludeInactive,
+                |_, renderer| {
+                    stats.sprite_renderers += 1;
+                    let id = renderer.sprite.id();
                     if server
                         .as_ref()
-                        .is_some_and(|server| server.has_catalog_entry(tileset_id))
+                        .is_some_and(|server| server.has_catalog_entry(id))
                     {
-                        stats.tile_catalog_hits += 1;
+                        stats.sprite_catalog_hits += 1;
                     }
-                    let loaded = tilemap.tileset().get().is_some()
+                    let loaded = renderer.sprite.get().is_some()
                         || server
                             .as_ref()
-                            .and_then(|server| {
-                                server.get_handle::<acacia_tilemap::Tileset>(tileset_id)
-                            })
+                            .and_then(|server| server.get_handle::<acacia_render2d::Sprite>(id))
                             .and_then(|handle| handle.get())
                             .is_some();
                     if loaded {
-                        stats.tile_loaded += 1;
+                        stats.sprite_loaded += 1;
                     }
-                });
+                },
+            );
+
+            #[cfg(feature = "editor-package-acacia-tilemap")]
+            {
+                world.for_each_instance::<acacia_tilemap::Tilemap2D>(
+                    IncludeInactive,
+                    |_, tilemap| {
+                        stats.tilemaps += 1;
+                        let tileset_id = tilemap.tileset().id();
+                        if server
+                            .as_ref()
+                            .is_some_and(|server| server.has_catalog_entry(tileset_id))
+                        {
+                            stats.tile_catalog_hits += 1;
+                        }
+                        let loaded = tilemap.tileset().get().is_some()
+                            || server
+                                .as_ref()
+                                .and_then(|server| {
+                                    server.get_handle::<acacia_tilemap::Tileset>(tileset_id)
+                                })
+                                .and_then(|handle| handle.get())
+                                .is_some();
+                        if loaded {
+                            stats.tile_loaded += 1;
+                        }
+                    },
+                );
             }
         }
         stats

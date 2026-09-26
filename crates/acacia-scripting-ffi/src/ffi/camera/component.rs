@@ -5,6 +5,7 @@ use acacia_scripting_core::ffi::access::{
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use super::FfiCamera3D;
+use acacia_ecs::IncludeInactive;
 
 /// Lower an `FfiCamera3D` into the core read-through overlay representation.
 ///
@@ -177,7 +178,7 @@ pub unsafe extern "C" fn acacia_camera3d_get_main(out: *mut FfiEntity) -> Status
 
     match with_world(|world| {
         let mut best: Option<(acacia_core::Entity, i32)> = None;
-        for entity in world.all_entities() {
+        for entity in world.entities(IncludeInactive) {
             if let Some(cam) = world.get_component::<acacia_render3d::Camera3D>(entity) {
                 if cam.enabled
                     && cam.render_type == acacia_render::CameraRenderType::Base

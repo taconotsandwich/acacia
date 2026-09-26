@@ -97,7 +97,7 @@ use core::mem;
 use acacia_core::__private::collections::HashSet;
 use acacia_core::__private::sync::{Mutex, MutexGuard};
 
-use acacia_ecs::{Access, ComponentTypeId, Entity, System, World, WorldAccess};
+use acacia_ecs::{Access, ComponentTypeId, Entity, IncludeInactive, System, World, WorldAccess};
 use acacia_scripting_core::script_commands::{apply_core_commands, CoreCommand};
 
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
@@ -449,9 +449,9 @@ impl DeclaredScriptNode {
     fn column_entities(&self, cell: WorldAccess<'_>) -> Vec<Entity> {
         let mut entities = Vec::new();
         let archetypes = cell.archetypes();
-        for table in archetypes.tables_iter() {
+        for table in archetypes.tables(IncludeInactive) {
             if table.has_component(self.cid) {
-                entities.extend_from_slice(table.entities());
+                entities.extend(table.rows(IncludeInactive).map(|(_, entity)| entity));
             }
         }
         entities.sort_by_key(|e| e.index());

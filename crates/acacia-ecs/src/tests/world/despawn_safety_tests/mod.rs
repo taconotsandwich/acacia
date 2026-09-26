@@ -7,6 +7,7 @@ use std::panic::catch_unwind;
 use acacia_core::ComponentTypeId;
 
 use super::World;
+use crate::query::policy::IncludeInactive;
 
 struct ColumnA {
     value: u32,
@@ -76,7 +77,7 @@ fn world_with_columns() -> World {
 fn assert_active_matches_nonempty(world: &World) {
     let expected: Vec<_> = world
         .archetypes()
-        .tables_iter()
+        .tables(IncludeInactive)
         .filter(|table| !table.is_empty())
         .map(|table| table.id())
         .collect();
@@ -173,10 +174,10 @@ fn despawn_extra_drop_panic_cleans_every_multi_instance_type() {
         0
     );
     let mut column_a_count = 0;
-    world.for_each_instance::<ColumnA>(|_, _| column_a_count += 1);
+    world.for_each_instance::<ColumnA>(IncludeInactive, |_, _| column_a_count += 1);
     assert_eq!(column_a_count, 0);
     let mut column_b_count = 0;
-    world.for_each_instance::<ColumnB>(|_, _| column_b_count += 1);
+    world.for_each_instance::<ColumnB>(IncludeInactive, |_, _| column_b_count += 1);
     assert_eq!(column_b_count, 0);
     assert!(!world.despawn_in_progress.contains(&entity));
 

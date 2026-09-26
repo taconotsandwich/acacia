@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use acacia_core::{ComponentTypeId, DropFn, RemovalPolicy};
 
 use super::{ComponentHook, World};
+use crate::query::policy::IncludeInactive;
 
 struct TrackedValue {
     value: u32,
@@ -104,7 +105,7 @@ fn dynamic_scalar_removal_cleans_extras_with_typed_hook_observations() {
         [(false, 1), (false, 0)]
     );
     let mut count = 0;
-    world.for_each_instance::<TrackedValue>(|_, _| count += 1);
+    world.for_each_instance::<TrackedValue>(IncludeInactive, |_, _| count += 1);
     assert_eq!(count, 0);
 }
 
@@ -129,7 +130,7 @@ fn base_drop_panic_cannot_orphan_multi_instance_extras() {
     assert!(world.is_alive(entity));
     assert_eq!(world.multi_instance_map().extra_count(entity, type_id), 0);
     let mut count = 0;
-    world.for_each_instance::<TrackedValue>(|_, _| count += 1);
+    world.for_each_instance::<TrackedValue>(IncludeInactive, |_, _| count += 1);
     assert_eq!(count, 0);
 
     world.add_component(entity, TrackedValue::new(3, &replacement_drops));
@@ -171,7 +172,7 @@ fn extra_hook_panic_cleans_storage_and_restores_hook_depth() {
     assert_eq!(drops.load(Ordering::SeqCst), 2);
     assert_eq!(world.multi_instance_map().extra_count(entity, type_id), 0);
     let mut count = 0;
-    world.for_each_instance::<TrackedValue>(|_, _| count += 1);
+    world.for_each_instance::<TrackedValue>(IncludeInactive, |_, _| count += 1);
     assert_eq!(count, 0);
 
     world.add_component(entity, TrackedValue::new(3, &drops));
@@ -278,7 +279,7 @@ fn reentrant_extra_drop_panic_cannot_leave_a_live_side_table_row() {
     assert_eq!(world.hook_depth, 0);
     assert_eq!(world.multi_instance_map().extra_count(entity, type_id), 0);
     let mut count = 0;
-    world.for_each_instance::<TrackedValue>(|_, _| count += 1);
+    world.for_each_instance::<TrackedValue>(IncludeInactive, |_, _| count += 1);
     assert_eq!(count, 0);
 }
 

@@ -6,6 +6,7 @@ use acacia_render2d::PixelsPerUnit;
 use crate::tilemap::Tilemap2D;
 
 use super::generation::regenerate_one;
+use acacia_ecs::IncludeInactive;
 
 /// Default pixels-per-unit used when no `PixelsPerUnit` resource is present.
 /// Mirrors `acacia_render2d::DEFAULT_PIXELS_PER_UNIT` so headless tests behave
@@ -32,12 +33,12 @@ pub fn generate_tilemap_colliders_system(world: &mut World) {
         .unwrap_or(DEFAULT_PPU);
 
     let mut candidates: Vec<Entity> = Vec::new();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(tilemap_tid) || !table.has_component(body_tid) {
             continue;
         }
-        for entity in table.entities() {
-            candidates.push(*entity);
+        for (_, entity) in table.rows(IncludeInactive) {
+            candidates.push(entity);
         }
     }
 

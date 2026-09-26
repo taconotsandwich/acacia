@@ -14,7 +14,7 @@
 
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::world::World;
-use acacia_ecs::Component;
+use acacia_ecs::{Component, IncludeInactive};
 use acacia_loader::{AssetServer, Handle};
 
 use crate::tile_data::TileData;
@@ -37,18 +37,18 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
     let hydration_tid = ComponentTypeId::of::<TilemapHydrationState>();
 
     let mut candidates: Vec<(acacia_core::Entity, Handle<TileData>)> = Vec::new();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(tilemap_tid) {
             continue;
         }
-        for entity in table.entities() {
-            if let Some(tilemap) = world.get_component::<Tilemap2D>(*entity) {
+        for (_, entity) in table.rows(IncludeInactive) {
+            if let Some(tilemap) = world.get_component::<Tilemap2D>(entity) {
                 if tilemap.is_empty() {
                     continue;
                 }
                 if table.has_component(hydration_tid)
                     && world
-                        .get_component::<TilemapHydrationState>(*entity)
+                        .get_component::<TilemapHydrationState>(entity)
                         .is_some_and(|state| {
                             state.tile_data == tilemap.tile_data().id()
                                 && state.size == tilemap.size()
@@ -57,7 +57,7 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
                 {
                     continue;
                 }
-                candidates.push((*entity, tilemap.tile_data().clone()));
+                candidates.push((entity, tilemap.tile_data().clone()));
             }
         }
     }

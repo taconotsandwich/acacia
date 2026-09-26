@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_ecs::{GlobalTransform3D, Layers, World};
+use acacia_ecs::{GlobalTransform3D, IncludeInactive, Layers, World};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CurrentRenderCamera, RenderTargetSettings};
@@ -263,7 +263,7 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
         .map(|camera| camera.culling_mask)
         .unwrap_or(u32::MAX);
 
-    for entity in world.all_entities() {
+    for entity in world.entities(IncludeInactive) {
         let Some(decal) = world.get_component::<Decal>(entity) else {
             continue;
         };

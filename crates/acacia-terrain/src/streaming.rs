@@ -73,7 +73,7 @@ use std::collections::HashMap;
 
 use acacia_core::Entity;
 use acacia_ecs::world::World;
-use acacia_ecs::Resource;
+use acacia_ecs::{IncludeInactive, Resource};
 use acacia_loader::{AssetServer, Handle, HandleState};
 use glam::{UVec2, Vec3};
 
@@ -401,16 +401,16 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
     // release slots + despawn.
     let mut orphans: Vec<(Entity, UVec2, Option<Entity>)> = Vec::new();
     let tile_tid = acacia_core::ComponentTypeId::of::<TerrainTile>();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(tile_tid) {
             continue;
         }
-        for tile_entity in table.entities() {
-            let Some(tile) = world.get_component::<TerrainTile>(*tile_entity) else {
+        for (_, tile_entity) in table.rows(IncludeInactive) {
+            let Some(tile) = world.get_component::<TerrainTile>(tile_entity) else {
                 continue;
             };
             let parent_opt = world
-                .get_component::<acacia_ecs::hierarchy::Parent>(*tile_entity)
+                .get_component::<acacia_ecs::hierarchy::Parent>(tile_entity)
                 .map(|p| p.0);
             let is_orphan = match parent_opt {
                 None => true, // No parent at all — tile has nothing to belong to.
@@ -425,7 +425,7 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
                 // dead parent's storage is gone, so we skip the
                 // release pass for it.
                 let live_parent = parent_opt.filter(|p| world.is_alive(*p));
-                orphans.push((*tile_entity, tile.coord, live_parent));
+                orphans.push((tile_entity, tile.coord, live_parent));
             }
         }
     }
@@ -566,11 +566,11 @@ fn enforce_memory_budget(
 fn collect_terrain_entities(world: &World) -> Vec<Entity> {
     let terrain_tid = acacia_core::ComponentTypeId::of::<Terrain3D>();
     let mut out = Vec::new();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(terrain_tid) {
             continue;
         }
-        out.extend(table.entities().iter().copied());
+        out.extend(table.rows(IncludeInactive).map(|(_, entity)| entity));
     }
     out
 }

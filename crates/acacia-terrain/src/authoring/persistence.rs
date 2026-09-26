@@ -83,6 +83,7 @@ use glam::UVec2;
 use crate::components::{Terrain3D, TerrainTile, TileState};
 use crate::data::TerrainData;
 use crate::tile_loader::{encode_tile, rebuild_derived_tile_data};
+use acacia_ecs::IncludeInactive;
 
 /// Tracks the most recently spawned background write per
 /// `(tile_entity, tile_coord)`. The persistence system installs and
@@ -241,12 +242,12 @@ struct PersistJob {
 fn collect_persist_jobs(world: &World) -> Vec<PersistJob> {
     let mut jobs = Vec::new();
     let tile_tid = ComponentTypeId::of::<TerrainTile>();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(tile_tid) {
             continue;
         }
-        for entity in table.entities() {
-            let Some(tile) = world.get_component::<TerrainTile>(*entity) else {
+        for (_, entity) in table.rows(IncludeInactive) {
+            let Some(tile) = world.get_component::<TerrainTile>(entity) else {
                 continue;
             };
             if tile.state != TileState::Active {
@@ -255,7 +256,7 @@ fn collect_persist_jobs(world: &World) -> Vec<PersistJob> {
             if !tile.pending_collider_rebuild {
                 continue;
             }
-            if let Some(job) = build_persist_job(world, *entity, &tile) {
+            if let Some(job) = build_persist_job(world, entity, &tile) {
                 jobs.push(job);
             }
         }

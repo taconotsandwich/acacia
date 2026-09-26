@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_app::{App, ApplicationFocus, ApplicationSignal, ApplicationSignalCursor};
-use acacia_ecs::{Resource, World};
+use acacia_ecs::{IncludeInactive, Resource, World};
 use acacia_script_rs::{
     native_script_application_signal_key, run_native_application_signal,
     run_native_despawn_teardown, Callback, NativeScriptRegistry,
@@ -58,7 +58,7 @@ fn detach_native_scripts(world: &mut World, registry: &NativeScriptRegistry) -> 
         .filter_map(|entry| entry.component_type_id())
         .collect();
     let entities: Vec<_> = world
-        .all_entities()
+        .entities(IncludeInactive)
         .filter(|&entity| {
             columns
                 .iter()
