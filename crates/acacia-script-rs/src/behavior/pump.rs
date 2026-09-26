@@ -5,7 +5,7 @@ use super::system::{declared_entries, node_access, run_declared};
 use super::world::WorldService;
 use super::{batch, BehaviorStep};
 use crate::invoke::FrameTiming;
-use crate::{NativeScriptRegistry, NativeScriptStates, ScriptSeams};
+use crate::{NativeScriptRegistry, ScriptSeams};
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
 use alloc::{
     string::{String, ToString},
@@ -153,8 +153,8 @@ fn run_task(
         if !world.is_active(entity)
             || !world
                 .view()
-                .get_resource::<NativeScriptStates>()
-                .is_none_or(|states| states.is_enabled(entity, task.owner))
+                .world()
+                .is_instance_enabled_by_id(entity, task.owner, 0)
         {
             task.ready = true;
             report.paused += 1;

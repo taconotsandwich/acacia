@@ -146,7 +146,7 @@ fn collect_signal_plan<'a>(
             let entities = active_instances(world, cid)
                 .into_iter()
                 .filter(|&e| states.as_ref().is_some_and(|s| s.is_started(e, cid)))
-                .filter(|&e| states.as_ref().is_none_or(|s| s.is_enabled(e, cid)))
+                .filter(|&e| world.is_instance_enabled_by_id(e, cid, 0))
                 .collect();
             SignalTypePlan {
                 entry,

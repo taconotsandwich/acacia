@@ -171,7 +171,7 @@ fn declared_transitions_fire_for_the_flag_and_for_the_hierarchy_gate() {
         "a disabled instance neither transitions nor starts"
     );
 
-    states_mut(&mut world).set_enabled(e, cid, true);
+    world.set_instance_enabled_by_id(e, cid, 0, true);
     schedule.run_once(&mut world);
     assert_eq!(
         { script::<DeclGated>(&world, e, cid) }.trace,
@@ -250,10 +250,7 @@ fn a_declared_scripts_own_toggle_lands_at_the_flush_barrier() {
     // the update phase's barrier applies it - by the Late phase it is in force.
     schedule.run_once(&mut world);
     assert!(
-        !world
-            .get_resource::<NativeScriptStates>()
-            .expect("attach seeded the table")
-            .is_enabled(e, cid),
+        !world.is_instance_enabled_by_id(e, cid, 0),
         "the buffered toggle was applied at the barrier, not dropped"
     );
     // SAFETY: `e` carries DeclToggle's column `cid` (all reads below too).
@@ -271,7 +268,7 @@ fn a_declared_scripts_own_toggle_lands_at_the_flush_barrier() {
     );
 
     // Re-enabled from outside: OnEnable and the ticks resume, Start does not.
-    states_mut(&mut world).set_enabled(e, cid, true);
+    world.set_instance_enabled_by_id(e, cid, 0, true);
     schedule.run_once(&mut world);
     let state = { script::<DeclToggle>(&world, e, cid) };
     assert_eq!(

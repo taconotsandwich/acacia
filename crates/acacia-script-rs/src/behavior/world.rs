@@ -47,7 +47,9 @@ impl WorldService<'_> {
                     input,
                     timing,
                     seams,
-                )?;
+                );
+                crate::lifecycle::flush_pending_enables(scope.world());
+                let step = step?;
                 scope.commit();
                 script_commands::flush_core_commands(world);
                 Ok((step, false))

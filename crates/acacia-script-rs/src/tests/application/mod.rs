@@ -29,7 +29,6 @@ use crate::callbacks::{
     OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy, OnDisable,
 };
 use crate::ctx::ScriptCtx;
-use crate::lifecycle::states_mut;
 use crate::mask::Callback;
 use crate::parallel::install_declared_script_nodes;
 use crate::registry::records::ScriptRecord;
@@ -271,7 +270,7 @@ fn a_signal_skips_unstarted_and_disabled_instances() {
     );
     run_native_update(&mut world, &registry);
     let cid = cid_of(&registry, "test_game::Listener");
-    states_mut(&mut world).set_enabled(disabled, cid, false);
+    world.set_instance_enabled_by_id(disabled, cid, 0, false);
 
     // Attached after the update pass, so this one has never been started.
     let unstarted = world.spawn();

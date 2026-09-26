@@ -5,11 +5,13 @@ fn disabled_owners_pause_timers_and_resume_once_enabled() {
     let mut f = Fixture::new(true, false);
     let handle = f.start(0, Mode::Timer(0.5));
     f.tick(0, BehaviorPhase::Update);
-    crate::lifecycle::states_mut(&mut f.world).set_enabled(f.entities[0], f.columns[0], false);
+    f.world
+        .set_instance_enabled_by_id(f.entities[0], f.columns[0], 0, false);
     for frame in 1..10 {
         f.tick(frame, BehaviorPhase::Update);
     }
-    crate::lifecycle::states_mut(&mut f.world).set_enabled(f.entities[0], f.columns[0], true);
+    f.world
+        .set_instance_enabled_by_id(f.entities[0], f.columns[0], 0, true);
     f.tick(10, BehaviorPhase::Update);
     assert_eq!(handle.status(), BehaviorStatus::Running);
     f.tick(11, BehaviorPhase::Update);
@@ -22,7 +24,8 @@ fn a_behavior_can_disable_itself_without_running_its_continuation() {
     f.tick(0, BehaviorPhase::Update);
     f.tick(1, BehaviorPhase::Update);
     assert_eq!(f.state(0).value, 0);
-    crate::lifecycle::states_mut(&mut f.world).set_enabled(f.entities[0], f.columns[0], true);
+    f.world
+        .set_instance_enabled_by_id(f.entities[0], f.columns[0], 0, true);
     f.tick(2, BehaviorPhase::Update);
     assert_eq!(handle.status(), BehaviorStatus::Completed);
     assert_eq!(f.state(0).value, 1);

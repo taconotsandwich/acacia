@@ -28,7 +28,6 @@ use crate::access::{resolve_script_access, ResourceAccessRegistry};
 use crate::attach::attach_pending_native_scripts;
 use crate::callbacks::{FixedUpdate, LateUpdate, OnDisable, OnEnable, Start, Update};
 use crate::ctx::ScriptCtx;
-use crate::lifecycle::{states_mut, NativeScriptStates};
 use crate::registry::records::{AccessList, AccessName, ScriptRecord};
 use crate::registry::NativeScriptRegistry;
 use crate::runners::run_native_update;

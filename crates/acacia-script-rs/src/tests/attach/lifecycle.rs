@@ -502,7 +502,7 @@ fn an_awake_that_disables_itself_suppresses_the_attach_on_enable() {
         .get_resource::<crate::lifecycle::NativeScriptStates>()
         .expect("attach seeded the lifecycle table");
     assert!(
-        !states.is_enabled(entity, cid),
+        !world.is_instance_enabled_by_id(entity, cid, 0),
         "the Awake-time toggle survives seeding"
     );
     assert!(

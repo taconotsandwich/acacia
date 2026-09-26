@@ -28,7 +28,7 @@ use crate::callbacks::{
     Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
 use crate::ctx::ScriptCtx;
-use crate::lifecycle::{states_mut, NativeScriptStates};
+use crate::lifecycle::NativeScriptStates;
 use crate::registry::records::ScriptRecord;
 use crate::teardown::install_native_script_teardown_observer;
 use crate::test_support::{cid_of, record, registry_of, script, stage, world_with_columns};
@@ -72,7 +72,7 @@ fn set_script_enabled(
     enabled: bool,
 ) {
     let cid = cid_of(registry, name);
-    states_mut(world).set_enabled(entity, cid, enabled);
+    world.set_instance_enabled_by_id(entity, cid, 0, enabled);
 }
 
 // ---- Fixture: Start + Update, records its own callback trace ---------------

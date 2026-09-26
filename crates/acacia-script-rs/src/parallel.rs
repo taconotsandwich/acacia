@@ -290,9 +290,7 @@ impl DeclaredScriptNode {
         {
             let states = cell.get_resource::<NativeScriptStates>();
             for &entity in &column {
-                let enabled = states
-                    .as_ref()
-                    .is_none_or(|s| s.is_enabled(entity, self.cid));
+                let enabled = cell.world().is_instance_enabled_by_id(entity, self.cid, 0);
                 let effective = enabled && self.is_active(cell, entity);
                 let was = states
                     .as_ref()
@@ -417,15 +415,10 @@ impl DeclaredScriptNode {
         // Resolve the eligible instances under one shared read of the lifecycle
         // table, done with before any callback runs.
         let due: Vec<Entity> = {
-            let states = cell.get_resource::<NativeScriptStates>();
             active
                 .into_iter()
                 .filter(|entity| started.contains(entity))
-                .filter(|&entity| {
-                    states
-                        .as_ref()
-                        .is_none_or(|s| s.is_enabled(entity, self.cid))
-                })
+                .filter(|&entity| cell.world().is_instance_enabled_by_id(entity, self.cid, 0))
                 .collect()
         };
         for &entity in &due {

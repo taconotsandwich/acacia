@@ -188,11 +188,10 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
     // instance disabled earlier in this pass is left unstarted, so it takes its
     // `Start` when it comes back.
     {
-        let states = states_mut(scope.world());
         for tp in &plan {
             for &entity in &tp.active {
-                if states.is_enabled(entity, tp.cid) {
-                    states.mark_started(entity, tp.cid);
+                if scope.world().is_instance_enabled_by_id(entity, tp.cid, 0) {
+                    states_mut(scope.world()).mark_started(entity, tp.cid);
                 }
             }
         }
@@ -350,7 +349,7 @@ fn collect_update_plan<'a>(
             let mut active = Vec::new();
             let mut unstarted = Vec::new();
             for entity in column_instances(world, cid) {
-                let enabled = states.as_ref().is_none_or(|s| s.is_enabled(entity, cid));
+                let enabled = world.is_instance_enabled_by_id(entity, cid, 0);
                 let effective = enabled && world.is_active_in_hierarchy(entity);
                 let was = states
                     .as_ref()
@@ -404,7 +403,7 @@ fn collect_tick_plan<'a>(
             let entities = active_instances(world, cid)
                 .into_iter()
                 .filter(|&e| states.as_ref().is_some_and(|s| s.is_started(e, cid)))
-                .filter(|&e| states.as_ref().is_none_or(|s| s.is_enabled(e, cid)))
+                .filter(|&e| world.is_instance_enabled_by_id(e, cid, 0))
                 .collect();
             TickTypePlan {
                 entry,
@@ -431,7 +430,15 @@ fn instances(world: &World, cid: ComponentTypeId, policy: ActivityPolicyKind) ->
     let mut entities = Vec::new();
     for table in world.archetypes().tables(policy) {
         if table.has_component(cid) {
-            entities.extend(table.rows(policy).map(|(_, entity)| entity));
+            entities.extend(
+                table
+                    .rows(policy)
+                    .map(|(_, entity)| entity)
+                    .filter(|&entity| {
+                        policy == ActivityPolicyKind::IncludeInactive
+                            || world.is_instance_enabled_by_id(entity, cid, 0)
+                    }),
+            );
         }
     }
     entities.sort_by_key(|e| e.index());
@@ -443,9 +450,7 @@ fn instances(world: &World, cid: ComponentTypeId, policy: ActivityPolicyKind) ->
 /// A world with no lifecycle table at all reads as enabled (the absent-entry
 /// default - see [`crate::lifecycle`]).
 fn is_enabled_now(world: &World, entity: Entity, cid: ComponentTypeId) -> bool {
-    world
-        .get_resource::<NativeScriptStates>()
-        .is_none_or(|s| s.is_enabled(entity, cid))
+    world.is_instance_enabled_by_id(entity, cid, 0)
 }
 
 /// Whether the update runner has work for a script type: a per-frame tick
