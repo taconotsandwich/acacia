@@ -208,8 +208,8 @@ fn load_parsed(
                 let script_table = value
                     .as_table()
                     .expect("script tables were validated before spawning");
-                let enabled = script_table_enabled(script_table);
-                let fields = script_fields_without_metadata(script_table);
+                let enabled = component_table_enabled(script_table);
+                let fields = component_fields_without_metadata(script_table);
                 let payload = acacia_scripting_core::field_tlv::encode_value_table(&fields);
                 pending.insert_authored_fields_with_enabled(script_name.clone(), payload, enabled);
             }

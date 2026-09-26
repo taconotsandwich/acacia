@@ -373,9 +373,9 @@ fn instantiate_node_file_internal(
                 let script_table = value
                     .as_table()
                     .expect("script tables were validated before spawning");
-                let enabled = script_table_enabled(script_table);
+                let enabled = component_table_enabled(script_table);
                 let mut value =
-                    acacia_binary::Value::Table(script_fields_without_metadata(script_table));
+                    acacia_binary::Value::Table(component_fields_without_metadata(script_table));
                 if let Err(err) = remap_node_ref_fields(
                     world,
                     node.id,

@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_play::{PlayError, ScriptReloadMode, ScriptReloadResult};
 use acacia_node::{
-    save_world_node, script_fields_without_metadata, script_table_enabled, NodeFile,
+    component_fields_without_metadata, component_table_enabled, save_world_node, NodeFile,
 };
 use acacia_scripting_core::{ManagedScriptStore, PendingScriptFields};
 
@@ -106,9 +106,9 @@ fn stage_reload_pending_script_fields(
         for (script_name, value) in &node.scripts {
             let (bytes, enabled) = match value.as_table() {
                 Some(script_table) => {
-                    let fields = script_fields_without_metadata(script_table);
+                    let fields = component_fields_without_metadata(script_table);
                     let bytes = acacia_scripting_core::field_tlv::encode_value_table(&fields);
-                    (bytes, script_table_enabled(script_table))
+                    (bytes, component_table_enabled(script_table))
                 }
                 None => {
                     return Err(PlayError::backend(format!(

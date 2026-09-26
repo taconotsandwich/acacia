@@ -24,8 +24,8 @@ use acacia_scripting_core::{
 };
 
 pub const COMPONENT_FIELDS_FIELD: &str = "fields";
-pub const SCRIPT_METADATA_TABLE: &str = "__acacia";
-pub const SCRIPT_ENABLED_FIELD: &str = "enabled";
+pub const COMPONENT_METADATA_TABLE: &str = "__acacia";
+pub const COMPONENT_ENABLED_FIELD: &str = "enabled";
 pub const MAX_SERIALIZED_REFERENCE_ID: u64 = i64::MAX as u64;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -506,6 +506,7 @@ fn default_scale_2d() -> [f32; 2] {
 pub struct DecodedComponentPayload {
     pub descriptor_id: DescriptorId,
     pub fields: acacia_binary::Value,
+    pub enabled: bool,
 }
 
 pub fn component_storage_key(descriptor_id: DescriptorId) -> String {
@@ -516,8 +517,18 @@ pub fn encode_component_payload(
     descriptor: &ComponentDescriptor,
     fields: acacia_binary::Value,
 ) -> Result<acacia_binary::Value, String> {
-    let fields = encode_component_fields(descriptor, &fields)?;
+    let authored = fields
+        .as_table()
+        .ok_or_else(|| "component fields must be a table".to_string())?;
+    validate_component_table_metadata(authored).map_err(ToString::to_string)?;
+    let fields = encode_component_fields(
+        descriptor,
+        &acacia_binary::Value::Table(component_fields_without_metadata(authored)),
+    )?;
     let mut table = acacia_binary::Table::new();
+    if let Some(metadata) = authored.get(COMPONENT_METADATA_TABLE) {
+        table.insert(COMPONENT_METADATA_TABLE.to_string(), metadata.clone());
+    }
     table.insert(
         COMPONENT_FIELDS_FIELD.to_string(),
         acacia_binary::Value::Table(fields),
@@ -542,7 +553,10 @@ pub fn try_decode_component_payload(
         .ok_or_else(|| "component payload must contain a fields table".to_string())?;
     let unknown_keys: Vec<&str> = table
         .keys()
-        .filter_map(|key| (key != COMPONENT_FIELDS_FIELD).then_some(key.as_str()))
+        .filter_map(|key| {
+            (key != COMPONENT_FIELDS_FIELD && key != COMPONENT_METADATA_TABLE)
+                .then_some(key.as_str())
+        })
         .collect();
     if !unknown_keys.is_empty() {
         return Err(format!(
@@ -555,8 +569,10 @@ pub fn try_decode_component_payload(
         return Err("component fields must be a table keyed by field id".to_string());
     }
 
+    validate_component_table_metadata(table).map_err(ToString::to_string)?;
     Ok(DecodedComponentPayload {
         descriptor_id,
+        enabled: component_table_enabled(table),
         fields: fields.clone(),
     })
 }
@@ -609,5 +625,5 @@ pub fn set_component_field_value(
 }
 
 include!("file/fields.rs");
-include!("file/scripts.rs");
+include!("file/metadata.rs");
 include!("tests/file/mod.rs");

@@ -271,6 +271,6 @@ fn desired_live_script(speed: f64, label: &str, enabled: bool) -> Table {
         ("Speed".to_string(), Value::Float(speed)),
         ("Label".to_string(), Value::String(label.to_string())),
     ]);
-    acacia_node::set_script_table_enabled(&mut fields, enabled);
+    acacia_node::set_component_table_enabled(&mut fields, enabled);
     Table::from_iter([("Game.LiveScript".to_string(), Value::Table(fields))])
 }

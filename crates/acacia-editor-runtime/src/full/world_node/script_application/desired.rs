@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_ecs::World;
 use acacia_editor_play::PlayError;
-use acacia_node::{script_fields_without_metadata, script_table_enabled, NodeData};
+use acacia_node::{component_fields_without_metadata, component_table_enabled, NodeData};
 use acacia_script_cs::field_map::{
     dynamic_value_to_binary, validate_dynamic_field_payload, FieldMapResource,
 };
@@ -73,8 +73,8 @@ pub(super) fn prepare_desired_scripts(
                     "invalid script field layout for '{canonical_name}': {error}"
                 ))
             })?;
-        let enabled = script_table_enabled(&canonical);
-        let fields = script_fields_without_metadata(&canonical);
+        let enabled = component_table_enabled(&canonical);
+        let fields = component_fields_without_metadata(&canonical);
         let mut fixed_fields = entry.default_blob.clone();
         try_apply_value_table_to_blob(&fields, &entry.fields, &mut fixed_fields).map_err(
             |error| {

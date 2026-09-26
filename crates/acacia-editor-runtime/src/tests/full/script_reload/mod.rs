@@ -1,6 +1,6 @@
 use super::*;
 use acacia_node::{
-    set_script_table_enabled, NodeData, NodeHeader, NodeSettings, SerializedReferenceTable,
+    set_component_table_enabled, NodeData, NodeHeader, NodeSettings, SerializedReferenceTable,
 };
 use uuid::Uuid;
 
@@ -22,7 +22,7 @@ fn reload_stages_disabled_scripts_and_preserves_their_enabled_state() {
 
     let mut fields =
         acacia_binary::Table::from_iter([("Value".to_string(), acacia_binary::Value::Integer(7))]);
-    set_script_table_enabled(&mut fields, false);
+    set_component_table_enabled(&mut fields, false);
     let snapshot = NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
@@ -65,5 +65,5 @@ fn reload_stages_disabled_scripts_and_preserves_their_enabled_state() {
             .and_then(acacia_binary::Value::as_integer),
         Some(7)
     );
-    assert!(!staged_fields.contains_key(acacia_node::SCRIPT_METADATA_TABLE));
+    assert!(!staged_fields.contains_key(acacia_node::COMPONENT_METADATA_TABLE));
 }

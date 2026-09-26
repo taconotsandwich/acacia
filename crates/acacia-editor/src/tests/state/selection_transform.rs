@@ -15,8 +15,8 @@ fn set_script_enabled_on_node_is_undoable_and_hidden_from_fields() {
     let script = node_file.nodes[0].scripts["Game.SampleBehaviour"]
         .as_table()
         .expect("script table");
-    assert!(!script_table_enabled(script));
-    assert!(script.contains_key(SCRIPT_METADATA_TABLE));
+    assert!(!component_table_enabled(script));
+    assert!(script.contains_key(COMPONENT_METADATA_TABLE));
 
     let snapshot = state.snapshot();
     let section = snapshot
@@ -26,7 +26,7 @@ fn set_script_enabled_on_node_is_undoable_and_hidden_from_fields() {
         .expect("script section");
     assert!(!section.enabled);
     assert!(!snapshot.inspector_fields.iter().any(|field| {
-        field.group == "Game.SampleBehaviour" && field.name == SCRIPT_METADATA_TABLE
+        field.group == "Game.SampleBehaviour" && field.name == COMPONENT_METADATA_TABLE
     }));
 
     state.undo();
@@ -35,8 +35,8 @@ fn set_script_enabled_on_node_is_undoable_and_hidden_from_fields() {
     let script = node_file.nodes[0].scripts["Game.SampleBehaviour"]
         .as_table()
         .expect("script table");
-    assert!(script_table_enabled(script));
-    assert!(!script.contains_key(SCRIPT_METADATA_TABLE));
+    assert!(component_table_enabled(script));
+    assert!(!script.contains_key(COMPONENT_METADATA_TABLE));
 }
 
 #[test]

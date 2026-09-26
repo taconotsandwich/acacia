@@ -515,5 +515,5 @@ fn save_materialized_clone_before_reattach_decodes_fixed_and_dynamic_fields() {
     let script = tree.nodes[0].scripts["EnemyAI"].as_table().unwrap();
     assert_eq!(script["speed"].as_float(), Some(2.5));
     assert_eq!(script["label"].as_str(), Some("brute"));
-    assert!(!crate::file::script_table_enabled(script));
+    assert!(!crate::file::component_table_enabled(script));
 }

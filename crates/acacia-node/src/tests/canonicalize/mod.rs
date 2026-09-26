@@ -113,3 +113,38 @@ fn canonicalize_reports_undeclared_fields() {
         "schema violations must be reported: {issues:?}"
     );
 }
+
+#[test]
+fn canonicalization_preserves_component_enable_metadata() {
+    let mut health = acacia_binary::Table::new();
+    health.insert("current".to_string(), acacia_binary::Value::Integer(3));
+    crate::set_component_table_enabled(&mut health, false);
+    let components = acacia_binary::Table::from_iter([(
+        "Health".to_string(),
+        acacia_binary::Value::Table(health),
+    )]);
+    let registry = registry_with_health();
+    let (out, issues) = canonicalize_node_components(&node_file_with(components), &registry);
+    assert!(issues.is_empty(), "{issues:?}");
+    let (key, value) = out.nodes[0].components.iter().next().unwrap();
+    let payload = crate::file::try_decode_component_payload(key, value).unwrap();
+    assert!(!payload.enabled);
+    assert_eq!(payload.fields.as_table().unwrap().len(), 1);
+}
+
+#[test]
+fn invalid_component_enable_metadata_is_rejected() {
+    let mut health = acacia_binary::Table::new();
+    health.insert("current".to_string(), acacia_binary::Value::Integer(3));
+    health.insert(
+        crate::COMPONENT_METADATA_TABLE.to_string(),
+        acacia_binary::Value::Boolean(false),
+    );
+    let registry = registry_with_health();
+    assert!(crate::file::encode_component_payload(
+        &registry.get_by_name("Health").unwrap().component_descriptor,
+        acacia_binary::Value::Table(health),
+    )
+    .unwrap_err()
+    .contains("metadata must be a table"));
+}

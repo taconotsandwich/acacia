@@ -277,9 +277,10 @@ fn decode_canonical_components(
         let Ok(payload) = try_decode_component_payload(key, value) else {
             continue;
         };
-        let Ok(fields) = decode_component_fields(descriptor, &payload.fields) else {
+        let Ok(mut fields) = decode_component_fields(descriptor, &payload.fields) else {
             continue;
         };
+        acacia_node::set_component_table_enabled(&mut fields, payload.enabled);
         decoded_entries.push((key.clone(), descriptor.name.clone(), fields));
     }
     let mut provenance = HashMap::new();

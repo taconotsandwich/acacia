@@ -25,7 +25,7 @@ fn deserialize_node_components(
     for (component_name, value) in &node.components {
         #[cfg(any(feature = "authoring", all(test, feature = "std")))]
         if let Some(descriptor) = registry.get_by_name(component_name) {
-            (descriptor.deserialize_fn)(world, entity, value)?;
+            deserialize_authored_component(world, entity, descriptor, value)?;
             continue;
         }
 
@@ -37,7 +37,7 @@ fn deserialize_node_components(
             if component_name.contains('.') {
                 if let Ok(descriptor_key) = DescriptorKey::new(component_name.clone()) {
                     if let Some(descriptor) = registry.get_by_descriptor_key(&descriptor_key) {
-                        (descriptor.deserialize_fn)(world, entity, value)?;
+                        deserialize_authored_component(world, entity, descriptor, value)?;
                         continue;
                     }
                 }
@@ -62,8 +62,30 @@ fn deserialize_node_components(
                 message,
             })?;
         (descriptor.deserialize_fn)(world, entity, &acacia_binary::Value::Table(fields))?;
+        world.set_instance_enabled_by_id(entity, descriptor.type_id, 0, payload.enabled);
     }
 
+    Ok(())
+}
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+fn deserialize_authored_component(
+    world: &mut World,
+    entity: Entity,
+    descriptor: &NodeComponentDescriptor,
+    value: &acacia_binary::Value,
+) -> Result<(), NodeError> {
+    let error = |message: &str| NodeError::ComponentDeserialize {
+        component: descriptor.name.to_string(),
+        message: message.to_string(),
+    };
+    let table = value.as_table().ok_or_else(|| error("component payload must be a table"))?;
+    crate::file::validate_component_table_metadata(table).map_err(error)?;
+    let fields = crate::file::component_fields_without_metadata(table);
+    (descriptor.deserialize_fn)(world, entity, &acacia_binary::Value::Table(fields))?;
+    world.set_instance_enabled_by_id(
+        entity, descriptor.type_id, 0, crate::file::component_table_enabled(table),
+    );
     Ok(())
 }
 

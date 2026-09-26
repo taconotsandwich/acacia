@@ -286,5 +286,49 @@ fn save_scripts_from_active_managed_script_store() {
         script.get("label").and_then(acacia_binary::Value::as_str),
         Some("brute")
     );
-    assert!(!crate::file::script_table_enabled(script));
+    assert!(!crate::file::component_table_enabled(script));
+}
+
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn disabled_component_round_trips_through_binary_nodes() {
+    let mut world = setup_world();
+    let mut registry = NodeComponentRegistry::new();
+    registry.register_with_fields::<Speed>(
+        "Speed",
+        vec![acacia_api_desc::field_descriptor!(
+            "value",
+            "Value",
+            FieldType::F32
+        )],
+    );
+    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let id = world.assign_id(entity);
+    world.add_component(entity, Speed { value: 7.0 });
+    world.set_component_enabled::<Speed>(entity, false);
+    let saved = save_node(
+        &world,
+        &registry,
+        Uuid::new_v4(),
+        "Disabled component",
+        &[entity],
+    )
+    .unwrap();
+    let key = registry
+        .get_by_name("Speed")
+        .unwrap()
+        .descriptor
+        .id
+        .to_string();
+    assert!(!crate::component_table_enabled(
+        saved.nodes[0].components[&key].as_table().unwrap()
+    ));
+    let bytes = crate::binary::write_binary(&saved).unwrap();
+    let parsed = crate::binary::read_binary(&bytes).unwrap();
+    let mut loaded = setup_world();
+    loaded.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+    crate::load::load_node_file(&mut loaded, &registry, &parsed).unwrap();
+    let restored = loaded.lookup_by_id(id).unwrap();
+    assert!(!loaded.is_component_enabled::<Speed>(restored));
+    assert_eq!(loaded.get_component::<Speed>(restored).unwrap().value, 7.0);
 }

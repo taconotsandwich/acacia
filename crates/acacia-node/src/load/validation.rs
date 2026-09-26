@@ -19,7 +19,7 @@ use acacia_scripting_core::PendingScriptFields;
 use acacia_scripting_core::ScriptReferenceTable;
 
 use crate::error::NodeError;
-use crate::file::validate_script_table_metadata;
+use crate::file::validate_component_table_metadata;
 #[cfg(all(test, feature = "std", feature = "dimension-3d"))]
 use crate::file::TransformData3D;
 use crate::file::{
@@ -27,7 +27,7 @@ use crate::file::{
     NodeFile,
 };
 #[cfg(feature = "scripting")]
-use crate::file::{script_fields_without_metadata, script_table_enabled};
+use crate::file::{component_fields_without_metadata, component_table_enabled};
 use crate::instance::{NodeInstance, NodeInstanceSource};
 use crate::plugin::NodeDimension;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
@@ -225,7 +225,7 @@ fn validate_script_tables(nodes: &[NodeData]) -> Result<(), NodeError> {
                     script: script.clone(),
                 });
             };
-            validate_script_table_metadata(table).map_err(|message| {
+            validate_component_table_metadata(table).map_err(|message| {
                 NodeError::InvalidScriptMetadata {
                     node: node.id,
                     script: script.clone(),

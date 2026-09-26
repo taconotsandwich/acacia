@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use acacia_node::{script_table_enabled, set_script_table_enabled};
+use acacia_node::{component_table_enabled, set_component_table_enabled};
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::component_tables::seed_script_table;
@@ -199,7 +199,7 @@ impl EditorState {
                 script: attached_key,
             });
         };
-        if script_table_enabled(current_table) == enabled {
+        if component_table_enabled(current_table) == enabled {
             return Ok(());
         }
 
@@ -213,7 +213,7 @@ impl EditorState {
                 script: attached_key,
             });
         };
-        set_script_table_enabled(next_table, enabled);
+        set_component_table_enabled(next_table, enabled);
         next_node.refresh_inspector_fields();
 
         let label_name = self.nodes[index].label_for_status();

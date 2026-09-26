@@ -1,4 +1,4 @@
-use acacia_node::SCRIPT_METADATA_TABLE;
+use acacia_node::COMPONENT_METADATA_TABLE;
 
 use super::field_display::scalar_value_string;
 use super::field_values::is_numeric_array;
@@ -80,7 +80,7 @@ pub(super) fn raw_script_field_rows(
 ) -> Vec<InspectorField> {
     table
         .iter()
-        .filter(|(field_name, _)| field_name.as_str() != SCRIPT_METADATA_TABLE)
+        .filter(|(field_name, _)| field_name.as_str() != COMPONENT_METADATA_TABLE)
         .map(|(field_name, field_value)| {
             let (editor_kind, editable) = editor_kind_for_script_value(field_value);
             InspectorField {

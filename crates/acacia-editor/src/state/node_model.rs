@@ -1,5 +1,5 @@
 use acacia_node::{
-    node_instance::OverrideDelta, script_table_enabled, NodeData, NodeDimension,
+    component_table_enabled, node_instance::OverrideDelta, NodeData, NodeDimension,
     SerializedReferenceTable, TransformData2D, TransformData3D,
 };
 use uuid::Uuid;
@@ -302,7 +302,7 @@ impl Node {
         self.scripts
             .get(script_name)
             .and_then(acacia_binary::Value::as_table)
-            .map(script_table_enabled)
+            .map(component_table_enabled)
             .unwrap_or(true)
     }
 }
