@@ -338,6 +338,7 @@ files = [
   "AudioTypes.cs",
   "AudioVCA.cs",
   "AudioVoice.cs",
+  "AudioVoiceMonitor.cs",
 ]
 
 [[projects.groups]]

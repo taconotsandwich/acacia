@@ -17,6 +17,8 @@ extern "C" {
 
 typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_montage_handle acacia_montage_handle;
+typedef struct acacia_audio_voice_status acacia_audio_voice_status;
+typedef struct acacia_audio_voice_marker acacia_audio_voice_marker;
 typedef struct acacia_audio_diagnostics acacia_audio_diagnostics;
 typedef struct acacia_audio_notice acacia_audio_notice;
 typedef struct acacia_audio_device_info acacia_audio_device_info;
@@ -548,6 +550,20 @@ struct acacia_terrain_settings {
 
 struct acacia_montage_handle {
     uint64_t id;
+};
+
+struct acacia_audio_voice_status {
+    uint64_t dsp_sample;
+    double position_seconds;
+    double played_seconds;
+    uint64_t dropped_markers;
+    uint8_t state;
+    uint8_t sustaining;
+};
+
+struct acacia_audio_voice_marker {
+    uint64_t dsp_sample;
+    uint32_t index;
 };
 
 struct acacia_audio_diagnostics {
@@ -1682,6 +1698,10 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_voice_monitor_acquire(uint32_t voice_id, uint64_t* out);
+acacia_status_code acacia_audio_voice_monitor_release(uint64_t handle);
+acacia_status_code acacia_audio_voice_monitor_read(uint64_t handle, acacia_audio_voice_status* out);
+int32_t acacia_audio_voice_monitor_poll_marker(uint64_t handle, acacia_audio_voice_marker* out);
 acacia_status_code acacia_audio_voice_key_off(uint32_t voice_id);
 acacia_status_code acacia_audio_voice_set_position3d(uint32_t voice_id, acacia_vec3 position);
 acacia_status_code acacia_audio_voice_set_position2d(uint32_t voice_id, acacia_vec2 position);

@@ -8,6 +8,16 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiRootMotionDelta, rotation) == 12);
     assert!(std::mem::size_of::<FfiMontageHandle>() == 8);
     assert!(std::mem::offset_of!(FfiMontageHandle, id) == 0);
+    assert!(std::mem::size_of::<FfiAudioVoiceStatus>() == 40);
+    assert!(std::mem::offset_of!(FfiAudioVoiceStatus, dsp_sample) == 0);
+    assert!(std::mem::offset_of!(FfiAudioVoiceStatus, position_seconds) == 8);
+    assert!(std::mem::offset_of!(FfiAudioVoiceStatus, played_seconds) == 16);
+    assert!(std::mem::offset_of!(FfiAudioVoiceStatus, dropped_markers) == 24);
+    assert!(std::mem::offset_of!(FfiAudioVoiceStatus, state) == 32);
+    assert!(std::mem::offset_of!(FfiAudioVoiceStatus, sustaining) == 33);
+    assert!(std::mem::size_of::<FfiAudioVoiceMarker>() == 16);
+    assert!(std::mem::offset_of!(FfiAudioVoiceMarker, dsp_sample) == 0);
+    assert!(std::mem::offset_of!(FfiAudioVoiceMarker, index) == 8);
     assert!(std::mem::size_of::<FfiAudioDiagnostics>() == 88);
     assert!(std::mem::offset_of!(FfiAudioDiagnostics, voices_rejected) == 0);
     assert!(std::mem::offset_of!(FfiAudioDiagnostics, scheduled_rejected) == 8);

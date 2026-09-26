@@ -14,6 +14,24 @@ public enum HandleState : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioVoiceStatus
+{
+    public ulong DspSample;
+    public double PositionSeconds;
+    public double PlayedSeconds;
+    public ulong DroppedMarkers;
+    public byte State;
+    public byte Sustaining;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioVoiceMarker
+{
+    public ulong DspSample;
+    public uint Index;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioDiagnostics
 {
     public ulong VoicesRejected;

@@ -19,6 +19,7 @@ mod events;
 mod global;
 mod listener;
 mod mixer;
+mod monitor;
 mod placement;
 mod playback;
 mod routing;

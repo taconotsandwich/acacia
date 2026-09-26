@@ -38,6 +38,24 @@ impl FfiHandleState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioVoiceStatus {
+    pub dsp_sample: u64,
+    pub position_seconds: f64,
+    pub played_seconds: f64,
+    pub dropped_markers: u64,
+    pub state: u8,
+    pub sustaining: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioVoiceMarker {
+    pub dsp_sample: u64,
+    pub index: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioDiagnostics {
     pub voices_rejected: u64,
     pub scheduled_rejected: u64,

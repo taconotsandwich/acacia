@@ -56,6 +56,8 @@ mod capture;
 pub use capture::*;
 mod transport;
 pub use transport::*;
+mod monitor;
+pub use monitor::*;
 mod effects;
 pub use effects::*;
 mod clock;
@@ -336,6 +338,10 @@ acacia_scripting_core::domain_ffi_exports! {
         #[cfg(feature = "dimension-3d")]
         acacia_audio_source3d_stop_all,
         acacia_audio_voice_get_pan,
+        acacia_audio_voice_monitor_acquire,
+        acacia_audio_voice_monitor_release,
+        acacia_audio_voice_monitor_read,
+        acacia_audio_voice_monitor_poll_marker,
         acacia_audio_voice_get_pitch,
         acacia_audio_voice_get_position,
         acacia_audio_voice_get_state,

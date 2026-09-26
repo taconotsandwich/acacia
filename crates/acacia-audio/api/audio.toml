@@ -1,5 +1,62 @@
 # --- Static Audio functions ---
 
+[[types]]
+name = "AudioVoiceStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioVoiceStatus"
+fields = [
+    { name = "dsp_sample", type = "u64" },
+    { name = "position_seconds", type = "f64" },
+    { name = "played_seconds", type = "f64" },
+    { name = "dropped_markers", type = "u64" },
+    { name = "state", type = "u8" },
+    { name = "sustaining", type = "u8" },
+]
+
+[[types]]
+name = "AudioVoiceMarker"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioVoiceMarker"
+fields = [
+    { name = "dsp_sample", type = "u64" },
+    { name = "index", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_monitor_acquire"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice_id", type = "u32" },
+    { name = "out", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_monitor_release"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_voice_monitor_read"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out", type = "*mut AudioVoiceStatus" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_monitor_poll_marker"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out", type = "*mut AudioVoiceMarker" },
+]
+
 [[functions]]
 name = "acacia_audio_voice_key_off"
 package = "acacia-audio"

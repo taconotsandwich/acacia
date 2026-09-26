@@ -81,6 +81,16 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
         AudioInterop.Check(NativeMethods.acacia_audio_voice_key_off(Id.NativeValue), "Audio voice key-off failed");
     }
 
+    public unsafe AudioVoiceMonitor GetMonitor()
+    {
+        if (Id.IsEmpty)
+            throw new InvalidOperationException("Audio voice handle is empty.");
+        ulong handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_monitor_acquire(Id.NativeValue, (IntPtr)(&handle)),
+            "Audio voice monitor acquisition failed");
+        return new AudioVoiceMonitor(handle);
+    }
+
     public void SetPosition3D(Vector3 position)
     {
         RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));

@@ -445,6 +445,14 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_key_off();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_monitor_acquire();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_monitor_poll_marker();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_monitor_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_monitor_release();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_pause();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_resume();
@@ -2840,6 +2848,14 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_voice_is_finished as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_key_off as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_monitor_acquire as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_monitor_poll_marker as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_monitor_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_monitor_release as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_pause as *const () as usize);
     #[cfg(feature = "acacia-audio")]
