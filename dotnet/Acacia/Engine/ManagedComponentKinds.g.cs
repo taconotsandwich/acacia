@@ -336,6 +336,7 @@ internal static partial class ComponentRegistry
 
     private static void RegisterNativeKind<T>(ManagedComponentKind kind) where T : Component
     {
+        NativeKinds[typeof(T)] = kind;
         ManagedComponentKindSlot<T>.HasKind = true;
         ManagedComponentKindSlot<T>.Kind = kind;
     }

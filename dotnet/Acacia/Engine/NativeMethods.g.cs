@@ -7786,6 +7786,50 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Read a component's own enable bit, independently of node activity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_component_get_enabled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_component_get_enabled_native(Entity entity, uint kind, IntPtr out_enabled);
+
+    internal static StatusCode acacia_component_get_enabled(Entity entity, uint kind, IntPtr out_enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_component_get_enabled_native(entity, kind, out_enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_component_get_enabled_native(entity, kind, out_enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_component_get_enabled", __ffiStart);
+        }
+    }
+
+    /// <summary>Set a component's own enable bit at the callback flush barrier.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_component_set_enabled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_component_set_enabled_native(Entity entity, uint kind, byte enabled);
+
+    internal static StatusCode acacia_component_set_enabled(Entity entity, uint kind, byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_component_set_enabled_native(entity, kind, enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_component_set_enabled_native(entity, kind, enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_component_set_enabled", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
     /// <summary>Instantiate a mutable compute shader from a loaded baked Shader asset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_instantiate")]

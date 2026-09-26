@@ -93,6 +93,12 @@ pub enum CoreCommand {
         entity: Entity,
         component_id: ComponentTypeId,
     },
+    #[cfg(feature = "managed")]
+    SetComponentEnabled {
+        entity: Entity,
+        component_id: ComponentTypeId,
+        enabled: bool,
+    },
     SetActive {
         entity: Entity,
         active: bool,

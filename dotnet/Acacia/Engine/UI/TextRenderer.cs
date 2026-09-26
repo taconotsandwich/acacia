@@ -120,8 +120,6 @@ public sealed class TextRenderer : Component
         set { var data = ReadData(); data.Visible = value ? (byte)1 : (byte)0; WriteData(data); }
     }
 
-    /// <summary>Whether this component emits text.</summary>
-    public override bool Enabled { get => Visible; set => Visible = value; }
 
     /// <summary>Layout pixels per world unit. Camera zoom and DPI affect raster resolution.</summary>
     public float PixelsPerUnit

@@ -169,6 +169,14 @@ pub fn apply_core_commands(
                     let _ = world.remove_component_by_id(entity, component_id);
                 }
             }
+            #[cfg(feature = "managed")]
+            CoreCommand::SetComponentEnabled {
+                entity,
+                component_id,
+                enabled,
+            } => {
+                world.set_instance_enabled_by_id(entity, component_id, 0, enabled);
+            }
             CoreCommand::SetActive { entity, active } => {
                 if world.is_alive(entity) {
                     world.set_active(entity, active);

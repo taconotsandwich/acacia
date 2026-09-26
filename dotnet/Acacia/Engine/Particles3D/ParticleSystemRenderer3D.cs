@@ -36,10 +36,4 @@ public sealed partial class ParticleSystemRenderer3D : Renderer3D
         set => ParticleSystem.Effect = value;
     }
 
-    /// <summary>Whether the backing particle system is currently emitting.</summary>
-    public override bool Enabled
-    {
-        get => ParticleSystem.Enabled;
-        set => ParticleSystem.Enabled = value;
-    }
 }

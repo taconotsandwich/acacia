@@ -32,6 +32,7 @@ fn clear_callback_overlays() {
     TYPED_OVERLAY.with(|o| o.borrow_mut().clear());
     NAME_OVERLAY.with(|o| o.borrow_mut().clear());
     ACTIVE_OVERLAY.with(|o| o.borrow_mut().clear());
+    COMPONENT_ENABLED_OVERLAY.with(|o| o.borrow_mut().clear());
     PARENT_OVERLAY.with(|o| o.borrow_mut().clear());
     #[cfg(feature = "dimension-3d")]
     JOINT_OVERLAY.with(|o| o.borrow_mut().clear());

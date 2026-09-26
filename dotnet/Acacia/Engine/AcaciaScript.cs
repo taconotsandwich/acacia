@@ -136,37 +136,33 @@ public abstract partial class AcaciaScript : Component
             ScriptOwnerCache.DeferEviction(cache);
     }
 
-    public override bool Enabled
-    {
-        get => base.Enabled;
-        set
-        {
-            if (Entity.Inner.Bits == 0)
-            {
-                base.Enabled = value;
-                return;
-            }
+    private bool _enabled = true;
 
-            bool previous = base.Enabled;
-            SetManagedEnabled(value);
-            var status = NativeMethods.acacia_script_set_enabled(
-                Entity.Inner,
-                new ScriptTypeId { Id = ScriptTypeId },
-                _attachmentIdentity,
-                (byte)(value ? 1 : 0));
-            if (status != StatusCode.Ok)
-            {
-                SetManagedEnabled(previous);
-                throw new InvalidOperationException(
-                    NativeErrors.Describe("Script enabled-state change failed", status));
-            }
+    internal bool ReadEnabled() => _enabled;
+
+    internal void WriteEnabled(bool value)
+    {
+        if (Entity.Inner.Bits == 0)
+        {
+            _enabled = value;
+            return;
+        }
+        bool previous = _enabled;
+        SetManagedEnabled(value);
+        var status = NativeMethods.acacia_script_set_enabled(
+            Entity.Inner,
+            new ScriptTypeId { Id = ScriptTypeId },
+            _attachmentIdentity,
+            (byte)(value ? 1 : 0));
+        if (status != StatusCode.Ok)
+        {
+            SetManagedEnabled(previous);
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Script enabled-state change failed", status));
         }
     }
 
-    internal void SetManagedEnabled(bool enabled)
-    {
-        base.Enabled = enabled;
-    }
+    internal void SetManagedEnabled(bool enabled) => _enabled = enabled;
 
     // The cached script-type id without triggering registration. The off-thread
     // guard uses it without doing registration work.

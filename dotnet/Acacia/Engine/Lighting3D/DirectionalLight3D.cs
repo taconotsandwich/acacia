@@ -47,11 +47,6 @@ public sealed class DirectionalLight3D : Component3D
         set { value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value)); unsafe { FfiLight data = ReadData(); data.Intensity = value; WriteData(data); } }
     }
 
-    public override bool Enabled
-    {
-        get { unsafe { return RuntimeReferenceGuards.ReadBoolByte(ReadData().Enabled, nameof(Enabled)); } }
-        set { unsafe { FfiLight data = ReadData(); data.Enabled = value ? (byte)1 : (byte)0; WriteData(data); } }
-    }
 
     private static void ThrowIfFailed(StatusCode status)
     {

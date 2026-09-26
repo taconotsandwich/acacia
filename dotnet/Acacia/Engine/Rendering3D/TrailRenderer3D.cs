@@ -12,20 +12,6 @@ public sealed class TrailRenderer3D : Renderer3D
 {
     internal TrailRenderer3D(EntityRef entity) : base(entity) { }
 
-    /// <summary>Whether this trail renderer updates and emits draw data.</summary>
-    public override bool Enabled
-    {
-        get
-        {
-            unsafe
-            {
-                byte enabled;
-                ThrowIfFailed(NativeMethods.acacia_trail_renderer3d_get_enabled(Entity.Inner, (nint)(&enabled)));
-                return ReadBoolByte(enabled, nameof(Enabled));
-            }
-        }
-        set => ThrowIfFailed(NativeMethods.acacia_trail_renderer3d_set_enabled(Entity.Inner, value ? (byte)1 : (byte)0));
-    }
 
     /// <summary>Duration in seconds that each trail point persists. Default 5.0.</summary>
     public float Time

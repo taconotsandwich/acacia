@@ -4,8 +4,6 @@ public abstract partial class Renderer : Component
 {
     internal Renderer(EntityRef entity) { Entity = entity; }
 
-    /// <summary>Whether this renderer participates in rendering.</summary>
-    public abstract override bool Enabled { get; set; }
 
     /// <summary>Filtering layer used by camera culling and render systems.</summary>
     public int RenderingLayer

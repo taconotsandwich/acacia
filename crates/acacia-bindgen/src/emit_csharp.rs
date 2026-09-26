@@ -88,6 +88,7 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
 
     out.push_str("    private static void RegisterNativeKind<T>(ManagedComponentKind kind) where T : Component\n");
     out.push_str("    {\n");
+    out.push_str("        NativeKinds[typeof(T)] = kind;\n");
     out.push_str("        ManagedComponentKindSlot<T>.HasKind = true;\n");
     out.push_str("        ManagedComponentKindSlot<T>.Kind = kind;\n");
     out.push_str("    }\n\n");

@@ -8,8 +8,38 @@ namespace Acacia.Engine;
 /// </summary>
 public abstract class Component
 {
-    /// <summary>Whether this component is enabled when the underlying native component supports it.</summary>
-    public virtual bool Enabled { get; set; } = true;
+    /// <summary>The component's own enable bit, independent of its node's activity.</summary>
+    public bool Enabled
+    {
+        get
+        {
+            if (this is AcaciaScript script)
+                return script.ReadEnabled();
+            EntityGuards.EnsureAlive(Entity.Inner);
+            unsafe
+            {
+                byte enabled;
+                var status = NativeMethods.acacia_component_get_enabled(
+                    Entity.Inner, (uint)ComponentRegistry.NativeKind(this), (nint)(&enabled));
+                if (status != StatusCode.Ok)
+                    throw new InvalidOperationException(NativeErrors.Describe("Component enable-state read failed", status));
+                return RuntimeReferenceGuards.ReadBoolByte(enabled, nameof(Enabled));
+            }
+        }
+        set
+        {
+            if (this is AcaciaScript script)
+            {
+                script.WriteEnabled(value);
+                return;
+            }
+            EntityGuards.EnsureAlive(Entity.Inner);
+            var status = NativeMethods.acacia_component_set_enabled(
+                Entity.Inner, (uint)ComponentRegistry.NativeKind(this), (byte)(value ? 1 : 0));
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Component enable-state change failed", status));
+        }
+    }
 
     /// <summary>The advanced ECS reference for the entity this component is attached to.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]

@@ -6,16 +6,6 @@ public sealed partial class MeshRenderer3D : Renderer3D
 {
     internal MeshRenderer3D(EntityRef entity) : base(entity) { }
 
-    public override bool Enabled
-    {
-        get => ReadBoolByte(ReadData().Enabled, nameof(Enabled));
-        set
-        {
-            FfiMeshRenderer data = ReadData();
-            data.Enabled = value ? (byte)1 : (byte)0;
-            WriteData(data);
-        }
-    }
 
     /// <summary>
     /// The material drawn by this mesh renderer. Assign an authored material asset by

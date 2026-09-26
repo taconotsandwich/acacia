@@ -2,12 +2,13 @@ pub(super) fn exists(
     world: &acacia_ecs::world::World,
     entity: acacia_core::Entity,
     kind: u32,
-) -> Option<bool> {
+) -> Option<(acacia_core::ComponentTypeId, bool)> {
     let _ = (world, entity);
 
     match kind {
         3 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::Collider3D,
             matches!(
                 world
                     .get_component::<acacia_physics3d::Collider3D>(entity)
@@ -17,6 +18,7 @@ pub(super) fn exists(
         ),
         4 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::Collider3D,
             matches!(
                 world
                     .get_component::<acacia_physics3d::Collider3D>(entity)
@@ -26,6 +28,7 @@ pub(super) fn exists(
         ),
         5 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::Collider3D,
             matches!(
                 world
                     .get_component::<acacia_physics3d::Collider3D>(entity)
@@ -35,6 +38,7 @@ pub(super) fn exists(
         ),
         6 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::Collider3D,
             matches!(
                 world
                     .get_component::<acacia_physics3d::Collider3D>(entity)
@@ -44,6 +48,7 @@ pub(super) fn exists(
         ),
         7 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::Collider3D,
             matches!(
                 world
                     .get_component::<acacia_physics3d::Collider3D>(entity)
@@ -53,6 +58,7 @@ pub(super) fn exists(
         ),
         8 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::Collider3D,
             matches!(
                 world
                     .get_component::<acacia_physics3d::Collider3D>(entity)
@@ -65,6 +71,7 @@ pub(super) fn exists(
         ),
         9 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::Collider3D,
             matches!(
                 world
                     .get_component::<acacia_physics3d::Collider3D>(entity)
@@ -74,18 +81,21 @@ pub(super) fn exists(
         ),
         10 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::CharacterController3D,
             world
                 .get_component::<acacia_physics3d::CharacterController3D>(entity)
                 .is_some()
         ),
         19 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::Rigidbody3D,
             world
                 .get_component::<acacia_physics3d::Rigidbody3D>(entity)
                 .is_some()
         ),
         21 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::Joint3D,
             matches!(
                 world
                     .get_component::<acacia_physics3d::Joint3D>(entity)
@@ -98,6 +108,7 @@ pub(super) fn exists(
         ),
         22 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::Joint3D,
             matches!(
                 world
                     .get_component::<acacia_physics3d::Joint3D>(entity)
@@ -110,6 +121,7 @@ pub(super) fn exists(
         ),
         23 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::Joint3D,
             matches!(
                 world
                     .get_component::<acacia_physics3d::Joint3D>(entity)
@@ -122,6 +134,7 @@ pub(super) fn exists(
         ),
         24 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::Joint3D,
             matches!(
                 world
                     .get_component::<acacia_physics3d::Joint3D>(entity)
@@ -134,6 +147,7 @@ pub(super) fn exists(
         ),
         25 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::Joint3D,
             matches!(
                 world
                     .get_component::<acacia_physics3d::Joint3D>(entity)
@@ -146,6 +160,7 @@ pub(super) fn exists(
         ),
         26 => gated_component_exists!(
             feature = "acacia-physics3d",
+            acacia_physics3d::Joint3D,
             matches!(
                 world
                     .get_component::<acacia_physics3d::Joint3D>(entity)

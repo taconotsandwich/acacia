@@ -197,6 +197,7 @@ thread_local! {
         RefCell::new(HashMap::new());
     static TYPED_OVERLAY: RefCell<TypedOverlay> = RefCell::new(HashMap::new());
     static NAME_OVERLAY: RefCell<HashMap<Entity, String>> = RefCell::new(HashMap::new());
+    static COMPONENT_ENABLED_OVERLAY: RefCell<HashMap<(Entity, acacia_core::ComponentTypeId), bool>> = RefCell::new(HashMap::new());
     static ACTIVE_OVERLAY: RefCell<HashMap<Entity, bool>> = RefCell::new(HashMap::new());
     static PARENT_OVERLAY: RefCell<HashMap<Entity, Option<Entity>>> = RefCell::new(HashMap::new());
 }

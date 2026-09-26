@@ -8,16 +8,6 @@ public sealed partial class BillboardRenderer : Renderer3D
 {
     internal BillboardRenderer(EntityRef entity) : base(entity) { }
 
-    public override bool Enabled
-    {
-        get => ReadBoolByte(ReadData().Enabled, nameof(Enabled));
-        set
-        {
-            FfiBillboardRenderer data = ReadData();
-            data.Enabled = value ? (byte)1 : (byte)0;
-            WriteData(data);
-        }
-    }
 
     /// <summary>
     /// The material drawn on the billboard quad. Assign an authored material asset by

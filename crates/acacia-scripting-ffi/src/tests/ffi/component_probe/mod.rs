@@ -157,3 +157,6 @@ fn generated_probe_exposes_particle_renderer_facade() {
         Some(PARTICLE_SYSTEM_RENDERER_3D_KIND)
     );
 }
+
+#[cfg(feature = "dimension-3d")]
+mod enable;

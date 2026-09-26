@@ -17,10 +17,10 @@ pub fn managed_component_kind_in_category(kind: u32, category: u32) -> bool {
 }
 
 macro_rules! gated_component_exists {
-    ($cfg:meta, $expr:expr) => {{
+    ($cfg:meta, $ty:ty, $expr:expr) => {{
         #[cfg($cfg)]
         {
-            Some($expr)
+            Some((acacia_core::ComponentTypeId::of::<$ty>(), $expr))
         }
         #[cfg(not($cfg))]
         {
@@ -35,8 +35,11 @@ mod animation;
 mod audio;
 #[path = "component_probe/core.rs"]
 mod core;
+#[path = "component_probe/enable.rs"]
+mod enable;
 #[path = "component_probe/exports.rs"]
 mod exports;
+pub use enable::{acacia_component_get_enabled, acacia_component_set_enabled};
 #[path = "component_probe/navigation.rs"]
 mod navigation;
 #[path = "component_probe/packages.rs"]
@@ -56,11 +59,11 @@ pub use exports::{
     acacia_component_at, acacia_component_count, acacia_component_exists, acacia_component_first,
 };
 
-pub fn managed_component_exists(
+fn resolve_component(
     world: &acacia_ecs::world::World,
     entity: acacia_core::Entity,
     kind: u32,
-) -> Option<bool> {
+) -> Option<(acacia_core::ComponentTypeId, bool)> {
     core::exists(world, entity, kind)
         .or_else(|| animation::exists(world, entity, kind))
         .or_else(|| audio::exists(world, entity, kind))
@@ -72,6 +75,14 @@ pub fn managed_component_exists(
         .or_else(|| physics2d::exists(world, entity, kind))
         .or_else(|| navigation::exists(world, entity, kind))
 }
+pub fn managed_component_exists(
+    world: &acacia_ecs::World,
+    entity: acacia_core::Entity,
+    kind: u32,
+) -> Option<bool> {
+    resolve_component(world, entity, kind).map(|(_, exists)| exists)
+}
+
 pub fn managed_component_first(
     world: &acacia_ecs::world::World,
     entity: acacia_core::Entity,

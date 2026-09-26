@@ -167,3 +167,22 @@ pub fn overlay_record_blend_shape_weight(entity: Entity, name: &str, weight: f32
 pub fn overlay_get_blend_shape_weight(entity: Entity, name: &str) -> Option<f32> {
     BLEND_SHAPE_OVERLAY.with(|o| o.borrow().get(&entity).and_then(|m| m.get(name).copied()))
 }
+
+/// Record a callback-local component enable write.
+pub fn overlay_record_component_enabled(
+    entity: Entity,
+    component_id: acacia_core::ComponentTypeId,
+    enabled: bool,
+) {
+    super::COMPONENT_ENABLED_OVERLAY.with(|o| {
+        o.borrow_mut().insert((entity, component_id), enabled);
+    });
+}
+
+/// Read a pending component enable write from this callback.
+pub fn overlay_get_component_enabled(
+    entity: Entity,
+    component_id: acacia_core::ComponentTypeId,
+) -> Option<bool> {
+    super::COMPONENT_ENABLED_OVERLAY.with(|o| o.borrow().get(&(entity, component_id)).copied())
+}

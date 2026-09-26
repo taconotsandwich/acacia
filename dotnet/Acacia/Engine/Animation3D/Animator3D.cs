@@ -267,23 +267,6 @@ public sealed partial class Animator3D : Component3D
         }
     }
 
-    public override bool Enabled
-    {
-        get
-        {
-            unsafe
-            {
-                byte result;
-                ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_enabled(Entity.Inner, (nint)(&result)),
-                    "Animation enabled read failed");
-                return ReadBoolByte(result, nameof(Enabled));
-            }
-        }
-        set => ThrowIfFailed(
-            NativeMethods.acacia_animator3d_set_enabled(Entity.Inner, value ? (byte)1 : (byte)0),
-            "Animation enabled write failed");
-    }
 
     public RootMotionMode RootMotionMode
     {

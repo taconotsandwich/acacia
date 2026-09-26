@@ -1423,6 +1423,8 @@ acacia_status_code acacia_entity_add_instance(acacia_entity entity, acacia_compo
 int32_t acacia_entity_get_instance_count(acacia_entity entity, acacia_component_type_id type_id);
 acacia_status_code acacia_entity_get_instance(acacia_entity entity, acacia_component_type_id type_id, int32_t instance_index, uint8_t* out_buf, uint32_t buf_len);
 acacia_status_code acacia_entity_remove_instance(acacia_entity entity, acacia_component_type_id type_id, int32_t extra_index);
+acacia_status_code acacia_component_get_enabled(acacia_entity entity, uint32_t kind, uint8_t* out_enabled);
+acacia_status_code acacia_component_set_enabled(acacia_entity entity, uint32_t kind, uint8_t enabled);
 acacia_status_code acacia_compute_shader_instantiate(uint64_t asset_handle, uint64_t* out_handle);
 acacia_status_code acacia_compute_shader_find_kernel(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, int32_t* out_index);
 acacia_status_code acacia_compute_shader_set_float(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, float value);

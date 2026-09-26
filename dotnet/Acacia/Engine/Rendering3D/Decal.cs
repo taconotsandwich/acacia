@@ -22,16 +22,6 @@ public sealed partial class Decal : Component3D
         Transform3D = Transform3D.For(entity.Inner);
     }
 
-    public override bool Enabled
-    {
-        get => ReadBoolByte(ReadData().Enabled, nameof(Enabled));
-        set
-        {
-            FfiDecal data = ReadData();
-            data.Enabled = value ? (byte)1 : (byte)0;
-            WriteData(data);
-        }
-    }
 
     /// <summary>The material asset projected by this decal.</summary>
     public AssetRef<MaterialAsset> Material

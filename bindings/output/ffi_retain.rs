@@ -575,6 +575,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_component_count();
         fn acacia_component_exists();
         fn acacia_component_first();
+        fn acacia_component_get_enabled();
+        fn acacia_component_set_enabled();
         #[cfg(feature = "acacia-compute")]
         fn acacia_compute_buffer_create();
         #[cfg(feature = "acacia-compute")]
@@ -2466,6 +2468,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_component_count as *const () as usize);
     black_box(acacia_component_exists as *const () as usize);
     black_box(acacia_component_first as *const () as usize);
+    black_box(acacia_component_get_enabled as *const () as usize);
+    black_box(acacia_component_set_enabled as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_buffer_create as *const () as usize);
     #[cfg(feature = "acacia-compute")]

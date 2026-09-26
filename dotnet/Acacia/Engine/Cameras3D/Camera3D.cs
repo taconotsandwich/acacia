@@ -134,11 +134,6 @@ public sealed partial class Camera3D : Component3D
         set { unsafe { var data = ReadNativeCamera(); data.Priority = value; WriteNativeCamera(data); } }
     }
 
-    public override bool Enabled
-    {
-        get { unsafe { return RuntimeReferenceGuards.ReadBoolByte(ReadNativeCamera().Enabled, nameof(Enabled)); } }
-        set { unsafe { var data = ReadNativeCamera(); data.Enabled = value ? (byte)1 : (byte)0; WriteNativeCamera(data); } }
-    }
 
     public ProjectionType ProjectionType
     {
