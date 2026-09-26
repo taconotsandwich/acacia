@@ -316,6 +316,16 @@ fn spatial_audio_exports_require_the_matching_dimension() {
             name = "acacia_audio_play_at"
             package = "acacia-audio"
             returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_audio_voice_set_position2d"
+            package = "acacia-audio"
+            returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_audio_voice_set_position3d"
+            package = "acacia-audio"
+            returns = "StatusCode"
         "#,
     )
     .unwrap();
@@ -333,6 +343,14 @@ fn spatial_audio_exports_require_the_matching_dimension() {
     assert!(output.contains(
         "#[cfg(all(feature = \"acacia-audio\", feature = \"dimension-3d\"))]\n        fn acacia_audio_play_at();"
     ));
+    for dimension in ["2d", "3d"] {
+        assert!(output.contains(&format!(
+            "#[cfg(all(feature = \"acacia-audio\", feature = \"dimension-{dimension}\"))]\n        fn acacia_audio_voice_set_position{dimension}();"
+        )));
+        assert!(output.contains(&format!(
+            "#[cfg(all(feature = \"acacia-audio\", feature = \"dimension-{dimension}\"))]\n    black_box(acacia_audio_voice_set_position{dimension} as *const () as usize);"
+        )));
+    }
 }
 
 #[test]

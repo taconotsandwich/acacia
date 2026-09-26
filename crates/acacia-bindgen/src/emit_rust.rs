@@ -209,6 +209,7 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
         || function.name.starts_with("acacia_audio_listener2d")
         || function.name == "acacia_audio_play_at_2d"
         || function.name == "acacia_audio_event_set_position2d"
+        || function.name == "acacia_audio_voice_set_position2d"
     {
         return FfiRetentionCfg::All(vec!["acacia-audio".to_string(), "dimension-2d".to_string()]);
     }
@@ -216,6 +217,7 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
         || function.name.starts_with("acacia_audio_listener3d")
         || function.name == "acacia_audio_play_at"
         || function.name == "acacia_audio_event_set_position3d"
+        || function.name == "acacia_audio_voice_set_position3d"
     {
         return FfiRetentionCfg::All(vec!["acacia-audio".to_string(), "dimension-3d".to_string()]);
     }

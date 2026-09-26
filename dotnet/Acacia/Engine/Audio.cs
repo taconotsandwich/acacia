@@ -201,6 +201,17 @@ public static partial class Audio
         return source;
     }
 
+    public static unsafe void SetDefaultSpatializer(AudioSpatializer? spatializer)
+    {
+        if (spatializer is { } selection && string.IsNullOrWhiteSpace(selection.Name))
+            throw new ArgumentException("Spatializer must name a registered renderer.", nameof(spatializer));
+        byte[]? bytes = spatializer is { } renderer
+            ? System.Text.Encoding.UTF8.GetBytes(renderer.Name) : null;
+        fixed (byte* name = bytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_set_default_spatializer((IntPtr)name, bytes?.Length ?? 0),
+                "Audio default spatializer change failed");
+    }
+
     /// <summary>Pause or resume the global audio clock.</summary>
     public static bool Paused
     {

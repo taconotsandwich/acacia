@@ -1682,6 +1682,11 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_voice_key_off(uint32_t voice_id);
+acacia_status_code acacia_audio_voice_set_position3d(uint32_t voice_id, acacia_vec3 position);
+acacia_status_code acacia_audio_voice_set_position2d(uint32_t voice_id, acacia_vec2 position);
+acacia_status_code acacia_audio_voice_attach(uint32_t voice_id, acacia_entity entity, uint8_t dimension);
+acacia_status_code acacia_audio_set_default_spatializer(const uint8_t* name, int32_t length);
 acacia_status_code acacia_audio_get_diagnostics(acacia_audio_diagnostics* out);
 uint8_t acacia_audio_get_web_autoplay_resumed(void);
 int32_t acacia_audio_poll_notices(acacia_audio_notice* out, int32_t capacity);

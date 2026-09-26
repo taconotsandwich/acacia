@@ -66,7 +66,9 @@ pub use notices::*;
 mod snapshots;
 pub use snapshots::*;
 mod discovery;
+mod placement;
 mod spatial;
+pub use placement::*;
 mod value;
 pub use clock::*;
 pub use discovery::*;
@@ -91,8 +93,8 @@ pub use playback::acacia_audio_play_at_2d;
 mod global;
 pub use global::{
     acacia_audio_get_dsp_time, acacia_audio_get_master_volume, acacia_audio_get_paused,
-    acacia_audio_get_speed_of_sound, acacia_audio_set_master_volume, acacia_audio_set_paused,
-    acacia_audio_set_speed_of_sound,
+    acacia_audio_get_speed_of_sound, acacia_audio_set_default_spatializer,
+    acacia_audio_set_master_volume, acacia_audio_set_paused, acacia_audio_set_speed_of_sound,
 };
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -113,8 +115,9 @@ mod voice;
 pub use voice::{
     acacia_audio_voice_get_pan, acacia_audio_voice_get_pitch, acacia_audio_voice_get_position,
     acacia_audio_voice_get_state, acacia_audio_voice_get_volume, acacia_audio_voice_is_finished,
-    acacia_audio_voice_pause, acacia_audio_voice_resume, acacia_audio_voice_set_pan,
-    acacia_audio_voice_set_pitch, acacia_audio_voice_set_volume, acacia_audio_voice_stop,
+    acacia_audio_voice_key_off, acacia_audio_voice_pause, acacia_audio_voice_resume,
+    acacia_audio_voice_set_pan, acacia_audio_voice_set_pitch, acacia_audio_voice_set_volume,
+    acacia_audio_voice_stop,
 };
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -290,6 +293,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_play_at_2d,
         acacia_audio_set_master_volume,
         acacia_audio_set_paused,
+        acacia_audio_set_default_spatializer,
         acacia_audio_set_speed_of_sound,
         #[cfg(feature = "dimension-2d")]
         acacia_audio_source2d_add,
@@ -338,6 +342,12 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_voice_get_volume,
         acacia_audio_voice_is_finished,
         acacia_audio_voice_pause,
+        acacia_audio_voice_key_off,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_voice_set_position3d,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_voice_set_position2d,
+        acacia_audio_voice_attach,
         acacia_audio_voice_resume,
         acacia_audio_voice_set_pan,
         acacia_audio_voice_set_pitch,

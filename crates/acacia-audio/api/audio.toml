@@ -1,5 +1,48 @@
 # --- Static Audio functions ---
 
+[[functions]]
+name = "acacia_audio_voice_key_off"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "voice_id", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_voice_set_position3d"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice_id", type = "u32" },
+    { name = "position", type = "Vec3" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_set_position2d"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice_id", type = "u32" },
+    { name = "position", type = "Vec2" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_attach"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice_id", type = "u32" },
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_set_default_spatializer"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "name", type = "*const u8" },
+    { name = "length", type = "i32" },
+]
+
 [[types]]
 name = "AudioDiagnostics"
 kind = "struct"

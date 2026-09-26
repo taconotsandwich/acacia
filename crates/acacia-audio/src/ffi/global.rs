@@ -1,10 +1,11 @@
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 
 use crate::{AudioClock, AudioConfig, AudioState};
 
-use super::{FFI_ERROR_BOOL, status_from_audio_error};
+use super::{FFI_ERROR_BOOL, status_from_audio_error, value};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_master_volume() -> f32 {
@@ -48,6 +49,25 @@ pub extern "C" fn acacia_audio_set_paused(paused: u8) -> StatusCode {
         return StatusCode::InvalidArgument;
     }
     with_state_update(|state| state.set_paused(paused != 0))
+}
+
+/// Select the spatializer new spatial voices use when they name none, or
+/// clear the selection when `length` is 0.
+///
+/// # Safety
+/// `name` must be null or point to `length` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_set_default_spatializer(
+    name: *const u8,
+    length: i32,
+) -> StatusCode {
+    // SAFETY: the caller passes `name` as null or readable for `length`
+    // bytes, as this export's contract states.
+    let name = match value::optional_name("name", unsafe { abi::utf8(name, length) }) {
+        Ok(name) => name,
+        Err(status) => return status,
+    };
+    with_state_update(|state| state.set_default_spatializer(name))
 }
 
 #[unsafe(no_mangle)]

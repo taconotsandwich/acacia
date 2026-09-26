@@ -75,6 +75,49 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
             throw new InvalidOperationException(NativeErrors.Describe("Audio voice resume failed", status));
     }
 
+    public void KeyOff()
+    {
+        ThrowIfInvalid();
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_key_off(Id.NativeValue), "Audio voice key-off failed");
+    }
+
+    public void SetPosition3D(Vector3 position)
+    {
+        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
+        ThrowIfInvalid();
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_position3d(Id.NativeValue,
+            new Vec3 { X = position.X, Y = position.Y, Z = position.Z }), "Audio voice position change failed");
+    }
+
+    public void SetPosition2D(Vector2 position)
+    {
+        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
+        ThrowIfInvalid();
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_position2d(Id.NativeValue,
+            new Vec2 { X = position.X, Y = position.Y }), "Audio voice position change failed");
+    }
+
+    public void Attach(EntityRef target) => Attach(target, 0);
+
+    private void Attach(EntityRef target, byte dimension)
+    {
+        ThrowIfInvalid();
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_attach(Id.NativeValue, target.Inner, dimension),
+            "Audio voice attachment failed");
+    }
+
+    public void Attach(AudioSource3D target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        Attach(target.Entity, 3);
+    }
+
+    public void Attach(AudioSource2D target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        Attach(target.Entity, 2);
+    }
+
     /// <summary>Per-voice linear volume override.</summary>
     public float Volume
     {

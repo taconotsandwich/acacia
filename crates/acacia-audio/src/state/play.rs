@@ -410,6 +410,12 @@ impl AudioState {
         let (position, source) = placement_details(Some(placement));
         self.find_voice(voice_id).ok_or(AudioError::NoVoiceSlot)?;
         let position = position.unwrap_or(Vec3::ZERO);
+        if !position.is_finite() {
+            return Err(AudioError::InvalidParameter {
+                name: "position",
+                reason: "must be finite",
+            });
+        }
         self.send_control(AudioCommand::SetVoicePosition { voice_id, position })?;
         self.tracked_audio_sources.retain(|_, voices| {
             voices.retain(|id| *id != voice_id);

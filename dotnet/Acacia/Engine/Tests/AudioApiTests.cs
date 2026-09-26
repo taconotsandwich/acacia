@@ -8,6 +8,20 @@ namespace Acacia.Engine.Tests;
 public class AudioApiTests
 {
     [Fact]
+    public void VoicePlacementAndKeyOffRejectInvalidInputsBeforeNativeCalls()
+    {
+        var voice = default(AudioVoice);
+        Assert.Throws<InvalidOperationException>(() => voice.KeyOff());
+        Assert.Throws<InvalidOperationException>(() => voice.SetPosition3D(Vector3.Zero));
+        Assert.Throws<InvalidOperationException>(() => voice.SetPosition2D(Vector2.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetPosition3D(new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetPosition2D(new Vector2(0f, float.PositiveInfinity)));
+        Assert.Throws<ArgumentNullException>(() => voice.Attach((AudioSource3D)null!));
+        Assert.Throws<ArgumentNullException>(() => voice.Attach((AudioSource2D)null!));
+        Assert.Throws<InvalidOperationException>(() => voice.Attach(default(EntityRef)));
+    }
+
+    [Fact]
     public void AudioBusIds_MatchDefaultMixerLayout()
     {
         Assert.Equal(0u, AudioBusId.Master.Value);

@@ -21,5 +21,8 @@ public sealed class AudioSpatializerTests
         foreach (string name in new[] { "", " ", new string('耳', 86) })
             Assert.Throws<ArgumentException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { Spatializer = new AudioSpatializer(name) }));
         Assert.Throws<ArgumentException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { Spatializer = default(AudioSpatializer) }));
+        foreach (string name in new[] { "", " " })
+            Assert.Throws<ArgumentException>(() => Audio.SetDefaultSpatializer(new AudioSpatializer(name)));
+        Assert.Throws<ArgumentException>(() => Audio.SetDefaultSpatializer(default(AudioSpatializer)));
     }
 }
