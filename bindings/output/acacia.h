@@ -1698,6 +1698,7 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_clip_generated(uint8_t waveform, double hz, double seconds, uint32_t sample_rate, uint8_t* out_id, uint64_t* out_handle);
 acacia_status_code acacia_audio_voice_monitor_acquire(uint32_t voice_id, uint64_t* out);
 acacia_status_code acacia_audio_voice_monitor_release(uint64_t handle);
 acacia_status_code acacia_audio_voice_monitor_read(uint64_t handle, acacia_audio_voice_status* out);

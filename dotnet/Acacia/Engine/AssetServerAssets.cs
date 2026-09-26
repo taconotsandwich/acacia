@@ -222,7 +222,7 @@ public abstract class AudioAsset : Asset
 
 /// <summary>Audio clip metadata loaded through the AssetServer.</summary>
 [AssetCatalogType("acacia.audio.audioclip")]
-public sealed class AudioClipAsset : AudioAsset
+public sealed partial class AudioClipAsset : AudioAsset
 {
     private readonly AssetServerAssetState _state;
 

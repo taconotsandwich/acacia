@@ -299,6 +299,7 @@ files = [
   "AudioBus.cs",
   "AudioCallback.cs",
   "AudioCaptureTypes.cs",
+  "AudioClipAsset.cs",
   "AudioClock.cs",
   "AudioCone.cs",
   "AudioDevices.cs",

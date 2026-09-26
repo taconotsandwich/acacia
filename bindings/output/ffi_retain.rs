@@ -131,6 +131,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_duration();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_generated();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_load_type();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_sample_rate();
@@ -2534,6 +2536,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_clip_channels as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_duration as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_generated as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_load_type as *const () as usize);
     #[cfg(feature = "acacia-audio")]

@@ -1,5 +1,18 @@
 # --- Static Audio functions ---
 
+[[functions]]
+name = "acacia_audio_clip_generated"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "waveform", type = "u8" },
+    { name = "hz", type = "f64" },
+    { name = "seconds", type = "f64" },
+    { name = "sample_rate", type = "u32" },
+    { name = "out_id", type = "*mut u8" },
+    { name = "out_handle", type = "*mut u64" },
+]
+
 [[types]]
 name = "AudioVoiceStatus"
 kind = "struct"

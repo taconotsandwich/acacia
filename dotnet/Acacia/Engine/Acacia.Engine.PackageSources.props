@@ -270,6 +270,7 @@
     <Compile Include="AudioBus.cs" />
     <Compile Include="AudioCallback.cs" />
     <Compile Include="AudioCaptureTypes.cs" />
+    <Compile Include="AudioClipAsset.cs" />
     <Compile Include="AudioClock.cs" />
     <Compile Include="AudioCone.cs" />
     <Compile Include="AudioDevices.cs" />

@@ -81,6 +81,7 @@ pub use options::FfiAudioPlayOptions;
 pub(crate) use options::resolve_play_options;
 
 mod clip;
+pub use clip::acacia_audio_clip_generated;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(crate) use clip::resolve_audio_clip_asset;
 pub(crate) use clip::resolve_audio_clip_handle;
@@ -142,6 +143,7 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_clip_generated,
         acacia_audio_get_diagnostics,
         acacia_audio_get_web_autoplay_resumed,
         acacia_audio_devices_count,
