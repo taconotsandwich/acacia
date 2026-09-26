@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ecs::IncludeInactive;
+use acacia_ecs::Active;
 
 /// Per-frame collected output: every visible tilemap layer ready to draw,
 /// sorted ascending by `sort_key` so the consuming render feature can walk
@@ -228,11 +228,11 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
     scratch.prepared.clear();
     scratch.live_prepared_keys.clear();
 
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables(Active) {
         if !table.has_component(tilemap_tid.raw()) || !table.has_component(transform_tid.raw()) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
+        for (_, entity) in table.rows(Active) {
             let Some(transform) = world.get_component_with_id(entity, transform_tid) else {
                 continue;
             };
