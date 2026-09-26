@@ -73,9 +73,9 @@ pub use event::{Event, EventQueue, Events};
 pub use hierarchy::{Children, Parent};
 pub use multi_instance::MultiInstanceMap;
 pub use query::{
-    Access, Active, Activity, ActivityPolicy, ActivityPolicyKind, Added, Changed, IncludeInactive,
-    LogicalAccessKey, QueryIter, QueryIterMut, QueryState, ReadOnlyWorldQuery, With, Without,
-    WorldQuery,
+    Access, Active, Activity, ActivityPolicy, ActivityPolicyKind, Added, Changed, Deactivated,
+    IncludeInactive, LogicalAccessKey, QueryIter, QueryIterMut, QueryState, ReadOnlyWorldQuery,
+    With, Without, WorldQuery,
 };
 pub use resource::{Resource, Resources};
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]

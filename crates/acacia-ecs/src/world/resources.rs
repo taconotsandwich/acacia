@@ -80,6 +80,8 @@ impl World {
         ChangeRead::new(reader.cursor(), self.change_cursor())
     }
 
+    /// Structural: visits inactive rows too, and activation alone is not a
+    /// change. Activity transitions come from [`World::iter_activity_changes`].
     pub fn iter_component_changes_by_id(
         &self,
         type_id: ComponentTypeId,

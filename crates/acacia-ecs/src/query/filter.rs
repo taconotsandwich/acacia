@@ -3,9 +3,9 @@ use core::marker::PhantomData;
 use acacia_core::ComponentTypeId;
 
 use super::access::Access;
-use super::policy::ActivityPolicy;
-use crate::archetype::ArchetypeTable;
-use crate::change_detection::ChangeRead;
+use super::policy::{ActivityPolicy, ActivityPolicyKind, IncludeInactive};
+use crate::archetype::{ArchetypeTable, RowActivity};
+use crate::change_detection::{ChangeRead, ComponentChangeTrackers};
 use crate::component::Component;
 
 /// Trait for compile-time archetype filters applied during query iteration.
@@ -141,13 +141,39 @@ impl_query_filter_tuple!(A, B, C, D, E, F);
 /// previous observation.
 ///
 /// This filter requires the archetype to contain T, and then checks the
-/// per-row change version written by mutable access.
+/// per-row change version written by mutable access. Under [`Active`], a row
+/// that became active also counts as changed: the system skipped it while it
+/// was inactive, so its current values are unseen.
+///
+/// [`Active`]: super::Active
 pub struct Changed<T: Component> {
     _marker: PhantomData<T>,
 }
 
 pub struct ChangeFilterFetch<'w> {
-    trackers: &'w crate::change_detection::ComponentChangeTrackers,
+    trackers: &'w ComponentChangeTrackers,
+    activity: &'w RowActivity,
+}
+
+impl<'w> ChangeFilterFetch<'w> {
+    fn new(table: &'w ArchetypeTable, type_id: ComponentTypeId) -> Self {
+        Self {
+            trackers: table
+                .change_trackers(type_id)
+                .expect("change filter matched an archetype without change state"),
+            activity: table.activity(),
+        }
+    }
+
+    fn activated_chunk_may_match<P: ActivityPolicy>(&self, chunk: usize, read: ChangeRead) -> bool {
+        P::KIND == ActivityPolicyKind::Active
+            && self.activity.activated_chunk_may_match(chunk, read)
+    }
+
+    fn activated<P: ActivityPolicy>(&self, row: usize, read: ChangeRead) -> bool {
+        P::KIND == ActivityPolicyKind::Active
+            && read.contains(self.activity.activation(row).activated)
+    }
 }
 
 impl<P: ActivityPolicy, T: Component + 'static> QueryFilter<P> for Changed<T> {
@@ -166,19 +192,16 @@ impl<P: ActivityPolicy, T: Component + 'static> QueryFilter<P> for Changed<T> {
     }
 
     fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
-        ChangeFilterFetch {
-            trackers: table
-                .change_trackers(ComponentTypeId::of::<T>())
-                .expect("changed filter matched an archetype without change state"),
-        }
+        ChangeFilterFetch::new(table, ComponentTypeId::of::<T>())
     }
 
     fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
         fetch.trackers.changed_chunk_may_match(chunk, read)
+            || fetch.activated_chunk_may_match::<P>(chunk, read)
     }
 
     fn matches_row(fetch: &Self::Fetch<'_>, row: usize, read: ChangeRead) -> bool {
-        read.contains(fetch.trackers.get(row).changed)
+        read.contains(fetch.trackers.get(row).changed) || fetch.activated::<P>(row, read)
     }
 }
 
@@ -191,7 +214,10 @@ impl<P: ActivityPolicy, T: Component + 'static> QueryFilter<P> for Changed<T> {
 ///
 /// This covers both initial spawn and archetype moves caused by inserting a
 /// new component. Retained components keep their original addition version
-/// across archetype moves.
+/// across archetype moves. Under [`Active`], a row that became active also
+/// counts as added, so first-seen setup reruns on enable.
+///
+/// [`Active`]: super::Active
 pub struct Added<T: Component> {
     _marker: PhantomData<T>,
 }
@@ -212,19 +238,63 @@ impl<P: ActivityPolicy, T: Component + 'static> QueryFilter<P> for Added<T> {
     }
 
     fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
-        ChangeFilterFetch {
-            trackers: table
-                .change_trackers(ComponentTypeId::of::<T>())
-                .expect("added filter matched an archetype without change state"),
-        }
+        ChangeFilterFetch::new(table, ComponentTypeId::of::<T>())
     }
 
     fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
         fetch.trackers.added_chunk_may_match(chunk, read)
+            || fetch.activated_chunk_may_match::<P>(chunk, read)
     }
 
     fn matches_row(fetch: &Self::Fetch<'_>, row: usize, read: ChangeRead) -> bool {
-        read.contains(fetch.trackers.get(row).added)
+        read.contains(fetch.trackers.get(row).added) || fetch.activated::<P>(row, read)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Deactivated -- row-level filter: rows that became inactive after the cursor
+// ---------------------------------------------------------------------------
+
+/// Filter: only include rows that became inactive in the hierarchy since this
+/// system's previous observation and are still inactive.
+///
+/// When a row is toggled off and on within one observation window, the latest
+/// state wins: it matches `Added`/`Changed` under [`Active`] and not this
+/// filter. Only [`IncludeInactive`] queries accept it, since [`Active`] never
+/// visits inactive rows. Despawned entities have no row; teardown for them
+/// goes through removal observers.
+///
+/// [`Active`]: super::Active
+pub struct Deactivated;
+
+pub struct DeactivatedFetch<'w> {
+    activity: &'w RowActivity,
+}
+
+impl QueryFilter<IncludeInactive> for Deactivated {
+    type Fetch<'w> = DeactivatedFetch<'w>;
+
+    fn matches_archetype(_table: &ArchetypeTable) -> bool {
+        true
+    }
+
+    fn tracks_changes() -> bool {
+        true
+    }
+
+    fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
+        DeactivatedFetch {
+            activity: table.activity(),
+        }
+    }
+
+    fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
+        fetch.activity.deactivated_chunk_may_match(chunk, read)
+    }
+
+    fn matches_row(fetch: &Self::Fetch<'_>, row: usize, read: ChangeRead) -> bool {
+        let activation = fetch.activity.activation(row);
+        read.contains(activation.deactivated) && activation.deactivated > activation.activated
     }
 }
 
