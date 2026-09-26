@@ -220,7 +220,7 @@ fn add_script_slot(
             fixed_size,
         )
         .expect("managed script storage must attach");
-    acacia_scripting_core::managed_component::attach(world, entity, script_type_id, true);
+    acacia_scripting_core::managed_component::attach(world, entity, script_type_id, enabled);
 }
 
 /// The script type id the generated managed bootstrap computes for a
@@ -260,7 +260,6 @@ fn add_script_field_blob(
             bytes.len(),
         )
         .expect("managed script field storage must attach");
-    acacia_scripting_core::managed_component::attach(world, entity, script_type_id, true);
     bind_script_attachments(world, [(entity, script_type_id)]);
 }
 
