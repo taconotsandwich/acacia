@@ -40,4 +40,4 @@ scale = [1.0, 1.0, 1.0]
 [node.components.DirectionalLight3D]
 color = [1.0, 1.0, 1.0]
 intensity = 100000.0
-enabled = true
+__acacia = { enabled = true }
