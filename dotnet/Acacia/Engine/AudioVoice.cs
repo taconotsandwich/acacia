@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Acacia.Engine;
 
 /// <summary>Lightweight handle to one runtime audio voice.</summary>
