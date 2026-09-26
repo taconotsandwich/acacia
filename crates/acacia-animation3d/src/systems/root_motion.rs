@@ -10,8 +10,8 @@
 ///
 /// Scheduled in `Phase::PreRender` as `"RootMotionApply"`, after
 /// `AnimEvaluate`.
-pub fn root_motion_apply(mut query: Query<RootMotionApplyItem<'_>, IncludeInactive>) {
-    for (_, (_entity, animator, delta, transform, global)) in query.iter_mut() {
+pub fn root_motion_apply(mut query: Query<RootMotionApplyItem<'_>, Active>) {
+    for (_entity, animator, delta, transform, global) in query.iter_mut() {
         match (transform, global) {
             (Some(transform), _) => {
                 apply_root_motion_to_transform(animator.root_motion_mode, delta, transform);
@@ -54,10 +54,10 @@ pub fn apply_root_motion_to_global(
 ///
 /// Socket attachments own their `GlobalTransform3D` directly, so they are treated
 /// as world-space roots for this propagation pass.
-pub fn animation_transform_propagate(mut query: Query<TransformPropagateItem<'_>, IncludeInactive>) {
+pub fn animation_transform_propagate(mut query: Query<TransformPropagateItem<'_>, Active>) {
     let mut snapshots = HashMap::new();
     let mut writable_entities = Vec::new();
-    for (_, (entity, local, global, parent, socket)) in query.iter_mut() {
+    for (entity, local, global, parent, socket) in query.iter_mut() {
         let global_value = global.as_ref().map(|transform| **transform);
         if global.is_some() {
             writable_entities.push(entity);
@@ -78,7 +78,7 @@ pub fn animation_transform_propagate(mut query: Query<TransformPropagateItem<'_>
         entity_global_transform_from_snapshots(entity, &snapshots, &mut computed, 0);
     }
 
-    for (_, (entity, _local, global, _parent, _socket)) in query.iter_mut() {
+    for (entity, _local, global, _parent, _socket) in query.iter_mut() {
         let (Some(global), Some(value)) = (global, computed.get(&entity)) else {
             continue;
         };

@@ -7,7 +7,7 @@ use acacia_core::Entity;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
-use acacia_ecs::IncludeInactive;
+use acacia_ecs::Active;
 use acacia_gpu::{BufferStore, BufferUsages, GpuDevice};
 use acacia_loader::{AssetServer, HandleState};
 use acacia_mesh::Mesh;

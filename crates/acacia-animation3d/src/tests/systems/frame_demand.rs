@@ -84,3 +84,40 @@ fn animator_parameter_change_requests_a_frame() {
         }
     );
 }
+
+#[test]
+fn inactive_animator_requests_no_frames_until_it_is_enabled() {
+    let (mut world, mut system) = frame_demand_system();
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), make_test_skeleton(1)),
+        },
+    );
+    world.add_component(
+        entity,
+        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
+    world.set_active(entity, false);
+
+    world.resource::<FrameDemand>().take_work();
+    system.run(&mut world);
+    assert_eq!(
+        world.resource::<FrameDemand>().take_work(),
+        acacia_app::FrameWork {
+            update: false,
+            render: false,
+        }
+    );
+
+    world.set_active(entity, true);
+    system.run(&mut world);
+    assert_eq!(
+        world.resource::<FrameDemand>().take_work(),
+        acacia_app::FrameWork {
+            update: true,
+            render: true,
+        }
+    );
+}

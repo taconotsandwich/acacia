@@ -40,7 +40,7 @@ impl acacia_core::Resource for AnimationFrameDemandCache {}
 /// Animation evaluation remains in `PreRender`; this inexpensive `LateUpdate`
 /// pass is what lets an on-demand renderer sleep once every animator settles.
 pub fn request_animation_frames(
-    query: Query<AnimationFrameDemandItem<'_>, IncludeInactive>,
+    query: Query<AnimationFrameDemandItem<'_>, Active>,
     evaluation_cache: Res<AnimationEvaluationCache>,
     mut demand_cache: ResMut<AnimationFrameDemandCache>,
     frame_demand: Res<FrameDemand>,
@@ -48,7 +48,7 @@ pub fn request_animation_frames(
     demand_cache.seen.clear();
     let mut frame_required = false;
 
-    for (_, (entity, skeleton_ref, animator)) in query.iter() {
+    for (entity, skeleton_ref, animator) in query.iter() {
         demand_cache.seen.insert(entity);
         let snapshot = AnimationFrameDemandSnapshot::new(skeleton_ref, animator);
         let state_changed = demand_cache

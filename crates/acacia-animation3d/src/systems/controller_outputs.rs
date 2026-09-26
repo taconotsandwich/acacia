@@ -11,7 +11,7 @@
 /// Scheduled in `Phase::PreRender` as `"AnimEvaluate"`.
 #[allow(clippy::too_many_arguments)]
 pub fn animation_evaluate(
-    mut query: Query<AnimationEvaluateItem<'_>, IncludeInactive>,
+    mut query: Query<AnimationEvaluateItem<'_>, Active>,
     time: Res<Time>,
     server: Res<AssetServer>,
     physics_world: Option<Res<PhysicsWorld3D>>,
@@ -25,7 +25,7 @@ pub fn animation_evaluate(
     let physics_world = physics_world.as_deref();
     let evaluation_frame = evaluation_cache.begin_frame();
 
-    for (_, (
+    for (
         entity,
         skeleton_ref,
         animator,
@@ -34,7 +34,7 @@ pub fn animation_evaluate(
         morph_weights,
         global,
         mut root_motion,
-    )) in query.iter_mut()
+    ) in query.iter_mut()
     {
         if !animator.enabled {
             clear_root_motion(&mut root_motion);
@@ -133,10 +133,10 @@ pub fn animation_evaluate(
 }
 
 pub fn collect_animation_controller_outputs(
-    controllers: Query<AnimationControllerItem<'_>, IncludeInactive>,
-    parents: Query<AnimationParentItem<'_>, IncludeInactive>,
-    targets: Query<AnimationTargetLookupItem<'_>, IncludeInactive>,
-    local_transforms: Query<AnimationLocalTransformLookupItem<'_>, IncludeInactive>,
+    controllers: Query<AnimationControllerItem<'_>, Active>,
+    parents: Query<AnimationParentItem<'_>, Active>,
+    targets: Query<AnimationTargetLookupItem<'_>, Active>,
+    local_transforms: Query<AnimationLocalTransformLookupItem<'_>, Active>,
     mut cache: ResMut<AnimationControllerOutputCache>,
 ) {
     cache.seen_controllers.clear();
@@ -145,16 +145,16 @@ pub fn collect_animation_controller_outputs(
     cache.parents.clear();
     cache.targets.clear();
     cache.local_transforms.clear();
-    for (_, (entity, parent)) in parents.iter() {
+    for (entity, parent) in parents.iter() {
         cache.parents.insert(entity, parent.0);
     }
-    for (_, (entity, target)) in targets.iter() {
+    for (entity, target) in targets.iter() {
         cache.targets.insert(entity, *target);
     }
-    for (_, (entity, local)) in local_transforms.iter() {
+    for (entity, local) in local_transforms.iter() {
         cache.local_transforms.insert(entity, *local);
     }
-    for (_, (entity, skeleton_ref, animator, pose, morph_weights, skinning)) in controllers.iter() {
+    for (entity, skeleton_ref, animator, pose, morph_weights, skinning) in controllers.iter() {
         cache.controller_boundaries.insert(entity);
         if !animator.enabled {
             cache.controllers.remove(&entity);
@@ -248,12 +248,12 @@ fn update_optional_vec<T: Clone + PartialEq>(current: &mut Option<Vec<T>>, sourc
 }
 
 pub fn apply_transform_animation_targets(
-    mut transforms: Query<TransformAnimationTargetApplyItem<'_>, IncludeInactive>,
-    mut morph_consumers: Query<MorphAnimationConsumerItem<'_>, IncludeInactive>,
-    mut skinning_consumers: Query<SkinningAnimationConsumerItem<'_>, IncludeInactive>,
+    mut transforms: Query<TransformAnimationTargetApplyItem<'_>, Active>,
+    mut morph_consumers: Query<MorphAnimationConsumerItem<'_>, Active>,
+    mut skinning_consumers: Query<SkinningAnimationConsumerItem<'_>, Active>,
     cache: Res<AnimationControllerOutputCache>,
 ) {
-    for (_, (entity, target, local)) in transforms.iter_mut() {
+    for (entity, target, local) in transforms.iter_mut() {
         let Some(controller) = nearest_animation_controller(entity, &cache) else {
             continue;
         };
@@ -270,7 +270,7 @@ pub fn apply_transform_animation_targets(
         }
     }
 
-    for (_, (entity, weights, morph_ref)) in morph_consumers.iter_mut() {
+    for (entity, weights, morph_ref) in morph_consumers.iter_mut() {
         let Some(controller) = nearest_animation_controller(entity, &cache) else {
             if has_unready_animation_controller_boundary(entity, &cache) {
                 weights.weights.clear();
@@ -293,7 +293,7 @@ pub fn apply_transform_animation_targets(
         }
     }
 
-    for (_, (entity, data, _skin_ref)) in skinning_consumers.iter_mut() {
+    for (entity, data, _skin_ref) in skinning_consumers.iter_mut() {
         let Some((controller_entity, controller)) =
             nearest_animation_controller_entry(entity, &cache)
         else {
