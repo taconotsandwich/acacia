@@ -4,7 +4,7 @@
 
 use acacia_ecs::world::World;
 use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D};
-use acacia_navigation_core::{AgentType, OffMeshLink};
+use acacia_navigation_core::{AgentType, NavMesh3D, OffMeshLink};
 use glam::Vec3;
 
 #[test]
@@ -24,37 +24,7 @@ fn add_off_mesh_links_from_world_picks_up_components() {
         },
     );
 
-    let mut builder = NavMeshBuilder3D::new();
-    builder.add_off_mesh_links_from_world(&world);
-
-    // A small quad surface far from the link.
-    let v0 = Vec3::new(-1.0, 0.0, -1.0);
-    let v1 = Vec3::new(1.0, 0.0, -1.0);
-    let v2 = Vec3::new(1.0, 0.0, 1.0);
-    let v3 = Vec3::new(-1.0, 0.0, 1.0);
-    builder.add_surface(BakeSurface {
-        vertices: vec![v0, v1, v2, v3],
-        // Upward-facing winding in glam's right-handed coordinate system.
-        indices: vec![0, 2, 1, 0, 3, 2],
-        area_override: None,
-    });
-
-    let settings = NavMeshBakeSettings {
-        cell_size: 0.5,
-        cell_height: 0.2,
-        min_region_area: 4,
-        merge_region_area: 8,
-        max_edge_length: 12.0,
-        max_simplification_error: 1.3,
-        max_verts_per_poly: 6,
-        detail_sample_distance: 6.0,
-        detail_sample_max_error: 1.0,
-        bounds: None,
-        two_sided_surfaces: false,
-    };
-    let mesh = builder
-        .bake(&AgentType::default(), &settings)
-        .expect("bake should succeed");
+    let mesh = bake_links_from(&world);
 
     assert_eq!(
         mesh.off_mesh_links().len(),
@@ -84,4 +54,69 @@ fn add_off_mesh_links_from_world_with_no_components_is_noop() {
     let settings = NavMeshBakeSettings::default();
     let result = builder.bake(&AgentType::default(), &settings);
     assert!(result.is_ok(), "bake without links should still succeed");
+}
+
+#[test]
+fn add_off_mesh_links_from_world_skips_inactive_links() {
+    let mut world = World::new();
+    world.register_component::<OffMeshLink>("OffMeshLink");
+    for tag in ["active", "inactive"] {
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            OffMeshLink {
+                start: Vec3::ZERO,
+                end: Vec3::new(5.0, 0.0, 0.0),
+                bidirectional: false,
+                area: 2,
+                width: 0.5,
+                tag: tag.to_string(),
+            },
+        );
+        world.set_active(entity, tag == "active");
+    }
+
+    let mesh = bake_links_from(&world);
+
+    let tags: Vec<_> = mesh
+        .off_mesh_links()
+        .iter()
+        .map(|link| link.tag.as_str())
+        .collect();
+    assert_eq!(tags, ["active"]);
+}
+
+/// Bake a small quad far from the links, with the links `world` authors.
+fn bake_links_from(world: &World) -> NavMesh3D {
+    let mut builder = NavMeshBuilder3D::new();
+    builder.add_off_mesh_links_from_world(world);
+
+    // A small quad surface far from the link.
+    let v0 = Vec3::new(-1.0, 0.0, -1.0);
+    let v1 = Vec3::new(1.0, 0.0, -1.0);
+    let v2 = Vec3::new(1.0, 0.0, 1.0);
+    let v3 = Vec3::new(-1.0, 0.0, 1.0);
+    builder.add_surface(BakeSurface {
+        vertices: vec![v0, v1, v2, v3],
+        // Upward-facing winding in glam's right-handed coordinate system.
+        indices: vec![0, 2, 1, 0, 3, 2],
+        area_override: None,
+    });
+
+    let settings = NavMeshBakeSettings {
+        cell_size: 0.5,
+        cell_height: 0.2,
+        min_region_area: 4,
+        merge_region_area: 8,
+        max_edge_length: 12.0,
+        max_simplification_error: 1.3,
+        max_verts_per_poly: 6,
+        detail_sample_distance: 6.0,
+        detail_sample_max_error: 1.0,
+        bounds: None,
+        two_sided_surfaces: false,
+    };
+    builder
+        .bake(&AgentType::default(), &settings)
+        .expect("bake should succeed")
 }
