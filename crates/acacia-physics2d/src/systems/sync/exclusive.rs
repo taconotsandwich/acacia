@@ -1,6 +1,6 @@
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::hierarchy::Parent;
-use acacia_ecs::{GlobalTransform2D, IncludeInactive, LocalTransform2D, World};
+use acacia_ecs::{Active, GlobalTransform2D, IncludeInactive, LocalTransform2D, World};
 use hashbrown::HashMap;
 
 use crate::components::{
@@ -118,18 +118,11 @@ pub(crate) fn collect_child_collider_snapshots_into(
     out.clear();
     let collider_tid = ComponentTypeId::of::<Collider2D>();
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
-    let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    for table in world.archetypes().tables(IncludeInactive) {
-        if !table.has_component(collider_tid)
-            || table.has_component(rb_tid)
-            || table.has_component(disabled_tid)
-        {
+    for table in world.archetypes().tables(Active) {
+        if !table.has_component(collider_tid) || table.has_component(rb_tid) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
-            if !world.is_active_in_hierarchy(entity) {
-                continue;
-            }
+        for (_, entity) in table.rows(Active) {
             let collider = match world.get_component::<Collider2D>(entity) {
                 Some(c) => c.clone(),
                 None => continue,
@@ -157,15 +150,11 @@ pub(crate) fn collect_child_collider_snapshots_into(
 pub(crate) fn collect_parent_map_into(world: &World, out: &mut HashMap<Entity, Entity>) {
     out.clear();
     let parent_tid = ComponentTypeId::of::<Parent>();
-    let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    for table in world.archetypes().tables(IncludeInactive) {
-        if !table.has_component(parent_tid) || table.has_component(disabled_tid) {
+    for table in world.archetypes().tables(Active) {
+        if !table.has_component(parent_tid) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
-            if !world.is_active_in_hierarchy(entity) {
-                continue;
-            }
+        for (_, entity) in table.rows(Active) {
             if let Some(p) = world.get_component::<Parent>(entity) {
                 out.insert(entity, p.0);
             }
@@ -176,15 +165,11 @@ pub(crate) fn collect_parent_map_into(world: &World, out: &mut HashMap<Entity, E
 pub(crate) fn collect_rigidbody_snapshots_into(world: &World, out: &mut Vec<RigidbodySnapshot2D>) {
     out.clear();
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
-    let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    for table in world.archetypes().tables(IncludeInactive) {
-        if !table.has_component(rb_tid) || table.has_component(disabled_tid) {
+    for table in world.archetypes().tables(Active) {
+        if !table.has_component(rb_tid) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
-            if !world.is_active_in_hierarchy(entity) {
-                continue;
-            }
+        for (_, entity) in table.rows(Active) {
             let rb = match world.get_component::<Rigidbody2D>(entity) {
                 Some(r) => *r,
                 None => continue,
@@ -217,15 +202,11 @@ pub(crate) fn collect_interpolation_toggles_into(
     out.clear();
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let prev_tid = ComponentTypeId::of::<PrevGlobalTransform2D>();
-    let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    for table in world.archetypes().tables(IncludeInactive) {
-        if !table.has_component(rb_tid) || table.has_component(disabled_tid) {
+    for table in world.archetypes().tables(Active) {
+        if !table.has_component(rb_tid) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
-            if !world.is_active_in_hierarchy(entity) {
-                continue;
-            }
+        for (_, entity) in table.rows(Active) {
             let needs_init = !table.has_component(prev_tid);
             let rb = match world.get_component::<Rigidbody2D>(entity) {
                 Some(r) => *r,

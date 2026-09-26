@@ -8,7 +8,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::ResMut;
-use acacia_ecs::{IncludeInactive, Resource};
+use acacia_ecs::{Active, Resource};
 use glam::Vec2;
 use hashbrown::HashMap;
 
@@ -256,14 +256,14 @@ pub fn character_move_2d(
             &'static mut LocalTransform2D,
             Option<&'static Rigidbody2D>,
         ),
-        IncludeInactive,
+        Active,
     >,
     mut motion_buffer: ResMut<CharacterMotionBuffer2D>,
     physics_worlds: ResMut<PhysicsWorlds2D>,
 ) {
     aggregate_character_motions_2d(&mut motion_buffer);
 
-    for (_, (entity, controller, transform, rb)) in query.iter_mut() {
+    for (entity, controller, transform, rb) in query.iter_mut() {
         let motion = motion_buffer
             .motion_map
             .remove(&entity)

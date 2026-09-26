@@ -7,7 +7,7 @@
 use acacia_core::{ComponentTypeId, Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, Commands, GlobalTransform2D, IncludeInactive, LocalTransform2D, World};
+use acacia_ecs::{Active, Commands, GlobalTransform2D, LocalTransform2D, World};
 use glam::Vec2;
 
 use crate::components::{BodyType2D, PrevGlobalTransform2D, Rigidbody2D};
@@ -197,17 +197,13 @@ pub fn writeback_2d_exclusive(world: &mut World) {
 #[doc(hidden)]
 pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapshot2D>) {
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
-    let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
     let worlds = world.resource::<PhysicsWorlds2D>();
     out.clear();
-    for table in world.archetypes().tables(IncludeInactive) {
-        if !table.has_component(rb_tid) || table.has_component(disabled_tid) {
+    for table in world.archetypes().tables(Active) {
+        if !table.has_component(rb_tid) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
-            if !world.is_active_in_hierarchy(entity) {
-                continue;
-            }
+        for (_, entity) in table.rows(Active) {
             let rb = match world.get_component::<Rigidbody2D>(entity) {
                 Some(r) => *r,
                 None => continue,
