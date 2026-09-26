@@ -136,7 +136,16 @@ fn validate_override_shape(table: &acacia_binary::Table) -> Result<(), NodeError
             let node_path = format!("nodes.{node_key}.");
             validate_owner_sections(node, &node_path)?;
             #[cfg(feature = "dimension-2d")]
-            table_section(node, "transform_2d", &format!("{node_path}transform_2d"))?;
+            if let Some(transform) =
+                table_section(node, "transform_2d", &format!("{node_path}transform_2d"))?
+            {
+                crate::file::validate_component_table_metadata(transform).map_err(|_| {
+                    invalid_override_shape(
+                        format!("{node_path}transform_2d.__acacia"),
+                        "component metadata with a boolean enabled field",
+                    )
+                })?;
+            }
             #[cfg(not(feature = "dimension-2d"))]
             if node.contains_key("transform_2d") {
                 return Err(NodeError::UnavailableDimension {
@@ -145,7 +154,16 @@ fn validate_override_shape(table: &acacia_binary::Table) -> Result<(), NodeError
                 });
             }
             #[cfg(feature = "dimension-3d")]
-            table_section(node, "transform_3d", &format!("{node_path}transform_3d"))?;
+            if let Some(transform) =
+                table_section(node, "transform_3d", &format!("{node_path}transform_3d"))?
+            {
+                crate::file::validate_component_table_metadata(transform).map_err(|_| {
+                    invalid_override_shape(
+                        format!("{node_path}transform_3d.__acacia"),
+                        "component metadata with a boolean enabled field",
+                    )
+                })?;
+            }
             #[cfg(not(feature = "dimension-3d"))]
             if node.contains_key("transform_3d") {
                 return Err(NodeError::UnavailableDimension {

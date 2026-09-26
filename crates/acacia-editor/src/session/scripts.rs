@@ -301,31 +301,6 @@ impl EditorSession {
         self.script_command_result(result, format!("Detached script {script_name}."))
     }
 
-    pub fn set_script_enabled_on_node(
-        &mut self,
-        node_id: &str,
-        script_name: &str,
-        enabled: bool,
-    ) -> EditorCommandResult {
-        let result = self
-            .workspace
-            .state
-            .set_script_enabled_on_node(node_id, script_name, enabled);
-        self.script_command_result(
-            result,
-            if enabled {
-                format!("Enabled script {script_name}.")
-            } else {
-                format!("Disabled script {script_name}.")
-            },
-        )
-    }
-
-    /// Script assets (`.cs`) that can still be attached to the given node.
-    pub fn attachable_scripts(&self, node_id: &str) -> Vec<String> {
-        self.workspace.state.attachable_scripts(node_id)
-    }
-
     fn script_command_result(
         &mut self,
         result: Result<(), crate::state::EditorStateError>,

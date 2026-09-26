@@ -1,3 +1,22 @@
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(any(feature = "authoring", all(test, feature = "std")), derive(Serialize))]
+#[serde(deny_unknown_fields)]
+pub struct ComponentMetadata {
+    #[serde(default = "metadata_enabled_default")]
+    pub enabled: bool,
+}
+
+fn metadata_enabled_default() -> bool { true }
+
+impl Default for ComponentMetadata {
+    fn default() -> Self { Self { enabled: true } }
+}
+
+impl ComponentMetadata {
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
+    fn is_default(&self) -> bool { self.enabled }
+}
+
 pub fn component_table_enabled(component: &acacia_binary::Table) -> bool {
     component
         .get(COMPONENT_METADATA_TABLE)

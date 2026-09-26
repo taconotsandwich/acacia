@@ -101,6 +101,7 @@ mod script_field_commands;
 mod script_inspector_state;
 #[path = "state/script_model.rs"]
 mod script_model;
+mod section_enable;
 #[path = "state/selection.rs"]
 mod selection;
 #[path = "state/settings_inspector_state.rs"]

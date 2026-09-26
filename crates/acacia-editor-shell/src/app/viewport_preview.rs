@@ -316,6 +316,7 @@ pub(super) fn frame_thumbnail_camera(min: [f32; 3], max: [f32; 3]) -> ThumbnailC
 
     ThumbnailCameraFraming {
         transform: TransformData3D {
+            metadata: Default::default(),
             position: eye.to_array(),
             rotation: rotation.to_array(),
             scale: [1.0, 1.0, 1.0],
@@ -429,6 +430,7 @@ pub(super) fn thumbnail_light_node(parent: AssetId) -> NodeData {
         parent: Some(parent.uuid()),
         dimension: Some("3d".into()),
         transform_3d: Some(TransformData3D {
+            metadata: Default::default(),
             position: [0.0, 0.0, 0.0],
             rotation: rotation.to_array(),
             scale: [1.0, 1.0, 1.0],

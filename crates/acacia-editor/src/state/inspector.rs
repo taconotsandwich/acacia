@@ -146,8 +146,7 @@ pub struct InspectorSection {
     pub is_modified: bool,
     /// The section can be removed (components) or detached (scripts).
     pub is_removable: bool,
-    /// Script sections can be enabled/disabled independently of their field
-    /// values. Non-script sections are always enabled.
+    /// Whether this component participates in active queries.
     pub enabled: bool,
     /// Whether the section is currently collapsed in the UI.
     pub collapsed: bool,

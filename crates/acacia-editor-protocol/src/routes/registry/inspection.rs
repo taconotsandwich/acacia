@@ -110,15 +110,15 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
         notes: [],
     }
-    INSPECTION_INSPECTOR_SET_SCRIPT_ENABLED => InspectionInspectorSetScriptEnabled {
-        api: "Acacia.Editor.Inspection.Inspector.SetScriptEnabled",
+    INSPECTION_INSPECTOR_SET_SECTION_ENABLED => InspectionInspectorSetSectionEnabled {
+        api: "Acacia.Editor.Inspection.Inspector.SetSectionEnabled",
         kind: Command,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorSetScriptEnabled)),
-        description: "Enable or disable an attached C# script on one node.",
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorSetSectionEnabled)),
+        description: "Enable or disable a component, transform, or script section on one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
-            ("script", "string", true, "Attached script key or a fully-qualified name whose short form matches."),
-            ("enabled", "bool", true, "Whether the script should instantiate during play."),
+            ("section", "string", true, "Inspector section fold key."),
+            ("enabled", "bool", true, "Whether the component participates in active queries."),
         ],
         result: "command result",
         requirements: [crate::routes::RouteRequirement::ActiveWorld],

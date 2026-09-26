@@ -550,3 +550,6 @@ fn instantiate_under_explicit_parent_lands_the_subtree_and_undo_removes_it() {
         "the host node survives the undo"
     );
 }
+
+#[path = "canonical_section_enable.rs"]
+mod section_enable;

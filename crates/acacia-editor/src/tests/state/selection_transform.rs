@@ -1,14 +1,14 @@
 use super::*;
 
 #[test]
-fn set_script_enabled_on_node_is_undoable_and_hidden_from_fields() {
+fn set_section_enabled_on_node_is_undoable_and_hidden_from_fields() {
     let (mut state, node_id) = world_with_script_behaviors(&["Game.SampleBehaviour"]);
     state
         .attach_script_to_node(&node_id, "Game.SampleBehaviour")
         .unwrap();
 
     state
-        .set_script_enabled_on_node(&node_id, "Game.SampleBehaviour", false)
+        .set_section_enabled_on_node(&node_id, "script:Game.SampleBehaviour", false)
         .unwrap();
 
     let node_file = state.to_node_file().unwrap();
@@ -232,6 +232,7 @@ fn transform_section_for_2d_node_uses_native_2d_shape() {
     let mut state = EditorState::default();
     state.set_nodes(vec![Node::new("node-1", "Sprite").with_transform_2d(
         TransformData2D {
+            metadata: Default::default(),
             position: [3.0, 4.0],
             rotation: 1.5,
             scale: [2.0, 0.5],

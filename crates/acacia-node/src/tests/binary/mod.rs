@@ -35,6 +35,7 @@ mod tests {
                     dimension: Some("general".into()),
                     #[cfg(feature = "dimension-3d")]
                     transform_3d: Some(TransformData3D {
+metadata: Default::default(),
                         position: [1.0, 2.0, 3.0],
                         rotation: [0.0, 0.0, 0.0, 1.0],
                         scale: [1.0, 1.0, 1.0],
@@ -368,6 +369,7 @@ mod tests {
                 transform_3d: None,
                 #[cfg(feature = "dimension-2d")]
                 transform_2d: Some(TransformData2D {
+metadata: Default::default(),
                     position: [12.0, -4.0],
                     rotation: 0.5,
                     scale: [2.0, 3.0],
@@ -404,6 +406,7 @@ mod tests {
                 dimension: Some("3d".into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: Some(TransformData3D {
+metadata: Default::default(),
                     position: [1.0, 0.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],

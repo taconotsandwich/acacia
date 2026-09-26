@@ -335,3 +335,56 @@ fn disabled_component_round_trips_through_binary_nodes() {
     assert!(!loaded.is_component_enabled::<Speed>(restored));
     assert_eq!(loaded.get_component::<Speed>(restored).unwrap().value, 7.0);
 }
+
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+#[test]
+fn disabled_transforms_round_trip_through_text_and_binary() {
+    for dimension in [NodeDimension::D2, NodeDimension::D3] {
+        let mut world = setup_world();
+        world.register_component::<LocalTransform2D>("LocalTransform2D");
+        let entity = world.spawn();
+        let id = world.assign_id(entity);
+        world.add_component(entity, dimension);
+        match dimension {
+            NodeDimension::D2 => {
+                world.add_component(entity, LocalTransform2D::default());
+                world.set_component_enabled::<LocalTransform2D>(entity, false);
+            }
+            NodeDimension::D3 => {
+                world.add_component(entity, LocalTransform3D::default());
+                world.set_component_enabled::<LocalTransform3D>(entity, false);
+            }
+            _ => unreachable!(),
+        }
+        let registry = NodeComponentRegistry::new();
+        let saved = save_node(
+            &world,
+            &registry,
+            Uuid::new_v4(),
+            "Disabled transform",
+            &[entity],
+        )
+        .unwrap();
+        let text = toml::to_string(&saved).unwrap();
+        let text_file = crate::parse_node_file(&text).unwrap();
+        let bytes = crate::binary::write_binary(&text_file).unwrap();
+        let parsed = crate::binary::read_binary(&bytes).unwrap();
+        let mut loaded = setup_world();
+        loaded.register_component::<LocalTransform2D>("LocalTransform2D");
+        loaded.register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
+        loaded.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+        crate::load::load_node_file(&mut loaded, &registry, &parsed).unwrap();
+        let restored = loaded.lookup_by_id(id).unwrap();
+        match dimension {
+            NodeDimension::D2 => {
+                assert!(loaded.get_component::<LocalTransform2D>(restored).is_some());
+                assert!(!loaded.is_component_enabled::<LocalTransform2D>(restored));
+            }
+            NodeDimension::D3 => {
+                assert!(loaded.get_component::<LocalTransform3D>(restored).is_some());
+                assert!(!loaded.is_component_enabled::<LocalTransform3D>(restored));
+            }
+            _ => unreachable!(),
+        }
+    }
+}

@@ -74,6 +74,7 @@ impl EditorState {
             }
             (NodeDimension::D2, Some(position)) => {
                 node.transform_2d = Some(TransformData2D {
+                    metadata: Default::default(),
                     position: [position[0], position[1]],
                     rotation: 0.0,
                     scale: [1.0, 1.0],

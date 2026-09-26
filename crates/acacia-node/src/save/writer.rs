@@ -173,6 +173,9 @@ pub(crate) fn save_node_with_root_policy(
                         ));
                     }
                     transform_2d_data = Some(TransformData2D {
+                        metadata: crate::ComponentMetadata {
+                            enabled: world.is_component_enabled::<LocalTransform2D>(entity),
+                        },
                         position: [lt2.position.x, lt2.position.y],
                         rotation: lt2.rotation,
                         scale: [lt2.scale.x, lt2.scale.y],
@@ -204,6 +207,9 @@ pub(crate) fn save_node_with_root_policy(
                         ));
                     }
                     transform_3d_data = Some(TransformData3D {
+                        metadata: crate::ComponentMetadata {
+                            enabled: world.is_component_enabled::<LocalTransform3D>(entity),
+                        },
                         position: [lt.position.x, lt.position.y, lt.position.z],
                         rotation: [lt.rotation.x, lt.rotation.y, lt.rotation.z, lt.rotation.w],
                         scale: [lt.scale.x, lt.scale.y, lt.scale.z],

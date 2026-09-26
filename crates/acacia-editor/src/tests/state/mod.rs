@@ -63,6 +63,8 @@ mod reference_instances;
 mod script_contracts;
 #[path = "script_fields.rs"]
 mod script_fields;
+#[path = "section_enable.rs"]
+mod section_enable;
 #[path = "selection.rs"]
 mod selection;
 #[path = "selection_transform.rs"]

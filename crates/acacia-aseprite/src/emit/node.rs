@@ -74,6 +74,7 @@ pub(super) fn emit_primary(
         dimension: Some(NodeDimension::D2.as_serialized_key().into()),
         transform_3d: None,
         transform_2d: Some(TransformData2D {
+            metadata: Default::default(),
             position: [0.0, 0.0],
             rotation: 0.0,
             scale: [pixel_scale, 1.0],
@@ -248,6 +249,7 @@ fn native_tilemap_node(
     Ok((
         components,
         TransformData2D {
+            metadata: Default::default(),
             position,
             rotation: 0.0,
             scale: [1.0, 1.0],

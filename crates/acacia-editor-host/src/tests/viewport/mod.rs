@@ -58,6 +58,7 @@ fn node_2d(id: Uuid, position: [f32; 2]) -> NodeData {
         dimension: Some("2d".into()),
         transform_3d: None,
         transform_2d: Some(TransformData2D {
+            metadata: Default::default(),
             position,
             rotation: 0.0,
             scale: [1.0, 1.0],
@@ -78,6 +79,7 @@ fn node_3d(id: Uuid, position: [f32; 3]) -> NodeData {
         parent: None,
         dimension: Some("3d".into()),
         transform_3d: Some(TransformData3D {
+            metadata: Default::default(),
             position,
             rotation: [0.0, 0.0, 0.0, 1.0],
             scale: [1.0, 1.0, 1.0],

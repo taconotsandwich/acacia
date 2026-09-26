@@ -190,7 +190,7 @@ fn registry_requirements_match_optional_and_hard_inspector_capabilities() {
         api::INSPECTION_INSPECTOR_GET_COMPONENT_SCHEMAS,
         api::INSPECTION_INSPECTOR_GET_ATTACHABLE_COMPONENTS,
         api::INSPECTION_INSPECTOR_DETACH_SCRIPT,
-        api::INSPECTION_INSPECTOR_SET_SCRIPT_ENABLED,
+        api::INSPECTION_INSPECTOR_SET_SECTION_ENABLED,
         api::INSPECTION_INSPECTOR_REVERT_ALL,
     ] {
         assert_eq!(requirements(api), &[RouteRequirement::ActiveWorld]);

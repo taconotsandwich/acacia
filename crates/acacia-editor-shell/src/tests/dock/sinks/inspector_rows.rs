@@ -318,6 +318,7 @@ fn selected_2d_node_keeps_native_2d_transform_widgets() {
     let mut state = acacia_editor::state::EditorState::default();
     state.set_nodes(vec![node("node-1", "Sprite", None, 0).with_transform_2d(
         TransformData2D {
+            metadata: Default::default(),
             position: [3.0, 4.0],
             rotation: 1.5,
             scale: [2.0, 0.5],

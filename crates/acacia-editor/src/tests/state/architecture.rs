@@ -268,11 +268,6 @@ fn node_instance_overrides_are_split_from_expansion() {
         node_instance_overrides_src.contains("pub(super) fn set_override_field("),
         "node instance override module must own override field mutation"
     );
-    assert!(
-        node_instance_overrides_src
-            .contains("pub(super) fn apply_node_asset_overrides_to_node_file("),
-        "node instance override module must own override application to node_asset files"
-    );
 }
 
 #[test]

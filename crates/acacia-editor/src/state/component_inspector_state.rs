@@ -33,6 +33,7 @@ impl EditorState {
             } else {
                 descriptor.display_name.as_str()
             };
+            let section_start = fields.len();
             let stored_table = component_value.as_table();
             let reference_roles = self
                 .component_reference_roles(node, component_name)
@@ -291,6 +292,12 @@ impl EditorState {
                     fixed_size: false,
                     asset_type: asset_type_for_field(&field.ty),
                 });
+            }
+            if fields.len() == section_start {
+                let mut header = InspectorField::new(group, "", "");
+                header.component = component_name.clone();
+                header.editor_kind = "none".into();
+                fields.push(header);
             }
         }
         fields

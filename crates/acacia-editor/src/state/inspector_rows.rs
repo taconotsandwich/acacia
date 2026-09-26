@@ -14,19 +14,29 @@ pub(super) fn raw_component_rows(
         field
     }
 
-    match value.as_table() {
-        Some(table) if !table.is_empty() => table
-            .iter()
-            .map(|(key, entry)| {
-                raw_component_field(component_name, key.as_str(), scalar_value_string(entry))
-            })
-            .collect(),
-        _ => vec![raw_component_field(
-            component_name,
-            component_name,
-            scalar_value_string(value),
-        )],
+    let mut fields = value
+        .as_table()
+        .map(|table| {
+            table
+                .iter()
+                .filter(|(key, _)| key.as_str() != COMPONENT_METADATA_TABLE)
+                .map(|(key, entry)| {
+                    raw_component_field(component_name, key.as_str(), scalar_value_string(entry))
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    if fields.is_empty() {
+        let mut header = raw_component_field(component_name, "", String::new());
+        if value.is_table() {
+            header.editor_kind = "none".into();
+        } else {
+            header.name = component_name.into();
+            header.value = scalar_value_string(value);
+        }
+        fields.push(header);
     }
+    fields
 }
 
 /// The non-editable header row that opens a script's inspector section. The

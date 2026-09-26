@@ -529,6 +529,7 @@ fn stable_component_payload(
 
 fn transform_data(transform: ModelTransform) -> TransformData3D {
     TransformData3D {
+        metadata: Default::default(),
         position: transform.position,
         rotation: transform.rotation,
         scale: transform.scale,

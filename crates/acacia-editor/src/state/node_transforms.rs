@@ -312,7 +312,8 @@ impl EditorState {
         // (drop z position, take the Z-axis angle of the quaternion, drop z scale).
         // Non-planar input is projected, not rejected — matching create exactly.
         if next_node.dimension == NodeDimension::D2 {
-            let transform_2d = transform_2d_from_transform_3d(position, rotation, scale);
+            let mut transform_2d = transform_2d_from_transform_3d(position, rotation, scale);
+            transform_2d.metadata.enabled = node.transform_enabled();
             validate_node_transform_2d(&next_node.id, &transform_2d)?;
             next_node.transform_2d = Some(transform_2d);
         } else {
@@ -344,6 +345,9 @@ impl EditorState {
         }
 
         let transform_2d = TransformData2D {
+            metadata: acacia_node::ComponentMetadata {
+                enabled: node.transform_enabled(),
+            },
             position,
             rotation,
             scale,
