@@ -357,7 +357,6 @@ pub(super) fn thumbnail_camera_node(parent: AssetId, min: [f32; 3], max: [f32; 3
         acacia_binary::Value::Float(framing.far as f64),
     );
     camera.insert("Priority".to_string(), acacia_binary::Value::Integer(100));
-    camera.insert("Enabled".to_string(), acacia_binary::Value::Boolean(true));
     camera.insert(
         "ClearMode".to_string(),
         acacia_binary::Value::String("SolidColor".to_string()),

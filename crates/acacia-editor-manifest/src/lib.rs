@@ -144,7 +144,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
             let mut component = descriptor.component_descriptor.clone();
             // The registry's `default_fn` is the authoritative source of a
             // native component's real defaults (e.g. MeshRenderer3D's
-            // `Enabled = true`). The cloned `ComponentDescriptor` only carries
+            // `CastsShadows = true`). The cloned `ComponentDescriptor` only carries
             // field *types*, so without this its bool fields would seed as
             // `false`. Harvest the default value table and copy each field's
             // value into `FieldDescriptor.default_value` so downstream editor

@@ -229,11 +229,6 @@ fn sprite_and_camera_2d_defaults_are_sane() {
 
     let camera = component(&manifest, "Camera2D");
     assert_eq!(
-        field(camera, "Enabled").default_value,
-        Some(DescriptorValue::new(true)),
-        "a fresh Camera2D must be Enabled"
-    );
-    assert_eq!(
         field(camera, "Zoom").default_value,
         Some(DescriptorValue::new(1.0_f64)),
         "a fresh Camera2D must default to unit zoom (not 0, which would be degenerate)"
@@ -528,43 +523,24 @@ fn field<'a>(component: &'a ComponentDescriptor, name: &str) -> &'a FieldDescrip
         .unwrap_or_else(|| panic!("`{}` missing `{name}` field", component.name))
 }
 
-/// Regression: native components must surface their real `Default` values in
-/// `FieldDescriptor.default_value`. Harvesting only the cloned
-/// `ComponentDescriptor` discarded the registry's `default_fn`, so bool
-/// fields seeded as `false` (a fresh MeshRenderer3D arrived with `Enabled`
-/// and `CastsShadows` unchecked). With the `default_fn` harvest in place
-/// these carry `true`.
 #[test]
-fn mesh_renderer_bool_defaults_are_true() {
+fn mesh_renderer_shadow_default_is_true() {
     let manifest = build_builtin_manifest();
     let mesh = component(&manifest, "MeshRenderer3D");
-
-    for field_name in ["Enabled", "CastsShadows"] {
-        let value = field(mesh, field_name)
-            .default_value
-            .as_ref()
-            .unwrap_or_else(|| panic!("MeshRenderer3D.{field_name} has no default_value"));
-        assert_eq!(
-            value,
-            &DescriptorValue::new(true),
-            "MeshRenderer3D.{field_name} default should be true"
-        );
-    }
+    assert_eq!(
+        field(mesh, "CastsShadows").default_value,
+        Some(DescriptorValue::new(true))
+    );
 }
 
-/// Lights register through `register_with_default_component_descriptor`, so
-/// their `default_fn` is `toml::Value::try_from(T::default())`. The harvest
-/// must thread that through too: `DirectionalLight3D`'s `enabled` field
-/// defaults to `true`.
 #[test]
-fn directional_light_enabled_default_is_true() {
+fn directional_light_intensity_default_is_harvested() {
     let manifest = build_builtin_manifest();
     let light = component(&manifest, "DirectionalLight3D");
-    let value = field(light, "enabled")
-        .default_value
-        .as_ref()
-        .expect("DirectionalLight3D.enabled has no default_value");
-    assert_eq!(value, &DescriptorValue::new(true));
+    assert_eq!(
+        field(light, "intensity").default_value,
+        Some(DescriptorValue::new(100_000.0_f64))
+    );
 }
 
 /// The harvested defaults must round-trip back through the editor's

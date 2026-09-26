@@ -161,9 +161,6 @@ mod thumbnail_tests {
             camera_table.get("ClearMode").and_then(|v| v.as_str()),
             Some("SolidColor")
         );
-        assert_eq!(
-            camera_table.get("Enabled").and_then(|v| v.as_bool()),
-            Some(true)
-        );
+        assert!(acacia_node::component_table_enabled(camera_table));
     }
 }
