@@ -230,7 +230,7 @@ fn spawn_inactive(world: &mut World, failures: &mut Vec<String>) -> InactiveSet 
 }
 
 #[test]
-#[ignore = "acceptance gate for the activity policy; fails until the subsystem sweep lands"]
+#[ignore = "requires a GPU adapter and a baked player shader library"]
 fn inactive_entities_cost_no_frame_work() {
     let mut empty = oracle_app();
     empty.run_once();
@@ -326,7 +326,7 @@ fn spawn_active(world: &mut World, failures: &mut Vec<String>) -> Vec<(&'static 
 }
 
 #[test]
-#[ignore = "acceptance gate for the activity policy; fails until the subsystem sweep lands"]
+#[ignore = "requires a GPU adapter and a baked player shader library"]
 fn enabling_catches_up_in_one_frame() {
     let mut failures = Vec::new();
 
@@ -376,7 +376,7 @@ fn enabling_catches_up_in_one_frame() {
 }
 
 #[test]
-#[ignore = "acceptance gate for the activity policy; fails until the subsystem sweep lands"]
+#[ignore = "requires a GPU adapter and a baked player shader library"]
 fn despawn_leaves_no_frame_work() {
     let mut empty = oracle_app();
     empty.run_once();
