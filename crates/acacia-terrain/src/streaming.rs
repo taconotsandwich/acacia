@@ -73,7 +73,7 @@ use std::collections::HashMap;
 
 use acacia_core::Entity;
 use acacia_ecs::world::World;
-use acacia_ecs::{IncludeInactive, Resource};
+use acacia_ecs::{Active, IncludeInactive, Resource};
 use acacia_loader::{AssetServer, Handle, HandleState};
 use glam::{UVec2, Vec3};
 
@@ -566,11 +566,11 @@ fn enforce_memory_budget(
 fn collect_terrain_entities(world: &World) -> Vec<Entity> {
     let terrain_tid = acacia_core::ComponentTypeId::of::<Terrain3D>();
     let mut out = Vec::new();
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables(Active) {
         if !table.has_component(terrain_tid) {
             continue;
         }
-        out.extend(table.rows(IncludeInactive).map(|(_, entity)| entity));
+        out.extend(table.rows(Active).map(|(_, entity)| entity));
     }
     out
 }

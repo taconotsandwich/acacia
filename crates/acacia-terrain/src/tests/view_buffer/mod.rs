@@ -1,5 +1,6 @@
 use super::*;
 use acacia_ecs::world::World;
+use acacia_ecs::GlobalTransform3D;
 use acacia_render::CameraRenderType;
 use acacia_render3d::{Camera3D, Projection};
 use glam::Quat;

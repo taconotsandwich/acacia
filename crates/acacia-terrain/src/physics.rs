@@ -43,7 +43,7 @@
 use acacia_core::Entity;
 use acacia_ecs::world::World;
 use acacia_ecs::LocalTransform3D;
-use acacia_ecs::{Component, IncludeInactive};
+use acacia_ecs::{Active, Component};
 use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D, PhysicsMaterial3D};
 use glam::{Quat, UVec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -298,11 +298,11 @@ enum ColliderActionKind {
 fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
     let mut work = Vec::new();
     let tile_tid = acacia_core::ComponentTypeId::of::<TerrainTile>();
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables(Active) {
         if !table.has_component(tile_tid) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
+        for (_, entity) in table.rows(Active) {
             let Some(tile) = world.get_component::<TerrainTile>(entity) else {
                 continue;
             };
