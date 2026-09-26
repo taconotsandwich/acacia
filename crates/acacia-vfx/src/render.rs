@@ -95,7 +95,7 @@ use acacia_render2d::{
     active_camera2d_with_transform, build_view_projection, Camera2D, PixelsPerUnit, ScreenSize,
 };
 #[cfg(feature = "particles3d")]
-use acacia_render3d::{render_camera3d, Camera3D};
+use acacia_render3d::{main_camera3d, Camera3D};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
 #[cfg(feature = "particles2d")]

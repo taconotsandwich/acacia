@@ -526,7 +526,7 @@ pub fn trail_renderer_clear_deactivated(
 
 pub fn trail_renderer_rebuild_meshes(
     mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D), Active>,
-    cameras: Query<'_, (&acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
+    cameras: Query<'_, (Entity, &acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
 ) {
     let camera_position = active_camera_position(cameras);
     for (trail, transform) in trails.iter_mut() {

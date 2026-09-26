@@ -74,7 +74,7 @@ impl LineDrawLists {
 pub fn line_renderer_collect_draws(
     lines: Query<'_, (Entity, &LineRendererData, Option<&GlobalTransform3D>), Active>,
     trails: Query<'_, (Entity, &TrailRendererData), Active>,
-    cameras: Query<'_, (&acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
+    cameras: Query<'_, (Entity, &acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
     mut draw_lists: ResMut<'_, LineDrawLists>,
 ) {
     let camera_position = active_camera_position(cameras);

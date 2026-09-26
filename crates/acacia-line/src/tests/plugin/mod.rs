@@ -23,7 +23,7 @@ fn plugin_rebuilds_dirty_line_mesh_on_update() {
 }
 
 #[test]
-fn plugin_rebuild_uses_active_camera_position() {
+fn plugin_rebuild_uses_main_active_camera_position() {
     let mut app = App::new();
     app.add_plugin(LinePlugin);
     app.world
@@ -46,6 +46,30 @@ fn plugin_rebuild_uses_active_camera_position() {
             ..Default::default()
         },
     );
+
+    for (priority, render_type, active) in [
+        (10, acacia_render::camera::CameraRenderType::Base, true),
+        (100, acacia_render::camera::CameraRenderType::Overlay, true),
+        (200, acacia_render::camera::CameraRenderType::Base, false),
+    ] {
+        let candidate = app.world.spawn();
+        app.world.add_component(
+            candidate,
+            acacia_render3d::Camera3D {
+                priority,
+                render_type,
+                ..Default::default()
+            },
+        );
+        app.world.add_component(
+            candidate,
+            GlobalTransform3D {
+                position: Vec3::new(0.0, 0.0, 5.0),
+                ..Default::default()
+            },
+        );
+        app.world.set_active(candidate, active);
+    }
 
     let entity = app.world.spawn();
     let mut line = LineRendererData::default();
