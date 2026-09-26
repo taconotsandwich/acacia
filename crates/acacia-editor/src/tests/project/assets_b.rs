@@ -485,7 +485,7 @@ fn create_rejects_manifest_path() {
 #[test]
 fn create_default_template_skips_csharp_scripts() {
     let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("DefaultGame");
+    let project_dir = temp.path().join("default-game");
     let mut state = EditorState::default();
 
     create_project_into_state(&mut state, &project_dir, None).unwrap();
@@ -507,7 +507,7 @@ fn create_default_template_skips_csharp_scripts() {
 #[test]
 fn create_2d_template_skips_csharp_scripts() {
     let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("TwoDGame");
+    let project_dir = temp.path().join("two-d-game");
     let mut state = EditorState::default();
 
     create_project_into_state(&mut state, &project_dir, Some("sample-2d-minimal".to_string())).unwrap();
@@ -524,5 +524,5 @@ fn create_2d_template_skips_csharp_scripts() {
     );
     // The 2D manifest opts into the 2D plugin group so the project still
     // opens cleanly after scaffolding.
-    assert_eq!(state.snapshot().project_name, "TwoDGame");
+    assert_eq!(state.snapshot().project_name, "two-d-game");
 }
