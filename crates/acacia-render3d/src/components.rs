@@ -128,7 +128,7 @@ impl Component for BillboardRenderer {
 impl Default for BillboardRenderer {
     fn default() -> Self {
         Self {
-            material: MaterialId(AssetId::new()),
+            material: MaterialId(AssetId::NIL),
             enabled: true,
             size: Vec2::ONE,
             sort_layer: 0,

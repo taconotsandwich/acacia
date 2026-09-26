@@ -221,6 +221,33 @@ fn decal_channels_reject_bits_beyond_a_byte() {
     assert!(world.get_component::<Decal>(entity).is_none());
 }
 
+/// A freshly added `BillboardRenderer` starts with no material, so the
+/// authored default is the same on every call.
+#[test]
+fn billboard_renderer_authored_default_has_no_material() {
+    let mut registry = NodeComponentRegistry::new();
+    register_billboard_renderer_descriptor(&mut registry);
+    let default_fn = registry
+        .get_by_name("BillboardRenderer")
+        .unwrap()
+        .default_fn
+        .clone()
+        .expect("BillboardRenderer has an authored default");
+
+    let first = default_fn().unwrap();
+    let nil = AssetId::NIL.to_string();
+
+    assert_eq!(
+        first
+            .as_table()
+            .unwrap()
+            .get("material")
+            .and_then(acacia_binary::Value::as_str),
+        Some(nil.as_str())
+    );
+    assert_eq!(first, default_fn().unwrap());
+}
+
 #[test]
 fn decal_descriptor_uses_render_descriptor_key() {
     let mut registry = NodeComponentRegistry::new();
