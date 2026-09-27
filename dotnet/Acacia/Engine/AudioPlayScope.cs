@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using PinnedHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine;
 
@@ -9,8 +10,8 @@ namespace Acacia.Engine;
 /// </summary>
 internal sealed class AudioPlayScope : IDisposable
 {
-    private GCHandle spatializer;
-    private GCHandle markers;
+    private PinnedHandle spatializer;
+    private PinnedHandle markers;
     private AudioPresetScope? preset;
     internal FfiAudioPlayOptions Value { get; private set; }
     internal IntPtr SpatializerName { get; private set; }
@@ -29,13 +30,13 @@ internal sealed class AudioPlayScope : IDisposable
             if (options.Spatializer is { } renderer)
             {
                 byte[] name = Encoding.UTF8.GetBytes(renderer.Name);
-                spatializer = GCHandle.Alloc(name, GCHandleType.Pinned);
+                spatializer = PinnedHandle.Alloc(name, GCHandleType.Pinned);
                 SpatializerName = spatializer.AddrOfPinnedObject();
                 SpatializerLength = (uint)name.Length;
             }
             if (positions is { Length: > 0 })
             {
-                markers = GCHandle.Alloc(positions, GCHandleType.Pinned);
+                markers = PinnedHandle.Alloc(positions, GCHandleType.Pinned);
                 MarkerPositions = markers.AddrOfPinnedObject();
                 MarkerCount = (uint)positions.Length;
             }
