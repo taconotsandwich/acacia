@@ -153,6 +153,22 @@ impl EnvelopeAnalyzer {
     pub(crate) fn shared(&self) -> Arc<EnvelopeShared> {
         Arc::clone(&self.shared)
     }
+
+    fn publish(&self) {
+        let amplitude = match self.options.mode {
+            EnvelopeMode::Peak => self.level,
+            EnvelopeMode::Rms => self.level.max(0.0).sqrt(),
+        };
+        self.shared
+            .publish(amplitude as f32, self.sample_rate, self.dsp_sample);
+    }
+
+    pub(super) fn finish_offline(&mut self) {
+        if self.since_hop != 0 {
+            self.since_hop = 0;
+            self.publish();
+        }
+    }
 }
 
 impl AudioAnalyzer for EnvelopeAnalyzer {
@@ -192,12 +208,7 @@ impl AudioAnalyzer for EnvelopeAnalyzer {
             self.since_hop += 1;
             if self.since_hop == self.options.hop_size {
                 self.since_hop = 0;
-                let amplitude = match self.options.mode {
-                    EnvelopeMode::Peak => self.level,
-                    EnvelopeMode::Rms => self.level.max(0.0).sqrt(),
-                };
-                self.shared
-                    .publish(amplitude as f32, sample_rate, self.dsp_sample);
+                self.publish();
             }
         }
     }

@@ -67,6 +67,9 @@ impl fmt::Display for BusId {
     }
 }
 
+pub use analysis::{
+    AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisProgress, AudioClipAnalysisState,
+};
 #[cfg(feature = "analysis")]
 pub use analysis::{
     ConstantQOptions, ConstantQSnapshot, SpectrumOptions, SpectrumSnapshot, SpectrumWindow,

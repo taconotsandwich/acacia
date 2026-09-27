@@ -104,42 +104,8 @@ public static unsafe partial class AudioMixer
     }
 
     /// <summary>Reuse snapshot buffers without allocation after the first read.</summary>
-    public static bool ReadConstantQ(AudioBusId bus, AudioConstantQSnapshot snapshot)
-    {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        FfiAudioConstantQSnapshot header;
-        int bands = ReadConstantQInto(bus, snapshot, &header);
-        if (bands > snapshot.Magnitudes.Length || bands > snapshot.Phases.Length)
-        {
-            snapshot.Magnitudes = new float[bands];
-            snapshot.Phases = new float[bands];
-            bands = ReadConstantQInto(bus, snapshot, &header);
-            if (bands > snapshot.Magnitudes.Length)
-                throw new InvalidOperationException("Audio constant-Q tap changed while being read.");
-        }
-        if (bands == 0) return false;
-        if (bands < snapshot.Magnitudes.Length) snapshot.Magnitudes = snapshot.Magnitudes[..bands];
-        if (bands < snapshot.Phases.Length) snapshot.Phases = snapshot.Phases[..bands];
-        snapshot.MinHz = header.MinHz;
-        snapshot.BandsPerOctave = checked((int)header.BandsPerOctave);
-        snapshot.SampleRate = header.SampleRate;
-        snapshot.WindowSize = checked((int)header.WindowSize);
-        snapshot.DspSample = header.DspSample;
-        snapshot.Sequence = header.Sequence;
-        return true;
-    }
-
-    private static int ReadConstantQInto(AudioBusId bus, AudioConstantQSnapshot snapshot, FfiAudioConstantQSnapshot* header)
-    {
-        fixed (float* magnitudes = snapshot.Magnitudes)
-        fixed (float* phases = snapshot.Phases)
-        {
-            int bands = NativeMethods.acacia_audio_mixer_read_constant_q(bus.Value, (IntPtr)header,
-                (IntPtr)magnitudes, (IntPtr)phases, Math.Min(snapshot.Magnitudes.Length, snapshot.Phases.Length));
-            if (bands < 0) throw new InvalidOperationException(NativeErrors.Describe("Audio constant-Q read failed"));
-            return bands;
-        }
-    }
+    public static bool ReadConstantQ(AudioBusId bus, AudioConstantQSnapshot snapshot) =>
+        AudioAnalysisRead.ReadConstantQ(bus.Value, snapshot, static (id, header, magnitudes, phases, capacity) => NativeMethods.acacia_audio_mixer_read_constant_q(checked((uint)id), header, magnitudes, phases, capacity));
 
     /// <summary>
     /// Start analyzing the bus's post-fader output; a tap already running on the bus is replaced. The first snapshot
@@ -185,33 +151,8 @@ public static unsafe partial class AudioMixer
     /// by an earlier read. False means no new reading: no tap runs, none has completed a hop yet, or the render thread kept
     /// overtaking the read.
     /// </summary>
-    public static bool ReadSpectrum(AudioBusId bus, AudioSpectrumSnapshot snapshot)
-    {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        FfiAudioSpectrumSnapshot header;
-        int bins = ReadSpectrumInto(bus, snapshot.Magnitudes, snapshot.Phases, &header);
-        if (bins > snapshot.Magnitudes.Length || bins > snapshot.Phases.Length)
-        {
-            snapshot.Magnitudes = new float[bins];
-            snapshot.Phases = new float[bins];
-            bins = ReadSpectrumInto(bus, snapshot.Magnitudes, snapshot.Phases, &header);
-            if (bins > snapshot.Magnitudes.Length)
-                throw new InvalidOperationException("Audio spectrum changed while being read.");
-        }
-        if (bins == 0)
-            return false;
-        if (bins < snapshot.Magnitudes.Length)
-            snapshot.Magnitudes = snapshot.Magnitudes[..bins];
-        if (bins < snapshot.Phases.Length)
-            snapshot.Phases = snapshot.Phases[..bins];
-        snapshot.SampleRate = header.SampleRate;
-        snapshot.WindowSize = checked((int)header.WindowSize);
-        snapshot.FirstBin = checked((int)header.FirstBin);
-        snapshot.DspSample = header.DspSample;
-        snapshot.Sequence = header.Sequence;
-        snapshot.Rms = header.Rms;
-        return true;
-    }
+    public static bool ReadSpectrum(AudioBusId bus, AudioSpectrumSnapshot snapshot) =>
+        AudioAnalysisRead.ReadSpectrum(bus.Value, snapshot, static (id, header, magnitudes, phases, capacity) => NativeMethods.acacia_audio_mixer_read_spectrum(checked((uint)id), header, magnitudes, phases, capacity));
 
     /// <summary>
     /// Start measuring the bus's post-fader loudness and true peak; a tap already running on the bus starts over. The first
@@ -244,7 +185,7 @@ public static unsafe partial class AudioMixer
             throw new InvalidOperationException(NativeErrors.Describe("Audio loudness read failed"));
         if (status == 0)
             return null;
-        return FromLoudnessHeader(value);
+        return AudioAnalysisRead.Loudness(value);
     }
 
     public static AudioLoudnessHistogram? LoudnessHistogram(AudioBusId bus)
@@ -254,51 +195,7 @@ public static unsafe partial class AudioMixer
     }
 
     /// <summary>Reuse the counts buffer; the snapshot and histogram come from the same publication.</summary>
-    public static bool ReadLoudnessHistogram(AudioBusId bus, AudioLoudnessHistogram histogram)
-    {
-        ArgumentNullException.ThrowIfNull(histogram);
-        if (histogram.Counts.Length != AudioLoudnessHistogram.BinCount)
-            histogram.Counts = new ulong[AudioLoudnessHistogram.BinCount];
-        FfiAudioLoudnessSnapshot header;
-        fixed (ulong* counts = histogram.Counts)
-        {
-            int result = NativeMethods.acacia_audio_mixer_read_loudness_histogram(
-                bus.Value, (IntPtr)(&header), (IntPtr)counts, histogram.Counts.Length);
-            if (result < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio loudness histogram read failed"));
-            if (result == 0) return false;
-            if (result != histogram.Counts.Length)
-                throw new InvalidOperationException("Audio loudness histogram size differs from the managed API.");
-        }
-        histogram.Snapshot = FromLoudnessHeader(header);
-        return true;
-    }
+    public static bool ReadLoudnessHistogram(AudioBusId bus, AudioLoudnessHistogram histogram) =>
+        AudioAnalysisRead.ReadLoudnessHistogram(bus.Value, histogram, static (id, header, counts, capacity) => NativeMethods.acacia_audio_mixer_read_loudness_histogram(checked((uint)id), header, counts, capacity));
 
-    private static AudioLoudnessSnapshot FromLoudnessHeader(FfiAudioLoudnessSnapshot value) =>
-        new(
-            value.MomentaryLufs,
-            value.ShortTermLufs,
-            value.IntegratedLufs,
-            value.MaxMomentaryLufs,
-            value.MaxShortTermLufs,
-            value.TruePeakDbtp,
-            value.LoudnessRangeLu,
-            value.Percentile10Lufs,
-            value.Percentile95Lufs,
-            value.SampleRate,
-            value.DspSample,
-            value.Sequence);
-
-    /// <summary>Returns the bin count; the analysis is written only when <paramref name="magnitudes"/> holds it.</summary>
-    private static int ReadSpectrumInto(AudioBusId bus, float[] magnitudes, float[] phases, FfiAudioSpectrumSnapshot* header)
-    {
-        fixed (float* data = magnitudes)
-        fixed (float* phaseData = phases)
-        {
-            int bins = NativeMethods.acacia_audio_mixer_read_spectrum(bus.Value, (IntPtr)header, (IntPtr)data, (IntPtr)phaseData, Math.Min(magnitudes.Length, phases.Length));
-            if (bins < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio spectrum read failed"));
-            return bins;
-        }
-    }
 }

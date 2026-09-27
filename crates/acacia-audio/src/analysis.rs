@@ -9,8 +9,12 @@
 mod constant_q;
 mod envelope;
 mod loudness;
+mod offline;
 pub(crate) use envelope::{EnvelopeAnalyzer, EnvelopeShared};
 pub use envelope::{EnvelopeMode, EnvelopeOptions, EnvelopeSnapshot};
+pub use offline::{
+    AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisProgress, AudioClipAnalysisState,
+};
 #[cfg(feature = "analysis")]
 mod onset;
 #[cfg(feature = "analysis")]

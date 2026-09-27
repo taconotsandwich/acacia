@@ -155,6 +155,12 @@ impl TruePeak {
         history.head = (history.head + 1) % self.delay;
         peak
     }
+
+    pub(crate) fn finish(&self, history: &mut PeakHistory) -> f32 {
+        (0..self.delay)
+            .map(|_| self.push(history, 0.0))
+            .fold(0.0, f32::max)
+    }
 }
 
 /// One channel's recent samples.

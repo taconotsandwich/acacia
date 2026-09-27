@@ -257,7 +257,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_loudness_histogram(
     })
 }
 
-fn ffi_loudness(reading: LoudnessSnapshot) -> FfiAudioLoudnessSnapshot {
+pub(super) fn ffi_loudness(reading: LoudnessSnapshot) -> FfiAudioLoudnessSnapshot {
     FfiAudioLoudnessSnapshot {
         momentary_lufs: reading.momentary_lufs,
         short_term_lufs: reading.short_term_lufs,

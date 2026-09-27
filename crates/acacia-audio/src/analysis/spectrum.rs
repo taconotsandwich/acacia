@@ -358,6 +358,19 @@ impl SpectrumAnalyzer {
         Arc::clone(&self.shared)
     }
 
+    pub(super) fn finish_offline(
+        &mut self,
+        rate: u32,
+        end: u64,
+        mut observe: impl FnMut(&[f32], f32, u64),
+    ) {
+        if self.since_hop != 0 {
+            self.since_hop = 0;
+            let rms = self.analyze_window(rate, end);
+            observe(&self.magnitudes, rms, end);
+        }
+    }
+
     /// Transform the window that ends now and publish it.
     fn analyze_window(&mut self, sample_rate: u32, dsp_sample: u64) -> f32 {
         let size = self.ring.len();

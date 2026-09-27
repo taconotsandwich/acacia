@@ -130,6 +130,15 @@ impl OnsetAnalyzer {
     pub(crate) fn shared(&self) -> Arc<OnsetShared> {
         Arc::clone(&self.shared)
     }
+
+    pub(super) fn finish_offline(&mut self, end: u64) {
+        let detector = &mut self.detector;
+        self.spectrum
+            .finish_offline(self.sample_rate, end, |magnitudes, rms, end| {
+                detector.push(magnitudes, rms, end)
+            });
+        self.detector.finish();
+    }
 }
 
 impl AudioAnalyzer for OnsetAnalyzer {

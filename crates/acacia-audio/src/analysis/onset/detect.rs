@@ -83,6 +83,36 @@ impl Detector {
             .sum::<f64>()
             / self.held.max(1) as f64;
         let threshold = (mean + f64::from(self.sensitivity) * variance.sqrt()).max(1e-6) as f32;
+        self.pick(flux);
+        self.candidate = Some(Candidate {
+            flux,
+            threshold,
+            rms,
+            center: end.saturating_sub(self.window_half).max(self.start),
+            // A note ending spreads energy into side bins too. Reject a
+            // declining RMS window; 1% tolerance permits cycle-to-cycle
+            // variation and equal-energy timbre changes.
+            energy_rising: self
+                .candidate
+                .is_none_or(|previous| rms >= previous.rms * 0.99),
+        });
+        self.history[self.history_head] = flux;
+        self.history_head = (self.history_head + 1) % self.history.len();
+        self.held = (self.held + 1).min(self.history.len());
+        self.shared.publish(OnsetSnapshot {
+            flux,
+            threshold,
+            rms,
+            sample_rate: self.sample_rate,
+            dsp_sample: end,
+            onset_count: self.count,
+            last_onset_sample: self.last_onset.unwrap_or(0),
+            dropped_events: self.dropped,
+            ..Default::default()
+        });
+    }
+
+    fn pick(&mut self, flux: f32) {
         if let Some(candidate) = self.candidate {
             let ready = self
                 .last_onset
@@ -110,32 +140,17 @@ impl Detector {
             }
             self.previous_flux = candidate.flux;
         }
-        self.candidate = Some(Candidate {
-            flux,
-            threshold,
-            rms,
-            center: end.saturating_sub(self.window_half).max(self.start),
-            // A note ending spreads energy into side bins too. Reject a
-            // declining RMS window; 1% tolerance permits cycle-to-cycle
-            // variation and equal-energy timbre changes.
-            energy_rising: self
-                .candidate
-                .is_none_or(|previous| rms >= previous.rms * 0.99),
-        });
-        self.history[self.history_head] = flux;
-        self.history_head = (self.history_head + 1) % self.history.len();
-        self.held = (self.held + 1).min(self.history.len());
-        self.shared.publish(OnsetSnapshot {
-            flux,
-            threshold,
-            rms,
-            sample_rate: self.sample_rate,
-            dsp_sample: end,
-            onset_count: self.count,
-            last_onset_sample: self.last_onset.unwrap_or(0),
-            dropped_events: self.dropped,
-            ..Default::default()
-        });
+    }
+
+    pub(super) fn finish(&mut self) {
+        self.pick(0.0);
+        self.candidate = None;
+        if let Some(mut snapshot) = self.shared.read() {
+            snapshot.onset_count = self.count;
+            snapshot.last_onset_sample = self.last_onset.unwrap_or(0);
+            snapshot.dropped_events = self.dropped;
+            self.shared.publish(snapshot);
+        }
     }
 
     pub(super) fn reset(&mut self, dsp_sample: u64) {

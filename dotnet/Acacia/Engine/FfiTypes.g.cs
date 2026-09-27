@@ -395,6 +395,46 @@ internal struct FfiAudioOnsetSnapshot
     public ulong DroppedEvents;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioClipAnalysisOptions
+{
+    public uint Flags;
+    public float EnvelopeAttackMs;
+    public float EnvelopeReleaseMs;
+    public uint EnvelopeHopSize;
+    public uint EnvelopeMode;
+    public uint SpectrumWindowSize;
+    public uint SpectrumHopSize;
+    public uint SpectrumWindow;
+    public float SpectrumMinHz;
+    public float SpectrumMaxHz;
+    public float ConstantQMinHz;
+    public uint ConstantQBands;
+    public uint ConstantQBandsPerOctave;
+    public uint ConstantQHopSize;
+    public uint ConstantQWindow;
+    public uint OnsetWindowSize;
+    public uint OnsetHopSize;
+    public float OnsetSensitivity;
+    public float OnsetHistoryMs;
+    public float OnsetMinIntervalMs;
+    public float OnsetSilenceDb;
+    public uint OnsetEventCapacity;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioClipAnalysisProgress
+{
+    public ulong ProcessedFrames;
+    public ulong TotalFrames;
+    public uint SampleRate;
+    public ushort Channels;
+    public byte State;
+    public byte TotalKnown;
+    public float Peak;
+    public float Rms;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

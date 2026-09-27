@@ -2449,3 +2449,167 @@ params = [
     { name = "bus", type = "u32" },
     { name = "out", type = "*mut AudioOnsetEvent", web_single_value = true },
 ]
+
+[[types]]
+name = "AudioClipAnalysisOptions"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioClipAnalysisOptions"
+fields = [
+    { name = "flags", type = "u32" },
+    { name = "envelope_attack_ms", type = "f32" },
+    { name = "envelope_release_ms", type = "f32" },
+    { name = "envelope_hop_size", type = "u32" },
+    { name = "envelope_mode", type = "u32" },
+    { name = "spectrum_window_size", type = "u32" },
+    { name = "spectrum_hop_size", type = "u32" },
+    { name = "spectrum_window", type = "u32" },
+    { name = "spectrum_min_hz", type = "f32" },
+    { name = "spectrum_max_hz", type = "f32" },
+    { name = "constant_q_min_hz", type = "f32" },
+    { name = "constant_q_bands", type = "u32" },
+    { name = "constant_q_bands_per_octave", type = "u32" },
+    { name = "constant_q_hop_size", type = "u32" },
+    { name = "constant_q_window", type = "u32" },
+    { name = "onset_window_size", type = "u32" },
+    { name = "onset_hop_size", type = "u32" },
+    { name = "onset_sensitivity", type = "f32" },
+    { name = "onset_history_ms", type = "f32" },
+    { name = "onset_min_interval_ms", type = "f32" },
+    { name = "onset_silence_db", type = "f32" },
+    { name = "onset_event_capacity", type = "u32" },
+]
+
+[[types]]
+name = "AudioClipAnalysisProgress"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioClipAnalysisProgress"
+fields = [
+    { name = "processed_frames", type = "u64" },
+    { name = "total_frames", type = "u64" },
+    { name = "sample_rate", type = "u32" },
+    { name = "channels", type = "u16" },
+    { name = "state", type = "u8" },
+    { name = "total_known", type = "u8" },
+    { name = "peak", type = "f32" },
+    { name = "rms", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_audio_analysis_create"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "clip", type = "u64" },
+    { name = "options", type = "*const AudioClipAnalysisOptions", web_single_value = true },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_analysis_step"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "max_frames", type = "u32" },
+    { name = "out", type = "*mut AudioClipAnalysisProgress", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_analysis_get_progress"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioClipAnalysisProgress", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_analysis_get_error"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_analysis_release"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_analysis_get_loudness"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioLoudnessSnapshot", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_analysis_get_envelope"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioEnvelopeSnapshot", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_analysis_get_onset"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioOnsetSnapshot", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_analysis_poll_onset"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioOnsetEvent", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_analysis_read_spectrum"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioSpectrumSnapshot", web_single_value = true },
+    { name = "magnitudes", type = "*mut f32", web_length = "capacity" },
+    { name = "phases", type = "*mut f32" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_analysis_read_constant_q"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioConstantQSnapshot", web_single_value = true },
+    { name = "magnitudes", type = "*mut f32", web_length = "capacity" },
+    { name = "phases", type = "*mut f32" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_analysis_read_loudness_histogram"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioLoudnessSnapshot", web_single_value = true },
+    { name = "counts", type = "*mut u64" },
+    { name = "capacity", type = "i32" },
+]

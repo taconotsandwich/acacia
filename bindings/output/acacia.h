@@ -52,6 +52,8 @@ typedef struct acacia_audio_pcm_status acacia_audio_pcm_status;
 typedef struct acacia_audio_recording_status acacia_audio_recording_status;
 typedef struct acacia_audio_onset_event acacia_audio_onset_event;
 typedef struct acacia_audio_onset_snapshot acacia_audio_onset_snapshot;
+typedef struct acacia_audio_clip_analysis_options acacia_audio_clip_analysis_options;
+typedef struct acacia_audio_clip_analysis_progress acacia_audio_clip_analysis_progress;
 typedef struct acacia_behavior_yield acacia_behavior_yield;
 typedef struct acacia_behavior_state acacia_behavior_state;
 typedef struct acacia_camera3_d acacia_camera3_d;
@@ -509,6 +511,31 @@ struct acacia_audio_pcm_format {
     uint16_t channels;
 };
 
+struct acacia_audio_clip_analysis_options {
+    uint32_t flags;
+    float envelope_attack_ms;
+    float envelope_release_ms;
+    uint32_t envelope_hop_size;
+    uint32_t envelope_mode;
+    uint32_t spectrum_window_size;
+    uint32_t spectrum_hop_size;
+    uint32_t spectrum_window;
+    float spectrum_min_hz;
+    float spectrum_max_hz;
+    float constant_q_min_hz;
+    uint32_t constant_q_bands;
+    uint32_t constant_q_bands_per_octave;
+    uint32_t constant_q_hop_size;
+    uint32_t constant_q_window;
+    uint32_t onset_window_size;
+    uint32_t onset_hop_size;
+    float onset_sensitivity;
+    float onset_history_ms;
+    float onset_min_interval_ms;
+    float onset_silence_db;
+    uint32_t onset_event_capacity;
+};
+
 struct acacia_spatial_handle {
     uint32_t index;
     uint32_t generation;
@@ -783,6 +810,17 @@ struct acacia_audio_onset_snapshot {
     uint64_t onset_count;
     uint64_t last_onset_sample;
     uint64_t dropped_events;
+};
+
+struct acacia_audio_clip_analysis_progress {
+    uint64_t processed_frames;
+    uint64_t total_frames;
+    uint32_t sample_rate;
+    uint16_t channels;
+    uint8_t state;
+    uint8_t total_known;
+    float peak;
+    float rms;
 };
 
 struct acacia_ray_hit {
@@ -2073,6 +2111,18 @@ acacia_status_code acacia_audio_mixer_reset_onset(uint32_t bus);
 uint8_t acacia_audio_mixer_is_onset_running(uint32_t bus);
 int32_t acacia_audio_mixer_get_onset(uint32_t bus, acacia_audio_onset_snapshot* out);
 int32_t acacia_audio_mixer_poll_onset(uint32_t bus, acacia_audio_onset_event* out);
+acacia_status_code acacia_audio_analysis_create(uint64_t clip, const acacia_audio_clip_analysis_options* options, uint64_t* out);
+acacia_status_code acacia_audio_analysis_step(uint64_t id, uint32_t max_frames, acacia_audio_clip_analysis_progress* out);
+acacia_status_code acacia_audio_analysis_get_progress(uint64_t id, acacia_audio_clip_analysis_progress* out);
+int32_t acacia_audio_analysis_get_error(uint64_t id, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_analysis_release(uint64_t id);
+int32_t acacia_audio_analysis_get_loudness(uint64_t id, acacia_audio_loudness_snapshot* out);
+int32_t acacia_audio_analysis_get_envelope(uint64_t id, acacia_audio_envelope_snapshot* out);
+int32_t acacia_audio_analysis_get_onset(uint64_t id, acacia_audio_onset_snapshot* out);
+int32_t acacia_audio_analysis_poll_onset(uint64_t id, acacia_audio_onset_event* out);
+int32_t acacia_audio_analysis_read_spectrum(uint64_t id, acacia_audio_spectrum_snapshot* out, float* magnitudes, float* phases, int32_t capacity);
+int32_t acacia_audio_analysis_read_constant_q(uint64_t id, acacia_audio_constant_q_snapshot* out, float* magnitudes, float* phases, int32_t capacity);
+int32_t acacia_audio_analysis_read_loudness_histogram(uint64_t id, acacia_audio_loudness_snapshot* out, uint64_t* counts, int32_t capacity);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

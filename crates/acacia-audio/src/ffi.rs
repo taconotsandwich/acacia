@@ -65,6 +65,8 @@ mod envelope;
 pub use envelope::*;
 mod onset;
 pub use onset::*;
+mod offline;
+pub use offline::*;
 mod capture;
 pub use capture::*;
 mod transport;
@@ -225,6 +227,18 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_mixer_start_constant_q,
         acacia_audio_mixer_start_envelope,
         acacia_audio_mixer_start_onset,
+        acacia_audio_analysis_create,
+        acacia_audio_analysis_step,
+        acacia_audio_analysis_get_progress,
+        acacia_audio_analysis_get_error,
+        acacia_audio_analysis_release,
+        acacia_audio_analysis_get_loudness,
+        acacia_audio_analysis_get_envelope,
+        acacia_audio_analysis_get_onset,
+        acacia_audio_analysis_poll_onset,
+        acacia_audio_analysis_read_spectrum,
+        acacia_audio_analysis_read_constant_q,
+        acacia_audio_analysis_read_loudness_histogram,
         acacia_audio_mixer_stop_onset,
         acacia_audio_mixer_reset_onset,
         acacia_audio_mixer_is_onset_running,

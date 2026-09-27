@@ -1,0 +1,250 @@
+mod taps;
+use taps::Taps;
+
+use crate::stream::decoder::open_decoder;
+use crate::stream::source::StreamSource;
+use crate::{AudioClip, AudioClipData, AudioDecoder, AudioError, EnvelopeOptions};
+use std::sync::Arc;
+
+#[derive(Debug, Clone)]
+pub struct AudioClipAnalysisOptions {
+    pub loudness: bool,
+    pub envelope: Option<EnvelopeOptions>,
+    #[cfg(feature = "analysis")]
+    pub spectrum: Option<crate::SpectrumOptions>,
+    #[cfg(feature = "analysis")]
+    pub constant_q: Option<crate::ConstantQOptions>,
+    #[cfg(feature = "analysis")]
+    pub onset: Option<crate::OnsetOptions>,
+}
+
+impl Default for AudioClipAnalysisOptions {
+    fn default() -> Self {
+        Self {
+            loudness: true,
+            envelope: None,
+            #[cfg(feature = "analysis")]
+            spectrum: None,
+            #[cfg(feature = "analysis")]
+            constant_q: None,
+            #[cfg(feature = "analysis")]
+            onset: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum AudioClipAnalysisState {
+    Ready = 0,
+    Running = 1,
+    Finished = 2,
+    Failed = 3,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AudioClipAnalysisProgress {
+    pub processed_frames: u64,
+    pub total_frames: Option<u64>,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub state: AudioClipAnalysisState,
+    /// Highest absolute sample in all processed channels (not true peak).
+    pub peak: f32,
+    /// RMS across all processed samples, before channel mixing or weighting.
+    pub rms: f32,
+}
+
+enum Source {
+    Buffer { samples: Arc<[f32]>, offset: usize },
+    Decoder(Box<dyn AudioDecoder>),
+}
+
+impl Source {
+    fn read(
+        &mut self,
+        out: &mut [f32],
+        frames: usize,
+        channels: usize,
+    ) -> Result<usize, AudioError> {
+        match self {
+            Self::Buffer { samples, offset } => {
+                let samples_to_read = (frames * channels).min(samples.len() - *offset);
+                out[..samples_to_read]
+                    .copy_from_slice(&samples[*offset..*offset + samples_to_read]);
+                *offset += samples_to_read;
+                Ok(samples_to_read / channels)
+            }
+            Self::Decoder(decoder) => decoder.decode(out, frames),
+        }
+    }
+
+    fn at_end(&self) -> bool {
+        matches!(self, Self::Buffer { samples, offset } if *offset == samples.len())
+    }
+}
+
+/// Incremental offline analysis at the clip's native rate. No playback device,
+/// world, or mixer is required. Move it to a worker or call bounded steps from
+/// the application. Dropping the object releases its decoder and results.
+pub struct AudioClipAnalysis {
+    source: Source,
+    buffer: Box<[f32]>,
+    progress: AudioClipAnalysisProgress,
+    squares: f64,
+    error: Option<String>,
+    taps: Taps,
+}
+
+impl AudioClipAnalysis {
+    pub fn new(clip: &AudioClip, options: &AudioClipAnalysisOptions) -> Result<Self, AudioError> {
+        if !clip.load_type_matches_data()
+            || clip.sample_rate == 0
+            || !(1..=64).contains(&clip.channels)
+        {
+            return Err(AudioError::InvalidClipMetadata);
+        }
+        if options.loudness && clip.channels > 8 {
+            return Err(AudioError::InvalidParameter {
+                name: "loudness",
+                reason: "loudness analysis supports at most eight channels",
+            });
+        }
+        let (source, total_frames) = match &clip.data {
+            AudioClipData::Buffer(samples) => {
+                if !samples.len().is_multiple_of(usize::from(clip.channels)) {
+                    return Err(AudioError::InvalidClipMetadata);
+                }
+                (
+                    Source::Buffer {
+                        samples: Arc::clone(samples),
+                        offset: 0,
+                    },
+                    Some((samples.len() / usize::from(clip.channels)) as u64),
+                )
+            }
+            AudioClipData::Streaming {
+                path,
+                codec,
+                encoded,
+            } => {
+                let source = encoded.as_ref().map_or_else(
+                    || StreamSource::Path(path.clone()),
+                    |bytes| StreamSource::Bytes(Arc::clone(bytes)),
+                );
+                let decoder = open_decoder(*codec, source)?;
+                if decoder.channels() != clip.channels || decoder.sample_rate() != clip.sample_rate
+                {
+                    return Err(AudioError::InvalidClipMetadata);
+                }
+                let total = decoder.total_frames();
+                (Source::Decoder(decoder), total)
+            }
+        };
+        Ok(Self {
+            source,
+            buffer: vec![0.0; 1024 * usize::from(clip.channels)].into_boxed_slice(),
+            progress: AudioClipAnalysisProgress {
+                processed_frames: 0,
+                total_frames,
+                sample_rate: clip.sample_rate,
+                channels: clip.channels,
+                state: AudioClipAnalysisState::Ready,
+                peak: 0.0,
+                rms: 0.0,
+            },
+            squares: 0.0,
+            error: None,
+            taps: Taps::new(options, clip.sample_rate)?,
+        })
+    }
+
+    pub fn progress(&self) -> AudioClipAnalysisProgress {
+        self.progress
+    }
+    pub fn error(&self) -> Option<&str> {
+        self.error.as_deref()
+    }
+
+    /// Process at most max_frames (1..=65536) of source audio. Analysis clocks
+    /// start at zero in source frames. Intermediate reads expose the latest
+    /// hop; poll onset events between steps to avoid a full bounded queue.
+    pub fn step(&mut self, max_frames: usize) -> Result<AudioClipAnalysisProgress, AudioError> {
+        if !(1..=65_536).contains(&max_frames) {
+            return Err(AudioError::InvalidParameter {
+                name: "max_frames",
+                reason: "must be in 1..=65536",
+            });
+        }
+        if let Some(error) = &self.error {
+            return Err(AudioError::Decode(error.clone()));
+        }
+        if self.progress.state == AudioClipAnalysisState::Finished {
+            return Ok(self.progress);
+        }
+        self.progress.state = AudioClipAnalysisState::Running;
+        if let Err(error) = self.process(max_frames) {
+            self.progress.state = AudioClipAnalysisState::Failed;
+            self.error = Some(error.to_string());
+            return Err(error);
+        }
+        Ok(self.progress)
+    }
+
+    fn process(&mut self, max_frames: usize) -> Result<(), AudioError> {
+        let channels = usize::from(self.progress.channels);
+        let mut remaining = max_frames;
+        while remaining > 0 {
+            let limit = remaining.min(1024);
+            let frames = self
+                .source
+                .read(&mut self.buffer[..limit * channels], limit, channels)?;
+            if frames > limit {
+                return Err(AudioError::Decode(
+                    "decoder exceeded its requested frame count".into(),
+                ));
+            }
+            if frames == 0 {
+                self.finish();
+                break;
+            }
+            let samples = &self.buffer[..frames * channels];
+            if samples.iter().any(|sample| !sample.is_finite()) {
+                return Err(AudioError::Decode(
+                    "offline analysis encountered non-finite PCM".into(),
+                ));
+            }
+            self.taps.analyze(
+                samples,
+                channels,
+                self.progress.sample_rate,
+                self.progress.processed_frames,
+            );
+            for &sample in samples {
+                self.progress.peak = self.progress.peak.max(sample.abs());
+                self.squares += f64::from(sample).powi(2);
+            }
+            self.progress.processed_frames += frames as u64;
+            self.progress.rms =
+                (self.squares / self.progress.processed_frames as f64 / channels as f64).sqrt()
+                    as f32;
+            remaining -= frames;
+            if self.source.at_end() {
+                self.finish();
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn finish(&mut self) {
+        self.progress.total_frames = Some(self.progress.processed_frames);
+        self.progress.state = AudioClipAnalysisState::Finished;
+        self.taps
+            .finish(self.progress.processed_frames, self.progress.sample_rate);
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/analysis/offline.rs"]
+mod tests;

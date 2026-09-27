@@ -390,6 +390,46 @@ pub struct FfiAudioOnsetSnapshot {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioClipAnalysisOptions {
+    pub flags: u32,
+    pub envelope_attack_ms: f32,
+    pub envelope_release_ms: f32,
+    pub envelope_hop_size: u32,
+    pub envelope_mode: u32,
+    pub spectrum_window_size: u32,
+    pub spectrum_hop_size: u32,
+    pub spectrum_window: u32,
+    pub spectrum_min_hz: f32,
+    pub spectrum_max_hz: f32,
+    pub constant_q_min_hz: f32,
+    pub constant_q_bands: u32,
+    pub constant_q_bands_per_octave: u32,
+    pub constant_q_hop_size: u32,
+    pub constant_q_window: u32,
+    pub onset_window_size: u32,
+    pub onset_hop_size: u32,
+    pub onset_sensitivity: f32,
+    pub onset_history_ms: f32,
+    pub onset_min_interval_ms: f32,
+    pub onset_silence_db: f32,
+    pub onset_event_capacity: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioClipAnalysisProgress {
+    pub processed_frames: u64,
+    pub total_frames: u64,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub state: u8,
+    pub total_known: u8,
+    pub peak: f32,
+    pub rms: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
     pub leaf_index: u32,

@@ -230,6 +230,13 @@ impl ConstantQAnalyzer {
         Arc::clone(&self.shared)
     }
 
+    pub(super) fn finish_offline(&mut self, end: u64) {
+        if self.since_hop != 0 {
+            self.since_hop = 0;
+            self.publish(end);
+        }
+    }
+
     fn publish(&mut self, dsp_sample: u64) {
         for (band, kernel) in self.kernels.iter().enumerate() {
             let start = (self.head + self.ring.len() - kernel.0.len()) % self.ring.len();

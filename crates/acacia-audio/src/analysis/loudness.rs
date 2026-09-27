@@ -283,6 +283,31 @@ impl LoudnessAnalyzer {
         Arc::clone(&self.shared)
     }
 
+    /// Drain interpolation history without adding silence to the loudness
+    /// windows. Incomplete 100 ms windows do not enter the gated distribution.
+    pub(super) fn finish_offline(&mut self, end: u64) {
+        for history in &mut self.histories {
+            self.peak = self.peak.max(self.true_peak.finish(history));
+        }
+        let snapshot = self.shared.read().unwrap_or_default();
+        self.shared.publish(
+            &[
+                snapshot.momentary_lufs,
+                snapshot.short_term_lufs,
+                snapshot.integrated_lufs,
+                snapshot.max_momentary_lufs,
+                snapshot.max_short_term_lufs,
+                dbtp(self.peak),
+                snapshot.loudness_range_lu,
+                snapshot.percentile_10_lufs,
+                snapshot.percentile_95_lufs,
+            ],
+            self.integrator.histogram(),
+            self.sample_rate,
+            end,
+        );
+    }
+
     fn retune(&mut self, sample_rate: u32) {
         self.sample_rate = sample_rate;
         self.weighting = KWeighting::new(sample_rate);
