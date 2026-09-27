@@ -153,6 +153,8 @@ params = [
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
     { name = "out", type = "*mut u32" },
 ]
 doc = "Start a live oscillator with ordinary voice controls, scheduling, effects, and routing."
@@ -167,6 +169,8 @@ params = [
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
     { name = "dimension", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
@@ -185,6 +189,8 @@ params = [
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
     { name = "out", type = "*mut u32" },

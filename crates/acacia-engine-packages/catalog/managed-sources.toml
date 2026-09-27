@@ -349,6 +349,7 @@ files = [
   "AudioVoice.cs",
   "AudioVoicePreset.cs",
   "AudioPresetScope.cs",
+  "AudioPlayScope.cs",
   "AudioVoiceMonitor.cs",
 ]
 

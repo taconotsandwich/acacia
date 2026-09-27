@@ -30,6 +30,8 @@ pub struct PlayOptions {
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
     pub marker_positions: Vec<f32>,
+    /// Use the clip's cue table when no explicit marker positions are supplied.
+    pub use_clip_markers: bool,
     pub priority: u8,
     pub fade_in: Fade,
     pub attenuation: Option<Attenuation>,
@@ -52,6 +54,7 @@ impl Default for PlayOptions {
             looping: false,
             loop_region: None,
             marker_positions: Vec::new(),
+            use_clip_markers: true,
             priority: 128,
             fade_in: Fade::NONE,
             attenuation: None,

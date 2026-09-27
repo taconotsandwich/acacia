@@ -15,7 +15,7 @@ fn play_at(
     options: &FfiAudioPlayOptions,
 ) -> Result<u32, StatusCode> {
     written(|out| {
-        // SAFETY: the spatializer name is null with a zero length.
+        // SAFETY: the spatializer name and the markers are null with zero lengths.
         unsafe {
             acacia_audio_play_at(
                 asset,
@@ -24,6 +24,8 @@ fn play_at(
                 std::ptr::null(),
                 0,
                 None,
+                std::ptr::null(),
+                0,
                 out,
             )
         }
@@ -172,7 +174,7 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
             });
             assert_eq!(output, (StatusCode::Ok, data));
             let voice = written(|out| {
-                // SAFETY: the spatializer name is null with a zero length.
+                // SAFETY: the spatializer name and the markers are null with zero lengths.
                 unsafe {
                     if is_3d {
                         acacia_audio_source3d_play(
@@ -182,6 +184,8 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
                             std::ptr::null(),
                             0,
                             None,
+                            std::ptr::null(),
+                            0,
                             out,
                         )
                     } else {
@@ -192,6 +196,8 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
                             std::ptr::null(),
                             0,
                             None,
+                            std::ptr::null(),
+                            0,
                             out,
                         )
                     }

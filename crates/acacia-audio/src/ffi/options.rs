@@ -1,5 +1,7 @@
 use crate::{Attenuation, AttenuationModel, AudioSourceSettings, Fade, PlayOptions};
-use acacia_scripting_core::abi::In;
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{self, In};
+use acacia_scripting_core::error_buffer::report;
 
 const PLAY_OPT_BUS: u32 = 1 << 0;
 const PLAY_OPT_VOLUME: u32 = 1 << 1;
@@ -14,6 +16,11 @@ const PLAY_OPT_CONE: u32 = 1 << 9;
 const PLAY_OPT_OCCLUSION: u32 = 1 << 10;
 const PLAY_OPT_START_SAMPLE: u32 = 1 << 11;
 const PLAY_OPT_SPATIALIZER: u32 = 1 << 12;
+const PLAY_OPT_IGNORE_CLIP_MARKERS: u32 = 1 << 13;
+const PLAY_OPT_LOOP_REGION: u32 = 1 << 14;
+
+/// Most marker positions one play call may pass.
+const MAX_MARKER_POSITIONS: u32 = 4096;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -40,17 +47,44 @@ pub struct FfiAudioPlayOptions {
     pub occlusion: f32,
     pub obstruction: f32,
     pub start_sample: u64,
+    pub loop_start: u64,
+    pub loop_end: u64,
+}
+
+/// Reads the marker positions a play call passed beside its options.
+///
+/// # Safety
+///
+/// `positions` points to `count` readable floats, or `count` is 0.
+pub(crate) unsafe fn marker_positions<'a>(
+    positions: *const f32,
+    count: u32,
+) -> Result<&'a [f32], StatusCode> {
+    if count > MAX_MARKER_POSITIONS {
+        return Err(super::status_from_audio_error(
+            crate::AudioError::InvalidParameter {
+                name: "marker positions",
+                reason: "requires at most 4096 readable positions",
+            },
+        ));
+    }
+    // SAFETY: the caller passes `positions` as `count` readable floats, or a
+    // zero count.
+    unsafe { abi::slice(positions, count) }.map_err(|err| report("marker_positions", err))
 }
 
 /// Resolves the play options a script passed over `defaults`.
 ///
 /// `spatializer` holds the name bytes the play call passed beside `options`.
 /// They are read only when `options` sets the spatializer flag. `preset` is
-/// the voice preset the play call passed beside `options`, if any.
+/// the voice preset the play call passed beside `options`, if any, and
+/// `markers` the marker positions it passed, which replace the clip's cues
+/// when there are any.
 pub(crate) fn resolve_play_options(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer: &[u8],
     preset: Option<crate::VoicePreset>,
+    markers: &[f32],
     defaults: Option<&AudioSourceSettings>,
     force_spatial: bool,
 ) -> Result<PlayOptions, crate::AudioError> {
@@ -77,9 +111,29 @@ pub(crate) fn resolve_play_options(
     }
 
     resolved.preset = preset;
+    if markers
+        .iter()
+        .any(|position| !position.is_finite() || *position < 0.0)
+    {
+        return Err(crate::AudioError::InvalidParameter {
+            name: "marker positions",
+            reason: "must be finite and non-negative",
+        });
+    }
+    resolved.marker_positions = markers.to_vec();
     let Some(&ffi) = options else {
         return Ok(resolved);
     };
+    resolved.use_clip_markers = ffi.flags & PLAY_OPT_IGNORE_CLIP_MARKERS == 0;
+    if ffi.flags & PLAY_OPT_LOOP_REGION != 0 {
+        if ffi.loop_start >= ffi.loop_end {
+            return Err(crate::AudioError::InvalidParameter {
+                name: "loop region",
+                reason: "must be non-empty",
+            });
+        }
+        resolved.loop_region = Some(ffi.loop_start..ffi.loop_end);
+    }
     if ffi.flags & PLAY_OPT_BUS != 0 {
         resolved.bus = crate::BusId(ffi.bus_id);
     }

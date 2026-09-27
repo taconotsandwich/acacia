@@ -68,11 +68,27 @@ impl PartialEq for VoiceMonitor {
 
 impl VoiceMonitor {
     pub(crate) fn new(markers: &[f32], rate: u32, start: f64, offset: f64) -> Self {
+        Self::from_timeline(PlaybackTimeline::new(markers, rate, start, offset))
+    }
+
+    pub(crate) fn from_cues(cues: &[crate::AudioCue], rate: u32, start: f64, offset: f64) -> Self {
+        Self::from_timeline(PlaybackTimeline::from_frames(
+            cues.iter()
+                .enumerate()
+                .map(|(index, cue)| (cue.frame as f64, index as u32))
+                .collect(),
+            rate,
+            start,
+            offset,
+        ))
+    }
+
+    fn from_timeline(timeline: PlaybackTimeline) -> Self {
         Self(
             Arc::new(MonitorData {
                 status: AtomicU64::new(0),
                 effect_meters: std::array::from_fn(|_| Default::default()),
-                timeline: PlaybackTimeline::new(markers, rate, start, offset),
+                timeline,
             }),
             None,
         )

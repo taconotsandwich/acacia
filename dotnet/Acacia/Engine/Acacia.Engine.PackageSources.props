@@ -320,6 +320,7 @@
     <Compile Include="AudioVoice.cs" />
     <Compile Include="AudioVoicePreset.cs" />
     <Compile Include="AudioPresetScope.cs" />
+    <Compile Include="AudioPlayScope.cs" />
     <Compile Include="AudioVoiceMonitor.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">

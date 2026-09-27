@@ -11,7 +11,8 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiAudioVoicePreset, StatusCode};
 
 use super::{
-    FfiAudioPlayOptions, resolve_audio_clip_handle, resolve_play_options, status_from_audio_error,
+    FfiAudioPlayOptions, marker_positions, resolve_audio_clip_handle, resolve_play_options,
+    status_from_audio_error,
 };
 
 /// Play a non-spatial audio asset and return a voice id.
@@ -20,14 +21,18 @@ use super::{
 ///
 /// `spatializer_ptr` points to `spatializer_len` readable bytes, or
 /// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
-/// or point to readable storage for their declared counts.
+/// or point to readable storage for their declared counts. `markers_ptr`
+/// points to `markers_len` readable floats, or `markers_len` is 0.
 #[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play(
     asset_handle: u64,
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
     preset: In<'_, FfiAudioVoicePreset>,
+    markers_ptr: *const f32,
+    markers_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -44,16 +49,23 @@ pub unsafe extern "C" fn acacia_audio_play(
         Ok(preset) => preset,
         Err(status) => return status,
     };
+    // SAFETY: C# passes `markers_ptr` as `markers_len` readable floats, or a
+    // zero length.
+    let markers = match unsafe { marker_positions(markers_ptr, markers_len) } {
+        Ok(markers) => markers,
+        Err(status) => return status,
+    };
     let clip = match resolve_audio_clip_handle(asset_handle) {
         Ok(clip) => clip,
         Err(status) => return status,
     };
 
     match with_world_mut(|world| {
-        let resolved = match resolve_play_options(options, spatializer, preset, None, false) {
-            Ok(options) => options,
-            Err(error) => return status_from_audio_error(error),
-        };
+        let resolved =
+            match resolve_play_options(options, spatializer, preset, markers, None, false) {
+                Ok(options) => options,
+                Err(error) => return status_from_audio_error(error),
+            };
         match world.resource_mut::<AudioState>().play(&clip, &resolved) {
             Ok(voice_id) => {
                 out_voice_id.write(voice_id.0);
@@ -77,6 +89,7 @@ fn play_spatial_audio_at(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer: &[u8],
     preset: Option<crate::VoicePreset>,
+    markers: &[f32],
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -88,10 +101,11 @@ fn play_spatial_audio_at(
     };
 
     match with_world_mut(|world| {
-        let mut resolved = match resolve_play_options(options, spatializer, preset, None, true) {
-            Ok(options) => options,
-            Err(error) => return status_from_audio_error(error),
-        };
+        let mut resolved =
+            match resolve_play_options(options, spatializer, preset, markers, None, true) {
+                Ok(options) => options,
+                Err(error) => return status_from_audio_error(error),
+            };
         resolved.placement = Some(placement);
         match world.resource_mut::<AudioState>().play(&clip, &resolved) {
             Ok(voice_id) => {
@@ -115,9 +129,11 @@ fn play_spatial_audio_at(
 ///
 /// `spatializer_ptr` points to `spatializer_len` readable bytes, or
 /// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
-/// or point to readable storage for their declared counts.
+/// or point to readable storage for their declared counts. `markers_ptr`
+/// points to `markers_len` readable floats, or `markers_len` is 0.
 #[cfg(feature = "dimension-3d")]
 #[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_at(
     asset_handle: u64,
     position: FfiVec3,
@@ -125,6 +141,8 @@ pub unsafe extern "C" fn acacia_audio_play_at(
     spatializer_ptr: *const u8,
     spatializer_len: u32,
     preset: In<'_, FfiAudioVoicePreset>,
+    markers_ptr: *const f32,
+    markers_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -138,12 +156,19 @@ pub unsafe extern "C" fn acacia_audio_play_at(
         Ok(preset) => preset,
         Err(status) => return status,
     };
+    // SAFETY: C# passes `markers_ptr` as `markers_len` readable floats, or a
+    // zero length.
+    let markers = match unsafe { marker_positions(markers_ptr, markers_len) } {
+        Ok(markers) => markers,
+        Err(status) => return status,
+    };
     play_spatial_audio_at(
         asset_handle,
         Placement::At3D(glam::Vec3::new(position.x, position.y, position.z)),
         options,
         spatializer,
         preset,
+        markers,
         out_voice_id,
     )
 }
@@ -154,9 +179,11 @@ pub unsafe extern "C" fn acacia_audio_play_at(
 ///
 /// `spatializer_ptr` points to `spatializer_len` readable bytes, or
 /// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
-/// or point to readable storage for their declared counts.
+/// or point to readable storage for their declared counts. `markers_ptr`
+/// points to `markers_len` readable floats, or `markers_len` is 0.
 #[cfg(feature = "dimension-2d")]
 #[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_at_2d(
     asset_handle: u64,
     position: FfiVec2,
@@ -164,6 +191,8 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
     spatializer_ptr: *const u8,
     spatializer_len: u32,
     preset: In<'_, FfiAudioVoicePreset>,
+    markers_ptr: *const f32,
+    markers_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -177,12 +206,19 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
         Ok(preset) => preset,
         Err(status) => return status,
     };
+    // SAFETY: C# passes `markers_ptr` as `markers_len` readable floats, or a
+    // zero length.
+    let markers = match unsafe { marker_positions(markers_ptr, markers_len) } {
+        Ok(markers) => markers,
+        Err(status) => return status,
+    };
     play_spatial_audio_at(
         asset_handle,
         Placement::At2D(glam::Vec2::new(position.x, position.y)),
         options,
         spatializer,
         preset,
+        markers,
         out_voice_id,
     )
 }

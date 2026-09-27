@@ -1,0 +1,51 @@
+using System.Runtime.InteropServices;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public sealed class AudioPlayOptionsTests
+{
+    [Fact]
+    public void PlaybackScopeOwnsMarkersAndPresetsThroughTheNativeCall()
+    {
+        float[] markers = [0.5f, 0.25f];
+        using var scope = new AudioPlayScope(new AudioPlayOptions {
+            MarkerPositions = markers, UseClipMarkers = false,
+            LoopRegion = new AudioLoopRegion(0x100000001, 0x100000009),
+            Preset = new AudioVoicePreset { Effects = [new AudioEffectPreset(AudioEffectType.Gain)] },
+        });
+        markers[0] = 9;
+        GC.Collect();
+        FfiAudioPlayOptions value = scope.Value;
+        Assert.Equal(2u, scope.MarkerCount);
+        float[] copied = new float[2];
+        Marshal.Copy(scope.MarkerPositions, copied, 0, 2);
+        Assert.Equal(new[] { 0.5f, 0.25f }, copied);
+        Assert.Equal(0x100000001ul, value.LoopStart);
+        Assert.Equal(0x100000009ul, value.LoopEnd);
+        Assert.Equal((uint)(FfiAudioPlayOptionFlags.IgnoreClipMarkers | FfiAudioPlayOptionFlags.LoopRegion), value.Flags);
+        var preset = Marshal.PtrToStructure<FfiAudioVoicePreset>(scope.Preset);
+        Assert.Equal(1u, preset.EffectCount);
+        scope.Dispose();
+        Assert.Equal(IntPtr.Zero, scope.MarkerPositions);
+        Assert.Equal(IntPtr.Zero, scope.Preset);
+    }
+
+    [Fact]
+    public void ClipCuesAreEnabledByDefaultAndInvalidMarkersAndLoopsFailBeforeNativeCalls()
+    {
+        using var scope = new AudioPlayScope(default);
+        Assert.Equal(0u, scope.Value.Flags);
+        Assert.Equal(0u, scope.MarkerCount);
+        Assert.Equal(IntPtr.Zero, scope.MarkerPositions);
+        foreach (float invalid in new[] { float.NaN, float.PositiveInfinity, -1f })
+            Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPlayScope(new AudioPlayOptions { MarkerPositions = [invalid] }));
+        Assert.Throws<ArgumentException>(() => new AudioPlayScope(new AudioPlayOptions { MarkerPositions = new float[4097] }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPlayScope(new AudioPlayOptions { LoopRegion = new(4, 4) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPlayScope(new AudioPlayOptions { LoopRegion = new(4, 3) }));
+        Assert.Throws<ArgumentException>(() => Audio.PlayOscillator(options: new AudioPlayOptions { LoopRegion = new(4, 8) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPlayScope(new AudioPlayOptions {
+            MarkerPositions = [0.25f], Preset = new AudioVoicePreset { Effects = [new AudioEffectPreset(AudioEffectType.Custom)] },
+        }));
+    }
+}

@@ -138,6 +138,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer: &[u8],
     preset: Option<crate::VoicePreset>,
+    markers: &[f32],
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -194,6 +195,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             options,
             spatializer,
             preset,
+            markers,
             Some(&component_defaults),
             true,
         ) {

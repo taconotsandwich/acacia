@@ -76,8 +76,8 @@ pub(super) struct PlaybackTimeline {
 
 impl PlaybackTimeline {
     pub(super) fn new(positions: &[f32], rate: u32, start: f64, offset: f64) -> Self {
-        let markers = (!positions.is_empty()).then(|| {
-            let mut positions: Vec<_> = positions
+        Self::from_frames(
+            positions
                 .iter()
                 .enumerate()
                 .map(|(index, position)| {
@@ -86,7 +86,20 @@ impl PlaybackTimeline {
                         index as u32,
                     )
                 })
-                .collect();
+                .collect(),
+            rate,
+            start,
+            offset,
+        )
+    }
+
+    pub(super) fn from_frames(
+        mut positions: Vec<(f64, u32)>,
+        rate: u32,
+        start: f64,
+        offset: f64,
+    ) -> Self {
+        let markers = (!positions.is_empty()).then(|| {
             positions.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             let (sender, receiver) = rtrb::RingBuffer::new((positions.len() * 4).clamp(64, 4096));
             let writer = crate::transport::Mailbox::default();

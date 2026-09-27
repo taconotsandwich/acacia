@@ -12,6 +12,7 @@ const allocations = new Map();
 let next = 1024;
 let named = false;
 let fail = false;
+let marked = false;
 const rust = {
   memory: { buffer: native.buffer },
   acacia_web_bridge_alloc(size, align) {
@@ -25,12 +26,17 @@ const rust = {
     if (allocations.get(pointer) !== size) throw new Error('wrong allocation size');
     allocations.delete(pointer);
   },
-  acacia_audio_play(asset, options, spatializer, spatializerLength, preset, outVoice) {
-    if (asset !== 42n || allocations.get(options) !== 80) throw new Error('truncated options');
+  acacia_audio_play(asset, options, spatializer, spatializerLength, preset, markers, markerCount, outVoice) {
+    if (asset !== 42n || allocations.get(options) !== 96) throw new Error('truncated options');
     if (view.getUint32(options + 4, true) !== 2) throw new Error('bus');
     if (Math.abs(view.getFloat32(options + 8, true) - 0.6) > 0.00001) throw new Error('volume');
     if (view.getFloat32(options + 12, true) !== 1.5) throw new Error('pitch');
     if (view.getBigUint64(options + 72, true) !== 0x100000003n) throw new Error('start sample');
+    if (view.getBigUint64(options + 80, true) !== 0x100000005n || view.getBigUint64(options + 88, true) !== 0x100000009n) throw new Error('loop region');
+    if (marked) {
+      if (markers === 600 || allocations.get(markers) !== 8 || markerCount !== 2) throw new Error('marker allocation');
+      if (view.getFloat32(markers, true) !== 0.25 || view.getFloat32(markers + 4, true) !== 0.5) throw new Error('marker data');
+    } else if (markers !== 0 || markerCount !== 0) throw new Error('absent markers');
     if (named) {
       if (spatializer === 512 || allocations.get(spatializer) !== spatializerLength) throw new Error('foreign heap pointer');
       if (new TextDecoder().decode(native.subarray(spatializer, spatializer + spatializerLength)) !== 'custom-hrtf') throw new Error('spatializer name');
@@ -48,9 +54,12 @@ dot.setUint32(options + 4, 2, true);
 dot.setFloat32(options + 8, 0.6, true);
 dot.setFloat32(options + 12, 1.5, true);
 dot.setBigUint64(options + 72, 0x100000003n, true);
+dot.setBigUint64(options + 80, 0x100000005n, true);
+dot.setBigUint64(options + 88, 0x100000009n, true);
 let nameArgs = [0, 0];
+let markerArgs = [0, 0];
 const call = () => bridge.invoke('acacia_audio_play', () => managed,
-  () => { throw new Error('unexpected managed allocation'); }, () => {}, [42n, options, ...nameArgs, 0, 256]);
+  () => { throw new Error('unexpected managed allocation'); }, () => {}, [42n, options, ...nameArgs, 0, ...markerArgs, 256]);
 if (call() !== 0 || dot.getUint32(256, true) !== 123) throw new Error('voice result');
 if (allocations.size !== 0) throw new Error('options leaked');
 named = true;
@@ -60,6 +69,12 @@ dot.setUint32(options, dot.getUint32(options, true) | (1 << 12), true);
 nameArgs = [512, name.length];
 call();
 if (allocations.size !== 0) throw new Error('spatializer name leaked');
+marked = true;
+dot.setFloat32(600, 0.25, true);
+dot.setFloat32(604, 0.5, true);
+markerArgs = [600, 2];
+call();
+if (allocations.size !== 0) throw new Error('markers leaked');
 fail = true;
 try { call(); throw new Error('failure swallowed'); }
 catch (error) { if (error.message !== 'native failure') throw error; }

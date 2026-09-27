@@ -91,6 +91,15 @@ internal static class AudioGuards
             RequirePan(pan, $"{name}.{nameof(AudioPlayOptions.Pan)}");
         if (options.StartTime is { } startTime)
             RequireNonNegative(startTime, $"{name}.{nameof(AudioPlayOptions.StartTime)}");
+        if (options.LoopRegion is { } loop && loop.Start >= loop.End)
+            throw new ArgumentOutOfRangeException(name, "Loop region must be nonempty.");
+        if (options.MarkerPositions is { } markers)
+        {
+            if (markers.Count > 4096)
+                throw new ArgumentException("A voice supports at most 4096 markers.", name);
+            foreach (float marker in markers)
+                RequireNonNegative(marker, $"{name}.{nameof(AudioPlayOptions.MarkerPositions)}");
+        }
         if (options.FadeIn is { } fade)
             RequireFade(fade, $"{name}.{nameof(AudioPlayOptions.FadeIn)}");
         if (options.Attenuation is { } attenuation)

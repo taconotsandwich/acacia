@@ -55,23 +55,17 @@ public static partial class Audio
     {
         FfiAudioOscillatorOptions generator = (oscillator ?? new AudioOscillatorOptions()).ToNative();
         AudioGuards.RequirePlayOptions(options, nameof(options));
-        if (options.StartTime is { } start && start != 0 || options.Loop == true)
+        if (options.StartTime is { } start && start != 0 || options.Loop == true || options.LoopRegion.HasValue)
             throw new ArgumentException("Live oscillators have no clip to seek or loop.", nameof(options));
-        byte[]? spatializerBytes = options.Spatializer is { } renderer
-            ? System.Text.Encoding.UTF8.GetBytes(renderer.Name) : null;
-        fixed (byte* spatializerName = spatializerBytes)
-        {
-            using var preset = new AudioPresetScope(options.Preset);
-            FfiAudioPlayOptions playback = FfiAudioPlayOptions.From(options);
-            uint spatializerLength = (uint)(spatializerBytes?.Length ?? 0);
-            uint voice;
-            StatusCode status = attached is { } entity
-                ? NativeMethods.acacia_audio_play_oscillator_attached((IntPtr)(&generator), (IntPtr)(&playback), (IntPtr)spatializerName, spatializerLength, preset.Pointer, entity.Inner, dimension, (IntPtr)(&voice))
-                : dimension != 0
-                    ? NativeMethods.acacia_audio_play_oscillator_at((IntPtr)(&generator), (IntPtr)(&playback), (IntPtr)spatializerName, spatializerLength, preset.Pointer, dimension, position.X, position.Y, position.Z, (IntPtr)(&voice))
-                    : NativeMethods.acacia_audio_play_oscillator((IntPtr)(&generator), (IntPtr)(&playback), (IntPtr)spatializerName, spatializerLength, preset.Pointer, (IntPtr)(&voice));
-            AudioInterop.Check(status, "Oscillator creation failed");
-            return new AudioVoice(voice);
-        }
+        using var scope = new AudioPlayScope(options);
+        FfiAudioPlayOptions playback = scope.Value;
+        uint voice;
+        StatusCode status = attached is { } entity
+            ? NativeMethods.acacia_audio_play_oscillator_attached((IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, entity.Inner, dimension, (IntPtr)(&voice))
+            : dimension != 0
+                ? NativeMethods.acacia_audio_play_oscillator_at((IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, dimension, position.X, position.Y, position.Z, (IntPtr)(&voice))
+                : NativeMethods.acacia_audio_play_oscillator((IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, (IntPtr)(&voice));
+        AudioInterop.Check(status, "Oscillator creation failed");
+        return new AudioVoice(voice);
     }
 }

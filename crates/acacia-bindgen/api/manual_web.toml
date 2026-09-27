@@ -25,6 +25,8 @@ fields = [
     { name = "occlusion", type = "f32" },
     { name = "obstruction", type = "f32" },
     { name = "start_sample", type = "u64" },
+    { name = "loop_start", type = "u64" },
+    { name = "loop_end", type = "u64" },
 ]
 
 [[types]]
@@ -53,6 +55,8 @@ params = [
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -67,6 +71,8 @@ params = [
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -81,6 +87,8 @@ params = [
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -101,6 +109,8 @@ params = [
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -154,6 +164,8 @@ params = [
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 

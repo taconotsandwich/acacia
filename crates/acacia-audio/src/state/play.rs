@@ -34,7 +34,7 @@ impl AudioState {
             .inspect_err(|_| self.diagnostics.reject_voice())?;
         let (sample_rate, total_frames) = source.format(output_sample_rate);
         validate_options(options)?;
-        if options.marker_positions.len() > 1024
+        if options.marker_positions.len() > 4096
             || options
                 .marker_positions
                 .iter()
@@ -42,7 +42,19 @@ impl AudioState {
         {
             return Err(AudioError::InvalidParameter {
                 name: "marker positions",
-                reason: "at most 1024 finite, non-negative positions are supported",
+                reason: "at most 4096 finite, non-negative positions are supported",
+            });
+        }
+        let cue_markers = source
+            .clip()
+            .filter(|_| options.use_clip_markers && options.marker_positions.is_empty())
+            .map(|clip| clip.metadata.cues.as_slice());
+        if cue_markers.is_some_and(|cues| {
+            cues.len() > 4096 || cues.iter().any(|cue| cue.frame > total_frames)
+        }) {
+            return Err(AudioError::InvalidParameter {
+                name: "clip cues",
+                reason: "at most 4096 cues within the clip are supported",
             });
         }
         let (position, tracked_source) = placement_details(options.placement);
@@ -139,12 +151,15 @@ impl AudioState {
         } else {
             0.0
         };
-        let monitor = crate::VoiceMonitor::new(
-            &options.marker_positions,
-            sample_rate,
-            start_seconds,
-            offset,
-        );
+        let monitor = match cue_markers {
+            Some(cues) => crate::VoiceMonitor::from_cues(cues, sample_rate, start_seconds, offset),
+            None => crate::VoiceMonitor::new(
+                &options.marker_positions,
+                sample_rate,
+                start_seconds,
+                offset,
+            ),
+        };
         let tracked = TrackedVoice {
             oscillator: source.oscillator(),
             fade_points: Default::default(),

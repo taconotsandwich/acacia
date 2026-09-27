@@ -1,0 +1,63 @@
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace Acacia.Engine;
+
+/// <summary>
+/// Owns the native arguments of one play call: the options struct and the
+/// spatializer name, voice preset and marker positions passed beside it.
+/// </summary>
+internal sealed class AudioPlayScope : IDisposable
+{
+    private GCHandle spatializer;
+    private GCHandle markers;
+    private AudioPresetScope? preset;
+    internal FfiAudioPlayOptions Value { get; private set; }
+    internal IntPtr SpatializerName { get; private set; }
+    internal uint SpatializerLength { get; private set; }
+    internal IntPtr Preset => preset?.Pointer ?? IntPtr.Zero;
+    internal IntPtr MarkerPositions { get; private set; }
+    internal uint MarkerCount { get; private set; }
+
+    internal AudioPlayScope(in AudioPlayOptions options)
+    {
+        try
+        {
+            AudioGuards.RequirePlayOptions(options, nameof(options));
+            float[]? positions = options.MarkerPositions?.ToArray();
+            Value = FfiAudioPlayOptions.From(options);
+            if (options.Spatializer is { } renderer)
+            {
+                byte[] name = Encoding.UTF8.GetBytes(renderer.Name);
+                spatializer = GCHandle.Alloc(name, GCHandleType.Pinned);
+                SpatializerName = spatializer.AddrOfPinnedObject();
+                SpatializerLength = (uint)name.Length;
+            }
+            if (positions is { Length: > 0 })
+            {
+                markers = GCHandle.Alloc(positions, GCHandleType.Pinned);
+                MarkerPositions = markers.AddrOfPinnedObject();
+                MarkerCount = (uint)positions.Length;
+            }
+            preset = new AudioPresetScope(options.Preset);
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    public void Dispose()
+    {
+        preset?.Dispose();
+        preset = null;
+        if (markers.IsAllocated) markers.Free();
+        if (spatializer.IsAllocated) spatializer.Free();
+        Value = default;
+        SpatializerName = IntPtr.Zero;
+        SpatializerLength = 0;
+        MarkerPositions = IntPtr.Zero;
+        MarkerCount = 0;
+    }
+}

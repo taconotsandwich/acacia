@@ -60,9 +60,19 @@ fn play_null_out_returns_invalid() {
     let (mut world, _rx) = audio_world();
     enter_world(&mut world, |_| {
         let handle = make_audio_handle();
-        // SAFETY: the spatializer name is null with a zero length.
-        let status =
-            unsafe { acacia_audio_play(handle, None, std::ptr::null(), 0, None, Out::null()) };
+        // SAFETY: the spatializer name and the markers are null with zero lengths.
+        let status = unsafe {
+            acacia_audio_play(
+                handle,
+                None,
+                std::ptr::null(),
+                0,
+                None,
+                std::ptr::null(),
+                0,
+                Out::null(),
+            )
+        };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_voice_id: null pointer");
     })
@@ -127,7 +137,7 @@ fn play_streaming_clip_decodes_and_uses_streaming_source() {
         let handle = make_streaming_audio_handle(path.clone());
         if !cfg!(feature = "wav") {
             let mut voice_id = 0u32;
-            // SAFETY: the spatializer name is null with a zero length.
+            // SAFETY: the spatializer name and the markers are null with zero lengths.
             let status = unsafe {
                 acacia_audio_play(
                     handle,
@@ -135,6 +145,8 @@ fn play_streaming_clip_decodes_and_uses_streaming_source() {
                     std::ptr::null(),
                     0,
                     None,
+                    std::ptr::null(),
+                    0,
                     Out::from(&mut voice_id),
                 )
             };
@@ -180,7 +192,7 @@ fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&handle));
         if !cfg!(feature = "wav") {
             let mut voice_id = 0u32;
-            // SAFETY: the spatializer name is null with a zero length.
+            // SAFETY: the spatializer name and the markers are null with zero lengths.
             let status = unsafe {
                 acacia_audio_play(
                     raw,
@@ -188,6 +200,8 @@ fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
                     std::ptr::null(),
                     0,
                     None,
+                    std::ptr::null(),
+                    0,
                     Out::from(&mut voice_id),
                 )
             };
@@ -218,8 +232,20 @@ fn play_at_sends_spatial_command() {
             z: 3.0,
         };
         let status = written(|out| {
-            // SAFETY: the spatializer name is null with a zero length.
-            unsafe { acacia_audio_play_at(handle, pos, None, std::ptr::null(), 0, None, out) }
+            // SAFETY: the spatializer name and the markers are null with zero lengths.
+            unsafe {
+                acacia_audio_play_at(
+                    handle,
+                    pos,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    out,
+                )
+            }
         });
         assert!(status.is_ok());
         let command = rx.try_recv().unwrap();
@@ -243,8 +269,20 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
         let handle = make_audio_handle();
         let pos = FfiVec2 { x: -4.0, y: 5.5 };
         let status = written(|out| {
-            // SAFETY: the spatializer name is null with a zero length.
-            unsafe { acacia_audio_play_at_2d(handle, pos, None, std::ptr::null(), 0, None, out) }
+            // SAFETY: the spatializer name and the markers are null with zero lengths.
+            unsafe {
+                acacia_audio_play_at_2d(
+                    handle,
+                    pos,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    out,
+                )
+            }
         });
         assert!(status.is_ok());
         let command = rx.try_recv().unwrap();

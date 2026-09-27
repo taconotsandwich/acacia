@@ -16,19 +16,23 @@ fn resolve(options: In<'_, FfiAudioOscillatorOptions>) -> Result<OscillatorOptio
 }
 
 /// The voice settings every oscillator play export passes beside its
-/// generator: play options, spatializer name bytes and an optional preset.
+/// generator: play options, spatializer name bytes, an optional preset and
+/// marker positions.
 struct Playback<'a> {
     options: In<'a, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
     preset: In<'a, FfiAudioVoicePreset>,
+    markers_ptr: *const f32,
+    markers_len: u32,
 }
 
 /// # Safety
 ///
 /// `playback.spatializer_ptr` points to `spatializer_len` readable bytes, or
 /// `spatializer_len` is 0. A non-null preset has nested arrays that are null
-/// or point to readable storage for their declared counts.
+/// or point to readable storage for their declared counts. `markers_ptr`
+/// points to `markers_len` readable floats, or `markers_len` is 0.
 unsafe fn play(
     oscillator: In<'_, FfiAudioOscillatorOptions>,
     playback: Playback<'_>,
@@ -55,10 +59,18 @@ unsafe fn play(
         Ok(preset) => preset,
         Err(status) => return status,
     };
+    // SAFETY: the caller passes `markers_ptr` as `markers_len` readable
+    // floats, or a zero length.
+    let markers =
+        match unsafe { super::marker_positions(playback.markers_ptr, playback.markers_len) } {
+            Ok(markers) => markers,
+            Err(status) => return status,
+        };
     let mut options = match super::resolve_play_options(
         playback.options,
         spatializer,
         preset,
+        markers,
         None,
         placement.is_some(),
     ) {
@@ -79,14 +91,18 @@ unsafe fn play(
 ///
 /// `spatializer_ptr` points to `spatializer_len` readable bytes, or
 /// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
-/// or point to readable storage for their declared counts.
+/// or point to readable storage for their declared counts. `markers_ptr`
+/// points to `markers_len` readable floats, or `markers_len` is 0.
 #[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_oscillator(
     oscillator: In<'_, FfiAudioOscillatorOptions>,
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
     preset: In<'_, FfiAudioVoicePreset>,
+    markers_ptr: *const f32,
+    markers_len: u32,
     out: Out<'_, u32>,
 ) -> StatusCode {
     let playback = Playback {
@@ -94,6 +110,8 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator(
         spatializer_ptr,
         spatializer_len,
         preset,
+        markers_ptr,
+        markers_len,
     };
     // SAFETY: this export's contract is the contract of `play`.
     unsafe { play(oscillator, playback, None, out) }
@@ -112,6 +130,8 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_at(
     spatializer_ptr: *const u8,
     spatializer_len: u32,
     preset: In<'_, FfiAudioVoicePreset>,
+    markers_ptr: *const f32,
+    markers_len: u32,
     dimension: u8,
     x: f32,
     y: f32,
@@ -133,6 +153,8 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_at(
             spatializer_ptr,
             spatializer_len,
             preset,
+            markers_ptr,
+            markers_len,
         };
         // SAFETY: this export's contract is the contract of `play`.
         unsafe { play(oscillator, playback, placement, out) }
@@ -145,6 +167,8 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_at(
             spatializer_ptr,
             spatializer_len,
             preset,
+            markers_ptr,
+            markers_len,
             dimension,
             x,
             y,
@@ -168,6 +192,8 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_attached(
     spatializer_ptr: *const u8,
     spatializer_len: u32,
     preset: In<'_, FfiAudioVoicePreset>,
+    markers_ptr: *const f32,
+    markers_len: u32,
     entity: acacia_scripting_core::FfiEntity,
     dimension: u8,
     out: Out<'_, u32>,
@@ -183,6 +209,8 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_attached(
             spatializer_ptr,
             spatializer_len,
             preset,
+            markers_ptr,
+            markers_len,
         };
         // SAFETY: this export's contract is the contract of `play`.
         unsafe { play(oscillator, playback, Some(placement), out) }
@@ -195,6 +223,8 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_attached(
             spatializer_ptr,
             spatializer_len,
             preset,
+            markers_ptr,
+            markers_len,
             entity,
             dimension,
             out,

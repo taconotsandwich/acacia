@@ -117,7 +117,21 @@ fn a_seek_on_a_plain_stream_reopens_the_decoder_and_reports_clip_seconds() {
     let mut set = StreamSet::new(2, AudioDiagnostics::default());
     let count = Arc::new(AtomicUsize::new(0));
     let mut engine = engine();
-    let monitor = crate::VoiceMonitor::new(&[], RATE, 0.0, 0.0);
+    let monitor = crate::VoiceMonitor::from_cues(
+        &[
+            crate::AudioCue {
+                frame: 2000,
+                ..Default::default()
+            },
+            crate::AudioCue {
+                frame: 2010,
+                ..Default::default()
+            },
+        ],
+        RATE,
+        0.0,
+        0.0,
+    );
     play(
         &mut engine,
         &mut set,
@@ -144,6 +158,21 @@ fn a_seek_on_a_plain_stream_reopens_the_decoder_and_reports_clip_seconds() {
         assert_eq!(*sample, ramp(2_000 + frame - 2), "frame {frame}");
     }
     assert!((monitor.position_seconds() - 2.062).abs() < 1e-9);
+    assert_eq!(
+        monitor.poll_marker(),
+        Some(crate::VoiceMarker {
+            index: 0,
+            dsp_sample: 66
+        })
+    );
+    assert_eq!(
+        monitor.poll_marker(),
+        Some(crate::VoiceMarker {
+            index: 1,
+            dsp_sample: 76
+        })
+    );
+    assert_eq!(monitor.poll_marker(), None);
     assert_eq!(engine.drain_reclaims(), 1);
     set.pump(0);
     assert_eq!(count.load(Ordering::Acquire), 1);

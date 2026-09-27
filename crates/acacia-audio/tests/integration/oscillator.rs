@@ -18,12 +18,23 @@ fn options() -> FfiAudioOscillatorOptions {
 
 /// Start `oscillator` with default play options, no spatializer and no preset.
 fn play(oscillator: In<'_, FfiAudioOscillatorOptions>, out: Out<'_, u32>) -> StatusCode {
-    // SAFETY: the spatializer name is null with a zero length.
-    unsafe { acacia_audio_play_oscillator(oscillator, None, std::ptr::null(), 0, None, out) }
+    // SAFETY: the spatializer name and the markers are null with zero lengths.
+    unsafe {
+        acacia_audio_play_oscillator(
+            oscillator,
+            None,
+            std::ptr::null(),
+            0,
+            None,
+            std::ptr::null(),
+            0,
+            out,
+        )
+    }
 }
 
 fn play_at(dimension: u8, x: f32, out: Out<'_, u32>) -> StatusCode {
-    // SAFETY: the spatializer name is null with a zero length.
+    // SAFETY: the spatializer name and the markers are null with zero lengths.
     unsafe {
         acacia_audio_play_oscillator_at(
             Some(&options()),
@@ -31,6 +42,8 @@ fn play_at(dimension: u8, x: f32, out: Out<'_, u32>) -> StatusCode {
             std::ptr::null(),
             0,
             None,
+            std::ptr::null(),
+            0,
             dimension,
             x,
             2.0,
@@ -41,7 +54,7 @@ fn play_at(dimension: u8, x: f32, out: Out<'_, u32>) -> StatusCode {
 }
 
 fn play_attached(entity: FfiEntity, dimension: u8, out: Out<'_, u32>) -> StatusCode {
-    // SAFETY: the spatializer name is null with a zero length.
+    // SAFETY: the spatializer name and the markers are null with zero lengths.
     unsafe {
         acacia_audio_play_oscillator_attached(
             Some(&options()),
@@ -49,6 +62,8 @@ fn play_attached(entity: FfiEntity, dimension: u8, out: Out<'_, u32>) -> StatusC
             std::ptr::null(),
             0,
             None,
+            std::ptr::null(),
+            0,
             entity,
             dimension,
             out,

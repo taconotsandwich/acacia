@@ -35,17 +35,11 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
     };
     enter_world(&mut world, |_| {
         let voice = written(|out| {
-            // SAFETY: the spatializer name is null with a zero length, and the
-            // preset's arrays point at the locals above for their counts.
+            // SAFETY: the spatializer name and the markers are null with zero
+            // lengths, and the preset's arrays point at the locals above for
+            // their counts.
             unsafe {
-                acacia_audio_play(
-                    make_audio_handle(),
-                    None,
-                    std::ptr::null(),
-                    0,
-                    Some(&preset),
-                    out,
-                )
+                acacia_audio_play(make_audio_handle(), None, std::ptr::null(), 0, Some(&preset), std::ptr::null(), 0, out)
             }
         })
         .unwrap();

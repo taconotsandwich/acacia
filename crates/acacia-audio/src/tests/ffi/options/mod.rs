@@ -3,7 +3,44 @@ use super::*;
 /// Resolves options that set no spatializer name.
 fn resolve(options: &FfiAudioPlayOptions) -> Result<PlayOptions, crate::AudioError> {
     assert_eq!(options.flags & PLAY_OPT_SPATIALIZER, 0);
-    resolve_play_options(Some(options), &[], None, None, false)
+    resolve_play_options(Some(options), &[], None, &[], None, false)
+}
+
+#[test]
+fn playback_options_end_with_the_loop_region_in_the_c_layout() {
+    assert_eq!(std::mem::size_of::<FfiAudioPlayOptions>(), 96);
+    assert_eq!(std::mem::offset_of!(FfiAudioPlayOptions, loop_start), 80);
+}
+
+#[test]
+fn markers_are_copied_and_loop_and_cue_options_are_validated() {
+    let mut positions = [0.25, 0.5];
+    let mut ffi = FfiAudioPlayOptions {
+        flags: PLAY_OPT_IGNORE_CLIP_MARKERS | PLAY_OPT_LOOP_REGION,
+        loop_start: 1 << 32,
+        loop_end: (1 << 32) + 10,
+        ..Default::default()
+    };
+    let resolved = resolve_play_options(Some(&ffi), &[], None, &positions, None, false).unwrap();
+    positions.fill(f32::NAN);
+    assert_eq!(resolved.marker_positions, [0.25, 0.5]);
+    assert!(!resolved.use_clip_markers);
+    assert_eq!(resolved.loop_region, Some(ffi.loop_start..ffi.loop_end));
+    assert!(resolve_play_options(Some(&ffi), &[], None, &positions, None, false).is_err());
+    let many = [0.0; 4097];
+    // SAFETY: `many` holds 4097 readable floats.
+    assert!(unsafe { marker_positions(many.as_ptr(), 4097) }.is_err());
+    // SAFETY: a null pointer is rejected before it is read.
+    assert!(unsafe { marker_positions(std::ptr::null(), 2) }.is_err());
+    // SAFETY: a zero count reads nothing.
+    let empty = unsafe { marker_positions(std::ptr::null(), 0) };
+    assert!(empty.is_ok_and(|markers| markers.is_empty()));
+    ffi.loop_end = ffi.loop_start;
+    assert!(resolve(&ffi).is_err());
+    ffi.flags = 0;
+    let resolved = resolve(&ffi).unwrap();
+    assert!(resolved.use_clip_markers);
+    assert!(resolved.loop_region.is_none());
 }
 
 #[test]

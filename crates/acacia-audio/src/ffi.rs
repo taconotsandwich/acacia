@@ -105,7 +105,7 @@ pub use spatial::{acacia_audio_voice_set_cone, acacia_audio_voice_set_occlusion}
 
 mod options;
 pub use options::FfiAudioPlayOptions;
-pub(crate) use options::resolve_play_options;
+pub(crate) use options::{marker_positions, resolve_play_options};
 
 mod clip;
 pub use clip::acacia_audio_clip_generated;

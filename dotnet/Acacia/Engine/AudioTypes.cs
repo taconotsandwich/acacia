@@ -151,6 +151,12 @@ public readonly record struct AudioPlayOptions
     public float? StartTime { get; init; }
     /// <summary>Looping override.</summary>
     public bool? Loop { get; init; }
+    /// <summary>Source frame loop bounds, with an exclusive end. Supplying a region enables looping.</summary>
+    public AudioLoopRegion? LoopRegion { get; init; }
+    /// <summary>Marker positions in source seconds. A nonempty list replaces imported clip cues; marker indices refer to this list.</summary>
+    public IReadOnlyList<float>? MarkerPositions { get; init; }
+    /// <summary>Use imported clip cues when MarkerPositions is empty. Defaults to true; marker indices refer to AudioClipAsset.Cues.</summary>
+    public bool? UseClipMarkers { get; init; }
     /// <summary>Voice priority. Higher values are retained first under voice pressure.</summary>
     public byte? Priority { get; init; }
     /// <summary>Fade-in applied when the voice starts.</summary>
@@ -194,6 +200,8 @@ internal enum FfiAudioPlayOptionFlags : uint
     Occlusion = 1u << 10,
     StartSample = 1u << 11,
     Spatializer = 1u << 12,
+    IgnoreClipMarkers = 1u << 13,
+    LoopRegion = 1u << 14,
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -221,6 +229,8 @@ internal struct FfiAudioPlayOptions
     public float Occlusion;
     public float Obstruction;
     public ulong StartSample;
+    public ulong LoopStart;
+    public ulong LoopEnd;
 
     public static FfiAudioPlayOptions From(in AudioPlayOptions options)
     {
@@ -228,6 +238,14 @@ internal struct FfiAudioPlayOptions
 
         var ffi = new FfiAudioPlayOptions();
         var flags = FfiAudioPlayOptionFlags.None;
+        if (options.UseClipMarkers == false)
+            flags |= FfiAudioPlayOptionFlags.IgnoreClipMarkers;
+        if (options.LoopRegion is { } loopRegion)
+        {
+            flags |= FfiAudioPlayOptionFlags.LoopRegion;
+            ffi.LoopStart = loopRegion.Start;
+            ffi.LoopEnd = loopRegion.End;
+        }
         if (options.Spatializer is not null)
             flags |= FfiAudioPlayOptionFlags.Spatializer;
 

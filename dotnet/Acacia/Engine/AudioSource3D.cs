@@ -32,26 +32,23 @@ public sealed partial class AudioSource3D : Component3D
         AudioGuards.RequirePlayOptions(options, nameof(options));
         unsafe
         {
-            byte[]? spatializerBytes = options.Spatializer is { } renderer
-                ? System.Text.Encoding.UTF8.GetBytes(renderer.Name) : null;
-            fixed (byte* spatializerName = spatializerBytes)
-            {
-                using var preset = new AudioPresetScope(options.Preset);
-                FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
-                uint voiceId;
-                StatusCode status = NativeMethods.acacia_audio_source3d_play(
-                    Entity.Inner,
-                    0,
-                    (nint)(&ffiOptions),
-                    (nint)spatializerName,
-                    (uint)(spatializerBytes?.Length ?? 0),
-                    preset.Pointer,
-                    (nint)(&voiceId));
-                if (status != StatusCode.Ok)
-                    throw new InvalidOperationException(NativeErrors.Describe("Audio source 3D play failed", status));
+            using var scope = new AudioPlayScope(options);
+            FfiAudioPlayOptions ffiOptions = scope.Value;
+            uint voiceId;
+            StatusCode status = NativeMethods.acacia_audio_source3d_play(
+                Entity.Inner,
+                0,
+                (nint)(&ffiOptions),
+                scope.SpatializerName,
+                scope.SpatializerLength,
+                scope.Preset,
+                scope.MarkerPositions,
+                scope.MarkerCount,
+                (nint)(&voiceId));
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio source 3D play failed", status));
 
-                return new AudioVoice(voiceId);
-            }
+            return new AudioVoice(voiceId);
         }
     }
 

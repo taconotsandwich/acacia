@@ -971,6 +971,8 @@ struct acacia_audio_play_options {
     float occlusion;
     float obstruction;
     uint64_t start_sample;
+    uint64_t loop_start;
+    uint64_t loop_end;
 };
 
 struct acacia_ffi_network_identity {
@@ -1970,9 +1972,9 @@ acacia_status_code acacia_audio_mixer_set_bus_soloed(uint32_t bus_id, uint8_t so
 uint8_t acacia_audio_mixer_get_bus_soloed(uint32_t bus_id);
 acacia_status_code acacia_audio_get_stream_buffers(acacia_audio_stream_buffer_options* out);
 acacia_status_code acacia_audio_set_stream_buffers(const acacia_audio_stream_buffer_options* options);
-acacia_status_code acacia_audio_play_oscillator(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, uint32_t* out);
-acacia_status_code acacia_audio_play_oscillator_at(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, uint8_t dimension, float x, float y, float z, uint32_t* out);
-acacia_status_code acacia_audio_play_oscillator_attached(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, acacia_entity entity, uint8_t dimension, uint32_t* out);
+acacia_status_code acacia_audio_play_oscillator(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, uint32_t* out);
+acacia_status_code acacia_audio_play_oscillator_at(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, uint8_t dimension, float x, float y, float z, uint32_t* out);
+acacia_status_code acacia_audio_play_oscillator_attached(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, acacia_entity entity, uint8_t dimension, uint32_t* out);
 acacia_status_code acacia_audio_voice_set_oscillator(uint32_t voice, const acacia_audio_oscillator_options* options);
 acacia_status_code acacia_audio_voice_get_oscillator(uint32_t voice, acacia_audio_oscillator_options* out);
 acacia_status_code acacia_audio_pcm_stream_open(const acacia_audio_pcm_stream_options* options, uint64_t* out, uint32_t* voice);
@@ -2568,18 +2570,18 @@ acacia_status_code acacia_line_renderer3d_set_end_cap_vertices(acacia_entity ent
 acacia_status_code acacia_line_renderer3d_set_use_world_space(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_line_renderer3d_set_alignment(acacia_entity entity, int32_t value);
 acacia_status_code acacia_line_renderer3d_set_texture_mode(acacia_entity entity, int32_t value);
-acacia_status_code acacia_audio_play(uint64_t asset_handle, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, uint32_t* out_voice_id);
-acacia_status_code acacia_audio_play_at(uint64_t asset_handle, acacia_vec3 position, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, uint32_t* out_voice_id);
-acacia_status_code acacia_audio_play_at_2d(uint64_t asset_handle, acacia_vec2 position, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_play(uint64_t asset_handle, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_play_at(uint64_t asset_handle, acacia_vec3 position, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_play_at_2d(uint64_t asset_handle, acacia_vec2 position, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, uint32_t* out_voice_id);
 acacia_status_code acacia_audio_source3d_add(acacia_entity entity);
-acacia_status_code acacia_audio_source3d_play(acacia_entity entity, uint64_t asset_handle, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_source3d_play(acacia_entity entity, uint64_t asset_handle, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, uint32_t* out_voice_id);
 acacia_status_code acacia_audio_source3d_set_sound(acacia_entity entity, uint64_t asset_handle);
 acacia_status_code acacia_audio_source3d_clear_sound(acacia_entity entity);
 uint8_t acacia_audio_source3d_has_sound(acacia_entity entity);
 acacia_status_code acacia_audio_source3d_pause_all(acacia_entity entity);
 acacia_status_code acacia_audio_source3d_resume_all(acacia_entity entity);
 acacia_status_code acacia_audio_source2d_add(acacia_entity entity);
-acacia_status_code acacia_audio_source2d_play(acacia_entity entity, uint64_t asset_handle, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_source2d_play(acacia_entity entity, uint64_t asset_handle, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, uint32_t* out_voice_id);
 acacia_status_code acacia_audio_source2d_set_sound(acacia_entity entity, uint64_t asset_handle);
 acacia_status_code acacia_audio_source2d_clear_sound(acacia_entity entity);
 uint8_t acacia_audio_source2d_has_sound(acacia_entity entity);

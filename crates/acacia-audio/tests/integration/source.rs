@@ -26,20 +26,50 @@ use super::support::{
     source_world_with_queue_capacity, written,
 };
 
+/// Starts the entity's 3D source for `asset` with no spatializer, preset or markers.
+fn start3d(entity: FfiEntity, asset: u64, out: Out<'_, u32>) -> StatusCode {
+    // SAFETY: the spatializer name and the markers are null with zero lengths.
+    unsafe {
+        acacia_audio_source3d_play(
+            entity,
+            asset,
+            None,
+            std::ptr::null(),
+            0,
+            None,
+            std::ptr::null(),
+            0,
+            out,
+        )
+    }
+}
+
+/// Starts the entity's 2D source for `asset` with no spatializer, preset or markers.
+fn start2d(entity: FfiEntity, asset: u64, out: Out<'_, u32>) -> StatusCode {
+    // SAFETY: the spatializer name and the markers are null with zero lengths.
+    unsafe {
+        acacia_audio_source2d_play(
+            entity,
+            asset,
+            None,
+            std::ptr::null(),
+            0,
+            None,
+            std::ptr::null(),
+            0,
+            out,
+        )
+    }
+}
+
 /// The voice the entity's 3D source starts for `asset`.
 fn play3d(entity: FfiEntity, asset: u64) -> Result<u32, StatusCode> {
-    written(|out| {
-        // SAFETY: the spatializer name is null with a zero length.
-        unsafe { acacia_audio_source3d_play(entity, asset, None, std::ptr::null(), 0, None, out) }
-    })
+    written(|out| start3d(entity, asset, out))
 }
 
 /// The voice the entity's 2D source starts for `asset`.
 fn play2d(entity: FfiEntity, asset: u64) -> Result<u32, StatusCode> {
-    written(|out| {
-        // SAFETY: the spatializer name is null with a zero length.
-        unsafe { acacia_audio_source2d_play(entity, asset, None, std::ptr::null(), 0, None, out) }
-    })
+    written(|out| start2d(entity, asset, out))
 }
 
 fn ffi_source_data() -> FfiAudioSource {
@@ -568,18 +598,8 @@ fn a_disabled_source_refuses_to_play_in_both_domains() {
         scope.with_mut(|world| assert!(world.set_component_enabled::<AudioSource2D>(e2d, false)));
 
         let handle = make_audio_handle();
-        let played3d = kept(u32::MAX, |out| {
-            // SAFETY: the spatializer name is null with a zero length.
-            unsafe {
-                acacia_audio_source3d_play(entity3d, handle, None, std::ptr::null(), 0, None, out)
-            }
-        });
-        let played2d = kept(u32::MAX, |out| {
-            // SAFETY: the spatializer name is null with a zero length.
-            unsafe {
-                acacia_audio_source2d_play(entity2d, handle, None, std::ptr::null(), 0, None, out)
-            }
-        });
+        let played3d = kept(u32::MAX, |out| start3d(entity3d, handle, out));
+        let played2d = kept(u32::MAX, |out| start2d(entity2d, handle, out));
 
         assert_eq!(played3d, (StatusCode::InvalidArgument, u32::MAX));
         assert_eq!(played2d, (StatusCode::InvalidArgument, u32::MAX));

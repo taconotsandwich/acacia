@@ -5,27 +5,43 @@ fn render_markers(
     pitch: f32,
     chunk: usize,
     streamed: bool,
+    imported: bool,
 ) -> Vec<crate::VoiceMarker> {
     let config = AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
-    let clip = AudioClip::buffered(
+    let mut clip = AudioClip::buffered(
         Arc::from([0.25; 32]),
         source_rate,
         1,
         32,
         32.0 / f64::from(source_rate),
     );
+    if imported {
+        clip.metadata = Arc::new(crate::AudioClipMetadata {
+            cues: [0, 7, 9, 18]
+                .map(|frame| crate::AudioCue {
+                    frame,
+                    ..Default::default()
+                })
+                .to_vec(),
+            ..Default::default()
+        });
+    }
     let voice = audio
         .play(
             &clip,
             &PlayOptions {
                 pitch,
                 loop_region: Some(7..19),
-                marker_positions: [0, 7, 9, 18]
-                    .map(|frame| frame as f32 / source_rate as f32)
-                    .to_vec(),
+                marker_positions: if imported {
+                    Vec::new()
+                } else {
+                    [0, 7, 9, 18]
+                        .map(|frame| frame as f32 / source_rate as f32)
+                        .to_vec()
+                },
                 ..Default::default()
             },
         )
@@ -90,13 +106,15 @@ fn fractional_loop_markers_match_source_frame_crossings_for_every_callback_size(
     for rate in [8_000, 44_100, 48_000] {
         for pitch in [0.7, 1.0, 1.3] {
             let expected = expected_markers(rate, pitch);
-            for streamed in [false, true] {
-                for chunk in [1, 3, 7, 32, 128] {
-                    assert_eq!(
-                        render_markers(rate, pitch, chunk, streamed),
-                        expected,
-                        "rate={rate}, pitch={pitch}, chunk={chunk}, streamed={streamed}"
-                    );
+            for imported in [false, true] {
+                for streamed in [false, true] {
+                    for chunk in [1, 3, 7, 32, 128] {
+                        assert_eq!(
+                            render_markers(rate, pitch, chunk, streamed, imported),
+                            expected,
+                            "rate={rate}, pitch={pitch}, chunk={chunk}, streamed={streamed}, imported={imported}"
+                        );
+                    }
                 }
             }
         }

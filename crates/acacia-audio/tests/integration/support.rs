@@ -131,8 +131,19 @@ pub fn blank_source_data() -> FfiAudioSource {
 /// with.
 pub fn play(asset: u64, options: Option<&FfiAudioPlayOptions>) -> Result<u32, StatusCode> {
     written(|out| {
-        // SAFETY: the spatializer name is null with a zero length.
-        unsafe { acacia_audio_play(asset, options, std::ptr::null(), 0, None, out) }
+        // SAFETY: the spatializer name and the markers are null with zero lengths.
+        unsafe {
+            acacia_audio_play(
+                asset,
+                options,
+                std::ptr::null(),
+                0,
+                None,
+                std::ptr::null(),
+                0,
+                out,
+            )
+        }
     })
 }
 
