@@ -202,7 +202,7 @@ public partial class SourceGeneratorTests
                 public sealed class Parent : Component {}
                 public sealed class Children : Component {}
                 public sealed class Name : Component {}
-                public sealed class GameTag : Component {}
+                public sealed class Tags : Component {}
                 public sealed class Disabled : Component {}
                 public sealed class Tilemap2D : Component {}
                 public sealed class ColliderProps3D : Component {}
@@ -218,7 +218,7 @@ public partial class SourceGeneratorTests
                 [RequireComponent(typeof(Parent))]
                 [RequireComponent(typeof(Children))]
                 [RequireComponent(typeof(Name))]
-                [RequireComponent(typeof(GameTag))]
+                [RequireComponent(typeof(Tags))]
                 [RequireComponent(typeof(Disabled))]
                 [RequireComponent(typeof(Tilemap2D))]
                 [RequireComponent(typeof(ColliderProps3D))]
@@ -261,7 +261,7 @@ public partial class SourceGeneratorTests
             "Parent",
             "Children",
             "Name",
-            "GameTag",
+            "Tags",
             "Disabled",
             "Tilemap2D",
             "ColliderProps3D",
@@ -281,7 +281,7 @@ public partial class SourceGeneratorTests
             "acacia.core.Parent",
             "acacia.core.Children",
             "acacia.core.Name",
-            "acacia.core.GameTag",
+            "acacia.core.Tags",
             "acacia.core.Disabled",
             "acacia.render2d.Tilemap2D",
             "acacia.physics3d.ColliderProps3D",

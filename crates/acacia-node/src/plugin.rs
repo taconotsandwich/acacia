@@ -14,6 +14,7 @@ mod lifecycle;
 mod registry;
 #[path = "plugin/runtime.rs"]
 mod runtime;
+mod tags;
 #[path = "plugin/world_io.rs"]
 mod world_io;
 

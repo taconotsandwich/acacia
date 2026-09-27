@@ -13,13 +13,15 @@ public static class World
             unsafe
             {
                 int count = NativeMethods.acacia_node_get_root_count();
-                if (count <= 0) return Array.Empty<Node>();
+                if (count < 0) throw new InvalidOperationException("Invalid or unregistered tag query.");
+            if (count == 0) return Array.Empty<Node>();
 
                 Entity[] entities = new Entity[count];
                 fixed (Entity* ptr = entities)
                 {
                     int written = NativeMethods.acacia_node_get_roots((IntPtr)ptr, count);
-                    if (written <= 0) return Array.Empty<Node>();
+                    if (written < 0 || written > entities.Length) throw new InvalidOperationException("Tag search changed during read.");
+                if (written == 0) return Array.Empty<Node>();
                     if (written < count)
                         count = written;
                 }
@@ -154,30 +156,34 @@ public static class World
         return current;
     }
 
-    /// <summary>Return all live nodes in a group.</summary>
-    public static IReadOnlyList<Node> GetNodesInGroup(string group)
+    /// <summary>Return all live nodes in a tag.</summary>
+    public static IReadOnlyList<Node> FindTags(TagQuery query, ActivityPolicy activity)
     {
-        RuntimeReferenceGuards.RequireName(group, nameof(group));
+        ArgumentNullException.ThrowIfNull(query);
+        if (!Enum.IsDefined(activity)) throw new ArgumentOutOfRangeException(nameof(activity));
         unsafe
         {
-            byte[] groupBytes = RuntimeReferenceGuards.GetUtf8Bytes(group, nameof(group));
+            byte[] tagBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(query.Encode() + "\0");
             int count;
-            fixed (byte* groupPtr = groupBytes)
+            fixed (byte* tagPtr = tagBytes)
             {
-                count = NativeMethods.acacia_node_find_by_group((IntPtr)groupPtr, groupBytes.Length, IntPtr.Zero, 0);
+                count = NativeMethods.acacia_node_find_tags((IntPtr)tagPtr, tagBytes.Length - 1, (byte)query.Mode, (byte)query.Matching, (byte)activity, IntPtr.Zero, 0);
             }
-            if (count <= 0) return Array.Empty<Node>();
+            if (count < 0) throw new InvalidOperationException("Invalid or unregistered tag query.");
+            if (count == 0) return Array.Empty<Node>();
 
             Entity[] entities = new Entity[count];
-            fixed (byte* groupPtr = groupBytes)
+            fixed (byte* tagPtr = tagBytes)
             fixed (Entity* entPtr = entities)
             {
-                int written = NativeMethods.acacia_node_find_by_group(
-                    (IntPtr)groupPtr,
-                    groupBytes.Length,
+                int written = NativeMethods.acacia_node_find_tags(
+                    (IntPtr)tagPtr,
+                    tagBytes.Length - 1,
+                    (byte)query.Mode, (byte)query.Matching, (byte)activity,
                     (IntPtr)entPtr,
                     count);
-                if (written <= 0) return Array.Empty<Node>();
+                if (written < 0 || written > entities.Length) throw new InvalidOperationException("Tag search changed during read.");
+                if (written == 0) return Array.Empty<Node>();
                 if (written < count)
                     count = written;
             }
@@ -189,26 +195,27 @@ public static class World
         }
     }
 
-    /// <summary>Find live nodes for several groups into fixed-stride output slots.</summary>
-    internal static void GetNodesInGroups(
-        ReadOnlySpan<string> groups,
+    /// <summary>Find live nodes for several tags into fixed-stride output slots.</summary>
+    internal static void FindTagsBatch(
+        ReadOnlySpan<string> tags, ActivityPolicy activity,
         Span<int> counts,
         Span<Node?> nodes,
-        int nodesPerGroup)
+        int nodesPerTag)
     {
-        int groupCount = groups.Length;
-        if (counts.Length < groupCount)
-            throw new ArgumentException("Destination count span is shorter than the group batch.", nameof(counts));
-        if (groupCount == 0)
+        if (!Enum.IsDefined(activity)) throw new ArgumentOutOfRangeException(nameof(activity));
+        int tagCount = tags.Length;
+        if (counts.Length < tagCount)
+            throw new ArgumentException("Destination count span is shorter than the tag batch.", nameof(counts));
+        if (tagCount == 0)
             return;
-        if (nodesPerGroup < 0)
-            throw new ArgumentOutOfRangeException(nameof(nodesPerGroup), "Nodes per group must be non-negative.");
-        if (nodesPerGroup > 0 && groupCount > nodes.Length / nodesPerGroup)
-            throw new ArgumentException("Destination node span is shorter than the batched group stride.", nameof(nodes));
+        if (nodesPerTag < 0)
+            throw new ArgumentOutOfRangeException(nameof(nodesPerTag), "Nodes per tag must be non-negative.");
+        if (nodesPerTag > 0 && tagCount > nodes.Length / nodesPerTag)
+            throw new ArgumentException("Destination node span is shorter than the batched tag stride.", nameof(nodes));
 
-        var encoded = EncodeGroupBatch(groups);
-        var nativeCounts = new int[groupCount];
-        int outputLength = groupCount * nodesPerGroup;
+        var encoded = EncodeTagBatch(tags);
+        var nativeCounts = new int[tagCount];
+        int outputLength = tagCount * nodesPerTag;
         var nativeNodes = outputLength == 0 ? Array.Empty<Entity>() : new Entity[outputLength];
 
         unsafe
@@ -219,21 +226,22 @@ public static class World
             fixed (Entity* nodePtr = nativeNodes)
             fixed (int* countPtr = nativeCounts)
             {
-                var status = NativeMethods.acacia_node_find_by_group_batch(
+                var status = NativeMethods.acacia_node_find_tags_batch(
                     (IntPtr)bytesPtr,
                     encoded.Bytes.Length,
                     (IntPtr)offsetPtr,
                     (IntPtr)lengthPtr,
+                    0, 0, (byte)activity,
                     outputLength == 0 ? IntPtr.Zero : (IntPtr)nodePtr,
                     (IntPtr)countPtr,
-                    nodesPerGroup,
-                    (UIntPtr)groupCount);
+                    nodesPerTag,
+                    (UIntPtr)tagCount);
                 if (status != StatusCode.Ok)
-                    throw new InvalidOperationException(NativeErrors.Describe("Node group batch lookup failed", status));
+                    throw new InvalidOperationException(NativeErrors.Describe("Node tag batch lookup failed", status));
             }
         }
 
-        CopyGroupBatchResults(nativeCounts, nativeNodes, counts, nodes, groupCount, nodesPerGroup);
+        CopyTagBatchResults(nativeCounts, nativeNodes, counts, nodes, tagCount, nodesPerTag);
     }
 
     internal static void ApplySpawnOptions(Node node, SpawnOptions options)
@@ -252,53 +260,54 @@ public static class World
                     : ReparentMode.KeepLocalPose);
     }
 
-    private static (byte[] Bytes, int[] Offsets, int[] Lengths) EncodeGroupBatch(ReadOnlySpan<string> groups)
+    private static (byte[] Bytes, int[] Offsets, int[] Lengths) EncodeTagBatch(ReadOnlySpan<string> tags)
     {
-        int count = groups.Length;
-        var encodedGroups = new byte[count][];
+        int count = tags.Length;
+        var encodedTags = new byte[count][];
         var offsets = new int[count];
         var lengths = new int[count];
         int totalLength = 0;
 
         for (int i = 0; i < count; i++)
         {
-            string group = groups[i];
-            byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(group, $"{nameof(groups)}[{i}]");
+            string tag = tags[i];
+            TagQuery.ValidateName(tag);
+            byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(tag, $"{nameof(tags)}[{i}]");
             if (totalLength > int.MaxValue - bytes.Length)
-                throw new ArgumentException("Encoded group batch is too large.", nameof(groups));
-            encodedGroups[i] = bytes;
+                throw new ArgumentException("Encoded tag batch is too large.", nameof(tags));
+            encodedTags[i] = bytes;
             lengths[i] = bytes.Length;
             totalLength += bytes.Length;
         }
 
-        var groupBytes = new byte[totalLength];
+        var tagBytes = new byte[totalLength];
         int offset = 0;
         for (int i = 0; i < count; i++)
         {
-            byte[] bytes = encodedGroups[i];
+            byte[] bytes = encodedTags[i];
             offsets[i] = offset;
-            Buffer.BlockCopy(bytes, 0, groupBytes, offset, bytes.Length);
+            Buffer.BlockCopy(bytes, 0, tagBytes, offset, bytes.Length);
             offset += bytes.Length;
         }
 
-        return (groupBytes, offsets, lengths);
+        return (tagBytes, offsets, lengths);
     }
 
-    private static void CopyGroupBatchResults(
+    private static void CopyTagBatchResults(
         int[] nativeCounts,
         Entity[] nativeNodes,
         Span<int> counts,
         Span<Node?> nodes,
-        int groupCount,
-        int nodesPerGroup)
+        int tagCount,
+        int nodesPerTag)
     {
-        for (int groupIndex = 0; groupIndex < groupCount; groupIndex++)
+        for (int tagIndex = 0; tagIndex < tagCount; tagIndex++)
         {
-            int total = Math.Max(nativeCounts[groupIndex], 0);
-            counts[groupIndex] = total;
+            int total = Math.Max(nativeCounts[tagIndex], 0);
+            counts[tagIndex] = total;
 
-            int written = nodesPerGroup == 0 ? 0 : Math.Min(total, nodesPerGroup);
-            int offset = groupIndex * nodesPerGroup;
+            int written = nodesPerTag == 0 ? 0 : Math.Min(total, nodesPerTag);
+            int offset = tagIndex * nodesPerTag;
             for (int nodeIndex = 0; nodeIndex < written; nodeIndex++)
             {
                 Entity entity = nativeNodes[offset + nodeIndex];

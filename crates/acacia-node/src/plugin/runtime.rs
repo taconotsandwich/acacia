@@ -7,7 +7,7 @@ use acacia_core::Entity;
 use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use acacia_ecs::disable::Disabled;
 use acacia_ecs::hierarchy::{Children, Parent};
-use acacia_ecs::tags::{GameTag, Layers, Name};
+use acacia_ecs::tags::{Layers, Name, Tags};
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 #[cfg(feature = "dimension-3d")]
@@ -44,7 +44,7 @@ pub fn register_node_runtime_components(world: &mut World) {
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     Name::register(world);
-    GameTag::register(world);
+    Tags::register(world);
     world.register_clonable_component::<Disabled>("Disabled");
     NodeInstance::register(world);
     NodeInstanceSource::register(world);
@@ -112,6 +112,7 @@ pub fn ensure_node_runtime(world: &mut World) {
         register_disabled_node_descriptor(&mut registry);
     }
     register_layers_node_descriptor(&mut registry);
+    super::tags::register_tags_descriptor(&mut registry);
     world.insert_resource(registry);
 
     ensure_node_asset_server(world);
@@ -163,6 +164,7 @@ pub fn create_node(world: &mut World, dimension: NodeDimension) -> Entity {
         }
     }
     world.add_component(entity, Layers::default());
+    world.add_component(entity, Tags::default());
     entity
 }
 

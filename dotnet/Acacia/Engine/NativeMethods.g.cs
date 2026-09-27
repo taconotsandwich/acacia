@@ -8525,50 +8525,6 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Read the entity's tag into a UTF-8 buffer. Returns bytes written or negative if buffer too small.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_tag")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_entity_get_tag_native(Entity entity, IntPtr out_buf, int buf_len);
-
-    internal static int acacia_entity_get_tag(Entity entity, IntPtr out_buf, int buf_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_entity_get_tag_native(entity, out_buf, buf_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_entity_get_tag_native(entity, out_buf, buf_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_tag", __ffiStart);
-        }
-    }
-
-    /// <summary>Set the entity's tag string.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_tag")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_set_tag_native(Entity entity, IntPtr tag_ptr, int tag_len);
-
-    internal static StatusCode acacia_entity_set_tag(Entity entity, IntPtr tag_ptr, int tag_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_entity_set_tag_native(entity, tag_ptr, tag_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_entity_set_tag_native(entity, tag_ptr, tag_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_set_tag", __ffiStart);
-        }
-    }
-
     /// <summary>Get the entity's physics/rendering layer index.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_layer")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8699,28 +8655,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_find_entity_by_name", __ffiStart);
-        }
-    }
-
-    /// <summary>Find all entities with the given tag. Returns the number of entities found.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_find_entities_by_tag")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_find_entities_by_tag_native(IntPtr tag_ptr, int tag_len, IntPtr out_buf, int buf_len);
-
-    internal static int acacia_find_entities_by_tag(IntPtr tag_ptr, int tag_len, IntPtr out_buf, int buf_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_find_entities_by_tag_native(tag_ptr, tag_len, out_buf, buf_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_find_entities_by_tag_native(tag_ptr, tag_len, out_buf, buf_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_find_entities_by_tag", __ffiStart);
         }
     }
 
@@ -15068,28 +15002,6 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Find all user-facing Nodes with the given tag. Returns the number of nodes found.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_find_by_tag")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_node_find_by_tag_native(IntPtr tag_ptr, int tag_len, IntPtr out_buf, int buf_len);
-
-    internal static int acacia_node_find_by_tag(IntPtr tag_ptr, int tag_len, IntPtr out_buf, int buf_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_node_find_by_tag_native(tag_ptr, tag_len, out_buf, buf_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_node_find_by_tag_native(tag_ptr, tag_len, out_buf, buf_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_find_by_tag", __ffiStart);
-        }
-    }
-
     /// <summary>Find a live user-facing Node by its 16-byte UUID.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_find_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15153,116 +15065,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_get_roots", __ffiStart);
-        }
-    }
-
-    /// <summary>Add a live Node to a named group.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_group_add")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_node_group_add_native(Entity entity, IntPtr group_ptr, int group_len);
-
-    internal static StatusCode acacia_node_group_add(Entity entity, IntPtr group_ptr, int group_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_node_group_add_native(entity, group_ptr, group_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_node_group_add_native(entity, group_ptr, group_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_group_add", __ffiStart);
-        }
-    }
-
-    /// <summary>Remove a live Node from a named group.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_group_remove")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_node_group_remove_native(Entity entity, IntPtr group_ptr, int group_len);
-
-    internal static StatusCode acacia_node_group_remove(Entity entity, IntPtr group_ptr, int group_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_node_group_remove_native(entity, group_ptr, group_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_node_group_remove_native(entity, group_ptr, group_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_group_remove", __ffiStart);
-        }
-    }
-
-    /// <summary>Return whether a live Node belongs to a named group.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_group_contains")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_node_group_contains_native(Entity entity, IntPtr group_ptr, int group_len);
-
-    internal static byte acacia_node_group_contains(Entity entity, IntPtr group_ptr, int group_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_node_group_contains_native(entity, group_ptr, group_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_node_group_contains_native(entity, group_ptr, group_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_group_contains", __ffiStart);
-        }
-    }
-
-    /// <summary>Find all live Nodes in a named group. Returns the total match count.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_find_by_group")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_node_find_by_group_native(IntPtr group_ptr, int group_len, IntPtr out_buf, int buf_len);
-
-    internal static int acacia_node_find_by_group(IntPtr group_ptr, int group_len, IntPtr out_buf, int buf_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_node_find_by_group_native(group_ptr, group_len, out_buf, buf_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_node_find_by_group_native(group_ptr, group_len, out_buf, buf_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_find_by_group", __ffiStart);
-        }
-    }
-
-    /// <summary>Find live Nodes for several groups in one world scan. Writes total match counts and up to nodes_per_group entities per group into fixed-stride slots.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_find_by_group_batch")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_node_find_by_group_batch_native(IntPtr group_bytes, int group_bytes_len, IntPtr group_offsets, IntPtr group_lens, IntPtr out_buf, IntPtr out_counts, int nodes_per_group, UIntPtr group_count);
-
-    internal static StatusCode acacia_node_find_by_group_batch(IntPtr group_bytes, int group_bytes_len, IntPtr group_offsets, IntPtr group_lens, IntPtr out_buf, IntPtr out_counts, int nodes_per_group, UIntPtr group_count)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_node_find_by_group_batch_native(group_bytes, group_bytes_len, group_offsets, group_lens, out_buf, out_counts, nodes_per_group, group_count);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_node_find_by_group_batch_native(group_bytes, group_bytes_len, group_offsets, group_lens, out_buf, out_counts, nodes_per_group, group_count);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_find_by_group_batch", __ffiStart);
         }
     }
 
@@ -15571,6 +15373,111 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_clone", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_tags_change")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_node_tags_change_native(Entity entity, IntPtr ptr, int len, byte operation);
+
+    internal static StatusCode acacia_node_tags_change(Entity entity, IntPtr ptr, int len, byte operation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_tags_change_native(entity, ptr, len, operation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_tags_change_native(entity, ptr, len, operation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_tags_change", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_tags_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_node_tags_get_native(Entity entity, IntPtr @out, int capacity);
+
+    internal static int acacia_node_tags_get(Entity entity, IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_tags_get_native(entity, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_tags_get_native(entity, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_tags_get", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_tags_match")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_node_tags_match_native(Entity entity, IntPtr ptr, int len, byte mode, byte matching);
+
+    internal static int acacia_node_tags_match(Entity entity, IntPtr ptr, int len, byte mode, byte matching)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_tags_match_native(entity, ptr, len, mode, matching);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_tags_match_native(entity, ptr, len, mode, matching);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_tags_match", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_find_tags")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_node_find_tags_native(IntPtr ptr, int len, byte mode, byte matching, byte activity, IntPtr @out, int capacity);
+
+    internal static int acacia_node_find_tags(IntPtr ptr, int len, byte mode, byte matching, byte activity, IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_find_tags_native(ptr, len, mode, matching, activity, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_find_tags_native(ptr, len, mode, matching, activity, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_find_tags", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_find_tags_batch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_node_find_tags_batch_native(IntPtr bytes, int len, IntPtr offsets, IntPtr lengths, byte mode, byte matching, byte activity, IntPtr @out, IntPtr counts, int stride, UIntPtr count);
+
+    internal static StatusCode acacia_node_find_tags_batch(IntPtr bytes, int len, IntPtr offsets, IntPtr lengths, byte mode, byte matching, byte activity, IntPtr @out, IntPtr counts, int stride, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_find_tags_batch_native(bytes, len, offsets, lengths, mode, matching, activity, @out, counts, stride, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_find_tags_batch_native(bytes, len, offsets, lengths, mode, matching, activity, @out, counts, stride, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_find_tags_batch", __ffiStart);
         }
     }
 

@@ -50,26 +50,6 @@ params = [
 doc = "Check whether each entity in a batch is still alive."
 
 [[functions]]
-name = "acacia_entity_get_tag"
-returns = "i32"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out_buf", type = "*mut u8" },
-    { name = "buf_len", type = "i32" },
-]
-doc = "Read the entity's tag into a UTF-8 buffer. Returns bytes written or negative if buffer too small."
-
-[[functions]]
-name = "acacia_entity_set_tag"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "tag_ptr", type = "*const u8" },
-    { name = "tag_len", type = "i32" },
-]
-doc = "Set the entity's tag string."
-
-[[functions]]
 name = "acacia_entity_get_layer"
 returns = "i32"
 params = [{ name = "entity", type = "Entity" }]

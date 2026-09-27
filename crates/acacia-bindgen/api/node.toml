@@ -86,17 +86,6 @@ params = [
 doc = "Find a user-facing Node by name. Returns a null entity if not found."
 
 [[functions]]
-name = "acacia_node_find_by_tag"
-returns = "i32"
-params = [
-    { name = "tag_ptr", type = "*const u8" },
-    { name = "tag_len", type = "i32" },
-    { name = "out_buf", type = "*mut Entity" },
-    { name = "buf_len", type = "i32" },
-]
-doc = "Find all user-facing Nodes with the given tag. Returns the number of nodes found."
-
-[[functions]]
 name = "acacia_node_find_by_id"
 returns = "StatusCode"
 params = [
@@ -119,62 +108,6 @@ params = [
     { name = "buf_len", type = "i32" },
 ]
 doc = "Write live root Node entities into a buffer. Returns the total root count."
-
-[[functions]]
-name = "acacia_node_group_add"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "group_ptr", type = "*const u8" },
-    { name = "group_len", type = "i32" },
-]
-doc = "Add a live Node to a named group."
-
-[[functions]]
-name = "acacia_node_group_remove"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "group_ptr", type = "*const u8" },
-    { name = "group_len", type = "i32" },
-]
-doc = "Remove a live Node from a named group."
-
-[[functions]]
-name = "acacia_node_group_contains"
-returns = "bool"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "group_ptr", type = "*const u8" },
-    { name = "group_len", type = "i32" },
-]
-doc = "Return whether a live Node belongs to a named group."
-
-[[functions]]
-name = "acacia_node_find_by_group"
-returns = "i32"
-params = [
-    { name = "group_ptr", type = "*const u8" },
-    { name = "group_len", type = "i32" },
-    { name = "out_buf", type = "*mut Entity" },
-    { name = "buf_len", type = "i32" },
-]
-doc = "Find all live Nodes in a named group. Returns the total match count."
-
-[[functions]]
-name = "acacia_node_find_by_group_batch"
-returns = "StatusCode"
-params = [
-    { name = "group_bytes", type = "*const u8" },
-    { name = "group_bytes_len", type = "i32" },
-    { name = "group_offsets", type = "*const i32" },
-    { name = "group_lens", type = "*const i32" },
-    { name = "out_buf", type = "*mut Entity" },
-    { name = "out_counts", type = "*mut i32" },
-    { name = "nodes_per_group", type = "i32" },
-    { name = "group_count", type = "usize" },
-]
-doc = "Find live Nodes for several groups in one world scan. Writes total match counts and up to nodes_per_group entities per group into fixed-stride slots."
 
 [[functions]]
 name = "acacia_node_load"
@@ -303,3 +236,63 @@ params = [
     { name = "out_entity", type = "*mut u64" },
 ]
 doc = "Clone a node and its entire subtree. Writes the cloned root entity to out_entity."
+
+[[functions]]
+name = "acacia_node_tags_change"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "operation", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_node_tags_get"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_node_tags_match"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "mode", type = "u8" },
+    { name = "matching", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_node_find_tags"
+returns = "i32"
+params = [
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "mode", type = "u8" },
+    { name = "matching", type = "u8" },
+    { name = "activity", type = "u8" },
+    { name = "out", type = "*mut Entity" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_node_find_tags_batch"
+returns = "StatusCode"
+params = [
+    { name = "bytes", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "offsets", type = "*const i32" },
+    { name = "lengths", type = "*const i32" },
+    { name = "mode", type = "u8" },
+    { name = "matching", type = "u8" },
+    { name = "activity", type = "u8" },
+    { name = "out", type = "*mut Entity" },
+    { name = "counts", type = "*mut i32" },
+    { name = "stride", type = "i32" },
+    { name = "count", type = "usize" },
+]

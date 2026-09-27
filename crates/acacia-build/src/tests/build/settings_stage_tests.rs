@@ -96,7 +96,8 @@ fn runtime_settings_skip_authoring_consumed_files() {
 
     let staged_project = ctx.build_dir.join("data/settings/project");
     assert!(staged_project.join("input.acaciadata").is_file());
-    for consumed in ["tags.acaciadata", "terrain.acaciadata"] {
+    assert!(staged_project.join("tags.acaciadata").is_file());
+    for consumed in ["terrain.acaciadata"] {
         assert!(
             !staged_project.join(consumed).exists(),
             "authoring-consumed '{consumed}' must not be staged"
@@ -110,7 +111,7 @@ fn runtime_settings_skip_authoring_consumed_files() {
     let manifest = decode_runtime_manifest(&ctx);
     assert_eq!(
         manifest.project_settings,
-        vec!["settings/project/input.acaciadata".to_string()],
+        vec!["settings/project/input.acaciadata".to_string(), "settings/project/tags.acaciadata".to_string()],
         "the manifest must list only provider-owned settings"
     );
 }

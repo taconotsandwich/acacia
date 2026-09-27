@@ -7,13 +7,3 @@ params = [
 ]
 doc = "Find an entity by name. Returns a null entity if not found."
 
-[[functions]]
-name = "acacia_find_entities_by_tag"
-returns = "i32"
-params = [
-    { name = "tag_ptr", type = "*const u8" },
-    { name = "tag_len", type = "i32" },
-    { name = "out_buf", type = "*mut Entity" },
-    { name = "buf_len", type = "i32" },
-]
-doc = "Find all entities with the given tag. Returns the number of entities found."

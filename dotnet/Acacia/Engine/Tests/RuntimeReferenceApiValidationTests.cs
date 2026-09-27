@@ -77,9 +77,9 @@ public class RuntimeReferenceApiValidationTests
 
         Assert.Throws<ArgumentException>(() => node.Name = " ");
         Assert.Throws<ArgumentException>(() => node.GetNode(default));
-        Assert.Throws<ArgumentException>(() => node.AddToGroup(" "));
-        Assert.Throws<ArgumentException>(() => node.RemoveFromGroup(" "));
-        Assert.Throws<ArgumentException>(() => node.IsInGroup(" "));
+        Assert.Throws<ArgumentException>(() => node.AddTag(" "));
+        Assert.Throws<ArgumentException>(() => node.RemoveTag(" "));
+        Assert.Throws<ArgumentException>(() => node.HasTag(" "));
         Assert.Throws<ArgumentOutOfRangeException>(() => node.Reparent(null, (ReparentMode)99));
         Assert.Throws<ArgumentOutOfRangeException>(() => node.DestroyAfter(TimeSpan.FromMilliseconds(-1)));
         Assert.Throws<InvalidEntityException>(() => node.Name);
@@ -102,7 +102,7 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<ArgumentException>(() => World.GetNode(default));
         Assert.Throws<ArgumentException>(() => World.GetNode(NodePath.Self));
         Assert.False(World.TryGetNode(NodeId.Empty, out _));
-        Assert.Throws<ArgumentException>(() => World.GetNodesInGroup(""));
+        Assert.Throws<ArgumentException>(() => World.FindTags(new TagQuery(new[] { "" }, TagQueryMode.Any), ActivityPolicy.Active));
         Node.Destroy(ReadOnlySpan<Node>.Empty);
         Assert.Throws<ArgumentException>(() => Node.Destroy(new Node[] { null! }));
     }

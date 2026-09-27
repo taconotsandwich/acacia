@@ -145,37 +145,8 @@ impl core::fmt::Display for Name {
     }
 }
 
-/// A string tag for categorizing entities (e.g. "Player", "Enemy").
-///
-/// Unlike the zero-sized `component::Tag` marker, this stores an actual string
-/// and is used by `acacia_find_entities_by_tag` for gameplay lookups.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component)]
-pub struct GameTag(pub String);
-
-impl GameTag {
-    pub fn new(tag: impl Into<String>) -> Self {
-        Self(tag.into())
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
-    pub fn register(world: &mut World) -> acacia_core::ComponentTypeId {
-        let id = world.register_clonable_component::<Self>("GameTag");
-        assert!(
-            world.component_registry().get(id).unwrap().clone_supported,
-            "GameTag must be clonable from its first registration"
-        );
-        id
-    }
-}
-
-impl core::fmt::Display for GameTag {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
+mod gameplay;
+pub use gameplay::{TagId, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags};
 
 #[cfg(test)]
 #[path = "tests/tags/mod.rs"]

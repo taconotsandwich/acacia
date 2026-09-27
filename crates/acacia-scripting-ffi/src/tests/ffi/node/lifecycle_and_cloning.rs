@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ecs::tags::{GameTag, Name};
+use acacia_ecs::tags::Name;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_node::LoadedNodeOwner;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};

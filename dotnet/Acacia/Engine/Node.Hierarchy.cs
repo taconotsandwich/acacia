@@ -275,40 +275,6 @@ public partial class Node
         return node != null;
     }
 
-    /// <summary>Add this node to a multi-membership group.</summary>
-    public void AddToGroup(string group)
-    {
-        RuntimeReferenceGuards.RequireName(group, nameof(group));
-        EnsureAlive();
-        WithUtf8(group, (ptr, len) =>
-        {
-            var status = NativeMethods.acacia_node_group_add(Inner, ptr, len);
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Node group add failed", status));
-        });
-    }
-
-    /// <summary>Remove this node from a group.</summary>
-    public void RemoveFromGroup(string group)
-    {
-        RuntimeReferenceGuards.RequireName(group, nameof(group));
-        EnsureAlive();
-        WithUtf8(group, (ptr, len) =>
-        {
-            var status = NativeMethods.acacia_node_group_remove(Inner, ptr, len);
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Node group remove failed", status));
-        });
-    }
-
-    /// <summary>Return whether this node belongs to a group.</summary>
-    public bool IsInGroup(string group)
-    {
-        RuntimeReferenceGuards.RequireName(group, nameof(group));
-        if (!IsAlive) return false;
-        return WithUtf8(group, (ptr, len) => NativeMethods.acacia_node_group_contains(Inner, ptr, len) != 0);
-    }
-
     public bool Equals(Node? other) => other != null && Inner.Bits == other.Inner.Bits;
     public override bool Equals(object? obj) => obj is Node node && Equals(node);
     public override int GetHashCode() => Inner.Bits.GetHashCode();

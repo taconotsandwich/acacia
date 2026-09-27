@@ -1,4 +1,4 @@
-use acacia_ecs::tags::{GameTag, Name};
+use acacia_ecs::tags::Name;
 use acacia_ecs::{IncludeInactive, Parent};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
@@ -36,58 +36,6 @@ pub unsafe extern "C" fn acacia_node_find_by_name(name_ptr: *const u8, name_len:
         FfiEntity(0)
     })
     .unwrap_or(FfiEntity(0))
-}
-
-/// Find all user-facing Nodes whose `GameTag` component matches.
-///
-/// Returns the total number of matching Nodes. If `out_buf` is non-null, writes
-/// up to `buf_len` entity handles into it.
-///
-/// # Safety
-///
-/// `tag_ptr` must point to valid UTF-8 bytes of length `tag_len`.
-/// `out_buf` must point to at least `buf_len` writable entity slots, or be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_node_find_by_tag(
-    tag_ptr: *const u8,
-    tag_len: i32,
-    out_buf: *mut FfiEntity,
-    buf_len: i32,
-) -> i32 {
-    if buf_len < 0 {
-        set_last_error("invalid tag output buffer length");
-        return 0;
-    }
-
-    let tag = match (unsafe { read_utf8(tag_ptr, tag_len, "tag") })
-        .and_then(|value| require_non_blank(value, "tag"))
-    {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-
-    with_world(|world| {
-        let mut count = 0i32;
-        for entity in world.entities(IncludeInactive) {
-            if !acacia_node::is_node_entity(world, entity) {
-                continue;
-            }
-            if world
-                .get_component::<GameTag>(entity)
-                .is_some_and(|component| component.0 == tag.as_str())
-            {
-                if !out_buf.is_null() && count < buf_len {
-                    unsafe {
-                        *out_buf.add(count as usize) = FfiEntity::from(entity);
-                    }
-                }
-                count += 1;
-            }
-        }
-
-        count
-    })
-    .unwrap_or(0)
 }
 
 /// Find a live user-facing Node by stable UUID.

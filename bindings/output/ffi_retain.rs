@@ -693,7 +693,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_get_rotation_2d();
         #[cfg(feature = "dimension-2d")]
         fn acacia_entity_get_rotation_2d_batch();
-        fn acacia_entity_get_tag();
         #[cfg(feature = "dimension-2d")]
         fn acacia_entity_get_transform_2d();
         #[cfg(feature = "dimension-3d")]
@@ -725,7 +724,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_set_rotation_2d();
         #[cfg(feature = "dimension-2d")]
         fn acacia_entity_set_rotation_2d_batch();
-        fn acacia_entity_set_tag();
         #[cfg(feature = "dimension-2d")]
         fn acacia_entity_set_transform_2d();
         #[cfg(feature = "dimension-2d")]
@@ -735,7 +733,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "dimension-3d")]
         fn acacia_entity_set_transform_3d_batch();
         fn acacia_field_map_load();
-        fn acacia_find_entities_by_tag();
         fn acacia_find_entity_by_name();
         fn acacia_get_last_error();
         #[cfg(feature = "acacia-rendering")]
@@ -1217,11 +1214,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_node_destroy();
         fn acacia_node_destroy_batch();
         fn acacia_node_destroy_deferred();
-        fn acacia_node_find_by_group();
-        fn acacia_node_find_by_group_batch();
         fn acacia_node_find_by_id();
         fn acacia_node_find_by_name();
-        fn acacia_node_find_by_tag();
+        fn acacia_node_find_tags();
+        fn acacia_node_find_tags_batch();
         fn acacia_node_get_dimension();
         fn acacia_node_get_id();
         fn acacia_node_get_loaded_count();
@@ -1229,9 +1225,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_node_get_loaded_root_id();
         fn acacia_node_get_root_count();
         fn acacia_node_get_roots();
-        fn acacia_node_group_add();
-        fn acacia_node_group_contains();
-        fn acacia_node_group_remove();
         fn acacia_node_is_loaded_root();
         fn acacia_node_is_node();
         fn acacia_node_load();
@@ -1244,6 +1237,9 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_node_load_is_complete();
         fn acacia_node_load_is_ready();
         fn acacia_node_load_progress();
+        fn acacia_node_tags_change();
+        fn acacia_node_tags_get();
+        fn acacia_node_tags_match();
         fn acacia_node_unload();
         #[cfg(feature = "acacia-persistence")]
         fn acacia_options_load();
@@ -2575,7 +2571,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_get_rotation_2d as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_entity_get_rotation_2d_batch as *const () as usize);
-    black_box(acacia_entity_get_tag as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_entity_get_transform_2d as *const () as usize);
     #[cfg(feature = "dimension-3d")]
@@ -2607,7 +2602,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_set_rotation_2d as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_entity_set_rotation_2d_batch as *const () as usize);
-    black_box(acacia_entity_set_tag as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_entity_set_transform_2d as *const () as usize);
     #[cfg(feature = "dimension-2d")]
@@ -2617,7 +2611,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_entity_set_transform_3d_batch as *const () as usize);
     black_box(acacia_field_map_load as *const () as usize);
-    black_box(acacia_find_entities_by_tag as *const () as usize);
     black_box(acacia_find_entity_by_name as *const () as usize);
     black_box(acacia_get_last_error as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
@@ -3099,11 +3092,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_node_destroy as *const () as usize);
     black_box(acacia_node_destroy_batch as *const () as usize);
     black_box(acacia_node_destroy_deferred as *const () as usize);
-    black_box(acacia_node_find_by_group as *const () as usize);
-    black_box(acacia_node_find_by_group_batch as *const () as usize);
     black_box(acacia_node_find_by_id as *const () as usize);
     black_box(acacia_node_find_by_name as *const () as usize);
-    black_box(acacia_node_find_by_tag as *const () as usize);
+    black_box(acacia_node_find_tags as *const () as usize);
+    black_box(acacia_node_find_tags_batch as *const () as usize);
     black_box(acacia_node_get_dimension as *const () as usize);
     black_box(acacia_node_get_id as *const () as usize);
     black_box(acacia_node_get_loaded_count as *const () as usize);
@@ -3111,9 +3103,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_node_get_loaded_root_id as *const () as usize);
     black_box(acacia_node_get_root_count as *const () as usize);
     black_box(acacia_node_get_roots as *const () as usize);
-    black_box(acacia_node_group_add as *const () as usize);
-    black_box(acacia_node_group_contains as *const () as usize);
-    black_box(acacia_node_group_remove as *const () as usize);
     black_box(acacia_node_is_loaded_root as *const () as usize);
     black_box(acacia_node_is_node as *const () as usize);
     black_box(acacia_node_load as *const () as usize);
@@ -3126,6 +3115,9 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_node_load_is_complete as *const () as usize);
     black_box(acacia_node_load_is_ready as *const () as usize);
     black_box(acacia_node_load_progress as *const () as usize);
+    black_box(acacia_node_tags_change as *const () as usize);
+    black_box(acacia_node_tags_get as *const () as usize);
+    black_box(acacia_node_tags_match as *const () as usize);
     black_box(acacia_node_unload as *const () as usize);
     #[cfg(feature = "acacia-persistence")]
     black_box(acacia_options_load as *const () as usize);

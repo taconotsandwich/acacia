@@ -13,7 +13,7 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "Parent" => "acacia.core.Parent".to_string(),
         "Children" => "acacia.core.Children".to_string(),
         "Name" => "acacia.core.Name".to_string(),
-        "GameTag" => "acacia.core.GameTag".to_string(),
+        "Tags" => "acacia.core.Tags".to_string(),
         "Disabled" => "acacia.core.Disabled".to_string(),
         "Camera3D" => "acacia.render3d.Camera3D".to_string(),
         "MeshFilter3D" => "acacia.render3d.MeshFilter3D".to_string(),

@@ -62,9 +62,10 @@ public class NodeBatchApiTests
 
         AssertNoPublicStaticMethod(
             typeof(World),
-            nameof(World.GetNodesInGroups),
+            nameof(World.FindTagsBatch),
             typeof(void),
             typeof(ReadOnlySpan<string>),
+                typeof(ActivityPolicy),
             typeof(Span<int>),
             typeof(Span<Node>),
             typeof(int));
@@ -92,11 +93,11 @@ public class NodeBatchApiTests
         Assert.Throws<ArgumentException>(() => Node.GetChildrenInternal(nodes, new int[1], Array.Empty<Node?>(), 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => Node.GetChildrenInternal(nodes, new int[1], new Node?[1], 0));
         Assert.Throws<ArgumentException>(() => Node.GetChildrenInternal(new Node[] { null! }, new int[1], new Node?[1], 1));
-        Assert.Throws<ArgumentException>(() => World.GetNodesInGroups(new[] { "Enemies" }, Array.Empty<int>(), new Node?[1], 1));
-        Assert.Throws<ArgumentException>(() => World.GetNodesInGroups(new[] { "Enemies" }, new int[1], Array.Empty<Node?>(), 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => World.GetNodesInGroups(new[] { "Enemies" }, new int[1], Array.Empty<Node?>(), -1));
-        Assert.Throws<ArgumentException>(() => World.GetNodesInGroups(new[] { "" }, new int[1], Array.Empty<Node?>(), 0));
-        Assert.Throws<ArgumentNullException>(() => World.GetNodesInGroups(new string[] { null! }, new int[1], Array.Empty<Node?>(), 0));
+        Assert.Throws<ArgumentException>(() => World.FindTagsBatch(new[] { "Enemies" }, ActivityPolicy.Active, Array.Empty<int>(), new Node?[1], 1));
+        Assert.Throws<ArgumentException>(() => World.FindTagsBatch(new[] { "Enemies" }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => World.FindTagsBatch(new[] { "Enemies" }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), -1));
+        Assert.Throws<ArgumentException>(() => World.FindTagsBatch(new[] { "" }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 0));
+        Assert.Throws<ArgumentNullException>(() => World.FindTagsBatch(new string[] { null! }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 0));
     }
 
     [Fact]
@@ -109,7 +110,7 @@ public class NodeBatchApiTests
         Node.GetChildCounts(Array.Empty<Node>(), Array.Empty<int>());
         Node.GetChildrenAt(Array.Empty<Node>(), Array.Empty<int>(), Array.Empty<Node?>());
         Node.GetChildrenInternal(Array.Empty<Node>(), Array.Empty<int>(), Array.Empty<Node?>(), 0);
-        World.GetNodesInGroups(Array.Empty<string>(), Array.Empty<int>(), Array.Empty<Node?>(), 0);
+        World.FindTagsBatch(Array.Empty<string>(), ActivityPolicy.Active, Array.Empty<int>(), Array.Empty<Node?>(), 0);
     }
 
     private static void AssertNoPublicStaticMethod(Type hostType, string name, Type returnType, params Type[] parameterTypes)
