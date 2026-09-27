@@ -228,6 +228,13 @@ impl MixerEngine {
                     bus.snapshot = ramp;
                 }
             }
+            AudioCommand::SetVoiceSend { voice_id, send } => {
+                if self.graph.find_bus_mut(send.bus).is_some()
+                    && let Some(voice) = self.voice_mut(&voice_id)
+                {
+                    let _ = crate::voice::routing::update_send(&mut voice.sends, send);
+                }
+            }
             command @ (AudioCommand::SetBusEffect { .. }
             | AudioCommand::SetBusEffectParam { .. }
             | AudioCommand::SetBusEffectBypass { .. }
@@ -427,6 +434,7 @@ impl MixerEngine {
         let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
         let volume = sanitize_volume(start.volume);
         ActiveVoice {
+            sends: [None; crate::voice::routing::MAX_VOICE_SENDS],
             effects: Default::default(),
             tail_remaining: None,
             spatializer: start.spatializer,

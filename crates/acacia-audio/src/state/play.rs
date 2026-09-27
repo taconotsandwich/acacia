@@ -183,6 +183,7 @@ impl AudioState {
             offset,
         );
         let tracked = TrackedVoice {
+            sends: [None; crate::voice::routing::MAX_VOICE_SENDS],
             effects: std::array::from_fn(|_| None),
             monitor: monitor.clone(),
             clip: Some(clip.clone()),

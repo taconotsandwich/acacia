@@ -167,6 +167,7 @@ impl MixerEngine {
             diagnostics.record_stream_underrun(underrun_frames);
 
             if let Some(bus_id) = bus {
+                let rendered_samples = finished.map_or(sample_count, |frames| frames * channels);
                 let bus_index = buses
                     .iter()
                     .position(|bus| bus.id == bus_id)
@@ -175,8 +176,27 @@ impl MixerEngine {
                     mix_add_to_len(
                         &mut buses[index].mix_buffer,
                         &scratch.processed,
-                        sample_count,
+                        rendered_samples,
                     );
+                }
+                for send in slot
+                    .as_ref()
+                    .expect("rendered voice")
+                    .sends
+                    .iter()
+                    .flatten()
+                {
+                    if let Some(bus) = buses.iter_mut().find(|bus| bus.id == send.bus) {
+                        let source = match send.tap {
+                            crate::SendTap::PreFader => &scratch.pre_fader,
+                            crate::SendTap::PostFader => &scratch.processed,
+                        };
+                        for (out, input) in
+                            bus.mix_buffer.iter_mut().zip(source).take(rendered_samples)
+                        {
+                            *out += input * send.level;
+                        }
+                    }
                 }
             }
 

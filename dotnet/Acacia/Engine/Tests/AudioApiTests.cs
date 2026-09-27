@@ -391,6 +391,14 @@ public class AudioApiTests
         Assert.Equal(new AudioVoice(42), effect.Voice);
         Assert.Throws<InvalidOperationException>(() => effect.Bus);
         Assert.Equal(2, effect.Slot);
+        Assert.Throws<ArgumentNullException>(() => voice.SetSend(null!, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetSend(AudioMixer.MasterBus, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetSend(AudioMixer.MasterBus, float.NaN));
+        Assert.Throws<InvalidOperationException>(() => voice.SetSend(AudioMixer.MasterBus, 1));
+        Assert.Throws<ArgumentNullException>(() => voice.GetSend(null!));
+        Assert.Throws<InvalidOperationException>(() => voice.GetSend(AudioMixer.MasterBus));
+        Assert.Throws<ArgumentNullException>(() => voice.RemoveSend(null!));
+        Assert.Throws<InvalidOperationException>(() => voice.RemoveSend(AudioMixer.MasterBus));
     }
 
     [Fact]

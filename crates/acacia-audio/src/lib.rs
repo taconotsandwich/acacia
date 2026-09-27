@@ -159,3 +159,5 @@ mod integration;
 pub mod testing {
     pub use crate::mixer::state::MixerEngine;
 }
+
+pub use voice::routing::VoiceSend;

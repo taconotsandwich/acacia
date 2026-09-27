@@ -1732,3 +1732,34 @@ returns = "i32"
 params = [
     { name = "voice", type = "u32" },
 ]
+
+[[functions]]
+name = "acacia_audio_voice_set_send"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "target", type = "u32" },
+    { name = "level", type = "f32" },
+    { name = "pre_fader", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_get_send"
+package = "acacia-audio"
+returns = "f32"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "target", type = "u32" },
+    { name = "pre_fader", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_remove_send"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "target", type = "u32" },
+    { name = "pre_fader", type = "u8" },
+]

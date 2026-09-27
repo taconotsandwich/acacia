@@ -25,7 +25,67 @@ fn world() -> (World, crossbeam_channel::Receiver<AudioCommand>) {
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
     world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(audio);
     (world, rx)
+}
+
+#[test]
+fn voice_send_ffi_preserves_taps_and_reports_rejected_changes() {
+    let (mut world, rx) = world();
+    let clip = acacia_audio::AudioClip::buffered(
+        std::sync::Arc::from([1.0; 4]),
+        48_000,
+        1,
+        4,
+        4.0 / 48_000.0,
+    );
+    let voice = world
+        .resource_mut::<AudioState>()
+        .play(&clip, &Default::default())
+        .unwrap();
+    rx.recv().unwrap();
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            acacia_audio_voice_set_send(voice.0, 701, 0.25, 0),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 0), 0.25);
+        assert_eq!(
+            acacia_audio_voice_remove_send(voice.0, 701, 0),
+            StatusCode::PoolFull
+        );
+        assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 0), 0.25);
+        assert!(
+            matches!(rx.recv().unwrap(), AudioCommand::SetVoiceSend { voice_id, send } if voice_id == voice && send.bus.0 == 701 && send.level == 0.25)
+        );
+        assert_eq!(
+            acacia_audio_voice_set_send(voice.0, 701, 0.5, 1),
+            StatusCode::Ok
+        );
+        rx.recv().unwrap();
+        assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 1), 0.5);
+        assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 0), 0.25);
+        assert_eq!(
+            acacia_audio_voice_set_send(voice.0, 701, 1.0, 2),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_voice_set_send(voice.0, 12345, 1.0, 0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_voice_set_send(voice.0, 701, f32::NAN, 0),
+            StatusCode::InvalidArgument
+        );
+        assert!(acacia_audio_voice_get_send(u32::MAX, 701, 0).is_nan());
+        assert_eq!(
+            acacia_audio_voice_remove_send(voice.0, 701, 0),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 0), 0.0);
+        assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 1), 0.5);
+    })
+    .expect("no world is bound");
 }
 
 #[test]

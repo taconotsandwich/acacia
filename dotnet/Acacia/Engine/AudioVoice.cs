@@ -116,6 +116,33 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
         AudioInterop.Check(NativeMethods.acacia_audio_voice_key_off(Id.NativeValue), "Audio voice key-off failed");
     }
 
+    public void SetSend(AudioBus target, float level, bool preFader = false)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        AudioGuards.RequireNonNegative(level, nameof(level));
+        ThrowIfInvalid();
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_send(Id.NativeValue, target.Id.Value, level,
+            preFader ? (byte)1 : (byte)0), "Audio voice send change failed");
+    }
+
+    public float GetSend(AudioBus target, bool preFader = false)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ThrowIfInvalid();
+        float level = NativeMethods.acacia_audio_voice_get_send(Id.NativeValue, target.Id.Value, preFader ? (byte)1 : (byte)0);
+        if (!float.IsFinite(level))
+            throw new InvalidOperationException(NativeErrors.Describe("Audio voice send read failed"));
+        return level;
+    }
+
+    public void RemoveSend(AudioBus target, bool preFader = false)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ThrowIfInvalid();
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_remove_send(Id.NativeValue, target.Id.Value,
+            preFader ? (byte)1 : (byte)0), "Audio voice send removal failed");
+    }
+
     public unsafe AudioVoiceMonitor GetMonitor()
     {
         if (Id.IsEmpty)

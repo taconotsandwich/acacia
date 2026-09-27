@@ -250,6 +250,9 @@ acacia_scripting_core::domain_ffi_exports! {
 
         acacia_audio_bus_add_effect,
         acacia_audio_voice_add_effect,
+        acacia_audio_voice_set_send,
+        acacia_audio_voice_get_send,
+        acacia_audio_voice_remove_send,
         acacia_audio_voice_get_effect,
         acacia_audio_voice_get_effect_count,
         acacia_audio_bus_get_effect,

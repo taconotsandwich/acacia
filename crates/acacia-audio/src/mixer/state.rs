@@ -20,6 +20,7 @@ use crate::{BusId, VoiceId};
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub(crate) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub(crate) effects: crate::dsp::chain::EffectChain,
     pub(crate) tail_remaining: Option<usize>,
     pub spatializer: Option<Box<dyn crate::spatial::hrtf::HrtfSpatializer>>,
@@ -95,6 +96,7 @@ struct RenderScratch {
     decoded: Vec<f32>,
     channel_matched: Vec<f32>,
     processed: Vec<f32>,
+    pre_fader: Vec<f32>,
 }
 
 impl RenderScratch {
@@ -102,6 +104,7 @@ impl RenderScratch {
         reserve_vec_capacity(&mut self.decoded, limits.decoded_capacity());
         reserve_vec_capacity(&mut self.channel_matched, limits.sample_capacity());
         reserve_vec_capacity(&mut self.processed, limits.sample_capacity());
+        reserve_vec_capacity(&mut self.pre_fader, limits.sample_capacity());
         self.clear();
     }
 
@@ -109,6 +112,7 @@ impl RenderScratch {
         self.decoded.clear();
         self.channel_matched.clear();
         self.processed.clear();
+        self.pre_fader.clear();
     }
 }
 

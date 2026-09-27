@@ -39,6 +39,7 @@ pub struct AudioSourceKey {
 /// Game-side facts about a playing voice that the mixer never reports back.
 pub(crate) struct TrackedVoice {
     pub(crate) monitor: crate::VoiceMonitor,
+    pub(crate) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub(crate) effects:
         [Option<crate::mixer::control::EffectControl>; crate::dsp::chain::MAX_EFFECTS],
     /// The clip behind the voice; a live stream has none.
@@ -391,6 +392,7 @@ pub(crate) mod output;
 mod play;
 mod playback;
 mod playhead;
+mod routing;
 mod spatial;
 mod stream;
 pub use play::{Placement, PlayOptions};

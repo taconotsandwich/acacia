@@ -16,6 +16,49 @@ fn tap(value: u8) -> Result<SendTap, AudioError> {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_set_send(
+    voice: u32,
+    target: u32,
+    level: f32,
+    pre_fader: u8,
+) -> StatusCode {
+    super::voice::with_audio_state_mut(|state| {
+        state.set_send(crate::VoiceId(voice), BusId(target), level, tap(pre_fader)?)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_get_send(voice: u32, target: u32, pre_fader: u8) -> f32 {
+    let result = acacia_scripting_core::ffi::access::read_resource_optional::<crate::AudioState, _>(
+        |state| state.send_level(crate::VoiceId(voice), BusId(target), tap(pre_fader)?),
+    );
+    match result {
+        Some(Some(Ok(level))) => level,
+        Some(Some(Err(error))) => {
+            super::status_from_audio_error(error);
+            f32::NAN
+        }
+        _ => {
+            acacia_scripting_core::error_buffer::set_last_error(
+                "AudioState resource or world not found",
+            );
+            f32::NAN
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_remove_send(
+    voice: u32,
+    target: u32,
+    pre_fader: u8,
+) -> StatusCode {
+    super::voice::with_audio_state_mut(|state| {
+        state.remove_send(crate::VoiceId(voice), BusId(target), tap(pre_fader)?)
+    })
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_set_send(
     source: u32,
     target: u32,

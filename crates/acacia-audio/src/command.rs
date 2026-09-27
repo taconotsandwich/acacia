@@ -187,6 +187,10 @@ pub enum AudioCommand {
         bus: BusId,
         ramp: crate::mixer::snapshot_ramp::SnapshotRamp,
     },
+    SetVoiceSend {
+        voice_id: VoiceId,
+        send: crate::VoiceSend,
+    },
     SetVoiceEffect {
         voice_id: VoiceId,
         slot: usize,
