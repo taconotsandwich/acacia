@@ -62,6 +62,23 @@ impl AudioInputSession {
     pub fn diagnostics(&self) -> AudioInputDiagnostics {
         self.lock().diagnostics()
     }
+    /// Subscribe to capture PCM at the native device format, before the
+    /// main reader's conversion. Reads and overflow are independent.
+    pub fn subscribe_pcm(
+        &self,
+        options: crate::AudioPcmOptions,
+    ) -> Result<crate::AudioPcmSubscription, AudioError> {
+        let state = self.lock();
+        let capture = state
+            .capture
+            .as_ref()
+            .filter(|capture| !capture.lost())
+            .ok_or(AudioError::InvalidParameter {
+                name: "input",
+                reason: "capture is not running",
+            })?;
+        capture.shared.subscribe_pcm(options)
+    }
 
     pub fn processing_status(&self) -> Option<AudioInputProcessingStatus> {
         let state = self.lock();
@@ -167,6 +184,9 @@ impl SessionState {
     /// plays out what it has queued and ends.
     pub fn stop(&mut self) {
         self.retire_monitor();
+        if let Some(capture) = &self.capture {
+            capture.shared.finish_subscriptions();
+        }
         self.capture = None;
     }
 
@@ -192,6 +212,9 @@ impl SessionState {
     pub fn read(&mut self, out: &mut [f32]) -> Result<AudioPcmRead, AudioError> {
         if self.capture.as_ref().is_some_and(Capture::lost) {
             return Err(AudioError::DeviceLost(self.close_lost()));
+        }
+        if let Some(capture) = &self.capture {
+            capture.shared.drain_subscriptions();
         }
         Ok(self
             .capture
@@ -223,6 +246,9 @@ impl SessionState {
 
     pub(super) fn close_lost(&mut self) -> String {
         self.retire_monitor();
+        if let Some(capture) = &self.capture {
+            capture.shared.finish_subscriptions();
+        }
         let message = self
             .capture
             .take()
@@ -247,6 +273,9 @@ impl SessionState {
 
     /// Whether a capture closed on a lost device since the last call.
     pub(super) fn take_lost(&mut self) -> bool {
+        if let Some(capture) = &self.capture {
+            capture.shared.drain_subscriptions();
+        }
         if self.capture.as_ref().is_some_and(Capture::lost) {
             self.close_lost();
         }

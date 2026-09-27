@@ -300,6 +300,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_input_stop();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_input_stop_monitor();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_subscribe_pcm();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_listener2d_get_volume();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
@@ -532,6 +534,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_voice_stop();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_stop_at();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_subscribe_pcm();
         #[cfg(feature = "acacia-behavior")]
         fn acacia_behavior_cancel();
         #[cfg(feature = "acacia-behavior")]
@@ -2756,6 +2760,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_input_stop as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_input_stop_monitor as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_subscribe_pcm as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_listener2d_get_volume as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
@@ -2988,6 +2994,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_voice_stop as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_stop_at as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_subscribe_pcm as *const () as usize);
     #[cfg(feature = "acacia-behavior")]
     black_box(acacia_behavior_cancel as *const () as usize);
     #[cfg(feature = "acacia-behavior")]

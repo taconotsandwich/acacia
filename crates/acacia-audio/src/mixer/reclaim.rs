@@ -29,7 +29,7 @@ pub(crate) enum Reclaim {
     Spatial(SpatialParams),
     Effects(crate::dsp::chain::EffectChain),
     Effect(Box<dyn crate::dsp::DspEffect>),
-    Analyzer(Box<dyn crate::mixer::analysis::BusAnalyzer>),
+    Analyzer(Box<dyn crate::mixer::analysis::AudioAnalyzer>),
     Graph(Box<crate::mixer::graph::BusGraph>),
     Compensation(Box<super::compensation::LatencyCompensation>),
     StreamSource(crate::voice::stream::StreamingVoiceSource),

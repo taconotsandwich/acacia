@@ -24,12 +24,16 @@ public class AudioPcmTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.SubscribePcm(AudioBusId.Master, new AudioPcmOptions { CapacityFrames = 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.SubscribePcm(AudioBusId.Master, new AudioPcmOptions { CapacityFrames = 1_048_577 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioInputSession(1).SubscribePcm(new AudioPcmOptions { CapacityFrames = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => default(AudioVoice).SubscribePcm(new AudioPcmOptions { CapacityFrames = 0 }));
     }
 
     [Fact]
     public void MissingWorldThrowsAndDisposalPreventsFurtherNativeCalls()
     {
         Assert.Throws<InvalidOperationException>(() => AudioMixer.SubscribePcm(AudioBusId.Master));
+        Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).SubscribePcm());
+        Assert.Throws<InvalidOperationException>(() => default(AudioVoice).SubscribePcm());
         var reader = new AudioPcmSubscription(1);
         Assert.Throws<InvalidOperationException>(() => reader.Format);
         Assert.Throws<InvalidOperationException>(() => reader.Status);

@@ -69,8 +69,14 @@ impl AudioMixer {
     }
 }
 
-pub(crate) fn audio_pcm_update(mixer: Option<acacia_ecs::ResMut<'_, AudioMixer>>) {
+pub(crate) fn audio_pcm_update(
+    mixer: Option<acacia_ecs::ResMut<'_, AudioMixer>>,
+    state: Option<acacia_ecs::ResMut<'_, crate::AudioState>>,
+) {
     if let Some(mut mixer) = mixer {
         mixer.reap_pcm();
+    }
+    if let Some(mut state) = state {
+        state.reap_pcm();
     }
 }

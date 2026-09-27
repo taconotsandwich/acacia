@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use crate::config::{AudioConfig, BusConfig};
 use crate::mixer::MixerEngine;
-use crate::mixer::analysis::BusAnalyzer;
+use crate::mixer::analysis::AudioAnalyzer;
 use crate::mixer::capture::{self, AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus};
 use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 use crate::{
@@ -37,7 +37,7 @@ fn controls() -> (AudioMixer, crossbeam_channel::Receiver<AudioCommand>) {
 fn take_analyzer(
     receiver: &crossbeam_channel::Receiver<AudioCommand>,
     expected_bus: BusId,
-) -> Option<Box<dyn BusAnalyzer>> {
+) -> Option<Box<dyn AudioAnalyzer>> {
     match receiver.try_recv().expect("an analyzer command") {
         AudioCommand::SetBusAnalyzer {
             bus,

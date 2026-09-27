@@ -1986,6 +1986,8 @@ acacia_status_code acacia_audio_pcm_get_format(uint64_t id, acacia_audio_pcm_for
 acacia_status_code acacia_audio_pcm_get_status(uint64_t id, acacia_audio_pcm_status* out);
 acacia_status_code acacia_audio_pcm_stop(uint64_t id);
 acacia_status_code acacia_audio_pcm_release(uint64_t id);
+acacia_status_code acacia_audio_voice_subscribe_pcm(uint32_t voice, uint32_t capacity_frames, uint64_t* out);
+acacia_status_code acacia_audio_input_subscribe_pcm(uint64_t session, uint32_t capacity_frames, uint64_t* out);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

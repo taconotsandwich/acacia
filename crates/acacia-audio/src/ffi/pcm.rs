@@ -54,6 +54,39 @@ pub extern "C" fn acacia_audio_mixer_subscribe_pcm(
     capacity_frames: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
+    subscribe_to::<AudioMixer>(out, |mixer| {
+        mixer.subscribe_pcm(BusId(bus), AudioPcmOptions { capacity_frames })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_subscribe_pcm(
+    voice: u32,
+    capacity_frames: u32,
+    out: Out<'_, u64>,
+) -> StatusCode {
+    subscribe_to::<crate::AudioState>(out, |state| {
+        state.subscribe_pcm(crate::VoiceId(voice), AudioPcmOptions { capacity_frames })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_subscribe_pcm(
+    session: u64,
+    capacity_frames: u32,
+    out: Out<'_, u64>,
+) -> StatusCode {
+    subscribe_to::<crate::AudioInput>(out, |input| {
+        input
+            .managed_session(crate::AudioInputSessionId(session))?
+            .subscribe_pcm(AudioPcmOptions { capacity_frames })
+    })
+}
+
+fn subscribe_to<R: acacia_ecs::Resource>(
+    out: Out<'_, u64>,
+    operation: impl FnOnce(&mut R) -> Result<AudioPcmSubscription, AudioError>,
+) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
@@ -61,12 +94,8 @@ pub extern "C" fn acacia_audio_mixer_subscribe_pcm(
     let result = write_world(|world| {
         let resources = world.resources();
         let mut registry = resources.borrow_mut::<ManagedSubscriptions>()?;
-        let mut mixer = resources.borrow_mut::<AudioMixer>()?;
-        Some(
-            mixer
-                .subscribe_pcm(BusId(bus), AudioPcmOptions { capacity_frames })
-                .map(|subscription| registry.insert(subscription)),
-        )
+        let mut source = resources.borrow_mut::<R>()?;
+        Some(operation(&mut source).map(|subscription| registry.insert(subscription)))
     })
     .flatten()
     .ok_or_else(missing)

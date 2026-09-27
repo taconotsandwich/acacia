@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use crate::config::{AudioConfig, BusConfig};
 use crate::mixer::MixerEngine;
-use crate::mixer::analysis::BusAnalyzer;
+use crate::mixer::analysis::AudioAnalyzer;
 use crate::{
     AudioCommand, AudioError, AudioMixer, AudioState, BusId, VoiceId, VoiceSource, VoiceStart,
 };
@@ -34,7 +34,7 @@ fn take_analyzer(
     receiver: &crossbeam_channel::Receiver<AudioCommand>,
     expected_bus: BusId,
     expected_slot: usize,
-) -> Option<Box<dyn BusAnalyzer>> {
+) -> Option<Box<dyn AudioAnalyzer>> {
     match receiver.try_recv().expect("an analyzer command") {
         AudioCommand::SetBusAnalyzer {
             bus,

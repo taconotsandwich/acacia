@@ -190,6 +190,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_input_get_processing_capabilities,
         acacia_audio_input_get_processing_status,
         acacia_audio_mixer_subscribe_pcm,
+        acacia_audio_voice_subscribe_pcm,
+        acacia_audio_input_subscribe_pcm,
         acacia_audio_pcm_read,
         acacia_audio_pcm_get_format,
         acacia_audio_pcm_get_status,

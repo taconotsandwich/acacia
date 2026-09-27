@@ -20,7 +20,7 @@ use crate::ffi::{
     acacia_audio_mixer_stop_capture,
 };
 #[cfg(feature = "wav")]
-use crate::mixer::analysis::BusAnalyzer;
+use crate::mixer::analysis::AudioAnalyzer;
 use crate::{AudioCommand, AudioMixer, AudioState};
 
 #[cfg(feature = "wav")]
@@ -39,7 +39,7 @@ fn mixer_world() -> (World, Receiver<AudioCommand>) {
 
 /// The tap the last start sent for the master bus, in the capture's slot.
 #[cfg(feature = "wav")]
-fn take_tap(receiver: &Receiver<AudioCommand>) -> Option<Box<dyn BusAnalyzer>> {
+fn take_tap(receiver: &Receiver<AudioCommand>) -> Option<Box<dyn AudioAnalyzer>> {
     match receiver.try_recv().expect("an analyzer command") {
         AudioCommand::SetBusAnalyzer {
             bus,

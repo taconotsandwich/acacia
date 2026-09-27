@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering, fence};
 use realfft::{RealFftPlanner, RealToComplex, num_complex::Complex};
 
 use crate::AudioError;
-use crate::mixer::analysis::BusAnalyzer;
+use crate::mixer::analysis::AudioAnalyzer;
 
 /// The shortest window a tap accepts.
 pub const MIN_SPECTRUM_WINDOW: usize = 128;
@@ -313,7 +313,7 @@ impl SpectrumAnalyzer {
     }
 }
 
-impl BusAnalyzer for SpectrumAnalyzer {
+impl AudioAnalyzer for SpectrumAnalyzer {
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
         let channels = channels.max(1);
         let size = self.ring.len();

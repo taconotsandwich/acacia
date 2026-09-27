@@ -187,6 +187,20 @@ impl MixerEngine {
 
             if bus.is_some() {
                 let rendered_samples = finished.map_or(sample_count, |frames| frames * channels);
+                for tap in slot
+                    .as_mut()
+                    .expect("rendered voice")
+                    .pcm
+                    .iter_mut()
+                    .flatten()
+                {
+                    tap.analyze(
+                        &scratch.processed[..rendered_samples],
+                        channels,
+                        sample_rate,
+                        dispatch_sample,
+                    );
+                }
                 routing::mix_voice_routes(
                     buses,
                     scratch,

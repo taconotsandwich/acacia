@@ -1,0 +1,88 @@
+use super::AudioState;
+use crate::{
+    AudioCommand, AudioError, AudioPcmFormat, AudioPcmOptions, AudioPcmSubscription, VoiceId,
+};
+
+impl AudioState {
+    /// Observe the voice after its effects, gain and spatialization, before
+    /// bus routing and latency compensation. Paused voices produce no frames.
+    pub fn subscribe_pcm(
+        &mut self,
+        voice: VoiceId,
+        options: AudioPcmOptions,
+    ) -> Result<AudioPcmSubscription, AudioError> {
+        let tracked = self
+            .tracked_voices
+            .get(&voice)
+            .filter(|tracked| !tracked.monitor.read().state.is_terminal())
+            .ok_or(AudioError::InvalidParameter {
+                name: "voice",
+                reason: "voice is not active",
+            })?;
+        let slot = tracked
+            .pcm
+            .iter()
+            .position(|entry| {
+                entry
+                    .as_ref()
+                    .is_none_or(|shared| shared.closed() || shared.finished())
+            })
+            .ok_or(AudioError::InvalidParameter {
+                name: "subscription",
+                reason: "the voice already has eight PCM subscribers",
+            })?;
+        let (limits, sample_rate) = self.effect_format();
+        let channels =
+            u16::try_from(limits.out_channels).map_err(|_| AudioError::InvalidParameter {
+                name: "channels",
+                reason: "too many output channels",
+            })?;
+        let (tap, reader) = crate::pcm::subscribe(
+            AudioPcmFormat {
+                sample_rate,
+                channels,
+            },
+            self.clock.clone(),
+            options,
+        )?;
+        let shared = tap.shared();
+        self.command_sink().send(AudioCommand::SetVoiceAnalyzer {
+            voice_id: voice,
+            slot,
+            analyzer: Some(Box::new(tap)),
+        })?;
+        self.tracked_voices
+            .get_mut(&voice)
+            .expect("validated voice")
+            .pcm[slot] = Some(shared);
+        Ok(reader)
+    }
+
+    pub(crate) fn reap_pcm(&mut self) {
+        let sender = self.command_sink();
+        for (voice_id, voice) in &mut self.tracked_voices {
+            for (slot, entry) in voice.pcm.iter_mut().enumerate() {
+                if entry
+                    .as_ref()
+                    .is_some_and(|shared| shared.closed() || shared.finished())
+                {
+                    if sender
+                        .send(AudioCommand::SetVoiceAnalyzer {
+                            voice_id: *voice_id,
+                            slot,
+                            analyzer: None,
+                        })
+                        .is_err()
+                    {
+                        return;
+                    }
+                    *entry = None;
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/voice_pcm.rs"]
+mod tests;

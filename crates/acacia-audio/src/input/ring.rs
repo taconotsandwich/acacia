@@ -53,6 +53,7 @@ impl ClockStamp {
 /// What both ends of the ring see.
 #[derive(Default)]
 pub(crate) struct CaptureShared {
+    subscriptions: Option<Mutex<crate::pcm::input::Control>>,
     stamp: ClockStamp,
     overflow_frames: AtomicU64,
     overflows: AtomicU64,
@@ -70,6 +71,36 @@ pub(crate) struct CaptureShared {
 }
 
 impl CaptureShared {
+    pub(crate) fn subscribe_pcm(
+        &self,
+        options: crate::AudioPcmOptions,
+    ) -> Result<crate::AudioPcmSubscription, crate::AudioError> {
+        self.subscriptions
+            .as_ref()
+            .ok_or(crate::AudioError::InvalidParameter {
+                name: "input",
+                reason: "capture subscriptions are unavailable",
+            })?
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .subscribe(options)
+    }
+    pub(crate) fn drain_subscriptions(&self) {
+        if let Some(control) = &self.subscriptions {
+            control
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .drain();
+        }
+    }
+    pub(crate) fn finish_subscriptions(&self) {
+        if let Some(control) = &self.subscriptions {
+            control
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .finish();
+        }
+    }
     pub(crate) fn monitor_drift(&self) -> Option<super::AudioInputDriftStatus> {
         self.monitor
             .lock()
@@ -134,6 +165,7 @@ impl CaptureShared {
 
 /// The device callback's end of the ring.
 pub(crate) struct CaptureWriter {
+    subscriptions: Option<crate::pcm::input::Writer>,
     producer: rtrb::Producer<f32>,
     blocks: rtrb::Producer<CaptureBlock>,
     device_frames: u64,
@@ -172,6 +204,7 @@ impl CaptureWriter {
         self.write_stamped(
             block,
             AudioPcmRead {
+                source_frame: self.device_frames,
                 host_time_nanos: time.host_time_nanos,
                 dsp_sample: self.clock.current_samples().saturating_sub(delay),
                 dsp_sample_rate,
@@ -181,7 +214,7 @@ impl CaptureWriter {
         );
     }
 
-    pub(crate) fn write_stamped(&mut self, block: &[f32], mut timestamp: AudioPcmRead) {
+    pub(crate) fn write_stamped(&mut self, block: &[f32], timestamp: AudioPcmRead) {
         let frames = block.len() / self.channels;
         let block = &block[..frames * self.channels];
         let room = if self.blocks.slots() == 0 {
@@ -195,7 +228,6 @@ impl CaptureWriter {
             .push_partial_slice(&block[..pushed * self.channels]);
         debug_assert!(remainder.is_empty());
         if pushed > 0 {
-            timestamp.source_frame = self.device_frames;
             let packet = CaptureBlock {
                 frames: pushed,
                 timestamp,
@@ -205,6 +237,9 @@ impl CaptureWriter {
                 .expect("the sole producer reserved a metadata slot");
         }
         self.device_frames = self.device_frames.saturating_add(frames as u64);
+        if let Some(subscriptions) = &mut self.subscriptions {
+            subscriptions.write(block, timestamp);
+        }
         if pushed < frames {
             let dropped = (frames - pushed) as u64;
             self.shared
@@ -242,7 +277,7 @@ pub(crate) struct CaptureReader {
     blocks: rtrb::Consumer<CaptureBlock>,
     pending: Option<CaptureBlock>,
     offset: usize,
-    next_source_frame: u64,
+    next_source_frame: Option<u64>,
     sample_rate: u32,
     channels: usize,
     consumed: u64,
@@ -263,10 +298,9 @@ impl CaptureReader {
         let mut timestamp = packet
             .timestamp
             .advance(self.offset as f64, self.sample_rate);
-        timestamp.dropped_frames = timestamp
-            .source_frame
-            .saturating_sub(self.next_source_frame);
-        timestamp.discontinuous = timestamp.source_frame != self.next_source_frame
+        let next_source_frame = self.next_source_frame.unwrap_or(timestamp.source_frame);
+        timestamp.dropped_frames = timestamp.source_frame.saturating_sub(next_source_frame);
+        timestamp.discontinuous = timestamp.source_frame != next_source_frame
             || (self.offset == 0 && packet.timestamp.discontinuous);
         Some(timestamp)
     }
@@ -287,7 +321,7 @@ impl CaptureReader {
         debug_assert_eq!(popped.len(), samples);
         self.consumed = self.consumed.saturating_add(frames as u64);
         self.offset += frames;
-        self.next_source_frame = timestamp.source_frame.saturating_add(frames as u64);
+        self.next_source_frame = Some(timestamp.source_frame.saturating_add(frames as u64));
         if self.offset == packet.frames {
             self.pending = None;
         }
@@ -326,11 +360,46 @@ pub(crate) fn capture_ring(
     sample_rate: u32,
     clock: Arc<DspClock>,
 ) -> (CaptureWriter, CaptureReader) {
+    ring(capacity_frames, channels, sample_rate, clock, true)
+}
+
+pub(crate) fn pcm_ring(
+    capacity_frames: usize,
+    channels: usize,
+    sample_rate: u32,
+    clock: Arc<DspClock>,
+) -> (CaptureWriter, CaptureReader) {
+    ring(capacity_frames, channels, sample_rate, clock, false)
+}
+
+fn ring(
+    capacity_frames: usize,
+    channels: usize,
+    sample_rate: u32,
+    clock: Arc<DspClock>,
+    subscribable: bool,
+) -> (CaptureWriter, CaptureReader) {
     let channels = channels.max(1);
     let (producer, consumer) = rtrb::RingBuffer::new(capacity_frames.max(1) * channels);
     let (block_tx, block_rx) = rtrb::RingBuffer::new(capacity_frames.max(1));
-    let shared = Arc::new(CaptureShared::default());
+    let (control, subscriptions) = if subscribable {
+        let (control, writer) = crate::pcm::input::channel(
+            crate::AudioPcmFormat {
+                sample_rate,
+                channels: channels as u16,
+            },
+            Arc::clone(&clock),
+        );
+        (Some(Mutex::new(control)), Some(writer))
+    } else {
+        (None, None)
+    };
+    let shared = Arc::new(CaptureShared {
+        subscriptions: control,
+        ..Default::default()
+    });
     let writer = CaptureWriter {
+        subscriptions,
         producer,
         blocks: block_tx,
         device_frames: 0,
@@ -346,7 +415,7 @@ pub(crate) fn capture_ring(
         blocks: block_rx,
         pending: None,
         offset: 0,
-        next_source_frame: 0,
+        next_source_frame: None,
         sample_rate: sample_rate.max(1),
         channels,
         consumed: 0,

@@ -99,6 +99,16 @@ public sealed unsafe class AudioInputSession : IDisposable
 
     public AudioInputSessionId Id => new(_handle);
 
+    /// <summary>Subscribe to device-format capture PCM before the main reader's conversion. Reads and overflow are independent.</summary>
+    public AudioPcmSubscription SubscribePcm(AudioPcmOptions? options = null)
+    {
+        AudioPcmOptions resolved = options ?? new AudioPcmOptions();
+        resolved.Validate();
+        ulong handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_input_subscribe_pcm(RequireSession(), resolved.CapacityFrames, (IntPtr)(&handle)), "Input PCM subscription failed");
+        return new AudioPcmSubscription(handle);
+    }
+
     public IDisposable OnDeviceLost(Action callback)
     {
         ArgumentNullException.ThrowIfNull(callback);

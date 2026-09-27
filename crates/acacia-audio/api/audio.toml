@@ -2072,3 +2072,25 @@ returns = "StatusCode"
 params = [
     { name = "id", type = "u64" },
 ]
+
+[[functions]]
+name = "acacia_audio_voice_subscribe_pcm"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "capacity_frames", type = "u32" },
+    { name = "out", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_audio_input_subscribe_pcm"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "session", type = "u64" },
+    { name = "capacity_frames", type = "u32" },
+    { name = "out", type = "*mut u64" },
+]

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use super::super::loudness::filter::KWeighting;
 use crate::analysis::{LoudnessAnalyzer, LoudnessShared, LoudnessSnapshot};
-use crate::mixer::analysis::BusAnalyzer;
+use crate::mixer::analysis::AudioAnalyzer;
 use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 
 const RATE: u32 = 48_000;

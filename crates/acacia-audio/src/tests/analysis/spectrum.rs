@@ -5,7 +5,7 @@ use crate::AudioError;
 use crate::analysis::{
     SpectrumAnalyzer, SpectrumOptions, SpectrumShared, SpectrumSnapshot, SpectrumWindow,
 };
-use crate::mixer::analysis::BusAnalyzer;
+use crate::mixer::analysis::AudioAnalyzer;
 use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 
 const RATE: u32 = 48_000;

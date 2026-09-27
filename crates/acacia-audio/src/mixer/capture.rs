@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use super::analysis::BusAnalyzer;
+use super::analysis::AudioAnalyzer;
 use crate::AudioError;
 
 /// How long the writer sleeps when the ring is empty.
@@ -95,7 +95,7 @@ pub(crate) struct CaptureTap {
     shared: Arc<CaptureShared>,
 }
 
-impl BusAnalyzer for CaptureTap {
+impl AudioAnalyzer for CaptureTap {
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, _start_sample: u64) {
         let frames = samples.len() / channels.max(1);
         let mut pushed = 0;

@@ -1,4 +1,4 @@
-use super::analysis::{BusAnalyzer, MAX_BUS_ANALYZERS};
+use super::analysis::{AudioAnalyzer, MAX_BUS_ANALYZERS};
 use super::bus::Bus;
 use super::compensation::{LatencyCompensation, MixBuffers};
 use super::limits::RenderLimits;
@@ -118,8 +118,8 @@ impl BusGraph {
         &mut self,
         bus: BusId,
         slot: usize,
-        analyzer: Option<Box<dyn BusAnalyzer>>,
-    ) -> Option<Box<dyn BusAnalyzer>> {
+        analyzer: Option<Box<dyn AudioAnalyzer>>,
+    ) -> Option<Box<dyn AudioAnalyzer>> {
         match self.find_bus_mut(bus) {
             Some(bus) if slot < MAX_BUS_ANALYZERS => {
                 std::mem::replace(&mut bus.analyzers[slot], analyzer)

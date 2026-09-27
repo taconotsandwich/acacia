@@ -71,6 +71,9 @@ impl ActiveVoice {
         self.resample_phase = 0.0;
         self.resample_history.clear();
         self.effects.reset();
+        for tap in self.pcm.iter_mut().flatten() {
+            tap.reset();
+        }
         self.tail_remaining = None;
         self.routing_epoch = self.routing_epoch.wrapping_add(1);
         if let Some(monitor) = &self.monitor {
@@ -103,6 +106,9 @@ impl ActiveVoice {
         self.resample_phase = 0.0;
         self.resample_history.clear();
         self.effects.reset();
+        for tap in self.pcm.iter_mut().flatten() {
+            tap.reset();
+        }
         self.tail_remaining = None;
         self.routing_epoch = self.routing_epoch.wrapping_add(1);
         self.looping = looping;

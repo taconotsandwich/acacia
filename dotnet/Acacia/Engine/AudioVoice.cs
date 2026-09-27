@@ -10,6 +10,17 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Runtime voice identifier.</summary>
     public AudioVoiceId Id { get; }
 
+    /// <summary>Subscribe after voice effects, gain and spatialization, before bus routing and latency compensation. Paused voices produce no frames.</summary>
+    public unsafe AudioPcmSubscription SubscribePcm(AudioPcmOptions? options = null)
+    {
+        AudioPcmOptions resolved = options ?? new AudioPcmOptions();
+        resolved.Validate();
+        ThrowIfInvalid();
+        ulong handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_subscribe_pcm(Id.NativeValue, resolved.CapacityFrames, (IntPtr)(&handle)), "Voice PCM subscription failed");
+        return new AudioPcmSubscription(handle);
+    }
+
     public unsafe ulong EffectLatencyFrames
     {
         get

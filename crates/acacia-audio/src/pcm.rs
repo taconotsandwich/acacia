@@ -1,11 +1,12 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::input::ring::{CaptureReader, CaptureWriter, capture_ring};
-use crate::mixer::analysis::BusAnalyzer;
+use crate::input::ring::{CaptureReader, CaptureWriter, pcm_ring};
+use crate::mixer::analysis::AudioAnalyzer;
 use crate::{AudioError, AudioPcmRead, AudioTimestampSource, DspClock};
 
 pub(crate) const MAX_SUBSCRIPTIONS: usize = 8;
+pub(crate) mod input;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AudioPcmOptions {
@@ -46,6 +47,9 @@ impl Shared {
     }
     pub(crate) fn finished(&self) -> bool {
         self.finished.load(Ordering::Acquire)
+    }
+    pub(crate) fn finish(&self) {
+        self.finished.store(true, Ordering::Release);
     }
 }
 
@@ -100,11 +104,17 @@ pub(crate) struct Tap {
     shared: Arc<Shared>,
     next_sample: Option<u64>,
     reset: bool,
+    source_frames: u64,
 }
 
 impl Tap {
     pub(crate) fn shared(&self) -> Arc<Shared> {
         Arc::clone(&self.shared)
+    }
+    pub(crate) fn write_stamped(&mut self, samples: &[f32], timestamp: AudioPcmRead) {
+        if !self.shared.closed() && !self.shared.finished() {
+            self.writer.write_stamped(samples, timestamp);
+        }
     }
 }
 
@@ -114,7 +124,7 @@ impl Drop for Tap {
     }
 }
 
-impl BusAnalyzer for Tap {
+impl AudioAnalyzer for Tap {
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
         if self.shared.closed() || self.shared.finished() {
             return;
@@ -129,6 +139,7 @@ impl BusAnalyzer for Tap {
         self.writer.write_stamped(
             samples,
             AudioPcmRead {
+                source_frame: self.source_frames,
                 dsp_sample: start_sample,
                 dsp_sample_rate: sample_rate,
                 host_time_nanos: (u128::from(start_sample) * 1_000_000_000
@@ -140,9 +151,13 @@ impl BusAnalyzer for Tap {
             },
         );
         self.next_sample = Some(start_sample.saturating_add(frames as u64));
+        self.source_frames = self.source_frames.saturating_add(frames as u64);
     }
     fn reset(&mut self) {
         self.reset = true;
+    }
+    fn finish(&self) {
+        self.shared.finished.store(true, Ordering::Release);
     }
     fn name(&self) -> &'static str {
         "PCM subscription"
@@ -166,7 +181,7 @@ pub(crate) fn subscribe(
             reason: "must have 1..=64 channels and a nonzero sample rate",
         });
     }
-    let (writer, reader) = capture_ring(
+    let (writer, reader) = pcm_ring(
         options.capacity_frames as usize,
         usize::from(format.channels),
         format.sample_rate,
@@ -180,6 +195,7 @@ pub(crate) fn subscribe(
             shared: Arc::clone(&shared),
             next_sample: None,
             reset: false,
+            source_frames: 0,
         },
         AudioPcmSubscription {
             reader,

@@ -256,6 +256,24 @@ impl MixerEngine {
                 analyzer,
             } => {
                 if let Some(retired) = self.graph.set_analyzer(bus, slot, analyzer) {
+                    retired.finish();
+                    self.reclaimer.defer(Reclaim::Analyzer(retired));
+                }
+            }
+            AudioCommand::SetVoiceAnalyzer {
+                voice_id,
+                slot,
+                analyzer,
+            } => {
+                let retired = match self
+                    .voice_mut(&voice_id)
+                    .and_then(|voice| voice.pcm.get_mut(slot))
+                {
+                    Some(entry) => std::mem::replace(entry, analyzer),
+                    None => analyzer,
+                };
+                if let Some(retired) = retired {
+                    retired.finish();
                     self.reclaimer.defer(Reclaim::Analyzer(retired));
                 }
             }
@@ -443,6 +461,7 @@ impl MixerEngine {
         let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
         let volume = sanitize_volume(start.volume);
         ActiveVoice {
+            pcm: std::array::from_fn(|_| None),
             sends: start.sends,
             effects: start.effects,
             tail_remaining: None,

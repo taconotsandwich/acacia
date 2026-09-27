@@ -20,6 +20,8 @@ use crate::{BusId, VoiceId};
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub(crate) pcm:
+        [Option<Box<dyn crate::mixer::analysis::AudioAnalyzer>>; crate::pcm::MAX_SUBSCRIPTIONS],
     pub(crate) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub(crate) effects: crate::dsp::chain::EffectChain,
     pub(crate) tail_remaining: Option<usize>,
@@ -58,6 +60,11 @@ pub struct ActiveVoice {
 
 impl ActiveVoice {
     pub(crate) fn report(&self, state: crate::PlaybackState, sample: u64) {
+        if state.is_terminal() {
+            for tap in self.pcm.iter().flatten() {
+                tap.finish();
+            }
+        }
         if let Some(monitor) = &self.monitor {
             monitor.update(state, sample);
         }

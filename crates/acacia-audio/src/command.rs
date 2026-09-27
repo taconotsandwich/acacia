@@ -209,6 +209,11 @@ pub enum AudioCommand {
         effect: Option<Box<dyn crate::dsp::DspEffect>>,
         bypass: bool,
     },
+    SetVoiceAnalyzer {
+        voice_id: VoiceId,
+        slot: usize,
+        analyzer: Option<Box<dyn crate::mixer::analysis::AudioAnalyzer>>,
+    },
     SetVoiceEffectParam {
         voice_id: VoiceId,
         slot: usize,
@@ -242,7 +247,7 @@ pub enum AudioCommand {
     SetBusAnalyzer {
         bus: BusId,
         slot: usize,
-        analyzer: Option<Box<dyn crate::mixer::analysis::BusAnalyzer>>,
+        analyzer: Option<Box<dyn crate::mixer::analysis::AudioAnalyzer>>,
     },
     SetBusSend {
         source: BusId,

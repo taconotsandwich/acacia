@@ -20,6 +20,7 @@ mod permission;
 mod processing;
 mod resource;
 mod sessions;
+mod subscriptions;
 mod timestamps;
 
 fn clock(sample_rate: u32) -> Arc<DspClock> {

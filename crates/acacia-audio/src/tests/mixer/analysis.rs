@@ -30,7 +30,7 @@ impl Seen {
 
 struct Probe(Arc<Seen>);
 
-impl BusAnalyzer for Probe {
+impl AudioAnalyzer for Probe {
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
         let seen = &self.0;
         seen.blocks.fetch_add(1, Ordering::Relaxed);
@@ -111,7 +111,7 @@ fn analyzers_see_the_post_fader_block_and_retire_without_callback_frees() {
         })
         .unwrap();
     let seen = Arc::new(Seen::default());
-    let probe: Box<dyn BusAnalyzer> = Box::new(Probe(Arc::clone(&seen)));
+    let probe: Box<dyn AudioAnalyzer> = Box::new(Probe(Arc::clone(&seen)));
     let mut output = [0.0; 4];
     let operations = measure_memory_operations(|| {
         engine

@@ -9,7 +9,7 @@ mod integrate;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering, fence};
 
-use crate::mixer::analysis::BusAnalyzer;
+use crate::mixer::analysis::AudioAnalyzer;
 use filter::{KState, KWeighting, PeakHistory, TruePeak};
 use integrate::{Integrator, Readings};
 
@@ -246,7 +246,7 @@ impl LoudnessAnalyzer {
     }
 }
 
-impl BusAnalyzer for LoudnessAnalyzer {
+impl AudioAnalyzer for LoudnessAnalyzer {
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
         if sample_rate != self.sample_rate {
             self.retune(sample_rate);

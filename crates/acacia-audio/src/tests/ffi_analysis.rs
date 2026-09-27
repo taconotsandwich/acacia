@@ -21,7 +21,7 @@ use crate::ffi::{
     acacia_audio_mixer_start_spectrum, acacia_audio_mixer_stop_loudness,
     acacia_audio_mixer_stop_spectrum,
 };
-use crate::mixer::analysis::BusAnalyzer;
+use crate::mixer::analysis::AudioAnalyzer;
 use crate::{AudioCommand, AudioMixer, AudioState, LoudnessSnapshot};
 
 const RATE: u32 = 48_000;
@@ -37,7 +37,7 @@ fn mixer_world() -> (World, Receiver<AudioCommand>) {
 }
 
 /// The analyzer the last start sent for the master bus's `slot`.
-fn take_analyzer(receiver: &Receiver<AudioCommand>, slot: usize) -> Option<Box<dyn BusAnalyzer>> {
+fn take_analyzer(receiver: &Receiver<AudioCommand>, slot: usize) -> Option<Box<dyn AudioAnalyzer>> {
     match receiver.try_recv().expect("an analyzer command") {
         AudioCommand::SetBusAnalyzer {
             bus,
