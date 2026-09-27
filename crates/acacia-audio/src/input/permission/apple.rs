@@ -20,7 +20,7 @@ pub(in crate::input) struct Permission {
 
 impl Permission {
     pub(in crate::input) fn poll(&mut self) -> Result<AudioInputPermission, String> {
-        Ok(match system::query() {
+        Ok(match system::query()? {
             AudioInputPermission::Undetermined if self.requested => AudioInputPermission::Pending,
             state => state,
         })
@@ -53,15 +53,15 @@ mod system {
     use super::AudioInputPermission;
 
     #[allow(deprecated)]
-    pub(super) fn query() -> AudioInputPermission {
+    pub(super) fn query() -> Result<AudioInputPermission, String> {
         // SAFETY: the shared session is a process-wide singleton owned by
         // AVFoundation and `recordPermission` is a thread-safe read.
         let permission = unsafe { AVAudioSession::sharedInstance().recordPermission() };
-        match permission {
+        Ok(match permission {
             AVAudioSessionRecordPermission::Granted => AudioInputPermission::Granted,
             AVAudioSessionRecordPermission::Denied => AudioInputPermission::Denied,
             _ => AudioInputPermission::Undetermined,
-        }
+        })
     }
 
     #[allow(deprecated)]
@@ -75,7 +75,7 @@ mod system {
 
 #[cfg(target_os = "macos")]
 mod system {
-    use objc2::runtime::AnyClass;
+    use objc2::{msg_send, rc::Retained, runtime::AnyClass};
     use objc2_avf_audio::{AVAudioApplication, AVAudioApplicationRecordPermission};
 
     use super::AudioInputPermission;
@@ -85,18 +85,24 @@ mod system {
         AnyClass::get(c"AVAudioApplication").is_some()
     }
 
-    pub(super) fn query() -> AudioInputPermission {
-        if !available() {
-            return AudioInputPermission::Granted;
-        }
+    pub(super) fn query() -> Result<AudioInputPermission, String> {
+        let Some(class) = AnyClass::get(c"AVAudioApplication") else {
+            return Ok(AudioInputPermission::Granted);
+        };
         // SAFETY: the shared application object is a process-wide singleton
-        // owned by AVFAudio and `recordPermission` is a thread-safe read.
-        let permission = unsafe { AVAudioApplication::sharedInstance().recordPermission() };
-        match permission {
+        // owned by AVFAudio. Some hosts return nil despite the SDK's nonnull
+        // annotation, so receive it as an optional retained object.
+        let application: Option<Retained<AVAudioApplication>> =
+            unsafe { msg_send![class, sharedInstance] };
+        let application = application
+            .ok_or_else(|| "AVAudioApplication is unavailable in this process".to_string())?;
+        // SAFETY: the retained singleton is non-null and permission is a thread-safe read.
+        let permission = unsafe { application.recordPermission() };
+        Ok(match permission {
             AVAudioApplicationRecordPermission::Granted => AudioInputPermission::Granted,
             AVAudioApplicationRecordPermission::Denied => AudioInputPermission::Denied,
             _ => AudioInputPermission::Undetermined,
-        }
+        })
     }
 
     pub(super) fn ask() {
