@@ -688,6 +688,26 @@ internal struct FfiAudioProcessorInfo
     public uint ParameterCount;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPluginDescriptor
+{
+    public uint AbiVersion;
+    public uint StructSize;
+    public IntPtr Name;
+    public uint NameLen;
+    public IntPtr Processors;
+    public uint ProcessorCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPluginProcessor
+{
+    public IntPtr Name;
+    public uint NameLen;
+    public IntPtr CreateDsp;
+    public IntPtr CreateSpatializer;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

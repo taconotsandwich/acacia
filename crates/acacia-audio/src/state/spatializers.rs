@@ -116,6 +116,14 @@ impl AudioState {
         }
     }
 
+    pub(crate) fn has_native_spatializer(
+        &self,
+        id: crate::processor::AudioProcessorId,
+        name: &str,
+    ) -> bool {
+        matches!(self.spatializers.factories.get(name), Some(Factory::Native(current, _)) if *current == id)
+    }
+
     /// Select the default for subsequent spatial voices. None uses AudioConfig.
     pub fn set_default_spatializer(&mut self, name: Option<&str>) -> Result<(), AudioError> {
         if let Some(name) = name

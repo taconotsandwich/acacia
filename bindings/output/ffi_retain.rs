@@ -579,6 +579,22 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_play_source_graph_attached();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_get_at();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_get_count();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_get_name();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_get_path();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_get_processor_at();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_get_processor_count();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_load();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_unload();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_poll_notices();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_processor_find();
@@ -3314,6 +3330,22 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_play_source_graph_at as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_play_source_graph_attached as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_get_at as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_get_count as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_get_name as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_get_path as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_get_processor_at as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_get_processor_count as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_load as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_unload as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_poll_notices as *const () as usize);
     #[cfg(feature = "acacia-audio")]

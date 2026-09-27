@@ -87,3 +87,27 @@ pub type FfiAudioProcessorFrames = Option<unsafe extern "C" fn(*mut u8, *mut u64
 pub type FfiAudioProcessorSetParam = Option<unsafe extern "C" fn(*mut u8, u32, *const FfiAudioProcessorValue) -> u8>;
 
 pub type FfiAudioSpatializerDirection = Option<unsafe extern "C" fn(*mut u8, f32, f32) -> u8>;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioPluginDescriptor {
+    pub abi_version: u32,
+    pub struct_size: u32,
+    pub name: *const u8,
+    pub name_len: u32,
+    pub processors: *const FfiAudioPluginProcessor,
+    pub processor_count: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FfiAudioPluginProcessor {
+    pub name: *const u8,
+    pub name_len: u32,
+    pub create_dsp: FfiAudioPluginCreateDsp,
+    pub create_spatializer: FfiAudioPluginCreateSpatializer,
+}
+
+pub type FfiAudioPluginCreateDsp = Option<unsafe extern "C" fn(*mut FfiAudioDspDescriptor) -> u8>;
+
+pub type FfiAudioPluginCreateSpatializer = Option<unsafe extern "C" fn(*mut FfiAudioSpatializerDescriptor) -> u8>;

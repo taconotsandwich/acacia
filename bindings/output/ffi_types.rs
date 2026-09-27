@@ -635,6 +635,14 @@ pub struct FfiAudioProcessorInfo {
     pub parameter_count: u32,
 }
 
+pub use acacia_audio_plugin_api::FfiAudioPluginDescriptor;
+
+pub use acacia_audio_plugin_api::FfiAudioPluginProcessor;
+
+pub use acacia_audio_plugin_api::FfiAudioPluginCreateDsp;
+
+pub use acacia_audio_plugin_api::FfiAudioPluginCreateSpatializer;
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {

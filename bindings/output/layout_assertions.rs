@@ -378,6 +378,8 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioProcessorInfo, live_instances) == 16);
     assert!(std::mem::offset_of!(FfiAudioProcessorInfo, kind) == 24);
     assert!(std::mem::offset_of!(FfiAudioProcessorInfo, parameter_count) == 28);
+    assert!(std::mem::offset_of!(FfiAudioPluginDescriptor, abi_version) == 0);
+    assert!(std::mem::offset_of!(FfiAudioPluginDescriptor, struct_size) == 4);
     assert!(std::mem::size_of::<FfiBehaviorYield>() == 40);
     assert!(std::mem::offset_of!(FfiBehaviorYield, graph_revision) == 0);
     assert!(std::mem::offset_of!(FfiBehaviorYield, leaf_index) == 8);

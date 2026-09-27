@@ -26,6 +26,18 @@ impl NativeSpatializerFactory {
         name: &str,
         descriptor: &sdk::FfiAudioSpatializerDescriptor,
     ) -> Result<Self, AudioError> {
+        // SAFETY: the caller passes a descriptor obeying the SDK contract, as
+        // this function's contract states; no owner is needed.
+        unsafe { Self::with_owner(name, descriptor, None) }
+    }
+
+    /// # Safety
+    /// As for `from_descriptor`. `owner` must keep the callbacks' code loaded.
+    pub(super) unsafe fn with_owner(
+        name: &str,
+        descriptor: &sdk::FfiAudioSpatializerDescriptor,
+        owner: Option<Arc<dyn Send + Sync>>,
+    ) -> Result<Self, AudioError> {
         validate_name(name)?;
         Registration::validate(&descriptor.processor)?;
         if descriptor.set_direction.is_none() {
@@ -38,7 +50,7 @@ impl NativeSpatializerFactory {
         }
         Ok(Self(Arc::new(Definition {
             name: name.into(),
-            native: Registration::new(descriptor.processor),
+            native: Registration::new(descriptor.processor, owner),
             set_direction: descriptor.set_direction,
         })))
     }
@@ -51,6 +63,10 @@ impl NativeSpatializerFactory {
     }
     pub fn live_instances(&self) -> usize {
         self.0.native.instances.load(Ordering::Relaxed)
+    }
+
+    pub(super) fn in_use(&self, owned_references: usize) -> bool {
+        self.live_instances() != 0 || Arc::strong_count(&self.0) > owned_references
     }
 
     /// Prepare a renderer for the current per-frame stereo spatialization path.

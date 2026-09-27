@@ -186,6 +186,14 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_plugin_load,
+        acacia_audio_plugin_unload,
+        acacia_audio_plugin_get_count,
+        acacia_audio_plugin_get_at,
+        acacia_audio_plugin_get_name,
+        acacia_audio_plugin_get_path,
+        acacia_audio_plugin_get_processor_count,
+        acacia_audio_plugin_get_processor_at,
         acacia_audio_processor_register_dsp,
         acacia_audio_processor_register_spatializer,
         acacia_audio_processor_unregister,

@@ -36,6 +36,13 @@ include!("../../../bindings/output/ffi_acacia_audio_plugin_api.rs");
 
 pub const AUDIO_PROCESSOR_ABI_VERSION: u32 = 1;
 
+/// Export immutable `FfiAudioPluginDescriptor` data at this symbol. Its ABI and
+/// full table are checked before invoking any factory callback. Exactly one
+/// factory callback is present per processor. Each factory writes a fresh owned
+/// registration; even a failed factory's non-null context must be releasable by
+/// its `release_context` callback. Metadata stays readable until context release.
+pub const AUDIO_PLUGIN_DESCRIPTOR_SYMBOL: &[u8] = b"acacia_audio_plugin\0";
+
 impl Default for FfiAudioProcessorDescriptor {
     fn default() -> Self {
         Self {

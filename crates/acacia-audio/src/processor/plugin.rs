@@ -1,0 +1,109 @@
+use super::{AudioProcessor, AudioProcessorId, AudioProcessors, invalid};
+use crate::{AudioError, AudioState};
+use std::path::{Path, PathBuf};
+
+#[cfg(not(target_arch = "wasm32"))]
+mod native;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct AudioPluginId(pub u64);
+
+pub struct AudioPlugin {
+    name: String,
+    path: PathBuf,
+    processors: Vec<(AudioProcessorId, AudioProcessor)>,
+}
+
+impl AudioPlugin {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+    pub fn processors(&self) -> impl ExactSizeIterator<Item = AudioProcessorId> + '_ {
+        self.processors.iter().map(|(id, _)| *id)
+    }
+}
+
+impl AudioProcessors {
+    pub fn plugins(&self) -> impl ExactSizeIterator<Item = (AudioPluginId, &AudioPlugin)> {
+        self.plugins.iter().map(|(id, plugin)| (*id, plugin))
+    }
+
+    pub fn plugin(&self, id: AudioPluginId) -> Result<&AudioPlugin, AudioError> {
+        self.plugins
+            .get(&id)
+            .ok_or_else(|| invalid("unknown or unloaded audio plugin"))
+    }
+
+    /// Load an explicitly selected library and publish all its factories atomically.
+    ///
+    /// # Safety
+    /// Loading executes native library initializers. The selected library and its
+    /// callbacks must satisfy the processor SDK's pointer and lifetime contracts.
+    pub unsafe fn load_plugin(
+        &mut self,
+        audio: &mut AudioState,
+        path: &Path,
+    ) -> Result<AudioPluginId, AudioError> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            // SAFETY: the caller selects a library obeying the SDK contract, as
+            // this function's contract states.
+            unsafe { native::load(self, audio, path) }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = (audio, path);
+            Err(invalid(
+                "native audio plugin loading is unavailable on Wasm",
+            ))
+        }
+    }
+
+    /// Refuse unload while any instance, prepared command or external factory
+    /// lease remains. Successful unload removes all remaining registrations.
+    pub fn unload_plugin(
+        &mut self,
+        audio: &mut AudioState,
+        id: AudioPluginId,
+    ) -> Result<(), AudioError> {
+        self.take_plugin(audio, id).map(drop)
+    }
+
+    pub(crate) fn take_plugin(
+        &mut self,
+        audio: &mut AudioState,
+        id: AudioPluginId,
+    ) -> Result<AudioPlugin, AudioError> {
+        let plugin = self.plugin(id)?;
+        for (processor_id, processor) in &plugin.processors {
+            let registered = usize::from(self.entries.contains_key(processor_id));
+            let busy = match processor {
+                AudioProcessor::Dsp(factory) => factory.in_use(1 + registered),
+                AudioProcessor::Spatializer(factory) => factory.in_use(
+                    1 + registered
+                        + usize::from(audio.has_native_spatializer(*processor_id, factory.name())),
+                ),
+            };
+            if busy {
+                return Err(invalid(
+                    "audio plugin is in use by an instance or factory lease; reclaim it before unloading",
+                ));
+            }
+        }
+        let plugin = self.plugins.remove(&id).expect("plugin was validated");
+        for (processor_id, _) in &plugin.processors {
+            if self.entries.contains_key(processor_id) {
+                // The plugin's lease keeps callbacks loaded until this value is
+                // dropped, after the FFI caller releases its world guards.
+                drop(
+                    self.unregister(audio, *processor_id)
+                        .expect("registration exists"),
+                );
+            }
+        }
+        Ok(plugin)
+    }
+}

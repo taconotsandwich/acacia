@@ -314,6 +314,7 @@ files = [
   "AudioProcessorParameters.cs",
   "AudioProcessorThunks.cs",
   "AudioProcessors.cs",
+  "AudioPlugins.cs",
   "AudioEffectParams.cs",
   "AudioEventAsset.cs",
   "AudioEventDispatcher.cs",

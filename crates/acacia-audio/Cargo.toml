@@ -108,6 +108,9 @@ realfft                     = { workspace = true, optional = true }
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 cpal.workspace = true
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["library"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 libc.workspace = true
 block2 = "=0.6.2"

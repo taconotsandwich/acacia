@@ -13,6 +13,9 @@ pub(super) struct Registration {
     pub callbacks: sdk::FfiAudioProcessorDescriptor,
     pub failures: AtomicU64,
     pub instances: AtomicUsize,
+    // Dropped after release_context, keeping foreign code callable through the
+    // final instance destructor and registration cleanup.
+    _owner: Option<Arc<dyn Send + Sync>>,
 }
 
 // SAFETY: the unsafe factory constructor requires a transferable context and
@@ -43,11 +46,15 @@ impl Registration {
         Ok(())
     }
 
-    pub fn new(callbacks: sdk::FfiAudioProcessorDescriptor) -> Arc<Self> {
+    pub fn new(
+        callbacks: sdk::FfiAudioProcessorDescriptor,
+        owner: Option<Arc<dyn Send + Sync>>,
+    ) -> Arc<Self> {
         Arc::new(Self {
             callbacks,
             failures: AtomicU64::new(0),
             instances: AtomicUsize::new(0),
+            _owner: owner,
         })
     }
 

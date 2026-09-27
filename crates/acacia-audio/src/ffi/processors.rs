@@ -12,6 +12,8 @@ use acacia_scripting_core::{
 
 mod parameters;
 pub use parameters::*;
+mod plugins;
+pub use plugins::*;
 
 const MAX_NAME_BYTES: i32 = 256;
 

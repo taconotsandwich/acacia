@@ -188,4 +188,18 @@ public unsafe class AudioProcessorTests
         Collect();
         Assert.False(failed.IsAlive);
     }
+
+    [Fact]
+    public void NativePluginCallsValidatePathsAndReportInvalidHandles()
+    {
+        Assert.Throws<ArgumentException>(() => AudioPlugins.Load(""));
+        Assert.Throws<ArgumentException>(() => AudioPlugins.Load("bad\0path"));
+        Assert.Throws<InvalidOperationException>(() => AudioPlugins.Load("missing-audio-plugin"));
+        Assert.Throws<InvalidOperationException>(() => AudioPlugins.List());
+        var plugin = new AudioPlugin(999);
+        Assert.Throws<InvalidOperationException>(() => plugin.Name);
+        Assert.Throws<InvalidOperationException>(() => plugin.Path);
+        Assert.Throws<InvalidOperationException>(() => plugin.Processors);
+        Assert.Throws<InvalidOperationException>(() => plugin.Unload());
+    }
 }

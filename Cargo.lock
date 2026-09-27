@@ -275,6 +275,7 @@ dependencies = [
  "acacia-binary",
  "acacia-browser-test-support",
  "acacia-core",
+ "acacia-dylib",
  "acacia-ecs",
  "acacia-loader",
  "acacia-node",

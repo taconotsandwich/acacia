@@ -87,6 +87,24 @@ fn c_processor_descriptors_match_the_standalone_rust_sdk() {
         processor,
         set_direction
     );
+    layout!(
+        FfiAudioPluginDescriptor,
+        "acacia_audio_plugin_descriptor",
+        abi_version,
+        struct_size,
+        name,
+        name_len,
+        processors,
+        processor_count
+    );
+    layout!(
+        FfiAudioPluginProcessor,
+        "acacia_audio_plugin_processor",
+        name,
+        name_len,
+        create_dsp,
+        create_spatializer
+    );
     let source = directory.path().join("layout.c");
     std::fs::write(&source, format!("#include \"acacia.h\"\n{assertions}")).unwrap();
     let output = Command::new(std::env::var_os("CC").unwrap_or_else(|| "cc".into()))

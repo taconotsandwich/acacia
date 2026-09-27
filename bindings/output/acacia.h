@@ -75,6 +75,8 @@ typedef struct acacia_audio_processor_descriptor acacia_audio_processor_descript
 typedef struct acacia_audio_dsp_descriptor acacia_audio_dsp_descriptor;
 typedef struct acacia_audio_spatializer_descriptor acacia_audio_spatializer_descriptor;
 typedef struct acacia_audio_processor_info acacia_audio_processor_info;
+typedef struct acacia_audio_plugin_descriptor acacia_audio_plugin_descriptor;
+typedef struct acacia_audio_plugin_processor acacia_audio_plugin_processor;
 typedef struct acacia_behavior_yield acacia_behavior_yield;
 typedef struct acacia_behavior_state acacia_behavior_state;
 typedef struct acacia_camera3_d acacia_camera3_d;
@@ -400,6 +402,10 @@ typedef uint8_t (ACACIA_CALL *acacia_audio_processor_reset)(uint8_t* instance);
 
 typedef uint8_t (ACACIA_CALL *acacia_audio_spatializer_direction)(uint8_t* instance, float azimuth, float elevation);
 
+typedef uint8_t (ACACIA_CALL *acacia_audio_plugin_create_dsp)(acacia_audio_dsp_descriptor* descriptor);
+
+typedef uint8_t (ACACIA_CALL *acacia_audio_plugin_create_spatializer)(acacia_audio_spatializer_descriptor* descriptor);
+
 struct acacia_b_vec3 {
     uint8_t x;
     uint8_t y;
@@ -639,6 +645,22 @@ struct acacia_audio_processor_format {
 typedef uint8_t (ACACIA_CALL *acacia_audio_processor_process)(uint8_t* instance, float* samples, uint32_t frames);
 
 typedef uint8_t (ACACIA_CALL *acacia_audio_processor_set_param)(uint8_t* instance, uint32_t index, const acacia_audio_processor_value* value);
+
+struct acacia_audio_plugin_descriptor {
+    uint32_t abi_version;
+    uint32_t struct_size;
+    const uint8_t* name;
+    uint32_t name_len;
+    const acacia_audio_plugin_processor* processors;
+    uint32_t processor_count;
+};
+
+struct acacia_audio_plugin_processor {
+    const uint8_t* name;
+    uint32_t name_len;
+    acacia_audio_plugin_create_dsp create_dsp;
+    acacia_audio_plugin_create_spatializer create_spatializer;
+};
 
 struct acacia_spatial_handle {
     uint32_t index;
@@ -2473,6 +2495,14 @@ acacia_status_code acacia_audio_voice_add_processor(uint32_t voice, uint64_t id,
 acacia_status_code acacia_audio_processor_get_param_info(uint64_t id, uint32_t index, acacia_audio_dsp_param* out);
 int32_t acacia_audio_processor_get_param_name(uint64_t id, uint32_t index, uint8_t* out, int32_t capacity);
 int32_t acacia_audio_processor_get_param_data_default(uint64_t id, uint32_t index, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_plugin_load(const uint8_t* path, int32_t path_len, uint64_t* out);
+acacia_status_code acacia_audio_plugin_unload(uint64_t id);
+int32_t acacia_audio_plugin_get_count(void);
+acacia_status_code acacia_audio_plugin_get_at(uint32_t index, uint64_t* out);
+int32_t acacia_audio_plugin_get_name(uint64_t id, uint8_t* out, int32_t capacity);
+int32_t acacia_audio_plugin_get_path(uint64_t id, uint8_t* out, int32_t capacity);
+int32_t acacia_audio_plugin_get_processor_count(uint64_t id);
+acacia_status_code acacia_audio_plugin_get_processor_at(uint64_t id, uint32_t index, uint64_t* out);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

@@ -1,4 +1,7 @@
-use super::{NativeDspFactory, NativeSpatializerFactory, invalid, sdk, validate_name};
+use super::{
+    AudioPlugin, AudioPluginId, NativeDspFactory, NativeSpatializerFactory, invalid, sdk,
+    validate_name,
+};
 use crate::{AudioError, AudioState};
 use std::{
     collections::BTreeMap,
@@ -55,7 +58,8 @@ impl AudioProcessor {
 
 #[derive(Default)]
 pub struct AudioProcessors {
-    entries: BTreeMap<AudioProcessorId, AudioProcessor>,
+    pub(super) entries: BTreeMap<AudioProcessorId, AudioProcessor>,
+    pub(super) plugins: BTreeMap<AudioPluginId, AudioPlugin>,
 }
 impl acacia_ecs::Resource for AudioProcessors {}
 
@@ -127,7 +131,7 @@ impl AudioProcessors {
         Ok(processor)
     }
 
-    fn reserve_id(&self, name: &str) -> Result<AudioProcessorId, AudioError> {
+    pub(super) fn reserve_id(&self, name: &str) -> Result<AudioProcessorId, AudioError> {
         validate_name(name)?;
         if self.find(name).is_some() {
             return Err(invalid("processor name is already registered"));
