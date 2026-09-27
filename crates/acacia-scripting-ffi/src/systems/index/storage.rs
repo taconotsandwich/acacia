@@ -132,14 +132,17 @@ impl ScriptDispatchIndex {
 
     pub(crate) fn upsert(
         &mut self,
-        key: DispatchIndexKey,
-        attachment_identity: u64,
+        attachment: DispatchAttachmentKey,
         insertion_sequence: u64,
         slot: &ScriptSlot,
         type_map: &ScriptTypeMap,
         enabled: bool,
         active_in_hierarchy: bool,
     ) {
+        let DispatchAttachmentKey {
+            key,
+            attachment_identity,
+        } = attachment;
         if slot.gc_handle == 0 {
             self.remove(key);
             return;

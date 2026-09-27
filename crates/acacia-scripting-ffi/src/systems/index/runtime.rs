@@ -79,11 +79,13 @@ pub(crate) fn index_attached_script(
         // Metadata reconciliation may still be pending, but the current type map
         // already provides valid metadata for this new entry.
         index.upsert(
-            DispatchIndexKey {
-                entity,
-                script_type_id,
+            DispatchAttachmentKey {
+                key: DispatchIndexKey {
+                    entity,
+                    script_type_id,
+                },
+                attachment_identity,
             },
-            attachment_identity,
             insertion_sequence,
             &slot,
             &type_map,

@@ -299,7 +299,7 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
                     build_collider_for_tile(world, entity, &tile)
                 {
                     work.push(ColliderAction {
-                        entity: entity,
+                        entity,
                         kind: ColliderActionKind::Insert(collider, origin, props),
                     });
                 }
@@ -313,7 +313,7 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
                     build_collider_for_tile(world, entity, &tile)
                 {
                     work.push(ColliderAction {
-                        entity: entity,
+                        entity,
                         kind: ColliderActionKind::Rebuild(collider),
                     });
                 } else {
@@ -337,13 +337,13 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
                         tile.coord,
                     );
                     work.push(ColliderAction {
-                        entity: entity,
+                        entity,
                         kind: ColliderActionKind::ClearStaleRebuildLatch,
                     });
                 }
             } else if !should_have_collider && has_marker {
                 work.push(ColliderAction {
-                    entity: entity,
+                    entity,
                     kind: ColliderActionKind::Remove,
                 });
             }

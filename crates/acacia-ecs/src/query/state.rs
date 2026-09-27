@@ -13,13 +13,15 @@ use crate::query::access::Access;
 use crate::system::param::Query;
 use crate::world::World;
 
+type QueryParameters<Q, P, F> = fn() -> (Q, P, F);
+
 /// Cached query state that tracks which archetypes match.
 ///
 /// `update_archetypes` scans only tables appended since the previous update.
 pub struct QueryState<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P> = ()> {
     matched_archetypes: Vec<ArchetypeId>,
     scanned_table_count: usize,
-    _marker: PhantomData<fn() -> (Q, P, F)>,
+    _marker: PhantomData<QueryParameters<Q, P, F>>,
 }
 
 impl<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryState<Q, P, F> {

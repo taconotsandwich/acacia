@@ -20,7 +20,8 @@ impl TagId {
 fn ancestor_names(name: &str) -> impl Iterator<Item = &str> {
     name.bytes()
         .enumerate()
-        .filter_map(move |(index, byte)| (byte == b'.').then(|| &name[..index]))
+        .filter(|(_, byte)| *byte == b'.')
+        .map(move |(index, _)| &name[..index])
 }
 
 #[derive(Debug, Clone)]

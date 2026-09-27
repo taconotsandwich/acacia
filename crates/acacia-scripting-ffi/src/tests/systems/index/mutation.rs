@@ -83,11 +83,13 @@ fn enable_remove_and_entity_lookup_are_incremental() {
     acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, true);
     let mut index = ScriptDispatchIndex::empty(map.dispatch_revision());
     index.upsert(
-        DispatchIndexKey {
-            entity,
-            script_type_id: script_type,
+        DispatchAttachmentKey {
+            key: DispatchIndexKey {
+                entity,
+                script_type_id: script_type,
+            },
+            attachment_identity: 30,
         },
-        30,
         30,
         &script_slot,
         &map,
@@ -164,11 +166,13 @@ fn phase_indexes_skip_unrelated_started_scripts() {
         (idle_type, 13, CallbackMask(0)),
     ] {
         index.upsert(
-            DispatchIndexKey {
-                entity,
-                script_type_id,
+            DispatchAttachmentKey {
+                key: DispatchIndexKey {
+                    entity,
+                    script_type_id,
+                },
+                attachment_identity: handle,
             },
-            handle,
             handle,
             &slot(entity, handle, mask),
             &map,
@@ -215,7 +219,17 @@ fn started_start_only_script_leaves_update_phase_index() {
         script_type_id: script_type,
     };
     let mut index = ScriptDispatchIndex::empty(map.dispatch_revision());
-    index.upsert(key, 14, 14, &script_slot, &map, true, true);
+    index.upsert(
+        DispatchAttachmentKey {
+            key,
+            attachment_identity: 14,
+        },
+        14,
+        &script_slot,
+        &map,
+        true,
+        true,
+    );
     index.prepare_dispatch();
 
     assert_eq!(index.update_phase().count(), 1);
