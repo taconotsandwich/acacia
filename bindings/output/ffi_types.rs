@@ -331,6 +331,18 @@ pub struct FfiAudioPcmStatus {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioRecordingStatus {
+    pub frames: u64,
+    pub max_frames: u64,
+    pub dropped_frames: u64,
+    pub discontinuities: u64,
+    pub paused: u8,
+    pub finished: u8,
+    pub limit_reached: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
     pub leaf_index: u32,

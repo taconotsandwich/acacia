@@ -87,6 +87,14 @@ fn subscribe_to<R: acacia_ecs::Resource>(
     out: Out<'_, u64>,
     operation: impl FnOnce(&mut R) -> Result<AudioPcmSubscription, AudioError>,
 ) -> StatusCode {
+    register::<R, _>(out, operation, ManagedSubscriptions::insert)
+}
+
+pub(super) fn register<R: acacia_ecs::Resource, T>(
+    out: Out<'_, u64>,
+    operation: impl FnOnce(&mut R) -> Result<T, AudioError>,
+    insert: impl FnOnce(&mut ManagedSubscriptions, T) -> u64,
+) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
@@ -95,7 +103,7 @@ fn subscribe_to<R: acacia_ecs::Resource>(
         let resources = world.resources();
         let mut registry = resources.borrow_mut::<ManagedSubscriptions>()?;
         let mut source = resources.borrow_mut::<R>()?;
-        Some(operation(&mut source).map(|subscription| registry.insert(subscription)))
+        Some(operation(&mut source).map(|subscription| insert(&mut registry, subscription)))
     })
     .flatten()
     .ok_or_else(missing)

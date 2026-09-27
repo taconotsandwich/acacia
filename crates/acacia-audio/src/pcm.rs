@@ -7,6 +7,7 @@ use crate::{AudioError, AudioPcmRead, AudioTimestampSource, DspClock};
 
 pub(crate) const MAX_SUBSCRIPTIONS: usize = 8;
 pub(crate) mod input;
+pub(crate) mod recording;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AudioPcmOptions {
@@ -98,8 +99,13 @@ impl Drop for AudioPcmSubscription {
     }
 }
 
+enum Sink {
+    Reader(CaptureWriter),
+    Recording(recording::Writer),
+}
+
 pub(crate) struct Tap {
-    writer: CaptureWriter,
+    writer: Sink,
     format: AudioPcmFormat,
     shared: Arc<Shared>,
     next_sample: Option<u64>,
@@ -113,7 +119,10 @@ impl Tap {
     }
     pub(crate) fn write_stamped(&mut self, samples: &[f32], timestamp: AudioPcmRead) {
         if !self.shared.closed() && !self.shared.finished() {
-            self.writer.write_stamped(samples, timestamp);
+            match &mut self.writer {
+                Sink::Reader(writer) => writer.write_stamped(samples, timestamp),
+                Sink::Recording(writer) => writer.write(samples, timestamp),
+            }
         }
     }
 }
@@ -136,7 +145,7 @@ impl AudioAnalyzer for Tap {
         let frames = samples.len() / channels;
         let discontinuous = std::mem::take(&mut self.reset)
             || self.next_sample.is_some_and(|next| next != start_sample);
-        self.writer.write_stamped(
+        self.write_stamped(
             samples,
             AudioPcmRead {
                 source_frame: self.source_frames,
@@ -175,12 +184,7 @@ pub(crate) fn subscribe(
             reason: "must be in 1..=1048576",
         });
     }
-    if format.channels == 0 || format.channels > 64 || format.sample_rate == 0 {
-        return Err(AudioError::InvalidParameter {
-            name: "format",
-            reason: "must have 1..=64 channels and a nonzero sample rate",
-        });
-    }
+    validate_format(format)?;
     let (writer, reader) = pcm_ring(
         options.capacity_frames as usize,
         usize::from(format.channels),
@@ -190,7 +194,7 @@ pub(crate) fn subscribe(
     let shared = Arc::new(Shared::default());
     Ok((
         Tap {
-            writer,
+            writer: Sink::Reader(writer),
             format,
             shared: Arc::clone(&shared),
             next_sample: None,
@@ -205,10 +209,22 @@ pub(crate) fn subscribe(
     ))
 }
 
+pub(crate) fn validate_format(format: AudioPcmFormat) -> Result<(), AudioError> {
+    if format.channels == 0 || format.channels > 64 || format.sample_rate == 0 {
+        return Err(AudioError::InvalidParameter {
+            name: "format",
+            reason: "must have 1..=64 channels and a nonzero sample rate",
+        });
+    }
+    Ok(())
+}
+
 #[cfg(feature = "ffi")]
 #[derive(Default)]
 pub(crate) struct ManagedSubscriptions {
     pub(crate) entries: std::collections::BTreeMap<u64, std::sync::Mutex<AudioPcmSubscription>>,
+    pub(crate) recordings:
+        std::collections::BTreeMap<u64, std::sync::Mutex<recording::AudioRecording>>,
 }
 #[cfg(feature = "ffi")]
 impl acacia_ecs::Resource for ManagedSubscriptions {}
@@ -216,13 +232,20 @@ impl acacia_ecs::Resource for ManagedSubscriptions {}
 #[cfg(feature = "ffi")]
 impl ManagedSubscriptions {
     pub(crate) fn insert(&mut self, subscription: AudioPcmSubscription) -> u64 {
-        use std::sync::atomic::AtomicU64;
-        static NEXT: AtomicU64 = AtomicU64::new(1);
-        let id = NEXT
-            .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
-            .expect("PCM subscription id space exhausted");
+        let id = Self::next_id();
         self.entries.insert(id, std::sync::Mutex::new(subscription));
         id
+    }
+    pub(crate) fn insert_recording(&mut self, recording: recording::AudioRecording) -> u64 {
+        let id = Self::next_id();
+        self.recordings.insert(id, std::sync::Mutex::new(recording));
+        id
+    }
+    fn next_id() -> u64 {
+        use std::sync::atomic::AtomicU64;
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+            .expect("PCM subscription id space exhausted")
     }
 }
 

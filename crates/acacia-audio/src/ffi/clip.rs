@@ -48,11 +48,21 @@ pub extern "C" fn acacia_audio_clip_generated(
         return value::invalid("generated audio clip exceeds the sample buffer limits");
     }
     let clip = AudioClip::generated(waveform, hz, seconds, sample_rate);
+    publish_audio_clip(clip, out_id, out_handle)
+}
+
+/// Publishes `clip` as an owned asset into outputs the exported caller has
+/// already checked.
+pub(super) fn publish_audio_clip(
+    clip: AudioClip,
+    out_id: IdOut<'_>,
+    out_handle: Out<'_, u64>,
+) -> StatusCode {
     let id = AssetId::new();
     let handle = Handle::new(id);
     handle.set_loading();
     if !handle.set_loaded(clip) {
-        set_last_error("generated audio clip could not be published");
+        set_last_error("audio clip could not be published");
         return StatusCode::InternalError;
     }
     out_id.write(*id.uuid().as_bytes());

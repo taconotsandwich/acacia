@@ -47,6 +47,7 @@ typedef struct acacia_audio_input_processing_capabilities acacia_audio_input_pro
 typedef struct acacia_audio_input_processing_status acacia_audio_input_processing_status;
 typedef struct acacia_audio_pcm_format acacia_audio_pcm_format;
 typedef struct acacia_audio_pcm_status acacia_audio_pcm_status;
+typedef struct acacia_audio_recording_status acacia_audio_recording_status;
 typedef struct acacia_behavior_yield acacia_behavior_yield;
 typedef struct acacia_behavior_state acacia_behavior_state;
 typedef struct acacia_camera3_d acacia_camera3_d;
@@ -729,6 +730,16 @@ struct acacia_audio_pcm_status {
     uint64_t available_frames;
     uint64_t dropped_frames;
     uint8_t finished;
+};
+
+struct acacia_audio_recording_status {
+    uint64_t frames;
+    uint64_t max_frames;
+    uint64_t dropped_frames;
+    uint64_t discontinuities;
+    uint8_t paused;
+    uint8_t finished;
+    uint8_t limit_reached;
 };
 
 struct acacia_ray_hit {
@@ -1990,6 +2001,15 @@ acacia_status_code acacia_audio_pcm_stop(uint64_t id);
 acacia_status_code acacia_audio_pcm_release(uint64_t id);
 acacia_status_code acacia_audio_voice_subscribe_pcm(uint32_t voice, uint32_t capacity_frames, uint64_t* out);
 acacia_status_code acacia_audio_input_subscribe_pcm(uint64_t session, uint32_t capacity_frames, uint64_t* out);
+acacia_status_code acacia_audio_mixer_start_recording(uint32_t bus, uint32_t max_frames, uint64_t* out);
+acacia_status_code acacia_audio_voice_start_recording(uint32_t voice, uint32_t max_frames, uint64_t* out);
+acacia_status_code acacia_audio_input_start_recording(uint64_t session, uint32_t max_frames, uint64_t* out);
+acacia_status_code acacia_audio_recording_get_format(uint64_t id, acacia_audio_pcm_format* out);
+acacia_status_code acacia_audio_recording_get_status(uint64_t id, acacia_audio_recording_status* out);
+acacia_status_code acacia_audio_recording_set_paused(uint64_t id, uint8_t paused);
+acacia_status_code acacia_audio_recording_stop(uint64_t id);
+acacia_status_code acacia_audio_recording_release(uint64_t id);
+acacia_status_code acacia_audio_recording_finish(uint64_t id, uint8_t* out_id, uint64_t* out_handle, acacia_audio_recording_status* out_status);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

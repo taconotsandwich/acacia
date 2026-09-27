@@ -11,6 +11,30 @@ impl AudioState {
         voice: VoiceId,
         options: AudioPcmOptions,
     ) -> Result<AudioPcmSubscription, AudioError> {
+        self.attach_pcm(voice, |format, clock| {
+            crate::pcm::subscribe(format, clock, options)
+        })
+    }
+
+    /// Record this source into bounded memory at its PCM subscription format.
+    pub fn start_voice_recording(
+        &mut self,
+        voice: VoiceId,
+        options: crate::AudioRecordingOptions,
+    ) -> Result<crate::AudioRecording, AudioError> {
+        self.attach_pcm(voice, |format, _clock| {
+            crate::pcm::recording::start(format, options)
+        })
+    }
+
+    fn attach_pcm<T>(
+        &mut self,
+        voice: VoiceId,
+        create: impl FnOnce(
+            AudioPcmFormat,
+            std::sync::Arc<crate::DspClock>,
+        ) -> Result<(crate::pcm::Tap, T), AudioError>,
+    ) -> Result<T, AudioError> {
         let tracked = self
             .tracked_voices
             .get(&voice)
@@ -37,13 +61,12 @@ impl AudioState {
                 name: "channels",
                 reason: "too many output channels",
             })?;
-        let (tap, reader) = crate::pcm::subscribe(
+        let (tap, reader) = create(
             AudioPcmFormat {
                 sample_rate,
                 channels,
             },
             self.clock.clone(),
-            options,
         )?;
         let shared = tap.shared();
         self.command_sink().send(AudioCommand::SetVoiceAnalyzer {

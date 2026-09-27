@@ -26,6 +26,11 @@ public sealed partial class AudioClipAsset
         AudioInterop.Check(NativeMethods.acacia_audio_clip_generated(
             (byte)waveform, hz, seconds, (uint)sampleRate, (IntPtr)idBytes, (IntPtr)(&handle)),
             "Audio clip generation failed");
+        return FromNative(idBytes, handle);
+    }
+
+    internal static unsafe AssetHandle<AudioClipAsset> FromNative(byte* idBytes, ulong handle)
+    {
         try
         {
             var id = AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)));

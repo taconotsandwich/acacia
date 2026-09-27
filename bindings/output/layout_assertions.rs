@@ -169,6 +169,14 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioPcmStatus, available_frames) == 0);
     assert!(std::mem::offset_of!(FfiAudioPcmStatus, dropped_frames) == 8);
     assert!(std::mem::offset_of!(FfiAudioPcmStatus, finished) == 16);
+    assert!(std::mem::size_of::<FfiAudioRecordingStatus>() == 40);
+    assert!(std::mem::offset_of!(FfiAudioRecordingStatus, frames) == 0);
+    assert!(std::mem::offset_of!(FfiAudioRecordingStatus, max_frames) == 8);
+    assert!(std::mem::offset_of!(FfiAudioRecordingStatus, dropped_frames) == 16);
+    assert!(std::mem::offset_of!(FfiAudioRecordingStatus, discontinuities) == 24);
+    assert!(std::mem::offset_of!(FfiAudioRecordingStatus, paused) == 32);
+    assert!(std::mem::offset_of!(FfiAudioRecordingStatus, finished) == 33);
+    assert!(std::mem::offset_of!(FfiAudioRecordingStatus, limit_reached) == 34);
     assert!(std::mem::size_of::<FfiBehaviorYield>() == 40);
     assert!(std::mem::offset_of!(FfiBehaviorYield, graph_revision) == 0);
     assert!(std::mem::offset_of!(FfiBehaviorYield, leaf_index) == 8);

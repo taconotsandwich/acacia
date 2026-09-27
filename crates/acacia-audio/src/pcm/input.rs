@@ -1,7 +1,4 @@
-use super::{
-    AudioPcmFormat, AudioPcmOptions, AudioPcmRead, AudioPcmSubscription, MAX_SUBSCRIPTIONS, Shared,
-    Tap,
-};
+use super::{AudioPcmFormat, AudioPcmRead, MAX_SUBSCRIPTIONS, Shared, Tap};
 use crate::{AudioError, DspClock};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -64,10 +61,10 @@ impl Control {
         self.drain();
     }
 
-    pub(crate) fn subscribe(
+    pub(crate) fn attach<T>(
         &mut self,
-        options: AudioPcmOptions,
-    ) -> Result<AudioPcmSubscription, AudioError> {
+        create: impl FnOnce(AudioPcmFormat, Arc<DspClock>) -> Result<(Tap, T), AudioError>,
+    ) -> Result<T, AudioError> {
         self.drain();
         if self.source_finished.load(Ordering::Acquire) {
             return Err(AudioError::InvalidParameter {
@@ -87,7 +84,7 @@ impl Control {
                 name: "subscription",
                 reason: "the input already has eight PCM subscribers",
             })?;
-        let (tap, reader) = super::subscribe(self.format, Arc::clone(&self.clock), options)?;
+        let (tap, reader) = create(self.format, Arc::clone(&self.clock))?;
         let shared = tap.shared();
         self.updates
             .try_send(Update {

@@ -71,10 +71,13 @@ pub(crate) struct CaptureShared {
 }
 
 impl CaptureShared {
-    pub(crate) fn subscribe_pcm(
+    pub(crate) fn attach_pcm<T>(
         &self,
-        options: crate::AudioPcmOptions,
-    ) -> Result<crate::AudioPcmSubscription, crate::AudioError> {
+        create: impl FnOnce(
+            crate::AudioPcmFormat,
+            Arc<DspClock>,
+        ) -> Result<(crate::pcm::Tap, T), crate::AudioError>,
+    ) -> Result<T, crate::AudioError> {
         self.subscriptions
             .as_ref()
             .ok_or(crate::AudioError::InvalidParameter {
@@ -83,7 +86,7 @@ impl CaptureShared {
             })?
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .subscribe(options)
+            .attach(create)
     }
     pub(crate) fn drain_subscriptions(&self) {
         if let Some(control) = &self.subscriptions {

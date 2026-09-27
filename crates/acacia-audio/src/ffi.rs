@@ -53,6 +53,7 @@ pub use output::*;
 mod input;
 mod input_processing;
 mod pcm;
+mod recording;
 pub use input::*;
 pub use input_processing::*;
 pub use pcm::*;
@@ -91,6 +92,7 @@ pub use clip::acacia_audio_clip_generated;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(crate) use clip::resolve_audio_clip_asset;
 pub(crate) use clip::resolve_audio_clip_handle;
+pub use recording::*;
 
 mod playback;
 pub use playback::acacia_audio_play;
@@ -189,6 +191,15 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_input_get_monitor_drift,
         acacia_audio_input_get_processing_capabilities,
         acacia_audio_input_get_processing_status,
+        acacia_audio_mixer_start_recording,
+        acacia_audio_voice_start_recording,
+        acacia_audio_input_start_recording,
+        acacia_audio_recording_get_format,
+        acacia_audio_recording_get_status,
+        acacia_audio_recording_set_paused,
+        acacia_audio_recording_stop,
+        acacia_audio_recording_finish,
+        acacia_audio_recording_release,
         acacia_audio_mixer_subscribe_pcm,
         acacia_audio_voice_subscribe_pcm,
         acacia_audio_input_subscribe_pcm,

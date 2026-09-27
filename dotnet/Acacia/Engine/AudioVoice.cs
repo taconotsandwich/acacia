@@ -10,6 +10,17 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Runtime voice identifier.</summary>
     public AudioVoiceId Id { get; }
 
+    /// <summary>Record after voice effects, gain and spatialization, before bus routing.</summary>
+    public unsafe AudioRecording StartRecording(AudioRecordingOptions? options = null)
+    {
+        AudioRecordingOptions resolved = options ?? new AudioRecordingOptions();
+        resolved.Validate();
+        ThrowIfInvalid();
+        ulong handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_start_recording(Id.NativeValue, resolved.MaxFrames, (IntPtr)(&handle)), "Voice recording failed");
+        return new AudioRecording(handle);
+    }
+
     /// <summary>Subscribe after voice effects, gain and spatialization, before bus routing and latency compensation. Paused voices produce no frames.</summary>
     public unsafe AudioPcmSubscription SubscribePcm(AudioPcmOptions? options = null)
     {

@@ -99,6 +99,16 @@ public sealed unsafe class AudioInputSession : IDisposable
 
     public AudioInputSessionId Id => new(_handle);
 
+    /// <summary>Record native-device PCM independently of normal reads and monitoring.</summary>
+    public AudioRecording StartRecording(AudioRecordingOptions? options = null)
+    {
+        AudioRecordingOptions resolved = options ?? new AudioRecordingOptions();
+        resolved.Validate();
+        ulong handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_input_start_recording(RequireSession(), resolved.MaxFrames, (IntPtr)(&handle)), "Input recording failed");
+        return new AudioRecording(handle);
+    }
+
     /// <summary>Subscribe to device-format capture PCM before the main reader's conversion. Reads and overflow are independent.</summary>
     public AudioPcmSubscription SubscribePcm(AudioPcmOptions? options = null)
     {

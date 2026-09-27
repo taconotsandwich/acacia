@@ -1,0 +1,154 @@
+use super::*;
+use crate::{AudioClip, AudioClipData, AudioCommand, AudioConfig, AudioMixer, AudioState};
+use acacia_scripting_core::assets::{loaded_asset, release_asset_handle};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
+
+/// A status no call writes, to tell a written one apart.
+const UNWRITTEN: FfiAudioRecordingStatus = FfiAudioRecordingStatus {
+    frames: 7,
+    max_frames: 7,
+    dropped_frames: 7,
+    discontinuities: 7,
+    paused: 7,
+    finished: 7,
+    limit_reached: 7,
+};
+
+fn setup() -> (acacia_ecs::World, crossbeam_channel::Receiver<AudioCommand>) {
+    let config = AudioConfig::default();
+    let (sender, receiver) = crossbeam_channel::bounded(16);
+    let audio = AudioState::new(sender, &config);
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(ManagedSubscriptions::default());
+    (world, receiver)
+}
+
+#[test]
+fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
+    let (mut world, receiver) = setup();
+    let mut uuid = [0u8; 16];
+    let mut handle = 0;
+    let mut status = UNWRITTEN;
+    enter_world(&mut world, |_| {
+        let mut id = 0;
+        assert_eq!(
+            acacia_audio_mixer_start_recording(0, 8, Out::from(&mut id)),
+            StatusCode::Ok
+        );
+        let AudioCommand::SetBusAnalyzer {
+            analyzer: Some(mut tap),
+            ..
+        } = receiver.try_recv().unwrap()
+        else {
+            panic!("tap")
+        };
+        tap.analyze(&[0.25, -0.25], 2, 48_000, 0);
+        assert_eq!(acacia_audio_recording_set_paused(id, 1), StatusCode::Ok);
+        tap.analyze(&[0.5, -0.5], 2, 48_000, 1);
+        assert_eq!(
+            acacia_audio_recording_get_status(id, Out::from(&mut status)),
+            StatusCode::Ok
+        );
+        assert_eq!(status.paused, 1);
+        assert_eq!(acacia_audio_recording_set_paused(id, 0), StatusCode::Ok);
+        tap.analyze(&[0.75, -0.75], 2, 48_000, 2);
+        assert_eq!(
+            acacia_audio_recording_finish(
+                id,
+                Out::null(),
+                Out::from(&mut handle),
+                Out::from(&mut status)
+            ),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_recording_finish(
+                id,
+                Out::from(&mut uuid),
+                Out::from(&mut handle),
+                Out::from(&mut status)
+            ),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_audio_recording_release(id),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_audio_recording_stop(id), StatusCode::InvalidArgument);
+    })
+    .expect("no world is bound");
+    assert_eq!((status.frames, status.finished, status.paused), (2, 1, 0));
+    let clip = loaded_asset::<AudioClip>(handle).unwrap();
+    let AudioClipData::Buffer(samples) = &clip.data else {
+        panic!("buffered asset")
+    };
+    assert_eq!(&**samples, [0.25, -0.25, 0.75, -0.75]);
+    assert_ne!(uuid, [0u8; 16]);
+    release_asset_handle(handle).unwrap();
+}
+
+#[test]
+fn recording_invalid_arguments_do_not_install_taps_or_consume_handles() {
+    let (mut world, receiver) = setup();
+    enter_world(&mut world, |_| {
+        let mut id = 42;
+        assert_eq!(
+            acacia_audio_mixer_start_recording(0, 0, Out::from(&mut id)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_mixer_start_recording(0, 8, Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_mixer_start_recording(99, 8, Out::from(&mut id)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(id, 42);
+        assert!(receiver.is_empty());
+        assert_eq!(
+            acacia_audio_mixer_start_recording(0, 8, Out::from(&mut id)),
+            StatusCode::Ok
+        );
+        let mut format = FfiAudioPcmFormat {
+            sample_rate: 0,
+            channels: 0,
+        };
+        assert_eq!(
+            acacia_audio_recording_get_format(id, Out::from(&mut format)),
+            StatusCode::Ok
+        );
+        assert_eq!((format.sample_rate, format.channels), (48_000, 2));
+        assert_eq!(
+            acacia_audio_recording_set_paused(id, 2),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_audio_recording_release(id), StatusCode::Ok);
+        let old = id;
+        assert_eq!(
+            acacia_audio_mixer_start_recording(0, 8, Out::from(&mut id)),
+            StatusCode::Ok
+        );
+        assert_ne!(old, id);
+        assert_eq!(acacia_audio_recording_release(id), StatusCode::Ok);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn recording_requires_its_registry_before_installing_a_tap() {
+    let (mut world, receiver) = setup();
+    world.remove_resource::<ManagedSubscriptions>();
+    let mut id = 42;
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            acacia_audio_mixer_start_recording(0, 8, Out::from(&mut id)),
+            StatusCode::InternalError
+        );
+    })
+    .expect("no world is bound");
+    assert_eq!(id, 42);
+    assert!(receiver.is_empty());
+    assert_eq!(acacia_audio_recording_stop(0), StatusCode::InternalError);
+}

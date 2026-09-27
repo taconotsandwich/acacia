@@ -53,6 +53,49 @@ impl Harness {
 }
 
 #[test]
+fn voice_and_bus_recordings_share_tap_slots_and_keep_their_distinct_mix_points() {
+    let mut h = Harness::new();
+    let voice = h.play(
+        4,
+        PlayOptions {
+            pan: 1.0,
+            ..Default::default()
+        },
+    );
+    let config = AudioConfig {
+        sample_rate: 1000,
+        buffer_size: 4,
+        ..Default::default()
+    };
+    let mut mixer = AudioMixer::new(&h.audio, &config).unwrap();
+    let options = AudioRecordingOptions { max_frames: 8 };
+    let voice_take = h.audio.start_voice_recording(voice, options).unwrap();
+    let bus_take = mixer.start_recording(BusId(0), options).unwrap();
+    h.engine
+        .apply_command(AudioCommand::SetBusVolume {
+            bus: BusId(0),
+            volume: 0.5,
+            fade: Fade::NONE,
+        })
+        .unwrap();
+    h.render(4);
+    let voice_take = voice_take.finish();
+    let bus_take = bus_take.finish();
+    let AudioClipData::Buffer(voice_pcm) = voice_take.clip.data else {
+        panic!("voice take")
+    };
+    let AudioClipData::Buffer(bus_pcm) = bus_take.clip.data else {
+        panic!("bus take")
+    };
+    assert!(voice_take.status.finished && bus_take.status.finished);
+    assert_eq!(voice_pcm.len(), bus_pcm.len());
+    for (voice, bus) in voice_pcm.iter().zip(bus_pcm.iter()) {
+        assert!((voice * 0.5 - bus).abs() < 1e-6);
+    }
+    assert!(voice_pcm.iter().any(|value| *value > 0.0));
+}
+
+#[test]
 fn voice_pcm_is_isolated_after_effects_gain_and_pan_before_bus_volume() {
     let mut h = Harness::new();
     let voice = h.play(

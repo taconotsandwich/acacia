@@ -4,6 +4,37 @@ use crate::input::timestamp::CaptureTimestamp;
 use crate::test_allocation::measure_memory_operations;
 
 #[test]
+fn input_recording_needs_no_pump_and_keeps_native_pcm_despite_main_reader_overflow() {
+    let (mut writer, reader) = ring(1, 2, &clock(24_000));
+    let mut session =
+        AudioInputSession::with_capture(reader, format(24_000, 2, 48_000, 1)).unwrap();
+    let recording = session
+        .start_recording(crate::AudioRecordingOptions { max_frames: 8 })
+        .unwrap();
+    let operations = measure_memory_operations(|| {
+        writer.write(&[0.1, 0.2, 0.3, 0.4]);
+        writer.write(&[0.5, 0.6]);
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    session.stop();
+    assert!(recording.status().finished);
+    let recorded = recording.finish();
+    assert_eq!(
+        (
+            recorded.clip.sample_rate,
+            recorded.clip.channels,
+            recorded.clip.frames
+        ),
+        (24_000, 2, 3)
+    );
+    assert_eq!(recorded.status.dropped_frames, 0);
+    let crate::AudioClipData::Buffer(samples) = recorded.clip.data else {
+        panic!("buffered take")
+    };
+    assert_eq!(&*samples, [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
+}
+
+#[test]
 fn input_subscribers_keep_native_frames_and_timestamps_without_consuming_the_main_reader() {
     let clock = clock(48_000);
     clock.advance(9000);

@@ -336,6 +336,18 @@ internal struct FfiAudioPcmStatus
     public byte Finished;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioRecordingStatus
+{
+    public ulong Frames;
+    public ulong MaxFrames;
+    public ulong DroppedFrames;
+    public ulong Discontinuities;
+    public byte Paused;
+    public byte Finished;
+    public byte LimitReached;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

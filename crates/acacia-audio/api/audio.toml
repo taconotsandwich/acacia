@@ -2105,3 +2105,111 @@ params = [
     { name = "capacity_frames", type = "u32" },
     { name = "out", type = "*mut u64" },
 ]
+
+[[types]]
+name = "AudioRecordingStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioRecordingStatus"
+fields = [
+    { name = "frames", type = "u64" },
+    { name = "max_frames", type = "u64" },
+    { name = "dropped_frames", type = "u64" },
+    { name = "discontinuities", type = "u64" },
+    { name = "paused", type = "u8" },
+    { name = "finished", type = "u8" },
+    { name = "limit_reached", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_start_recording"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "max_frames", type = "u32" },
+    { name = "out", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_start_recording"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "max_frames", type = "u32" },
+    { name = "out", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_audio_input_start_recording"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "session", type = "u64" },
+    { name = "max_frames", type = "u32" },
+    { name = "out", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_audio_recording_get_format"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioPcmFormat" },
+]
+
+[[functions]]
+name = "acacia_audio_recording_get_status"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioRecordingStatus" },
+]
+
+[[functions]]
+name = "acacia_audio_recording_set_paused"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "paused", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_recording_stop"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_recording_release"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_recording_finish"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out_id", type = "*mut u8" },
+    { name = "out_handle", type = "*mut u64" },
+    { name = "out_status", type = "*mut AudioRecordingStatus" },
+]

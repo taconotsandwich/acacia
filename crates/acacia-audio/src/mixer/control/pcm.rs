@@ -11,6 +11,30 @@ impl AudioMixer {
         bus: BusId,
         options: AudioPcmOptions,
     ) -> Result<AudioPcmSubscription, AudioError> {
+        self.attach_pcm(bus, |format, clock| {
+            crate::pcm::subscribe(format, clock, options)
+        })
+    }
+
+    /// Record this source into bounded memory at its PCM subscription format.
+    pub fn start_recording(
+        &mut self,
+        bus: BusId,
+        options: crate::AudioRecordingOptions,
+    ) -> Result<crate::AudioRecording, AudioError> {
+        self.attach_pcm(bus, |format, _clock| {
+            crate::pcm::recording::start(format, options)
+        })
+    }
+
+    fn attach_pcm<T>(
+        &mut self,
+        bus: BusId,
+        create: impl FnOnce(
+            AudioPcmFormat,
+            std::sync::Arc<crate::DspClock>,
+        ) -> Result<(crate::pcm::Tap, T), AudioError>,
+    ) -> Result<T, AudioError> {
         let index = self.bus_index(bus)?;
         let slot = self.buses[index]
             .pcm
@@ -26,13 +50,12 @@ impl AudioMixer {
             })?;
         let channels = u16::try_from(self.resources.limits.out_channels)
             .map_err(|_| invalid("channels", "too many output channels"))?;
-        let (tap, subscription) = crate::pcm::subscribe(
+        let (tap, subscription) = create(
             AudioPcmFormat {
                 sample_rate: self.resources.sample_rate,
                 channels,
             },
             Arc::clone(&self.clock),
-            options,
         )?;
         let shared = tap.shared();
         self.sender.send(AudioCommand::SetBusAnalyzer {
