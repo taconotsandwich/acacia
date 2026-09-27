@@ -74,6 +74,7 @@ fn oracle_classes_use_a_stable_machine_format() {
     assert_eq!(
         OracleClass::ALL.map(OracleClass::as_str),
         [
+            "bounded-model-check",
             "property",
             "reference-model",
             "round-trip",

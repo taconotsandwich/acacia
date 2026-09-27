@@ -56,7 +56,8 @@ fn collect_policy_subjects(
         EvidencePolicy::RequiredCapability(required) => {
             collect_policy_subjects(&required.oracle, step, targets, subjects)?;
         }
-        EvidencePolicy::MaintenanceCommand
+        EvidencePolicy::KaniProof
+        | EvidencePolicy::MaintenanceCommand
         | EvidencePolicy::CompileOnly
         | EvidencePolicy::DotnetTestTarget(_)
         | EvidencePolicy::AcceptanceCatalog(_)

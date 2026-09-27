@@ -418,6 +418,7 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             "formal.reachability.boot-linkcheck-desktop",
             "formal.materialize-structure",
             "formal.structure-gate",
+            "kani.classification",
             "quality.toolchain-pins",
             "quality.dependency-contract",
             "quality.managed-abi-contract",

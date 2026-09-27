@@ -105,7 +105,8 @@ fn policy_uses_custom_harness(policy: &EvidencePolicy) -> bool {
         EvidencePolicy::RequiredCapability(required) => {
             policy_uses_custom_harness(&required.oracle)
         }
-        EvidencePolicy::MaintenanceCommand
+        EvidencePolicy::KaniProof
+        | EvidencePolicy::MaintenanceCommand
         | EvidencePolicy::CompileOnly
         | EvidencePolicy::LibtestTarget(_)
         | EvidencePolicy::DotnetTestTarget(_)

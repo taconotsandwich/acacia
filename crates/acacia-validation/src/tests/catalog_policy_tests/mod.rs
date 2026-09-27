@@ -464,3 +464,22 @@ fn negative_control(id: &str, mutation: &str, oracle: &str) -> NegativeControl {
         expected_detection: format!("{oracle} rejects {mutation}"),
     }
 }
+
+#[test]
+fn bounded_model_check_requires_proof_strength_without_claiming_independence() {
+    let mut requirement = requirement("test.oracle.bounded-proof");
+    requirement.oracles[0].class = OracleClass::BoundedModelCheck;
+    requirement.oracles[0].strength = OracleStrength::Proof;
+    requirement.oracles[0].independence = OracleIndependence::ImplementationCoupled;
+    requirement.oracles[0].boundary = VerificationBoundary::ImplementationInternal;
+    assert!(catalog(vec![requirement.clone()]).validate().is_ok());
+    requirement.oracles[0].strength = OracleStrength::Behavioral;
+    let error = catalog(vec![requirement]).validate().unwrap_err();
+    assert!(error.issues().iter().any(|issue| matches!(
+        issue,
+        CatalogIssue::OracleStrengthContradictsClass {
+            class: OracleClass::BoundedModelCheck,
+            ..
+        }
+    )));
+}

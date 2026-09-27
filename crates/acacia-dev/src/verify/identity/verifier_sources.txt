@@ -338,6 +338,10 @@ crates/acacia-dev/src/formal/projection.rs
 crates/acacia-dev/src/formal/registry/action_bindings.tsv
 crates/acacia-dev/src/git_source_files.rs
 crates/acacia-dev/src/import_artifacts.rs
+crates/acacia-dev/src/kani.rs
+crates/acacia-dev/src/kani/export.rs
+crates/acacia-dev/src/kani/registry.rs
+crates/acacia-dev/src/kani/report.rs
 crates/acacia-dev/src/main.rs
 crates/acacia-dev/src/managed_artifacts.rs
 crates/acacia-dev/src/managed_contract.rs
@@ -375,6 +379,7 @@ crates/acacia-dev/src/verify/evidence/dotnet/configuration.rs
 crates/acacia-dev/src/verify/evidence/dotnet/trx.rs
 crates/acacia-dev/src/verify/evidence/dotnet_contract.rs
 crates/acacia-dev/src/verify/evidence/error.rs
+crates/acacia-dev/src/verify/evidence/kani.rs
 crates/acacia-dev/src/verify/evidence/libtest.rs
 crates/acacia-dev/src/verify/evidence/libtest/error.rs
 crates/acacia-dev/src/verify/evidence/libtest/qualification.rs

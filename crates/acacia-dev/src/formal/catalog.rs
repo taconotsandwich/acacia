@@ -24,6 +24,10 @@ struct DomainDefinition {
 
 const DOMAINS: &[DomainDefinition] = &[
     DomainDefinition {
+        id: "kani",
+        subject: "bounded classification proof contracts and their explicit assumptions",
+    },
+    DomainDefinition {
         id: "acceptance",
         subject: "deterministic acceptance contracts",
     },
@@ -256,14 +260,14 @@ fn domain_requirement(
         }],
         oracles: vec![Oracle {
             id: oracle_id(definition.id),
-            class: OracleClass::ExternalConformance,
+            class: if definition.id == "kani" { OracleClass::BoundedModelCheck } else { OracleClass::ExternalConformance },
             independence: OracleIndependence::ImplementationCoupled,
-            strength: OracleStrength::Behavioral,
+            strength: if definition.id == "kani" { OracleStrength::Proof } else { OracleStrength::Behavioral },
             boundary: VerificationBoundary::CrossProcess,
-            description: format!(
+            description: if definition.id == "kani" { format!("Kani bounded proofs with exact source/toolchain provenance and reachability witnesses. Contract: {}", crate::kani::contract()) } else { format!(
                 "Compare process output for {} with its repository-registered target, count, status, artifact, and capability contract.",
                 definition.subject
-            ),
+            ) },
         }],
         evidence,
         negative_controls: Vec::new(),
