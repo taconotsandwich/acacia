@@ -8562,6 +8562,78 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set a voice send for current and future event voices; zero removes it. Queue pressure is retried per voice during event updates.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_send")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_set_send_native(uint @event, uint target, float level, byte pre_fader);
+
+    internal static StatusCode acacia_audio_event_set_send(uint @event, uint target, float level, byte pre_fader)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_set_send_native(@event, target, level, pre_fader);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_set_send_native(@event, target, level, pre_fader);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_send", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read the desired event voice-send level, zero when absent, or NaN on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_send")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial float acacia_audio_event_get_send_native(uint @event, uint target, byte pre_fader);
+
+    internal static float acacia_audio_event_get_send(uint @event, uint target, byte pre_fader)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_send_native(@event, target, pre_fader);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_send_native(@event, target, pre_fader);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_send", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Remove a route from current and future event voices.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_remove_send")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_remove_send_native(uint @event, uint target, byte pre_fader);
+
+    internal static StatusCode acacia_audio_event_remove_send(uint @event, uint target, byte pre_fader)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_remove_send_native(@event, target, pre_fader);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_remove_send_native(@event, target, pre_fader);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_remove_send", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

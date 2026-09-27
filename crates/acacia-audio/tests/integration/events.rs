@@ -13,6 +13,7 @@ use acacia_scripting_core::{FfiAudioModulator, FfiVec2, FfiVec3, StatusCode};
 
 fn asset() -> u64 {
     let definition = AudioEventDefinition {
+        sends: Vec::new(),
         modulators: Vec::new(),
         spatializer: None,
         name: "dialogue".into(),
@@ -507,4 +508,65 @@ fn timeline_position_moves_through_ffi_and_keeps_its_value_on_bad_writes() {
         acacia_audio_event_set_timeline_position(id, 0.0),
         StatusCode::InternalError
     );
+}
+
+#[test]
+fn event_send_ffi_preserves_taps_and_applies_routes_to_initial_voice() {
+    let (mut world, rx) = audio_world();
+    world.insert_resource(AudioEvents::default());
+    enter_world(&mut world, |scope| {
+        let definition = asset();
+        let id = create(definition);
+        release_asset_handle(definition).unwrap();
+        assert_eq!(acacia_audio_event_set_send(id, 0, 0.25, 0), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_set_send(id, 0, 0.5, 1), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_get_send(id, 0, 0), 0.25);
+        assert_eq!(acacia_audio_event_get_send(id, 0, 1), 0.5);
+        assert_eq!(
+            acacia_audio_event_set_send(id, 0, -1.0, 0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_event_set_send(id, 0, 1.0, 2),
+            StatusCode::InvalidArgument
+        );
+        assert!(acacia_audio_event_get_send(id, 0, 2).is_nan());
+        let clip = make_audio_handle();
+        assert_eq!(
+            acacia_audio_event_set_programmer_clip(id, clip),
+            StatusCode::Ok
+        );
+        release_asset_handle(clip).unwrap();
+        assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
+        scope.with_mut(tick);
+        let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
+            panic!("play voice");
+        };
+        assert_eq!(
+            start.sends[0],
+            Some(VoiceSend {
+                bus: BusId(0),
+                level: 0.25,
+                tap: SendTap::PostFader
+            })
+        );
+        assert_eq!(
+            start.sends[1],
+            Some(VoiceSend {
+                bus: BusId(0),
+                level: 0.5,
+                tap: SendTap::PreFader
+            })
+        );
+        assert_eq!(acacia_audio_event_remove_send(id, 0, 1), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_get_send(id, 0, 1), 0.0);
+        assert_eq!(acacia_audio_event_get_send(id, 0, 0), 0.25);
+        assert_eq!(acacia_audio_event_release(id), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_event_remove_send(id, 0, 0),
+            StatusCode::InvalidArgument
+        );
+        assert!(acacia_audio_event_get_send(id, 0, 0).is_nan());
+    })
+    .expect("no world is bound");
 }

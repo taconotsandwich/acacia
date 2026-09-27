@@ -1,0 +1,46 @@
+use crate::{AudioEventId, BusId};
+use acacia_scripting_core::StatusCode;
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_set_send(
+    event: u32,
+    target: u32,
+    level: f32,
+    pre_fader: u8,
+) -> StatusCode {
+    super::mutate(|events| {
+        events.set_send(
+            AudioEventId(event),
+            BusId(target),
+            level,
+            crate::ffi::routing::tap(pre_fader)?,
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_get_send(event: u32, target: u32, pre_fader: u8) -> f32 {
+    super::read(|events| {
+        events.send_level(
+            AudioEventId(event),
+            BusId(target),
+            crate::ffi::routing::tap(pre_fader)?,
+        )
+    })
+    .unwrap_or(f32::NAN)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_remove_send(
+    event: u32,
+    target: u32,
+    pre_fader: u8,
+) -> StatusCode {
+    super::mutate(|events| {
+        events.remove_send(
+            AudioEventId(event),
+            BusId(target),
+            crate::ffi::routing::tap(pre_fader)?,
+        )
+    })
+}

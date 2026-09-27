@@ -5,6 +5,11 @@ use acacia_core::AssetId;
 
 fn event() -> AudioEventDefinition {
     AudioEventDefinition {
+        sends: vec![acacia_audio::VoiceSend {
+            bus: acacia_audio::BusId(42),
+            level: 0.5,
+            tap: acacia_audio::SendTap::PreFader,
+        }],
         modulators: vec![acacia_audio::Modulator::volume(
             acacia_audio::ModulatorSource::Random {
                 min: 0.5,
@@ -98,6 +103,7 @@ fn event_analysis_tracks_clip_dependencies_and_bakes_resolved_asset_ids() {
     );
     assert_eq!(definition.fade_out, Fade::ease_out(0.1));
     assert_eq!(definition.modulators, event().modulators);
+    assert_eq!(definition.sends, event().sends);
 }
 
 #[test]

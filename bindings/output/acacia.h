@@ -2250,6 +2250,9 @@ acacia_status_code acacia_audio_voice_set_modulator(uint32_t voice, uint32_t slo
 acacia_status_code acacia_audio_voice_get_modulator(uint32_t voice, uint32_t slot, acacia_audio_modulator* out);
 acacia_status_code acacia_audio_event_set_modulator(uint32_t event, uint32_t slot, const acacia_audio_modulator* modulator);
 acacia_status_code acacia_audio_event_get_modulator(uint32_t event, uint32_t slot, acacia_audio_modulator* out);
+acacia_status_code acacia_audio_event_set_send(uint32_t event, uint32_t target, float level, uint8_t pre_fader);
+float acacia_audio_event_get_send(uint32_t event, uint32_t target, uint8_t pre_fader);
+acacia_status_code acacia_audio_event_remove_send(uint32_t event, uint32_t target, uint8_t pre_fader);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

@@ -6,6 +6,22 @@ namespace Acacia.Engine.Tests;
 public class AudioModulationTests
 {
     [Fact]
+    public void EventSendsValidateLevelsAndOwnershipBeforeNativeCalls()
+    {
+        var instance = new AudioEventInstance(42);
+        AudioBusId bus = new(9);
+        foreach (float value in new[] { -1f, float.NaN, float.PositiveInfinity })
+            Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetSend(bus, value));
+        Assert.Throws<InvalidOperationException>(() => instance.SetSend(bus, 0.5f));
+        Assert.Throws<InvalidOperationException>(() => instance.GetSendLevel(bus));
+        Assert.Throws<InvalidOperationException>(() => instance.RemoveSend(bus));
+        instance.Invalidate();
+        Assert.Throws<ObjectDisposedException>(() => instance.SetSend(bus, 0.5f));
+        Assert.Throws<ObjectDisposedException>(() => instance.GetSendLevel(bus));
+        Assert.Throws<ObjectDisposedException>(() => instance.RemoveSend(bus));
+    }
+
+    [Fact]
     public void EventModulationValidatesSlotsValuesAndOwnershipBeforeNativeCalls()
     {
         var instance = new AudioEventInstance(42);

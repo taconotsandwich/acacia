@@ -237,6 +237,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_pitch();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_send();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_state();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_timeline_position();
@@ -250,6 +252,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_event_pause();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_remove_send();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_resume();
         #[cfg(feature = "acacia-audio")]
@@ -266,6 +270,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_event_set_position3d();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_set_programmer_clip();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_send();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_set_timeline_position();
         #[cfg(feature = "acacia-audio")]
@@ -2839,6 +2845,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_pitch as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_send as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_state as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_timeline_position as *const () as usize);
@@ -2852,6 +2860,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_event_pause as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_remove_send as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_resume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -2868,6 +2878,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_event_set_position3d as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_set_programmer_clip as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_send as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_set_timeline_position as *const () as usize);
     #[cfg(feature = "acacia-audio")]

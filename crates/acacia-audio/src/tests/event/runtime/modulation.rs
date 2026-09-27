@@ -37,7 +37,7 @@ fn assert_level(output: &[f32], gain: f32) {
 
 #[test]
 fn event_modulators_roundtrip_and_reject_invalid_definitions() {
-    let definition = event(vec![
+    let mut definition = event(vec![
         gain(0.5),
         Modulator::send(
             crate::BusId(42),
@@ -46,6 +46,11 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
         ),
         Modulator::pitch(envelope(0.01, 0.2).source),
     ]);
+    definition.sends = vec![crate::VoiceSend {
+        bus: crate::BusId(42),
+        level: 0.5,
+        tap: crate::SendTap::PreFader,
+    }];
     let decoded: AudioEventDefinition =
         toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
     assert_eq!(decoded, definition);

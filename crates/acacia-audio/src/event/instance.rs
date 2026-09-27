@@ -18,6 +18,7 @@ pub enum EventState {
 }
 
 pub(super) struct EventVoice {
+    pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub id: VoiceId,
     pub monitor: VoiceMonitor,
@@ -32,6 +33,7 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
+    pub(super) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub(super) modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub(super) definition: Arc<AudioEventDefinition>,
     pub(super) state: EventState,
@@ -68,6 +70,7 @@ pub struct EventInstance {
 impl EventInstance {
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
+            sends: definition.initial_sends().expect("validated event sends"),
             modulators: std::array::from_fn(|slot| definition.modulators.get(slot).copied()),
             parameters: definition
                 .parameters

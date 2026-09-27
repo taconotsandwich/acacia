@@ -12,7 +12,7 @@ pub enum AudioDefinitionImporter {
 }
 
 enum AudioDefinition {
-    Event(AudioEventDefinition),
+    Event(Box<AudioEventDefinition>),
     Snapshot(SnapshotData),
 }
 
@@ -20,9 +20,8 @@ impl AudioDefinitionImporter {
     fn read(&self, path: &str) -> Result<AudioDefinition, AssetRegistryError> {
         let source = fs::read_to_string(path)?;
         let parsed = match self {
-            Self::Event => {
-                toml::from_str::<AudioEventDefinition>(&source).map(AudioDefinition::Event)
-            }
+            Self::Event => toml::from_str::<AudioEventDefinition>(&source)
+                .map(|event| AudioDefinition::Event(Box::new(event))),
             Self::Snapshot => {
                 toml::from_str::<SnapshotData>(&source).map(AudioDefinition::Snapshot)
             }

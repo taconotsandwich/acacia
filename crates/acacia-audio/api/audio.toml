@@ -3040,3 +3040,24 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "out", type = "*mut AudioModulator" }]
 doc = "Read an event's desired modulator; kind 0 means empty."
+
+[[functions]]
+name = "acacia_audio_event_set_send"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "event", type = "u32" }, { name = "target", type = "u32" }, { name = "level", type = "f32" }, { name = "pre_fader", type = "u8" }]
+doc = "Set a voice send for current and future event voices; zero removes it. Queue pressure is retried per voice during event updates."
+
+[[functions]]
+name = "acacia_audio_event_get_send"
+package = "acacia-audio"
+returns = "f32"
+params = [{ name = "event", type = "u32" }, { name = "target", type = "u32" }, { name = "pre_fader", type = "u8" }]
+doc = "Read the desired event voice-send level, zero when absent, or NaN on error."
+
+[[functions]]
+name = "acacia_audio_event_remove_send"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "event", type = "u32" }, { name = "target", type = "u32" }, { name = "pre_fader", type = "u8" }]
+doc = "Remove a route from current and future event voices."

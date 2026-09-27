@@ -76,6 +76,7 @@ AudioEventDefinition {
         },
     ],
     modulators: [],
+    sends: [],
     timeline: Timeline {
         markers: [
             Marker {

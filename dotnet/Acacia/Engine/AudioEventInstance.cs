@@ -137,6 +137,27 @@ public sealed class AudioEventInstance : IDisposable
         return AudioModulator.FromNative(value);
     }
 
+    /// <summary>Set a route on current and future voices. Zero removes it; updates retry when the command queue is full.</summary>
+    public void SetSend(AudioBusId bus, float level, bool preFader = false)
+    {
+        RuntimeReferenceGuards.RequireFinite(level, nameof(level));
+        if (level < 0) throw new ArgumentOutOfRangeException(nameof(level));
+        ThrowIfReleased();
+        AudioInterop.Check(NativeMethods.acacia_audio_event_set_send(Id, bus.Value, level, preFader ? (byte)1 : (byte)0), "Event send change failed");
+    }
+
+    public float GetSendLevel(AudioBusId bus, bool preFader = false)
+    {
+        ThrowIfReleased();
+        return RequireFinite(NativeMethods.acacia_audio_event_get_send(Id, bus.Value, preFader ? (byte)1 : (byte)0));
+    }
+
+    public void RemoveSend(AudioBusId bus, bool preFader = false)
+    {
+        ThrowIfReleased();
+        AudioInterop.Check(NativeMethods.acacia_audio_event_remove_send(Id, bus.Value, preFader ? (byte)1 : (byte)0), "Event send removal failed");
+    }
+
     public unsafe void SetParameter(string name, float value)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));

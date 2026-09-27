@@ -38,6 +38,8 @@ pub struct AudioEventDefinition {
     pub automation: Vec<Automation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub modulators: Vec<crate::Modulator>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sends: Vec<crate::VoiceSend>,
     #[serde(default)]
     pub timeline: Timeline,
     #[serde(default)]
@@ -90,7 +92,25 @@ impl AudioEventDefinition {
         for (index, modulator) in self.modulators.iter().enumerate() {
             nested_field(&format!("modulators[{index}]"), modulator.validate())?;
         }
+        self.initial_sends()?;
         nested_field("timeline", self.timeline.validate())
+    }
+
+    pub(super) fn initial_sends(
+        &self,
+    ) -> Result<[Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS], AudioError>
+    {
+        use crate::voice::routing::{MAX_VOICE_SENDS, update_send};
+        if self.sends.len() > MAX_VOICE_SENDS {
+            return Err(AudioError::InvalidEvent(
+                "sends: at most eight routes are supported".into(),
+            ));
+        }
+        let mut sends = [None; MAX_VOICE_SENDS];
+        for (index, send) in self.sends.iter().enumerate() {
+            nested_field(&format!("sends[{index}]"), update_send(&mut sends, *send))?;
+        }
+        Ok(sends)
     }
 
     fn validate_parameters(&self) -> Result<(), AudioError> {

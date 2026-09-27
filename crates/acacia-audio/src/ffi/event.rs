@@ -10,9 +10,11 @@ use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 mod modulation;
 mod parameters;
 mod placement;
+mod routing;
 pub use modulation::*;
 pub use parameters::*;
 pub use placement::*;
+pub use routing::*;
 
 pub(super) fn change<T>(
     operation: impl FnOnce(&mut AudioEvents) -> Result<T, AudioError>,

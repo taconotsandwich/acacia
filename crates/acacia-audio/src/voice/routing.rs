@@ -2,10 +2,11 @@ use crate::{AudioError, BusId, SendTap};
 
 pub const MAX_VOICE_SENDS: usize = 8;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct VoiceSend {
     pub bus: BusId,
     pub level: f32,
+    #[serde(default)]
     pub tap: SendTap,
 }
 

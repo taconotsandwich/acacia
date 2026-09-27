@@ -9,6 +9,8 @@ use std::{collections::HashMap, sync::Arc};
 mod ffi_notices;
 #[path = "runtime/modulation.rs"]
 mod modulation;
+#[path = "runtime/routing.rs"]
+mod routing;
 #[path = "runtime/timing.rs"]
 mod timing;
 
@@ -24,7 +26,9 @@ struct Harness {
 
 impl Harness {
     fn new(queue_capacity: usize) -> Self {
-        let config = AudioConfig::default();
+        Self::with_config(AudioConfig::default(), queue_capacity)
+    }
+    fn with_config(config: AudioConfig, queue_capacity: usize) -> Self {
         let (sender, receiver) = crossbeam_channel::bounded(queue_capacity);
         let audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(&audio, &config).unwrap();
@@ -75,6 +79,7 @@ impl Harness {
 
 fn definition(instrument: Instrument) -> AudioEventDefinition {
     AudioEventDefinition {
+        sends: Vec::new(),
         modulators: Vec::new(),
         spatializer: None,
         name: "test".into(),
