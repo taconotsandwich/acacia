@@ -71,7 +71,11 @@ impl AudioEvents {
                 }
             }
         }
-        Ok((volume.min(f32::MAX), pitch.clamp(1.0 / 16.0, 4.0)))
+        Ok((
+            (f64::from(volume) * f64::from(instance.inherited.volume)).min(f64::from(f32::MAX))
+                as f32,
+            (pitch * instance.inherited.pitch).clamp(1.0 / 16.0, 4.0),
+        ))
     }
 
     pub fn update_spatial(

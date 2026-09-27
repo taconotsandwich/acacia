@@ -2,7 +2,8 @@ namespace Acacia.Engine;
 
 internal static class AudioEventDispatcher
 {
-    private static readonly Dictionary<uint, WeakReference<AudioEventInstance>> Instances = new();
+    private readonly record struct Registration(WeakReference<AudioEventInstance> Reference, bool Owned);
+    private static readonly Dictionary<uint, Registration> Instances = new();
     private static readonly List<AudioCallback<AudioBeatEvent>> Beats = new();
     private static readonly List<AudioCallback<AudioBarEvent>> Bars = new();
     private static readonly List<AudioCallback<AudioSubdivisionEvent>> Subdivisions = new();
@@ -16,11 +17,37 @@ internal static class AudioEventDispatcher
     private static bool _dispatching;
     private static ulong _generation;
 
-    internal static void Register(AudioEventInstance instance) => Instances.Add(instance.Id, new(instance));
+    internal static void Register(AudioEventInstance instance) => Instances.Add(instance.Id, new(new(instance), instance.OwnsInstance));
+
+    internal static AudioEventInstance GetOrRegisterBorrowed(uint id)
+    {
+        if (TryGetInstance(id, out var existing)) return existing;
+        bool released = AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_released(id), "Audio event ownership read failed");
+        if (!released && Instances.TryGetValue(id, out var previous) && previous.Owned)
+        {
+            AudioInterop.Check(NativeMethods.acacia_audio_event_release(id), "Abandoned audio event release failed");
+            released = true;
+        }
+        string reference = released ? "" : AudioInterop.ReadText(id, NativeMethods.acacia_audio_event_get_asset_reference);
+        string path = Guid.TryParse(reference, out var guid) ? Assets.GetPath(new AssetId(guid)) ?? reference : reference;
+        var instance = new AudioEventInstance(id, path, ownsInstance: false);
+        Instances[id] = new(new(instance), false);
+        return instance;
+    }
+
+    private static unsafe bool TryGetProgrammerInstance(uint id, out AudioEventInstance instance)
+    {
+        if (TryGetInstance(id, out instance)) return true;
+        uint parent;
+        if (NativeMethods.acacia_audio_event_get_parent(id, (IntPtr)(&parent)) != StatusCode.Ok || parent == 0)
+            return false;
+        instance = GetOrRegisterBorrowed(id);
+        return true;
+    }
 
     internal static void Unregister(AudioEventInstance instance)
     {
-        if (Instances.TryGetValue(instance.Id, out var reference) && reference.TryGetTarget(out var current) && ReferenceEquals(current, instance))
+        if (Instances.TryGetValue(instance.Id, out var reference) && reference.Reference.TryGetTarget(out var current) && ReferenceEquals(current, instance))
             Instances.Remove(instance.Id);
     }
 
@@ -103,7 +130,7 @@ internal static class AudioEventDispatcher
                         callback.Invoke(bar);
                     break;
                 case 3:
-                    if (TryGetInstance(notice.Instance, out var programmerInstance) && Programmers.TryGetValue(programmerInstance.EventPath, out var registrations))
+                    if (TryGetProgrammerInstance(notice.Instance, out var programmerInstance) && Programmers.TryGetValue(programmerInstance.EventPath, out var registrations))
                         foreach (var callback in registrations.ToArray())
                             if (!programmerInstance.LocallyReleased)
                                 callback.Invoke(programmerInstance);
@@ -156,7 +183,7 @@ internal static class AudioEventDispatcher
     {
         _generation++;
         foreach (var reference in Instances.Values)
-            if (reference.TryGetTarget(out var instance))
+            if (reference.Reference.TryGetTarget(out var instance))
                 instance.Invalidate();
         Instances.Clear();
         foreach (var callback in Beats.ToArray()) callback.Dispose();
@@ -177,9 +204,9 @@ internal static class AudioEventDispatcher
     {
         foreach (var entry in Instances.ToArray())
         {
-            if (entry.Value.TryGetTarget(out _))
+            if (entry.Value.Reference.TryGetTarget(out _))
                 continue;
-            if (!AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_released(entry.Key), "Audio event ownership read failed"))
+            if (entry.Value.Owned && !AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_released(entry.Key), "Audio event ownership read failed"))
                 AudioInterop.Check(NativeMethods.acacia_audio_event_release(entry.Key), "Abandoned audio event release failed");
             Instances.Remove(entry.Key);
         }
@@ -187,7 +214,7 @@ internal static class AudioEventDispatcher
 
     private static bool TryGetInstance(uint id, out AudioEventInstance instance)
     {
-        if (Instances.TryGetValue(id, out var reference) && reference.TryGetTarget(out var target) && !target.LocallyReleased)
+        if (Instances.TryGetValue(id, out var reference) && reference.Reference.TryGetTarget(out var target) && !target.LocallyReleased)
         {
             instance = target;
             return true;

@@ -9,11 +9,13 @@ use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 
 mod effects;
 mod modulation;
+mod nested;
 mod parameters;
 mod placement;
 mod routing;
 pub use effects::*;
 pub use modulation::*;
+pub use nested::*;
 pub use parameters::*;
 pub use placement::*;
 pub use routing::*;

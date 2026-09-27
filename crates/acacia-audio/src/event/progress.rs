@@ -41,7 +41,7 @@ impl AudioEvents {
                 sample
             };
             let mut bus = mixer.find_bus(&instance.definition.bus);
-            let mut paused = instance.paused;
+            let mut paused = instance.paused();
             while let Some(id) = bus {
                 let Some(control) = mixer.buses().iter().find(|bus| bus.id == id) else {
                     break;
@@ -53,6 +53,7 @@ impl AudioEvents {
                 instance.timeline += endpoint.saturating_sub(last.max(start)) as f64 / rate;
             }
             self.emit_markers(id, instance, previous, endpoint, rate);
+            instance.played_seconds += instance.timeline - previous;
             instance.timeline - previous
         } else {
             let mut played = instance.played_seconds;

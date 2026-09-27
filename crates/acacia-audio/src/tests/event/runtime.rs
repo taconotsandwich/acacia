@@ -13,6 +13,8 @@ mod ffi_notices;
 mod layers;
 #[path = "runtime/modulation.rs"]
 mod modulation;
+#[path = "runtime/nested.rs"]
+mod nested;
 #[path = "runtime/routing.rs"]
 mod routing;
 #[path = "runtime/timing.rs"]
@@ -26,6 +28,7 @@ struct Harness {
     beat: BeatClock,
     receiver: crossbeam_channel::Receiver<AudioCommand>,
     clips: HashMap<String, Handle<AudioClip>>,
+    definitions: HashMap<String, Handle<AudioEventDefinition>>,
 }
 
 impl Harness {
@@ -46,6 +49,7 @@ impl Harness {
             beat,
             receiver,
             clips: HashMap::new(),
+            definitions: HashMap::new(),
         }
     }
     fn clip(&mut self, path: &str, frames: usize) {
@@ -61,13 +65,23 @@ impl Harness {
         self.clips.insert(path.into(), handle);
     }
     fn tick(&mut self) {
-        self.events
-            .update(&mut self.audio, &mut self.mixer, &self.beat, |path| {
+        self.events.update(
+            &mut self.audio,
+            &mut self.mixer,
+            &self.beat,
+            |path| {
                 self.clips
                     .get(path)
                     .cloned()
                     .ok_or_else(|| AudioError::InvalidEvent(path.into()))
-            });
+            },
+            |path| {
+                self.definitions
+                    .get(path)
+                    .cloned()
+                    .ok_or_else(|| AudioError::InvalidEvent(path.into()))
+            },
+        );
     }
     fn render(&mut self, frames: usize) -> Vec<f32> {
         while let Ok(command) = self.receiver.try_recv() {

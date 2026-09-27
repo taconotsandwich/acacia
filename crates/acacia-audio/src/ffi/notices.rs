@@ -47,13 +47,7 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                     marker,
                     dsp_sample,
                 } => {
-                    let Some(marker_definition) = events
-                        .instance(event)
-                        .filter(|instance| !instance.is_released())
-                        .and_then(|instance| {
-                            instance.definition().timeline.markers.get(marker as usize)
-                        })
-                    else {
+                    let Some(marker_definition) = events.marker(event, marker) else {
                         continue;
                     };
                     value.kind = 0;
@@ -158,11 +152,8 @@ pub unsafe extern "C" fn acacia_audio_event_get_marker_name(
     capacity: i32,
 ) -> i32 {
     event::read(|events| {
-        let marker = event::instance(events, id)?
-            .definition()
-            .timeline
-            .markers
-            .get(marker as usize)
+        let marker = events
+            .marker(crate::AudioEventId(id), marker)
             .ok_or_else(|| crate::AudioError::InvalidEvent("unknown marker".into()))?;
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.

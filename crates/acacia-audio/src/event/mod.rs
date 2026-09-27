@@ -11,6 +11,7 @@ pub mod instance;
 pub mod instrument;
 mod layers;
 mod modulation;
+mod nested;
 pub mod notices;
 pub mod parameter;
 mod parameter_value;

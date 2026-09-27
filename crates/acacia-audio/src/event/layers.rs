@@ -48,7 +48,7 @@ impl AudioEvents {
                 .unwrap_or(crate::Quantization::Immediate),
         );
         let placement = super::update::offset_placement(
-            instance.placement,
+            instance.inherited.placement.or(instance.placement),
             instance.position,
             glam::Vec3::ZERO,
         );

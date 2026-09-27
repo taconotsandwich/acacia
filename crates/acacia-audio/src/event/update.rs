@@ -13,7 +13,11 @@ impl AudioEvents {
         mixer: &mut AudioMixer,
         beat: &BeatClock,
         mut resolve_clip: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
+        mut resolve_event: impl FnMut(&str) -> Result<Handle<super::AudioEventDefinition>, AudioError>,
     ) {
+        let pending: std::collections::HashSet<_> = self.notices.pending_marker_events().collect();
+        self.retired_definitions
+            .retain(|id, _| pending.contains(id));
         let sample = beat.clock_sample();
         let rate = f64::from(beat.sample_rate());
         let seconds = self
@@ -52,14 +56,19 @@ impl AudioEvents {
                 },
             });
         }
-        let ids: Vec<_> = self.instances.keys().copied().collect();
-        for id in ids {
-            let mut instance = self
-                .instances
-                .remove(&id)
-                .expect("collected event instance");
-            if let Err(error) =
+        let mut ids: std::collections::VecDeque<_> = self.instances.keys().copied().collect();
+        while let Some(id) = ids.pop_front() {
+            let Some(mut instance) = self.instances.remove(&id) else {
+                continue;
+            };
+            self.updating += 1;
+            let first_new_id = self.next_id;
+            let result = if matches!(instance.definition.instrument, Instrument::Nested { .. }) {
+                self.update_nested(id, &mut instance, mixer, &mut resolve_event)
+            } else {
                 self.update_instance(id, &mut instance, audio, mixer, beat, &mut resolve_clip)
+            };
+            if let Err(error) = result
                 && !matches!(
                     error,
                     AudioError::CommandQueueFull | AudioError::NoVoiceSlot
@@ -68,7 +77,32 @@ impl AudioEvents {
                 instance.error = Some(error.to_string());
                 instance.state = EventState::Stopping;
                 instance.stop_fade = Fade::NONE;
+                if let Some(child) = instance.nested.child {
+                    let _ = self.stop(child, Fade::NONE);
+                }
             }
+            self.updating -= 1;
+            ids.extend(
+                self.instances
+                    .range(AudioEventId(first_new_id)..)
+                    .map(|(id, _)| *id),
+            );
+            if !(instance.released && instance.state == EventState::Stopped) {
+                self.instances.insert(id, instance);
+            }
+        }
+        let parents: Vec<_> = self
+            .instances
+            .iter()
+            .rev()
+            .filter(|(_, instance)| instance.nested.child.is_some())
+            .map(|(id, _)| *id)
+            .collect();
+        for id in parents {
+            let Some(mut instance) = self.instances.remove(&id) else {
+                continue;
+            };
+            self.refresh_nested(id, &mut instance);
             if !(instance.released && instance.state == EventState::Stopped) {
                 self.instances.insert(id, instance);
             }
@@ -111,6 +145,8 @@ impl AudioEvents {
             return Ok(());
         }
         let (volume, pitch) = self.apply_automation(instance, mixer)?;
+        let paused = instance.paused();
+        let placement = instance.inherited.placement.or(instance.placement);
         for voice in &mut instance.voices {
             let volume =
                 (f64::from(volume) * f64::from(voice.layer_volume)).min(f64::from(f32::MAX)) as f32;
@@ -132,13 +168,13 @@ impl AudioEvents {
                 audio.key_off(voice.id)?;
                 voice.key_off_sent = true;
             }
-            if voice.paused != instance.paused {
-                if instance.paused {
+            if voice.paused != paused {
+                if paused {
                     audio.pause(voice.id)?;
                 } else {
                     audio.resume(voice.id)?;
                 }
-                voice.paused = instance.paused;
+                voice.paused = paused;
             }
             if voice.volume != volume {
                 audio.set_volume(voice.id, volume, Fade::NONE)?;
@@ -148,7 +184,7 @@ impl AudioEvents {
                 audio.set_pitch(voice.id, pitch)?;
                 voice.pitch = pitch;
             }
-            let placement = offset_placement(instance.placement, instance.position, voice.offset);
+            let placement = offset_placement(placement, instance.position, voice.offset);
             if voice.placement != placement {
                 if let Some(placement) = placement {
                     audio.set_placement(voice.id, placement)?;
@@ -169,7 +205,7 @@ impl AudioEvents {
         if !instance.voices.is_empty() {
             instance.seek = None;
         }
-        if instance.paused {
+        if paused {
             return Ok(());
         }
         if matches!(instance.definition.instrument, Instrument::Layered { .. }) {
@@ -237,11 +273,7 @@ impl AudioEvents {
                         .map(|marker| marker.position_seconds)
                         .collect()
                 },
-                placement: offset_placement(
-                    instance.placement,
-                    instance.position,
-                    instance.pending_offset,
-                ),
+                placement: offset_placement(placement, instance.position, instance.pending_offset),
                 start_at: Some(start.saturating_add((instance.next_spawn * rate) as u64)),
                 ..Default::default()
             };
@@ -324,7 +356,9 @@ impl AudioEvents {
                         .or_default();
                     &clips[selection.choose(SelectionMode::Random, clips.len(), &mut self.random)]
                 }
-                Instrument::Programmer { .. } | Instrument::Layered { .. } => unreachable!(),
+                Instrument::Programmer { .. }
+                | Instrument::Layered { .. }
+                | Instrument::Nested { .. } => unreachable!(),
             };
             instance.pending_clip = Some(resolve(path)?);
         }
@@ -341,10 +375,11 @@ impl AudioEvents {
         Ok(handle.get())
     }
 
-    fn finish_instance(&mut self, id: AudioEventId, instance: &mut EventInstance) {
+    pub(super) fn finish_instance(&mut self, id: AudioEventId, instance: &mut EventInstance) {
         instance.state = EventState::Stopped;
         instance.pending_clip = None;
         instance.pending_layers.clear();
+        instance.nested.pending = None;
         instance.seek = None;
         instance.programmer_clip = None;
         instance.reset_parameters();
@@ -359,7 +394,7 @@ impl AudioEvents {
         sample: u64,
         rate: f64,
     ) {
-        if instance.paused || instance.start_sample.is_none_or(|start| start > sample) {
+        if instance.paused() || instance.start_sample.is_none_or(|start| start > sample) {
             return;
         }
         for (index, marker) in instance.definition.timeline.markers.iter().enumerate() {

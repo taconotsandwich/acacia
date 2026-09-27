@@ -17,13 +17,15 @@ pub(super) struct GlobalParameter {
 
 pub struct AudioEvents {
     pub(super) instances: BTreeMap<AudioEventId, EventInstance>,
+    pub(super) retired_definitions: BTreeMap<AudioEventId, Arc<AudioEventDefinition>>,
     pub(super) globals: HashMap<String, GlobalParameter>,
     pub(super) selections: HashMap<String, SelectionState>,
     pub(super) random: Random,
     pub(super) notices: Notices,
     pub(super) beat_tracker: BeatTracker,
     pub(super) last_sample: Option<u64>,
-    next_id: u32,
+    pub(super) next_id: u32,
+    pub(super) updating: usize,
     capacity: usize,
 }
 
@@ -39,6 +41,7 @@ impl AudioEvents {
     pub fn new(capacity: usize, seed: u64) -> Self {
         Self {
             instances: BTreeMap::new(),
+            retired_definitions: BTreeMap::new(),
             globals: HashMap::new(),
             selections: HashMap::new(),
             random: Random::new(seed),
@@ -46,6 +49,7 @@ impl AudioEvents {
             beat_tracker: BeatTracker::new(),
             last_sample: None,
             next_id: 1,
+            updating: 0,
             capacity,
         }
     }
@@ -55,7 +59,7 @@ impl AudioEvents {
         definition: Arc<AudioEventDefinition>,
     ) -> Result<AudioEventId, AudioError> {
         definition.validate()?;
-        if self.instances.len() >= self.capacity {
+        if self.instances.len() + self.updating >= self.capacity {
             return Err(invalid("event capacity exhausted"));
         }
         for parameter in &definition.parameters {
@@ -108,6 +112,9 @@ impl AudioEvents {
         quantization: Quantization,
     ) -> Result<(), AudioError> {
         let instance = self.instance_mut(id)?;
+        if instance.nested.parent.is_some() {
+            return Err(invalid("a nested event is started by its parent"));
+        }
         if !matches!(instance.state, EventState::Created | EventState::Stopped) {
             return Err(invalid("event already started"));
         }
@@ -153,6 +160,7 @@ impl AudioEvents {
         instance.initial_markers_sent = false;
         instance.pending_clip = None;
         instance.pending_layers.clear();
+        instance.nested.pending = None;
         instance.spawned = 0;
         instance.next_spawn = 0.0;
         instance.key_off = false;
@@ -199,6 +207,9 @@ impl AudioEvents {
     }
     pub fn release(&mut self, id: AudioEventId) -> Result<(), AudioError> {
         let instance = self.instance_mut(id)?;
+        if instance.nested.parent.is_some() {
+            return Err(invalid("a nested event is owned by its parent"));
+        }
         instance.released = true;
         if matches!(instance.state, EventState::Created | EventState::Stopped) {
             self.instances.remove(&id);
@@ -281,7 +292,12 @@ impl AudioEvents {
                 "scatterer and layered events have no seekable timeline",
             ));
         }
-        instance.seek = Some(seconds);
+        let child = instance.nested.child;
+        if let Some(child) = child {
+            self.set_timeline_position(child, seconds)?;
+        }
+        let instance = self.instance_mut(id)?;
+        instance.seek = child.is_none().then_some(seconds);
         instance.timeline = seconds;
         Ok(())
     }

@@ -35,6 +35,8 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
+    pub(super) nested: super::nested::NestedState,
+    pub(super) inherited: super::nested::InheritedControls,
     pub(super) effects: Vec<crate::EffectPreset>,
     pub(super) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub(super) modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
@@ -74,6 +76,8 @@ pub struct EventInstance {
 impl EventInstance {
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
+            nested: Default::default(),
+            inherited: Default::default(),
             effects: definition
                 .effects
                 .iter()
@@ -125,6 +129,16 @@ impl EventInstance {
         }
     }
 
+    /// Parent ownership does not transfer through this ID.
+    pub fn parent(&self) -> Option<AudioEventId> {
+        self.nested.parent
+    }
+
+    /// Asset reference used by a nested instrument, or an empty string for a root.
+    pub fn asset_reference(&self) -> &str {
+        &self.nested.reference
+    }
+
     pub fn definition(&self) -> &AudioEventDefinition {
         &self.definition
     }
@@ -141,7 +155,7 @@ impl EventInstance {
         self.pitch
     }
     pub fn paused(&self) -> bool {
-        self.paused
+        self.paused || self.inherited.paused
     }
     pub fn timeline_position(&self) -> f64 {
         self.timeline

@@ -192,9 +192,13 @@ fn tick(world: &mut World) {
     let mut audio = world.remove_resource::<AudioState>().unwrap();
     let mut mixer = world.remove_resource::<AudioMixer>().unwrap();
     let beat = BeatClock::new(world.resource::<AudioClock>().0.clone());
-    events.update(&mut audio, &mut mixer, &beat, |_| {
-        panic!("programmer clip must not require a catalog lookup")
-    });
+    events.update(
+        &mut audio,
+        &mut mixer,
+        &beat,
+        |_| panic!("programmer clip must not require a catalog lookup"),
+        |_| panic!("programmer event has no child"),
+    );
     world.insert_resource(events);
     world.insert_resource(audio);
     world.insert_resource(mixer);

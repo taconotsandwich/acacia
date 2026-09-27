@@ -165,5 +165,29 @@ public class AudioEventDispatcherTests : IDisposable
     }
 
     private static FfiAudioNotice Beat() => new() { Kind = 1, Beat = 1, Bar = 1, Index = 2, DspSample = 24_000, SampleRate = 48_000 };
+    [Fact]
+    public void BorrowedChildDisposalOnlyUnregistersItsView()
+    {
+        var child = new AudioEventInstance(19, "nested/voice", ownsInstance: false);
+        AudioEventDispatcher.Register(child);
+        int hits = 0;
+        using var callback = child.OnMarker(_ => hits++);
+        var marker = new FfiAudioNotice { Kind = 0, Instance = 19 };
+        AudioEventDispatcher.DispatchNative(new[] { marker }, (_, _) => "cue");
+        Assert.Equal(1, hits);
+        child.Dispose();
+        child.Dispose();
+        Assert.True(child.IsReleased);
+        AudioEventDispatcher.DispatchNative(new[] { marker }, (_, _) => "cue");
+        Assert.Equal(1, hits);
+        Assert.Throws<ObjectDisposedException>(() => child.Child);
+        Assert.Throws<ObjectDisposedException>(() => child.Parent);
+        var nextView = new AudioEventInstance(19, "nested/voice", ownsInstance: false);
+        AudioEventDispatcher.Register(nextView);
+        using var nextCallback = nextView.OnMarker(_ => hits++);
+        AudioEventDispatcher.DispatchNative(new[] { marker }, (_, _) => "cue");
+        Assert.Equal(2, hits);
+        nextView.Dispose();
+    }
     private static string NoMarker(uint id, uint marker) => throw new InvalidOperationException("unexpected marker lookup");
 }

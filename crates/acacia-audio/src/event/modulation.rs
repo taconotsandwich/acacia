@@ -40,7 +40,7 @@ impl AudioEvents {
         if let Some(modulator) = modulator {
             modulator.validate()?;
         }
-        self.instance_mut(event)?.modulators[slot] = modulator;
+        self.voice_instance_mut(event)?.modulators[slot] = modulator;
         Ok(())
     }
 }

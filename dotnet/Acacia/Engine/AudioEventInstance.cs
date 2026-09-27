@@ -15,7 +15,13 @@ public sealed class AudioEventInstance : IDisposable
 {
     private bool _released;
 
-    internal AudioEventInstance(uint id, string eventPath = "") { Id = id; EventPath = eventPath; }
+    internal AudioEventInstance(uint id, string eventPath = "", bool ownsInstance = true)
+    {
+        Id = id;
+        EventPath = eventPath;
+        OwnsInstance = ownsInstance;
+    }
+    internal bool OwnsInstance { get; }
     internal uint Id { get; }
     internal string EventPath { get; }
     internal bool LocallyReleased => _released;
@@ -25,6 +31,34 @@ public sealed class AudioEventInstance : IDisposable
     {
         ObjectDisposedException.ThrowIf(_released, this);
         return new AudioCallback<AudioMarker>(MarkerCallbacks, callback);
+    }
+
+    /// <summary>A borrowed view of the nested child, available after its asset loads. Disposing the view does not release the child.</summary>
+    public unsafe AudioEventInstance? Child
+    {
+        get
+        {
+            ThrowIfReleased();
+            uint child;
+            AudioInterop.Check(NativeMethods.acacia_audio_event_get_child(Id, (IntPtr)(&child)), "Nested child read failed");
+            return child == 0 ? null : AudioEventDispatcher.GetOrRegisterBorrowed(child);
+        }
+    }
+
+    public unsafe AudioEventInstance? Parent
+    {
+        get
+        {
+            ThrowIfReleased();
+            uint parent;
+            AudioInterop.Check(NativeMethods.acacia_audio_event_get_parent(Id, (IntPtr)(&parent)), "Nested parent read failed");
+            return parent == 0 ? null : AudioEventDispatcher.GetOrRegisterBorrowed(parent);
+        }
+    }
+
+    public string AssetReference
+    {
+        get { ThrowIfReleased(); return AudioInterop.ReadText(Id, NativeMethods.acacia_audio_event_get_asset_reference); }
     }
 
     public bool IsReleased => _released || AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_released(Id), "Audio event ownership read failed");
@@ -278,7 +312,7 @@ public sealed class AudioEventInstance : IDisposable
     {
         if (_released)
             return;
-        if (!IsReleased)
+        if (OwnsInstance && !IsReleased)
             AudioInterop.Check(NativeMethods.acacia_audio_event_release(Id), "Audio event release failed");
         Invalidate();
         AudioEventDispatcher.Unregister(this);

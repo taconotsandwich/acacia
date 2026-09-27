@@ -2268,6 +2268,9 @@ acacia_status_code acacia_audio_event_set_effect_param(uint32_t event, uint32_t 
 uint8_t acacia_audio_event_get_effect_bypass(uint32_t event, uint32_t slot);
 acacia_status_code acacia_audio_event_set_effect_bypass(uint32_t event, uint32_t slot, uint8_t bypass);
 int32_t acacia_audio_get_modulation_latency_frames(void);
+acacia_status_code acacia_audio_event_get_child(uint32_t id, uint32_t* out);
+acacia_status_code acacia_audio_event_get_parent(uint32_t id, uint32_t* out);
+int32_t acacia_audio_event_get_asset_reference(uint32_t id, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

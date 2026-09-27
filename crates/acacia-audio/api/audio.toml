@@ -3118,3 +3118,31 @@ package = "acacia-audio"
 returns = "i32"
 params = []
 doc = "Fixed sidechain modulation key delay in DSP samples, or -1 on error. Independent of callback length."
+
+[[functions]]
+name = "acacia_audio_event_get_child"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_parent"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_asset_reference"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]

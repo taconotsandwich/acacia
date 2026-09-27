@@ -60,7 +60,7 @@ impl AudioEvents {
             return Err(invalid());
         }
         let effect = self
-            .instance_mut(event)?
+            .voice_instance_mut(event)?
             .effects
             .get_mut(slot)
             .ok_or_else(invalid)?;
@@ -84,7 +84,7 @@ impl AudioEvents {
         slot: usize,
         bypass: bool,
     ) -> Result<(), AudioError> {
-        self.instance_mut(event)?
+        self.voice_instance_mut(event)?
             .effects
             .get_mut(slot)
             .ok_or_else(invalid)?

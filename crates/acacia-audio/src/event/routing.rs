@@ -13,7 +13,7 @@ impl AudioEvents {
         level: f32,
         tap: SendTap,
     ) -> Result<(), AudioError> {
-        let instance = self.instance_mut(event)?;
+        let instance = self.voice_instance_mut(event)?;
         update_send(
             &mut instance.sends,
             VoiceSend {

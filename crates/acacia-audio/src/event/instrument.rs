@@ -31,6 +31,13 @@ fn unity() -> f32 {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Instrument {
+    /// Own one instance of another event asset. The child keeps its own bus,
+    /// effects and timeline; parent gain, pitch, pause and placement are inherited.
+    Nested {
+        event: String,
+        #[serde(default)]
+        parameters: std::collections::BTreeMap<String, f32>,
+    },
     /// Up to sixteen clips, loaded and submitted together. The event timeline
     /// measures output time; each layer keeps its own pitched clip playhead.
     Layered {
@@ -57,6 +64,19 @@ pub enum Instrument {
 impl Instrument {
     pub fn validate(&self) -> Result<(), AudioError> {
         match self {
+            Self::Nested { event, parameters } => {
+                non_empty("event", event)?;
+                if parameters.len() > 64
+                    || parameters
+                        .iter()
+                        .any(|(name, value)| name.is_empty() || !value.is_finite())
+                {
+                    return Err(AudioError::InvalidEvent(
+                        "nested parameters: at most 64 named finite values are supported".into(),
+                    ));
+                }
+                Ok(())
+            }
             Self::Layered { layers } => {
                 if layers.is_empty() || layers.len() > crate::command::MAX_GROUP_VOICES {
                     return Err(AudioError::InvalidEvent(

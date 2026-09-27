@@ -68,6 +68,16 @@ pub(super) struct Notices {
 }
 
 impl Notices {
+    pub(super) fn pending_marker_events(&self) -> impl Iterator<Item = AudioEventId> + '_ {
+        self.rust
+            .iter()
+            .chain(&self.managed)
+            .filter_map(|notice| match notice {
+                AudioNotice::Marker { event, .. } => Some(*event),
+                _ => None,
+            })
+    }
+
     pub(super) fn record_dropped(&mut self, count: u64) {
         self.dropped = self.dropped.saturating_add(count);
     }
