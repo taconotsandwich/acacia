@@ -37,6 +37,7 @@ impl Default for SpatialParams {
 
 #[derive(Debug)]
 pub struct VoiceStart {
+    pub volume_modulators: [Option<crate::VolumeModulator>; crate::MAX_VOLUME_MODULATORS],
     pub effects: crate::dsp::chain::EffectChain,
     pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub spatializer: Option<Box<dyn crate::spatial::hrtf::HrtfSpatializer>>,
@@ -57,6 +58,7 @@ pub struct VoiceStart {
 impl Default for VoiceStart {
     fn default() -> Self {
         Self {
+            volume_modulators: [None; crate::MAX_VOLUME_MODULATORS],
             effects: Default::default(),
             sends: [None; crate::voice::routing::MAX_VOICE_SENDS],
             monitor: None,
@@ -221,6 +223,7 @@ pub enum AudioCommand {
         ramp: crate::mixer::snapshot_ramp::SnapshotRamp,
     },
     SetVoicePreset {
+        volume_modulators: [Option<crate::VolumeModulator>; crate::MAX_VOLUME_MODULATORS],
         voice_id: VoiceId,
         effects: crate::dsp::chain::EffectChain,
         sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],

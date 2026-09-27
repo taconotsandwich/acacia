@@ -12,7 +12,9 @@ impl MixerEngine {
         let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
         let volume = sanitize_volume(start.volume);
         ActiveVoice {
-            volume_modulators: [None; crate::MAX_VOLUME_MODULATORS],
+            volume_modulators: start
+                .volume_modulators
+                .map(|m| m.map(crate::voice::modulation::ModulatorState::new)),
             pcm: std::array::from_fn(|_| None),
             sends: start.sends,
             effects: start.effects,

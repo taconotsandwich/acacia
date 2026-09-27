@@ -148,6 +148,8 @@ pub struct FfiAudioVoicePreset {
     pub sends: *const FfiAudioVoiceSend,
     pub effect_count: u32,
     pub send_count: u32,
+    pub volume_modulators: *const FfiAudioVolumeModulator,
+    pub modulator_count: u32,
 }
 
 #[repr(C)]

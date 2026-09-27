@@ -406,7 +406,7 @@ fields = [
 
 [[types]]
 name = "AudioVoicePreset"
-web_borrows = [{ pointer = "effects", length = "effect_count" }, { pointer = "sends", length = "send_count" }]
+web_borrows = [{ pointer = "effects", length = "effect_count" }, { pointer = "sends", length = "send_count" }, { pointer = "volume_modulators", length = "modulator_count" }]
 kind = "struct"
 generate_ffi = true
 csharp_name = "FfiAudioVoicePreset"
@@ -415,6 +415,8 @@ fields = [
     { name = "sends", type = "*const AudioVoiceSend" },
     { name = "effect_count", type = "u32" },
     { name = "send_count", type = "u32" },
+    { name = "volume_modulators", type = "*const AudioVolumeModulator" },
+    { name = "modulator_count", type = "u32" },
 ]
 
 [[functions]]

@@ -24,10 +24,18 @@ unsafe fn slice<'a, T>(data: *const T, count: u32, max: u32) -> Result<&'a [T], 
 ///
 /// # Safety
 ///
-/// The preset's effect, parameter, impulse and send arrays are null or point
+/// The preset's modulator, effect, parameter, impulse and send arrays are null or point
 /// to readable storage for their declared counts for this call.
 unsafe fn resolve(preset: &FfiAudioVoicePreset) -> Result<VoicePreset, AudioError> {
     let mut resolved = VoicePreset::default();
+    // SAFETY: the caller's contract covers the modulator array.
+    for modulator in unsafe { slice(preset.volume_modulators, preset.modulator_count, 8)? } {
+        resolved.volume_modulators.push(
+            super::modulation::resolve(*modulator)
+                .map_err(|_| invalid("invalid preset modulator"))?
+                .ok_or_else(|| invalid("preset modulator slots must contain a definition"))?,
+        );
+    }
     // SAFETY: the caller's contract covers the effect array.
     for effect in unsafe { slice(preset.effects, preset.effect_count, 8)? } {
         if effect.bypass > 1 {

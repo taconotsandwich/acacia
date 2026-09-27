@@ -16,12 +16,17 @@ function allocation(pointer, size) {
   if (pointer < 1024 || allocations.get(pointer) !== size) throw new Error('foreign pointer or wrong size');
 }
 function checkPreset(pointer) {
-  allocation(pointer, 16);
+  allocation(pointer, 24);
   const effects = view.getUint32(pointer, true);
   const sends = view.getUint32(pointer + 4, true);
   if (view.getUint32(pointer + 8, true) !== 2 || view.getUint32(pointer + 12, true) !== 1) throw new Error('preset counts');
   allocation(effects, 40);
   allocation(sends, 12);
+  const modulators = view.getUint32(pointer + 16, true);
+  if (view.getUint32(pointer + 20, true) !== 1) throw new Error('modulator count');
+  allocation(modulators, 48);
+  if (view.getBigUint64(modulators, true) !== 0xfedcba9876543210n || view.getUint8(modulators + 8) !== 3) throw new Error('modulator seed or kind');
+  if (view.getFloat32(modulators + 12, true) !== 0.25 || view.getFloat32(modulators + 16, true) !== 0.75) throw new Error('modulator range');
   if (view.getUint32(sends, true) !== 7 || view.getFloat32(sends + 4, true) !== 0.5) throw new Error('send values');
   const parameters = view.getUint32(effects, true);
   const impulse = view.getUint32(effects + 4, true);
@@ -64,6 +69,12 @@ dot.setUint32(256, 320, true);
 dot.setUint32(260, 384, true);
 dot.setUint32(264, 2, true);
 dot.setUint32(268, 1, true);
+dot.setUint32(272, 600, true);
+dot.setUint32(276, 1, true);
+dot.setBigUint64(600, 0xfedcba9876543210n, true);
+dot.setUint8(608, 3);
+dot.setFloat32(612, 0.25, true);
+dot.setFloat32(616, 0.75, true);
 dot.setUint32(320, 416, true);
 dot.setUint32(324, 448, true);
 dot.setUint32(328, 2, true);
@@ -75,12 +86,12 @@ dot.setFloat32(388, 0.5, true);
 dot.setUint32(424, 3, true);
 dot.setFloat32(428, -6, true);
 managed.set(new TextEncoder().encode('hall'), 448);
-const before = managed.slice(64, 452);
+const before = managed.slice(64, 648);
 const bridge = installAcaciaWebBridge(rust);
-const call = (preset = 256) => bridge.invoke('acacia_audio_play', () => managed, () => 0, () => {}, [7n, 64, 0, 0, preset, 0, 0, 512]);
+const call = (preset = 256) => bridge.invoke('acacia_audio_play', () => managed, () => 0, () => {}, [7n, 64, 0, 0, preset, 0, 0, 768]);
 call();
 bridge.invoke('acacia_audio_voice_apply_preset', () => managed, () => 0, () => {}, [42, 256]);
-if (dot.getUint32(512, true) !== 42 || allocations.size !== 0) throw new Error('call result or leaked memory');
+if (dot.getUint32(768, true) !== 42 || allocations.size !== 0) throw new Error('call result or leaked memory');
 if (!before.every((value, index) => value === managed[64 + index])) throw new Error('managed input changed');
 fail = true;
 try { call(); throw new Error('expected failure'); } catch (error) { if (error.message !== 'native failed') throw error; }

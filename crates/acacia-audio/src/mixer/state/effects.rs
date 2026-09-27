@@ -5,11 +5,14 @@ impl MixerEngine {
     pub(super) fn apply_effect_command(&mut self, command: AudioCommand) {
         match command {
             AudioCommand::SetVoicePreset {
+                volume_modulators,
                 voice_id,
                 effects,
                 sends,
             } => {
                 let retired = if let Some(voice) = self.voice_mut(&voice_id) {
+                    voice.volume_modulators = volume_modulators
+                        .map(|m| m.map(crate::voice::modulation::ModulatorState::new));
                     voice.sends = sends;
                     if let Some(monitor) = &voice.monitor {
                         for cost in monitor.effect_meters() {

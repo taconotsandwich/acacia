@@ -40,11 +40,16 @@ public sealed class AudioPresetTests
                 ImpulseResponse = "room/音楽",
             } },
             Sends = new[] { new AudioVoiceSend(AudioBusId.Master, 0.5f, true) },
+            VolumeModulators = [new AudioAhdsrModulator(0.1f, 0.2f, 0.3f, 0.5f, 0.4f)],
         };
         using var scope = new AudioPresetScope(preset);
         FfiAudioVoicePreset value = Marshal.PtrToStructure<FfiAudioVoicePreset>(scope.Pointer);
         Assert.Equal(1u, value.EffectCount);
         Assert.Equal(1u, value.SendCount);
+        Assert.Equal(1u, value.ModulatorCount);
+        var modulator = Marshal.PtrToStructure<FfiAudioVolumeModulator>(value.VolumeModulators);
+        Assert.Equal(preset.VolumeModulators[0], AudioVolumeModulator.FromNative(modulator));
+        Assert.Equal(40, Marshal.SizeOf<FfiAudioVoicePreset>());
         FfiAudioEffectPreset effect = Marshal.PtrToStructure<FfiAudioEffectPreset>(value.Effects);
         Assert.Equal((byte)AudioEffectType.ConvolutionReverb, effect.Kind);
         Assert.Equal(1, effect.Bypass);
@@ -69,6 +74,8 @@ public sealed class AudioPresetTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioVoicePreset { Effects = new[] { new AudioEffectPreset(AudioEffectType.Custom) } }));
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioVoicePreset { Effects = new AudioEffectPreset[9] }));
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioVoicePreset { Sends = new AudioVoiceSend[9] }));
+        Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioVoicePreset { VolumeModulators = new AudioVolumeModulator[9] }));
+        Assert.Throws<ArgumentNullException>(() => new AudioPresetScope(new AudioVoicePreset { VolumeModulators = new AudioVolumeModulator[1] }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioVoicePreset { Effects = new[] { new AudioEffectPreset(AudioEffectType.Gain) { Parameters = new[] { new AudioEffectParameter(-1, 0) } } } }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioVoicePreset { Sends = new[] { new AudioVoiceSend(AudioBusId.Master, float.NaN) } }));
         Assert.Throws<InvalidOperationException>(() => default(AudioVoice).ApplyPreset(new AudioVoicePreset()));

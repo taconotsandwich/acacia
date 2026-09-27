@@ -117,6 +117,7 @@ impl AudioState {
         let voice_id = allocation.id;
         let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0);
         let start = VoiceStart {
+            volume_modulators: [None; crate::MAX_VOLUME_MODULATORS],
             effects: Default::default(),
             sends: [None; crate::voice::routing::MAX_VOICE_SENDS],
             spatializer: None,

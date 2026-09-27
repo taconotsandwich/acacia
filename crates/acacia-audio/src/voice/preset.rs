@@ -21,4 +21,5 @@ impl From<DspEffectConfig> for EffectPreset {
 pub struct VoicePreset {
     pub effects: Vec<EffectPreset>,
     pub sends: Vec<VoiceSend>,
+    pub volume_modulators: Vec<crate::VolumeModulator>,
 }

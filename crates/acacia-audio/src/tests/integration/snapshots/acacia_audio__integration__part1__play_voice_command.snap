@@ -76,6 +76,16 @@ PlayVoice {
     clip_sample_rate: 44100,
     clip_channels: 2,
     start: VoiceStart {
+        volume_modulators: [
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        ],
         effects: [
             None,
             None,

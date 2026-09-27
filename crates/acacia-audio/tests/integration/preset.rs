@@ -4,7 +4,7 @@ use acacia_audio::{AudioCommand, DspEffectKind};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
     FfiAudioEffectHandle, FfiAudioEffectParameter, FfiAudioEffectPreset, FfiAudioVoicePreset,
-    FfiAudioVoiceSend, StatusCode,
+    FfiAudioVoiceSend, FfiAudioVolumeModulator, StatusCode,
 };
 
 #[test]
@@ -27,7 +27,24 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
         level: 0.5,
         pre_fader: 1,
     };
+    let modulator = FfiAudioVolumeModulator {
+        seed: 123,
+        kind: 3,
+        waveform: 0,
+        reserved: 0,
+        min: 0.25,
+        max: 0.25,
+        rate_hz: 0.0,
+        phase: 0.0,
+        attack: 0.0,
+        hold: 0.0,
+        decay: 0.0,
+        sustain: 0.0,
+        release: 0.0,
+    };
     let mut preset = FfiAudioVoicePreset {
+        volume_modulators: &modulator,
+        modulator_count: 1,
         effects: &effect,
         effect_count: 1,
         sends: &send,
@@ -58,6 +75,26 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
         assert_eq!(acacia_audio_effect_get_param(handle, 0), -6.0);
         assert_eq!(acacia_audio_effect_get_bypass(handle), 1);
         assert_eq!(acacia_audio_voice_get_send(voice, 0, 1), 0.5);
+        let empty = FfiAudioVolumeModulator {
+            seed: 0,
+            kind: 0,
+            min: 0.0,
+            max: 0.0,
+            ..modulator
+        };
+        let (status, copied) = kept(empty, |out| {
+            acacia_audio_voice_get_volume_modulator(voice, 0, out)
+        });
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!((copied.kind, copied.min, copied.seed), (3, 0.25, 123));
+        preset.modulator_count = 9;
+        assert_eq!(
+            // SAFETY: the export refuses the oversized modulator count before
+            // reading any array.
+            unsafe { acacia_audio_voice_apply_preset(voice, Some(&preset)) },
+            StatusCode::InvalidArgument
+        );
+        preset.modulator_count = 1;
         effect.parameter_count = 65;
         preset.effects = &effect;
         assert_eq!(
@@ -76,8 +113,9 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
         assert_eq!(acacia_audio_effect_get_param(handle, 0), -6.0);
         preset.effect_count = 0;
         preset.send_count = 0;
+        preset.modulator_count = 0;
         assert_eq!(
-            // SAFETY: both counts are zero, so no array is read.
+            // SAFETY: every count is zero, so no array is read.
             unsafe { acacia_audio_voice_apply_preset(voice, Some(&preset)) },
             StatusCode::Ok
         );

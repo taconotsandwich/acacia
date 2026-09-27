@@ -125,6 +125,8 @@ internal struct FfiAudioVoicePreset
     public IntPtr Sends;
     public uint EffectCount;
     public uint SendCount;
+    public IntPtr VolumeModulators;
+    public uint ModulatorCount;
 }
 
 [StructLayout(LayoutKind.Sequential)]

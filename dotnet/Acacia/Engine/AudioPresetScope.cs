@@ -16,10 +16,12 @@ internal sealed unsafe class AudioPresetScope : IDisposable
         {
             ArgumentNullException.ThrowIfNull(preset.Effects);
             ArgumentNullException.ThrowIfNull(preset.Sends);
+            ArgumentNullException.ThrowIfNull(preset.VolumeModulators);
             AudioEffectPreset[] effects = preset.Effects.ToArray();
             AudioVoiceSend[] sends = preset.Sends.ToArray();
-            if (effects.Length > 8 || sends.Length > 8)
-                throw new ArgumentException("A voice preset supports at most eight effects and eight sends.", nameof(preset));
+            AudioVolumeModulator[] modulators = preset.VolumeModulators.ToArray();
+            if (effects.Length > 8 || sends.Length > 8 || modulators.Length > 8)
+                throw new ArgumentException("A voice preset supports at most eight effects, eight sends and eight volume modulators.", nameof(preset));
 
             FfiAudioEffectPreset* effectBuffer = Allocate<FfiAudioEffectPreset>(effects.Length);
             for (int slot = 0; slot < effects.Length; slot++)
@@ -37,12 +39,20 @@ internal sealed unsafe class AudioPresetScope : IDisposable
                 };
             }
             FfiAudioVoicePreset* value = Allocate<FfiAudioVoicePreset>(1);
+            FfiAudioVolumeModulator* modulatorBuffer = Allocate<FfiAudioVolumeModulator>(modulators.Length);
+            for (int slot = 0; slot < modulators.Length; slot++)
+            {
+                ArgumentNullException.ThrowIfNull(modulators[slot]);
+                modulatorBuffer[slot] = modulators[slot].ToNative();
+            }
             *value = new FfiAudioVoicePreset
             {
                 Effects = (IntPtr)effectBuffer,
                 Sends = (IntPtr)sendBuffer,
                 EffectCount = (uint)effects.Length,
                 SendCount = (uint)sends.Length,
+                VolumeModulators = (IntPtr)modulatorBuffer,
+                ModulatorCount = (uint)modulators.Length,
             };
             Pointer = (IntPtr)value;
         }

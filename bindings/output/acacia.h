@@ -472,6 +472,8 @@ struct acacia_audio_voice_preset {
     const acacia_audio_voice_send* sends;
     uint32_t effect_count;
     uint32_t send_count;
+    const acacia_audio_volume_modulator* volume_modulators;
+    uint32_t modulator_count;
 };
 
 struct acacia_audio_device_info {

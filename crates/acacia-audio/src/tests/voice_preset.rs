@@ -3,6 +3,7 @@ use crate::*;
 
 fn preset(gain: f32) -> VoicePreset {
     VoicePreset {
+        volume_modulators: Vec::new(),
         effects: vec![EffectPreset {
             effect: DspEffectConfig::Gain { gain_db: 0.0 },
             parameters: vec![(0, gain)],
@@ -18,6 +19,88 @@ fn preset(gain: f32) -> VoicePreset {
 
 fn clip() -> AudioClip {
     AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 1_000, 1, 4, 0.004)
+}
+
+#[test]
+fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomically() {
+    let config = AudioConfig {
+        sample_rate: 1000,
+        ..Default::default()
+    };
+    let (tx, rx) = crossbeam_channel::bounded(1);
+    let mut audio = AudioState::new(tx, &config);
+    let mut engine = MixerEngine::new_from_config(&config);
+    let modulator = VolumeModulator::Lfo {
+        waveform: LfoWaveform::Saw,
+        frequency_hz: 100.0,
+        phase: 0.0,
+        min: 0.0,
+        max: 1.0,
+    };
+    let preset = VoicePreset {
+        volume_modulators: vec![modulator],
+        ..Default::default()
+    };
+    let voice = audio
+        .play(
+            &clip(),
+            &PlayOptions {
+                looping: true,
+                preset: Some(preset.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(rx.len(), 1);
+    assert_eq!(audio.volume_modulator(voice, 0).unwrap(), Some(modulator));
+    let mut output = [0.0; 4];
+    for _ in 0..2 {
+        let command = rx.recv().unwrap();
+        let operations = measure_memory_operations(|| {
+            engine.apply_command(command).unwrap();
+            engine.render(&mut output, 4, 1, 1000);
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        assert_eq!(output, [0.0, 0.1, 0.2, 0.3]);
+        audio.apply_preset(voice, &preset).unwrap();
+        assert!(audio.apply_preset(voice, &VoicePreset::default()).is_err());
+        assert_eq!(audio.volume_modulator(voice, 0).unwrap(), Some(modulator));
+    }
+    engine.apply_command(rx.recv().unwrap()).unwrap();
+    audio.apply_preset(voice, &VoicePreset::default()).unwrap();
+    engine.apply_command(rx.recv().unwrap()).unwrap();
+    engine.render(&mut output, 4, 1, 1000);
+    assert_eq!(output, [1.0; 4]);
+    assert_eq!(audio.volume_modulator(voice, 0).unwrap(), None);
+    for volume_modulators in [
+        vec![modulator; 9],
+        vec![VolumeModulator::Ahdsr {
+            attack: -1.0,
+            hold: 0.0,
+            decay: 0.0,
+            sustain: 1.0,
+            release: 0.0,
+        }],
+    ] {
+        let invalid = VoicePreset {
+            volume_modulators,
+            ..Default::default()
+        };
+        assert!(audio.apply_preset(voice, &invalid).is_err());
+        assert!(
+            audio
+                .play(
+                    &clip(),
+                    &PlayOptions {
+                        preset: Some(invalid),
+                        ..Default::default()
+                    }
+                )
+                .is_err()
+        );
+        assert!(rx.is_empty());
+        assert_eq!(audio.volume_modulator(voice, 0).unwrap(), None);
+    }
 }
 
 #[test]
