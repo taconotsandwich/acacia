@@ -3015,6 +3015,10 @@ fields = [
     { name = "target_effect", type = "u8" },
     { name = "target_parameter", type = "u16" },
     { name = "amount", type = "f32" },
+    { name = "source_bus", type = "u32" },
+    { name = "floor_db", type = "f32" },
+    { name = "ceiling_db", type = "f32" },
+    { name = "source_inverted", type = "u8" },
 ]
 
 [[functions]]
@@ -3022,7 +3026,7 @@ name = "acacia_audio_voice_set_modulator"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioModulator" }]
-doc = "Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3 are LFO/AHDSR/random. Target 0 is volume, 1 is pitch, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Target 3 adds amount * source to an effect parameter selected by target_slot/effect/parameter; limiter lookahead is excluded. Replacement restarts phase."
+doc = "Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3/4 are LFO/AHDSR/random/sidechain. Sidechain uses source_bus, floor_db, ceiling_db, attack/release seconds, and source_inverted (0/1). Target 0 is volume, 1 is pitch, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Target 3 adds amount * source to an effect parameter selected by target_slot/effect/parameter; limiter lookahead is excluded. Replacement restarts phase."
 
 [[functions]]
 name = "acacia_audio_voice_get_modulator"
@@ -3107,3 +3111,10 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "bypass", type = "u8" }]
 doc = "Set bypass (0/1) on current and future event voices; updates retry under queue pressure."
+
+[[functions]]
+name = "acacia_audio_get_modulation_latency_frames"
+package = "acacia-audio"
+returns = "i32"
+params = []
+doc = "Fixed sidechain modulation key delay in DSP samples, or -1 on error. Independent of callback length."

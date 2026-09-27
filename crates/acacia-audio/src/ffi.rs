@@ -190,6 +190,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_play_oscillator_attached,
         acacia_audio_voice_set_oscillator,
         acacia_audio_voice_set_modulator,
+        acacia_audio_get_modulation_latency_frames,
         acacia_audio_event_set_modulator,
         acacia_audio_event_get_effect_count,
         acacia_audio_event_get_effect_type,

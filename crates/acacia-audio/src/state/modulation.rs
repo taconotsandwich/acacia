@@ -13,6 +13,11 @@ fn validate_slot(slot: usize) -> Result<(), AudioError> {
 }
 
 impl AudioState {
+    /// Fixed key-signal delay used by sidechain modulators, in DSP samples.
+    pub fn modulation_latency_frames(&self) -> usize {
+        self.effect_format().0.max_frames
+    }
+
     pub fn modulator(&self, voice: VoiceId, slot: usize) -> Result<Option<Modulator>, AudioError> {
         validate_slot(slot)?;
         Ok(self.tracked(voice)?.modulators[slot])

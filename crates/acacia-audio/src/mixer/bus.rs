@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 #[derive(Debug)]
 pub struct Bus {
+    pub(crate) sidechain_levels: super::sidechain::SidechainHistory,
     pub id: BusId,
     pub name: String,
     pub parent: Option<BusId>,
@@ -28,6 +29,7 @@ pub struct Bus {
 impl Bus {
     pub fn new(id: BusId, name: String, parent: Option<BusId>, buffer_size: usize) -> Self {
         Self {
+            sidechain_levels: Default::default(),
             id,
             name,
             parent,
@@ -55,6 +57,8 @@ impl Bus {
         rate: u32,
         start_sample: u64,
     ) {
+        self.sidechain_levels
+            .record(&self.mix_buffer[..samples], channels, start_sample);
         self.meter
             .update(&self.mix_buffer[..samples], channels, rate);
         for analyzer in self.analyzers.iter_mut().flatten() {

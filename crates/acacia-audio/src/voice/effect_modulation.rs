@@ -180,7 +180,13 @@ impl EffectModulationBlock {
         }
     }
 
-    pub(crate) fn prepare(&mut self, modulators: &mut Modulators, frames: usize, rate: u32) {
+    pub(crate) fn prepare(
+        &mut self,
+        modulators: &mut Modulators,
+        frames: usize,
+        rate: u32,
+        inputs: &super::sidechain::SidechainInputs,
+    ) {
         self.targets = std::array::from_fn(|slot| modulators[slot].as_ref().and_then(target));
         self.values.clear();
         if self.targets.iter().all(Option::is_none) {
@@ -190,8 +196,8 @@ impl EffectModulationBlock {
         for (slot, modulator) in modulators.iter_mut().enumerate() {
             if self.targets[slot].is_some() {
                 let modulator = modulator.as_mut().expect("prepared modulator target");
-                for values in &mut self.values {
-                    values[slot] = modulator.next(rate);
+                for (frame, values) in self.values.iter_mut().enumerate() {
+                    values[slot] = modulator.next(rate, inputs.level(slot, frame));
                 }
             }
         }

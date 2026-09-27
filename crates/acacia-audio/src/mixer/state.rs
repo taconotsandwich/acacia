@@ -109,6 +109,7 @@ pub struct MixerEngine {
 
 #[derive(Debug, Default)]
 struct RenderScratch {
+    sidechain_inputs: crate::voice::sidechain::SidechainInputs,
     effect_modulation: crate::voice::effect_modulation::EffectModulationBlock,
     resample: crate::resample::ResampleScratch,
     decoded: Vec<f32>,
@@ -124,6 +125,7 @@ struct RenderScratch {
 
 impl RenderScratch {
     fn prepare(&mut self, limits: RenderLimits) {
+        self.sidechain_inputs.reserve(limits.max_frames);
         self.effect_modulation.reserve(limits.max_frames);
         reserve_vec_capacity(&mut self.decoded, limits.decoded_capacity());
         reserve_vec_capacity(&mut self.channel_matched, limits.sample_capacity());

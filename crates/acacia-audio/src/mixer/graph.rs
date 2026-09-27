@@ -55,6 +55,7 @@ impl BusGraph {
                 limits.sample_capacity(),
             );
             bus.volume = db_to_linear(volume_db);
+            bus.sidechain_levels.prepare(limits.max_frames);
             bus.fade = FadeState::new_instant(bus.volume);
             bus.effects = EffectChain::from_config(effects, limits, config.sample_rate);
             bus.children = layout
@@ -102,6 +103,7 @@ impl BusGraph {
         }
         if limits != self.limits || sample_rate != self.sample_rate {
             for (bus, config) in self.buses.iter_mut().zip(&self.effect_configs) {
+                bus.sidechain_levels.reset();
                 bus.effects = EffectChain::from_config(config, limits, sample_rate);
                 bus.meter.reset_effect_meters();
             }
@@ -109,6 +111,7 @@ impl BusGraph {
             self.sample_rate = sample_rate;
         }
         for bus in &mut self.buses {
+            bus.sidechain_levels.prepare(limits.max_frames);
             bus.mix_buffer.resize(limits.sample_capacity(), 0.0);
         }
         for vca in &mut self.vcas {
@@ -324,6 +327,7 @@ impl BusGraph {
             bus.soloed = false;
             bus.paused = false;
             bus.duck_gain = 1.0;
+            bus.sidechain_levels.reset();
             bus.effects.reset();
             bus.effects.bypass.fill(false);
             bus.meter.reset();

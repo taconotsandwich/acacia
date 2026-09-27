@@ -921,6 +921,10 @@ struct acacia_audio_modulator {
     uint8_t target_effect;
     uint16_t target_parameter;
     float amount;
+    uint32_t source_bus;
+    float floor_db;
+    float ceiling_db;
+    uint8_t source_inverted;
 };
 
 struct acacia_ray_hit {
@@ -2263,6 +2267,7 @@ float acacia_audio_event_get_effect_param(uint32_t event, uint32_t slot, uint32_
 acacia_status_code acacia_audio_event_set_effect_param(uint32_t event, uint32_t slot, uint32_t index, float value);
 uint8_t acacia_audio_event_get_effect_bypass(uint32_t event, uint32_t slot);
 acacia_status_code acacia_audio_event_set_effect_bypass(uint32_t event, uint32_t slot, uint8_t bypass);
+int32_t acacia_audio_get_modulation_latency_frames(void);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

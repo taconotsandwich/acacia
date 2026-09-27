@@ -119,6 +119,19 @@ impl Modulator {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ModulatorSource {
+    /// Post-fader bus level, delayed by one fixed render block. Attack/release
+    /// are seconds; floor/ceiling map decibels to the output range. Inversion
+    /// maps louder keys toward `min`. Missing keys behave as silence.
+    Sidechain {
+        key_bus: crate::BusId,
+        attack: f32,
+        release: f32,
+        floor_db: f32,
+        ceiling_db: f32,
+        min: f32,
+        max: f32,
+        invert: bool,
+    },
     Lfo {
         waveform: LfoWaveform,
         frequency_hz: f32,
@@ -149,7 +162,9 @@ pub enum ModulatorSource {
 impl ModulatorSource {
     pub(crate) fn bounds(&self) -> (f32, f32) {
         match *self {
-            Self::Lfo { min, max, .. } | Self::Random { min, max, .. } => (min, max),
+            Self::Lfo { min, max, .. }
+            | Self::Random { min, max, .. }
+            | Self::Sidechain { min, max, .. } => (min, max),
             Self::Ahdsr { .. } => (0.0, 1.0),
         }
     }
@@ -159,6 +174,25 @@ impl ModulatorSource {
         };
         let rate = |value: f32| value.is_finite() && (0.0..=1000.0).contains(&value);
         let valid = match *self {
+            Self::Sidechain {
+                attack,
+                release,
+                floor_db,
+                ceiling_db,
+                min,
+                max,
+                ..
+            } => {
+                range(min, max)
+                    && [attack, release]
+                        .iter()
+                        .all(|v| v.is_finite() && (0.0..=86400.0).contains(v))
+                    && floor_db.is_finite()
+                    && ceiling_db.is_finite()
+                    && -120.0 <= floor_db
+                    && floor_db < ceiling_db
+                    && ceiling_db <= 24.0
+            }
             Self::Lfo {
                 frequency_hz,
                 phase,
@@ -200,6 +234,7 @@ impl ModulatorSource {
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ModulatorState {
+    sidechain: super::sidechain::SidechainEnvelope,
     definition: Modulator,
     seconds: f64,
     phase: f64,
@@ -220,6 +255,7 @@ impl ModulatorState {
         };
         let random_value = random(&mut random_state);
         Self {
+            sidechain: Default::default(),
             definition,
             seconds: 0.0,
             phase,
@@ -231,6 +267,13 @@ impl ModulatorState {
 
     pub(crate) fn bounds(&self) -> (f32, f32) {
         self.definition.source.bounds()
+    }
+
+    pub(crate) fn sidechain_bus(&self) -> Option<crate::BusId> {
+        match self.definition.source {
+            ModulatorSource::Sidechain { key_bus, .. } => Some(key_bus),
+            _ => None,
+        }
     }
 
     pub(crate) fn target(&self) -> ModulationTarget {
@@ -246,6 +289,18 @@ impl ModulatorState {
 
     fn value(&self) -> f32 {
         match self.definition.source {
+            ModulatorSource::Sidechain {
+                floor_db,
+                ceiling_db,
+                min,
+                max,
+                invert,
+                ..
+            } => {
+                let level = 20.0 * self.sidechain.level.max(1e-10).log10();
+                let value = ((level - floor_db) / (ceiling_db - floor_db)).clamp(0.0, 1.0);
+                min + (max - min) * if invert { 1.0 - value } else { value }
+            }
             ModulatorSource::Lfo {
                 waveform, min, max, ..
             } => {
@@ -296,14 +351,20 @@ impl ModulatorState {
         }
     }
 
-    pub(crate) fn next(&mut self, sample_rate: u32) -> f32 {
+    pub(crate) fn next(&mut self, sample_rate: u32, input: f32) -> f32 {
+        if let ModulatorSource::Sidechain {
+            attack, release, ..
+        } = self.definition.source
+        {
+            self.sidechain.advance(input, sample_rate, attack, release);
+        }
         let value = self.value();
         let seconds = 1.0 / f64::from(sample_rate.max(1));
         self.seconds += seconds;
         let frequency = match self.definition.source {
             ModulatorSource::Lfo { frequency_hz, .. } => frequency_hz,
             ModulatorSource::Random { rate_hz, .. } => rate_hz,
-            ModulatorSource::Ahdsr { .. } => 0.0,
+            ModulatorSource::Ahdsr { .. } | ModulatorSource::Sidechain { .. } => 0.0,
         };
         self.phase += f64::from(frequency) * seconds;
         // Roundoff from repeated phase increments must not delay an exact

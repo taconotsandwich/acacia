@@ -110,9 +110,15 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
         let modulation: f32 = voice
             .modulators
             .iter_mut()
-            .flatten()
-            .filter(|m| m.target() == crate::ModulationTarget::Volume)
-            .map(|m| m.next(shape.sample_rate))
+            .enumerate()
+            .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
+            .filter(|(_, m)| m.target() == crate::ModulationTarget::Volume)
+            .map(|(slot, m)| {
+                m.next(
+                    shape.sample_rate,
+                    scratch.sidechain_inputs.level(slot, index),
+                )
+            })
             .product();
         let volume = modulation
             * voice.volume_fade.advance()

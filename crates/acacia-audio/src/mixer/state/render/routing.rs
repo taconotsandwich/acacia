@@ -76,7 +76,12 @@ pub(super) fn prepare_send_modulation(
     shape: RenderCallbackShape,
     scratch: &mut RenderScratch,
 ) {
-    for modulator in voice.modulators.iter_mut().flatten() {
+    for (slot, modulator) in voice
+        .modulators
+        .iter_mut()
+        .enumerate()
+        .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
+    {
         let crate::ModulationTarget::SendLevel { bus, tap } = modulator.target() else {
             continue;
         };
@@ -91,12 +96,18 @@ pub(super) fn prepare_send_modulation(
                     .resize(shape.frames, [1.0; crate::voice::routing::MAX_VOICE_SENDS]);
             }
             scratch.send_modulated[route] = true;
-            for gains in &mut scratch.send_gains {
-                gains[route] *= modulator.next(shape.sample_rate);
+            for (frame, gains) in scratch.send_gains.iter_mut().enumerate() {
+                gains[route] *= modulator.next(
+                    shape.sample_rate,
+                    scratch.sidechain_inputs.level(slot, frame),
+                );
             }
         } else {
-            for _ in 0..shape.frames {
-                modulator.next(shape.sample_rate);
+            for frame in 0..shape.frames {
+                modulator.next(
+                    shape.sample_rate,
+                    scratch.sidechain_inputs.level(slot, frame),
+                );
             }
         }
     }

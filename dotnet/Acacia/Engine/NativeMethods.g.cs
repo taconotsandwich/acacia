@@ -8467,7 +8467,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3 are LFO/AHDSR/random. Target 0 is volume, 1 is pitch, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Target 3 adds amount * source to an effect parameter selected by target_slot/effect/parameter; limiter lookahead is excluded. Replacement restarts phase.</summary>
+    /// <summary>Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3/4 are LFO/AHDSR/random/sidechain. Sidechain uses source_bus, floor_db, ceiling_db, attack/release seconds, and source_inverted (0/1). Target 0 is volume, 1 is pitch, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Target 3 adds amount * source to an effect parameter selected by target_slot/effect/parameter; limiter lookahead is excluded. Replacement restarts phase.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_modulator")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_voice_set_modulator_native(uint voice, uint slot, IntPtr modulator);
@@ -8774,6 +8774,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_effect_bypass", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Fixed sidechain modulation key delay in DSP samples, or -1 on error. Independent of callback length.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_modulation_latency_frames")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_get_modulation_latency_frames_native();
+
+    internal static int acacia_audio_get_modulation_latency_frames()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_get_modulation_latency_frames_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_get_modulation_latency_frames_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_get_modulation_latency_frames", __ffiStart);
         }
     }
 

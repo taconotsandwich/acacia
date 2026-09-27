@@ -542,6 +542,10 @@ internal struct FfiAudioModulator
     public byte TargetEffect;
     public ushort TargetParameter;
     public float Amount;
+    public uint SourceBus;
+    public float FloorDb;
+    public float CeilingDb;
+    public byte SourceInverted;
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR

@@ -171,6 +171,9 @@ impl MixerEngine {
                         .saturating_sub(voice.compensation_tail);
                 }
                 voice.compensation_tail = compensation_tail;
+                scratch
+                    .sidechain_inputs
+                    .prepare(&voice.modulators, buses, dispatch_sample, frames);
                 render_voice_to_scratch(
                     voice,
                     RenderCallbackShape {
@@ -334,9 +337,12 @@ fn process_voice(
     source_finished: bool,
     underrun_frames: u64,
 ) -> VoiceRenderResult {
-    scratch
-        .effect_modulation
-        .prepare(&mut voice.modulators, shape.frames, shape.sample_rate);
+    scratch.effect_modulation.prepare(
+        &mut voice.modulators,
+        shape.frames,
+        shape.sample_rate,
+        &scratch.sidechain_inputs,
+    );
     let effect_tail = voice
         .effect_modulation
         .tail_frames(&voice.effects, &voice.modulators);

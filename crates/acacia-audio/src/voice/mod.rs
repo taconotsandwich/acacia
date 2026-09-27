@@ -5,6 +5,7 @@ pub mod monitor;
 pub mod oscillator;
 pub mod pool;
 pub mod scoring;
+pub(crate) mod sidechain;
 pub mod source;
 pub mod stream;
 

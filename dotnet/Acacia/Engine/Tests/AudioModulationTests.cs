@@ -72,6 +72,7 @@ public class AudioModulationTests
     public void ModulatorKindsRoundtripWithoutLosingSeedsOrEnvelopeTimes()
     {
         AudioModulator[] values = [
+            new AudioSidechainModulator(new AudioBusId(42), -50, 6, 0.01f, 0.2f, 0.1f, 0.9f, true),
             new AudioLfoModulator(AudioLfoWaveform.Sine, 2, -1, 1) { Target = AudioModulationTarget.EffectParameter(7, AudioEffectType.Gain, 0, -12) },
             new AudioLfoModulator(AudioLfoWaveform.Triangle, 2, 0.25f, 0.75f, 0.5f) { Target = AudioModulationTarget.Pitch },
             new AudioRandomModulator(0.1f, 0.9f) { Target = AudioModulationTarget.SendLevel(new AudioBusId(42), true) },
@@ -84,11 +85,14 @@ public class AudioModulationTests
         Assert.Null(AudioModulator.FromNative(default));
         Assert.Throws<InvalidOperationException>(() => AudioModulator.FromNative(new FfiAudioModulator { Kind = 3, Target = 255 }));
         Assert.Throws<InvalidOperationException>(() => AudioModulator.FromNative(new FfiAudioModulator { Kind = 3, Target = 2, TargetPreFader = 2 }));
-        Assert.Equal(64, Marshal.SizeOf<FfiAudioModulator>());
+        Assert.Equal(80, Marshal.SizeOf<FfiAudioModulator>());
         Assert.Equal(12, Marshal.OffsetOf<FfiAudioModulator>(nameof(FfiAudioModulator.Min)).ToInt32());
         Assert.Equal(44, Marshal.OffsetOf<FfiAudioModulator>(nameof(FfiAudioModulator.Release)).ToInt32());
         Assert.Equal(52, Marshal.OffsetOf<FfiAudioModulator>(nameof(FfiAudioModulator.TargetSlot)).ToInt32());
         Assert.Equal(56, Marshal.OffsetOf<FfiAudioModulator>(nameof(FfiAudioModulator.Amount)).ToInt32());
+        Assert.Equal(60, Marshal.OffsetOf<FfiAudioModulator>(nameof(FfiAudioModulator.SourceBus)).ToInt32());
+        Assert.Throws<InvalidOperationException>(() => AudioModulator.FromNative(new FfiAudioModulator { Kind = 4, SourceInverted = 2 }));
+        Assert.Throws<InvalidOperationException>(() => Audio.ModulationLatencyFrames);
     }
 
     [Fact]
@@ -112,6 +116,11 @@ public class AudioModulationTests
     public void InvalidModulatorsAndSlotsFailBeforeCallingNativeCode()
     {
         AudioModulator[] invalid = [
+            new AudioSidechainModulator(new AudioBusId(42), 0, 0),
+            new AudioSidechainModulator(new AudioBusId(42), -121, 0),
+            new AudioSidechainModulator(new AudioBusId(42), -20, 25),
+            new AudioSidechainModulator(new AudioBusId(42), Attack: -1),
+            new AudioSidechainModulator(new AudioBusId(42), Release: float.NaN),
             new AudioLfoModulator((AudioLfoWaveform)4, 1),
             new AudioLfoModulator(AudioLfoWaveform.Sine, 0),
             new AudioLfoModulator(AudioLfoWaveform.Sine, 1001),

@@ -45,6 +45,16 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
             gain(0.25).source,
         ),
         Modulator::pitch(envelope(0.01, 0.2).source),
+        Modulator::volume(ModulatorSource::Sidechain {
+            key_bus: BusId(42),
+            attack: 0.01,
+            release: 0.2,
+            floor_db: -60.0,
+            ceiling_db: 0.0,
+            min: 0.2,
+            max: 1.0,
+            invert: true,
+        }),
     ]);
     definition.sends = vec![crate::VoiceSend {
         bus: crate::BusId(42),

@@ -5,6 +5,17 @@ namespace Acacia.Engine;
 /// <summary>Typed entry point for one-shot and spawned audio playback.</summary>
 public static partial class Audio
 {
+    /// <summary>Fixed sidechain key delay in DSP samples, independent of callback length.</summary>
+    public static int ModulationLatencyFrames
+    {
+        get
+        {
+            int frames = NativeMethods.acacia_audio_get_modulation_latency_frames();
+            if (frames < 0) throw new InvalidOperationException(NativeErrors.Describe("Modulation latency read failed"));
+            return frames;
+        }
+    }
+
     /// <summary>Play a loaded non-spatial sound and return a lightweight voice handle.</summary>
     public static AudioVoice Play(AudioAsset sound, in AudioPlayOptions options = default)
     {

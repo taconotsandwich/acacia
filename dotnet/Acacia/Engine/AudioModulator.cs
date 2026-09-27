@@ -74,6 +74,17 @@ public abstract record AudioModulator
                 Range(envelope.Sustain, 0, 1, nameof(envelope.Sustain));
                 return new FfiAudioModulator { Kind = 2, Attack = envelope.Attack,
                     Hold = envelope.Hold, Decay = envelope.Decay, Sustain = envelope.Sustain, Release = envelope.Release };
+            case AudioSidechainModulator sidechain:
+                Range(sidechain.Attack, 0, 86400, nameof(sidechain.Attack));
+                Range(sidechain.Release, 0, 86400, nameof(sidechain.Release));
+                Range(sidechain.FloorDb, -120, 24, nameof(sidechain.FloorDb));
+                Range(sidechain.CeilingDb, -120, 24, nameof(sidechain.CeilingDb));
+                if (sidechain.FloorDb >= sidechain.CeilingDb) throw new ArgumentOutOfRangeException(nameof(sidechain.CeilingDb));
+                Bounds(sidechain.Min, sidechain.Max);
+                return new FfiAudioModulator { Kind = 4, SourceBus = sidechain.KeyBus.Value,
+                    Attack = sidechain.Attack, Release = sidechain.Release, FloorDb = sidechain.FloorDb,
+                    CeilingDb = sidechain.CeilingDb, Min = sidechain.Min, Max = sidechain.Max,
+                    SourceInverted = sidechain.Inverted ? (byte)1 : (byte)0 };
             case AudioRandomModulator random:
                 Range(random.RateHz, 0, 1000, nameof(random.RateHz));
                 Bounds(random.Min, random.Max);
@@ -91,6 +102,8 @@ public abstract record AudioModulator
             1 => new AudioLfoModulator((AudioLfoWaveform)value.Waveform, value.RateHz, value.Min, value.Max, value.Phase),
             2 => new AudioAhdsrModulator(value.Attack, value.Hold, value.Decay, value.Sustain, value.Release),
             3 => new AudioRandomModulator(value.Min, value.Max, value.RateHz, value.Seed),
+            4 when value.SourceInverted <= 1 => new AudioSidechainModulator(new AudioBusId(value.SourceBus), value.FloorDb,
+                value.CeilingDb, value.Attack, value.Release, value.Min, value.Max, value.SourceInverted != 0),
             _ => throw new InvalidOperationException("Invalid native audio modulator."),
         };
         if (result is not null) result = result with { Target = AudioModulationTarget.FromNative(value) };
@@ -124,3 +137,7 @@ public sealed record AudioAhdsrModulator(float Attack, float Hold, float Decay, 
 
 /// <summary>Seeded sample-and-hold multiplier between Min and Max (0..16, or -16..16 for effect parameters). RateHz zero selects one value for the slot's lifetime.</summary>
 public sealed record AudioRandomModulator(float Min, float Max, float RateHz = 0, ulong Seed = 0) : AudioModulator;
+
+/// <summary>Post-fader bus level with attack/release in seconds and decibel mapping to Min/Max. Inversion maps louder keys toward Min. Key delay is Audio.ModulationLatencyFrames; missing keys behave as silence.</summary>
+public sealed record AudioSidechainModulator(AudioBusId KeyBus, float FloorDb = -60, float CeilingDb = 0,
+    float Attack = 0.01f, float Release = 0.1f, float Min = 0, float Max = 1, bool Inverted = false) : AudioModulator;

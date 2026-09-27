@@ -14,6 +14,7 @@ pub mod limits;
 pub mod meter;
 mod profile;
 pub(crate) mod reclaim;
+pub(crate) mod sidechain;
 pub(crate) mod snapshot_ramp;
 mod snapshots;
 mod solo;

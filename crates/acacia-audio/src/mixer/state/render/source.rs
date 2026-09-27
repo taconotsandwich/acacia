@@ -33,9 +33,15 @@ pub(super) fn render_pitch_source(
         let ratio: f32 = voice
             .modulators
             .iter_mut()
-            .flatten()
-            .filter(|m| m.target() == crate::ModulationTarget::Pitch)
-            .map(|m| m.next(shape.sample_rate))
+            .enumerate()
+            .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
+            .filter(|(_, m)| m.target() == crate::ModulationTarget::Pitch)
+            .map(|(slot, m)| {
+                m.next(
+                    shape.sample_rate,
+                    scratch.sidechain_inputs.level(slot, frame),
+                )
+            })
             .product();
         voice.pitch = base_pitch * ratio;
         let result = render_source(
@@ -105,13 +111,19 @@ fn render_pitch_block(
     } else {
         shape.frames
     };
-    for _ in 0..frames {
+    for frame in 0..frames {
         let ratio: f32 = voice
             .modulators
             .iter_mut()
-            .flatten()
-            .filter(|m| m.target() == crate::ModulationTarget::Pitch)
-            .map(|m| m.next(shape.sample_rate))
+            .enumerate()
+            .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
+            .filter(|(_, m)| m.target() == crate::ModulationTarget::Pitch)
+            .map(|(slot, m)| {
+                m.next(
+                    shape.sample_rate,
+                    scratch.sidechain_inputs.level(slot, frame),
+                )
+            })
             .product();
         let pitch = (voice.pitch * ratio * doppler).clamp(1.0 / 16.0, shape.max_pitch);
         rates.push(effective_source_rate(voice.clip_sample_rate, pitch));

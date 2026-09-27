@@ -8,6 +8,8 @@ mod effects;
 mod pitch;
 #[path = "send_modulation.rs"]
 mod sends;
+#[path = "sidechain_modulation.rs"]
+mod sidechain;
 
 #[test]
 fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
@@ -81,7 +83,7 @@ fn lfo_and_envelope_have_sample_rate_shapes_and_release_from_current_level() {
         max: 1.0,
     }));
     for value in [0.0, 0.5, 1.0, 0.5, 0.0] {
-        assert!((lfo.next(4) - value).abs() < 1e-6);
+        assert!((lfo.next(4, 0.0) - value).abs() < 1e-6);
     }
     let envelope = Modulator::volume(crate::ModulatorSource::Ahdsr {
         attack: 0.25,
@@ -92,19 +94,19 @@ fn lfo_and_envelope_have_sample_rate_shapes_and_release_from_current_level() {
     });
     let mut state = ModulatorState::new(envelope);
     for value in [0.0, 0.5, 1.0, 1.0, 1.0, 0.75, 0.5] {
-        assert_eq!(state.next(8), value);
+        assert_eq!(state.next(8, 0.0), value);
     }
     state.key_off();
     for value in [0.5, 0.25, 0.0, 0.0] {
-        assert_eq!(state.next(8), value);
+        assert_eq!(state.next(8, 0.0), value);
     }
     let mut early = ModulatorState::new(envelope);
-    assert_eq!(early.next(8), 0.0);
+    assert_eq!(early.next(8, 0.0), 0.0);
     early.key_off();
-    assert_eq!(early.next(8), 0.5);
+    assert_eq!(early.next(8, 0.0), 0.5);
     early.key_off();
-    assert_eq!(early.next(8), 0.25);
-    assert_eq!(early.next(8), 0.0);
+    assert_eq!(early.next(8, 0.0), 0.25);
+    assert_eq!(early.next(8, 0.0), 0.0);
 }
 
 #[test]
@@ -116,21 +118,24 @@ fn seeded_random_values_change_only_at_their_sample_hold_boundaries() {
         seed: 42,
     });
     let mut state = ModulatorState::new(definition);
-    let values: Vec<_> = (0..12).map(|_| state.next(8)).collect();
+    let values: Vec<_> = (0..12).map(|_| state.next(8, 0.0)).collect();
     assert!(values.iter().all(|value| (0.2..=0.8).contains(value)));
     for group in values.as_chunks::<4>().0 {
         assert!(group.iter().all(|value| *value == group[0]));
     }
     assert_ne!(values[0], values[4]);
     let mut replay = ModulatorState::new(definition);
-    assert_eq!(values, (0..12).map(|_| replay.next(8)).collect::<Vec<_>>());
+    assert_eq!(
+        values,
+        (0..12).map(|_| replay.next(8, 0.0)).collect::<Vec<_>>()
+    );
     let mut fixed = ModulatorState::new(Modulator::volume(crate::ModulatorSource::Random {
         min: 0.2,
         max: 0.8,
         rate_hz: 0.0,
         seed: 42,
     }));
-    assert!((0..100).all(|_| fixed.next(8) == values[0]));
+    assert!((0..100).all(|_| fixed.next(8, 0.0) == values[0]));
 }
 
 #[test]
@@ -142,11 +147,11 @@ fn random_hold_periods_land_on_integer_output_samples() {
             rate_hz: frequency,
             seed: 17,
         }));
-        let mut previous = state.next(48_000);
+        let mut previous = state.next(48_000, 0.0);
         let mut previous_period = 0;
         for frame in 1..96_000 {
             let period = (frame as f64 * f64::from(frequency) / 48_000.0).floor() as u32;
-            let value = state.next(48_000);
+            let value = state.next(48_000, 0.0);
             assert_eq!(
                 value != previous,
                 period != previous_period,

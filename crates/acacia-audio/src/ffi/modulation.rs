@@ -53,6 +53,16 @@ pub(super) fn resolve(value: FfiAudioModulator) -> Result<Option<Modulator>, Sta
                 rate_hz: value.rate_hz,
                 seed: value.seed,
             },
+            4 if value.source_inverted <= 1 => ModulatorSource::Sidechain {
+                key_bus: crate::BusId(value.source_bus),
+                attack: value.attack,
+                release: value.release,
+                floor_db: value.floor_db,
+                ceiling_db: value.ceiling_db,
+                min: value.min,
+                max: value.max,
+                invert: value.source_inverted != 0,
+            },
             _ => return Err(value::invalid("invalid modulator kind")),
         },
     }))
@@ -71,6 +81,27 @@ pub(super) fn encode(value: Option<Modulator>) -> FfiAudioModulator {
         }
     };
     let encoded = match value.source {
+        ModulatorSource::Sidechain {
+            key_bus,
+            attack,
+            release,
+            floor_db,
+            ceiling_db,
+            min,
+            max,
+            invert,
+        } => FfiAudioModulator {
+            kind: 4,
+            source_bus: key_bus.0,
+            source_inverted: u8::from(invert),
+            attack,
+            release,
+            floor_db,
+            ceiling_db,
+            min,
+            max,
+            ..empty()
+        },
         ModulatorSource::Lfo {
             waveform,
             frequency_hz,
@@ -177,6 +208,10 @@ pub extern "C" fn acacia_audio_voice_get_modulator(
 
 fn empty() -> FfiAudioModulator {
     FfiAudioModulator {
+        source_bus: 0,
+        source_inverted: 0,
+        floor_db: 0.0,
+        ceiling_db: 0.0,
         seed: 0,
         kind: 0,
         waveform: 0,
@@ -197,4 +232,21 @@ fn empty() -> FfiAudioModulator {
         sustain: 0.0,
         release: 0.0,
     }
+}
+
+/// Fixed sidechain modulation key delay in DSP samples, or -1 on error.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_get_modulation_latency_frames() -> i32 {
+    acacia_scripting_core::ffi::access::read_resource::<AudioState, _>(
+        AudioState::modulation_latency_frames,
+    )
+    .map_or_else(
+        |_| {
+            acacia_scripting_core::error_buffer::set_last_error(
+                "AudioState resource or world not found",
+            );
+            -1
+        },
+        |frames| frames as i32,
+    )
 }

@@ -1,7 +1,10 @@
 use std::sync::Arc;
 
 use acacia_audio::dsp::Limiter;
-use acacia_audio::ffi::{acacia_audio_voice_get_modulator, acacia_audio_voice_set_modulator};
+use acacia_audio::ffi::{
+    acacia_audio_get_modulation_latency_frames, acacia_audio_voice_get_modulator,
+    acacia_audio_voice_set_modulator,
+};
 use acacia_audio::{AudioClip, AudioState, DspEffectKind, PlayOptions};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -21,6 +24,10 @@ fn modulator(kind: u8) -> FfiAudioModulator {
         target_effect: 0,
         target_parameter: 0,
         amount: 0.0,
+        source_bus: 0,
+        source_inverted: 0,
+        floor_db: 0.0,
+        ceiling_db: 0.0,
         target_bus: 0,
         min: 0.0,
         max: 0.0,
@@ -52,8 +59,20 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
         .unwrap();
     receiver.recv().unwrap();
     enter_world(&mut world, |_| {
+        assert_eq!(acacia_audio_get_modulation_latency_frames(), 512);
         assert_eq!(read(voice.0).unwrap().kind, 0);
         for input in [
+            FfiAudioModulator {
+                source_bus: 42,
+                source_inverted: 1,
+                floor_db: -50.0,
+                ceiling_db: 6.0,
+                attack: 0.01,
+                release: 0.2,
+                min: 0.1,
+                max: 0.9,
+                ..modulator(4)
+            },
             FfiAudioModulator {
                 target: 3,
                 target_slot: 7,
@@ -106,6 +125,21 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
             assert_eq!(read(voice.0), Ok(input));
         }
         for input in [
+            FfiAudioModulator {
+                source_inverted: 2,
+                floor_db: -20.0,
+                ..modulator(4)
+            },
+            FfiAudioModulator {
+                floor_db: 0.0,
+                ceiling_db: -20.0,
+                ..modulator(4)
+            },
+            FfiAudioModulator {
+                floor_db: -20.0,
+                attack: -1.0,
+                ..modulator(4)
+            },
             FfiAudioModulator {
                 target: 3,
                 target_effect: 255,
@@ -190,11 +224,12 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
         assert_eq!(read(voice.0).map(|cleared| cleared.kind), Ok(0));
     })
     .expect("no world is bound");
+    assert_eq!(acacia_audio_get_modulation_latency_frames(), -1);
     assert_eq!(
         kept(modulator(7), |out| acacia_audio_voice_get_modulator(
             voice.0, 0, out
         )),
         (StatusCode::InternalError, modulator(7))
     );
-    assert_eq!(std::mem::size_of::<FfiAudioModulator>(), 64);
+    assert_eq!(std::mem::size_of::<FfiAudioModulator>(), 80);
 }
