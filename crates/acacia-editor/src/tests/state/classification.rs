@@ -394,3 +394,46 @@ fn inline_collision_presets_can_be_edited_and_undone() {
     state.undo();
     assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
 }
+
+#[test]
+fn render_layer_edits_reject_overflow_without_mutating_state_or_history() {
+    let mut registry = acacia_node::NodeComponentRegistry::new();
+    acacia_node::register_render_layers_node_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("RenderLayers").unwrap();
+    let mut manifest = acacia_api_manifest::DescriptorManifest::new();
+    manifest
+        .components
+        .push(descriptor.component_descriptor.clone());
+    let mut state = EditorState::default();
+    state.set_component_manifest(manifest);
+    let mut node = Node::new("probe", "Probe");
+    node.components = toml::from_str("[RenderLayers]\nmask = 1\n").unwrap();
+    state.set_nodes(vec![node]);
+
+    for mask in [0_u32, 1 << 31, u32::MAX] {
+        state
+            .set_node_component_field("probe", "RenderLayers", "mask", &mask.to_string())
+            .unwrap();
+        assert_eq!(
+            state.nodes[0].components["RenderLayers"]["mask"].as_integer(),
+            Some(mask.into())
+        );
+    }
+    let before = state.nodes[0].components.clone();
+    let undo = state.next_undo_label().map(str::to_owned);
+    for invalid in ["-1", "4294967296", "9223372036854775807", "1.5"] {
+        assert!(
+            state
+                .set_node_component_field("probe", "RenderLayers", "mask", invalid)
+                .is_err(),
+            "accepted {invalid}"
+        );
+        assert_eq!(state.nodes[0].components, before);
+        assert_eq!(state.next_undo_label(), undo.as_deref());
+    }
+    state.undo();
+    assert_eq!(
+        state.nodes[0].components["RenderLayers"]["mask"].as_integer(),
+        Some(1 << 31)
+    );
+}

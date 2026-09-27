@@ -51,7 +51,12 @@ pub(crate) fn parse_component_field_value(
             .parse::<i64>()
             .map(acacia_binary::Value::Integer)
             .map_err(|err| invalid_component_input(component, field, value, err.to_string())),
-        FieldType::U32 | FieldType::U64 => {
+        FieldType::U32 => value
+            .trim()
+            .parse::<u32>()
+            .map(|value| acacia_binary::Value::Integer(value.into()))
+            .map_err(|err| invalid_component_input(component, field, value, err.to_string())),
+        FieldType::U64 => {
             let parsed = value
                 .trim()
                 .parse::<u64>()
