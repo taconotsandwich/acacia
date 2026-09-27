@@ -113,7 +113,7 @@ void install_native(acacia_table *table) { table->process = native_process; }
     .unwrap();
     let object = directory.path().join("callbacks.o");
     let output = Command::new(std::env::var_os("CC").unwrap_or_else(|| "cc".into()))
-        .args(["-std=c11", "-pedantic-errors", "-Werror", "-c"])
+        .args(["-std=c11", "-pedantic-errors", "-Werror", "-fPIC", "-c"])
         .arg(&source)
         .arg("-o")
         .arg(&object)
