@@ -115,8 +115,17 @@ impl FormatAdapter {
             cursor.advance(output, output.len() / channels, channels);
             return missing;
         }
-        consumer.request_frames(self.source_frames(output.len() / device_channels));
         let ratio = self.source.sample_rate as f64 / self.destination.sample_rate as f64;
+        let frames = output.len() / device_channels;
+        consumer.request_frames(
+            streaming_input_frames(
+                frames,
+                cursor.phase,
+                self.source.sample_rate as f64,
+                self.destination.sample_rate,
+            ),
+            (frames as f64 * ratio).ceil() as usize,
+        );
         let mut missing = 0;
         for chunk in output.chunks_mut(CHUNK_FRAMES * device_channels) {
             let frames = chunk.len() / device_channels;

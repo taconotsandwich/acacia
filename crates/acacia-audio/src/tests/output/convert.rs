@@ -267,3 +267,39 @@ fn different_callback_partitions_produce_the_same_pcm_and_playback_position() {
             .all(|frame| frame[2..] == [0.0; 4])
     );
 }
+
+#[test]
+fn output_latency_counts_device_time_in_mixer_frames_without_double_counting_lookahead() {
+    let (mut producer, mut consumer, clock, _, _) = bridge(48_000, 1, 1000.0);
+    let source = AudioPcmFormat {
+        sample_rate: 48_000,
+        channels: 1,
+    };
+    let mut adapter = FormatAdapter::new(
+        source,
+        AudioPcmFormat {
+            sample_rate: 16_000,
+            channels: 2,
+        },
+    )
+    .unwrap();
+    let mut cursor = OutputCursor::new(1);
+    adapter.render(&mut consumer, &mut cursor, &mut [0.0; 512]);
+    producer.pump();
+    // The earlier, larger callback left 8192 prepared mix frames. Of these,
+    // 768 are now in the 256-frame 16 kHz hardware buffer; the rest remain
+    // queued. Report that actual backlog, without counting lookahead twice.
+    assert_eq!(clock.output_latency_frames(), 8192);
+    assert_eq!(clock.output_latency_seconds(), 8192.0 / 48_000.0);
+    let mut adapter = FormatAdapter::new(
+        source,
+        AudioPcmFormat {
+            sample_rate: 48_000,
+            channels: 2,
+        },
+    )
+    .unwrap();
+    adapter.render(&mut consumer, &mut cursor, &mut [0.0; 512]);
+    producer.pump();
+    assert_eq!(clock.output_latency_frames(), 8192 - 768);
+}

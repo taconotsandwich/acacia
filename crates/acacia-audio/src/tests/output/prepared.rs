@@ -67,6 +67,15 @@ fn small_device_quanta_preserve_two_configured_blocks_of_prepared_audio() {
     assert_eq!(output, [0.0; 128]);
 }
 
+#[test]
+fn small_device_quanta_report_their_actual_duration_in_the_latency_estimate() {
+    let (mut producer, mut consumer, _, _) = bridge_with_callback(512, 128);
+    producer.pump();
+    consumer.render(&mut [0.0; 128]);
+    producer.pump();
+    assert_eq!(consumer.clock.output_latency_frames(), 896 + 128);
+}
+
 fn play(
     sender: &RuntimeSender,
     control: &AudioRuntimeControl,

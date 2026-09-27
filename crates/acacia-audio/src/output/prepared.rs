@@ -30,6 +30,7 @@ pub(super) struct PreparedConsumer {
     clock: Arc<DspClock>,
     control: AudioRuntimeControl,
     requested_frames: Arc<AtomicUsize>,
+    device_frames: Arc<AtomicUsize>,
     channels: usize,
     min_frames: usize,
 }
@@ -50,6 +51,7 @@ pub(super) struct RenderProducer {
     free: Vec<Box<Block>>,
     clock: Arc<DspClock>,
     requested_frames: Arc<AtomicUsize>,
+    device_frames: Arc<AtomicUsize>,
     max_frames: usize,
     channels: usize,
     delivery: DeliveryQueue,
@@ -82,6 +84,7 @@ impl RenderProducer {
         let requested_frames = Arc::new(AtomicUsize::new(
             (config.buffer_size as usize).clamp(1, max_frames),
         ));
+        let device_frames = Arc::new(AtomicUsize::new(config.buffer_size.max(1) as usize));
         let consumer = PreparedConsumer {
             ready: ready_rx,
             recycled: recycled_tx,
@@ -89,6 +92,7 @@ impl RenderProducer {
             clock: Arc::clone(&clock),
             control: control.clone(),
             requested_frames: Arc::clone(&requested_frames),
+            device_frames: Arc::clone(&device_frames),
             channels,
             min_frames: config.buffer_size.max(1) as usize,
         };
@@ -114,6 +118,7 @@ impl RenderProducer {
                 .collect(),
             clock: Arc::clone(&clock),
             requested_frames,
+            device_frames,
             max_frames,
             channels,
             delivery,
@@ -147,10 +152,8 @@ impl RenderProducer {
             .saturating_mul(BLOCKS)
             .div_ceil(block_frames)
             .clamp(1, self.ready.buffer().capacity());
-        let queued = target_blocks * block_frames;
-        self.clock
-            .set_output_latency_frames((queued + callback_frames) as u64);
         if self.clock.is_paused() {
+            self.report_latency();
             return;
         }
         for _ in 0..target_blocks {
@@ -190,6 +193,18 @@ impl RenderProducer {
                 break;
             }
         }
+        self.report_latency();
+    }
+
+    fn report_latency(&self) {
+        let queued = self
+            .mixer
+            .clock
+            .current_samples()
+            .saturating_sub(self.clock.current_samples());
+        self.clock.set_output_latency_frames(
+            queued.saturating_add(self.device_frames.load(Ordering::Relaxed) as u64),
+        );
     }
 
     /// Called by the producer's owner with the device consumer suspended.
@@ -261,9 +276,10 @@ impl PreparedConsumer {
         self.control.current_generation()
     }
 
-    pub(super) fn request_frames(&self, frames: usize) {
+    pub(super) fn request_frames(&self, frames: usize, device_frames: usize) {
         self.requested_frames
             .store(frames.max(self.min_frames), Ordering::Relaxed);
+        self.device_frames.store(device_frames, Ordering::Relaxed);
     }
 
     /// Read filter lookahead without publishing playback or advancing the clock.
@@ -313,7 +329,7 @@ impl PreparedConsumer {
     pub(super) fn render(&mut self, output: &mut [f32]) -> usize {
         output.fill(0.0);
         let frames = output.len() / self.channels;
-        self.request_frames(frames);
+        self.request_frames(frames, frames);
         self.consume(Some(output), frames)
     }
 
