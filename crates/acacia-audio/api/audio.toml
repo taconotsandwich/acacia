@@ -1601,7 +1601,7 @@ params = [
     { name = "session", type = "u64" },
     { name = "out", type = "*mut f32" },
     { name = "len", type = "i32" },
-    { name = "info", type = "*mut AudioInputRead" },
+    { name = "info", type = "*mut AudioPcmRead" },
 ]
 
 [[functions]]
@@ -1915,12 +1915,12 @@ returns = "i32"
 params = [{ name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
 
 [[types]]
-name = "AudioInputRead"
+name = "AudioPcmRead"
 kind = "struct"
 generate_ffi = true
-csharp_name = "FfiAudioInputRead"
+csharp_name = "FfiAudioPcmRead"
 fields = [
-    { name = "device_frame", type = "u64" },
+    { name = "source_frame", type = "u64" },
     { name = "host_time_nanos", type = "u64" },
     { name = "dsp_sample", type = "u64" },
     { name = "dropped_frames", type = "u64" },
@@ -1989,4 +1989,86 @@ returns = "i32"
 params = [
     { name = "session", type = "u64" },
     { name = "out", type = "*mut AudioInputProcessingStatus" },
+]
+
+[[types]]
+name = "AudioPcmFormat"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioPcmFormat"
+fields = [
+    { name = "sample_rate", type = "u32" },
+    { name = "channels", type = "u16" },
+]
+
+[[types]]
+name = "AudioPcmStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioPcmStatus"
+fields = [
+    { name = "available_frames", type = "u64" },
+    { name = "dropped_frames", type = "u64" },
+    { name = "finished", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_subscribe_pcm"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "capacity_frames", type = "u32" },
+    { name = "out", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_audio_pcm_read"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "samples", type = "*mut f32" },
+    { name = "len", type = "i32" },
+    { name = "out", type = "*mut AudioPcmRead" },
+]
+
+[[functions]]
+name = "acacia_audio_pcm_get_format"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioPcmFormat" },
+]
+
+[[functions]]
+name = "acacia_audio_pcm_get_status"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioPcmStatus" },
+]
+
+[[functions]]
+name = "acacia_audio_pcm_stop"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_pcm_release"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
 ]

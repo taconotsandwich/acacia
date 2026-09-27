@@ -8,7 +8,7 @@ use crate::resample::{
 
 use super::ring::CaptureReader;
 use super::timestamp::CaptureBlock;
-use super::{AudioInputFormat, AudioInputRead, MAX_CHANNELS};
+use super::{AudioInputFormat, AudioPcmRead, MAX_CHANNELS};
 use std::collections::VecDeque;
 
 pub(crate) struct Converter {
@@ -73,13 +73,13 @@ impl Converter {
 
     /// Convert one continuous span, preserving the timestamp of its first
     /// frame. A gap flushes the old filter tail before starting a new span.
-    pub(crate) fn read(&mut self, reader: &mut CaptureReader, out: &mut [f32]) -> AudioInputRead {
+    pub(crate) fn read(&mut self, reader: &mut CaptureReader, out: &mut [f32]) -> AudioPcmRead {
         let (source_rate, output_rate) = (f64::from(self.source_rate), self.output_rate);
         let (input_channels, output_channels) = (self.input_channels, self.output_channels);
         let want = out.len() / output_channels;
         let need = resample::streaming_input_frames(want, self.phase, source_rate, output_rate);
         if want == 0 {
-            return AudioInputRead::default();
+            return AudioPcmRead::default();
         }
         let mut boundary = false;
         while self.staged.len() / input_channels < need {
@@ -117,7 +117,7 @@ impl Converter {
             resample::available_output_frames(usable, self.phase, source_rate, output_rate);
         let max_output_frames = want.min(available);
         if max_output_frames == 0 {
-            return AudioInputRead::default();
+            return AudioPcmRead::default();
         }
         let stamp = self
             .stamps

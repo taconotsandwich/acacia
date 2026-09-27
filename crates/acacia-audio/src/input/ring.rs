@@ -7,9 +7,9 @@ use crate::clock::DspClock;
 use crate::voice::stream::StreamingVoiceProducer;
 
 #[cfg(test)]
-use super::AudioInputTimestampSource;
+use super::AudioTimestampSource;
 use super::timestamp::{CaptureBlock, CaptureTimestamp};
-use super::{AudioInputDiagnostics, AudioInputPosition, AudioInputRead};
+use super::{AudioInputDiagnostics, AudioInputPosition, AudioPcmRead};
 
 /// The pair (frames captured, DSP sample at that moment) written by the
 /// device callback and read by the game. A sequence lock keeps the two
@@ -159,12 +159,29 @@ impl CaptureWriter {
                 host_time_nanos: (u128::from(self.device_frames) * 1_000_000_000
                     / u128::from(self.sample_rate)) as u64,
                 callback_delay_nanos: 0,
-                source: AudioInputTimestampSource::Estimated,
+                source: AudioTimestampSource::Estimated,
             },
         );
     }
 
     pub(super) fn write_at(&mut self, block: &[f32], time: CaptureTimestamp) {
+        let dsp_sample_rate = self.clock.sample_rate();
+        let delay = (u128::from(time.callback_delay_nanos) * u128::from(dsp_sample_rate)
+            / 1_000_000_000)
+            .min(u128::from(u64::MAX)) as u64;
+        self.write_stamped(
+            block,
+            AudioPcmRead {
+                host_time_nanos: time.host_time_nanos,
+                dsp_sample: self.clock.current_samples().saturating_sub(delay),
+                dsp_sample_rate,
+                timestamp_source: time.source,
+                ..Default::default()
+            },
+        );
+    }
+
+    pub(crate) fn write_stamped(&mut self, block: &[f32], mut timestamp: AudioPcmRead) {
         let frames = block.len() / self.channels;
         let block = &block[..frames * self.channels];
         let room = if self.blocks.slots() == 0 {
@@ -178,20 +195,10 @@ impl CaptureWriter {
             .push_partial_slice(&block[..pushed * self.channels]);
         debug_assert!(remainder.is_empty());
         if pushed > 0 {
-            let dsp_sample_rate = self.clock.sample_rate();
-            let delay = (u128::from(time.callback_delay_nanos) * u128::from(dsp_sample_rate)
-                / 1_000_000_000)
-                .min(u128::from(u64::MAX)) as u64;
+            timestamp.source_frame = self.device_frames;
             let packet = CaptureBlock {
                 frames: pushed,
-                timestamp: AudioInputRead {
-                    device_frame: self.device_frames,
-                    host_time_nanos: time.host_time_nanos,
-                    dsp_sample: self.clock.current_samples().saturating_sub(delay),
-                    dsp_sample_rate,
-                    timestamp_source: time.source,
-                    ..Default::default()
-                },
+                timestamp,
             };
             self.blocks
                 .push(packet)
@@ -235,7 +242,7 @@ pub(crate) struct CaptureReader {
     blocks: rtrb::Consumer<CaptureBlock>,
     pending: Option<CaptureBlock>,
     offset: usize,
-    next_device_frame: u64,
+    next_source_frame: u64,
     sample_rate: u32,
     channels: usize,
     consumed: u64,
@@ -247,7 +254,7 @@ impl CaptureReader {
         self.consumer.slots() / self.channels
     }
 
-    pub(super) fn peek(&mut self) -> Option<AudioInputRead> {
+    pub(super) fn peek(&mut self) -> Option<AudioPcmRead> {
         if self.pending.is_none() {
             self.pending = self.blocks.pop().ok();
             self.offset = 0;
@@ -257,20 +264,21 @@ impl CaptureReader {
             .timestamp
             .advance(self.offset as f64, self.sample_rate);
         timestamp.dropped_frames = timestamp
-            .device_frame
-            .saturating_sub(self.next_device_frame);
-        timestamp.discontinuous = timestamp.device_frame != self.next_device_frame;
+            .source_frame
+            .saturating_sub(self.next_source_frame);
+        timestamp.discontinuous = timestamp.source_frame != self.next_source_frame
+            || (self.offset == 0 && packet.timestamp.discontinuous);
         Some(timestamp)
     }
 
     /// Read at most one stamped device block so gaps cannot be hidden
     /// inside a returned span.
-    pub(crate) fn pop_frames(&mut self, out: &mut [f32]) -> AudioInputRead {
+    pub(crate) fn pop_frames(&mut self, out: &mut [f32]) -> AudioPcmRead {
         if out.len() < self.channels {
-            return AudioInputRead::default();
+            return AudioPcmRead::default();
         }
         let Some(mut timestamp) = self.peek() else {
-            return AudioInputRead::default();
+            return AudioPcmRead::default();
         };
         let packet = self.pending.expect("peek claimed a block");
         let frames = (out.len() / self.channels).min(packet.frames - self.offset);
@@ -279,7 +287,7 @@ impl CaptureReader {
         debug_assert_eq!(popped.len(), samples);
         self.consumed = self.consumed.saturating_add(frames as u64);
         self.offset += frames;
-        self.next_device_frame = timestamp.device_frame.saturating_add(frames as u64);
+        self.next_source_frame = timestamp.source_frame.saturating_add(frames as u64);
         if self.offset == packet.frames {
             self.pending = None;
         }
@@ -338,7 +346,7 @@ pub(crate) fn capture_ring(
         blocks: block_rx,
         pending: None,
         offset: 0,
-        next_device_frame: 0,
+        next_source_frame: 0,
         sample_rate: sample_rate.max(1),
         channels,
         consumed: 0,

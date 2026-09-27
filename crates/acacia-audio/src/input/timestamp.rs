@@ -1,36 +1,37 @@
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[repr(u8)]
-pub enum AudioInputTimestampSource {
+pub enum AudioTimestampSource {
     #[default]
     Estimated,
     Host,
     AudioContext,
+    Dsp,
 }
 
-/// Metadata for the first delivered frame. Device and DSP positions round
-/// down to whole frames after rate conversion. `dsp_sample` estimates the
-/// position on the output clock; host and output callbacks are independent.
+/// Metadata for the first delivered PCM frame. Source and DSP positions
+/// round down after rate conversion. Microphone DSP positions are estimates
+/// because host and output callbacks are independent; mixer taps are exact.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct AudioInputRead {
+pub struct AudioPcmRead {
     pub frames: usize,
-    pub device_frame: u64,
+    pub source_frame: u64,
     /// Monotonic time within the capture host's clock. Origins need not be
     /// shared by different input sessions or the output stream.
     pub host_time_nanos: u64,
     pub dsp_sample: u64,
     pub dsp_sample_rate: u32,
-    /// Device frames omitted before this read, reported once at each gap.
+    /// Source frames omitted before this read, reported once at each gap.
     pub dropped_frames: u64,
     pub discontinuous: bool,
-    pub timestamp_source: AudioInputTimestampSource,
+    pub timestamp_source: AudioTimestampSource,
 }
 
-impl AudioInputRead {
+impl AudioPcmRead {
     pub(super) fn advance(&self, frames: f64, device_rate: u32) -> Self {
         let frames = frames.max(0.0);
         Self {
             frames: 0,
-            device_frame: self.device_frame.saturating_add(frames as u64),
+            source_frame: self.source_frame.saturating_add(frames as u64),
             host_time_nanos: self
                 .host_time_nanos
                 .saturating_add((frames * 1_000_000_000.0 / f64::from(device_rate)) as u64),
@@ -49,11 +50,11 @@ pub(super) struct CaptureTimestamp {
     pub host_time_nanos: u64,
     /// Delay between capture of the first frame and this callback.
     pub callback_delay_nanos: u64,
-    pub source: AudioInputTimestampSource,
+    pub source: AudioTimestampSource,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct CaptureBlock {
-    pub timestamp: AudioInputRead,
+    pub timestamp: AudioPcmRead,
     pub frames: usize,
 }

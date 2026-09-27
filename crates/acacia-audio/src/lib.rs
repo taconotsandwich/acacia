@@ -15,6 +15,7 @@ pub mod mixer;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod node_descriptors;
 pub mod output;
+mod pcm;
 pub mod plugin;
 mod resample;
 pub mod spatial;
@@ -93,7 +94,7 @@ pub use input::{
     AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
     AudioInputPosition, AudioInputProcessingCapabilities, AudioInputProcessingMode,
     AudioInputProcessingOptions, AudioInputProcessingState, AudioInputProcessingStatus,
-    AudioInputRead, AudioInputSession, AudioInputSessionId, AudioInputTimestampSource,
+    AudioInputSession, AudioInputSessionId, AudioPcmRead, AudioTimestampSource,
 };
 #[cfg(test)]
 use mixer::MixerEngine;
@@ -116,6 +117,7 @@ pub use output::{
     AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioOutputFormat, AudioOutputStream, audio_has_error,
     probe_default_audio_output_device,
 };
+pub use pcm::{AudioPcmFormat, AudioPcmOptions, AudioPcmStatus, AudioPcmSubscription};
 pub use plugin::{
     AudioNoOutputSink, AudioPlugin, refresh_audio_mixer_state, stop_active_audio_voices,
     switch_audio_output_device,

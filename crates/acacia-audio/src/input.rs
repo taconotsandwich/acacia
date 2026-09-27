@@ -34,11 +34,11 @@ pub use processing::{
     AudioInputProcessingCapabilities, AudioInputProcessingMode, AudioInputProcessingOptions,
     AudioInputProcessingState, AudioInputProcessingStatus,
 };
-mod ring;
+pub(crate) mod ring;
 mod session;
-mod timestamp;
+pub(crate) mod timestamp;
 mod types;
-pub use timestamp::{AudioInputRead, AudioInputTimestampSource};
+pub use timestamp::{AudioPcmRead, AudioTimestampSource};
 #[cfg(target_arch = "wasm32")]
 mod web;
 #[cfg(all(target_os = "android", not(test)))]
@@ -88,7 +88,7 @@ impl Capture {
         self.shared.error()
     }
 
-    fn read(&mut self, out: &mut [f32]) -> AudioInputRead {
+    fn read(&mut self, out: &mut [f32]) -> AudioPcmRead {
         let reader = &mut self.reader;
         match &mut self.converter {
             Some(converter) => converter.read(reader, out),

@@ -82,6 +82,7 @@ pub struct BusInfo {
     pub paused: bool,
     pub effects: [Option<EffectControl>; MAX_EFFECTS],
     meter: Arc<BusMeter>,
+    pcm: [Option<Arc<crate::pcm::Shared>>; crate::pcm::MAX_SUBSCRIPTIONS],
     #[cfg(feature = "analysis")]
     spectrum: Option<Arc<crate::analysis::SpectrumShared>>,
     loudness: Option<Arc<crate::analysis::LoudnessShared>>,
@@ -187,6 +188,7 @@ impl AudioMixer {
                         })
                     }),
                     meter: Arc::clone(&resources.meters[index]),
+                    pcm: std::array::from_fn(|_| None),
                     #[cfg(feature = "analysis")]
                     spectrum: None,
                     loudness: None,
@@ -344,6 +346,7 @@ pub use routing::Sidechain;
 mod capture;
 mod handles;
 mod loudness;
+pub(crate) mod pcm;
 pub use handles::{EffectHandle, EffectTarget};
 #[cfg(feature = "convolution")]
 pub(crate) mod impulse_response;

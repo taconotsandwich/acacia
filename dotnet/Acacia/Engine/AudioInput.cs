@@ -161,15 +161,14 @@ public sealed unsafe class AudioInputSession : IDisposable
     /// Read whole frames into <paramref name="destination"/>, interleaved at the delivered channel count, and return metadata
     /// for the frames written. An idle input reads nothing. The read that finds the device gone closes the capture and throws once.
     /// </summary>
-    public AudioInputRead Read(Span<float> destination)
+    public AudioPcmRead Read(Span<float> destination)
     {
         fixed (float* data = destination)
         {
-            FfiAudioInputRead read;
+            FfiAudioPcmRead read;
             AudioInterop.Check(NativeMethods.acacia_audio_input_read(RequireSession(), (IntPtr)data, destination.Length, (IntPtr)(&read)),
                 "Audio input read failed");
-            return new(checked((int)read.Frames), read.DeviceFrame, read.HostTimeNanos, read.DspSample,
-                read.DspSampleRate, read.DroppedFrames, read.Discontinuous != 0, (AudioInputTimestampSource)read.TimestampSource);
+            return AudioPcmRead.FromNative(read);
         }
     }
 

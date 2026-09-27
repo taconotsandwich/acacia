@@ -284,6 +284,7 @@
     <Compile Include="AudioGuards.cs" />
     <Compile Include="AudioInput.cs" />
     <Compile Include="AudioInputTypes.cs" />
+    <Compile Include="AudioPcm.cs" />
     <Compile Include="AudioInterop.cs" />
     <Compile Include="AudioListener2D.cs" />
     <Compile Include="Enablement/AudioListener2D.g.cs" />

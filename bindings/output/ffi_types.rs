@@ -277,8 +277,8 @@ pub struct FfiAudioLatencyCompensationStatus {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioInputRead {
-    pub device_frame: u64,
+pub struct FfiAudioPcmRead {
+    pub source_frame: u64,
     pub host_time_nanos: u64,
     pub dsp_sample: u64,
     pub dropped_frames: u64,
@@ -311,6 +311,21 @@ pub struct FfiAudioInputProcessingStatus {
     pub echo_cancellation: u8,
     pub noise_suppression: u8,
     pub automatic_gain_control: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioPcmFormat {
+    pub sample_rate: u32,
+    pub channels: u16,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioPcmStatus {
+    pub available_frames: u64,
+    pub dropped_frames: u64,
+    pub finished: u8,
 }
 
 #[repr(C)]

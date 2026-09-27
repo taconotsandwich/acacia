@@ -9,7 +9,7 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
-    FfiAudioInputDiagnostics, FfiAudioInputFormat, FfiAudioInputPosition, FfiAudioInputRead,
+    FfiAudioInputDiagnostics, FfiAudioInputFormat, FfiAudioInputPosition, FfiAudioPcmRead,
     StatusCode,
 };
 
@@ -27,9 +27,9 @@ use crate::ffi::{
 const RATE: u32 = 48_000;
 const RING_FRAMES: usize = 4_800;
 
-fn read_sentinel() -> FfiAudioInputRead {
-    FfiAudioInputRead {
-        device_frame: 7,
+fn read_sentinel() -> FfiAudioPcmRead {
+    FfiAudioPcmRead {
+        source_frame: 7,
         host_time_nanos: 7,
         dsp_sample: 7,
         dropped_frames: 7,
@@ -106,7 +106,7 @@ fn open_device(device: &[u8], device_len: i32) -> StatusCode {
 }
 
 /// Reads frames into `samples` through the export, over a sentinel record.
-fn read_into(session: u64, samples: &mut [f32]) -> (StatusCode, FfiAudioInputRead) {
+fn read_into(session: u64, samples: &mut [f32]) -> (StatusCode, FfiAudioPcmRead) {
     let mut read = read_sentinel();
     // SAFETY: `samples` is writable for the length passed with it.
     let status = unsafe {
@@ -286,7 +286,7 @@ fn a_capture_crosses_with_its_format_text_frames_and_counters() {
         let (status, read) = read_into(session, &mut samples);
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(
-            (read.frames, read.device_frame, read.dsp_sample_rate),
+            (read.frames, read.source_frame, read.dsp_sample_rate),
             (128, 0, RATE)
         );
         assert_eq!(samples, signal[..256]);

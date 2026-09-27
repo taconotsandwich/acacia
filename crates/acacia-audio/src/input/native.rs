@@ -11,7 +11,7 @@ use crate::output::{
     ThreadOwner, requested_stream_buffer_size, select_f32_stream_config, should_retry_with_default,
 };
 
-use super::AudioInputTimestampSource;
+use super::AudioTimestampSource;
 use super::ring::{CaptureReader, capture_ring};
 use super::timestamp::CaptureTimestamp;
 use super::{AudioInputOptions, DeviceFormat, Opened};
@@ -134,7 +134,7 @@ fn build_stream(
                         .duration_since(time.capture)
                         .as_nanos()
                         .min(u128::from(u64::MAX)) as u64,
-                    source: AudioInputTimestampSource::Host,
+                    source: AudioTimestampSource::Host,
                 },
             );
         },

@@ -5,7 +5,7 @@ fn host(nanos: u64, delay: u64) -> CaptureTimestamp {
     CaptureTimestamp {
         host_time_nanos: nanos,
         callback_delay_nanos: delay,
-        source: AudioInputTimestampSource::Host,
+        source: AudioTimestampSource::Host,
     }
 }
 
@@ -18,15 +18,15 @@ fn partial_reads_keep_the_first_frames_host_and_output_clock_positions() {
     let mut out = [0.0; 96];
     let first = reader.pop_frames(&mut out);
     assert_eq!(first.frames, 48);
-    assert_eq!(first.device_frame, 0);
+    assert_eq!(first.source_frame, 0);
     assert_eq!(first.host_time_nanos, 1_000_000_000);
     assert_eq!(first.dsp_sample, 95_520);
     assert_eq!(first.dsp_sample_rate, 48_000);
-    assert_eq!(first.timestamp_source, AudioInputTimestampSource::Host);
+    assert_eq!(first.timestamp_source, AudioTimestampSource::Host);
     assert!(!first.discontinuous);
     clock.advance(48_000);
     let next = reader.pop_frames(&mut out);
-    assert_eq!(next.device_frame, 48);
+    assert_eq!(next.source_frame, 48);
     assert_eq!(next.host_time_nanos, 1_002_000_000);
     assert_eq!(next.dsp_sample, 95_616);
     assert_eq!(next.dropped_frames, 0);
@@ -44,12 +44,12 @@ fn overflow_is_reported_once_when_the_next_delivered_span_arrives() {
     assert_eq!(reader.pop_frames(&mut out).frames, 0);
     writer.write(&[3.0; 4]);
     let gap = reader.pop_frames(&mut out[..1]);
-    assert_eq!(gap.device_frame, 10);
+    assert_eq!(gap.source_frame, 10);
     assert_eq!(gap.dropped_frames, 6);
     assert!(gap.discontinuous);
     assert_eq!(out[0], 3.0);
     let rest = reader.pop_frames(&mut out);
-    assert_eq!(rest.device_frame, 11);
+    assert_eq!(rest.source_frame, 11);
     assert_eq!(rest.frames, 3);
     assert_eq!(rest.dropped_frames, 0);
     assert!(!rest.discontinuous);
@@ -63,7 +63,7 @@ fn small_packets_and_partial_reads_cannot_desynchronize_metadata() {
     for frame in 0..100 {
         writer.write_at(&[frame as f32], host(frame * 30_000, 0));
         let read = reader.pop_frames(&mut out);
-        assert_eq!(read.device_frame, frame);
+        assert_eq!(read.source_frame, frame);
         assert_eq!(read.host_time_nanos, frame * 30_000);
         assert_eq!(out[0], frame as f32);
     }
@@ -72,13 +72,13 @@ fn small_packets_and_partial_reads_cannot_desynchronize_metadata() {
     }
     for frame in 100..103 {
         let read = reader.pop_frames(&mut out);
-        assert_eq!(read.device_frame, frame);
+        assert_eq!(read.source_frame, frame);
         assert_eq!(read.host_time_nanos, frame * 30_000);
         assert_eq!(out[0], frame as f32);
     }
     writer.write_at(&[104.0], host(104 * 30_000, 0));
     let read = reader.pop_frames(&mut out);
-    assert_eq!(read.device_frame, 104);
+    assert_eq!(read.source_frame, 104);
     assert_eq!(read.dropped_frames, 1);
 }
 
@@ -96,14 +96,14 @@ fn conversion_reports_fractional_time_and_keeps_each_callbacks_clock() {
     assert_eq!(first.frames, 1);
     assert_eq!(first.host_time_nanos, 1_000_000);
     let fractional = converter.read(&mut reader, &mut out);
-    assert_eq!(fractional.device_frame, 0);
+    assert_eq!(fractional.source_frame, 0);
     assert_eq!(fractional.host_time_nanos, 1_020_833);
     assert_eq!(fractional.dsp_sample, 1001);
     for _ in 2..256 {
         assert_eq!(converter.read(&mut reader, &mut out).frames, 1);
     }
     let next = converter.read(&mut reader, &mut out);
-    assert_eq!(next.device_frame, 128);
+    assert_eq!(next.source_frame, 128);
     assert_eq!(next.host_time_nanos, 10_000_000);
     assert_eq!(next.dsp_sample, 1300);
 }
@@ -124,7 +124,7 @@ fn conversion_flushes_the_old_span_and_resets_history_at_a_gap() {
         assert!(!tail.discontinuous);
         let gap = converter.read(&mut reader, &mut out[..1]);
         assert_eq!(gap.frames, 1);
-        assert_eq!(gap.device_frame, 576);
+        assert_eq!(gap.source_frame, 576);
         assert_eq!(gap.dropped_frames, 64);
         assert!(gap.discontinuous);
         assert_eq!(out[0], 0.0, "old audio must not bleed across the gap");
@@ -141,7 +141,7 @@ fn conversion_flushes_the_old_span_and_resets_history_at_a_gap() {
 fn ffi_reads_preserve_timestamps_and_gap_metadata() {
     use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
-    use acacia_scripting_core::{FfiAudioInputRead, StatusCode};
+    use acacia_scripting_core::{FfiAudioPcmRead, StatusCode};
     let clock = clock(48_000);
     clock.advance(5000);
     let (mut writer, reader) = ring(4, 1, &clock);
@@ -151,8 +151,8 @@ fn ffi_reads_preserve_timestamps_and_gap_metadata() {
     let mut world = acacia_ecs::world::World::new();
     world.insert_resource(input);
     let mut samples = [0.0; 4];
-    let mut read = FfiAudioInputRead {
-        device_frame: 0,
+    let mut read = FfiAudioPcmRead {
+        source_frame: 0,
         host_time_nanos: 0,
         dsp_sample: 0,
         dropped_frames: 0,
@@ -191,7 +191,7 @@ fn ffi_reads_preserve_timestamps_and_gap_metadata() {
     })
     .expect("no world is bound");
     assert_eq!(read.frames, 4);
-    assert_eq!(read.device_frame, 9);
+    assert_eq!(read.source_frame, 9);
     assert_eq!(read.host_time_nanos, 2_000_000_000);
     assert_eq!(read.dsp_sample, 4952);
     assert_eq!(read.dsp_sample_rate, 48_000);

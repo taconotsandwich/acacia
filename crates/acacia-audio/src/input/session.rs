@@ -53,7 +53,7 @@ impl AudioInputSession {
     }
     /// Read a continuous span and its first-frame timestamp. The span can
     /// be shorter than `out`; call again to drain subsequent device blocks.
-    pub fn read(&mut self, out: &mut [f32]) -> Result<AudioInputRead, AudioError> {
+    pub fn read(&mut self, out: &mut [f32]) -> Result<AudioPcmRead, AudioError> {
         self.lock().read(out)
     }
     pub fn position(&self) -> AudioInputPosition {
@@ -189,14 +189,14 @@ impl SessionState {
     /// count, and return their first-frame timestamp. An idle input reads nothing.
     /// The read that finds the device gone closes the capture and returns
     /// `AudioError::DeviceLost` once.
-    pub fn read(&mut self, out: &mut [f32]) -> Result<AudioInputRead, AudioError> {
+    pub fn read(&mut self, out: &mut [f32]) -> Result<AudioPcmRead, AudioError> {
         if self.capture.as_ref().is_some_and(Capture::lost) {
             return Err(AudioError::DeviceLost(self.close_lost()));
         }
         Ok(self
             .capture
             .as_mut()
-            .map_or_else(AudioInputRead::default, |capture| capture.read(out)))
+            .map_or_else(AudioPcmRead::default, |capture| capture.read(out)))
     }
 
     pub fn position(&self) -> AudioInputPosition {

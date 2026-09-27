@@ -52,8 +52,10 @@ mod output;
 pub use output::*;
 mod input;
 mod input_processing;
+mod pcm;
 pub use input::*;
 pub use input_processing::*;
+pub use pcm::*;
 mod analysis;
 pub use analysis::*;
 mod capture;
@@ -187,6 +189,12 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_input_get_monitor_drift,
         acacia_audio_input_get_processing_capabilities,
         acacia_audio_input_get_processing_status,
+        acacia_audio_mixer_subscribe_pcm,
+        acacia_audio_pcm_read,
+        acacia_audio_pcm_get_format,
+        acacia_audio_pcm_get_status,
+        acacia_audio_pcm_stop,
+        acacia_audio_pcm_release,
         acacia_audio_mixer_start_spectrum,
         acacia_audio_mixer_stop_spectrum,
         acacia_audio_mixer_is_spectrum_running,

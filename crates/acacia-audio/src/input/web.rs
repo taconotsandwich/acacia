@@ -24,7 +24,7 @@ use crate::clock::DspClock;
 
 use super::ring::{CaptureShared, CaptureWriter, capture_ring};
 use super::timestamp::CaptureTimestamp;
-use super::{AudioInputOptions, AudioInputTimestampSource, DeviceFormat, Opened};
+use super::{AudioInputOptions, AudioTimestampSource, DeviceFormat, Opened};
 
 pub(crate) mod processing;
 
@@ -493,7 +493,7 @@ fn block_writer(
                 host_time_nanos: (time * 1_000_000_000.0) as u64,
                 callback_delay_nanos: ((context.current_time() - time).max(0.0) * 1_000_000_000.0)
                     as u64,
-                source: AudioInputTimestampSource::AudioContext,
+                source: AudioTimestampSource::AudioContext,
             },
         );
         let _ = port.post_message_with_transferable(&block, &js_sys::Array::of1(&block.buffer()));

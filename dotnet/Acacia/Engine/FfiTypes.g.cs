@@ -283,9 +283,9 @@ internal struct FfiAudioLatencyCompensationStatus
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiAudioInputRead
+internal struct FfiAudioPcmRead
 {
-    public ulong DeviceFrame;
+    public ulong SourceFrame;
     public ulong HostTimeNanos;
     public ulong DspSample;
     public ulong DroppedFrames;
@@ -318,6 +318,21 @@ internal struct FfiAudioInputProcessingStatus
     public byte EchoCancellation;
     public byte NoiseSuppression;
     public byte AutomaticGainControl;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPcmFormat
+{
+    public uint SampleRate;
+    public ushort Channels;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPcmStatus
+{
+    public ulong AvailableFrames;
+    public ulong DroppedFrames;
+    public byte Finished;
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR

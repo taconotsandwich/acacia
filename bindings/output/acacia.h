@@ -41,10 +41,12 @@ typedef struct acacia_audio_cpu_cost acacia_audio_cpu_cost;
 typedef struct acacia_audio_sidechain acacia_audio_sidechain;
 typedef struct acacia_audio_cone acacia_audio_cone;
 typedef struct acacia_audio_latency_compensation_status acacia_audio_latency_compensation_status;
-typedef struct acacia_audio_input_read acacia_audio_input_read_t;
+typedef struct acacia_audio_pcm_read acacia_audio_pcm_read_t;
 typedef struct acacia_audio_input_drift_status acacia_audio_input_drift_status;
 typedef struct acacia_audio_input_processing_capabilities acacia_audio_input_processing_capabilities;
 typedef struct acacia_audio_input_processing_status acacia_audio_input_processing_status;
+typedef struct acacia_audio_pcm_format acacia_audio_pcm_format;
+typedef struct acacia_audio_pcm_status acacia_audio_pcm_status;
 typedef struct acacia_behavior_yield acacia_behavior_yield;
 typedef struct acacia_behavior_state acacia_behavior_state;
 typedef struct acacia_camera3_d acacia_camera3_d;
@@ -497,6 +499,11 @@ struct acacia_audio_input_drift_status {
     uint8_t limited;
 };
 
+struct acacia_audio_pcm_format {
+    uint32_t sample_rate;
+    uint16_t channels;
+};
+
 struct acacia_spatial_handle {
     uint32_t index;
     uint32_t generation;
@@ -706,8 +713,8 @@ struct acacia_audio_cpu_cost {
     uint64_t max_micros;
 };
 
-struct acacia_audio_input_read {
-    uint64_t device_frame;
+struct acacia_audio_pcm_read {
+    uint64_t source_frame;
     uint64_t host_time_nanos;
     uint64_t dsp_sample;
     uint64_t dropped_frames;
@@ -715,6 +722,12 @@ struct acacia_audio_input_read {
     uint32_t dsp_sample_rate;
     uint8_t discontinuous;
     uint8_t timestamp_source;
+};
+
+struct acacia_audio_pcm_status {
+    uint64_t available_frames;
+    uint64_t dropped_frames;
+    uint8_t finished;
 };
 
 struct acacia_ray_hit {
@@ -1929,7 +1942,7 @@ int32_t acacia_audio_input_get_format(uint64_t session, acacia_audio_input_forma
 int32_t acacia_audio_input_get_device_id(uint64_t session, uint8_t* out, int32_t capacity);
 int32_t acacia_audio_input_get_device_name(uint64_t session, uint8_t* out, int32_t capacity);
 int32_t acacia_audio_input_available_frames(uint64_t session);
-acacia_status_code acacia_audio_input_read(uint64_t session, float* out, int32_t len, acacia_audio_input_read_t* info);
+acacia_status_code acacia_audio_input_read(uint64_t session, float* out, int32_t len, acacia_audio_pcm_read_t* info);
 acacia_status_code acacia_audio_input_get_position(uint64_t session, acacia_audio_input_position* out);
 acacia_status_code acacia_audio_input_get_diagnostics(uint64_t session, acacia_audio_input_diagnostics* out);
 int32_t acacia_audio_input_get_error(uint64_t session, uint8_t* out, int32_t capacity);
@@ -1967,6 +1980,12 @@ int32_t acacia_audio_input_get_permission_error(uint8_t* out, int32_t capacity);
 int32_t acacia_audio_input_get_monitor_drift(uint64_t session, acacia_audio_input_drift_status* out);
 acacia_status_code acacia_audio_input_get_processing_capabilities(acacia_audio_input_processing_capabilities* out);
 int32_t acacia_audio_input_get_processing_status(uint64_t session, acacia_audio_input_processing_status* out);
+acacia_status_code acacia_audio_mixer_subscribe_pcm(uint32_t bus, uint32_t capacity_frames, uint64_t* out);
+acacia_status_code acacia_audio_pcm_read(uint64_t id, float* samples, int32_t len, acacia_audio_pcm_read_t* out);
+acacia_status_code acacia_audio_pcm_get_format(uint64_t id, acacia_audio_pcm_format* out);
+acacia_status_code acacia_audio_pcm_get_status(uint64_t id, acacia_audio_pcm_status* out);
+acacia_status_code acacia_audio_pcm_stop(uint64_t id);
+acacia_status_code acacia_audio_pcm_release(uint64_t id);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

@@ -60,17 +60,6 @@ public readonly record struct AudioInputMonitorOptions
     public AudioInputDriftOptions? Drift { get; init; } = new AudioInputDriftOptions();
 }
 
-public enum AudioInputTimestampSource : byte
-{
-    Estimated,
-    Host,
-    AudioContext,
-}
-
-public readonly record struct AudioInputRead(
-    int Frames, ulong DeviceFrame, ulong HostTimeNanos, ulong DspSample, uint DspSampleRate,
-    ulong DroppedFrames, bool Discontinuous, AudioInputTimestampSource TimestampSource);
-
 public readonly record struct AudioInputDriftOptions
 {
     public AudioInputDriftOptions() { }

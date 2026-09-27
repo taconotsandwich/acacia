@@ -13,7 +13,7 @@ use crate::input::ring::capture_ring;
 use crate::input::timestamp::CaptureTimestamp;
 use crate::input::{
     AudioInputOptions, AudioInputProcessingMode as Mode, AudioInputProcessingStatus,
-    AudioInputTimestampSource, DeviceFormat,
+    AudioTimestampSource, DeviceFormat,
 };
 
 const PCM_FLOAT: i32 = 4;
@@ -304,12 +304,12 @@ fn capture_time(
             + (i128::from(frames) - i128::from(position)) * 1_000_000_000 / i128::from(rate);
         (
             first.clamp(0, i128::from(u64::MAX)) as u64,
-            AudioInputTimestampSource::Host,
+            AudioTimestampSource::Host,
         )
     } else {
         (
             now.saturating_sub(count as u64 * 1_000_000_000 / u64::from(rate)),
-            AudioInputTimestampSource::Estimated,
+            AudioTimestampSource::Estimated,
         )
     };
     Ok(CaptureTimestamp {

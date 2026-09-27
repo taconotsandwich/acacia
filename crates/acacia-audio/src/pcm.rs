@@ -1,0 +1,215 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use crate::input::ring::{CaptureReader, CaptureWriter, capture_ring};
+use crate::mixer::analysis::BusAnalyzer;
+use crate::{AudioError, AudioPcmRead, AudioTimestampSource, DspClock};
+
+pub(crate) const MAX_SUBSCRIPTIONS: usize = 8;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AudioPcmOptions {
+    pub capacity_frames: u32,
+}
+
+impl Default for AudioPcmOptions {
+    fn default() -> Self {
+        Self {
+            capacity_frames: 4096,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AudioPcmFormat {
+    pub sample_rate: u32,
+    pub channels: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AudioPcmStatus {
+    pub available_frames: usize,
+    pub dropped_frames: u64,
+    /// The source ended or this reader was stopped. Queued frames remain readable.
+    pub finished: bool,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Shared {
+    closed: AtomicBool,
+    finished: AtomicBool,
+}
+
+impl Shared {
+    pub(crate) fn closed(&self) -> bool {
+        self.closed.load(Ordering::Acquire)
+    }
+    pub(crate) fn finished(&self) -> bool {
+        self.finished.load(Ordering::Acquire)
+    }
+}
+
+/// One bounded, independent PCM reader. Dropping it stops this subscription;
+/// it never changes playback or another subscriber's read position.
+pub struct AudioPcmSubscription {
+    format: AudioPcmFormat,
+    reader: CaptureReader,
+    shared: Arc<Shared>,
+}
+
+impl AudioPcmSubscription {
+    pub fn format(&self) -> AudioPcmFormat {
+        self.format
+    }
+
+    pub fn status(&self) -> AudioPcmStatus {
+        AudioPcmStatus {
+            available_frames: self.reader.available_frames(),
+            dropped_frames: self.reader.diagnostics().overflow_frames,
+            finished: self.shared.closed() || self.shared.finished(),
+        }
+    }
+
+    pub fn read(&mut self, output: &mut [f32]) -> Result<AudioPcmRead, AudioError> {
+        if !output
+            .len()
+            .is_multiple_of(usize::from(self.format.channels))
+        {
+            return Err(AudioError::InvalidParameter {
+                name: "output",
+                reason: "must hold whole interleaved PCM frames",
+            });
+        }
+        Ok(self.reader.pop_frames(output))
+    }
+
+    pub fn stop(&self) {
+        self.shared.closed.store(true, Ordering::Release);
+    }
+}
+
+impl Drop for AudioPcmSubscription {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+pub(crate) struct Tap {
+    writer: CaptureWriter,
+    format: AudioPcmFormat,
+    shared: Arc<Shared>,
+    next_sample: Option<u64>,
+    reset: bool,
+}
+
+impl Tap {
+    pub(crate) fn shared(&self) -> Arc<Shared> {
+        Arc::clone(&self.shared)
+    }
+}
+
+impl Drop for Tap {
+    fn drop(&mut self) {
+        self.shared.finished.store(true, Ordering::Release);
+    }
+}
+
+impl BusAnalyzer for Tap {
+    fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
+        if self.shared.closed() || self.shared.finished() {
+            return;
+        }
+        if channels != usize::from(self.format.channels) || sample_rate != self.format.sample_rate {
+            self.shared.finished.store(true, Ordering::Release);
+            return;
+        }
+        let frames = samples.len() / channels;
+        let discontinuous = std::mem::take(&mut self.reset)
+            || self.next_sample.is_some_and(|next| next != start_sample);
+        self.writer.write_stamped(
+            samples,
+            AudioPcmRead {
+                dsp_sample: start_sample,
+                dsp_sample_rate: sample_rate,
+                host_time_nanos: (u128::from(start_sample) * 1_000_000_000
+                    / u128::from(sample_rate))
+                .min(u128::from(u64::MAX)) as u64,
+                timestamp_source: AudioTimestampSource::Dsp,
+                discontinuous,
+                ..Default::default()
+            },
+        );
+        self.next_sample = Some(start_sample.saturating_add(frames as u64));
+    }
+    fn reset(&mut self) {
+        self.reset = true;
+    }
+    fn name(&self) -> &'static str {
+        "PCM subscription"
+    }
+}
+
+pub(crate) fn subscribe(
+    format: AudioPcmFormat,
+    clock: Arc<DspClock>,
+    options: AudioPcmOptions,
+) -> Result<(Tap, AudioPcmSubscription), AudioError> {
+    if options.capacity_frames == 0 || options.capacity_frames > 1_048_576 {
+        return Err(AudioError::InvalidParameter {
+            name: "capacity_frames",
+            reason: "must be in 1..=1048576",
+        });
+    }
+    if format.channels == 0 || format.channels > 64 || format.sample_rate == 0 {
+        return Err(AudioError::InvalidParameter {
+            name: "format",
+            reason: "must have 1..=64 channels and a nonzero sample rate",
+        });
+    }
+    let (writer, reader) = capture_ring(
+        options.capacity_frames as usize,
+        usize::from(format.channels),
+        format.sample_rate,
+        clock,
+    );
+    let shared = Arc::new(Shared::default());
+    Ok((
+        Tap {
+            writer,
+            format,
+            shared: Arc::clone(&shared),
+            next_sample: None,
+            reset: false,
+        },
+        AudioPcmSubscription {
+            reader,
+            shared,
+            format,
+        },
+    ))
+}
+
+#[cfg(feature = "ffi")]
+#[derive(Default)]
+pub(crate) struct ManagedSubscriptions {
+    pub(crate) entries: std::collections::BTreeMap<u64, std::sync::Mutex<AudioPcmSubscription>>,
+}
+#[cfg(feature = "ffi")]
+impl acacia_ecs::Resource for ManagedSubscriptions {}
+
+#[cfg(feature = "ffi")]
+impl ManagedSubscriptions {
+    pub(crate) fn insert(&mut self, subscription: AudioPcmSubscription) -> u64 {
+        use std::sync::atomic::AtomicU64;
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let id = NEXT
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+            .expect("PCM subscription id space exhausted");
+        self.entries.insert(id, std::sync::Mutex::new(subscription));
+        id
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/pcm.rs"]
+mod tests;

@@ -10,7 +10,7 @@ use acacia_scripting_core::ffi::access::{
 };
 use acacia_scripting_core::{
     FfiAudioInputDiagnostics, FfiAudioInputDriftStatus, FfiAudioInputFormat, FfiAudioInputPosition,
-    FfiAudioInputRead, StatusCode,
+    FfiAudioPcmRead, StatusCode,
 };
 
 use super::notices::permission_code;
@@ -259,7 +259,7 @@ pub unsafe extern "C" fn acacia_audio_input_read(
     session: u64,
     out: *mut f32,
     len: i32,
-    info: Out<'_, FfiAudioInputRead>,
+    info: Out<'_, FfiAudioPcmRead>,
 ) -> StatusCode {
     if info.is_null() {
         return report("info", ArgError::Null { len: None });
@@ -270,16 +270,7 @@ pub unsafe extern "C" fn acacia_audio_input_read(
         Ok(buffer) => buffer,
         Err(err) => return report("out", err),
     };
-    let result = change(session, |input| input.read(buffer)).map(|read| FfiAudioInputRead {
-        device_frame: read.device_frame,
-        host_time_nanos: read.host_time_nanos,
-        dsp_sample: read.dsp_sample,
-        dropped_frames: read.dropped_frames,
-        frames: read.frames as u32,
-        dsp_sample_rate: read.dsp_sample_rate,
-        discontinuous: u8::from(read.discontinuous),
-        timestamp_source: read.timestamp_source as u8,
-    });
+    let result = change(session, |input| input.read(buffer)).map(super::pcm::encode_read);
     value::write(info, result)
 }
 

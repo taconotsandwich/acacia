@@ -314,6 +314,18 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
             drain_no_output_audio_commands,
         );
         app.add_system(acacia_ecs::Phase::LateUpdate, drain_audio_reclaims);
+        app.add_system(
+            acacia_ecs::Phase::EarlyUpdate,
+            crate::mixer::control::pcm::audio_pcm_update,
+        );
+        #[cfg(feature = "ffi")]
+        if app
+            .world
+            .get_resource::<crate::pcm::ManagedSubscriptions>()
+            .is_none()
+        {
+            app.add_resource(crate::pcm::ManagedSubscriptions::default());
+        }
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         spatial_systems::install_systems(app);
     }
