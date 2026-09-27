@@ -6,6 +6,29 @@ namespace Acacia.Engine.Tests;
 public sealed class AudioPresetTests
 {
     [Fact]
+    public void MultibandPresetMarshalsTheHighBandControls()
+    {
+        using var scope = new AudioPresetScope(new AudioVoicePreset {
+            Effects = new[] { new AudioEffectPreset(AudioEffectType.MultibandDynamics) {
+                Parameters = new[] {
+                    new AudioEffectParameter((int)AudioMultibandDynamicsParam.HighUpperRatio, 4f),
+                    new AudioEffectParameter((int)AudioMultibandDynamicsParam.HighGainDb, -6f),
+                },
+            } },
+        });
+        var preset = Marshal.PtrToStructure<FfiAudioVoicePreset>(scope.Pointer);
+        var effect = Marshal.PtrToStructure<FfiAudioEffectPreset>(preset.Effects);
+        Assert.Equal(25, effect.Kind);
+        Assert.Equal(2u, effect.ParameterCount);
+        var ratio = Marshal.PtrToStructure<FfiAudioEffectParameter>(effect.Parameters);
+        var gain = Marshal.PtrToStructure<FfiAudioEffectParameter>(effect.Parameters + Marshal.SizeOf<FfiAudioEffectParameter>());
+        Assert.Equal(17u, ratio.Index);
+        Assert.Equal(4f, ratio.Value);
+        Assert.Equal(22u, gain.Index);
+        Assert.Equal(-6f, gain.Value);
+    }
+
+    [Fact]
     public void PresetMarshallingCopiesEffectsParametersSendsAndUtf8Keys()
     {
         var preset = new AudioVoicePreset

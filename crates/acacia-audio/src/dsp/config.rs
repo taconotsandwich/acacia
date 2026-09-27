@@ -8,9 +8,9 @@ use crate::AudioError;
 #[cfg(feature = "convolution")]
 use super::ConvolutionReverb;
 use super::{
-    BandPass, Bitcrusher, Chorus, Compressor, Delay, Distortion, DspEffect, DspEffectKind, Eq,
-    Flanger, Gain, Gate, HighPass, HighShelf, Limiter, LowPass, LowShelf, Normalize, Notch, Pan,
-    Peaking, Phaser, PitchShift, Reverb, Tremolo,
+    BandPass, Bitcrusher, Chorus, Compressor, Delay, Distortion, DspEffect, DspEffectKind,
+    DynamicsBandConfig, Eq, Flanger, Gain, Gate, HighPass, HighShelf, Limiter, LowPass, LowShelf,
+    MultibandDynamics, Normalize, Notch, Pan, Peaking, Phaser, PitchShift, Reverb, Tremolo,
 };
 
 mod defaults;
@@ -32,6 +32,14 @@ fn configured<E: DspEffect>(mut effect: E, values: &[f32]) -> Box<dyn DspEffect>
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum DspEffectConfig {
+    MultibandDynamics {
+        #[serde(default = "multiband_low_crossover_default")]
+        low_crossover_hz: f32,
+        #[serde(default = "multiband_high_crossover_default")]
+        high_crossover_hz: f32,
+        #[serde(default)]
+        bands: [DynamicsBandConfig; 3],
+    },
     LowPass {
         #[serde(default = "low_pass_cutoff_default")]
         cutoff: f32,
@@ -245,6 +253,7 @@ pub enum DspEffectConfig {
 impl DspEffectConfig {
     pub const fn kind(&self) -> DspEffectKind {
         match self {
+            Self::MultibandDynamics { .. } => DspEffectKind::MultibandDynamics,
             Self::LowPass { .. } => DspEffectKind::LowPass,
             Self::HighPass { .. } => DspEffectKind::HighPass,
             Self::BandPass { .. } => DspEffectKind::BandPass,

@@ -3,6 +3,11 @@ use super::*;
 impl DspEffectConfig {
     pub fn for_kind(kind: DspEffectKind) -> Result<Self, crate::AudioError> {
         Ok(match kind {
+            DspEffectKind::MultibandDynamics => Self::MultibandDynamics {
+                low_crossover_hz: multiband_low_crossover_default(),
+                high_crossover_hz: multiband_high_crossover_default(),
+                bands: [DynamicsBandConfig::default(); 3],
+            },
             DspEffectKind::LowPass => Self::LowPass {
                 cutoff: low_pass_cutoff_default(),
                 q: low_pass_q_default(),

@@ -8,6 +8,20 @@ impl DspEffectConfig {
         sample_rate: u32,
     ) -> Box<dyn DspEffect> {
         match self {
+            Self::MultibandDynamics {
+                low_crossover_hz,
+                high_crossover_hz,
+                bands,
+            } => {
+                let mut values = [0.0; 23];
+                values[0] = *low_crossover_hz;
+                values[1] = *high_crossover_hz;
+                for (band, config) in bands.iter().enumerate() {
+                    let base = 2 + band * 7;
+                    values[base..base + 7].copy_from_slice(&config.values());
+                }
+                configured(MultibandDynamics::new(sample_rate), &values)
+            }
             Self::PitchShift { semitones, mix } => {
                 configured(PitchShift::new(channels), &[*semitones, *mix])
             }

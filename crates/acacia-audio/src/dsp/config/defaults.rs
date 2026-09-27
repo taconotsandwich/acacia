@@ -1,5 +1,12 @@
 use super::*;
 
+pub(super) fn multiband_low_crossover_default() -> f32 {
+    MultibandDynamics::PARAMS[MultibandDynamics::LOW_CROSSOVER_HZ].default
+}
+pub(super) fn multiband_high_crossover_default() -> f32 {
+    MultibandDynamics::PARAMS[MultibandDynamics::HIGH_CROSSOVER_HZ].default
+}
+
 pub(super) fn pitch_semitones_default() -> f32 {
     PitchShift::PARAMS[PitchShift::SEMITONES].default
 }

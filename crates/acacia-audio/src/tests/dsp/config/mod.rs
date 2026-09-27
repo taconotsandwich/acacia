@@ -15,6 +15,7 @@ const CASES: &[(&str, DspEffectKind)] = &[
     ("Limiter", DspEffectKind::Limiter),
     ("Gate", DspEffectKind::Gate),
     ("Reverb", DspEffectKind::Reverb),
+    ("MultibandDynamics", DspEffectKind::MultibandDynamics),
 ];
 
 #[test]
@@ -99,5 +100,5 @@ fn custom_is_a_kind_without_a_config() {
         })
     ));
     assert_eq!(DspEffectKind::try_from(24).unwrap(), DspEffectKind::Custom);
-    assert!(DspEffectKind::try_from(25).is_err());
+    assert!(DspEffectKind::try_from(255).is_err());
 }

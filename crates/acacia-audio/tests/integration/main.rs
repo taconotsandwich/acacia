@@ -21,6 +21,7 @@ mod global;
 mod listener;
 mod mixer;
 mod monitor;
+mod multiband;
 mod placement;
 mod playback;
 mod preset;

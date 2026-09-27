@@ -172,6 +172,38 @@ fn effect_value(h: &Harness) -> f32 {
 }
 
 #[test]
+fn snapshots_drive_and_restore_the_last_multiband_parameter() {
+    use crate::dsp::MultibandDynamics;
+    let mut h = Harness::new(32);
+    let config = DspEffectConfig::for_kind(DspEffectKind::MultibandDynamics).unwrap();
+    let handle = h.mixer.add_effect(BusId(0), &config).unwrap();
+    let mut data = snapshot("bright", 0.0, 0.0);
+    let index = MultibandDynamics::HIGH_GAIN_DB as u8;
+    data.effect_params
+        .push(("Master".into(), handle.slot as u8, index, 6.0));
+    h.activate(data);
+    h.mixer.update_snapshots().unwrap();
+    h.drain();
+    let value = |h: &Harness| {
+        h.engine.graph.buses[0].effects.slots[handle.slot]
+            .as_ref()
+            .unwrap()
+            .param(usize::from(index))
+            .unwrap()
+    };
+    assert_eq!(value(&h), 6.0);
+    h.mixer
+        .set_effect_param(handle, usize::from(index), -3.0)
+        .unwrap();
+    h.drain();
+    assert_eq!(value(&h), 6.0);
+    h.mixer.deactivate_snapshot("bright", Fade::NONE).unwrap();
+    h.mixer.update_snapshots().unwrap();
+    h.drain();
+    assert_eq!(value(&h), -3.0);
+}
+
+#[test]
 fn snapshot_retries_full_queue_and_callback_has_no_memory_operations() {
     let mut h = Harness::new(1);
     h.play();

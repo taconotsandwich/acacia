@@ -14,6 +14,7 @@ pub mod dynamics;
 pub mod eq;
 pub mod gain_pan;
 pub mod modulated_delay;
+pub mod multiband;
 pub mod normalize;
 pub mod phaser;
 pub mod pitch_shift;
@@ -31,6 +32,7 @@ pub use dynamics::{Compressor, Gate, Limiter};
 pub use eq::Eq;
 pub use gain_pan::{Gain, Pan};
 pub use modulated_delay::{Chorus, Flanger};
+pub use multiband::{DynamicsBandConfig, MultibandDynamics};
 pub use normalize::Normalize;
 pub use phaser::Phaser;
 pub use pitch_shift::PitchShift;
@@ -95,10 +97,11 @@ pub enum DspEffectKind {
     /// `AudioMixer::add_custom_effect`: it has no config, and its parameters
     /// are the table the effect itself reports.
     Custom = 24,
+    MultibandDynamics = 25,
 }
 
 impl DspEffectKind {
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::LowPass,
         Self::HighPass,
         Self::BandPass,
@@ -124,6 +127,7 @@ impl DspEffectKind {
         Self::PitchShift,
         Self::Normalize,
         Self::Custom,
+        Self::MultibandDynamics,
     ];
 
     pub const fn params(self) -> &'static [DspParam] {
@@ -156,6 +160,7 @@ impl DspEffectKind {
             Self::PitchShift => PitchShift::PARAMS,
             Self::Normalize => Normalize::PARAMS,
             Self::Custom => &[],
+            Self::MultibandDynamics => MultibandDynamics::PARAMS,
         }
     }
 
@@ -186,6 +191,7 @@ impl DspEffectKind {
             Self::PitchShift => "PitchShift",
             Self::Normalize => "Normalize",
             Self::Custom => "Custom",
+            Self::MultibandDynamics => "MultibandDynamics",
         }
     }
 }

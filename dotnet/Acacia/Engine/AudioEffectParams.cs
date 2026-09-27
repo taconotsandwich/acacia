@@ -29,6 +29,7 @@ public enum AudioEffectType : byte
     /// <summary>An effect a Rust script inserted. Managed scripts read, tune, bypass and remove it,
     /// but cannot add one: an effect implementation cannot cross the C ABI.</summary>
     Custom = 24,
+    MultibandDynamics = 25,
 }
 
 public enum AudioLowPassParam
@@ -204,4 +205,34 @@ public enum AudioNormalizeParam
     FadeMs = 0,
     Threshold = 1,
     MaxGain = 2,
+}
+
+/// <summary>Three linked-channel bands. Ratios above one compress; below one expand.
+/// Crossovers are sorted for processing. Each lower threshold is limited to its upper threshold.
+/// Dynamics gain is bounded to -96..36 dB before band gain; times settle to within 0.1%.</summary>
+public enum AudioMultibandDynamicsParam
+{
+    LowCrossoverHz = 0,
+    HighCrossoverHz = 1,
+    LowUpperThresholdDb = 2,
+    LowUpperRatio = 3,
+    LowLowerThresholdDb = 4,
+    LowLowerRatio = 5,
+    LowAttackMs = 6,
+    LowReleaseMs = 7,
+    LowGainDb = 8,
+    MidUpperThresholdDb = 9,
+    MidUpperRatio = 10,
+    MidLowerThresholdDb = 11,
+    MidLowerRatio = 12,
+    MidAttackMs = 13,
+    MidReleaseMs = 14,
+    MidGainDb = 15,
+    HighUpperThresholdDb = 16,
+    HighUpperRatio = 17,
+    HighLowerThresholdDb = 18,
+    HighLowerRatio = 19,
+    HighAttackMs = 20,
+    HighReleaseMs = 21,
+    HighGainDb = 22,
 }
