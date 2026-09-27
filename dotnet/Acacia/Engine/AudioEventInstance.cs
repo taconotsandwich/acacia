@@ -158,6 +158,65 @@ public sealed class AudioEventInstance : IDisposable
         AudioInterop.Check(NativeMethods.acacia_audio_event_remove_send(Id, bus.Value, preFader ? (byte)1 : (byte)0), "Event send removal failed");
     }
 
+    public int EffectCount
+    {
+        get
+        {
+            ThrowIfReleased();
+            int count = NativeMethods.acacia_audio_event_get_effect_count(Id);
+            if (count < 0) throw new InvalidOperationException(NativeErrors.Describe("Event effect count read failed"));
+            return count;
+        }
+    }
+
+    public AudioEffectType GetEffectType(int slot)
+    {
+        ValidateEffectSlot(slot);
+        ThrowIfReleased();
+        int kind = NativeMethods.acacia_audio_event_get_effect_type(Id, (uint)slot);
+        if (kind < 0 || kind > byte.MaxValue || !Enum.IsDefined((AudioEffectType)kind))
+            throw new InvalidOperationException(NativeErrors.Describe("Event effect type read failed"));
+        return (AudioEffectType)kind;
+    }
+
+    /// <summary>Read the desired base parameter before modulation.</summary>
+    public float GetEffectParameter(int slot, int index)
+    {
+        ValidateEffectSlot(slot);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ThrowIfReleased();
+        return RequireFinite(NativeMethods.acacia_audio_event_get_effect_param(Id, (uint)slot, (uint)index));
+    }
+
+    /// <summary>Change a base parameter on current and future voices. Edits survive stop/start and retry on event updates when the queue is full.</summary>
+    public void SetEffectParameter(int slot, int index, float value)
+    {
+        ValidateEffectSlot(slot);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+        ThrowIfReleased();
+        AudioInterop.Check(NativeMethods.acacia_audio_event_set_effect_param(Id, (uint)slot, (uint)index, value), "Event effect parameter change failed");
+    }
+
+    public bool GetEffectBypass(int slot)
+    {
+        ValidateEffectSlot(slot);
+        ThrowIfReleased();
+        return AudioInterop.ReadBool(NativeMethods.acacia_audio_event_get_effect_bypass(Id, (uint)slot), "Event effect bypass read failed");
+    }
+
+    public void SetEffectBypass(int slot, bool bypass)
+    {
+        ValidateEffectSlot(slot);
+        ThrowIfReleased();
+        AudioInterop.Check(NativeMethods.acacia_audio_event_set_effect_bypass(Id, (uint)slot, bypass ? (byte)1 : (byte)0), "Event effect bypass change failed");
+    }
+
+    private static void ValidateEffectSlot(int slot)
+    {
+        if (slot is < 0 or >= 8) throw new ArgumentOutOfRangeException(nameof(slot));
+    }
+
     public unsafe void SetParameter(string name, float value)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));

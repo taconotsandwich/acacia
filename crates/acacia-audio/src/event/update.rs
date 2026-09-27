@@ -112,6 +112,7 @@ impl AudioEvents {
         }
         let (volume, pitch) = self.apply_automation(instance, mixer)?;
         for voice in &mut instance.voices {
+            super::effects::sync_effects(voice.id, &instance.effects, audio)?;
             super::routing::sync_sends(voice, &instance.sends, audio)?;
             for (slot, (current, desired)) in voice
                 .modulators
@@ -190,9 +191,9 @@ impl AudioEvents {
                 .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?;
             let options = PlayOptions {
                 preset: Some(crate::VoicePreset {
+                    effects: instance.effects.clone(),
                     sends: instance.sends.iter().flatten().copied().collect(),
                     modulators: instance.modulators.to_vec(),
-                    ..Default::default()
                 }),
                 use_clip_markers: false,
                 spatializer: instance.definition.spatializer.clone(),

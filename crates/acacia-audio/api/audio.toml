@@ -3065,3 +3065,45 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [{ name = "event", type = "u32" }, { name = "target", type = "u32" }, { name = "pre_fader", type = "u8" }]
 doc = "Remove a route from current and future event voices."
+
+[[functions]]
+name = "acacia_audio_event_get_effect_count"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "event", type = "u32" }]
+doc = "Read the number of effects on each event voice, or -1 on error."
+
+[[functions]]
+name = "acacia_audio_event_get_effect_type"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }]
+doc = "Read an event voice effect kind, or -1 on error."
+
+[[functions]]
+name = "acacia_audio_event_get_effect_param"
+package = "acacia-audio"
+returns = "f32"
+params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "index", type = "u32" }]
+doc = "Read the desired base parameter before modulation, or NaN on error."
+
+[[functions]]
+name = "acacia_audio_event_set_effect_param"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "index", type = "u32" }, { name = "value", type = "f32" }]
+doc = "Set a base parameter on current and future event voices. Clamps finite values to the parameter range; event updates retry under queue pressure. Edits survive stop/start."
+
+[[functions]]
+name = "acacia_audio_event_get_effect_bypass"
+package = "acacia-audio"
+returns = "u8"
+params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }]
+doc = "Read the desired effect bypass flag (0/1), or 255 on error."
+
+[[functions]]
+name = "acacia_audio_event_set_effect_bypass"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "bypass", type = "u8" }]
+doc = "Set bypass (0/1) on current and future event voices; updates retry under queue pressure."

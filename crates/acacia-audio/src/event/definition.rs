@@ -40,6 +40,8 @@ pub struct AudioEventDefinition {
     pub modulators: Vec<crate::Modulator>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sends: Vec<crate::VoiceSend>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<crate::EffectPreset>,
     #[serde(default)]
     pub timeline: Timeline,
     #[serde(default)]
@@ -55,6 +57,26 @@ impl Asset for AudioEventDefinition {
 }
 
 impl AudioEventDefinition {
+    /// Asset references used by importers, including per-voice impulse responses.
+    pub fn asset_references_mut(&mut self) -> Vec<&mut String> {
+        let clips = match &mut self.instrument {
+            Instrument::Single { clip } => std::slice::from_mut(clip),
+            Instrument::Multi { clips, .. } | Instrument::Scatterer { clips, .. } => clips,
+            Instrument::Programmer { .. } => &mut [],
+        };
+        #[allow(unused_mut)]
+        let mut references: Vec<_> = clips.iter_mut().collect();
+        #[cfg(feature = "convolution")]
+        for effect in &mut self.effects {
+            if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &mut effect.effect
+                && !ir.is_empty()
+            {
+                references.push(ir);
+            }
+        }
+        references
+    }
+
     /// Decode the binary value form and validate it.
     pub fn from_value(value: Value) -> Result<Self, AudioError> {
         let definition: Self = acacia_binary::from_value(value)
@@ -93,6 +115,17 @@ impl AudioEventDefinition {
             nested_field(&format!("modulators[{index}]"), modulator.validate())?;
         }
         self.initial_sends()?;
+        if self.effects.len() > crate::dsp::chain::MAX_EFFECTS {
+            return Err(AudioError::InvalidEvent(
+                "effects: at most eight slots are supported".into(),
+            ));
+        }
+        for (index, effect) in self.effects.iter().enumerate() {
+            nested_field(
+                &format!("effects[{index}]"),
+                effect.parameter_values().map(|_| ()),
+            )?;
+        }
         nested_field("timeline", self.timeline.validate())
     }
 

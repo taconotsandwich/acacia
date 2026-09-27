@@ -1,10 +1,11 @@
 use super::*;
 use acacia_asset::{AssetKey, ImportActionIdentity, ImportAssetDependency, ImporterSettings};
-use acacia_audio::{Fade, StealingMode, Timeline};
+use acacia_audio::{Fade, Instrument, StealingMode, Timeline};
 use acacia_core::AssetId;
 
 fn event() -> AudioEventDefinition {
     AudioEventDefinition {
+        effects: vec![acacia_audio::DspEffectConfig::Gain { gain_db: -6.0 }.into()],
         sends: vec![acacia_audio::VoiceSend {
             bus: acacia_audio::BusId(42),
             level: 0.5,
@@ -104,6 +105,7 @@ fn event_analysis_tracks_clip_dependencies_and_bakes_resolved_asset_ids() {
     assert_eq!(definition.fade_out, Fade::ease_out(0.1));
     assert_eq!(definition.modulators, event().modulators);
     assert_eq!(definition.sends, event().sends);
+    assert_eq!(definition.effects, event().effects);
 }
 
 #[test]

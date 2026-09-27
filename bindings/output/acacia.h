@@ -2257,6 +2257,12 @@ acacia_status_code acacia_audio_event_get_modulator(uint32_t event, uint32_t slo
 acacia_status_code acacia_audio_event_set_send(uint32_t event, uint32_t target, float level, uint8_t pre_fader);
 float acacia_audio_event_get_send(uint32_t event, uint32_t target, uint8_t pre_fader);
 acacia_status_code acacia_audio_event_remove_send(uint32_t event, uint32_t target, uint8_t pre_fader);
+int32_t acacia_audio_event_get_effect_count(uint32_t event);
+int32_t acacia_audio_event_get_effect_type(uint32_t event, uint32_t slot);
+float acacia_audio_event_get_effect_param(uint32_t event, uint32_t slot, uint32_t index);
+acacia_status_code acacia_audio_event_set_effect_param(uint32_t event, uint32_t slot, uint32_t index, float value);
+uint8_t acacia_audio_event_get_effect_bypass(uint32_t event, uint32_t slot);
+acacia_status_code acacia_audio_event_set_effect_bypass(uint32_t event, uint32_t slot, uint8_t bypass);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

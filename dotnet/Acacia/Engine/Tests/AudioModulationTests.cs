@@ -6,6 +6,36 @@ namespace Acacia.Engine.Tests;
 public class AudioModulationTests
 {
     [Fact]
+    public void EventEffectControlsValidateArgumentsAndOwnership()
+    {
+        var instance = new AudioEventInstance(42);
+        foreach (int slot in new[] { -1, 8, int.MaxValue })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => instance.GetEffectType(slot));
+            Assert.Throws<ArgumentOutOfRangeException>(() => instance.GetEffectParameter(slot, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetEffectParameter(slot, 0, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => instance.GetEffectBypass(slot));
+            Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetEffectBypass(slot, false));
+        }
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.GetEffectParameter(0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetEffectParameter(0, -1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetEffectParameter(0, 0, float.NaN));
+        Assert.Throws<InvalidOperationException>(() => instance.EffectCount);
+        Assert.Throws<InvalidOperationException>(() => instance.GetEffectType(0));
+        Assert.Throws<InvalidOperationException>(() => instance.GetEffectParameter(0, 0));
+        Assert.Throws<InvalidOperationException>(() => instance.SetEffectParameter(0, 0, 0));
+        Assert.Throws<InvalidOperationException>(() => instance.GetEffectBypass(0));
+        Assert.Throws<InvalidOperationException>(() => instance.SetEffectBypass(0, false));
+        instance.Invalidate();
+        Assert.Throws<ObjectDisposedException>(() => instance.EffectCount);
+        Assert.Throws<ObjectDisposedException>(() => instance.GetEffectType(0));
+        Assert.Throws<ObjectDisposedException>(() => instance.GetEffectParameter(0, 0));
+        Assert.Throws<ObjectDisposedException>(() => instance.SetEffectParameter(0, 0, 0));
+        Assert.Throws<ObjectDisposedException>(() => instance.GetEffectBypass(0));
+        Assert.Throws<ObjectDisposedException>(() => instance.SetEffectBypass(0, false));
+    }
+
+    [Fact]
     public void EventSendsValidateLevelsAndOwnershipBeforeNativeCalls()
     {
         var instance = new AudioEventInstance(42);

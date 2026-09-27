@@ -4,6 +4,8 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::{collections::HashMap, sync::Arc};
 
+#[path = "runtime/effects.rs"]
+mod effects;
 #[cfg(feature = "ffi")]
 #[path = "runtime/ffi_notices.rs"]
 mod ffi_notices;
@@ -79,6 +81,7 @@ impl Harness {
 
 fn definition(instrument: Instrument) -> AudioEventDefinition {
     AudioEventDefinition {
+        effects: Vec::new(),
         sends: Vec::new(),
         modulators: Vec::new(),
         spatializer: None,

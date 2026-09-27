@@ -33,6 +33,7 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
+    pub(super) effects: Vec<crate::EffectPreset>,
     pub(super) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub(super) modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub(super) definition: Arc<AudioEventDefinition>,
@@ -70,6 +71,19 @@ pub struct EventInstance {
 impl EventInstance {
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
+            effects: definition
+                .effects
+                .iter()
+                .map(|effect| crate::EffectPreset {
+                    parameters: effect
+                        .parameter_values()
+                        .expect("validated event effects")
+                        .into_iter()
+                        .enumerate()
+                        .collect(),
+                    ..effect.clone()
+                })
+                .collect(),
             sends: definition.initial_sends().expect("validated event sends"),
             modulators: std::array::from_fn(|slot| definition.modulators.get(slot).copied()),
             parameters: definition

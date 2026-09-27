@@ -24,6 +24,7 @@ fn footstep_event() -> AudioEventDefinition {
         })
         .collect();
     AudioEventDefinition {
+        effects: Vec::new(),
         sends: Vec::new(),
         modulators: Vec::new(),
         spatializer: None,

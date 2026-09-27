@@ -8634,6 +8634,150 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read the number of effects on each event voice, or -1 on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_effect_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_event_get_effect_count_native(uint @event);
+
+    internal static int acacia_audio_event_get_effect_count(uint @event)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_effect_count_native(@event);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_effect_count_native(@event);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_effect_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read an event voice effect kind, or -1 on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_effect_type")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_event_get_effect_type_native(uint @event, uint slot);
+
+    internal static int acacia_audio_event_get_effect_type(uint @event, uint slot)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_effect_type_native(@event, slot);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_effect_type_native(@event, slot);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_effect_type", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read the desired base parameter before modulation, or NaN on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_effect_param")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial float acacia_audio_event_get_effect_param_native(uint @event, uint slot, uint index);
+
+    internal static float acacia_audio_event_get_effect_param(uint @event, uint slot, uint index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_effect_param_native(@event, slot, index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_effect_param_native(@event, slot, index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_effect_param", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set a base parameter on current and future event voices. Clamps finite values to the parameter range; event updates retry under queue pressure. Edits survive stop/start.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_effect_param")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_set_effect_param_native(uint @event, uint slot, uint index, float value);
+
+    internal static StatusCode acacia_audio_event_set_effect_param(uint @event, uint slot, uint index, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_set_effect_param_native(@event, slot, index, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_set_effect_param_native(@event, slot, index, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_effect_param", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read the desired effect bypass flag (0/1), or 255 on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_effect_bypass")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_audio_event_get_effect_bypass_native(uint @event, uint slot);
+
+    internal static byte acacia_audio_event_get_effect_bypass(uint @event, uint slot)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_effect_bypass_native(@event, slot);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_effect_bypass_native(@event, slot);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_effect_bypass", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set bypass (0/1) on current and future event voices; updates retry under queue pressure.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_effect_bypass")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_set_effect_bypass_native(uint @event, uint slot, byte bypass);
+
+    internal static StatusCode acacia_audio_event_set_effect_bypass(uint @event, uint slot, byte bypass)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_set_effect_bypass_native(@event, slot, bypass);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_set_effect_bypass_native(@event, slot, bypass);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_effect_bypass", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

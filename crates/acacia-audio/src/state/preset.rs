@@ -53,22 +53,12 @@ impl AudioState {
         }
         let (limits, rate) = self.effect_format();
         for (slot, preset) in preset.effects.iter().enumerate() {
-            if preset.parameters.len() > 64 {
-                return Err(AudioError::InvalidParameter {
-                    name: "preset parameters",
-                    reason: "at most 64 parameter edits are supported",
-                });
-            }
+            let values = preset.parameter_values()?;
             let mut effect = preset
                 .effect
                 .build(limits.max_frames, limits.out_channels, rate);
-            for &(index, value) in &preset.parameters {
-                if !value.is_finite() || !effect.set_param(index, value) {
-                    return Err(AudioError::InvalidParameter {
-                        name: "preset parameter",
-                        reason: "unknown parameter or non-finite value",
-                    });
-                }
+            for (index, value) in values.into_iter().enumerate() {
+                effect.set_param(index, value);
             }
             let mut control = EffectControl::from_effect(effect.as_ref());
             control.bypass = preset.bypass;

@@ -18,13 +18,7 @@ use defaults::*;
 mod build;
 mod construct;
 
-fn configured<E: DspEffect>(mut effect: E, values: &[f32]) -> Box<dyn DspEffect> {
-    for (index, value) in values.iter().copied().enumerate() {
-        let configured = effect.set_param(index, value);
-        debug_assert!(configured);
-    }
-    Box::new(effect)
-}
+mod parameters;
 
 /// Construction-time descriptions for the effects implemented in this lane.
 /// Every numeric parameter may be omitted when deserializing and then takes

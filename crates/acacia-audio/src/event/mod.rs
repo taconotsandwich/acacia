@@ -5,6 +5,7 @@
 pub mod automation;
 mod automation_runtime;
 pub mod definition;
+mod effects;
 pub(crate) mod forward;
 pub mod instance;
 pub mod instrument;

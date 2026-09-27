@@ -2,7 +2,7 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
     ImportStage, Importer, ImporterMetadata, ImporterSettingsSchema,
 };
-use acacia_audio::{AudioEventDefinition, Instrument, SnapshotData};
+use acacia_audio::{AudioEventDefinition, SnapshotData};
 use acacia_core::Asset;
 use std::{fs, path::Path};
 
@@ -61,8 +61,13 @@ impl Importer for AudioDefinitionImporter {
         let mut definition = self.read(request.source_path())?;
         let analysis = ImportAnalysis::new(self.metadata().algorithm_version)?;
         match &mut definition {
-            AudioDefinition::Event(event) => Ok(analysis
-                .with_resolved_asset_references(request, clips_mut(event).iter().cloned())?),
+            AudioDefinition::Event(event) => Ok(analysis.with_resolved_asset_references(
+                request,
+                event
+                    .asset_references_mut()
+                    .into_iter()
+                    .map(|reference| reference.clone()),
+            )?),
             AudioDefinition::Snapshot(_) => Ok(analysis),
         }
     }
@@ -75,10 +80,10 @@ impl Importer for AudioDefinitionImporter {
         let mut definition = self.read(request.source_path())?;
         let (type_name, value) = match &mut definition {
             AudioDefinition::Event(event) => {
-                for clip in clips_mut(event) {
+                for clip in event.asset_references_mut() {
                     let id = request.resolve_asset_reference(clip).ok_or_else(|| {
                         AssetRegistryError::Import(format!(
-                            "{}: unresolved event clip '{clip}'",
+                            "{}: unresolved event audio asset '{clip}'",
                             request.source_path()
                         ))
                     })?;
@@ -111,14 +116,6 @@ impl Importer for AudioDefinitionImporter {
                 .map(acacia_asset::ImportAssetDependency::asset_id)
                 .collect(),
         ))
-    }
-}
-
-fn clips_mut(event: &mut AudioEventDefinition) -> &mut [String] {
-    match &mut event.instrument {
-        Instrument::Single { clip } => std::slice::from_mut(clip),
-        Instrument::Multi { clips, .. } | Instrument::Scatterer { clips, .. } => clips,
-        Instrument::Programmer { .. } => &mut [],
     }
 }
 
