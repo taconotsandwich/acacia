@@ -140,3 +140,7 @@ impl CollisionFilter {
 #[cfg(test)]
 #[path = "tests/layers.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "proofs/layers.rs"]
+mod proofs;

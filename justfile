@@ -28,6 +28,9 @@ inspect *args:
 external-texture:
     @cargo run --quiet -p acacia-dev -- external-texture
 
+kani *args:
+    @cargo run --quiet -p acacia-dev -- kani "$@"
+
 miri:
     @cargo run --quiet -p acacia-dev -- miri
 
