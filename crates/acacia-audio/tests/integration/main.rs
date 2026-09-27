@@ -23,6 +23,7 @@ mod listener;
 mod mixer;
 mod monitor;
 mod multiband;
+mod oscillator;
 mod placement;
 mod playback;
 mod preset;

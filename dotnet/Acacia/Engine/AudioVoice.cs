@@ -10,6 +10,22 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Runtime voice identifier.</summary>
     public AudioVoiceId Id { get; }
 
+    /// <summary>Read or retune a live oscillator, preserving its phase. Other voice sources reject this operation.</summary>
+    public unsafe AudioOscillatorOptions Oscillator
+    {
+        get
+        {
+            FfiAudioOscillatorOptions value;
+            AudioInterop.Check(NativeMethods.acacia_audio_voice_get_oscillator(Id.NativeValue, (IntPtr)(&value)), "Oscillator read failed");
+            return AudioOscillatorOptions.From(value);
+        }
+        set
+        {
+            FfiAudioOscillatorOptions native = value.ToNative();
+            AudioInterop.Check(NativeMethods.acacia_audio_voice_set_oscillator(Id.NativeValue, (IntPtr)(&native)), "Oscillator change failed");
+        }
+    }
+
     /// <summary>DSP-clock gain curve, multiplied with ordinary volume. Endpoint gains are held.</summary>
     public AudioFadePoint[] FadePoints => AudioFadePoints.Get(0, Id.NativeValue);
 

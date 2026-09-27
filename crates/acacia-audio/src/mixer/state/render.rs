@@ -307,6 +307,19 @@ fn render_voice_to_scratch(
     scratch.clear();
 
     let (source_finished, underrun_frames) = match &mut voice.sample_source {
+        VoiceSampleSource::Oscillator(oscillator) => {
+            // Oscillators run directly at the output rate; pitch changes their
+            // frequency without changing elapsed playback time or resampling.
+            effective_src_rate = f64::from(shape.sample_rate);
+            for _ in 0..source_frames {
+                let value = oscillator.sample(shape.sample_rate, pitch);
+                scratch
+                    .channel_matched
+                    .extend(std::iter::repeat_n(value, shape.channels));
+            }
+            voice.playback_position = voice.playback_position.saturating_add(source_frames as u64);
+            (false, 0)
+        }
         VoiceSampleSource::Buffer(clip_data) => {
             let total_frames = (clip_data.len() / clip_channels) as u64;
             let mut start_frame = voice.playback_position / frame_channels;

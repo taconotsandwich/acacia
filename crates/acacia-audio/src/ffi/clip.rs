@@ -26,13 +26,9 @@ pub extern "C" fn acacia_audio_clip_generated(
     if out_handle.is_null() {
         return report("out_handle", ArgError::Null { len: None });
     }
-    let waveform = match waveform {
-        0 => Waveform::Sine,
-        1 => Waveform::Square,
-        2 => Waveform::Sawtooth,
-        3 => Waveform::Triangle,
-        4 => Waveform::Noise,
-        _ => return value::invalid("generated audio waveform is invalid"),
+    let waveform = match resolve_waveform(waveform) {
+        Ok(waveform) => waveform,
+        Err(error) => return error,
     };
     if !hz.is_finite() || hz < 0.0 || !seconds.is_finite() || seconds < 0.0 {
         return value::invalid(
@@ -49,6 +45,17 @@ pub extern "C" fn acacia_audio_clip_generated(
     }
     let clip = AudioClip::generated(waveform, hz, seconds, sample_rate);
     publish_audio_clip(clip, out_id, out_handle)
+}
+
+pub(super) fn resolve_waveform(waveform: u8) -> Result<Waveform, StatusCode> {
+    Ok(match waveform {
+        0 => Waveform::Sine,
+        1 => Waveform::Square,
+        2 => Waveform::Sawtooth,
+        3 => Waveform::Triangle,
+        4 => Waveform::Noise,
+        _ => return Err(value::invalid("generated audio waveform is invalid")),
+    })
 }
 
 /// Publishes `clip` as an owned asset into outputs the exported caller has

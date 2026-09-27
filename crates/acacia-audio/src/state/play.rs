@@ -4,6 +4,7 @@ use glam::Vec3;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use super::AudioSourceDomain;
+use super::oscillator::StartSource;
 use super::{AudioSourceKey, AudioState, TrackedVoice};
 use crate::command::{AudioCommand, SpatialParams, VoiceStart};
 use crate::voice::fade::Fade;
@@ -18,9 +19,20 @@ const MAX_PITCH: f32 = 4.0;
 
 impl AudioState {
     pub fn play(&mut self, clip: &AudioClip, options: &PlayOptions) -> Result<VoiceId, AudioError> {
+        self.play_source(StartSource::Clip(clip), options)
+    }
+
+    pub(super) fn play_source(
+        &mut self,
+        source: StartSource<'_>,
+        options: &PlayOptions,
+    ) -> Result<VoiceId, AudioError> {
         self.reconcile_voices();
         let output_sample_rate = self.clock.sample_rate();
-        validate_clip(clip, output_sample_rate).inspect_err(|_| self.diagnostics.reject_voice())?;
+        source
+            .validate(output_sample_rate, options)
+            .inspect_err(|_| self.diagnostics.reject_voice())?;
+        let (sample_rate, total_frames) = source.format(output_sample_rate);
         validate_options(options)?;
         if options.marker_positions.len() > 1024
             || options
@@ -34,6 +46,12 @@ impl AudioState {
             });
         }
         let (position, tracked_source) = placement_details(options.placement);
+        if position.is_some_and(|position| !position.is_finite()) {
+            return Err(AudioError::InvalidParameter {
+                name: "position",
+                reason: "must be finite",
+            });
+        }
         let attenuation = position.map(|_| options.attenuation.clone().unwrap_or_default());
         let spatial = position
             .zip(attenuation.as_ref())
@@ -61,12 +79,8 @@ impl AudioState {
                 crate::spatial::attenuation::AttenuationModel::Linear,
             ));
         let pitch = options.pitch.clamp(MIN_PITCH, MAX_PITCH);
-        let mut start_frame = (f64::from(options.start_seconds) * f64::from(clip.sample_rate))
-            .min(u64::MAX as f64) as u64;
-        let total_frames = match &clip.data {
-            AudioClipData::Buffer(data) => (data.len() / usize::from(clip.channels)) as u64,
-            AudioClipData::Streaming { .. } => clip.frames,
-        };
+        let mut start_frame =
+            (f64::from(options.start_seconds) * f64::from(sample_rate)).min(u64::MAX as f64) as u64;
         let loop_region = options
             .loop_region
             .clone()
@@ -74,7 +88,7 @@ impl AudioState {
         if let Some(region) = &loop_region {
             if region.start >= region.end
                 || region.end > total_frames
-                || region.end > u64::MAX / u64::from(clip.channels)
+                || region.end > u64::MAX / u64::from(source.clip().map_or(1, |clip| clip.channels))
             {
                 return Err(AudioError::InvalidParameter {
                     name: "loop region",
@@ -115,26 +129,30 @@ impl AudioState {
             return Err(AudioError::NoVoiceSlot);
         };
         let voice_id = allocation.id;
-        let start_seconds = start_frame as f64 / f64::from(clip.sample_rate);
-        let offset =
-            if matches!(clip.data, AudioClipData::Streaming { .. }) && loop_region.is_none() {
-                start_seconds
-            } else {
-                0.0
-            };
+        let start_seconds = start_frame as f64 / f64::from(sample_rate);
+        let offset = if source
+            .clip()
+            .is_some_and(|clip| matches!(clip.data, AudioClipData::Streaming { .. }))
+            && loop_region.is_none()
+        {
+            start_seconds
+        } else {
+            0.0
+        };
         let monitor = crate::VoiceMonitor::new(
             &options.marker_positions,
-            clip.sample_rate,
+            sample_rate,
             start_seconds,
             offset,
         );
         let tracked = TrackedVoice {
+            oscillator: source.oscillator(),
             fade_points: Default::default(),
             pcm: std::array::from_fn(|_| None),
             sends: preset.sends,
             effects: preset.controls,
             monitor: monitor.clone(),
-            clip: Some(clip.clone()),
+            clip: source.clip().cloned(),
             looping: loop_region.is_some(),
             loop_region: loop_region.clone(),
         };
@@ -155,7 +173,7 @@ impl AudioState {
             pan: options.pan,
             spatial,
         };
-        let command = match self.play_command(clip, voice_id, start) {
+        let command = match self.play_command(source, voice_id, start) {
             Ok(command) => command,
             Err(error) => {
                 self.voice_pool.rollback(allocation);
@@ -181,10 +199,17 @@ impl AudioState {
 
     fn play_command(
         &mut self,
-        clip: &AudioClip,
+        source: StartSource<'_>,
         voice_id: VoiceId,
         mut start: VoiceStart,
     ) -> Result<AudioCommand, AudioError> {
+        let StartSource::Clip(clip) = source else {
+            return Ok(AudioCommand::PlayOscillator {
+                voice_id,
+                oscillator: source.oscillator().expect("oscillator source"),
+                start,
+            });
+        };
         match &clip.data {
             AudioClipData::Buffer(data) => Ok(AudioCommand::PlayVoice {
                 voice_id,
@@ -462,7 +487,7 @@ impl AudioState {
     }
 }
 
-fn validate_clip(clip: &AudioClip, output_sample_rate: u32) -> Result<(), AudioError> {
+pub(super) fn validate_clip(clip: &AudioClip, output_sample_rate: u32) -> Result<(), AudioError> {
     if !clip.load_type_matches_data() {
         return Err(AudioError::InvalidClipMetadata);
     }

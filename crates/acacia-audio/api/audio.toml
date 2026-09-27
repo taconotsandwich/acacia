@@ -1,6 +1,85 @@
 # --- Static Audio functions ---
 
 [[types]]
+name = "AudioOscillatorOptions"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioOscillatorOptions"
+fields = [
+    { name = "frequency", type = "f64" },
+    { name = "noise_seed", type = "u32" },
+    { name = "waveform", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_play_oscillator"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "oscillator", type = "*const AudioOscillatorOptions", web_single_value = true },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
+    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Start a live oscillator with ordinary voice controls, scheduling, effects, and routing."
+
+[[functions]]
+name = "acacia_audio_play_oscillator_at"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "oscillator", type = "*const AudioOscillatorOptions", web_single_value = true },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
+    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "dimension", type = "u8" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Start a spatial oscillator at a finite world position in dimension 2 or 3."
+
+[[functions]]
+name = "acacia_audio_play_oscillator_attached"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "oscillator", type = "*const AudioOscillatorOptions", web_single_value = true },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
+    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Start an oscillator attached to an entity with a transform in dimension 2 or 3; 0 selects an available dimension."
+
+[[functions]]
+name = "acacia_audio_voice_set_oscillator"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "options", type = "*const AudioOscillatorOptions" },
+]
+doc = "Retune a live oscillator without resetting phase; changing the noise seed restarts its noise sequence."
+
+[[functions]]
+name = "acacia_audio_voice_get_oscillator"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "out", type = "*mut AudioOscillatorOptions" },
+]
+doc = "Read the last accepted oscillator configuration. Non-oscillator voices are rejected."
+
+[[types]]
 name = "AudioPcmStreamOptions"
 kind = "struct"
 generate_ffi = true

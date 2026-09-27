@@ -17,6 +17,7 @@ extern "C" {
 
 typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_montage_handle acacia_montage_handle;
+typedef struct acacia_audio_oscillator_options acacia_audio_oscillator_options;
 typedef struct acacia_audio_pcm_stream_options acacia_audio_pcm_stream_options;
 typedef struct acacia_audio_pcm_stream_status acacia_audio_pcm_stream_status;
 typedef struct acacia_audio_fade_point acacia_audio_fade_point;
@@ -417,6 +418,12 @@ struct acacia_billboard_renderer {
     float size_y;
     uint16_t sort_order;
     uint8_t sort_layer;
+};
+
+struct acacia_audio_oscillator_options {
+    double frequency;
+    uint32_t noise_seed;
+    uint8_t waveform;
 };
 
 struct acacia_audio_pcm_stream_options {
@@ -1918,6 +1925,11 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_play_oscillator(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, uint32_t* out);
+acacia_status_code acacia_audio_play_oscillator_at(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, uint8_t dimension, float x, float y, float z, uint32_t* out);
+acacia_status_code acacia_audio_play_oscillator_attached(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, acacia_entity entity, uint8_t dimension, uint32_t* out);
+acacia_status_code acacia_audio_voice_set_oscillator(uint32_t voice, const acacia_audio_oscillator_options* options);
+acacia_status_code acacia_audio_voice_get_oscillator(uint32_t voice, acacia_audio_oscillator_options* out);
 acacia_status_code acacia_audio_pcm_stream_open(const acacia_audio_pcm_stream_options* options, uint64_t* out, uint32_t* voice);
 acacia_status_code acacia_audio_pcm_stream_write(uint64_t id, const float* samples, int32_t len, uint32_t* written);
 acacia_status_code acacia_audio_pcm_stream_get_status(uint64_t id, acacia_audio_pcm_stream_status* out);

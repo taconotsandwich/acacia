@@ -1,0 +1,55 @@
+use super::*;
+
+impl MixerEngine {
+    pub(super) fn new_active_voice(
+        &self,
+        id: VoiceId,
+        sample_source: VoiceSampleSource,
+        clip_sample_rate: u32,
+        clip_channels: u16,
+        start: VoiceStart,
+    ) -> ActiveVoice {
+        let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
+        let volume = sanitize_volume(start.volume);
+        ActiveVoice {
+            pcm: std::array::from_fn(|_| None),
+            sends: start.sends,
+            effects: start.effects,
+            tail_remaining: None,
+            routing_epoch: 0,
+            compensation_tail: 0,
+            spatializer: start.spatializer,
+            marker_writer: start
+                .monitor
+                .as_ref()
+                .and_then(crate::VoiceMonitor::take_marker_writer),
+            monitor: start.monitor,
+            id,
+            sample_source,
+            release_source: None,
+            clip_sample_rate,
+            clip_channels,
+            playback_position: start.start_frame.saturating_mul(u64::from(clip_channels)),
+            resample_phase: 0.0,
+            resample_history: Default::default(),
+            bus: start.bus,
+            priority: start.priority,
+            volume,
+            volume_fade: FadeState::new_instant(volume),
+            fade_points: Default::default(),
+            pitch,
+            pan: sanitize_pan(start.pan),
+            looping: start.looping,
+            loop_region: start.loop_region,
+            state: VoiceState::Playing,
+            fade: FadeState::new_fade_in(
+                start.fade_in.duration_samples(self.output_sample_rate),
+                start.fade_in.shape,
+            ),
+            seek_ramp: FadeState::new_instant(1.0),
+            pending_seek: None,
+            pending_stop: None,
+            spatial: start.spatial,
+        }
+    }
+}

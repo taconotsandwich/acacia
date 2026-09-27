@@ -2368,6 +2368,126 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Start a live oscillator with ordinary voice controls, scheduling, effects, and routing.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_oscillator")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_play_oscillator_native(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr @out);
+
+    internal static StatusCode acacia_audio_play_oscillator(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_play_oscillator_native(oscillator, options, spatializer_ptr, spatializer_len, preset, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_play_oscillator_native(oscillator, options, spatializer_ptr, spatializer_len, preset, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_play_oscillator", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Start a spatial oscillator at a finite world position in dimension 2 or 3.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_oscillator_at")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_play_oscillator_at_native(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, byte dimension, float x, float y, float z, IntPtr @out);
+
+    internal static StatusCode acacia_audio_play_oscillator_at(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, byte dimension, float x, float y, float z, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_play_oscillator_at_native(oscillator, options, spatializer_ptr, spatializer_len, preset, dimension, x, y, z, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_play_oscillator_at_native(oscillator, options, spatializer_ptr, spatializer_len, preset, dimension, x, y, z, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_play_oscillator_at", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Start an oscillator attached to an entity with a transform in dimension 2 or 3; 0 selects an available dimension.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_oscillator_attached")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_play_oscillator_attached_native(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, Entity entity, byte dimension, IntPtr @out);
+
+    internal static StatusCode acacia_audio_play_oscillator_attached(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, Entity entity, byte dimension, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_play_oscillator_attached_native(oscillator, options, spatializer_ptr, spatializer_len, preset, entity, dimension, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_play_oscillator_attached_native(oscillator, options, spatializer_ptr, spatializer_len, preset, entity, dimension, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_play_oscillator_attached", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Retune a live oscillator without resetting phase; changing the noise seed restarts its noise sequence.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_oscillator")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_set_oscillator_native(uint voice, IntPtr options);
+
+    internal static StatusCode acacia_audio_voice_set_oscillator(uint voice, IntPtr options)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_set_oscillator_native(voice, options);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_set_oscillator_native(voice, options);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_oscillator", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read the last accepted oscillator configuration. Non-oscillator voices are rejected.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_oscillator")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_get_oscillator_native(uint voice, IntPtr @out);
+
+    internal static StatusCode acacia_audio_voice_get_oscillator(uint voice, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_get_oscillator_native(voice, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_get_oscillator_native(voice, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_get_oscillator", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Create a bounded PCM producer and normal mixer voice.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_pcm_stream_open")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

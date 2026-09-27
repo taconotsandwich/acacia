@@ -127,6 +127,7 @@ impl AudioState {
         self.tracked_voices.insert(
             voice_id,
             TrackedVoice {
+                oscillator: None,
                 fade_points: Default::default(),
                 pcm: std::array::from_fn(|_| None),
                 sends: [None; crate::voice::routing::MAX_VOICE_SENDS],

@@ -150,6 +150,7 @@ pub use state::{
 pub use stream::decoder::AudioDecoder;
 pub use voice::{
     fade::{Fade, FadeCurve, FadePoint, FadeShape},
+    oscillator::OscillatorOptions,
     pool::VoicePool,
     scoring::{VirtualVoice, compute_voice_score},
     source::{VoiceSource, VoiceState},

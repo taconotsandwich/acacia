@@ -38,6 +38,7 @@ pub struct AudioSourceKey {
 
 /// Game-side facts about a playing voice that the mixer never reports back.
 pub(crate) struct TrackedVoice {
+    pub(crate) oscillator: Option<crate::OscillatorOptions>,
     pub(crate) fade_points: crate::FadeCurve,
     pub(crate) pcm: [Option<Arc<crate::pcm::Shared>>; crate::pcm::MAX_SUBSCRIPTIONS],
     pub(crate) monitor: crate::VoiceMonitor,
@@ -392,6 +393,7 @@ pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
 mod effects;
 mod fade_points;
 mod options;
+mod oscillator;
 pub(crate) mod output;
 mod pcm;
 mod play;

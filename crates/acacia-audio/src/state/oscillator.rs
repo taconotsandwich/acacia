@@ -1,0 +1,94 @@
+use super::AudioState;
+use crate::{
+    AudioClip, AudioClipData, AudioCommand, AudioError, OscillatorOptions, PlayOptions, VoiceId,
+};
+
+#[derive(Clone, Copy)]
+pub(super) enum StartSource<'a> {
+    Clip(&'a AudioClip),
+    Oscillator(OscillatorOptions),
+}
+
+impl<'a> StartSource<'a> {
+    pub(super) fn validate(
+        self,
+        output_rate: u32,
+        options: &PlayOptions,
+    ) -> Result<(), AudioError> {
+        match self {
+            Self::Clip(clip) => super::play::validate_clip(clip, output_rate),
+            Self::Oscillator(oscillator) => {
+                oscillator.validate(output_rate)?;
+                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()
+                {
+                    return Err(AudioError::InvalidParameter {
+                        name: "oscillator",
+                        reason: "live oscillators have no clip to seek or loop",
+                    });
+                }
+                Ok(())
+            }
+        }
+    }
+    pub(super) fn format(self, output_rate: u32) -> (u32, u64) {
+        match self {
+            Self::Clip(clip) => (
+                clip.sample_rate,
+                match &clip.data {
+                    AudioClipData::Buffer(data) => (data.len() / usize::from(clip.channels)) as u64,
+                    AudioClipData::Streaming { .. } => clip.frames,
+                },
+            ),
+            Self::Oscillator(_) => (output_rate, 0),
+        }
+    }
+    pub(super) fn clip(self) -> Option<&'a AudioClip> {
+        match self {
+            Self::Clip(clip) => Some(clip),
+            _ => None,
+        }
+    }
+    pub(super) fn oscillator(self) -> Option<OscillatorOptions> {
+        match self {
+            Self::Oscillator(options) => Some(options),
+            _ => None,
+        }
+    }
+}
+
+impl AudioState {
+    pub fn play_oscillator(
+        &mut self,
+        oscillator: OscillatorOptions,
+        options: &PlayOptions,
+    ) -> Result<VoiceId, AudioError> {
+        self.play_source(StartSource::Oscillator(oscillator), options)
+    }
+    pub fn oscillator(&self, voice: VoiceId) -> Result<OscillatorOptions, AudioError> {
+        self.tracked(voice)?
+            .oscillator
+            .ok_or(AudioError::InvalidParameter {
+                name: "voice",
+                reason: "is not a live oscillator",
+            })
+    }
+    /// Change the waveform or frequency without restarting phase. Changing
+    /// the noise seed restarts only the noise sequence.
+    pub fn set_oscillator(
+        &mut self,
+        voice_id: VoiceId,
+        oscillator: OscillatorOptions,
+    ) -> Result<(), AudioError> {
+        oscillator.validate(self.clock.sample_rate())?;
+        self.oscillator(voice_id)?;
+        self.send_control(AudioCommand::SetOscillator {
+            voice_id,
+            oscillator,
+        })?;
+        self.tracked_voices
+            .get_mut(&voice_id)
+            .expect("validated oscillator")
+            .oscillator = Some(oscillator);
+        Ok(())
+    }
+}

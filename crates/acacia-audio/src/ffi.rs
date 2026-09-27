@@ -54,8 +54,10 @@ mod output;
 pub use output::*;
 mod input;
 mod input_processing;
+mod oscillator;
 mod pcm;
 mod pcm_stream;
+pub use oscillator::*;
 pub use pcm_stream::*;
 mod recording;
 pub use input::*;
@@ -164,6 +166,11 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_play_oscillator,
+        acacia_audio_play_oscillator_at,
+        acacia_audio_play_oscillator_attached,
+        acacia_audio_voice_set_oscillator,
+        acacia_audio_voice_get_oscillator,
         acacia_audio_pcm_stream_open,
         acacia_audio_pcm_stream_write,
         acacia_audio_pcm_stream_get_status,

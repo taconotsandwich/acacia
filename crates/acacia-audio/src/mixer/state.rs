@@ -74,6 +74,7 @@ impl ActiveVoice {
 
 #[derive(Debug)]
 pub enum VoiceSampleSource {
+    Oscillator(crate::voice::oscillator::Oscillator),
     Buffer(Arc<[f32]>),
     Stream(StreamingVoiceSource),
 }

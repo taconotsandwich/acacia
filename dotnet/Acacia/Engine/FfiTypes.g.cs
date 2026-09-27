@@ -14,6 +14,14 @@ public enum HandleState : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioOscillatorOptions
+{
+    public double Frequency;
+    public uint NoiseSeed;
+    public byte Waveform;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioPcmStreamOptions
 {
     public uint SampleRate;

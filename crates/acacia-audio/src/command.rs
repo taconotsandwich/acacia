@@ -90,14 +90,18 @@ impl AudioCommand {
                 release.route_delivery(queue.clone());
             }
         }
-        if let Self::PlayVoice { start, .. } | Self::PlayStream { start, .. } = self
+        if let Self::PlayVoice { start, .. }
+        | Self::PlayStream { start, .. }
+        | Self::PlayOscillator { start, .. } = self
             && let Some(monitor) = &mut start.monitor
         {
             monitor.route_delivery(queue);
         }
     }
     pub(crate) fn report_retired(&self, state: crate::PlaybackState, sample: u64) {
-        if let Self::PlayVoice { start, .. } | Self::PlayStream { start, .. } = self
+        if let Self::PlayVoice { start, .. }
+        | Self::PlayStream { start, .. }
+        | Self::PlayOscillator { start, .. } = self
             && let Some(monitor) = &start.monitor
         {
             monitor.update(state, sample);
@@ -108,6 +112,15 @@ impl AudioCommand {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum AudioCommand {
+    PlayOscillator {
+        voice_id: VoiceId,
+        oscillator: crate::OscillatorOptions,
+        start: VoiceStart,
+    },
+    SetOscillator {
+        voice_id: VoiceId,
+        oscillator: crate::OscillatorOptions,
+    },
     SetLatencyCompensation {
         compensation: Option<Box<crate::mixer::compensation::LatencyCompensation>>,
     },

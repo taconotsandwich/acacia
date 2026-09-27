@@ -5,9 +5,10 @@ use std::sync::Arc;
 
 use super::AudioClip;
 
-/// The shape of a generated tone. The square, sawtooth and triangle are the
-/// plain shapes, not band-limited, which a reference tone tolerates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The shape of a generated tone. Buffered reference clips use plain shapes;
+/// live oscillators correct square and sawtooth discontinuities.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Waveform {
     Sine,
     Square,
@@ -19,7 +20,7 @@ pub enum Waveform {
 
 impl Waveform {
     /// The sample at `phase` in `0..1`, or the next noise value.
-    fn sample(self, phase: f64, noise: &mut u32) -> f64 {
+    pub(crate) fn sample(self, phase: f64, noise: &mut u32) -> f64 {
         match self {
             Self::Sine => (TAU * phase).sin(),
             Self::Square => {

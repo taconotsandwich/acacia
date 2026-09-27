@@ -8,6 +8,10 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiRootMotionDelta, rotation) == 12);
     assert!(std::mem::size_of::<FfiMontageHandle>() == 8);
     assert!(std::mem::offset_of!(FfiMontageHandle, id) == 0);
+    assert!(std::mem::size_of::<FfiAudioOscillatorOptions>() == 16);
+    assert!(std::mem::offset_of!(FfiAudioOscillatorOptions, frequency) == 0);
+    assert!(std::mem::offset_of!(FfiAudioOscillatorOptions, noise_seed) == 8);
+    assert!(std::mem::offset_of!(FfiAudioOscillatorOptions, waveform) == 12);
     assert!(std::mem::size_of::<FfiAudioPcmStreamOptions>() == 24);
     assert!(std::mem::offset_of!(FfiAudioPcmStreamOptions, sample_rate) == 0);
     assert!(std::mem::offset_of!(FfiAudioPcmStreamOptions, latency_ms) == 4);

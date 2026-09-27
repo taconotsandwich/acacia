@@ -153,6 +153,7 @@ impl ActiveVoice {
             return;
         }
         match &self.sample_source {
+            VoiceSampleSource::Oscillator(_) => {}
             VoiceSampleSource::Buffer(clip_data) => {
                 let total_frames = (clip_data.len() / channels) as u64;
                 if loop_region
