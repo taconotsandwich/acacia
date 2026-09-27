@@ -11,6 +11,8 @@ use acacia_audio::{
 use jni::objects::{JClass, JObject, JString};
 use jni::{errors::ThrowRuntimeExAndDefault, EnvUnowned};
 
+mod focus;
+
 #[no_mangle]
 pub extern "system" fn Java_com_acacia_audio_input_ProbeActivity_runChecks<'local>(
     mut unowned: EnvUnowned<'local>,
@@ -26,7 +28,7 @@ pub extern "system" fn Java_com_acacia_audio_input_ProbeActivity_runChecks<'loca
             unsafe {
                 acacia_audio::set_android_activity(vm.get_raw().cast(), activity.as_raw().cast());
             }
-            let outcome = std::panic::catch_unwind(check);
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(env)));
             // SAFETY: null pointers clear the registration; every session in
             // check() has stopped and its capture workers have joined.
             unsafe {
@@ -70,7 +72,7 @@ fn read_audio(session: &mut AudioInputSession) -> Result<u64, String> {
     Ok(frames)
 }
 
-fn check() -> Result<String, String> {
+fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
     let mut input = AudioInput::new();
     if input.permission() != AudioInputPermission::Granted {
         return Err("permission not granted".into());
@@ -81,6 +83,7 @@ fn check() -> Result<String, String> {
         .open(&AudioInputOptions::default(), &clock)
         .map_err(|error| error.to_string())?;
     let first_frames = read_audio(&mut first)?;
+    focus::check(env, &clock, &mut input, &mut first)?;
     let invalid_device = AudioInputOptions {
         device: Some("aaudio:2147483647".into()),
         ..Default::default()
@@ -174,5 +177,10 @@ fn check() -> Result<String, String> {
         read_audio(&mut session)?;
     }
     report.push_str(&format!("; confirmed controls={confirmed_controls}; rejected unsupported={rejected_controls}; stereo, preferred processing, and repeated release passed"));
+    drop(clock);
+    focus::released(env)?;
+    report.push_str(
+        "; Android-managed focus competition, injected losses, resume, discontinuities, stale callbacks, and shared ownership passed",
+    );
     Ok(report)
 }

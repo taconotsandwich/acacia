@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::Weak;
-#[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
@@ -27,7 +27,7 @@ pub enum AudioSessionState {
 #[derive(Default)]
 pub(crate) struct Session {
     state: AtomicU8,
-    #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
+    #[cfg(not(target_arch = "wasm32"))]
     capture_epoch: AtomicU64,
     inner: Mutex<Inner>,
     #[cfg(target_os = "ios")]
@@ -61,7 +61,7 @@ impl Session {
         self.state() != AudioSessionState::Active
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn capture_epoch(&self) -> u64 {
         self.capture_epoch.load(Ordering::Acquire)
     }
@@ -123,7 +123,7 @@ impl Session {
         }
         inner.revision = inner.revision.wrapping_add(1);
         inner.error = error;
-        #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
+        #[cfg(not(target_arch = "wasm32"))]
         if state == AudioSessionState::Active {
             self.capture_epoch.fetch_add(1, Ordering::Release);
         }
@@ -234,29 +234,41 @@ impl Watch {
     }
 }
 
+impl crate::DspClock {
+    /// Operating-system audio ownership, also available on standalone capture clocks.
+    pub fn session_state(&self) -> AudioSessionState {
+        self.session.state()
+    }
+
+    /// Last platform activation failure, cleared by another activation attempt.
+    pub fn session_error(&self) -> Option<String> {
+        self.session.inner.lock().unwrap().error.clone()
+    }
+
+    /// Request activation after the OS requires application consent. Does not
+    /// clear manual clock pause; refuses while a temporary interruption is active.
+    pub fn resume_session(&self) -> Result<(), AudioError> {
+        self.session.resume()
+    }
+}
+
 impl AudioState {
     /// System interruption state. An active session can still have a manually
     /// paused mixer or an unavailable device; those have separate status queries.
     pub fn session_state(&self) -> AudioSessionState {
-        self.clock_handle().session.state()
+        self.clock_handle().session_state()
     }
 
     /// Last session activation failure; cleared by another resume attempt.
     pub fn session_error(&self) -> Option<String> {
-        self.clock_handle()
-            .session
-            .inner
-            .lock()
-            .unwrap()
-            .error
-            .clone()
+        self.clock_handle().session_error()
     }
 
     /// Request activation after an interruption that requires application consent.
     /// Completion arrives as `AudioNotice::SessionStateChanged`. Does not clear
     /// the application's mixer pause. Refused while the OS interruption is active.
     pub fn resume_session(&self) -> Result<(), AudioError> {
-        self.clock_handle().session.resume()
+        self.clock_handle().resume_session()
     }
 }
 

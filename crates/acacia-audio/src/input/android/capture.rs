@@ -109,6 +109,43 @@ impl Record {
         })
     }
 
+    fn start(&self, env: &mut Env<'_>) -> Result<(), String> {
+        call(env, |env| {
+            env.call_method(
+                self.object(),
+                jni::jni_str!("startRecording"),
+                jni::jni_sig!("()V"),
+                &[],
+            )
+            .map(|_| ())
+        })?;
+        let recording = call(env, |env| {
+            env.call_method(
+                self.object(),
+                jni::jni_str!("getRecordingState"),
+                jni::jni_sig!("()I"),
+                &[],
+            )?
+            .i()
+        })?;
+        if recording != 3 {
+            return Err("Android input did not start recording".into());
+        }
+        Ok(())
+    }
+
+    fn stop(&self, env: &mut Env<'_>) -> Result<(), String> {
+        call(env, |env| {
+            env.call_method(
+                self.object(),
+                jni::jni_str!("stop"),
+                jni::jni_sig!("()V"),
+                &[],
+            )
+            .map(|_| ())
+        })
+    }
+
     fn object(&self) -> &JObject<'_> {
         self.resource.0.as_obj()
     }
@@ -125,9 +162,16 @@ pub(super) fn run(
     status: &Mutex<AudioInputProcessingStatus>,
     ready: &mut Option<Ready>,
 ) -> Result<(), String> {
+    let session = clock.session.clone();
+    session
+        .ensure_platform()
+        .map_err(|error| error.to_string())?;
+    if session.suspended() {
+        return Err("cannot open capture while the audio session is suspended".into());
+    }
     let record = Record::open(env, options, rate)?;
     device::select(env, activity, record.object(), options.device.as_deref())?;
-    let session = call(env, |env| {
+    let record_session = call(env, |env| {
         env.call_method(
             record.object(),
             jni::jni_str!("getAudioSessionId"),
@@ -136,7 +180,7 @@ pub(super) fn run(
         )?
         .i()
     })?;
-    let effects = Effects::open(env, session, options.processing);
+    let effects = Effects::open(env, record_session, options.processing);
     let actual = effects.status(env);
     options
         .processing
@@ -156,27 +200,11 @@ pub(super) fn run(
     let capacity = (u64::from(options.latency_ms) * u64::from(record.rate) / 1000).max(1) as usize;
     let (mut writer, reader) =
         capture_ring(capacity, usize::from(record.channels), record.rate, clock);
-    call(env, |env| {
-        env.call_method(
-            record.object(),
-            jni::jni_str!("startRecording"),
-            jni::jni_sig!("()V"),
-            &[],
-        )
-        .map(|_| ())
-    })?;
-    let recording = call(env, |env| {
-        env.call_method(
-            record.object(),
-            jni::jni_str!("getRecordingState"),
-            jni::jni_sig!("()I"),
-            &[],
-        )?
-        .i()
-    })?;
-    if recording != 3 {
-        return Err("Android input did not start recording".into());
+    let mut epoch = session.capture_epoch();
+    if session.suspended() {
+        return Err("audio session was interrupted while opening capture".into());
     }
+    record.start(env)?;
     let identity = device::identity(env, record.object())?;
     let route = identity.as_ref().map(|(id, _)| *id);
     let format = DeviceFormat {
@@ -199,9 +227,32 @@ pub(super) fn run(
         return Ok(());
     }
     let mut frames = 0_u64;
+    let mut running = true;
     let mut next_check = Instant::now();
     let outcome = (|| {
         while !stop.load(Ordering::Acquire) {
+            if session.suspended() {
+                if running {
+                    record.stop(env)?;
+                    running = false;
+                }
+                std::thread::park_timeout(Duration::from_millis(10));
+                continue;
+            }
+            let current_epoch = session.capture_epoch();
+            if !running || current_epoch != epoch {
+                // Even a loss/gain pair between reads must discard buffered
+                // hardware PCM. AudioRecord restarts its timestamp frame count.
+                if running {
+                    record.stop(env)?;
+                }
+                record.start(env)?;
+                frames = 0;
+                epoch = current_epoch;
+                running = true;
+                writer.shared().report_discontinuity(false);
+                next_check = Instant::now();
+            }
             if Instant::now() >= next_check {
                 let actual = effects.status(env);
                 *status.lock().unwrap_or_else(PoisonError::into_inner) = actual;
@@ -228,6 +279,9 @@ pub(super) fn run(
                 )?
                 .i()
             })?;
+            if session.suspended() || session.capture_epoch() != epoch {
+                continue;
+            }
             if count < 0 {
                 return Err(format!("Android AudioRecord read failed ({count})"));
             }
@@ -249,6 +303,9 @@ pub(super) fn run(
                 block_frames,
                 record.rate,
             )?;
+            if session.suspended() || session.capture_epoch() != epoch {
+                continue;
+            }
             writer.write_at(&block[..count], time);
             frames = frames.saturating_add(block_frames as u64);
         }
