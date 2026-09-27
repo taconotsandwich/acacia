@@ -732,6 +732,10 @@ struct acacia_audio_diagnostics {
     uint64_t stream_starvations;
     uint64_t stream_underrun_frames;
     uint64_t reclaim_overflow;
+    double render_avg_percent;
+    double render_max_percent;
+    uint64_t stream_avg_micros;
+    uint64_t stream_max_micros;
 };
 
 struct acacia_audio_notice {

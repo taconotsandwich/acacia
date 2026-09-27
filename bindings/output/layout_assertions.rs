@@ -61,7 +61,7 @@ const _: () = {
     assert!(std::mem::size_of::<FfiAudioVoiceMarker>() == 16);
     assert!(std::mem::offset_of!(FfiAudioVoiceMarker, dsp_sample) == 0);
     assert!(std::mem::offset_of!(FfiAudioVoiceMarker, index) == 8);
-    assert!(std::mem::size_of::<FfiAudioDiagnostics>() == 88);
+    assert!(std::mem::size_of::<FfiAudioDiagnostics>() == 120);
     assert!(std::mem::offset_of!(FfiAudioDiagnostics, voices_rejected) == 0);
     assert!(std::mem::offset_of!(FfiAudioDiagnostics, scheduled_rejected) == 8);
     assert!(std::mem::offset_of!(FfiAudioDiagnostics, commands_dropped) == 16);
@@ -73,6 +73,10 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioDiagnostics, stream_starvations) == 64);
     assert!(std::mem::offset_of!(FfiAudioDiagnostics, stream_underrun_frames) == 72);
     assert!(std::mem::offset_of!(FfiAudioDiagnostics, reclaim_overflow) == 80);
+    assert!(std::mem::offset_of!(FfiAudioDiagnostics, render_avg_percent) == 88);
+    assert!(std::mem::offset_of!(FfiAudioDiagnostics, render_max_percent) == 96);
+    assert!(std::mem::offset_of!(FfiAudioDiagnostics, stream_avg_micros) == 104);
+    assert!(std::mem::offset_of!(FfiAudioDiagnostics, stream_max_micros) == 112);
     assert!(std::mem::size_of::<FfiAudioNotice>() == 48);
     assert!(std::mem::offset_of!(FfiAudioNotice, kind) == 0);
     assert!(std::mem::offset_of!(FfiAudioNotice, instance) == 4);

@@ -26,6 +26,10 @@ const SENTINEL: FfiAudioDiagnostics = FfiAudioDiagnostics {
     stream_starvations: 17,
     stream_underrun_frames: 17,
     reclaim_overflow: 17,
+    render_avg_percent: 17.0,
+    render_max_percent: 17.0,
+    stream_avg_micros: 17,
+    stream_max_micros: 17,
 };
 
 #[test]
@@ -58,7 +62,8 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
         diagnostics.reject_scheduled();
         diagnostics.drop_command();
         diagnostics.record_callback_deadline_miss();
-        diagnostics.record_render_cost(Duration::from_micros(40));
+        diagnostics.record_render_cost(Duration::from_micros(40), 480, 48_000);
+        diagnostics.record_stream_cost(Duration::from_micros(120));
         let underrun = u64::from(u32::MAX) + 37;
         diagnostics.record_output_underrun(underrun + 5);
         diagnostics.record_stream_underrun(underrun);
@@ -79,6 +84,10 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
         assert_eq!(out.stream_starvations, 1);
         assert_eq!(out.stream_underrun_frames, underrun);
         assert_eq!(out.reclaim_overflow, 1);
+        assert_eq!(out.render_avg_percent, 0.4);
+        assert_eq!(out.render_max_percent, 0.4);
+        assert_eq!(out.stream_avg_micros, 120);
+        assert_eq!(out.stream_max_micros, 120);
     })
     .expect("no world is bound");
 }

@@ -163,6 +163,10 @@ pub struct FfiAudioDiagnostics {
     pub stream_starvations: u64,
     pub stream_underrun_frames: u64,
     pub reclaim_overflow: u64,
+    pub render_avg_percent: f64,
+    pub render_max_percent: f64,
+    pub stream_avg_micros: u64,
+    pub stream_max_micros: u64,
 }
 
 #[repr(C)]

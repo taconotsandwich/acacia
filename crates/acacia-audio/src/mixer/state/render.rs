@@ -80,7 +80,8 @@ impl MixerEngine {
             frame_offset += chunk_frames;
         }
         self.reclaimer.retry_pending();
-        self.diagnostics.record_render_cost(stopwatch.elapsed());
+        self.diagnostics
+            .record_render_cost(stopwatch.elapsed(), render_frames, sample_rate);
     }
 
     fn render_chunk(

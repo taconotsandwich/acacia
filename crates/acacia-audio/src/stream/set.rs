@@ -1,6 +1,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
+use crate::mixer::cost::Stopwatch;
 use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::voice::stream::StreamingVoiceProducer;
 use crate::{AudioCodec, AudioError};
@@ -112,6 +114,7 @@ impl OpenStream {
 }
 
 pub(crate) struct StreamSet {
+    pending_open_cost: Duration,
     slots: Box<[Option<OpenStream>]>,
     next: usize,
     diagnostics: AudioDiagnostics,
@@ -120,6 +123,7 @@ pub(crate) struct StreamSet {
 impl StreamSet {
     pub(crate) fn new(capacity: usize, diagnostics: AudioDiagnostics) -> Self {
         Self {
+            pending_open_cost: Duration::ZERO,
             slots: (0..capacity.max(1)).map(|_| None).collect(),
             next: 0,
             diagnostics,
@@ -127,6 +131,7 @@ impl StreamSet {
     }
 
     pub(crate) fn open(&mut self, request: StreamRequest) {
+        let stopwatch = Stopwatch::start();
         if request.producer.consumer_released()
             && request
                 .release
@@ -141,9 +146,12 @@ impl StreamSet {
             .find(|slot| slot.is_none())
             .expect("a stream permit reserves a slot before enqueueing");
         *slot = Some(OpenStream::open(request, &self.diagnostics));
+        self.pending_open_cost = self.pending_open_cost.saturating_add(stopwatch.elapsed());
     }
 
     pub(crate) fn pump(&mut self, mut budget_frames: usize) -> usize {
+        let stopwatch = Stopwatch::start();
+        let had_work = !self.pending_open_cost.is_zero() || self.slots.iter().any(Option::is_some);
         let initial_budget = budget_frames;
         for offset in 0..self.slots.len() {
             let index = (self.next + offset) % self.slots.len();
@@ -165,6 +173,11 @@ impl StreamSet {
             }
         }
         self.next = (self.next + 1) % self.slots.len();
+        if had_work {
+            let opening = std::mem::take(&mut self.pending_open_cost);
+            self.diagnostics
+                .record_stream_cost(opening.saturating_add(stopwatch.elapsed()));
+        }
         initial_budget - budget_frames
     }
 

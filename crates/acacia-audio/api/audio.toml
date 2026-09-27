@@ -479,6 +479,10 @@ fields = [
     { name = "stream_starvations", type = "u64" },
     { name = "stream_underrun_frames", type = "u64" },
     { name = "reclaim_overflow", type = "u64" },
+    { name = "render_avg_percent", type = "f64" },
+    { name = "render_max_percent", type = "f64" },
+    { name = "stream_avg_micros", type = "u64" },
+    { name = "stream_max_micros", type = "u64" },
 ]
 
 [[functions]]

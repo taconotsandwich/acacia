@@ -35,6 +35,10 @@ pub extern "C" fn acacia_audio_get_diagnostics(out: Out<'_, FfiAudioDiagnostics>
         stream_starvations: value.stream_starvations,
         stream_underrun_frames: value.stream_underrun_frames,
         reclaim_overflow: value.reclaim_overflow,
+        render_avg_percent: value.render_avg_percent,
+        render_max_percent: value.render_max_percent,
+        stream_avg_micros: value.stream_avg_micros,
+        stream_max_micros: value.stream_max_micros,
     });
     super::value::write(out, result)
 }

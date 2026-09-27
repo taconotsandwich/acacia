@@ -15,6 +15,8 @@ struct AudioDiagnosticsInner {
     commands_dropped: AtomicU64,
     callback_deadline_misses: AtomicU64,
     render: CostMeter,
+    render_budget: CostMeter,
+    stream: CostMeter,
     output_starvations: AtomicU64,
     output_underrun_frames: AtomicU64,
     stream_starvations: AtomicU64,
@@ -22,7 +24,7 @@ struct AudioDiagnosticsInner {
     reclaim_overflow: AtomicU64,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct AudioDiagnosticsSnapshot {
     pub voices_rejected: u64,
     pub scheduled_rejected: u64,
@@ -39,11 +41,21 @@ pub struct AudioDiagnosticsSnapshot {
     pub stream_starvations: u64,
     pub stream_underrun_frames: u64,
     pub reclaim_overflow: u64,
+    /// Moving average of each render call's wall time divided by its output
+    /// duration. 100 means the entire callback budget; values may exceed 100.
+    pub render_avg_percent: f64,
+    pub render_max_percent: f64,
+    /// Decoder opening and refill work per worker round, excluding idle waits.
+    /// On web this measures the stream pump on the game thread.
+    pub stream_avg_micros: u64,
+    pub stream_max_micros: u64,
 }
 
 impl AudioDiagnostics {
     pub fn snapshot(&self) -> AudioDiagnosticsSnapshot {
         let render = self.inner.render.read();
+        let budget = self.inner.render_budget.read();
+        let stream = self.inner.stream.read();
         AudioDiagnosticsSnapshot {
             voices_rejected: self.inner.voices_rejected.load(Ordering::Relaxed),
             scheduled_rejected: self.inner.scheduled_rejected.load(Ordering::Relaxed),
@@ -56,6 +68,10 @@ impl AudioDiagnostics {
             stream_starvations: self.inner.stream_starvations.load(Ordering::Relaxed),
             stream_underrun_frames: self.inner.stream_underrun_frames.load(Ordering::Relaxed),
             reclaim_overflow: self.inner.reclaim_overflow.load(Ordering::Relaxed),
+            render_avg_percent: budget.avg_micros as f64 / 10_000.0,
+            render_max_percent: budget.max_micros as f64 / 10_000.0,
+            stream_avg_micros: stream.avg_micros,
+            stream_max_micros: stream.max_micros,
         }
     }
 
@@ -79,8 +95,21 @@ impl AudioDiagnostics {
             .fetch_add(1, Ordering::Relaxed);
     }
 
-    pub(crate) fn record_render_cost(&self, elapsed: Duration) {
+    pub(crate) fn record_render_cost(&self, elapsed: Duration, frames: usize, sample_rate: u32) {
         self.inner.render.record(elapsed);
+        if frames != 0 && sample_rate != 0 {
+            // Normalize each measurement to one second of output before
+            // averaging, so changing callback sizes does not distort load.
+            let normalized =
+                elapsed.as_nanos().saturating_mul(u128::from(sample_rate)) / frames as u128;
+            self.inner.render_budget.record(Duration::from_nanos(
+                normalized.min(u128::from(u64::MAX)) as u64,
+            ));
+        }
+    }
+
+    pub(crate) fn record_stream_cost(&self, elapsed: Duration) {
+        self.inner.stream.record(elapsed);
     }
 
     pub(crate) fn record_host_xrun(&self) {

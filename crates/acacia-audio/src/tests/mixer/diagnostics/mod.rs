@@ -7,7 +7,8 @@ fn snapshot_reports_each_counter() {
     diagnostics.reject_scheduled();
     diagnostics.drop_command();
     diagnostics.record_callback_deadline_miss();
-    diagnostics.record_render_cost(Duration::from_micros(40));
+    diagnostics.record_render_cost(Duration::from_micros(40), 480, 48_000);
+    diagnostics.record_stream_cost(Duration::from_micros(120));
     diagnostics.record_output_underrun(11);
     diagnostics.record_stream_underrun(7);
     diagnostics.record_reclaim_overflow();
@@ -26,6 +27,10 @@ fn snapshot_reports_each_counter() {
             stream_starvations: 1,
             stream_underrun_frames: 7,
             reclaim_overflow: 1,
+            render_avg_percent: 0.4,
+            render_max_percent: 0.4,
+            stream_avg_micros: 120,
+            stream_max_micros: 120,
         }
     );
 }
@@ -45,5 +50,27 @@ fn missing_output_is_distinct_from_callback_cost_and_stream_decoding() {
     assert_eq!(
         diagnostics.snapshot().output_underrun_frames,
         snapshot.output_underrun_frames
+    );
+}
+
+#[test]
+fn render_load_normalizes_each_block_and_reports_over_budget_work() {
+    let diagnostics = AudioDiagnostics::default();
+    diagnostics.record_render_cost(Duration::from_millis(1), 480, 48_000);
+    diagnostics.record_render_cost(Duration::from_millis(2), 960, 48_000);
+    let value = diagnostics.snapshot();
+    assert_eq!(
+        (value.render_avg_percent, value.render_max_percent),
+        (10.0, 10.0)
+    );
+    diagnostics.record_render_cost(Duration::from_millis(2), 48, 48_000);
+    let value = diagnostics.snapshot();
+    assert_eq!(value.render_max_percent, 200.0);
+    assert_eq!(value.render_avg_percent, 21.875);
+    diagnostics.record_render_cost(Duration::MAX, 0, 48_000);
+    diagnostics.record_render_cost(Duration::MAX, 480, 0);
+    assert_eq!(
+        diagnostics.snapshot().render_avg_percent,
+        value.render_avg_percent
     );
 }

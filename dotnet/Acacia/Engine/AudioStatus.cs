@@ -16,7 +16,9 @@ public static partial class Audio
                 value.CommandsDropped, value.CallbackDeadlineMisses,
                 value.RenderAvgMicros, value.RenderMaxMicros,
                 value.OutputStarvations, value.OutputUnderrunFrames, value.StreamStarvations,
-                value.StreamUnderrunFrames, value.ReclaimOverflow);
+                value.StreamUnderrunFrames, value.ReclaimOverflow,
+                value.RenderAvgPercent, value.RenderMaxPercent,
+                value.StreamAvgMicros, value.StreamMaxMicros);
         }
     }
 }

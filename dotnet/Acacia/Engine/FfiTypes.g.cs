@@ -140,6 +140,10 @@ internal struct FfiAudioDiagnostics
     public ulong StreamStarvations;
     public ulong StreamUnderrunFrames;
     public ulong ReclaimOverflow;
+    public double RenderAvgPercent;
+    public double RenderMaxPercent;
+    public ulong StreamAvgMicros;
+    public ulong StreamMaxMicros;
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
