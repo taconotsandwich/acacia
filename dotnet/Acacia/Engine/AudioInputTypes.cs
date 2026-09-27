@@ -23,6 +23,7 @@ public readonly record struct AudioInputOptions
     public uint LatencyMs { get; init; } = 500;
     /// <summary>Frames per device callback; 0 leaves the choice to the host.</summary>
     public uint BufferSize { get; init; } = 0;
+    public AudioInputProcessingOptions Processing { get; init; } = default;
 }
 
 /// <summary>The format of a running capture on both sides of the conversion.</summary>
@@ -79,3 +80,31 @@ public readonly record struct AudioInputDriftOptions
 
 public readonly record struct AudioInputDriftStatus(
     float CorrectionPpm, uint BufferedFrames, uint TargetFrames, bool Limited);
+
+public enum AudioInputProcessingMode : byte
+{
+    Disabled,
+    Preferred,
+    Required,
+    RequireDisabled,
+}
+
+public readonly record struct AudioInputProcessingOptions(
+    AudioInputProcessingMode EchoCancellation,
+    AudioInputProcessingMode NoiseSuppression,
+    AudioInputProcessingMode AutomaticGainControl);
+
+public readonly record struct AudioInputProcessingCapabilities(
+    bool EchoCancellation, bool NoiseSuppression, bool AutomaticGainControl);
+
+public enum AudioInputProcessingState : byte
+{
+    Unknown,
+    Disabled,
+    Enabled,
+}
+
+public readonly record struct AudioInputProcessingStatus(
+    AudioInputProcessingState EchoCancellation,
+    AudioInputProcessingState NoiseSuppression,
+    AudioInputProcessingState AutomaticGainControl);

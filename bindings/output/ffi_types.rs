@@ -299,6 +299,22 @@ pub struct FfiAudioInputDriftStatus {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioInputProcessingCapabilities {
+    pub echo_cancellation: u8,
+    pub noise_suppression: u8,
+    pub automatic_gain_control: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioInputProcessingStatus {
+    pub echo_cancellation: u8,
+    pub noise_suppression: u8,
+    pub automatic_gain_control: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
     pub leaf_index: u32,

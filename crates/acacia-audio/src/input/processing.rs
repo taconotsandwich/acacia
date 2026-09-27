@@ -1,0 +1,131 @@
+use crate::AudioError;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum AudioInputProcessingMode {
+    /// Request processing off, without failing if the host cannot control it.
+    #[default]
+    Disabled,
+    /// Request processing on, allowing capture without it.
+    Preferred,
+    /// Refuse capture unless the host confirms processing is on.
+    Required,
+    /// Refuse capture unless the host confirms processing is off.
+    RequireDisabled,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AudioInputProcessingOptions {
+    pub echo_cancellation: AudioInputProcessingMode,
+    pub noise_suppression: AudioInputProcessingMode,
+    pub automatic_gain_control: AudioInputProcessingMode,
+}
+
+/// Controls understood by the current capture backend. Availability on a
+/// particular device is checked when it opens; these flags do not promise
+/// that any processing is active.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AudioInputProcessingCapabilities {
+    pub echo_cancellation: bool,
+    pub noise_suppression: bool,
+    pub automatic_gain_control: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum AudioInputProcessingState {
+    /// The backend cannot report it, or capture is still opening.
+    #[default]
+    Unknown,
+    Disabled,
+    Enabled,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AudioInputProcessingStatus {
+    pub echo_cancellation: AudioInputProcessingState,
+    pub noise_suppression: AudioInputProcessingState,
+    pub automatic_gain_control: AudioInputProcessingState,
+}
+
+impl AudioInputProcessingOptions {
+    pub(super) fn validate_capabilities(
+        self,
+        capabilities: AudioInputProcessingCapabilities,
+    ) -> Result<(), AudioError> {
+        for (name, mode, supported) in [
+            (
+                "echo_cancellation",
+                self.echo_cancellation,
+                capabilities.echo_cancellation,
+            ),
+            (
+                "noise_suppression",
+                self.noise_suppression,
+                capabilities.noise_suppression,
+            ),
+            (
+                "automatic_gain_control",
+                self.automatic_gain_control,
+                capabilities.automatic_gain_control,
+            ),
+        ] {
+            if matches!(
+                mode,
+                AudioInputProcessingMode::Required | AudioInputProcessingMode::RequireDisabled
+            ) && !supported
+            {
+                return Err(AudioError::InvalidParameter {
+                    name,
+                    reason: "the capture backend cannot control this required setting",
+                });
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(super) fn verify(self, status: AudioInputProcessingStatus) -> Result<(), AudioError> {
+        for (name, mode, actual) in [
+            (
+                "echo_cancellation",
+                self.echo_cancellation,
+                status.echo_cancellation,
+            ),
+            (
+                "noise_suppression",
+                self.noise_suppression,
+                status.noise_suppression,
+            ),
+            (
+                "automatic_gain_control",
+                self.automatic_gain_control,
+                status.automatic_gain_control,
+            ),
+        ] {
+            let expected = match mode {
+                AudioInputProcessingMode::Required => AudioInputProcessingState::Enabled,
+                AudioInputProcessingMode::RequireDisabled => AudioInputProcessingState::Disabled,
+                _ => continue,
+            };
+            if actual != expected {
+                return Err(AudioError::InvalidParameter {
+                    name,
+                    reason: "the device did not confirm the required processing setting",
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn capabilities() -> Result<AudioInputProcessingCapabilities, AudioError> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        super::web::processing::capabilities()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Ok(AudioInputProcessingCapabilities::default())
+    }
+}

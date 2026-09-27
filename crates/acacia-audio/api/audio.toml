@@ -1533,6 +1533,9 @@ params = [
     { name = "sample_rate", type = "u32" },
     { name = "latency_ms", type = "u32" },
     { name = "buffer_size", type = "u32" },
+    { name = "echo_cancellation", type = "u8" },
+    { name = "noise_suppression", type = "u8" },
+    { name = "automatic_gain_control", type = "u8" },
     { name = "out", type = "*mut u64" },
 ]
 
@@ -1947,4 +1950,43 @@ returns = "i32"
 params = [
     { name = "session", type = "u64" },
     { name = "out", type = "*mut AudioInputDriftStatus" },
+]
+
+[[types]]
+name = "AudioInputProcessingCapabilities"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioInputProcessingCapabilities"
+fields = [
+    { name = "echo_cancellation", type = "u8" },
+    { name = "noise_suppression", type = "u8" },
+    { name = "automatic_gain_control", type = "u8" },
+]
+
+[[types]]
+name = "AudioInputProcessingStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioInputProcessingStatus"
+fields = [
+    { name = "echo_cancellation", type = "u8" },
+    { name = "noise_suppression", type = "u8" },
+    { name = "automatic_gain_control", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_input_get_processing_capabilities"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut AudioInputProcessingCapabilities" }]
+
+[[functions]]
+name = "acacia_audio_input_get_processing_status"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "i32"
+params = [
+    { name = "session", type = "u64" },
+    { name = "out", type = "*mut AudioInputProcessingStatus" },
 ]

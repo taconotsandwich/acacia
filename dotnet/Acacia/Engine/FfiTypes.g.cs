@@ -304,6 +304,22 @@ internal struct FfiAudioInputDriftStatus
     public byte Limited;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioInputProcessingCapabilities
+{
+    public byte EchoCancellation;
+    public byte NoiseSuppression;
+    public byte AutomaticGainControl;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioInputProcessingStatus
+{
+    public byte EchoCancellation;
+    public byte NoiseSuppression;
+    public byte AutomaticGainControl;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

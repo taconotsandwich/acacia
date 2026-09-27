@@ -62,6 +62,23 @@ impl AudioInputSession {
     pub fn diagnostics(&self) -> AudioInputDiagnostics {
         self.lock().diagnostics()
     }
+
+    pub fn processing_status(&self) -> Option<AudioInputProcessingStatus> {
+        let state = self.lock();
+        let capture = state.capture.as_ref()?;
+        #[cfg(target_arch = "wasm32")]
+        {
+            Some(capture._owner.as_ref().map_or_else(
+                AudioInputProcessingStatus::default,
+                web::Owner::processing_status,
+            ))
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _ = capture;
+            Some(AudioInputProcessingStatus::default())
+        }
+    }
     pub fn error(&self) -> Option<String> {
         self.lock().error().map(str::to_owned)
     }

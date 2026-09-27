@@ -43,7 +43,10 @@ fn change_manager<T>(
         .map_err(status_from_audio_error)
 }
 
-fn read<T>(session: u64, operation: impl FnOnce(&AudioInputSession) -> T) -> Result<T, StatusCode> {
+pub(super) fn read<T>(
+    session: u64,
+    operation: impl FnOnce(&AudioInputSession) -> T,
+) -> Result<T, StatusCode> {
     read_manager(|input| {
         input
             .managed_session(AudioInputSessionId(session))
@@ -115,6 +118,9 @@ pub unsafe extern "C" fn acacia_audio_input_open(
     sample_rate: u32,
     latency_ms: u32,
     buffer_size: u32,
+    echo_cancellation: u8,
+    noise_suppression: u8,
+    automatic_gain_control: u8,
     out: Out<'_, u64>,
 ) -> StatusCode {
     let out = match value::output(out) {
@@ -127,12 +133,21 @@ pub unsafe extern "C" fn acacia_audio_input_open(
         Ok(device) => device,
         Err(status) => return status,
     };
+    let processing = match super::input_processing::options(
+        echo_cancellation,
+        noise_suppression,
+        automatic_gain_control,
+    ) {
+        Ok(options) => options,
+        Err(status) => return status,
+    };
     let options = AudioInputOptions {
         device: device.map(str::to_owned),
         channels,
         sample_rate: (sample_rate != 0).then_some(sample_rate),
         latency_ms,
         buffer_size,
+        processing,
     };
     let result = change_with::<AudioClock, _>(
         "AudioInput or AudioClock resource or world not found",

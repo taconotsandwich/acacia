@@ -83,7 +83,9 @@ class Browser {
   async waitFor(expression: string, timeoutMs = 20_000): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     while (!(await this.evaluate(expression))) {
-      assert(Date.now() < deadline, `timed out waiting for ${expression}`);
+      if (Date.now() >= deadline) {
+        assert.fail(`timed out waiting for ${expression}: ${JSON.stringify(await this.read())}`);
+      }
       await Bun.sleep(150);
     }
   }
@@ -99,6 +101,7 @@ class Browser {
 
 function assertTone(state: Record<string, unknown>, sampleRate: number, channels: number): void {
   assert.equal(state.startError, null);
+  assert.deepEqual(state.processing, { echo: 1, noise: 1, gain: 1 });
   assert.equal(state.capturing, true);
   const format = record(state.format);
   assert.equal(format.sampleRate, sampleRate);
@@ -170,21 +173,98 @@ try {
   assert.equal(ended.alive, false);
   assert.deepEqual(await granted.pageErrors(), []);
 
+  await granted.run(["open", `${url}/?echo=2&noise=2&gain=2`]);
+  await granted.waitFor(ready);
+  await granted.run(["click", "#start"]);
+  await granted.waitFor(reading);
+  const processed = await granted.read();
+  assert.deepEqual(processed.processing, { echo: 2, noise: 2, gain: 2 });
+
+  await granted.run(["open", `${url}/?echo=3&noise=3&gain=3`]);
+  await granted.waitFor(ready);
+  await granted.run(["click", "#start"]);
+  await granted.waitFor(reading);
+  await granted.run(["wait", "1000"]);
+  const requiredRaw = await granted.read();
+  assertTone(requiredRaw, rate, 1);
+
+  await granted.run(["open", `${url}/?echo=2`]);
+  await granted.waitFor(ready);
+  await granted.evaluate(`(() => {
+    const original = navigator.mediaDevices.getSupportedConstraints.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getSupportedConstraints = () => ({ ...original(), echoCancellation: false });
+  })()`);
+  await granted.run(["click", "#start"]);
+  await granted.waitFor("globalThis.audioAcceptance.read().startError !== null");
+  const unsupported = await granted.read();
+  assert.equal(unsupported.capturing, false);
+  assert.match(String(unsupported.startError), /echo_cancellation/);
+
+  await granted.run(["open", `${url}/?echo=2`]);
+  await granted.waitFor(ready);
+  await granted.evaluate(`(() => {
+    const original = MediaStreamTrack.prototype.getSettings;
+    MediaStreamTrack.prototype.getSettings = function() { return { ...original.call(this), echoCancellation: false }; };
+    const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async constraints => {
+      const stream = await open(constraints);
+      globalThis.rejectedCapture = stream;
+      return stream;
+    };
+  })()`);
+  await granted.run(["click", "#start"]);
+  await granted.waitFor("globalThis.audioAcceptance.read().lostNotices > 0");
+  const unconfirmed = await granted.read();
+  assert.equal(unconfirmed.capturing, false);
+  assert.match(String(unconfirmed.error), /echo_cancellation/);
+  assert.equal(await granted.evaluate("globalThis.rejectedCapture.getTracks().every(track => track.readyState === 'ended')"), true);
+
+  await granted.run(["open", url]);
+  await granted.waitFor(ready);
+  await granted.evaluate(`navigator.mediaDevices.getUserMedia = async () => {
+    throw new DOMException('permission refused', 'NotAllowedError');
+  }`);
+  await granted.run(["click", "#start"]);
+  await granted.waitFor("globalThis.audioAcceptance.read().startError !== null");
+  const refused = await granted.read();
+  assert.equal(refused.permission, 3);
+  assert.equal(refused.permissionError, null);
+  assert.equal(refused.capturing, false);
+  assert.equal(refused.framesRead, 0);
+
+  await granted.run(["open", url]);
+  await granted.waitFor(ready);
+  await granted.evaluate(`(() => {
+    const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async () => {
+      navigator.mediaDevices.getUserMedia = original;
+      throw new DOMException('device unavailable', 'NotReadableError');
+    };
+  })()`);
+  await granted.run(["click", "#start"]);
+  await granted.waitFor("globalThis.audioAcceptance.read().startError !== null");
+  const unavailable = await granted.read();
+  assert.equal(unavailable.permission, 0);
+  assert.match(String(unavailable.permissionError), /device unavailable/);
+  assert.equal(unavailable.capturing, false);
+  await granted.run(["click", "#start"]);
+  await granted.waitFor(reading);
+  assert.equal((await granted.read()).permissionError, null);
+
   await denied.run(["open", url]);
   await denied.waitFor(ready);
   await denied.run(["click", "#start"]);
-  await denied.waitFor("globalThis.audioAcceptance.read().lostNotices > 0");
-  const refused = await denied.read();
-  assert.equal(refused.startError, null);
-  assert.equal(refused.capturing, false);
-  assert.equal(refused.lostNotices, 1);
-  assert.equal(refused.framesRead, 0);
-  // Headless Chromium refuses the prompt as NotSupportedError, a browser
-  // with permission UI as NotAllowedError; the game sees the reason either way.
-  assert(/getUserMedia: (NotAllowedError|NotSupportedError)/.test(String(refused.error)), `error ${refused.error}`);
+  await denied.waitFor("globalThis.audioAcceptance.read().startError !== null");
+  const blocked = await denied.read();
+  assert.match(String(blocked.startError), /permission|NotAllowedError|NotSupportedError|Not supported/i);
+  assert([0, 3].includes(number(blocked.permission)));
+  assert.equal(blocked.capturing, false);
+  assert.equal(blocked.lostNotices, 0);
+  assert.equal(blocked.framesRead, 0);
+
   assert.deepEqual(await denied.pageErrors(), []);
 
-  console.log(JSON.stringify({ initial, capturing, stopped, restarted, stereo, ended, refused }));
+  console.log(JSON.stringify({ initial, capturing, stopped, restarted, stereo, ended, processed, requiredRaw, unsupported, unconfirmed, refused, unavailable, blocked }));
 } finally {
   await granted.close();
   await denied.close();

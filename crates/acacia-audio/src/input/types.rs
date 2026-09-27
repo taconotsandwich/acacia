@@ -18,6 +18,7 @@ pub struct AudioInputOptions {
     /// Frames per device callback (per block the browser posts on the web);
     /// 0 leaves the choice to the host.
     pub buffer_size: u32,
+    pub processing: super::AudioInputProcessingOptions,
 }
 
 impl Default for AudioInputOptions {
@@ -28,6 +29,7 @@ impl Default for AudioInputOptions {
             sample_rate: None,
             latency_ms: 500,
             buffer_size: 0,
+            processing: Default::default(),
         }
     }
 }

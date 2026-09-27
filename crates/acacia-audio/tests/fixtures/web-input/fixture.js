@@ -1,10 +1,13 @@
-const { default: init, boot, tick, status, start_capture, stop_capture, end_session } = await import('./pkg/acacia_audio_web_input.js');
+const { default: init, boot, tick, status, start_capture, stop_capture, end_session, request_permission } = await import('./pkg/acacia_audio_web_input.js');
 await init();
 const params = new URLSearchParams(location.search);
 const channels = Number(params.get('channels') ?? 1);
 const sampleRate = Number(params.get('rate') ?? 0);
 const latencyMs = Number(params.get('latency') ?? 500);
 const bufferSize = Number(params.get('buffer') ?? 0);
+const echo = Number(params.get('echo') ?? 0);
+const noise = Number(params.get('noise') ?? 0);
+const gain = Number(params.get('gain') ?? 0);
 let stopTimer;
 let startError = null;
 function start() {
@@ -20,9 +23,17 @@ start();
 const read = () => ({ ...JSON.parse(status()), startError });
 const render = () => { document.querySelector('#status').textContent = JSON.stringify(read()); };
 setInterval(() => { tick(); render(); }, 16);
-document.querySelector('#start').addEventListener('click', () => {
+document.querySelector('#start').addEventListener('click', async () => {
   startError = null;
-  try { start_capture(channels, sampleRate, latencyMs, bufferSize); }
+  try {
+    request_permission();
+    while (read().permission < 2) {
+      if (read().permissionError !== null) throw new Error(read().permissionError);
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    if (read().permission !== 2) throw new Error('microphone permission denied');
+    start_capture(channels, sampleRate, latencyMs, bufferSize, echo, noise, gain);
+  }
   catch (error) { startError = String(error); }
   render();
 });

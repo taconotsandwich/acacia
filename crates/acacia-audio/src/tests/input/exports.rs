@@ -76,6 +76,9 @@ fn start_with(channels: u16, latency_ms: u32) -> StatusCode {
             0,
             latency_ms,
             0,
+            0,
+            0,
+            0,
             Out::from(&mut session),
         )
     }
@@ -93,6 +96,9 @@ fn open_device(device: &[u8], device_len: i32) -> StatusCode {
             1,
             0,
             500,
+            0,
+            0,
+            0,
             0,
             Out::from(&mut session),
         )

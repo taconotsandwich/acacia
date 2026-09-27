@@ -37,12 +37,16 @@ public static unsafe partial class AudioInput
         if (options.LatencyMs == 0)
             throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputOptions.LatencyMs)}", options.LatencyMs, "LatencyMs must be longer than zero.");
 
+        if (options.Processing.EchoCancellation > AudioInputProcessingMode.RequireDisabled ||
+            options.Processing.NoiseSuppression > AudioInputProcessingMode.RequireDisabled ||
+            options.Processing.AutomaticGainControl > AudioInputProcessingMode.RequireDisabled)
+            throw new ArgumentOutOfRangeException(nameof(options), "Unknown input processing mode.");
         uint sampleRate = options.SampleRate ?? 0;
         ulong session;
         if (options.Device is null)
         {
             AudioInterop.Check(
-                NativeMethods.acacia_audio_input_open(IntPtr.Zero, 0, options.Channels, sampleRate, options.LatencyMs, options.BufferSize, (IntPtr)(&session)),
+                NativeMethods.acacia_audio_input_open(IntPtr.Zero, 0, options.Channels, sampleRate, options.LatencyMs, options.BufferSize, (byte)options.Processing.EchoCancellation, (byte)options.Processing.NoiseSuppression, (byte)options.Processing.AutomaticGainControl, (IntPtr)(&session)),
                 "Audio input open failed");
             return new AudioInputSession(session);
         }
@@ -50,10 +54,20 @@ public static unsafe partial class AudioInput
         fixed (byte* data = device)
         {
             AudioInterop.Check(
-                NativeMethods.acacia_audio_input_open((IntPtr)data, device.Length, options.Channels, sampleRate, options.LatencyMs, options.BufferSize, (IntPtr)(&session)),
+                NativeMethods.acacia_audio_input_open((IntPtr)data, device.Length, options.Channels, sampleRate, options.LatencyMs, options.BufferSize, (byte)options.Processing.EchoCancellation, (byte)options.Processing.NoiseSuppression, (byte)options.Processing.AutomaticGainControl, (IntPtr)(&session)),
                 "Audio input open failed");
         }
         return new AudioInputSession(session);
+    }
+
+    public static AudioInputProcessingCapabilities ProcessingCapabilities
+    {
+        get
+        {
+            FfiAudioInputProcessingCapabilities value;
+            AudioInterop.Check(NativeMethods.acacia_audio_input_get_processing_capabilities((IntPtr)(&value)), "Input processing capability query failed");
+            return new(value.EchoCancellation != 0, value.NoiseSuppression != 0, value.AutomaticGainControl != 0);
+        }
     }
 
     public static void CloseAll() =>
@@ -233,6 +247,18 @@ public sealed unsafe class AudioInputSession : IDisposable
             if (status < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio input monitor voice read failed"));
             return status == 0 ? null : new AudioVoice(voice);
+        }
+    }
+
+    public AudioInputProcessingStatus? ProcessingStatus
+    {
+        get
+        {
+            FfiAudioInputProcessingStatus value;
+            int status = NativeMethods.acacia_audio_input_get_processing_status(RequireSession(), (IntPtr)(&value));
+            if (status < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Input processing status query failed"));
+            return status == 0 ? null : new AudioInputProcessingStatus((AudioInputProcessingState)value.EchoCancellation, (AudioInputProcessingState)value.NoiseSuppression, (AudioInputProcessingState)value.AutomaticGainControl);
         }
     }
 

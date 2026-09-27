@@ -91,8 +91,9 @@ pub use input::set_android_activity;
 pub use input::{
     AudioInput, AudioInputDiagnostics, AudioInputDriftOptions, AudioInputDriftStatus,
     AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
-    AudioInputPosition, AudioInputRead, AudioInputSession, AudioInputSessionId,
-    AudioInputTimestampSource,
+    AudioInputPosition, AudioInputProcessingCapabilities, AudioInputProcessingMode,
+    AudioInputProcessingOptions, AudioInputProcessingState, AudioInputProcessingStatus,
+    AudioInputRead, AudioInputSession, AudioInputSessionId, AudioInputTimestampSource,
 };
 #[cfg(test)]
 use mixer::MixerEngine;

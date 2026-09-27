@@ -153,6 +153,14 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioInputDriftStatus, buffered_frames) == 4);
     assert!(std::mem::offset_of!(FfiAudioInputDriftStatus, target_frames) == 8);
     assert!(std::mem::offset_of!(FfiAudioInputDriftStatus, limited) == 12);
+    assert!(std::mem::size_of::<FfiAudioInputProcessingCapabilities>() == 3);
+    assert!(std::mem::offset_of!(FfiAudioInputProcessingCapabilities, echo_cancellation) == 0);
+    assert!(std::mem::offset_of!(FfiAudioInputProcessingCapabilities, noise_suppression) == 1);
+    assert!(std::mem::offset_of!(FfiAudioInputProcessingCapabilities, automatic_gain_control) == 2);
+    assert!(std::mem::size_of::<FfiAudioInputProcessingStatus>() == 3);
+    assert!(std::mem::offset_of!(FfiAudioInputProcessingStatus, echo_cancellation) == 0);
+    assert!(std::mem::offset_of!(FfiAudioInputProcessingStatus, noise_suppression) == 1);
+    assert!(std::mem::offset_of!(FfiAudioInputProcessingStatus, automatic_gain_control) == 2);
     assert!(std::mem::size_of::<FfiBehaviorYield>() == 40);
     assert!(std::mem::offset_of!(FfiBehaviorYield, graph_revision) == 0);
     assert!(std::mem::offset_of!(FfiBehaviorYield, leaf_index) == 8);

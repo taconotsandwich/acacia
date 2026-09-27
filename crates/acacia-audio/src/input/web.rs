@@ -5,9 +5,9 @@
 //!
 //! The browser mixes the track to the channel count asked for and runs the
 //! context at the requested rate when it accepts one, so the ring usually
-//! holds the delivered format and nothing is converted. Echo cancellation,
-//! noise suppression and automatic gain are off, as on native, so the game
-//! hears the microphone as it is. The stream opens after `start` returns:
+//! holds the delivered format and nothing is converted. Processing controls
+//! request raw capture by default and report the track's actual settings.
+//! The stream opens after `open` returns:
 //! until then the format carries the requested device id and no name, and a
 //! refused or missing microphone reports as a lost device.
 
@@ -25,6 +25,8 @@ use crate::clock::DspClock;
 use super::ring::{CaptureShared, CaptureWriter, capture_ring};
 use super::timestamp::CaptureTimestamp;
 use super::{AudioInputOptions, AudioInputTimestampSource, DeviceFormat, Opened};
+
+pub(crate) mod processing;
 
 /// Frames per posted block when `buffer_size` leaves the choice here: four
 /// render quanta, about ten milliseconds at 48 kHz.
@@ -117,6 +119,7 @@ struct StreamRequest {
     device: Option<String>,
     channels: u16,
     chunk_frames: u32,
+    processing: super::AudioInputProcessingOptions,
 }
 
 /// Build the ring and the context now and let the stream arrive.
@@ -174,6 +177,7 @@ pub(super) fn open(
         device: options.device.clone(),
         channels,
         chunk_frames,
+        processing: options.processing,
     };
     wasm_bindgen_futures::spawn_local(connect(id, media, request, writer));
     Ok(Opened {
@@ -192,6 +196,18 @@ pub(super) fn open(
 }
 
 impl Owner {
+    pub(super) fn processing_status(&self) -> super::AudioInputProcessingStatus {
+        CAPTURES.with(|captures| {
+            captures
+                .borrow()
+                .get(&self.id)
+                .and_then(|capture| capture.connected.as_ref())
+                .map_or_else(super::AudioInputProcessingStatus::default, |connected| {
+                    processing::status(&connected.stream)
+                })
+        })
+    }
+
     /// What the track reported, once, after the stream opened.
     pub(super) fn take_identity(&self) -> Option<TrackIdentity> {
         CAPTURES.with(|captures| {
@@ -297,6 +313,10 @@ async fn connect_capture(
     writer: CaptureWriter,
 ) -> Result<(), String> {
     let stream = open_stream(media, request).await?;
+    if let Err(error) = request.processing.verify(processing::status(&stream)) {
+        stop_tracks(&stream);
+        return Err(error.to_string());
+    }
     let Some(context) = context_of(id) else {
         stop_tracks(&stream);
         return Ok(());
@@ -331,9 +351,7 @@ async fn open_stream(
     request: &StreamRequest,
 ) -> Result<web_sys::MediaStream, String> {
     let audio = web_sys::MediaTrackConstraints::new();
-    audio.set_echo_cancellation_bool(false);
-    audio.set_noise_suppression_bool(false);
-    audio.set_auto_gain_control_bool(false);
+    processing::apply(&audio, request.processing);
     audio.set_channel_count_i32(i32::from(request.channels));
     if let Some(device) = &request.device {
         let exact = web_sys::ConstrainDomStringParameters::new();

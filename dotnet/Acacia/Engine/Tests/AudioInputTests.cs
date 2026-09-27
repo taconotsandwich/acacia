@@ -76,6 +76,9 @@ public class AudioInputTests
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { LatencyMs = 0 }));
         Assert.Throws<ArgumentException>(() => AudioInput.Open(new AudioInputOptions { Device = "" }));
         Assert.Throws<ArgumentException>(() => AudioInput.Open(new AudioInputOptions { Device = "   " }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { Processing = new((AudioInputProcessingMode)4, 0, 0) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { Processing = new(0, (AudioInputProcessingMode)4, 0) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { Processing = new(0, 0, (AudioInputProcessingMode)4) }));
     }
 
     [Fact]
@@ -115,6 +118,7 @@ public class AudioInputTests
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).StopMonitor());
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).MonitorVoice);
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).MonitorDrift);
+        Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).ProcessingStatus);
     }
 
     [Fact]
@@ -125,6 +129,18 @@ public class AudioInputTests
         Assert.Equal(4, Offset<FfiAudioInputDriftStatus>(nameof(FfiAudioInputDriftStatus.BufferedFrames)));
         Assert.Equal(8, Offset<FfiAudioInputDriftStatus>(nameof(FfiAudioInputDriftStatus.TargetFrames)));
         Assert.Equal(12, Offset<FfiAudioInputDriftStatus>(nameof(FfiAudioInputDriftStatus.Limited)));
+    }
+
+    [Fact]
+    public void ProcessingCapabilitiesAndStatusUseSeparateNativeRecords()
+    {
+        Assert.Equal(3, Marshal.SizeOf<FfiAudioInputProcessingCapabilities>());
+        Assert.Equal(3, Marshal.SizeOf<FfiAudioInputProcessingStatus>());
+        Assert.Equal(2, Offset<FfiAudioInputProcessingStatus>(nameof(FfiAudioInputProcessingStatus.AutomaticGainControl)));
+        var capabilities = AudioInput.ProcessingCapabilities;
+        Assert.False(capabilities.EchoCancellation);
+        Assert.False(capabilities.NoiseSuppression);
+        Assert.False(capabilities.AutomaticGainControl);
     }
 
     [Fact]

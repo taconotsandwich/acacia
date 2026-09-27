@@ -17,6 +17,7 @@ mod monitor;
 #[cfg(feature = "ffi")]
 mod monitor_exports;
 mod permission;
+mod processing;
 mod resource;
 mod sessions;
 mod timestamps;

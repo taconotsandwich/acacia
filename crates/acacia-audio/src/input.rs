@@ -27,6 +27,11 @@ mod monitor;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
 mod permission;
+mod processing;
+pub use processing::{
+    AudioInputProcessingCapabilities, AudioInputProcessingMode, AudioInputProcessingOptions,
+    AudioInputProcessingState, AudioInputProcessingStatus,
+};
 mod ring;
 mod session;
 mod timestamp;
@@ -106,6 +111,10 @@ impl Default for AudioInput {
     }
 }
 impl AudioInput {
+    pub fn processing_capabilities() -> Result<AudioInputProcessingCapabilities, AudioError> {
+        processing::capabilities()
+    }
+
     // Permission carries state on Apple, Android and the web.
     #[allow(clippy::default_constructed_unit_structs)]
     pub fn new() -> Self {
@@ -136,6 +145,7 @@ impl AudioInput {
     /// with `AudioError::InputPermission(Denied)`, and the user has to grant
     /// it in the system settings.
     pub fn request_permission(&mut self) -> Result<(), AudioError> {
+        self.error = None;
         let outcome = self.permission.request();
         self.refresh_permission();
         outcome
@@ -144,7 +154,10 @@ impl AudioInput {
     fn refresh_permission(&mut self) {
         match self.permission.poll() {
             Ok(state) => self.permission_state = state,
-            Err(message) => self.error = Some(message),
+            Err(message) => {
+                self.permission_state = AudioInputPermission::Undetermined;
+                self.error = Some(message);
+            }
         }
     }
 
@@ -165,6 +178,9 @@ impl AudioInput {
         clock: &AudioClock,
     ) -> Result<AudioInputSession, AudioError> {
         options.validate()?;
+        options
+            .processing
+            .validate_capabilities(Self::processing_capabilities()?)?;
         self.refresh_permission();
         if self.permission_state != AudioInputPermission::Granted {
             return Err(AudioError::InputPermission(self.permission_state));

@@ -5,8 +5,8 @@
 //! outcome. A refusal comes back as `NotAllowedError`, or `SecurityError`
 //! where a permissions policy forbids the microphone.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
@@ -23,10 +23,19 @@ const DENIED: u8 = 3;
 #[derive(Debug, Default)]
 pub(in crate::input) struct Permission {
     state: Arc<AtomicU8>,
+    error: Arc<Mutex<Option<String>>>,
 }
 
 impl Permission {
     pub(in crate::input) fn poll(&mut self) -> Result<AudioInputPermission, String> {
+        if let Some(error) = self
+            .error
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+        {
+            return Err(error);
+        }
         Ok(match self.state.load(Ordering::Acquire) {
             PENDING => AudioInputPermission::Pending,
             GRANTED => AudioInputPermission::Granted,
@@ -57,6 +66,7 @@ impl Permission {
             .map_err(|error| AudioError::Device(format!("getUserMedia: {}", describe(&error))))?;
         self.state.store(PENDING, Ordering::Release);
         let state = Arc::clone(&self.state);
+        let failure = Arc::clone(&self.error);
         wasm_bindgen_futures::spawn_local(async move {
             let outcome = match JsFuture::from(promise).await {
                 Ok(stream) => {
@@ -66,7 +76,11 @@ impl Permission {
                     GRANTED
                 }
                 Err(error) if refused(&error) => DENIED,
-                Err(_) => UNDETERMINED,
+                Err(error) => {
+                    *failure.lock().unwrap_or_else(PoisonError::into_inner) =
+                        Some(format!("getUserMedia: {}", describe(&error)));
+                    UNDETERMINED
+                }
             };
             state.store(outcome, Ordering::Release);
         });

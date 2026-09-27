@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClock, AudioInput, AudioInputOptions, AudioInputSession, AudioNotice, AudioPlugin,
+    AudioClock, AudioInput, AudioInputOptions, AudioInputProcessingMode,
+    AudioInputProcessingOptions, AudioInputSession, AudioNotice, AudioPlugin,
 };
 use acacia_loader::plugin::AssetLoaderPlugin;
 use wasm_bindgen::prelude::*;
@@ -54,6 +55,29 @@ pub fn boot() -> Result<(), JsValue> {
     })
 }
 
+#[wasm_bindgen]
+pub fn request_permission() -> Result<(), JsValue> {
+    SESSION.with_borrow_mut(|slot| {
+        slot.as_mut()
+            .ok_or_else(|| JsValue::from_str("no session"))?
+            .app
+            .world
+            .resource_mut::<AudioInput>()
+            .request_permission()
+            .map_err(|error| JsValue::from_str(&error.to_string()))
+    })
+}
+
+fn mode(value: u8) -> Result<AudioInputProcessingMode, JsValue> {
+    match value {
+        0 => Ok(AudioInputProcessingMode::Disabled),
+        1 => Ok(AudioInputProcessingMode::Preferred),
+        2 => Ok(AudioInputProcessingMode::Required),
+        3 => Ok(AudioInputProcessingMode::RequireDisabled),
+        _ => Err(JsValue::from_str("invalid processing mode")),
+    }
+}
+
 /// Open the default microphone; 0 for `sample_rate` follows the output clock.
 #[wasm_bindgen]
 pub fn start_capture(
@@ -61,6 +85,9 @@ pub fn start_capture(
     sample_rate: u32,
     latency_ms: u32,
     buffer_size: u32,
+    echo: u8,
+    noise: u8,
+    gain: u8,
 ) -> Result<(), JsValue> {
     SESSION.with_borrow_mut(|slot| {
         let session = slot
@@ -73,6 +100,11 @@ pub fn start_capture(
             sample_rate: (sample_rate > 0).then_some(sample_rate),
             latency_ms,
             buffer_size,
+            processing: AudioInputProcessingOptions {
+                echo_cancellation: mode(echo)?,
+                noise_suppression: mode(noise)?,
+                automatic_gain_control: mode(gain)?,
+            },
         };
         session.frames_read = 0;
         session.samples_read = 0;
@@ -173,6 +205,9 @@ pub fn status() -> String {
                 )
             },
         );
+        let processing = input.and_then(AudioInputSession::processing_status).map_or_else(|| "null".to_string(), |value| format!("{{\"echo\":{},\"noise\":{},\"gain\":{}}}", value.echo_cancellation as u8, value.noise_suppression as u8, value.automatic_gain_control as u8));
+        let permission = session.app.world.resource::<AudioInput>().permission() as u8;
+        let permission_error = json_option(session.app.world.resource::<AudioInput>().error());
         let position = input.map_or_else(Default::default, AudioInputSession::position);
         let diagnostics = input.map_or_else(Default::default, AudioInputSession::diagnostics);
         let rms = if session.samples_read == 0 {
@@ -181,7 +216,7 @@ pub fn status() -> String {
             (session.energy / session.samples_read as f64).sqrt()
         };
         format!(
-            "{{\"alive\":true,\"capturing\":{},\"format\":{format},\"captured\":{},\"consumed\":{},\"dspSample\":{},\"overflowFrames\":{},\"overflows\":{},\"framesRead\":{},\"peak\":{},\"rms\":{},\"error\":{},\"readError\":{},\"lostNotices\":{},\"clockSamples\":{},\"clockRate\":{}}}",
+            "{{\"alive\":true,\"permission\":{permission},\"permissionError\":{permission_error},\"processing\":{processing},\"capturing\":{},\"format\":{format},\"captured\":{},\"consumed\":{},\"dspSample\":{},\"overflowFrames\":{},\"overflows\":{},\"framesRead\":{},\"peak\":{},\"rms\":{},\"error\":{},\"readError\":{},\"lostNotices\":{},\"clockSamples\":{},\"clockRate\":{}}}",
             input.is_some_and(AudioInputSession::is_capturing),
             position.captured,
             position.consumed,
