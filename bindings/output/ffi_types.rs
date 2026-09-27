@@ -148,7 +148,7 @@ pub struct FfiAudioVoicePreset {
     pub sends: *const FfiAudioVoiceSend,
     pub effect_count: u32,
     pub send_count: u32,
-    pub volume_modulators: *const FfiAudioVolumeModulator,
+    pub modulators: *const FfiAudioModulator,
     pub modulator_count: u32,
 }
 
@@ -515,11 +515,12 @@ pub struct FfiAudioClipAnalysisProgress {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioVolumeModulator {
+pub struct FfiAudioModulator {
     pub seed: u64,
     pub kind: u8,
     pub waveform: u8,
-    pub reserved: u16,
+    pub target: u8,
+    pub reserved: u8,
     pub min: f32,
     pub max: f32,
     pub rate_hz: f32,

@@ -62,7 +62,7 @@ typedef struct acacia_audio_onset_event acacia_audio_onset_event;
 typedef struct acacia_audio_onset_snapshot acacia_audio_onset_snapshot;
 typedef struct acacia_audio_clip_analysis_options acacia_audio_clip_analysis_options;
 typedef struct acacia_audio_clip_analysis_progress acacia_audio_clip_analysis_progress;
-typedef struct acacia_audio_volume_modulator acacia_audio_volume_modulator;
+typedef struct acacia_audio_modulator acacia_audio_modulator;
 typedef struct acacia_behavior_yield acacia_behavior_yield;
 typedef struct acacia_behavior_state acacia_behavior_state;
 typedef struct acacia_camera3_d acacia_camera3_d;
@@ -472,7 +472,7 @@ struct acacia_audio_voice_preset {
     const acacia_audio_voice_send* sends;
     uint32_t effect_count;
     uint32_t send_count;
-    const acacia_audio_volume_modulator* volume_modulators;
+    const acacia_audio_modulator* modulators;
     uint32_t modulator_count;
 };
 
@@ -901,11 +901,12 @@ struct acacia_audio_clip_analysis_progress {
     float rms;
 };
 
-struct acacia_audio_volume_modulator {
+struct acacia_audio_modulator {
     uint64_t seed;
     uint8_t kind;
     uint8_t waveform;
-    uint16_t reserved;
+    uint8_t target;
+    uint8_t reserved;
     float min;
     float max;
     float rate_hz;
@@ -2244,10 +2245,10 @@ int32_t acacia_audio_analysis_poll_onset(uint64_t id, acacia_audio_onset_event* 
 int32_t acacia_audio_analysis_read_spectrum(uint64_t id, acacia_audio_spectrum_snapshot* out, float* magnitudes, float* phases, int32_t capacity);
 int32_t acacia_audio_analysis_read_constant_q(uint64_t id, acacia_audio_constant_q_snapshot* out, float* magnitudes, float* phases, int32_t capacity);
 int32_t acacia_audio_analysis_read_loudness_histogram(uint64_t id, acacia_audio_loudness_snapshot* out, uint64_t* counts, int32_t capacity);
-acacia_status_code acacia_audio_voice_set_volume_modulator(uint32_t voice, uint32_t slot, const acacia_audio_volume_modulator* modulator);
-acacia_status_code acacia_audio_voice_get_volume_modulator(uint32_t voice, uint32_t slot, acacia_audio_volume_modulator* out);
-acacia_status_code acacia_audio_event_set_volume_modulator(uint32_t event, uint32_t slot, const acacia_audio_volume_modulator* modulator);
-acacia_status_code acacia_audio_event_get_volume_modulator(uint32_t event, uint32_t slot, acacia_audio_volume_modulator* out);
+acacia_status_code acacia_audio_voice_set_modulator(uint32_t voice, uint32_t slot, const acacia_audio_modulator* modulator);
+acacia_status_code acacia_audio_voice_get_modulator(uint32_t voice, uint32_t slot, acacia_audio_modulator* out);
+acacia_status_code acacia_audio_event_set_modulator(uint32_t event, uint32_t slot, const acacia_audio_modulator* modulator);
+acacia_status_code acacia_audio_event_get_modulator(uint32_t event, uint32_t slot, acacia_audio_modulator* out);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

@@ -529,7 +529,7 @@ fn play_voice_command_snapshot() {
         clip_channels: 2,
         start: VoiceStart {
             key_off: false,
-            volume_modulators: [None; crate::MAX_VOLUME_MODULATORS],
+            modulators: [None; crate::MAX_MODULATORS],
             effects: Default::default(),
             sends: Default::default(),
             spatializer: None,

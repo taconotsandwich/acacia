@@ -77,7 +77,7 @@ PlayVoice {
     clip_channels: 2,
     start: VoiceStart {
         key_off: false,
-        volume_modulators: [
+        modulators: [
             None,
             None,
             None,

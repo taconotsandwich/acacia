@@ -21,8 +21,8 @@ use crate::{BusId, VoiceId};
 #[derive(Debug)]
 pub struct ActiveVoice {
     pub(crate) key_off: bool,
-    pub(crate) volume_modulators:
-        [Option<crate::voice::modulation::ModulatorState>; crate::MAX_VOLUME_MODULATORS],
+    pub(crate) modulators:
+        [Option<crate::voice::modulation::ModulatorState>; crate::MAX_MODULATORS],
     pub(crate) pcm:
         [Option<Box<dyn crate::mixer::analysis::AudioAnalyzer>>; crate::pcm::MAX_SUBSCRIPTIONS],
     pub(crate) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
@@ -112,6 +112,7 @@ struct RenderScratch {
     channel_matched: Vec<f32>,
     processed: Vec<f32>,
     pre_fader: Vec<f32>,
+    pitch_source: Vec<f32>,
 }
 
 impl RenderScratch {
@@ -120,6 +121,8 @@ impl RenderScratch {
         reserve_vec_capacity(&mut self.channel_matched, limits.sample_capacity());
         reserve_vec_capacity(&mut self.processed, limits.sample_capacity());
         reserve_vec_capacity(&mut self.pre_fader, limits.sample_capacity());
+        reserve_vec_capacity(&mut self.pitch_source, limits.sample_capacity());
+        self.pitch_source.clear();
         self.clear();
     }
 

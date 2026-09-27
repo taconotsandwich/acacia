@@ -11,6 +11,41 @@ fn rms(samples: &[f32]) -> f64 {
 }
 
 #[test]
+fn rapidly_changing_rates_and_phases_match_fresh_filter_state() {
+    let input = tone(48_000, 3210.0, 1024);
+    let history = tone(48_000, 777.0, 256);
+    let mut reused = ResampleScratch::default();
+    for ratio in [
+        0.5, 1.0, 1.001, 3.99, 4.01, 7.99, 8.01, 16.0, 24.0, 4.01, 1.001,
+    ] {
+        for phase in [0.0, 0.125, 0.99, 0.5, 0.125] {
+            let convert = |scratch: &mut ResampleScratch| {
+                let mut output = Vec::with_capacity(8);
+                convert_source_format_into(
+                    &input,
+                    ResampleSpec {
+                        history: &history,
+                        input_channels: 1,
+                        source_rate: 48_000.0 * ratio,
+                        output_rate: 48_000,
+                        source_phase: phase,
+                        output_channels: 1,
+                        max_output_frames: 8,
+                    },
+                    &mut output,
+                    scratch,
+                );
+                output
+            };
+            assert_eq!(
+                convert(&mut reused),
+                convert(&mut ResampleScratch::default())
+            );
+        }
+    }
+}
+
+#[test]
 fn response_matches_analytic_bandlimited_signals_and_rejects_aliases() {
     prepare_resampling();
     let mut scratch = ResampleScratch::default();

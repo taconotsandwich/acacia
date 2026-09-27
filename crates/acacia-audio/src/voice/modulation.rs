@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const MAX_VOLUME_MODULATORS: usize = 8;
+pub const MAX_MODULATORS: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -12,11 +12,46 @@ pub enum LfoWaveform {
     Square,
 }
 
-/// A sample-rate gain multiplier. Slots multiply together with the voice's
-/// ordinary volume and clock fades. Replacing a slot restarts its phase.
+/// The source's output multiplies the voice's base value. Pitch is clamped
+/// to the engine's supported playback ratio after modulation and Doppler.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[repr(u8)]
+pub enum ModulationTarget {
+    Volume,
+    Pitch,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Modulator {
+    pub target: ModulationTarget,
+    pub source: ModulatorSource,
+}
+
+impl Modulator {
+    pub fn volume(source: ModulatorSource) -> Self {
+        Self {
+            target: ModulationTarget::Volume,
+            source,
+        }
+    }
+
+    pub fn pitch(source: ModulatorSource) -> Self {
+        Self {
+            target: ModulationTarget::Pitch,
+            source,
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), crate::AudioError> {
+        self.source.validate()
+    }
+}
+
+/// A sample-rate control signal. Installing a slot restarts its phase.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum VolumeModulator {
+pub enum ModulatorSource {
     Lfo {
         waveform: LfoWaveform,
         frequency_hz: f32,
@@ -44,7 +79,7 @@ pub enum VolumeModulator {
     },
 }
 
-impl VolumeModulator {
+impl ModulatorSource {
     pub fn validate(&self) -> Result<(), crate::AudioError> {
         let range = |min: f32, max: f32| {
             min.is_finite() && max.is_finite() && 0.0 <= min && min <= max && max <= 16.0
@@ -83,7 +118,7 @@ impl VolumeModulator {
             Ok(())
         } else {
             Err(crate::AudioError::InvalidParameter {
-                name: "volume modulator",
+                name: "modulator",
                 reason: "invalid gain bounds, frequency, phase or envelope duration/level",
             })
         }
@@ -92,7 +127,7 @@ impl VolumeModulator {
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ModulatorState {
-    definition: VolumeModulator,
+    definition: Modulator,
     seconds: f64,
     phase: f64,
     random_state: u64,
@@ -101,13 +136,13 @@ pub(crate) struct ModulatorState {
 }
 
 impl ModulatorState {
-    pub(crate) fn new(definition: VolumeModulator) -> Self {
-        let phase = match definition {
-            VolumeModulator::Lfo { phase, .. } => f64::from(phase),
+    pub(crate) fn new(definition: Modulator) -> Self {
+        let phase = match definition.source {
+            ModulatorSource::Lfo { phase, .. } => f64::from(phase),
             _ => 0.0,
         };
-        let mut random_state = match definition {
-            VolumeModulator::Random { seed, .. } => seed,
+        let mut random_state = match definition.source {
+            ModulatorSource::Random { seed, .. } => seed,
             _ => 0,
         };
         let random_value = random(&mut random_state);
@@ -121,15 +156,20 @@ impl ModulatorState {
         }
     }
 
+    pub(crate) fn target(&self) -> ModulationTarget {
+        self.definition.target
+    }
+
     pub(crate) fn key_off(&mut self) {
-        if self.release.is_none() && matches!(self.definition, VolumeModulator::Ahdsr { .. }) {
+        if self.release.is_none() && matches!(self.definition.source, ModulatorSource::Ahdsr { .. })
+        {
             self.release = Some((self.seconds, self.value()));
         }
     }
 
     fn value(&self) -> f32 {
-        match self.definition {
-            VolumeModulator::Lfo {
+        match self.definition.source {
+            ModulatorSource::Lfo {
                 waveform, min, max, ..
             } => {
                 let value = match waveform {
@@ -146,8 +186,8 @@ impl ModulatorState {
                 };
                 min + (max - min) * value as f32
             }
-            VolumeModulator::Random { min, max, .. } => min + (max - min) * self.random_value,
-            VolumeModulator::Ahdsr {
+            ModulatorSource::Random { min, max, .. } => min + (max - min) * self.random_value,
+            ModulatorSource::Ahdsr {
                 attack,
                 hold,
                 decay,
@@ -183,10 +223,10 @@ impl ModulatorState {
         let value = self.value();
         let seconds = 1.0 / f64::from(sample_rate.max(1));
         self.seconds += seconds;
-        let frequency = match self.definition {
-            VolumeModulator::Lfo { frequency_hz, .. } => frequency_hz,
-            VolumeModulator::Random { rate_hz, .. } => rate_hz,
-            VolumeModulator::Ahdsr { .. } => 0.0,
+        let frequency = match self.definition.source {
+            ModulatorSource::Lfo { frequency_hz, .. } => frequency_hz,
+            ModulatorSource::Random { rate_hz, .. } => rate_hz,
+            ModulatorSource::Ahdsr { .. } => 0.0,
         };
         self.phase += f64::from(frequency) * seconds;
         // Roundoff from repeated phase increments must not delay an exact

@@ -113,13 +113,13 @@ impl AudioEvents {
         let (volume, pitch) = self.apply_automation(instance, mixer)?;
         for voice in &mut instance.voices {
             for (slot, (current, desired)) in voice
-                .volume_modulators
+                .modulators
                 .iter_mut()
-                .zip(instance.volume_modulators)
+                .zip(instance.modulators)
                 .enumerate()
             {
                 if *current != desired {
-                    audio.set_volume_modulator(voice.id, slot, desired)?;
+                    audio.set_modulator(voice.id, slot, desired)?;
                     *current = desired;
                 }
             }
@@ -189,7 +189,7 @@ impl AudioEvents {
                 .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?;
             let options = PlayOptions {
                 preset: Some(crate::VoicePreset {
-                    volume_modulators: instance.volume_modulators.to_vec(),
+                    modulators: instance.modulators.to_vec(),
                     ..Default::default()
                 }),
                 use_clip_markers: false,
@@ -234,7 +234,7 @@ impl AudioEvents {
             };
             let voice = audio.play_event_voice(&clip, &options, instance.key_off)?;
             instance.voices.push(EventVoice {
-                volume_modulators: instance.volume_modulators,
+                modulators: instance.modulators,
                 id: voice,
                 monitor: audio
                     .voice_monitor(voice)

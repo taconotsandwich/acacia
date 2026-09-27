@@ -3,8 +3,8 @@ use acacia_audio::ffi::*;
 use acacia_audio::{AudioCommand, DspEffectKind};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
-    FfiAudioEffectHandle, FfiAudioEffectParameter, FfiAudioEffectPreset, FfiAudioVoicePreset,
-    FfiAudioVoiceSend, FfiAudioVolumeModulator, StatusCode,
+    FfiAudioEffectHandle, FfiAudioEffectParameter, FfiAudioEffectPreset, FfiAudioModulator,
+    FfiAudioVoicePreset, FfiAudioVoiceSend, StatusCode,
 };
 
 #[test]
@@ -27,10 +27,11 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
         level: 0.5,
         pre_fader: 1,
     };
-    let modulator = FfiAudioVolumeModulator {
+    let modulator = FfiAudioModulator {
         seed: 123,
         kind: 3,
         waveform: 0,
+        target: 0,
         reserved: 0,
         min: 0.25,
         max: 0.25,
@@ -43,7 +44,7 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
         release: 0.0,
     };
     let mut preset = FfiAudioVoicePreset {
-        volume_modulators: &modulator,
+        modulators: &modulator,
         modulator_count: 1,
         effects: &effect,
         effect_count: 1,
@@ -75,7 +76,7 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
         assert_eq!(acacia_audio_effect_get_param(handle, 0), -6.0);
         assert_eq!(acacia_audio_effect_get_bypass(handle), 1);
         assert_eq!(acacia_audio_voice_get_send(voice, 0, 1), 0.5);
-        let empty = FfiAudioVolumeModulator {
+        let empty = FfiAudioModulator {
             seed: 0,
             kind: 0,
             min: 0.0,
@@ -83,7 +84,7 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
             ..modulator
         };
         let (status, copied) = kept(empty, |out| {
-            acacia_audio_voice_get_volume_modulator(voice, 0, out)
+            acacia_audio_voice_get_modulator(voice, 0, out)
         });
         assert_eq!(status, StatusCode::Ok);
         assert_eq!((copied.kind, copied.min, copied.seed), (3, 0.25, 123));
@@ -115,7 +116,7 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
         preset.send_count = 0;
         // A zero-kind slot leaves a hole without renumbering subsequent entries.
         let sparse = [empty, modulator];
-        preset.volume_modulators = sparse.as_ptr();
+        preset.modulators = sparse.as_ptr();
         preset.modulator_count = 2;
         assert_eq!(
             // SAFETY: the effect and send counts are zero, and the modulator
@@ -124,15 +125,18 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
             StatusCode::Ok
         );
         let AudioCommand::SetVoicePreset {
-            volume_modulators, ..
+            modulators, ..
         } = rx.recv().unwrap()
         else {
             panic!("preset command");
         };
-        assert_eq!(volume_modulators[0], None);
+        assert_eq!(modulators[0], None);
         assert!(matches!(
-            volume_modulators[1],
-            Some(acacia_audio::VolumeModulator::Random { seed: 123, .. })
+            modulators[1],
+            Some(acacia_audio::Modulator {
+                source: acacia_audio::ModulatorSource::Random { seed: 123, .. },
+                ..
+            })
         ));
         preset.modulator_count = 0;
         assert_eq!(

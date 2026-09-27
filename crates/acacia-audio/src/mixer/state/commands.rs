@@ -189,16 +189,16 @@ impl MixerEngine {
                 }
                 self.reclaimer.defer(Reclaim::FadeCurve(curve));
             }
-            AudioCommand::SetVoiceVolumeModulator {
+            AudioCommand::SetVoiceModulator {
                 voice_id,
                 slot,
                 modulator,
             } => {
-                if slot < crate::MAX_VOLUME_MODULATORS
+                if slot < crate::MAX_MODULATORS
                     && modulator.is_none_or(|m| m.validate().is_ok())
                     && let Some(voice) = self.voice_mut(&voice_id)
                 {
-                    voice.volume_modulators[slot] =
+                    voice.modulators[slot] =
                         modulator.map(crate::voice::modulation::ModulatorState::new);
                     if voice.key_off {
                         voice.key_off();

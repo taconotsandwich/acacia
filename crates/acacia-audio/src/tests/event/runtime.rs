@@ -75,7 +75,7 @@ impl Harness {
 
 fn definition(instrument: Instrument) -> AudioEventDefinition {
     AudioEventDefinition {
-        volume_modulators: Vec::new(),
+        modulators: Vec::new(),
         spatializer: None,
         name: "test".into(),
         bus: "Master".into(),

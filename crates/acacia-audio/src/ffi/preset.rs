@@ -29,8 +29,8 @@ unsafe fn slice<'a, T>(data: *const T, count: u32, max: u32) -> Result<&'a [T], 
 unsafe fn resolve(preset: &FfiAudioVoicePreset) -> Result<VoicePreset, AudioError> {
     let mut resolved = VoicePreset::default();
     // SAFETY: the caller's contract covers the modulator array.
-    for modulator in unsafe { slice(preset.volume_modulators, preset.modulator_count, 8)? } {
-        resolved.volume_modulators.push(
+    for modulator in unsafe { slice(preset.modulators, preset.modulator_count, 8)? } {
+        resolved.modulators.push(
             super::modulation::resolve(*modulator)
                 .map_err(|_| invalid("invalid preset modulator"))?,
         );

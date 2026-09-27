@@ -164,7 +164,7 @@ fn start_stream_voice(
         release: None,
         start: VoiceStart {
             key_off: false,
-            volume_modulators: Default::default(),
+            modulators: Default::default(),
             effects: Default::default(),
             sends: Default::default(),
             spatializer: None,

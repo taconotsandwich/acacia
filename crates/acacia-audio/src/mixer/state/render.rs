@@ -6,6 +6,7 @@ use crate::spatial::panning::constant_power_pan;
 use crate::spatial::voice::SpatialVoiceState;
 mod gains;
 mod routing;
+mod source;
 mod stream;
 use crate::voice::stream::StreamingReadStatus;
 use gains::apply_voice_gains;
@@ -275,8 +276,6 @@ fn render_voice_to_scratch(
         return VoiceRenderResult::Skipped;
     }
 
-    let stop_frame =
-        (voice.state == VoiceState::Stopping).then_some(voice.fade.remaining_samples() as usize);
     if voice.tail_remaining.is_some() {
         scratch.clear();
         return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
@@ -294,173 +293,32 @@ fn render_voice_to_scratch(
         return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
     }
 
-    let doppler = match &voice.spatial {
-        Some(spatial) => doppler_pitch(
-            spatial.position,
-            spatial.velocity,
-            listener.position,
-            listener.velocity,
-            speed_of_sound,
-        ),
-        None => 1.0,
+    let result = if voice
+        .modulators
+        .iter()
+        .flatten()
+        .any(|m| m.target() == crate::ModulationTarget::Pitch)
+    {
+        source::render_pitch_source(voice, shape, listener, speed_of_sound, scratch)
+    } else {
+        source::render_source(voice, shape, listener, speed_of_sound, scratch)
     };
-    let pitch = (voice.pitch * doppler).clamp(1.0 / 16.0, shape.max_pitch);
-    let mut effective_src_rate = effective_source_rate(voice.clip_sample_rate, pitch);
-    let frame_channels = u64::from(voice.clip_channels);
-    let progress_start = (voice.playback_position / frame_channels) as f64 + voice.resample_phase;
-    let progress_loop = voice.loop_region.clone().or_else(|| {
-        if let VoiceSampleSource::Buffer(data) = &voice.sample_source {
-            voice
-                .looping
-                .then_some(0..(data.len() / clip_channels) as u64)
-        } else {
-            None
-        }
-    });
-    let source_frames = shape.frames.min(stop_frame.unwrap_or(usize::MAX));
-    scratch.clear();
-
-    let (source_finished, underrun_frames) = match &mut voice.sample_source {
-        VoiceSampleSource::Oscillator(oscillator) => {
-            // Oscillators run directly at the output rate; pitch changes their
-            // frequency without changing elapsed playback time or resampling.
-            effective_src_rate = f64::from(shape.sample_rate);
-            for _ in 0..source_frames {
-                let value = oscillator.sample(shape.sample_rate, pitch);
-                scratch
-                    .channel_matched
-                    .extend(std::iter::repeat_n(value, shape.channels));
-            }
-            voice.playback_position = voice.playback_position.saturating_add(source_frames as u64);
-            (false, 0)
-        }
-        VoiceSampleSource::Buffer(clip_data) => {
-            let total_frames = (clip_data.len() / clip_channels) as u64;
-            let mut start_frame = voice.playback_position / frame_channels;
-            let loop_start = voice.loop_region.as_ref().map_or(0, |region| region.start);
-            let loop_end = voice
-                .loop_region
-                .as_ref()
-                .map_or(total_frames, |region| region.end);
-            if voice.looping {
-                if start_frame >= loop_end {
-                    start_frame = loop_start + (start_frame - loop_start) % (loop_end - loop_start);
-                }
-            } else if start_frame >= total_frames {
-                scratch.clear();
-                return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
-            }
-            let input_frames = streaming_input_frames(
-                source_frames,
-                voice.resample_phase,
-                effective_src_rate,
-                shape.sample_rate,
-            );
-            copy_buffer_frames(
-                clip_data,
-                clip_channels,
-                start_frame,
-                input_frames,
-                voice.looping.then_some(loop_start..loop_end),
-                &mut scratch.decoded,
-            );
-            if scratch.decoded.is_empty() {
-                scratch.clear();
-                return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
-            }
-            convert_source_format_into(
-                &scratch.decoded,
-                ResampleSpec {
-                    history: voice.resample_history.samples(),
-                    input_channels: clip_channels,
-                    source_rate: effective_src_rate,
-                    output_rate: shape.sample_rate,
-                    source_phase: voice.resample_phase,
-                    output_channels: shape.channels,
-                    max_output_frames: source_frames,
-                },
-                &mut scratch.channel_matched,
-                &mut scratch.resample,
-            );
-            let decoded_frames = scratch.decoded.len() / clip_channels;
-            let rendered_frames = scratch.channel_matched.len() / shape.channels;
-            let next_source_position = resample::snap_source_frame(
-                voice.resample_phase
-                    + rendered_frames as f64 * effective_src_rate / shape.sample_rate as f64,
-            );
-            let consumed_frames = (next_source_position.floor() as usize).min(decoded_frames);
-            voice
-                .resample_history
-                .advance(&scratch.decoded, consumed_frames, clip_channels);
-            voice.resample_phase = next_source_position - consumed_frames as f64;
-            let next_frame = start_frame.saturating_add(consumed_frames as u64);
-            voice.playback_position = if voice.looping {
-                if next_frame >= loop_end {
-                    (loop_start + (next_frame - loop_start) % (loop_end - loop_start))
-                        * frame_channels
-                } else {
-                    next_frame * frame_channels
-                }
-            } else {
-                next_frame.min(total_frames) * frame_channels
-            };
-            (!voice.looping && next_frame >= total_frames, 0)
-        }
-        VoiceSampleSource::Stream(_) => {
-            match stream::render_stream(
-                voice,
-                RenderCallbackShape {
-                    frames: source_frames,
-                    ..shape
-                },
-                effective_src_rate,
-                scratch,
-            ) {
-                stream::StreamRenderResult::Finished => {
-                    scratch.clear();
-                    return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
-                }
-                stream::StreamRenderResult::Skipped => return VoiceRenderResult::Skipped,
-                stream::StreamRenderResult::Rendered {
-                    finished,
-                    underrun_frames,
-                    source_rate,
-                } => {
-                    effective_src_rate = source_rate;
-                    (finished, underrun_frames)
-                }
-            }
-        }
+    let (finished, underruns) = match result {
+        source::SourceRenderResult::Finished => (true, 0),
+        source::SourceRenderResult::Skipped => return VoiceRenderResult::Skipped,
+        source::SourceRenderResult::Rendered {
+            finished,
+            underrun_frames,
+        } => (finished, underrun_frames),
     };
-
-    if source_finished {
-        voice.resample_phase = 0.0;
-    }
-    if let Some(monitor) = &voice.monitor {
-        let rate = f64::from(voice.clip_sample_rate);
-        monitor.record_progress(
-            crate::voice::monitor::RenderProgress {
-                start: progress_start / rate,
-                end: ((voice.playback_position / frame_channels) as f64 + voice.resample_phase)
-                    / rate,
-                step: effective_src_rate / f64::from(shape.sample_rate) / rate,
-                frames: scratch.channel_matched.len() / shape.channels,
-                dsp_sample: shape.dsp_sample,
-                loop_region: progress_loop
-                    .map(|region| region.start as f64 / rate..region.end as f64 / rate),
-                looping: voice.looping,
-            },
-            voice.marker_writer.as_mut(),
-        );
-    }
     process_voice(
         voice,
         shape,
         listener,
         scratch,
         spatial_state,
-        source_finished,
-        underrun_frames,
+        finished,
+        underruns,
     )
 }
 
@@ -519,43 +377,4 @@ fn process_voice(
         finished,
         underrun_frames,
     }
-}
-
-fn copy_buffer_frames(
-    clip_data: &[f32],
-    channels: usize,
-    start_frame: u64,
-    requested_frames: usize,
-    loop_region: Option<std::ops::Range<u64>>,
-    output: &mut Vec<f32>,
-) {
-    let total_frames = (clip_data.len() / channels) as u64;
-    let mut frame = start_frame;
-    let mut copied = 0;
-    while copied < requested_frames {
-        let available = loop_region
-            .as_ref()
-            .map_or(total_frames, |region| region.end)
-            .saturating_sub(frame);
-        if available == 0 {
-            if let Some(region) = &loop_region {
-                frame = region.start;
-                continue;
-            }
-            break;
-        }
-        // The cap is a `usize`, so the capped count fits one.
-        let count = available.min((requested_frames - copied) as u64) as usize;
-        // `frame` is below the loop end or the clip length, both inside the
-        // in-memory clip, so it fits a `usize`.
-        let sample_start = frame as usize * channels;
-        let sample_end = sample_start + count * channels;
-        output.extend_from_slice(&clip_data[sample_start..sample_end]);
-        frame += count as u64;
-        copied += count;
-    }
-}
-
-fn effective_source_rate(clip_sample_rate: u32, pitch: f32) -> f64 {
-    (f64::from(clip_sample_rate) * f64::from(pitch)).clamp(1.0, f64::from(u32::MAX))
 }

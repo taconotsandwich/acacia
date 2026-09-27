@@ -118,7 +118,7 @@ impl AudioState {
         let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0);
         let start = VoiceStart {
             key_off: false,
-            volume_modulators: [None; crate::MAX_VOLUME_MODULATORS],
+            modulators: [None; crate::MAX_MODULATORS],
             effects: Default::default(),
             sends: [None; crate::voice::routing::MAX_VOICE_SENDS],
             spatializer: None,
@@ -148,7 +148,7 @@ impl AudioState {
         self.tracked_voices.insert(
             voice_id,
             TrackedVoice {
-                volume_modulators: [None; crate::MAX_VOLUME_MODULATORS],
+                modulators: [None; crate::MAX_MODULATORS],
                 oscillator: None,
                 fade_points: Default::default(),
                 pcm: std::array::from_fn(|_| None),

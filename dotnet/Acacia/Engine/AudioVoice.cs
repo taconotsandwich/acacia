@@ -10,25 +10,25 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Runtime voice identifier.</summary>
     public AudioVoiceId Id { get; }
 
-    /// <summary>Install or clear one of eight gain modulators, restarting its phase. Schedule playback in the future to configure slots before the first sample.</summary>
-    public unsafe void SetVolumeModulator(int slot, AudioVolumeModulator? modulator)
+    /// <summary>Install or clear one of eight modulators, restarting its phase. Schedule playback in the future to configure slots before the first sample.</summary>
+    public unsafe void SetModulator(int slot, AudioModulator? modulator)
     {
-        AudioVolumeModulator.ValidateSlot(slot);
-        FfiAudioVolumeModulator value = modulator?.ToNative() ?? default;
+        AudioModulator.ValidateSlot(slot);
+        FfiAudioModulator value = modulator?.ToNative() ?? default;
         ThrowIfInvalid();
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_volume_modulator(Id.NativeValue, (uint)slot, (IntPtr)(&value)),
-            "Volume modulator change failed");
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_modulator(Id.NativeValue, (uint)slot, (IntPtr)(&value)),
+            "Modulator change failed");
     }
 
     /// <summary>Read the accepted configuration, or null for an empty slot.</summary>
-    public unsafe AudioVolumeModulator? GetVolumeModulator(int slot)
+    public unsafe AudioModulator? GetModulator(int slot)
     {
-        AudioVolumeModulator.ValidateSlot(slot);
+        AudioModulator.ValidateSlot(slot);
         ThrowIfInvalid();
-        FfiAudioVolumeModulator value;
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_get_volume_modulator(Id.NativeValue, (uint)slot, (IntPtr)(&value)),
-            "Volume modulator read failed");
-        return AudioVolumeModulator.FromNative(value);
+        FfiAudioModulator value;
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_get_modulator(Id.NativeValue, (uint)slot, (IntPtr)(&value)),
+            "Modulator read failed");
+        return AudioModulator.FromNative(value);
     }
 
     /// <summary>Read or retune a live oscillator, preserving its phase. Other voice sources reject this operation.</summary>

@@ -108,9 +108,10 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
         .enumerate()
     {
         let modulation: f32 = voice
-            .volume_modulators
+            .modulators
             .iter_mut()
             .flatten()
+            .filter(|m| m.target() == crate::ModulationTarget::Volume)
             .map(|m| m.next(shape.sample_rate))
             .product();
         let volume = modulation

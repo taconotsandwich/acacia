@@ -8,12 +8,12 @@ public sealed class AudioPresetTests
     [Fact]
     public void EmptyModulatorSlotsPreserveTheIndicesOfLaterSlots()
     {
-        var modulator = new AudioRandomModulator(0.25f, 0.5f, 2, 123);
-        using var scope = new AudioPresetScope(new AudioVoicePreset { VolumeModulators = [null, modulator] });
+        var modulator = new AudioRandomModulator(0.25f, 0.5f, 2, 123) { Target = AudioModulationTarget.Pitch };
+        using var scope = new AudioPresetScope(new AudioVoicePreset { Modulators = [null, modulator] });
         var preset = Marshal.PtrToStructure<FfiAudioVoicePreset>(scope.Pointer);
         Assert.Equal(2u, preset.ModulatorCount);
-        Assert.Null(AudioVolumeModulator.FromNative(Marshal.PtrToStructure<FfiAudioVolumeModulator>(preset.VolumeModulators)));
-        Assert.Equal(modulator, AudioVolumeModulator.FromNative(Marshal.PtrToStructure<FfiAudioVolumeModulator>(preset.VolumeModulators + Marshal.SizeOf<FfiAudioVolumeModulator>())));
+        Assert.Null(AudioModulator.FromNative(Marshal.PtrToStructure<FfiAudioModulator>(preset.Modulators)));
+        Assert.Equal(modulator, AudioModulator.FromNative(Marshal.PtrToStructure<FfiAudioModulator>(preset.Modulators + Marshal.SizeOf<FfiAudioModulator>())));
     }
 
     [Fact]
@@ -51,15 +51,15 @@ public sealed class AudioPresetTests
                 ImpulseResponse = "room/音楽",
             } },
             Sends = new[] { new AudioVoiceSend(AudioBusId.Master, 0.5f, true) },
-            VolumeModulators = [new AudioAhdsrModulator(0.1f, 0.2f, 0.3f, 0.5f, 0.4f)],
+            Modulators = [new AudioAhdsrModulator(0.1f, 0.2f, 0.3f, 0.5f, 0.4f)],
         };
         using var scope = new AudioPresetScope(preset);
         FfiAudioVoicePreset value = Marshal.PtrToStructure<FfiAudioVoicePreset>(scope.Pointer);
         Assert.Equal(1u, value.EffectCount);
         Assert.Equal(1u, value.SendCount);
         Assert.Equal(1u, value.ModulatorCount);
-        var modulator = Marshal.PtrToStructure<FfiAudioVolumeModulator>(value.VolumeModulators);
-        Assert.Equal(preset.VolumeModulators[0], AudioVolumeModulator.FromNative(modulator));
+        var modulator = Marshal.PtrToStructure<FfiAudioModulator>(value.Modulators);
+        Assert.Equal(preset.Modulators[0], AudioModulator.FromNative(modulator));
         Assert.Equal(40, Marshal.SizeOf<FfiAudioVoicePreset>());
         FfiAudioEffectPreset effect = Marshal.PtrToStructure<FfiAudioEffectPreset>(value.Effects);
         Assert.Equal((byte)AudioEffectType.ConvolutionReverb, effect.Kind);
@@ -85,7 +85,7 @@ public sealed class AudioPresetTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioVoicePreset { Effects = new[] { new AudioEffectPreset(AudioEffectType.Custom) } }));
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioVoicePreset { Effects = new AudioEffectPreset[9] }));
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioVoicePreset { Sends = new AudioVoiceSend[9] }));
-        Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioVoicePreset { VolumeModulators = new AudioVolumeModulator[9] }));
+        Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioVoicePreset { Modulators = new AudioModulator[9] }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioVoicePreset { Effects = new[] { new AudioEffectPreset(AudioEffectType.Gain) { Parameters = new[] { new AudioEffectParameter(-1, 0) } } } }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioVoicePreset { Sends = new[] { new AudioVoiceSend(AudioBusId.Master, float.NaN) } }));
         Assert.Throws<InvalidOperationException>(() => default(AudioVoice).ApplyPreset(new AudioVoicePreset()));

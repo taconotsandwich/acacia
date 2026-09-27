@@ -179,7 +179,7 @@ impl AudioState {
             ),
         };
         let tracked = TrackedVoice {
-            volume_modulators: preset.volume_modulators,
+            modulators: preset.modulators,
             oscillator: source.oscillator(),
             fade_points: Default::default(),
             pcm: std::array::from_fn(|_| None),
@@ -192,7 +192,7 @@ impl AudioState {
         };
         let start = VoiceStart {
             key_off,
-            volume_modulators: preset.volume_modulators,
+            modulators: preset.modulators,
             effects: preset.chain,
             sends: preset.sends,
             spatializer,

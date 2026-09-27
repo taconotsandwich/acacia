@@ -1,54 +1,65 @@
 use super::{status_from_audio_error, value};
-use crate::{AudioState, LfoWaveform, VoiceId, VolumeModulator};
+use crate::{AudioState, LfoWaveform, ModulationTarget, Modulator, ModulatorSource, VoiceId};
 use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::ffi::access::read_resource_optional;
-use acacia_scripting_core::{FfiAudioVolumeModulator, StatusCode};
+use acacia_scripting_core::{FfiAudioModulator, StatusCode};
 
-pub(super) fn resolve(
-    value: FfiAudioVolumeModulator,
-) -> Result<Option<VolumeModulator>, StatusCode> {
-    Ok(Some(match value.kind {
-        0 => return Ok(None),
-        1 => VolumeModulator::Lfo {
-            waveform: match value.waveform {
-                0 => LfoWaveform::Sine,
-                1 => LfoWaveform::Triangle,
-                2 => LfoWaveform::Saw,
-                3 => LfoWaveform::Square,
-                _ => return Err(value::invalid("invalid LFO waveform")),
+pub(super) fn resolve(value: FfiAudioModulator) -> Result<Option<Modulator>, StatusCode> {
+    if value.kind == 0 {
+        return Ok(None);
+    }
+    let target = match value.target {
+        0 => ModulationTarget::Volume,
+        1 => ModulationTarget::Pitch,
+        _ => return Err(value::invalid("invalid modulator target")),
+    };
+    Ok(Some(Modulator {
+        target,
+        source: match value.kind {
+            1 => ModulatorSource::Lfo {
+                waveform: match value.waveform {
+                    0 => LfoWaveform::Sine,
+                    1 => LfoWaveform::Triangle,
+                    2 => LfoWaveform::Saw,
+                    3 => LfoWaveform::Square,
+                    _ => return Err(value::invalid("invalid LFO waveform")),
+                },
+                frequency_hz: value.rate_hz,
+                phase: value.phase,
+                min: value.min,
+                max: value.max,
             },
-            frequency_hz: value.rate_hz,
-            phase: value.phase,
-            min: value.min,
-            max: value.max,
+            2 => ModulatorSource::Ahdsr {
+                attack: value.attack,
+                hold: value.hold,
+                decay: value.decay,
+                sustain: value.sustain,
+                release: value.release,
+            },
+            3 => ModulatorSource::Random {
+                min: value.min,
+                max: value.max,
+                rate_hz: value.rate_hz,
+                seed: value.seed,
+            },
+            _ => return Err(value::invalid("invalid modulator kind")),
         },
-        2 => VolumeModulator::Ahdsr {
-            attack: value.attack,
-            hold: value.hold,
-            decay: value.decay,
-            sustain: value.sustain,
-            release: value.release,
-        },
-        3 => VolumeModulator::Random {
-            min: value.min,
-            max: value.max,
-            rate_hz: value.rate_hz,
-            seed: value.seed,
-        },
-        _ => return Err(value::invalid("invalid volume modulator kind")),
     }))
 }
 
-pub(super) fn encode(value: Option<VolumeModulator>) -> FfiAudioVolumeModulator {
-    match value {
-        None => empty(),
-        Some(VolumeModulator::Lfo {
+pub(super) fn encode(value: Option<Modulator>) -> FfiAudioModulator {
+    let Some(value) = value else {
+        return empty();
+    };
+    let target = value.target as u8;
+    let encoded = match value.source {
+        ModulatorSource::Lfo {
             waveform,
             frequency_hz,
             phase,
             min,
             max,
-        }) => FfiAudioVolumeModulator {
+        } => FfiAudioModulator {
             kind: 1,
             waveform: waveform as u8,
             rate_hz: frequency_hz,
@@ -57,13 +68,13 @@ pub(super) fn encode(value: Option<VolumeModulator>) -> FfiAudioVolumeModulator 
             max,
             ..empty()
         },
-        Some(VolumeModulator::Ahdsr {
+        ModulatorSource::Ahdsr {
             attack,
             hold,
             decay,
             sustain,
             release,
-        }) => FfiAudioVolumeModulator {
+        } => FfiAudioModulator {
             kind: 2,
             attack,
             hold,
@@ -72,12 +83,12 @@ pub(super) fn encode(value: Option<VolumeModulator>) -> FfiAudioVolumeModulator 
             release,
             ..empty()
         },
-        Some(VolumeModulator::Random {
+        ModulatorSource::Random {
             min,
             max,
             rate_hz,
             seed,
-        }) => FfiAudioVolumeModulator {
+        } => FfiAudioModulator {
             kind: 3,
             min,
             max,
@@ -85,15 +96,16 @@ pub(super) fn encode(value: Option<VolumeModulator>) -> FfiAudioVolumeModulator 
             seed,
             ..empty()
         },
-    }
+    };
+    FfiAudioModulator { target, ..encoded }
 }
 
 /// Replaces the modulator in `slot`; a null `modulator` clears it.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_set_volume_modulator(
+pub extern "C" fn acacia_audio_voice_set_modulator(
     voice: u32,
     slot: u32,
-    modulator: In<'_, FfiAudioVolumeModulator>,
+    modulator: In<'_, FfiAudioModulator>,
 ) -> StatusCode {
     let modulator = match modulator.copied().map(resolve) {
         None => None,
@@ -101,19 +113,19 @@ pub extern "C" fn acacia_audio_voice_set_volume_modulator(
         Some(Err(error)) => return error,
     };
     super::voice::with_audio_state_mut(|audio| {
-        audio.set_volume_modulator(VoiceId(voice), slot as usize, modulator)
+        audio.set_modulator(VoiceId(voice), slot as usize, modulator)
     })
 }
 
 /// Writes the modulator in `slot` to `out`. Kind zero means an empty slot.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_get_volume_modulator(
+pub extern "C" fn acacia_audio_voice_get_modulator(
     voice: u32,
     slot: u32,
-    out: Out<'_, FfiAudioVolumeModulator>,
+    out: Out<'_, FfiAudioModulator>,
 ) -> StatusCode {
     let result = read_resource_optional::<AudioState, _>(|audio| {
-        audio.volume_modulator(VoiceId(voice), slot as usize)
+        audio.modulator(VoiceId(voice), slot as usize)
     })
     .flatten()
     .ok_or_else(|| {
@@ -127,11 +139,12 @@ pub extern "C" fn acacia_audio_voice_get_volume_modulator(
     value::write(out, result)
 }
 
-fn empty() -> FfiAudioVolumeModulator {
-    FfiAudioVolumeModulator {
+fn empty() -> FfiAudioModulator {
+    FfiAudioModulator {
         seed: 0,
         kind: 0,
         waveform: 0,
+        target: 0,
         reserved: 0,
         min: 0.0,
         max: 0.0,

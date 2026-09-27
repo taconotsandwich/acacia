@@ -2,6 +2,9 @@ use super::*;
 use crate::{AudioClip, AudioCommand, AudioConfig, AudioState, MixerEngine, PlayOptions};
 use std::sync::Arc;
 
+#[path = "pitch_modulation.rs"]
+mod pitch;
+
 #[test]
 fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
     let config = AudioConfig::default();
@@ -11,16 +14,16 @@ fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
     let clip = AudioClip::buffered(Arc::from([1.0; 1024]), 48_000, 1, 1024, 1024.0 / 48_000.0);
     let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
     audio
-        .set_volume_modulator(
+        .set_modulator(
             voice,
             0,
-            Some(VolumeModulator::Ahdsr {
+            Some(Modulator::volume(crate::ModulatorSource::Ahdsr {
                 attack: 0.001,
                 hold: 0.0,
                 decay: 0.0,
                 sustain: 1.0,
                 release: 0.001,
-            }),
+            })),
         )
         .unwrap();
     for command in receiver.try_iter() {
@@ -66,23 +69,23 @@ fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
 
 #[test]
 fn lfo_and_envelope_have_sample_rate_shapes_and_release_from_current_level() {
-    let mut lfo = ModulatorState::new(VolumeModulator::Lfo {
+    let mut lfo = ModulatorState::new(Modulator::volume(crate::ModulatorSource::Lfo {
         waveform: LfoWaveform::Sine,
         frequency_hz: 1.0,
         phase: 0.0,
         min: 0.0,
         max: 1.0,
-    });
+    }));
     for value in [0.0, 0.5, 1.0, 0.5, 0.0] {
         assert!((lfo.next(4) - value).abs() < 1e-6);
     }
-    let envelope = VolumeModulator::Ahdsr {
+    let envelope = Modulator::volume(crate::ModulatorSource::Ahdsr {
         attack: 0.25,
         hold: 0.25,
         decay: 0.25,
         sustain: 0.5,
         release: 0.25,
-    };
+    });
     let mut state = ModulatorState::new(envelope);
     for value in [0.0, 0.5, 1.0, 1.0, 1.0, 0.75, 0.5] {
         assert_eq!(state.next(8), value);
@@ -102,12 +105,12 @@ fn lfo_and_envelope_have_sample_rate_shapes_and_release_from_current_level() {
 
 #[test]
 fn seeded_random_values_change_only_at_their_sample_hold_boundaries() {
-    let definition = VolumeModulator::Random {
+    let definition = Modulator::volume(crate::ModulatorSource::Random {
         min: 0.2,
         max: 0.8,
         rate_hz: 2.0,
         seed: 42,
-    };
+    });
     let mut state = ModulatorState::new(definition);
     let values: Vec<_> = (0..12).map(|_| state.next(8)).collect();
     assert!(values.iter().all(|value| (0.2..=0.8).contains(value)));
@@ -117,24 +120,24 @@ fn seeded_random_values_change_only_at_their_sample_hold_boundaries() {
     assert_ne!(values[0], values[4]);
     let mut replay = ModulatorState::new(definition);
     assert_eq!(values, (0..12).map(|_| replay.next(8)).collect::<Vec<_>>());
-    let mut fixed = ModulatorState::new(VolumeModulator::Random {
+    let mut fixed = ModulatorState::new(Modulator::volume(crate::ModulatorSource::Random {
         min: 0.2,
         max: 0.8,
         rate_hz: 0.0,
         seed: 42,
-    });
+    }));
     assert!((0..100).all(|_| fixed.next(8) == values[0]));
 }
 
 #[test]
 fn random_hold_periods_land_on_integer_output_samples() {
     for frequency in [1.0, 7.0, 100.0, 800.0, 1000.0] {
-        let mut state = ModulatorState::new(VolumeModulator::Random {
+        let mut state = ModulatorState::new(Modulator::volume(crate::ModulatorSource::Random {
             min: 0.0,
             max: 1.0,
             rate_hz: frequency,
             seed: 17,
-        });
+        }));
         let mut previous = state.next(48_000);
         let mut previous_period = 0;
         for frame in 1..96_000 {
@@ -167,28 +170,28 @@ fn rendered(chunk: usize) -> Vec<f32> {
         )
         .unwrap();
     audio
-        .set_volume_modulator(
+        .set_modulator(
             voice,
             0,
-            Some(VolumeModulator::Lfo {
+            Some(Modulator::volume(crate::ModulatorSource::Lfo {
                 waveform: LfoWaveform::Triangle,
                 frequency_hz: 137.0,
                 phase: 0.0,
                 min: 0.2,
                 max: 0.8,
-            }),
+            })),
         )
         .unwrap();
     audio
-        .set_volume_modulator(
+        .set_modulator(
             voice,
             1,
-            Some(VolumeModulator::Random {
+            Some(Modulator::volume(crate::ModulatorSource::Random {
                 min: 0.5,
                 max: 1.0,
                 rate_hz: 800.0,
                 seed: 19,
-            }),
+            })),
         )
         .unwrap();
     for command in receiver.try_iter() {
@@ -221,28 +224,22 @@ fn failed_modulator_edit_preserves_game_side_state_and_invalid_commands_are_igno
     let mut audio = AudioState::new(sender, &AudioConfig::default());
     let clip = AudioClip::buffered(Arc::from([1.0; 128]), 48_000, 1, 128, 128.0 / 48_000.0);
     let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
-    let definition = VolumeModulator::Random {
+    let definition = Modulator::volume(crate::ModulatorSource::Random {
         min: 0.5,
         max: 0.5,
         rate_hz: 0.0,
         seed: 0,
-    };
-    assert!(
-        audio
-            .set_volume_modulator(voice, 0, Some(definition))
-            .is_err()
-    );
-    assert_eq!(audio.volume_modulator(voice, 0).unwrap(), None);
+    });
+    assert!(audio.set_modulator(voice, 0, Some(definition)).is_err());
+    assert_eq!(audio.modulator(voice, 0).unwrap(), None);
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     mixer.apply_command(receiver.recv().unwrap()).unwrap();
-    audio
-        .set_volume_modulator(voice, 0, Some(definition))
-        .unwrap();
+    audio.set_modulator(voice, 0, Some(definition)).unwrap();
     mixer.apply_command(receiver.recv().unwrap()).unwrap();
-    assert_eq!(audio.volume_modulator(voice, 0).unwrap(), Some(definition));
-    assert!(audio.set_volume_modulator(voice, 8, None).is_err());
+    assert_eq!(audio.modulator(voice, 0).unwrap(), Some(definition));
+    assert!(audio.set_modulator(voice, 8, None).is_err());
     mixer
-        .apply_command(AudioCommand::SetVoiceVolumeModulator {
+        .apply_command(AudioCommand::SetVoiceModulator {
             voice_id: voice,
             slot: usize::MAX,
             modulator: Some(definition),

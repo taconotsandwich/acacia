@@ -38,7 +38,7 @@ impl Default for SpatialParams {
 #[derive(Debug)]
 pub struct VoiceStart {
     pub key_off: bool,
-    pub volume_modulators: [Option<crate::VolumeModulator>; crate::MAX_VOLUME_MODULATORS],
+    pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub effects: crate::dsp::chain::EffectChain,
     pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub spatializer: Option<Box<dyn crate::spatial::hrtf::HrtfSpatializer>>,
@@ -60,7 +60,7 @@ impl Default for VoiceStart {
     fn default() -> Self {
         Self {
             key_off: false,
-            volume_modulators: [None; crate::MAX_VOLUME_MODULATORS],
+            modulators: [None; crate::MAX_MODULATORS],
             effects: Default::default(),
             sends: [None; crate::voice::routing::MAX_VOICE_SENDS],
             monitor: None,
@@ -175,10 +175,10 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         curve: crate::FadeCurve,
     },
-    SetVoiceVolumeModulator {
+    SetVoiceModulator {
         voice_id: VoiceId,
         slot: usize,
-        modulator: Option<crate::VolumeModulator>,
+        modulator: Option<crate::Modulator>,
     },
     SetBusFadePoints {
         bus: BusId,
@@ -225,7 +225,7 @@ pub enum AudioCommand {
         ramp: crate::mixer::snapshot_ramp::SnapshotRamp,
     },
     SetVoicePreset {
-        volume_modulators: [Option<crate::VolumeModulator>; crate::MAX_VOLUME_MODULATORS],
+        modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
         voice_id: VoiceId,
         effects: crate::dsp::chain::EffectChain,
         sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],

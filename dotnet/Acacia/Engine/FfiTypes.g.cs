@@ -125,7 +125,7 @@ internal struct FfiAudioVoicePreset
     public IntPtr Sends;
     public uint EffectCount;
     public uint SendCount;
-    public IntPtr VolumeModulators;
+    public IntPtr Modulators;
     public uint ModulatorCount;
 }
 
@@ -521,12 +521,13 @@ internal struct FfiAudioClipAnalysisProgress
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiAudioVolumeModulator
+internal struct FfiAudioModulator
 {
     public ulong Seed;
     public byte Kind;
     public byte Waveform;
-    public ushort Reserved;
+    public byte Target;
+    public byte Reserved;
     public float Min;
     public float Max;
     public float RateHz;

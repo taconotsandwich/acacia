@@ -5,10 +5,8 @@ impl MixerEngine {
         let modulators = match command {
             AudioCommand::PlayVoice { start, .. }
             | AudioCommand::PlayStream { start, .. }
-            | AudioCommand::PlayOscillator { start, .. } => Some(&start.volume_modulators),
-            AudioCommand::SetVoicePreset {
-                volume_modulators, ..
-            } => Some(volume_modulators),
+            | AudioCommand::PlayOscillator { start, .. } => Some(&start.modulators),
+            AudioCommand::SetVoicePreset { modulators, .. } => Some(modulators),
             _ => None,
         };
         if modulators.is_some_and(|values| values.iter().flatten().any(|m| m.validate().is_err())) {

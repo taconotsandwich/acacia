@@ -75,7 +75,7 @@ AudioEventDefinition {
             ],
         },
     ],
-    volume_modulators: [],
+    modulators: [],
     timeline: Timeline {
         markers: [
             Marker {

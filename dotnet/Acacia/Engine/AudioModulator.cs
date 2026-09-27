@@ -1,13 +1,23 @@
 namespace Acacia.Engine;
 
 public enum AudioLfoWaveform : byte { Sine, Triangle, Saw, Square }
+public enum AudioModulationTarget : byte { Volume, Pitch }
 
-/// <summary>A gain multiplier evaluated once per output sample. Voice and bus pause freeze its phase; seeking does not reset it.</summary>
-public abstract record AudioVolumeModulator
+/// <summary>A volume or pitch multiplier evaluated once per output sample. Voice and bus pause freeze its phase; seeking does not reset it. Pitch is clamped to the supported playback ratio after modulation.</summary>
+public abstract record AudioModulator
 {
-    private protected AudioVolumeModulator() { }
+    private protected AudioModulator() { }
+    public AudioModulationTarget Target { get; init; } = AudioModulationTarget.Volume;
 
-    internal FfiAudioVolumeModulator ToNative()
+    internal FfiAudioModulator ToNative()
+    {
+        if (!Enum.IsDefined(Target)) throw new ArgumentOutOfRangeException(nameof(Target));
+        var value = SourceToNative();
+        value.Target = (byte)Target;
+        return value;
+    }
+
+    private FfiAudioModulator SourceToNative()
     {
         switch (this)
         {
@@ -18,7 +28,7 @@ public abstract record AudioVolumeModulator
                 Range(lfo.Phase, 0, 1, nameof(lfo.Phase));
                 if (lfo.Phase == 1) throw new ArgumentOutOfRangeException(nameof(lfo.Phase));
                 Bounds(lfo.Min, lfo.Max);
-                return new FfiAudioVolumeModulator { Kind = 1, Waveform = (byte)lfo.Waveform,
+                return new FfiAudioModulator { Kind = 1, Waveform = (byte)lfo.Waveform,
                     RateHz = lfo.FrequencyHz, Phase = lfo.Phase, Min = lfo.Min, Max = lfo.Max };
             case AudioAhdsrModulator envelope:
                 Range(envelope.Attack, 0, 86400, nameof(envelope.Attack));
@@ -26,27 +36,28 @@ public abstract record AudioVolumeModulator
                 Range(envelope.Decay, 0, 86400, nameof(envelope.Decay));
                 Range(envelope.Release, 0, 86400, nameof(envelope.Release));
                 Range(envelope.Sustain, 0, 1, nameof(envelope.Sustain));
-                return new FfiAudioVolumeModulator { Kind = 2, Attack = envelope.Attack,
+                return new FfiAudioModulator { Kind = 2, Attack = envelope.Attack,
                     Hold = envelope.Hold, Decay = envelope.Decay, Sustain = envelope.Sustain, Release = envelope.Release };
             case AudioRandomModulator random:
                 Range(random.RateHz, 0, 1000, nameof(random.RateHz));
                 Bounds(random.Min, random.Max);
-                return new FfiAudioVolumeModulator { Kind = 3, Min = random.Min, Max = random.Max,
+                return new FfiAudioModulator { Kind = 3, Min = random.Min, Max = random.Max,
                     RateHz = random.RateHz, Seed = random.Seed };
             default:
-                throw new InvalidOperationException("Unknown audio volume modulator.");
+                throw new InvalidOperationException("Unknown audio modulator.");
         }
     }
 
-    internal static AudioVolumeModulator? FromNative(FfiAudioVolumeModulator value)
+    internal static AudioModulator? FromNative(FfiAudioModulator value)
     {
-        AudioVolumeModulator? result = value.Kind switch {
+        AudioModulator? result = value.Kind switch {
             0 => null,
             1 => new AudioLfoModulator((AudioLfoWaveform)value.Waveform, value.RateHz, value.Min, value.Max, value.Phase),
             2 => new AudioAhdsrModulator(value.Attack, value.Hold, value.Decay, value.Sustain, value.Release),
             3 => new AudioRandomModulator(value.Min, value.Max, value.RateHz, value.Seed),
-            _ => throw new InvalidOperationException("Invalid native audio volume modulator."),
+            _ => throw new InvalidOperationException("Invalid native audio modulator."),
         };
+        if (result is not null) result = result with { Target = (AudioModulationTarget)value.Target };
         _ = result?.ToNative();
         return result;
     }
@@ -69,11 +80,11 @@ public abstract record AudioVolumeModulator
     }
 }
 
-/// <summary>A periodic gain between Min and Max (0..16). Phase is in cycles [0,1); frequency is (0,1000] Hz.</summary>
-public sealed record AudioLfoModulator(AudioLfoWaveform Waveform, float FrequencyHz, float Min = 0, float Max = 1, float Phase = 0) : AudioVolumeModulator;
+/// <summary>A periodic multiplier between Min and Max (0..16). Phase is in cycles [0,1); frequency is (0,1000] Hz.</summary>
+public sealed record AudioLfoModulator(AudioLfoWaveform Waveform, float FrequencyHz, float Min = 0, float Max = 1, float Phase = 0) : AudioModulator;
 
-/// <summary>Linear envelope with times in seconds and Sustain in [0,1]. KeyOff begins release from the current level; completion holds zero gain without stopping the voice.</summary>
-public sealed record AudioAhdsrModulator(float Attack, float Hold, float Decay, float Sustain, float Release) : AudioVolumeModulator;
+/// <summary>Linear envelope with times in seconds and Sustain in [0,1]. KeyOff begins release from the current level; completion holds zero output without stopping the voice.</summary>
+public sealed record AudioAhdsrModulator(float Attack, float Hold, float Decay, float Sustain, float Release) : AudioModulator;
 
-/// <summary>Seeded sample-and-hold gain between Min and Max (0..16). RateHz zero selects one value for the slot's lifetime.</summary>
-public sealed record AudioRandomModulator(float Min, float Max, float RateHz = 0, ulong Seed = 0) : AudioVolumeModulator;
+/// <summary>Seeded sample-and-hold multiplier between Min and Max (0..16). RateHz zero selects one value for the slot's lifetime.</summary>
+public sealed record AudioRandomModulator(float Min, float Max, float RateHz = 0, ulong Seed = 0) : AudioModulator;

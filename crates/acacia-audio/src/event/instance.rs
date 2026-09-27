@@ -18,7 +18,7 @@ pub enum EventState {
 }
 
 pub(super) struct EventVoice {
-    pub volume_modulators: [Option<crate::VolumeModulator>; crate::MAX_VOLUME_MODULATORS],
+    pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub id: VoiceId,
     pub monitor: VoiceMonitor,
     pub volume: f32,
@@ -32,7 +32,7 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
-    pub(super) volume_modulators: [Option<crate::VolumeModulator>; crate::MAX_VOLUME_MODULATORS],
+    pub(super) modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub(super) definition: Arc<AudioEventDefinition>,
     pub(super) state: EventState,
     pub(super) parameters: Vec<ParameterValue>,
@@ -68,9 +68,7 @@ pub struct EventInstance {
 impl EventInstance {
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
-            volume_modulators: std::array::from_fn(|slot| {
-                definition.volume_modulators.get(slot).copied()
-            }),
+            modulators: std::array::from_fn(|slot| definition.modulators.get(slot).copied()),
             parameters: definition
                 .parameters
                 .iter()

@@ -5,7 +5,7 @@ use crate::voice::routing::{MAX_VOICE_SENDS, update_send};
 use crate::{AudioCommand, AudioError, VoiceId, VoicePreset, VoiceSend};
 
 pub(super) struct PreparedPreset {
-    pub volume_modulators: [Option<crate::VolumeModulator>; crate::MAX_VOLUME_MODULATORS],
+    pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub chain: EffectChain,
     pub controls: [Option<EffectControl>; MAX_EFFECTS],
     pub sends: [Option<VoiceSend>; MAX_VOICE_SENDS],
@@ -18,24 +18,24 @@ impl AudioState {
     ) -> Result<PreparedPreset, AudioError> {
         if preset.effects.len() > MAX_EFFECTS
             || preset.sends.len() > MAX_VOICE_SENDS
-            || preset.volume_modulators.len() > crate::MAX_VOLUME_MODULATORS
+            || preset.modulators.len() > crate::MAX_MODULATORS
         {
             return Err(AudioError::InvalidParameter {
                 name: "voice preset",
-                reason: "at most eight effects, eight sends and eight volume modulators are supported",
+                reason: "at most eight effects, eight sends and eight modulators are supported",
             });
         }
         let mut prepared = PreparedPreset {
-            volume_modulators: [None; crate::MAX_VOLUME_MODULATORS],
+            modulators: [None; crate::MAX_MODULATORS],
             chain: EffectChain::default(),
             controls: std::array::from_fn(|_| None),
             sends: [None; MAX_VOICE_SENDS],
         };
-        for (slot, modulator) in preset.volume_modulators.iter().enumerate() {
+        for (slot, modulator) in preset.modulators.iter().enumerate() {
             if let Some(modulator) = modulator {
                 modulator.validate()?;
             }
-            prepared.volume_modulators[slot] = *modulator;
+            prepared.modulators[slot] = *modulator;
         }
         let layout = (!preset.sends.is_empty())
             .then(|| crate::mixer::topology::GraphLayout::from_config(&self.runtime_config))
@@ -92,7 +92,7 @@ impl AudioState {
         }
         let prepared = self.prepare_voice_preset(preset)?;
         self.command_sink().send(AudioCommand::SetVoicePreset {
-            volume_modulators: prepared.volume_modulators,
+            modulators: prepared.modulators,
             voice_id: voice,
             effects: prepared.chain,
             sends: prepared.sends,
@@ -102,7 +102,7 @@ impl AudioState {
             .get_mut(&voice)
             .expect("validated voice");
         tracked.effects = prepared.controls;
-        tracked.volume_modulators = prepared.volume_modulators;
+        tracked.modulators = prepared.modulators;
         tracked.sends = prepared.sends;
         self.queue_preset_impulses(voice, preset);
         Ok(())

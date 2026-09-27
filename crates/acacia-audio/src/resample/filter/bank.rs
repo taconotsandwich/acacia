@@ -73,6 +73,9 @@ pub(crate) struct Scratch {
     pub(super) half: usize,
     pub(super) avx_fma: bool,
     ratio: f64,
+    ready: [bool; PHASES + 1],
+    rates: [usize; 2],
+    rate_blend: f32,
 }
 
 impl Default for Scratch {
@@ -83,6 +86,9 @@ impl Default for Scratch {
             half: HALF,
             avx_fma: BANK.get().expect("prepared bank").avx_fma,
             ratio: f64::NAN,
+            ready: [false; PHASES + 1],
+            rates: [0; 2],
+            rate_blend: 0.0,
         }
     }
 }
@@ -94,37 +100,45 @@ impl Scratch {
             return;
         }
         self.ratio = ratio;
+        self.ready.fill(false);
         if ratio > 16.0 {
             // Only worker/import conversions exceed the callback's admitted
             // 4x source rate and 4x pitch. Use the same kernel at their cutoff.
-            for (phase, kernel) in self
-                .kernels
-                .as_chunks_mut::<TAPS>()
-                .0
-                .iter_mut()
-                .enumerate()
-            {
-                fill_kernel(kernel, ratio, phase);
-            }
             self.half = HALF;
             return;
         }
-        let bank = BANK.get().expect("prepared bank");
         let rate = ratio.log2() * RATE_STEPS as f64;
         let lo = rate.floor() as usize;
         let hi = rate.ceil() as usize;
-        let lower = &bank.weights[lo * STRIDE..(lo + 1) * STRIDE];
-        let upper = &bank.weights[hi * STRIDE..(hi + 1) * STRIDE];
+        self.rates = [lo, hi];
+        self.rate_blend = (rate - lo as f64) as f32;
         self.half = half_length(2.0_f64.powf(hi as f64 / RATE_STEPS as f64));
-        if lo == hi {
-            self.kernels.copy_from_slice(lower);
-        } else {
-            super::interpolate_weights(
-                &mut self.kernels,
-                [lower, upper],
-                (rate - lo as f64) as f32,
-                self.avx_fma,
+    }
+
+    pub(super) fn prepare_phase(&mut self, phase: usize) {
+        if self.ready[phase] {
+            return;
+        }
+        self.ready[phase] = true;
+        if self.ratio > 16.0 {
+            fill_kernel(
+                &mut self.kernels[phase * TAPS..(phase + 1) * TAPS],
+                self.ratio,
+                phase,
             );
+            return;
+        }
+        let bank = BANK.get().expect("prepared bank");
+        let [lo, hi] = self.rates;
+        let start = phase * TAPS + HALF - self.half;
+        let count = self.half * 2;
+        let lower = &bank.weights[lo * STRIDE + start..lo * STRIDE + start + count];
+        let upper = &bank.weights[hi * STRIDE + start..hi * STRIDE + start + count];
+        let output = &mut self.kernels[start..start + count];
+        if lo == hi {
+            output.copy_from_slice(lower);
+        } else {
+            super::interpolate_weights(output, [lower, upper], self.rate_blend, self.avx_fma);
         }
     }
 }

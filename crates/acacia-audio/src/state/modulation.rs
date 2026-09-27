@@ -1,8 +1,8 @@
 use super::AudioState;
-use crate::{AudioCommand, AudioError, MAX_VOLUME_MODULATORS, VoiceId, VolumeModulator};
+use crate::{AudioCommand, AudioError, MAX_MODULATORS, Modulator, VoiceId};
 
 fn validate_slot(slot: usize) -> Result<(), AudioError> {
-    if slot < MAX_VOLUME_MODULATORS {
+    if slot < MAX_MODULATORS {
         Ok(())
     } else {
         Err(AudioError::InvalidParameter {
@@ -13,30 +13,26 @@ fn validate_slot(slot: usize) -> Result<(), AudioError> {
 }
 
 impl AudioState {
-    pub fn volume_modulator(
-        &self,
-        voice: VoiceId,
-        slot: usize,
-    ) -> Result<Option<VolumeModulator>, AudioError> {
+    pub fn modulator(&self, voice: VoiceId, slot: usize) -> Result<Option<Modulator>, AudioError> {
         validate_slot(slot)?;
-        Ok(self.tracked(voice)?.volume_modulators[slot])
+        Ok(self.tracked(voice)?.modulators[slot])
     }
 
-    /// Install or clear a sample-rate gain modulator. Installation restarts its
+    /// Install or clear a sample-rate modulator. Installation restarts its
     /// phase; voice or bus pause freezes it, while seek and looping do not.
     /// Schedule the voice in the future to install slots before its first sample.
-    pub fn set_volume_modulator(
+    pub fn set_modulator(
         &mut self,
         voice: VoiceId,
         slot: usize,
-        modulator: Option<VolumeModulator>,
+        modulator: Option<Modulator>,
     ) -> Result<(), AudioError> {
         validate_slot(slot)?;
         self.tracked(voice)?;
         if let Some(modulator) = modulator {
             modulator.validate()?;
         }
-        self.send_control(AudioCommand::SetVoiceVolumeModulator {
+        self.send_control(AudioCommand::SetVoiceModulator {
             voice_id: voice,
             slot,
             modulator,
@@ -44,7 +40,7 @@ impl AudioState {
         self.tracked_voices
             .get_mut(&voice)
             .expect("validated voice")
-            .volume_modulators[slot] = modulator;
+            .modulators[slot] = modulator;
         Ok(())
     }
 }

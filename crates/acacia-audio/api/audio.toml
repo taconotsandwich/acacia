@@ -406,7 +406,7 @@ fields = [
 
 [[types]]
 name = "AudioVoicePreset"
-web_borrows = [{ pointer = "effects", length = "effect_count" }, { pointer = "sends", length = "send_count" }, { pointer = "volume_modulators", length = "modulator_count" }]
+web_borrows = [{ pointer = "effects", length = "effect_count" }, { pointer = "sends", length = "send_count" }, { pointer = "modulators", length = "modulator_count" }]
 kind = "struct"
 generate_ffi = true
 csharp_name = "FfiAudioVoicePreset"
@@ -415,7 +415,7 @@ fields = [
     { name = "sends", type = "*const AudioVoiceSend" },
     { name = "effect_count", type = "u32" },
     { name = "send_count", type = "u32" },
-    { name = "volume_modulators", type = "*const AudioVolumeModulator" },
+    { name = "modulators", type = "*const AudioModulator" },
     { name = "modulator_count", type = "u32" },
 ]
 
@@ -2991,15 +2991,16 @@ params = [
 ]
 
 [[types]]
-name = "AudioVolumeModulator"
+name = "AudioModulator"
 kind = "struct"
 generate_ffi = true
-csharp_name = "FfiAudioVolumeModulator"
+csharp_name = "FfiAudioModulator"
 fields = [
     { name = "seed", type = "u64" },
     { name = "kind", type = "u8" },
     { name = "waveform", type = "u8" },
-    { name = "reserved", type = "u16" },
+    { name = "target", type = "u8" },
+    { name = "reserved", type = "u8" },
     { name = "min", type = "f32" },
     { name = "max", type = "f32" },
     { name = "rate_hz", type = "f32" },
@@ -3012,29 +3013,29 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_audio_voice_set_volume_modulator"
+name = "acacia_audio_voice_set_modulator"
 package = "acacia-audio"
 returns = "StatusCode"
-params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioVolumeModulator" }]
-doc = "Replace a voice gain modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3 are LFO/AHDSR/random. Replacement restarts phase."
+params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioModulator" }]
+doc = "Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3 are LFO/AHDSR/random. Target 0 is volume and 1 is pitch. Replacement restarts phase."
 
 [[functions]]
-name = "acacia_audio_voice_get_volume_modulator"
+name = "acacia_audio_voice_get_modulator"
 package = "acacia-audio"
 returns = "StatusCode"
-params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "out", type = "*mut AudioVolumeModulator" }]
+params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "out", type = "*mut AudioModulator" }]
 doc = "Read the accepted modulator configuration; kind 0 means empty. Does not read its render-thread phase."
 
 [[functions]]
-name = "acacia_audio_event_set_volume_modulator"
+name = "acacia_audio_event_set_modulator"
 package = "acacia-audio"
 returns = "StatusCode"
-params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioVolumeModulator" }]
-doc = "Configure a gain modulator for current and future event voices. Updates retry on queue pressure; null or kind 0 clears."
+params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioModulator" }]
+doc = "Configure a modulator for current and future event voices. Updates retry on queue pressure; null or kind 0 clears."
 
 [[functions]]
-name = "acacia_audio_event_get_volume_modulator"
+name = "acacia_audio_event_get_modulator"
 package = "acacia-audio"
 returns = "StatusCode"
-params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "out", type = "*mut AudioVolumeModulator" }]
-doc = "Read an event's desired gain modulator; kind 0 means empty."
+params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "out", type = "*mut AudioModulator" }]
+doc = "Read an event's desired modulator; kind 0 means empty."

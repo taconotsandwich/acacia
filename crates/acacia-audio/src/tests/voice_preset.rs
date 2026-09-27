@@ -3,7 +3,7 @@ use crate::*;
 
 fn preset(gain: f32) -> VoicePreset {
     VoicePreset {
-        volume_modulators: Vec::new(),
+        modulators: Vec::new(),
         effects: vec![EffectPreset {
             effect: DspEffectConfig::Gain { gain_db: 0.0 },
             parameters: vec![(0, gain)],
@@ -30,15 +30,15 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(tx, &config);
     let mut engine = MixerEngine::new_from_config(&config);
-    let modulator = VolumeModulator::Lfo {
+    let modulator = Modulator::volume(crate::ModulatorSource::Lfo {
         waveform: LfoWaveform::Saw,
         frequency_hz: 100.0,
         phase: 0.0,
         min: 0.0,
         max: 1.0,
-    };
+    });
     let preset = VoicePreset {
-        volume_modulators: vec![Some(modulator)],
+        modulators: vec![Some(modulator)],
         ..Default::default()
     };
     let voice = audio
@@ -52,7 +52,7 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
         )
         .unwrap();
     assert_eq!(rx.len(), 1);
-    assert_eq!(audio.volume_modulator(voice, 0).unwrap(), Some(modulator));
+    assert_eq!(audio.modulator(voice, 0).unwrap(), Some(modulator));
     let mut output = [0.0; 4];
     for _ in 0..2 {
         let command = rx.recv().unwrap();
@@ -64,26 +64,26 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
         assert_eq!(output, [0.0, 0.1, 0.2, 0.3]);
         audio.apply_preset(voice, &preset).unwrap();
         assert!(audio.apply_preset(voice, &VoicePreset::default()).is_err());
-        assert_eq!(audio.volume_modulator(voice, 0).unwrap(), Some(modulator));
+        assert_eq!(audio.modulator(voice, 0).unwrap(), Some(modulator));
     }
     engine.apply_command(rx.recv().unwrap()).unwrap();
     audio.apply_preset(voice, &VoicePreset::default()).unwrap();
     engine.apply_command(rx.recv().unwrap()).unwrap();
     engine.render(&mut output, 4, 1, 1000);
     assert_eq!(output, [1.0; 4]);
-    assert_eq!(audio.volume_modulator(voice, 0).unwrap(), None);
-    for volume_modulators in [
+    assert_eq!(audio.modulator(voice, 0).unwrap(), None);
+    for modulators in [
         vec![Some(modulator); 9],
-        vec![Some(VolumeModulator::Ahdsr {
+        vec![Some(Modulator::volume(crate::ModulatorSource::Ahdsr {
             attack: -1.0,
             hold: 0.0,
             decay: 0.0,
             sustain: 1.0,
             release: 0.0,
-        })],
+        }))],
     ] {
         let invalid = VoicePreset {
-            volume_modulators,
+            modulators,
             ..Default::default()
         };
         assert!(audio.apply_preset(voice, &invalid).is_err());
@@ -99,7 +99,7 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
                 .is_err()
         );
         assert!(rx.is_empty());
-        assert_eq!(audio.volume_modulator(voice, 0).unwrap(), None);
+        assert_eq!(audio.modulator(voice, 0).unwrap(), None);
     }
 }
 

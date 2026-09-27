@@ -229,6 +229,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_marker_name();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_modulator();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_parameter();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_paused();
@@ -241,8 +243,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_volume();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_event_get_volume_modulator();
-        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_is_released();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_key_off();
@@ -252,6 +252,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_event_release();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_resume();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_modulator();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_set_parameter();
         #[cfg(feature = "acacia-audio")]
@@ -268,8 +270,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_event_set_timeline_position();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_set_volume();
-        #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_event_set_volume_modulator();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_start();
         #[cfg(feature = "acacia-audio")]
@@ -611,6 +611,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_looping();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_modulator();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_oscillator();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_pan();
@@ -624,8 +626,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_voice_get_state();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_volume();
-        #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_voice_get_volume_modulator();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_is_finished();
         #[cfg(feature = "acacia-audio")]
@@ -653,6 +653,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_looping();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_modulator();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_occlusion();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_oscillator();
@@ -668,8 +670,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_voice_set_send();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_volume();
-        #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_voice_set_volume_modulator();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_start_recording();
         #[cfg(feature = "acacia-audio")]
@@ -2831,6 +2831,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_marker_name as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_modulator as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_parameter as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_paused as *const () as usize);
@@ -2843,8 +2845,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_event_get_volume_modulator as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_is_released as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_key_off as *const () as usize);
@@ -2854,6 +2854,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_event_release as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_resume as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_modulator as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_set_parameter as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -2870,8 +2872,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_event_set_timeline_position as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_set_volume as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_event_set_volume_modulator as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_start as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -3213,6 +3213,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_looping as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_modulator as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_oscillator as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_pan as *const () as usize);
@@ -3226,8 +3228,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_voice_get_state as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_volume as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_voice_get_volume_modulator as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_is_finished as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -3255,6 +3255,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_looping as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_modulator as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_occlusion as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_oscillator as *const () as usize);
@@ -3270,8 +3272,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_voice_set_send as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_volume as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_voice_set_volume_modulator as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_start_recording as *const () as usize);
     #[cfg(feature = "acacia-audio")]

@@ -38,7 +38,7 @@ pub struct AudioSourceKey {
 
 /// Game-side facts about a playing voice that the mixer never reports back.
 pub(crate) struct TrackedVoice {
-    pub(crate) volume_modulators: [Option<crate::VolumeModulator>; crate::MAX_VOLUME_MODULATORS],
+    pub(crate) modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub(crate) oscillator: Option<crate::OscillatorOptions>,
     pub(crate) fade_points: crate::FadeCurve,
     pub(crate) pcm: [Option<Arc<crate::pcm::Shared>>; crate::pcm::MAX_SUBSCRIPTIONS],

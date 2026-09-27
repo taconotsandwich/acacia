@@ -13,8 +13,8 @@ impl MixerEngine {
         let volume = sanitize_volume(start.volume);
         let mut voice = ActiveVoice {
             key_off: false,
-            volume_modulators: start
-                .volume_modulators
+            modulators: start
+                .modulators
                 .map(|m| m.map(crate::voice::modulation::ModulatorState::new)),
             pcm: std::array::from_fn(|_| None),
             sends: start.sends,

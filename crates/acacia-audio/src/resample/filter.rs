@@ -3,14 +3,12 @@ mod bank;
 mod x86;
 pub(crate) use bank::{HALF, Scratch, prepare};
 use bank::{PHASES, TAPS};
-const EDGE_FRAMES: usize = 3 * HALF;
 
 pub(super) struct Filter<'a> {
     input: &'a [f32],
+    history: &'a [f32],
     channels: usize,
-    left: [f32; EDGE_FRAMES * 8],
-    right: [f32; EDGE_FRAMES * 8],
-    kernels: &'a [f32],
+    scratch: &'a mut Scratch,
     half: usize,
     constant_phase: bool,
     cached_phase: f32,
@@ -21,53 +19,38 @@ pub(super) struct Filter<'a> {
 impl<'a> Filter<'a> {
     pub(super) fn new(
         input: &'a [f32],
-        history: &[f32],
+        history: &'a [f32],
         channels: usize,
         ratio: f64,
         scratch: &'a mut Scratch,
     ) -> Self {
         scratch.prepare_rate(ratio);
-        let mut filter = Self {
+        let half = scratch.half;
+        let avx_fma = scratch.avx_fma;
+        Self {
             input,
+            history,
             channels,
-            left: [0.0; EDGE_FRAMES * 8],
-            right: [0.0; EDGE_FRAMES * 8],
-            kernels: &scratch.kernels,
-            half: scratch.half,
+            scratch,
+            half,
             constant_phase: ratio.fract() == 0.0,
             cached_phase: f32::NAN,
             cached_weights: [0.0; TAPS],
-            avx_fma: scratch.avx_fma,
-        };
-        let frames = input.len() / channels;
-        let old = history.len() / channels;
-        for frame in 0..EDGE_FRAMES {
-            let position = frame as isize - HALF as isize;
-            let sample = if position < 0 && old > 0 {
-                let index = (old as isize + position).max(0) as usize;
-                &history[index * channels..][..channels]
-            } else {
-                let index = (position.max(0) as usize).min(frames - 1);
-                &input[index * channels..][..channels]
-            };
-            filter.left[frame * channels..][..channels].copy_from_slice(sample);
-            let index = (frames as isize - TAPS as isize + frame as isize)
-                .clamp(0, frames as isize - 1) as usize;
-            filter.right[frame * channels..][..channels]
-                .copy_from_slice(&input[index * channels..][..channels]);
+            avx_fma,
         }
-        filter
     }
 
     pub(super) fn frame(&mut self, position: f64) -> [f32; 8] {
         let phase = (position - position.floor()) as f32 * PHASES as f32;
         let index = (phase as usize).min(PHASES - 1);
+        self.scratch.prepare_phase(index);
+        self.scratch.prepare_phase(index + 1);
         let mut blend = phase - index as f32;
         let count = self.half * 2;
         let start = index * TAPS + HALF - self.half;
         let mut kernels = [
-            &self.kernels[start..start + count],
-            &self.kernels[start + TAPS..start + TAPS + count],
+            &self.scratch.kernels[start..start + count],
+            &self.scratch.kernels[start + TAPS..start + TAPS + count],
         ];
         if self.constant_phase {
             if phase != self.cached_phase {
@@ -84,16 +67,10 @@ impl<'a> Filter<'a> {
         }
         let first = position.floor() as isize - self.half as isize + 1;
         let frames = self.input.len() / self.channels;
-        if first < 0 && first + count as isize > frames as isize {
+        if first < 0 || first + count as isize > frames as isize {
             return self.short_frame(first, kernels, blend);
         }
-        let samples = if first < 0 {
-            &self.left[(HALF as isize + first) as usize * self.channels..]
-        } else if first as usize + count > frames {
-            &self.right[(first as usize + TAPS - frames) * self.channels..]
-        } else {
-            &self.input[first as usize * self.channels..]
-        };
+        let samples = &self.input[first as usize * self.channels..];
         #[cfg(target_arch = "x86_64")]
         if self.avx_fma && self.channels <= 2 {
             // SAFETY: prepare() detected AVX/FMA. The selected input has a
@@ -114,21 +91,48 @@ impl<'a> Filter<'a> {
     }
 
     fn short_frame(&self, first: isize, kernels: [&[f32]; 2], blend: f32) -> [f32; 8] {
-        let mut result = [0.0; 8];
-        let frames = self.input.len() / self.channels;
-        for (tap, (&a, &b)) in kernels[0].iter().zip(kernels[1]).enumerate() {
-            let weight = a + blend * (b - a);
-            let frame = first + tap as isize;
-            let samples = if frame < 0 {
-                &self.left[(HALF as isize + frame) as usize * self.channels..]
-            } else {
-                &self.input[(frame as usize).min(frames - 1) * self.channels..]
-            };
-            for channel in 0..self.channels {
-                result[channel] += weight * samples[channel];
-            }
+        match self.channels {
+            1 => self.edge_frame::<1>(first, kernels, blend),
+            2 => self.edge_frame::<2>(first, kernels, blend),
+            3 => self.edge_frame::<3>(first, kernels, blend),
+            4 => self.edge_frame::<4>(first, kernels, blend),
+            5 => self.edge_frame::<5>(first, kernels, blend),
+            6 => self.edge_frame::<6>(first, kernels, blend),
+            7 => self.edge_frame::<7>(first, kernels, blend),
+            8 => self.edge_frame::<8>(first, kernels, blend),
+            _ => unreachable!(),
         }
-        result
+    }
+
+    fn edge_frame<const CHANNELS: usize>(
+        &self,
+        first: isize,
+        kernels: [&[f32]; 2],
+        blend: f32,
+    ) -> [f32; 8] {
+        // Only materialize the window being sampled. Rebuilding both padded
+        // clip edges for every changing pitch value dominates callback cost.
+        let mut window = [[0.0; CHANNELS]; TAPS];
+        let frames = self.input.len() / CHANNELS;
+        let history_frames = self.history.len() / CHANNELS;
+        for (tap, frame) in window[..kernels[0].len()].iter_mut().enumerate() {
+            let position = first + tap as isize;
+            let source = if position < 0 && history_frames > 0 {
+                let index = (history_frames as isize + position).max(0) as usize;
+                &self.history[index * CHANNELS..][..CHANNELS]
+            } else {
+                let index = (position.max(0) as usize).min(frames - 1);
+                &self.input[index * CHANNELS..][..CHANNELS]
+            };
+            frame.copy_from_slice(source);
+        }
+        #[cfg(target_arch = "x86_64")]
+        if self.avx_fma && CHANNELS <= 2 {
+            // SAFETY: preparation detected AVX/FMA and the complete window and
+            // kernels have the same lengths, each a multiple of eight frames.
+            return unsafe { x86::dot(window.as_flattened(), kernels, blend, CHANNELS) };
+        }
+        dot::<CHANNELS>(window.as_flattened(), kernels, blend)
     }
 }
 

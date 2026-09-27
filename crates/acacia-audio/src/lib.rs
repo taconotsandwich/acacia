@@ -154,7 +154,7 @@ pub use stream::buffers::StreamBufferOptions;
 pub use stream::decoder::AudioDecoder;
 pub use voice::{
     fade::{Fade, FadeCurve, FadePoint, FadeShape},
-    modulation::{LfoWaveform, VolumeModulator, MAX_VOLUME_MODULATORS},
+    modulation::{LfoWaveform, ModulationTarget, Modulator, ModulatorSource, MAX_MODULATORS},
     oscillator::OscillatorOptions,
     pool::VoicePool,
     scoring::{VirtualVoice, compute_voice_score},
