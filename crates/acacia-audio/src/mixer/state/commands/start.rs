@@ -22,6 +22,14 @@ impl MixerEngine {
 }
 
 impl ActiveVoice {
+    pub(crate) fn advance_ducking(&mut self, sample: u64) -> f32 {
+        let frames = sample
+            .saturating_sub(self.ducking_sample)
+            .min(u64::from(u32::MAX)) as u32;
+        self.ducking_sample = self.ducking_sample.max(sample);
+        self.ducking_fade.advance_frames(frames)
+    }
+
     pub(crate) fn new(
         id: VoiceId,
         sample_source: VoiceSampleSource,
@@ -65,6 +73,13 @@ impl ActiveVoice {
             priority: start.priority,
             volume,
             volume_fade: FadeState::new_instant(volume),
+            ducking_fade: FadeState::new_transition(
+                sanitize_volume(start.ducking.initial).min(1.0),
+                sanitize_volume(start.ducking.target).min(1.0),
+                start.ducking.fade.duration_samples(output_sample_rate),
+                start.ducking.fade.shape,
+            ),
+            ducking_sample: start.ducking.dsp_sample,
             fade_points: Default::default(),
             pitch,
             pan: sanitize_pan(start.pan),

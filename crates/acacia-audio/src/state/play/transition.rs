@@ -2,6 +2,7 @@ use super::*;
 use std::sync::Arc;
 
 impl AudioState {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn transition_event_group(
         &mut self,
         old: &[VoiceId],
@@ -9,6 +10,7 @@ impl AudioState {
         key_off: bool,
         paused: bool,
         fade: Fade,
+        ducking: crate::command::DuckingRamp,
     ) -> Result<(Vec<VoiceId>, Arc<crate::voice::group::GroupStart>), AudioError> {
         if layers.is_empty()
             || layers.len() > crate::command::MAX_GROUP_VOICES
@@ -25,7 +27,7 @@ impl AudioState {
         for &id in old {
             self.voice_pool.free(id);
         }
-        let result = self.prepare_transition(old, layers, key_off, paused, fade);
+        let result = self.prepare_transition(old, layers, key_off, paused, fade, ducking);
         if result.is_err() {
             self.voice_pool.virtual_voices = old_virtual;
             self.voice_pool.physical_slots = old_physical;
@@ -33,6 +35,7 @@ impl AudioState {
         result
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn prepare_transition(
         &mut self,
         old: &[VoiceId],
@@ -40,15 +43,14 @@ impl AudioState {
         key_off: bool,
         paused: bool,
         fade: Fade,
+        ducking: crate::command::DuckingRamp,
     ) -> Result<(Vec<VoiceId>, Arc<crate::voice::group::GroupStart>), AudioError> {
         let mut prepared = Vec::with_capacity(layers.len());
         for (clip, options) in layers {
-            prepared.push(self.prepare_source_mode(
-                StartSource::Clip(clip),
-                options,
-                key_off,
-                true,
-            )?);
+            let mut voice =
+                self.prepare_source_mode(StartSource::Clip(clip), options, key_off, true)?;
+            voice.set_ducking(ducking);
+            prepared.push(voice);
         }
         let signals = prepared
             .iter()

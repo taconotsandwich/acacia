@@ -61,6 +61,11 @@ impl AudioEvents {
     }
 
     pub(super) fn admit_event(&mut self, id: AudioEventId) -> Result<(), AudioError> {
+        self.refresh_concurrency_members();
+        self.admit_event_with_members(id)
+    }
+
+    pub(super) fn refresh_concurrency_members(&mut self) {
         self.concurrency.members.retain(|id, _| {
             self.instances.get(id).is_none_or(|instance| {
                 matches!(instance.state, EventState::Playing | EventState::Sustaining)
@@ -73,6 +78,9 @@ impl AudioEvents {
                 current.order = order;
             }
         }
+    }
+
+    fn admit_event_with_members(&mut self, id: AudioEventId) -> Result<(), AudioError> {
         let incoming = self
             .instances
             .get(&id)

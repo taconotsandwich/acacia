@@ -97,10 +97,11 @@ pub use dsp::{DspEffect, DspEffectConfig, DspEffectKind, DspParam};
 pub use error::AudioError;
 pub use event::{
     ActiveSnapshot, AudioEventDefinition, AudioEventId, AudioEvents, AudioNotice, Automation,
-    AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, ConcurrencyRule,
-    ConcurrencySettings, EffectParamMix, EventCommand, EventInstance, EventLayer, EventState,
-    EventTransition, Instrument, Marker, ParameterDefinition, ParameterFlags, ParameterKind,
-    Region, SelectionMode, SnapshotData, StealingMode, Timeline, TransitionCondition, blend,
+    AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, ConcurrencyDucking,
+    ConcurrencyRule, ConcurrencySettings, DuckingMode, EffectParamMix, EventCommand, EventInstance,
+    EventLayer, EventState, EventTransition, Instrument, Marker, ParameterDefinition,
+    ParameterFlags, ParameterKind, Region, SelectionMode, SnapshotData, StealingMode, Timeline,
+    TransitionCondition, blend,
 };
 #[cfg(all(not(test), target_os = "android"))]
 pub use input::set_android_activity;

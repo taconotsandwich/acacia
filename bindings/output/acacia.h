@@ -535,6 +535,12 @@ struct acacia_audio_concurrency_settings {
     uint8_t limit_to_owner;
     uint8_t steal_fade_shape;
     uint8_t reserved;
+    float duck_volume_scale;
+    float duck_attack_seconds;
+    float duck_recovery_seconds;
+    uint8_t duck_mode;
+    uint8_t duck_can_recover;
+    uint16_t duck_reserved;
 };
 
 struct acacia_audio_latency_compensation_status {

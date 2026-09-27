@@ -18,6 +18,7 @@ pub(super) struct NestedState {
 }
 
 pub(super) struct InheritedControls {
+    pub ducking: super::ducking::DuckEnvelope,
     pub volume: f32,
     pub pitch: f32,
     pub paused: bool,
@@ -27,6 +28,7 @@ pub(super) struct InheritedControls {
 impl Default for InheritedControls {
     fn default() -> Self {
         Self {
+            ducking: Default::default(),
             volume: 1.0,
             pitch: 1.0,
             paused: false,
@@ -141,6 +143,11 @@ impl AudioEvents {
             .get_mut(&child_id)
             .expect("parent retains its child");
         child.inherited = InheritedControls {
+            ducking: instance.ducking_envelope(
+                self.clock
+                    .as_ref()
+                    .map_or(0, |clock| clock.current_samples()),
+            ),
             volume,
             pitch,
             paused: instance.paused(),

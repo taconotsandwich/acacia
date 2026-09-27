@@ -395,6 +395,12 @@ internal struct FfiAudioConcurrencySettings
     public byte LimitToOwner;
     public byte StealFadeShape;
     public byte Reserved;
+    public float DuckVolumeScale;
+    public float DuckAttackSeconds;
+    public float DuckRecoverySeconds;
+    public byte DuckMode;
+    public byte DuckCanRecover;
+    public ushort DuckReserved;
 }
 
 [StructLayout(LayoutKind.Sequential)]

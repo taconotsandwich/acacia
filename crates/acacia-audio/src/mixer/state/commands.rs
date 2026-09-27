@@ -231,6 +231,26 @@ impl MixerEngine {
                     voice.pitch = clamp_pitch(pitch, max_pitch);
                 }
             }
+            AudioCommand::SetVoiceDucking {
+                voice_id,
+                gain,
+                fade,
+                dsp_sample,
+            } => {
+                let rate = self.output_sample_rate;
+                let now = self.clock.current_samples();
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    let at = now.max(voice.ducking_sample);
+                    voice.advance_ducking(at);
+                    let late = at.saturating_sub(dsp_sample).min(u64::from(u32::MAX)) as u32;
+                    voice.ducking_fade = FadeState::new_transition(
+                        voice.ducking_fade.current,
+                        sanitize_volume(gain).min(1.0),
+                        fade.duration_samples(rate).saturating_sub(late),
+                        fade.shape,
+                    );
+                }
+            }
             AudioCommand::SetVoiceFadePoints {
                 voice_id,
                 mut curve,

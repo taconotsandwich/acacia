@@ -388,6 +388,12 @@ pub struct FfiAudioConcurrencySettings {
     pub limit_to_owner: u8,
     pub steal_fade_shape: u8,
     pub reserved: u8,
+    pub duck_volume_scale: f32,
+    pub duck_attack_seconds: f32,
+    pub duck_recovery_seconds: f32,
+    pub duck_mode: u8,
+    pub duck_can_recover: u8,
+    pub duck_reserved: u16,
 }
 
 #[repr(C)]

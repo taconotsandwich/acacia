@@ -1538,6 +1538,12 @@ fields = [
     { name = "limit_to_owner", type = "u8" },
     { name = "steal_fade_shape", type = "u8" },
     { name = "reserved", type = "u8" },
+    { name = "duck_volume_scale", type = "f32" },
+    { name = "duck_attack_seconds", type = "f32" },
+    { name = "duck_recovery_seconds", type = "f32" },
+    { name = "duck_mode", type = "u8" },
+    { name = "duck_can_recover", type = "u8" },
+    { name = "duck_reserved", type = "u16" },
 ]
 
 [[functions]]

@@ -66,10 +66,15 @@ impl AudioEvents {
                 )
             })
             .collect();
-        let (voices, group_start) = audio.play_event_group(&prepared, instance.key_off)?;
+        let sample = beat.clock_sample();
+        let ducking = instance
+            .ducking_envelope(sample)
+            .snapshot(sample, beat.sample_rate());
+        let (voices, group_start) = audio.play_event_group(&prepared, instance.key_off, ducking)?;
         instance.voices.clear();
         for ((id, (_, options)), layer) in voices.into_iter().zip(prepared).zip(layers) {
             instance.voices.push(EventVoice {
+                ducking_gain: ducking.target,
                 layer_volume: layer.volume,
                 layer_pitch: layer.pitch,
                 sends: instance.sends,

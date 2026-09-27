@@ -204,7 +204,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioCone, forward_x) == 12);
     assert!(std::mem::offset_of!(FfiAudioCone, forward_y) == 16);
     assert!(std::mem::offset_of!(FfiAudioCone, forward_z) == 20);
-    assert!(std::mem::size_of::<FfiAudioConcurrencySettings>() == 16);
+    assert!(std::mem::size_of::<FfiAudioConcurrencySettings>() == 32);
     assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, max_count) == 0);
     assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, retrigger_seconds) == 4);
     assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, steal_fade_seconds) == 8);
@@ -212,6 +212,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, limit_to_owner) == 13);
     assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, steal_fade_shape) == 14);
     assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, reserved) == 15);
+    assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, duck_volume_scale) == 16);
+    assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, duck_attack_seconds) == 20);
+    assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, duck_recovery_seconds) == 24);
+    assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, duck_mode) == 28);
+    assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, duck_can_recover) == 29);
+    assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, duck_reserved) == 30);
     assert!(std::mem::size_of::<FfiAudioLatencyCompensationStatus>() == 12);
     assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, budget_frames) == 0);
     assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, required_frames) == 4);

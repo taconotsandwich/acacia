@@ -144,6 +144,11 @@ impl AudioEvents {
         instance.paused = false;
         instance.programmer_requested = false;
         instance.error = None;
+        instance.ducking = Default::default();
+        let (sample, rate) = self.clock.as_ref().map_or((0, 48_000), |clock| {
+            (clock.current_samples(), clock.sample_rate())
+        });
+        self.refresh_ducking(sample, rate);
         Ok(())
     }
 

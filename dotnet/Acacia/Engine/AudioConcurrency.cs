@@ -11,6 +11,28 @@ public enum AudioConcurrencyRule : byte
     StopLowestPriorityThenPreventNew,
 }
 
+public enum AudioDuckingMode : byte { Age, Distance, Priority }
+
+public readonly record struct AudioConcurrencyDucking
+{
+    public float VolumeScale { get; init; } = 1;
+    public AudioDuckingMode Mode { get; init; }
+    public float AttackSeconds { get; init; }
+    public float RecoverySeconds { get; init; }
+    public bool CanRecover { get; init; } = true;
+
+    public AudioConcurrencyDucking() { }
+
+    internal void Validate()
+    {
+        AudioGuards.RequireNonNegative(VolumeScale, nameof(VolumeScale));
+        if (VolumeScale > 1) throw new ArgumentOutOfRangeException(nameof(VolumeScale));
+        if (!Enum.IsDefined(Mode)) throw new ArgumentOutOfRangeException(nameof(Mode));
+        AudioGuards.RequireNonNegative(AttackSeconds, nameof(AttackSeconds));
+        AudioGuards.RequireNonNegative(RecoverySeconds, nameof(RecoverySeconds));
+    }
+}
+
 public readonly record struct AudioConcurrencySettings
 {
     public uint MaxCount { get; init; } = 1;
@@ -18,6 +40,7 @@ public readonly record struct AudioConcurrencySettings
     public bool LimitToOwner { get; init; }
     public float RetriggerSeconds { get; init; }
     public AudioFade StealFade { get; init; }
+    public AudioConcurrencyDucking Ducking { get; init; } = new();
 
     public AudioConcurrencySettings() { }
 
@@ -27,6 +50,7 @@ public readonly record struct AudioConcurrencySettings
         if (!Enum.IsDefined(Rule)) throw new ArgumentOutOfRangeException(nameof(Rule));
         AudioGuards.RequireNonNegative(RetriggerSeconds, nameof(RetriggerSeconds));
         AudioGuards.RequireFade(StealFade, nameof(StealFade));
+        Ducking.Validate();
         return new FfiAudioConcurrencySettings
         {
             MaxCount = MaxCount,
@@ -35,6 +59,11 @@ public readonly record struct AudioConcurrencySettings
             RetriggerSeconds = RetriggerSeconds,
             StealFadeSeconds = StealFade.Seconds,
             StealFadeShape = (byte)StealFade.Shape,
+            DuckVolumeScale = Ducking.VolumeScale,
+            DuckAttackSeconds = Ducking.AttackSeconds,
+            DuckRecoverySeconds = Ducking.RecoverySeconds,
+            DuckMode = (byte)Ducking.Mode,
+            DuckCanRecover = Ducking.CanRecover ? (byte)1 : (byte)0,
         };
     }
 
@@ -45,6 +74,13 @@ public readonly record struct AudioConcurrencySettings
         LimitToOwner = value.LimitToOwner != 0,
         RetriggerSeconds = value.RetriggerSeconds,
         StealFade = new AudioFade { Seconds = value.StealFadeSeconds, Shape = (FadeShape)value.StealFadeShape },
+        Ducking = new AudioConcurrencyDucking {
+            VolumeScale = value.DuckVolumeScale,
+            AttackSeconds = value.DuckAttackSeconds,
+            RecoverySeconds = value.DuckRecoverySeconds,
+            Mode = (AudioDuckingMode)value.DuckMode,
+            CanRecover = value.DuckCanRecover != 0,
+        },
     };
 }
 

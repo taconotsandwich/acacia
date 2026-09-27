@@ -31,6 +31,7 @@ struct RenderCallbackShape {
     sample_count: usize,
     max_pitch: f32,
     dsp_sample: u64,
+    clock_paused: bool,
     compensation_tail: usize,
 }
 
@@ -134,6 +135,7 @@ impl MixerEngine {
             sample_count,
             max_pitch,
             dsp_sample: dispatch_sample,
+            clock_paused: self.clock.is_paused(),
             compensation_tail: 0,
         };
 

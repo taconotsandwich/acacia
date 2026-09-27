@@ -8,6 +8,7 @@ impl AudioState {
         &mut self,
         layers: &[(&AudioClip, PlayOptions)],
         key_off: bool,
+        ducking: crate::command::DuckingRamp,
     ) -> Result<(Vec<VoiceId>, Arc<crate::voice::group::GroupStart>), AudioError> {
         if layers.is_empty() || layers.len() > crate::command::MAX_GROUP_VOICES {
             return Err(AudioError::InvalidEvent(
@@ -18,7 +19,10 @@ impl AudioState {
         let mut prepared = Vec::with_capacity(layers.len());
         for (clip, options) in layers {
             match self.prepare_source(StartSource::Clip(clip), options, key_off) {
-                Ok(voice) => prepared.push(voice),
+                Ok(mut voice) => {
+                    voice.set_ducking(ducking);
+                    prepared.push(voice);
+                }
                 Err(error) => {
                     for voice in prepared.into_iter().rev() {
                         self.voice_pool.rollback(voice.allocation);

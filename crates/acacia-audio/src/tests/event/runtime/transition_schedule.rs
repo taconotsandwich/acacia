@@ -20,6 +20,7 @@ fn replace(
             false,
             false,
             fade,
+            crate::command::DuckingRamp::default(),
         )
         .unwrap()
 }

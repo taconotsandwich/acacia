@@ -47,10 +47,14 @@ impl FadeState {
     }
 
     pub fn advance(&mut self) -> f32 {
+        self.advance_frames(1)
+    }
+
+    pub(crate) fn advance_frames(&mut self, frames: u32) -> f32 {
         if !self.active {
             return self.current;
         }
-        self.elapsed += 1;
+        self.elapsed = self.elapsed.saturating_add(frames);
         if self.elapsed >= self.duration {
             self.current = self.target;
             self.active = false;

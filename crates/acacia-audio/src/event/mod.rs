@@ -8,6 +8,8 @@ mod command;
 mod command_runtime;
 mod concurrency;
 mod concurrency_runtime;
+mod ducking;
+pub use ducking::{ConcurrencyDucking, DuckingMode};
 pub mod definition;
 mod effects;
 pub(crate) mod forward;

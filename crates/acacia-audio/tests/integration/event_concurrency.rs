@@ -15,6 +15,12 @@ fn concurrency_ffi_roundtrips_owner_and_settings_and_preserves_state_on_errors()
         limit_to_owner: 1,
         steal_fade_shape: 3,
         reserved: 0,
+        duck_volume_scale: 0.5,
+        duck_attack_seconds: 0.02,
+        duck_recovery_seconds: 0.1,
+        duck_mode: 2,
+        duck_can_recover: 1,
+        duck_reserved: 0,
     };
     let blank = FfiAudioConcurrencySettings {
         max_count: 0,
@@ -24,6 +30,12 @@ fn concurrency_ffi_roundtrips_owner_and_settings_and_preserves_state_on_errors()
         limit_to_owner: 0,
         steal_fade_shape: 0,
         reserved: 0,
+        duck_volume_scale: 0.0,
+        duck_attack_seconds: 0.0,
+        duck_recovery_seconds: 0.0,
+        duck_mode: 0,
+        duck_can_recover: 0,
+        duck_reserved: 0,
     };
     let event = enter_world(&mut world, |_| {
         let mut output = blank;
@@ -37,7 +49,7 @@ fn concurrency_ffi_roundtrips_owner_and_settings_and_preserves_state_on_errors()
         };
         assert_eq!(absent, 0);
         assert_eq!(configured, StatusCode::Ok);
-        for field in 0..7 {
+        for field in 0..13 {
             let mut input = initial;
             match field {
                 0 => input.max_count = 0,
@@ -46,7 +58,13 @@ fn concurrency_ffi_roundtrips_owner_and_settings_and_preserves_state_on_errors()
                 3 => input.retrigger_seconds = f32::NAN,
                 4 => input.steal_fade_seconds = -1.0,
                 5 => input.steal_fade_shape = 4,
-                _ => input.reserved = 1,
+                6 => input.reserved = 1,
+                7 => input.duck_volume_scale = 1.1,
+                8 => input.duck_attack_seconds = f32::NAN,
+                9 => input.duck_recovery_seconds = -1.0,
+                10 => input.duck_mode = 3,
+                11 => input.duck_can_recover = 2,
+                _ => input.duck_reserved = 1,
             }
             // SAFETY: `name` is readable for `len` bytes and `input` is a
             // live reference.

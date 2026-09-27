@@ -18,6 +18,7 @@ pub enum EventState {
 }
 
 pub(super) struct EventVoice {
+    pub ducking_gain: f32,
     pub layer_volume: f32,
     pub layer_pitch: f32,
     pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
@@ -35,6 +36,7 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
+    pub(super) ducking: super::ducking::DuckingState,
     pub(super) concurrency_owner: u64,
     pub(super) transition: Option<super::transition_runtime::PendingTransition>,
     pub(super) transition_matches: Vec<bool>,
@@ -82,6 +84,7 @@ pub struct EventInstance {
 impl EventInstance {
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
+            ducking: Default::default(),
             concurrency_owner: 0,
             transition: None,
             transition_matches: vec![false; definition.timeline.transitions.len()],

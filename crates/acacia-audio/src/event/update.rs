@@ -21,6 +21,7 @@ impl AudioEvents {
         self.retired_definitions
             .retain(|id, _| pending.contains(id));
         let sample = beat.clock_sample();
+        self.refresh_ducking(sample, beat.sample_rate());
         let rate = f64::from(beat.sample_rate());
         let seconds = self
             .last_sample
@@ -154,6 +155,9 @@ impl AudioEvents {
         }
         self.evaluate_transitions(instance);
         let (volume, pitch) = self.apply_automation(instance, mixer)?;
+        let ducking = instance
+            .ducking_envelope(sample)
+            .snapshot(sample, beat.sample_rate());
         let layered = matches!(instance.definition.instrument, Instrument::Layered { .. });
         let paused = instance.paused();
         let placement = instance.inherited.placement.or(instance.placement);
@@ -171,6 +175,10 @@ impl AudioEvents {
             let volume =
                 (f64::from(volume) * f64::from(voice.layer_volume)).min(f64::from(f32::MAX)) as f32;
             let pitch = (pitch * voice.layer_pitch).clamp(1.0 / 16.0, 4.0);
+            if voice.ducking_gain != ducking.target {
+                audio.set_event_ducking(voice.id, ducking)?;
+                voice.ducking_gain = ducking.target;
+            }
             super::effects::sync_effects(voice.id, &instance.effects, audio)?;
             super::routing::sync_sends(voice, &instance.sends, audio)?;
             for (slot, (current, desired)) in voice
@@ -262,8 +270,9 @@ impl AudioEvents {
                 instance.pending_offset,
                 !matches!(instance.definition.instrument, Instrument::Scatterer { .. }),
             );
-            let voice = audio.play_event_voice(&clip, &options, instance.key_off)?;
+            let voice = audio.play_event_voice(&clip, &options, instance.key_off, ducking)?;
             instance.voices.push(EventVoice {
+                ducking_gain: ducking.target,
                 layer_volume: 1.0,
                 layer_pitch: 1.0,
                 sends: instance.sends,

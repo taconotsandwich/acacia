@@ -7,6 +7,17 @@ pub(super) struct PreparedVoice {
     pub command: Option<AudioCommand>,
 }
 
+impl PreparedVoice {
+    pub(super) fn set_ducking(&mut self, ducking: crate::command::DuckingRamp) {
+        match self.command.as_mut().expect("prepared start") {
+            AudioCommand::PlayVoice { start, .. }
+            | AudioCommand::PlayStream { start, .. }
+            | AudioCommand::PlayOscillator { start, .. } => start.ducking = ducking,
+            _ => unreachable!("prepared source command"),
+        }
+    }
+}
+
 impl AudioState {
     pub(super) fn prepare_source(
         &mut self,
@@ -169,6 +180,7 @@ impl AudioState {
             loop_region: loop_region.clone(),
         };
         let start = VoiceStart {
+            ducking: crate::command::DuckingRamp::default(),
             key_off,
             modulators: preset.modulators,
             effects: preset.chain,

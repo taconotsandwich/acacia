@@ -69,6 +69,11 @@ impl AudioEvents {
         ) {
             let child = self.instances.get_mut(&child).expect("created child");
             child.inherited = super::nested::InheritedControls {
+                ducking: source.ducking_envelope(
+                    self.clock
+                        .as_ref()
+                        .map_or(0, |clock| clock.current_samples()),
+                ),
                 volume: (f64::from(source.volume) * f64::from(source.inherited.volume))
                     .min(f64::from(f32::MAX)) as f32,
                 pitch: (source.pitch * source.inherited.pitch).clamp(1.0 / 16.0, 4.0),

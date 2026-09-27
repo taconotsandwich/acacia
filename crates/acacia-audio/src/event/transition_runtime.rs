@@ -215,18 +215,24 @@ impl AudioEvents {
             })
             .collect();
         let old: Vec<_> = instance.voices.iter().map(|voice| voice.id).collect();
+        let sample = beat.clock_sample();
+        let ducking = instance
+            .ducking_envelope(sample)
+            .snapshot(sample, beat.sample_rate());
         let (ids, gate) = audio.transition_event_group(
             &old,
             &prepared,
             instance.key_off,
             instance.paused(),
             fade,
+            ducking,
         )?;
         let voices: Vec<_> = ids
             .into_iter()
             .zip(prepared)
             .enumerate()
             .map(|(index, (id, (_, options)))| EventVoice {
+                ducking_gain: ducking.target,
                 layer_volume: layers.map_or(1.0, |layers| layers[index].volume),
                 layer_pitch: layers.map_or(1.0, |layers| layers[index].pitch),
                 sends: instance.sends,

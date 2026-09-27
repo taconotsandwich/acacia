@@ -39,6 +39,7 @@ impl Default for SpatialParams {
 
 #[derive(Debug)]
 pub struct VoiceStart {
+    pub ducking: DuckingRamp,
     pub key_off: bool,
     pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub effects: crate::dsp::chain::EffectChain,
@@ -58,9 +59,30 @@ pub struct VoiceStart {
     pub spatial: Option<SpatialParams>,
 }
 
+/// Prepared concurrency gain on the output clock, independent of user volume.
+#[derive(Debug, Clone, Copy)]
+pub struct DuckingRamp {
+    pub initial: f32,
+    pub target: f32,
+    pub fade: Fade,
+    pub dsp_sample: u64,
+}
+
+impl Default for DuckingRamp {
+    fn default() -> Self {
+        Self {
+            initial: 1.0,
+            target: 1.0,
+            fade: Fade::NONE,
+            dsp_sample: 0,
+        }
+    }
+}
+
 impl Default for VoiceStart {
     fn default() -> Self {
         Self {
+            ducking: crate::command::DuckingRamp::default(),
             key_off: false,
             modulators: [None; crate::MAX_MODULATORS],
             effects: Default::default(),
@@ -200,6 +222,12 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         volume: f32,
         fade: Fade,
+    },
+    SetVoiceDucking {
+        voice_id: VoiceId,
+        gain: f32,
+        fade: Fade,
+        dsp_sample: u64,
     },
     SetVoiceFadePoints {
         voice_id: VoiceId,

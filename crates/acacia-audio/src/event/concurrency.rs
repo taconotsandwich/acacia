@@ -27,6 +27,8 @@ pub struct ConcurrencySettings {
     pub limit_to_owner: bool,
     pub retrigger_seconds: f32,
     pub steal_fade: Fade,
+    #[serde(default)]
+    pub ducking: super::ConcurrencyDucking,
 }
 
 impl ConcurrencySettings {
@@ -39,7 +41,8 @@ impl ConcurrencySettings {
                 "concurrency retrigger time must be finite and non-negative",
             ));
         }
-        self.steal_fade.validate()
+        self.steal_fade.validate()?;
+        self.ducking.validate()
     }
 }
 
@@ -51,6 +54,7 @@ impl Default for ConcurrencySettings {
             limit_to_owner: false,
             retrigger_seconds: 0.0,
             steal_fade: Fade::NONE,
+            ducking: Default::default(),
         }
     }
 }
@@ -65,7 +69,7 @@ pub(super) struct Member {
 
 #[derive(Default)]
 pub(super) struct Concurrency {
-    settings: HashMap<String, ConcurrencySettings>,
+    pub(super) settings: HashMap<String, ConcurrencySettings>,
     pub members: BTreeMap<AudioEventId, Member>,
     history: HashMap<(String, u64), u64>,
     next_order: u64,

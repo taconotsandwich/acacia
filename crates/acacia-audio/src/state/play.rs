@@ -30,7 +30,12 @@ impl AudioState {
         source: StartSource<'_>,
         options: &PlayOptions,
     ) -> Result<VoiceId, AudioError> {
-        self.play_source_with_gate(source, options, false)
+        self.play_source_with_gate(
+            source,
+            options,
+            false,
+            crate::command::DuckingRamp::default(),
+        )
     }
 
     pub(crate) fn play_event_voice(
@@ -38,8 +43,9 @@ impl AudioState {
         clip: &AudioClip,
         options: &PlayOptions,
         key_off: bool,
+        ducking: crate::command::DuckingRamp,
     ) -> Result<VoiceId, AudioError> {
-        self.play_source_with_gate(StartSource::Clip(clip), options, key_off)
+        self.play_source_with_gate(StartSource::Clip(clip), options, key_off, ducking)
     }
 
     fn play_source_with_gate(
@@ -47,9 +53,11 @@ impl AudioState {
         source: StartSource<'_>,
         options: &PlayOptions,
         key_off: bool,
+        ducking: crate::command::DuckingRamp,
     ) -> Result<VoiceId, AudioError> {
         self.reconcile_voices();
         let mut prepared = self.prepare_source(source, options, key_off)?;
+        prepared.set_ducking(ducking);
         if self
             .try_send(prepared.command.take().expect("prepared start"))
             .is_err()
@@ -77,6 +85,19 @@ impl AudioState {
 
     pub fn key_off(&self, voice_id: VoiceId) -> Result<(), AudioError> {
         self.send_control(AudioCommand::KeyOffVoice { voice_id })
+    }
+
+    pub(crate) fn set_event_ducking(
+        &self,
+        voice_id: VoiceId,
+        ducking: crate::command::DuckingRamp,
+    ) -> Result<(), AudioError> {
+        self.send_control(AudioCommand::SetVoiceDucking {
+            voice_id,
+            gain: ducking.target,
+            fade: ducking.fade,
+            dsp_sample: ducking.dsp_sample,
+        })
     }
 
     pub fn stop(&mut self, voice_id: VoiceId, fade: Fade) -> Result<(), AudioError> {

@@ -8,6 +8,8 @@ use std::{collections::HashMap, sync::Arc};
 mod commands;
 #[path = "runtime/concurrency.rs"]
 mod concurrency;
+#[path = "runtime/ducking.rs"]
+mod ducking;
 #[path = "runtime/effects.rs"]
 mod effects;
 #[cfg(feature = "ffi")]
