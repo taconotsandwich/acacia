@@ -2,11 +2,11 @@ use std::collections::HashSet;
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
+#[cfg(feature = "dimension-2d")]
+use acacia_ecs::GlobalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::GlobalTransform3D;
-use acacia_ecs::{Active, Phase, Query, Res, ResMut, With};
-#[cfg(feature = "dimension-2d")]
-use acacia_ecs::{GlobalTransform2D, IncludeInactive};
+use acacia_ecs::{Active, IncludeInactive, Phase, Query, Res, ResMut, With};
 
 use crate::command::AudioCommand;
 #[cfg(feature = "dimension-2d")]
