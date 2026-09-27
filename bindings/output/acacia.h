@@ -688,6 +688,8 @@ struct acacia_audio_spectrum_snapshot {
     uint64_t dsp_sample;
     uint64_t sequence;
     float rms;
+    uint32_t first_bin;
+    float centroid_hz;
 };
 
 struct acacia_audio_loudness_snapshot {
@@ -1966,10 +1968,10 @@ int32_t acacia_audio_input_get_error(uint64_t session, uint8_t* out, int32_t cap
 acacia_status_code acacia_audio_input_monitor(uint64_t session, uint32_t bus, float volume, uint8_t priority, uint32_t fade_ms, uint8_t fade_shape, uint32_t latency_ms, float drift_max_ppm, float drift_response_seconds, uint32_t* out);
 acacia_status_code acacia_audio_input_stop_monitor(uint64_t session, uint32_t fade_ms, uint8_t fade_shape);
 int32_t acacia_audio_input_get_monitor_voice(uint64_t session, uint32_t* out);
-acacia_status_code acacia_audio_mixer_start_spectrum(uint32_t bus, uint32_t window_size, uint8_t window, uint32_t hop_size);
+acacia_status_code acacia_audio_mixer_start_spectrum(uint32_t bus, uint32_t window_size, uint8_t window, uint32_t hop_size, float min_hz, float max_hz);
 acacia_status_code acacia_audio_mixer_stop_spectrum(uint32_t bus);
 uint8_t acacia_audio_mixer_is_spectrum_running(uint32_t bus);
-int32_t acacia_audio_mixer_read_spectrum(uint32_t bus, acacia_audio_spectrum_snapshot* out, float* magnitudes, int32_t capacity);
+int32_t acacia_audio_mixer_read_spectrum(uint32_t bus, acacia_audio_spectrum_snapshot* out, float* magnitudes, float* phases, int32_t capacity);
 acacia_status_code acacia_audio_mixer_start_loudness(uint32_t bus);
 acacia_status_code acacia_audio_mixer_stop_loudness(uint32_t bus);
 uint8_t acacia_audio_mixer_is_loudness_running(uint32_t bus);

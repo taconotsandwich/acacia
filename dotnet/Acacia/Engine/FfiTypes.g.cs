@@ -168,6 +168,8 @@ internal struct FfiAudioSpectrumSnapshot
     public ulong DspSample;
     public ulong Sequence;
     public float Rms;
+    public uint FirstBin;
+    public float CentroidHz;
 }
 
 #endif

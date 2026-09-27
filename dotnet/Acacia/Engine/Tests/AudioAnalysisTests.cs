@@ -11,12 +11,14 @@ public class AudioAnalysisTests
     [Fact]
     public void FfiAudioSpectrumSnapshot_MatchesNativeLayout()
     {
-        Assert.Equal(32, Marshal.SizeOf<FfiAudioSpectrumSnapshot>());
+        Assert.Equal(40, Marshal.SizeOf<FfiAudioSpectrumSnapshot>());
         Assert.Equal(0, Offset<FfiAudioSpectrumSnapshot>(nameof(FfiAudioSpectrumSnapshot.SampleRate)));
         Assert.Equal(4, Offset<FfiAudioSpectrumSnapshot>(nameof(FfiAudioSpectrumSnapshot.WindowSize)));
         Assert.Equal(8, Offset<FfiAudioSpectrumSnapshot>(nameof(FfiAudioSpectrumSnapshot.DspSample)));
         Assert.Equal(16, Offset<FfiAudioSpectrumSnapshot>(nameof(FfiAudioSpectrumSnapshot.Sequence)));
         Assert.Equal(24, Offset<FfiAudioSpectrumSnapshot>(nameof(FfiAudioSpectrumSnapshot.Rms)));
+        Assert.Equal(28, Offset<FfiAudioSpectrumSnapshot>(nameof(FfiAudioSpectrumSnapshot.FirstBin)));
+        Assert.Equal(32, Offset<FfiAudioSpectrumSnapshot>(nameof(FfiAudioSpectrumSnapshot.CentroidHz)));
     }
 
     [Fact]
@@ -41,6 +43,8 @@ public class AudioAnalysisTests
         Assert.Equal(2048, options.WindowSize);
         Assert.Equal(AudioSpectrumWindow.Hann, options.Window);
         Assert.Equal(0, options.HopSize);
+        Assert.Equal(0f, options.MinHz);
+        Assert.Null(options.MaxHz);
     }
 
     [Fact]
@@ -50,8 +54,27 @@ public class AudioAnalysisTests
             Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { WindowSize = windowSize }));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { HopSize = -1 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { HopSize = 2049 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { Window = (AudioSpectrumWindow)4 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { Window = (AudioSpectrumWindow)6 }));
+        foreach (float minHz in new[] { -1f, float.NaN, float.PositiveInfinity })
+            Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { MinHz = minHz }));
+        foreach (float maxHz in new[] { 99f, float.NaN, float.PositiveInfinity })
+            Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { MinHz = 100f, MaxHz = maxHz }));
         Assert.Throws<ArgumentNullException>(() => AudioMixer.ReadSpectrum(AudioBusId.Master, null!));
+    }
+
+    [Fact]
+    public void SelectedBins_UseTheirOriginalFrequencies()
+    {
+        var snapshot = new AudioSpectrumSnapshot {
+            Magnitudes = [0.25f, 0.75f], Phases = [0.3f, -1f], FirstBin = 8,
+            SampleRate = 48000, WindowSize = 256,
+        };
+        Assert.Equal(1500f, snapshot.BinHz(0));
+        Assert.Equal((1687.5f, 0.75f), snapshot.Peak()!.Value);
+        Assert.Equal(0.25f, snapshot.MagnitudeAt(1500f));
+        Assert.Equal(0f, snapshot.MagnitudeAt(1312.5f));
+        Assert.Equal(0f, snapshot.MagnitudeAt(1875f));
+        Assert.Equal(1640.625f, snapshot.CentroidHz());
     }
 
     [Fact]

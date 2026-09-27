@@ -307,6 +307,8 @@ fields = [
     { name = "dsp_sample", type = "u64" },
     { name = "sequence", type = "u64" },
     { name = "rms", type = "f32" },
+    { name = "first_bin", type = "u32" },
+    { name = "centroid_hz", type = "f32" },
 ]
 
 [[types]]
@@ -1718,6 +1720,8 @@ params = [
     { name = "window_size", type = "u32" },
     { name = "window", type = "u8" },
     { name = "hop_size", type = "u32" },
+    { name = "min_hz", type = "f32" },
+    { name = "max_hz", type = "f32" },
 ]
 
 [[functions]]
@@ -1739,7 +1743,8 @@ returns = "i32"
 params = [
     { name = "bus", type = "u32" },
     { name = "out", type = "*mut AudioSpectrumSnapshot", web_single_value = true },
-    { name = "magnitudes", type = "*mut f32" },
+    { name = "magnitudes", type = "*mut f32", web_length = "capacity" },
+    { name = "phases", type = "*mut f32" },
     { name = "capacity", type = "i32" },
 ]
 

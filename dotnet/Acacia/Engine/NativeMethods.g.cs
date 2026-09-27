@@ -6126,18 +6126,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_start_spectrum")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_mixer_start_spectrum_native(uint bus, uint window_size, byte window, uint hop_size);
+    private static partial StatusCode acacia_audio_mixer_start_spectrum_native(uint bus, uint window_size, byte window, uint hop_size, float min_hz, float max_hz);
 
-    internal static StatusCode acacia_audio_mixer_start_spectrum(uint bus, uint window_size, byte window, uint hop_size)
+    internal static StatusCode acacia_audio_mixer_start_spectrum(uint bus, uint window_size, byte window, uint hop_size, float min_hz, float max_hz)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_mixer_start_spectrum_native(bus, window_size, window, hop_size);
+            return acacia_audio_mixer_start_spectrum_native(bus, window_size, window, hop_size, min_hz, max_hz);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_mixer_start_spectrum_native(bus, window_size, window, hop_size);
+            return acacia_audio_mixer_start_spectrum_native(bus, window_size, window, hop_size, min_hz, max_hz);
         }
         finally
         {
@@ -6195,18 +6195,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_read_spectrum")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_mixer_read_spectrum_native(uint bus, IntPtr @out, IntPtr magnitudes, int capacity);
+    private static partial int acacia_audio_mixer_read_spectrum_native(uint bus, IntPtr @out, IntPtr magnitudes, IntPtr phases, int capacity);
 
-    internal static int acacia_audio_mixer_read_spectrum(uint bus, IntPtr @out, IntPtr magnitudes, int capacity)
+    internal static int acacia_audio_mixer_read_spectrum(uint bus, IntPtr @out, IntPtr magnitudes, IntPtr phases, int capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_mixer_read_spectrum_native(bus, @out, magnitudes, capacity);
+            return acacia_audio_mixer_read_spectrum_native(bus, @out, magnitudes, phases, capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_mixer_read_spectrum_native(bus, @out, magnitudes, capacity);
+            return acacia_audio_mixer_read_spectrum_native(bus, @out, magnitudes, phases, capacity);
         }
         finally
         {

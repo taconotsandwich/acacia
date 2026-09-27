@@ -74,12 +74,14 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioInputDiagnostics, overflows) == 8);
     assert!(std::mem::offset_of!(FfiAudioInputDiagnostics, monitor_overflow_frames) == 16);
     assert!(std::mem::offset_of!(FfiAudioInputDiagnostics, monitor_underrun_frames) == 24);
-    assert!(std::mem::size_of::<FfiAudioSpectrumSnapshot>() == 32);
+    assert!(std::mem::size_of::<FfiAudioSpectrumSnapshot>() == 40);
     assert!(std::mem::offset_of!(FfiAudioSpectrumSnapshot, sample_rate) == 0);
     assert!(std::mem::offset_of!(FfiAudioSpectrumSnapshot, window_size) == 4);
     assert!(std::mem::offset_of!(FfiAudioSpectrumSnapshot, dsp_sample) == 8);
     assert!(std::mem::offset_of!(FfiAudioSpectrumSnapshot, sequence) == 16);
     assert!(std::mem::offset_of!(FfiAudioSpectrumSnapshot, rms) == 24);
+    assert!(std::mem::offset_of!(FfiAudioSpectrumSnapshot, first_bin) == 28);
+    assert!(std::mem::offset_of!(FfiAudioSpectrumSnapshot, centroid_hz) == 32);
     assert!(std::mem::size_of::<FfiAudioLoudnessSnapshot>() == 48);
     assert!(std::mem::offset_of!(FfiAudioLoudnessSnapshot, momentary_lufs) == 0);
     assert!(std::mem::offset_of!(FfiAudioLoudnessSnapshot, short_term_lufs) == 4);

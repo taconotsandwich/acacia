@@ -18,9 +18,13 @@ public static unsafe partial class AudioMixer
         EnumGuards.ThrowIfUndefined(options.Window, $"{nameof(options)}.{nameof(AudioSpectrumOptions.Window)}");
         if (options.HopSize < 0 || options.HopSize > options.WindowSize)
             throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioSpectrumOptions.HopSize)}", options.HopSize, "HopSize must be between 0 and WindowSize.");
+        if (!float.IsFinite(options.MinHz) || options.MinHz < 0f)
+            throw new ArgumentOutOfRangeException(nameof(options), "MinHz must be finite and non-negative.");
+        if (options.MaxHz is float maxHz && (!float.IsFinite(maxHz) || maxHz < options.MinHz))
+            throw new ArgumentOutOfRangeException(nameof(options), "MaxHz must be finite and at least MinHz.");
 
         AudioInterop.Check(
-            NativeMethods.acacia_audio_mixer_start_spectrum(bus.Value, (uint)options.WindowSize, (byte)options.Window, (uint)options.HopSize),
+            NativeMethods.acacia_audio_mixer_start_spectrum(bus.Value, (uint)options.WindowSize, (byte)options.Window, (uint)options.HopSize, options.MinHz, options.MaxHz ?? -1f),
             "Audio spectrum start failed");
     }
 
@@ -51,11 +55,12 @@ public static unsafe partial class AudioMixer
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         FfiAudioSpectrumSnapshot header;
-        int bins = ReadSpectrumInto(bus, snapshot.Magnitudes, &header);
-        if (bins > snapshot.Magnitudes.Length)
+        int bins = ReadSpectrumInto(bus, snapshot.Magnitudes, snapshot.Phases, &header);
+        if (bins > snapshot.Magnitudes.Length || bins > snapshot.Phases.Length)
         {
             snapshot.Magnitudes = new float[bins];
-            bins = ReadSpectrumInto(bus, snapshot.Magnitudes, &header);
+            snapshot.Phases = new float[bins];
+            bins = ReadSpectrumInto(bus, snapshot.Magnitudes, snapshot.Phases, &header);
             if (bins > snapshot.Magnitudes.Length)
                 throw new InvalidOperationException("Audio spectrum changed while being read.");
         }
@@ -63,8 +68,11 @@ public static unsafe partial class AudioMixer
             return false;
         if (bins < snapshot.Magnitudes.Length)
             snapshot.Magnitudes = snapshot.Magnitudes[..bins];
+        if (bins < snapshot.Phases.Length)
+            snapshot.Phases = snapshot.Phases[..bins];
         snapshot.SampleRate = header.SampleRate;
         snapshot.WindowSize = checked((int)header.WindowSize);
+        snapshot.FirstBin = checked((int)header.FirstBin);
         snapshot.DspSample = header.DspSample;
         snapshot.Sequence = header.Sequence;
         snapshot.Rms = header.Rms;
@@ -115,11 +123,12 @@ public static unsafe partial class AudioMixer
     }
 
     /// <summary>Returns the bin count; the analysis is written only when <paramref name="magnitudes"/> holds it.</summary>
-    private static int ReadSpectrumInto(AudioBusId bus, float[] magnitudes, FfiAudioSpectrumSnapshot* header)
+    private static int ReadSpectrumInto(AudioBusId bus, float[] magnitudes, float[] phases, FfiAudioSpectrumSnapshot* header)
     {
         fixed (float* data = magnitudes)
+        fixed (float* phaseData = phases)
         {
-            int bins = NativeMethods.acacia_audio_mixer_read_spectrum(bus.Value, (IntPtr)header, (IntPtr)data, magnitudes.Length);
+            int bins = NativeMethods.acacia_audio_mixer_read_spectrum(bus.Value, (IntPtr)header, (IntPtr)data, (IntPtr)phaseData, Math.Min(magnitudes.Length, phases.Length));
             if (bins < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio spectrum read failed"));
             return bins;

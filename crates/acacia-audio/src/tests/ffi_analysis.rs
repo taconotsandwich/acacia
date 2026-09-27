@@ -3,7 +3,6 @@
 //! exactly what was analyzed.
 
 use std::f32::consts::PI;
-#[cfg(feature = "analysis")]
 use std::ptr::null_mut;
 
 use acacia_ecs::world::World;
@@ -104,14 +103,25 @@ const UNWRITTEN: FfiAudioSpectrumSnapshot = FfiAudioSpectrumSnapshot {
     dsp_sample: 7,
     sequence: 7,
     rms: 7.0,
+    first_bin: 7,
+    centroid_hz: 7.0,
 };
 
 /// `read_spectrum` on `bus` into `out`, with all of `bins` as the capacity.
 #[cfg(feature = "analysis")]
 fn read_spectrum(bus: u32, out: &mut FfiAudioSpectrumSnapshot, bins: &mut [f32]) -> i32 {
     let capacity = i32::try_from(bins.len()).expect("a test-sized buffer");
-    // SAFETY: `bins` is writable for the `capacity` floats passed with it.
-    unsafe { acacia_audio_mixer_read_spectrum(bus, Out::from(out), bins.as_mut_ptr(), capacity) }
+    // SAFETY: `bins` is writable for the `capacity` floats passed with it, and
+    // the null phase buffer skips phase output.
+    unsafe {
+        acacia_audio_mixer_read_spectrum(
+            bus,
+            Out::from(out),
+            bins.as_mut_ptr(),
+            null_mut(),
+            capacity,
+        )
+    }
 }
 
 #[cfg(feature = "analysis")]
@@ -126,7 +136,7 @@ fn a_spectrum_crosses_with_its_header_and_every_bin() {
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_audio_mixer_is_spectrum_running(0), 0);
         assert_eq!(
-            acacia_audio_mixer_start_spectrum(0, 256, 1, 64),
+            acacia_audio_mixer_start_spectrum(0, 256, 1, 64, 0.0, -1.0),
             StatusCode::Ok
         );
         assert_eq!(acacia_audio_mixer_is_spectrum_running(0), 1);
@@ -147,8 +157,10 @@ fn a_spectrum_crosses_with_its_header_and_every_bin() {
         assert_eq!(out, UNWRITTEN, "a short buffer takes nothing");
         assert!(bins.iter().all(|bin| *bin == -1.0));
         assert_eq!(
-            // SAFETY: a null buffer with capacity 0 only asks for the count.
-            unsafe { acacia_audio_mixer_read_spectrum(0, Out::from(&mut out), null_mut(), 0) },
+            // SAFETY: null buffers with capacity 0 only ask for the count.
+            unsafe {
+                acacia_audio_mixer_read_spectrum(0, Out::from(&mut out), null_mut(), null_mut(), 0)
+            },
             BINS as i32,
             "a count query needs no buffer"
         );
@@ -168,6 +180,8 @@ fn a_spectrum_crosses_with_its_header_and_every_bin() {
                 dsp_sample: 256,
                 sequence: 4,
                 rms: rust.rms,
+                first_bin: 0,
+                centroid_hz: rust.centroid_hz(),
             }
         );
         assert_eq!(bins[..BINS], rust.magnitudes[..]);
@@ -186,19 +200,77 @@ fn a_spectrum_crosses_with_its_header_and_every_bin() {
 
 #[cfg(feature = "analysis")]
 #[test]
+fn selected_spectrum_bins_and_phases_cross_the_abi_together() {
+    let (mut world, receiver) = mixer_world();
+    enter_world(&mut world, |scope| {
+        assert_eq!(
+            acacia_audio_mixer_start_spectrum(0, 256, 0, 256, 1125.0, 1875.0),
+            StatusCode::Ok
+        );
+        let mut analyzer = take_analyzer(&receiver, 0).unwrap();
+        analyzer.analyze(&sine(256, 1500.0, 0.5, 1), 1, RATE, 0);
+        let mut out = UNWRITTEN;
+        let mut magnitudes = [-9.0; 7];
+        let mut phases = [-9.0; 7];
+        let read = |out: &mut FfiAudioSpectrumSnapshot,
+                    magnitudes: &mut [f32; 7],
+                    phases: &mut [f32; 7],
+                    capacity: i32| {
+            // SAFETY: both buffers are writable for 7 floats, at least
+            // `capacity`, and do not overlap.
+            unsafe {
+                acacia_audio_mixer_read_spectrum(
+                    0,
+                    Out::from(out),
+                    magnitudes.as_mut_ptr(),
+                    phases.as_mut_ptr(),
+                    capacity,
+                )
+            }
+        };
+        assert_eq!(read(&mut out, &mut magnitudes, &mut phases, 4), 5);
+        assert_eq!(out, UNWRITTEN);
+        assert_eq!(magnitudes, [-9.0; 7]);
+        assert_eq!(phases, [-9.0; 7]);
+        assert_eq!(read(&mut out, &mut magnitudes, &mut phases, 7), 5);
+        assert_eq!(out.first_bin, 6);
+        assert!((out.centroid_hz - 1500.0).abs() < 0.01);
+        assert!((magnitudes[2] - 0.5).abs() < 1e-5);
+        assert!((phases[2] + PI / 2.0).abs() < 1e-5);
+        assert_eq!(magnitudes[5..], [-9.0; 2]);
+        assert_eq!(phases[5..], [-9.0; 2]);
+        assert_eq!(
+            acacia_audio_mixer_start_spectrum(0, 256, 0, 256, 1501.0, 1502.0),
+            StatusCode::InvalidArgument
+        );
+        assert!(
+            receiver.is_empty(),
+            "bad replacement leaves the original tap installed"
+        );
+        let first_bin = scope.with_mut(|world| {
+            world
+                .resource::<AudioMixer>()
+                .spectrum(crate::BusId(0))
+                .unwrap()
+                .first_bin
+        });
+        assert_eq!(first_bin, 6);
+    })
+    .expect("no world is bound");
+}
+
+#[cfg(feature = "analysis")]
+#[test]
 fn bad_spectrum_calls_fail_before_the_mixer_hears_of_them() {
     let (mut world, receiver) = mixer_world();
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_audio_mixer_start_spectrum(0, 256, 4, 0),
+            acacia_audio_mixer_start_spectrum(0, 256, 6, 0, 0.0, -1.0),
             StatusCode::InvalidArgument
         );
+        assert_eq!(peek_last_error(), "audio spectrum window must be in 0..=5");
         assert_eq!(
-            peek_last_error(),
-            "audio spectrum window must be 0, 1, 2 or 3"
-        );
-        assert_eq!(
-            acacia_audio_mixer_start_spectrum(0, 1_000, 1, 0),
+            acacia_audio_mixer_start_spectrum(0, 1_000, 1, 0, 0.0, -1.0),
             StatusCode::InvalidArgument
         );
         assert!(
@@ -207,7 +279,7 @@ fn bad_spectrum_calls_fail_before_the_mixer_hears_of_them() {
             peek_last_error()
         );
         assert_eq!(
-            acacia_audio_mixer_start_spectrum(0, 256, 1, 257),
+            acacia_audio_mixer_start_spectrum(0, 256, 1, 257, 0.0, -1.0),
             StatusCode::InvalidArgument
         );
         assert!(
@@ -216,7 +288,7 @@ fn bad_spectrum_calls_fail_before_the_mixer_hears_of_them() {
             peek_last_error()
         );
         assert_eq!(
-            acacia_audio_mixer_start_spectrum(99, 256, 1, 0),
+            acacia_audio_mixer_start_spectrum(99, 256, 1, 0, 0.0, -1.0),
             StatusCode::InvalidArgument
         );
         assert_eq!(
@@ -232,21 +304,31 @@ fn bad_spectrum_calls_fail_before_the_mixer_hears_of_them() {
         assert_eq!(read_spectrum(99, &mut out, &mut bins), 0);
         assert_eq!(
             // SAFETY: `bins` is writable for the capacity passed with it.
-            unsafe { acacia_audio_mixer_read_spectrum(0, Out::null(), bins.as_mut_ptr(), 4) },
+            unsafe {
+                acacia_audio_mixer_read_spectrum(0, Out::null(), bins.as_mut_ptr(), null_mut(), 4)
+            },
             -1
         );
         assert_eq!(peek_last_error(), "out: null pointer");
         assert_eq!(
             // SAFETY: the export refuses the negative capacity before any write.
             unsafe {
-                acacia_audio_mixer_read_spectrum(0, Out::from(&mut out), bins.as_mut_ptr(), -1)
+                acacia_audio_mixer_read_spectrum(
+                    0,
+                    Out::from(&mut out),
+                    bins.as_mut_ptr(),
+                    null_mut(),
+                    -1,
+                )
             },
             -1
         );
         assert_eq!(peek_last_error(), "magnitudes: negative length -1");
         assert_eq!(
             // SAFETY: the export refuses the null buffer before any write.
-            unsafe { acacia_audio_mixer_read_spectrum(0, Out::from(&mut out), null_mut(), 4) },
+            unsafe {
+                acacia_audio_mixer_read_spectrum(0, Out::from(&mut out), null_mut(), null_mut(), 4)
+            },
             -1
         );
         assert_eq!(peek_last_error(), "magnitudes: null pointer with length 4");
@@ -262,7 +344,7 @@ fn every_spectrum_call_names_the_build_knob_without_analysis() {
     let message = "spectrum analysis requires the audio_analysis build feature";
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_audio_mixer_start_spectrum(0, 2_048, 1, 0),
+            acacia_audio_mixer_start_spectrum(0, 2_048, 1, 0, 0.0, -1.0),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), message);
@@ -276,7 +358,13 @@ fn every_spectrum_call_names_the_build_knob_without_analysis() {
         assert_eq!(
             // SAFETY: `bins` is writable for the capacity passed with it.
             unsafe {
-                acacia_audio_mixer_read_spectrum(0, Out::from(&mut out), bins.as_mut_ptr(), 4)
+                acacia_audio_mixer_read_spectrum(
+                    0,
+                    Out::from(&mut out),
+                    bins.as_mut_ptr(),
+                    null_mut(),
+                    4,
+                )
             },
             -1
         );
@@ -387,7 +475,7 @@ fn every_analysis_export_fails_without_the_mixer() {
         let mut out = UNWRITTEN;
         let mut bins = [0.0_f32; 4];
         assert_eq!(
-            acacia_audio_mixer_start_spectrum(0, 2_048, 1, 0),
+            acacia_audio_mixer_start_spectrum(0, 2_048, 1, 0, 0.0, -1.0),
             StatusCode::InternalError
         );
         assert_eq!(

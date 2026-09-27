@@ -17,6 +17,7 @@ fn options(window: SpectrumWindow) -> SpectrumOptions {
         window_size: WINDOW,
         window,
         hop_size: 1024,
+        ..Default::default()
     }
 }
 
@@ -56,8 +57,10 @@ fn a_sine_centered_on_a_bin_reads_its_amplitude_there_with_every_window() {
         SpectrumWindow::Hann,
         SpectrumWindow::Hamming,
         SpectrumWindow::Blackman,
+        SpectrumWindow::Triangle,
+        SpectrumWindow::BlackmanHarris,
     ] {
-        let mut analyzer = SpectrumAnalyzer::new(&options(window)).unwrap();
+        let mut analyzer = SpectrumAnalyzer::new(&options(window), RATE).unwrap();
         let shared = analyzer.shared();
         feed(&mut analyzer, &sine(BIN, 0.5, 4096, 2, 1.0), 2, 1000);
         let snapshot = read(&shared);
@@ -78,8 +81,16 @@ fn a_sine_centered_on_a_bin_reads_its_amplitude_there_with_every_window() {
             snapshot.rms
         );
         for (bin, magnitude) in snapshot.magnitudes.iter().enumerate() {
-            if bin.abs_diff(BIN) > 2 {
-                assert!(*magnitude < 1e-3, "{window:?}: bin {bin} reads {magnitude}");
+            if bin.abs_diff(BIN) > 3 {
+                let bound = if window == SpectrumWindow::Triangle {
+                    0.025
+                } else {
+                    1e-3
+                };
+                assert!(
+                    *magnitude < bound,
+                    "{window:?}: bin {bin} reads {magnitude}"
+                );
             }
         }
         let centroid = snapshot.centroid_hz();
@@ -92,7 +103,7 @@ fn a_sine_centered_on_a_bin_reads_its_amplitude_there_with_every_window() {
 
 #[test]
 fn opposite_channels_cancel_in_the_mono_downmix() {
-    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Hann)).unwrap();
+    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Hann), RATE).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &sine(BIN, 0.5, WINDOW, 2, -1.0), 2, 0);
     let snapshot = read(&shared);
@@ -108,7 +119,7 @@ fn opposite_channels_cancel_in_the_mono_downmix() {
 
 #[test]
 fn nothing_is_published_before_the_first_hop_completes() {
-    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Hann)).unwrap();
+    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Hann), RATE).unwrap();
     let shared = analyzer.shared();
     let mut snapshot = SpectrumSnapshot::default();
     assert!(!shared.read_into(&mut snapshot));
@@ -128,7 +139,7 @@ fn a_zero_hop_means_half_the_window() {
         hop_size: 0,
         ..Default::default()
     };
-    let mut analyzer = SpectrumAnalyzer::new(&options).unwrap();
+    let mut analyzer = SpectrumAnalyzer::new(&options, RATE).unwrap();
     let shared = analyzer.shared();
     let mut snapshot = SpectrumSnapshot::default();
     analyzer.analyze(&[0.0; 127], 1, RATE, 0);
@@ -142,7 +153,7 @@ fn a_zero_hop_means_half_the_window() {
 
 #[test]
 fn reset_forgets_the_window_but_keeps_counting() {
-    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Hann)).unwrap();
+    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Hann), RATE).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &sine(BIN, 0.5, WINDOW, 1, 1.0), 1, 0);
     assert!(read(&shared).peak().unwrap().1 > 0.4);
@@ -193,7 +204,7 @@ fn options_are_checked_before_anything_is_built() {
         ),
     ];
     for (options, expected) in rejected {
-        let error = SpectrumAnalyzer::new(&options)
+        let error = SpectrumAnalyzer::new(&options, RATE)
             .err()
             .expect("rejected options");
         assert!(
@@ -205,12 +216,12 @@ fn options_are_checked_before_anything_is_built() {
     assert_eq!(defaults.window_size, 2048);
     assert_eq!(defaults.window, SpectrumWindow::Hann);
     assert_eq!(defaults.hop_size, 0);
-    assert!(SpectrumAnalyzer::new(&defaults).is_ok());
+    assert!(SpectrumAnalyzer::new(&defaults, RATE).is_ok());
 }
 
 #[test]
 fn analyzing_resetting_and_reading_never_allocate() {
-    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Blackman)).unwrap();
+    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Blackman), RATE).unwrap();
     let shared = analyzer.shared();
     let block = sine(BIN, 0.5, WINDOW, 2, 1.0);
     let none = MemoryOperations {
@@ -232,14 +243,14 @@ fn analyzing_resetting_and_reading_never_allocate() {
 
 #[test]
 fn readers_never_see_the_bins_of_two_analyses_mixed() {
-    let shared = Arc::new(SpectrumShared::new(128));
+    let shared = Arc::new(SpectrumShared::new(128, 0..65));
     let writer = {
         let shared = Arc::clone(&shared);
         std::thread::spawn(move || {
             let mut bins = vec![0.0; 65];
             for analysis in 1..=20_000_u64 {
                 bins.fill(analysis as f32);
-                shared.publish(&bins, RATE, analysis * 64, analysis as f32);
+                shared.publish(&bins, &bins, RATE, analysis * 64, analysis as f32);
             }
         })
     };
@@ -253,6 +264,7 @@ fn readers_never_see_the_bins_of_two_analyses_mixed() {
                 "torn read at analysis {}",
                 snapshot.sequence
             );
+            assert!(snapshot.phases.iter().all(|phase| *phase == expected));
             assert_eq!(snapshot.rms, expected);
             assert_eq!(snapshot.dsp_sample, snapshot.sequence * 64);
             consistent += 1;
@@ -284,4 +296,93 @@ fn an_empty_snapshot_reads_as_silence() {
     assert_eq!(snapshot.magnitude_at(2.9), 1.0);
     assert_eq!(snapshot.magnitude_at(100.0), 0.0);
     assert_eq!(snapshot.centroid_hz(), 2.0);
+}
+
+#[test]
+fn selected_bins_keep_frequency_phase_and_weighted_centroid() {
+    let options = SpectrumOptions {
+        window: SpectrumWindow::Rectangular,
+        window_size: WINDOW,
+        hop_size: WINDOW,
+        min_hz: bin_hz(7),
+        max_hz: Some(bin_hz(25)),
+    };
+    let mut analyzer = SpectrumAnalyzer::new(&options, RATE).unwrap();
+    let samples: Vec<_> = (0..WINDOW)
+        .map(|frame| {
+            let phase = 2.0 * PI * frame as f32 / WINDOW as f32;
+            0.25 * (8.0 * phase + 0.3).cos() + 0.75 * (24.0 * phase - 1.0).cos()
+        })
+        .collect();
+    feed(&mut analyzer, &samples, 1, 300);
+    let snapshot = read(&analyzer.shared());
+    assert_eq!(snapshot.first_bin, 7);
+    assert_eq!(snapshot.magnitudes.len(), 19);
+    assert_eq!(snapshot.phases.len(), 19);
+    assert_eq!(snapshot.bin_hz(1), bin_hz(8));
+    assert_eq!(snapshot.peak().unwrap().0, bin_hz(24));
+    assert!((snapshot.magnitude_at(bin_hz(8)) - 0.25).abs() < 1e-5);
+    assert!((snapshot.phases[1] - 0.3).abs() < 1e-5);
+    assert!((snapshot.phases[17] + 1.0).abs() < 1e-5);
+    assert!((snapshot.centroid_hz() - bin_hz(20)).abs() < 0.01);
+    assert_eq!(snapshot.magnitude_at(bin_hz(6)), 0.0);
+    assert_eq!(snapshot.magnitude_at(bin_hz(26)), 0.0);
+    assert_eq!(snapshot.dsp_sample, 300 + WINDOW as u64);
+}
+
+#[test]
+fn single_dc_and_nyquist_bins_keep_edge_scaling() {
+    for bin in [0, WINDOW / 2] {
+        let options = SpectrumOptions {
+            window: SpectrumWindow::Rectangular,
+            window_size: WINDOW,
+            hop_size: WINDOW,
+            min_hz: bin_hz(bin),
+            max_hz: Some(bin_hz(bin)),
+        };
+        let mut analyzer = SpectrumAnalyzer::new(&options, RATE).unwrap();
+        let samples: Vec<_> = (0..WINDOW)
+            .map(|frame| {
+                if bin == 0 || frame % 2 == 0 {
+                    0.25
+                } else {
+                    -0.25
+                }
+            })
+            .collect();
+        feed(&mut analyzer, &samples, 1, 0);
+        let snapshot = read(&analyzer.shared());
+        assert_eq!(snapshot.magnitudes, [0.25]);
+        assert_eq!(snapshot.phases, [0.0]);
+        assert_eq!(snapshot.first_bin, bin);
+        assert_eq!(snapshot.centroid_hz(), bin_hz(bin));
+    }
+}
+
+#[test]
+fn invalid_or_unresolvable_frequency_ranges_are_rejected() {
+    for (min_hz, max_hz) in [
+        (-1.0, None),
+        (f32::NAN, None),
+        (f32::INFINITY, None),
+        (0.0, Some(f32::NAN)),
+        (0.0, Some(f32::INFINITY)),
+        (100.0, Some(99.0)),
+        (0.0, Some(24_001.0)),
+        (1.0, Some(2.0)),
+        (24_001.0, None),
+    ] {
+        let options = SpectrumOptions {
+            min_hz,
+            max_hz,
+            ..Default::default()
+        };
+        assert!(matches!(
+            SpectrumAnalyzer::new(&options, RATE),
+            Err(AudioError::InvalidParameter {
+                name: "frequency_range",
+                ..
+            })
+        ));
+    }
 }

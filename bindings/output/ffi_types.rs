@@ -178,6 +178,8 @@ pub struct FfiAudioSpectrumSnapshot {
     pub dsp_sample: u64,
     pub sequence: u64,
     pub rms: f32,
+    pub first_bin: u32,
+    pub centroid_hz: f32,
 }
 
 #[repr(C)]

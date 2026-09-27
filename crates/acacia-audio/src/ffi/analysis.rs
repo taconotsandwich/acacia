@@ -26,14 +26,17 @@ fn disabled() -> StatusCode {
 }
 
 /// Start a spectrum tap on the bus, replacing one already running there.
-/// `window` is Rectangular 0, Hann 1, Hamming 2 or Blackman 3; a `hop_size`
-/// of 0 takes half the window.
+/// `window` is Rectangular 0, Hann 1, Hamming 2, Blackman 3, Triangle 4 or
+/// BlackmanHarris 5. A `hop_size` of 0 takes half the window; `max_hz` -1
+/// selects Nyquist. The selected range must contain an FFT bin center.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_start_spectrum(
     bus: u32,
     window_size: u32,
     window: u8,
     hop_size: u32,
+    min_hz: f32,
+    max_hz: f32,
 ) -> StatusCode {
     #[cfg(feature = "analysis")]
     {
@@ -42,18 +45,22 @@ pub extern "C" fn acacia_audio_mixer_start_spectrum(
             1 => SpectrumWindow::Hann,
             2 => SpectrumWindow::Hamming,
             3 => SpectrumWindow::Blackman,
-            _ => return value::invalid("audio spectrum window must be 0, 1, 2 or 3"),
+            4 => SpectrumWindow::Triangle,
+            5 => SpectrumWindow::BlackmanHarris,
+            _ => return value::invalid("audio spectrum window must be in 0..=5"),
         };
         let options = SpectrumOptions {
             window_size: window_size as usize,
             window,
             hop_size: hop_size as usize,
+            min_hz,
+            max_hz: (max_hz != -1.0).then_some(max_hz),
         };
         mixer::mutate(|mixer| mixer.start_spectrum(BusId(bus), &options))
     }
     #[cfg(not(feature = "analysis"))]
     {
-        let _ = (bus, window_size, window, hop_size);
+        let _ = (bus, window_size, window, hop_size, min_hz, max_hz);
         disabled()
     }
 }
@@ -94,12 +101,14 @@ pub extern "C" fn acacia_audio_mixer_is_spectrum_running(bus: u32) -> u8 {
 ///
 /// # Safety
 /// `magnitudes` must be null or point to at least `capacity` writable `f32`
-/// values.
+/// values. `phases` may be null to skip phase output, otherwise writable for
+/// `capacity` floats and disjoint from all other output buffers.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_read_spectrum(
     bus: u32,
     out: Out<'_, FfiAudioSpectrumSnapshot>,
     magnitudes: *mut f32,
+    phases: *mut f32,
     capacity: i32,
 ) -> i32 {
     let Ok(out) = value::output(out) else {
@@ -114,6 +123,16 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_spectrum(
             return -1;
         }
     };
+    // SAFETY: the caller passes `phases` as null, which skips phase output, or
+    // writable for `capacity` floats apart from `magnitudes`, as this export's
+    // contract states.
+    let phases = match unsafe { abi::query_out_slice(phases, capacity) } {
+        Ok(phases) => phases,
+        Err(err) => {
+            report("phases", err);
+            return -1;
+        }
+    };
     #[cfg(feature = "analysis")]
     {
         SCRATCH.with_borrow_mut(|snapshot| {
@@ -123,12 +142,19 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_spectrum(
                 Ok(true) => {
                     let copied = abi::copy_exact(magnitudes, &snapshot.magnitudes);
                     if copied.is_complete() {
+                        // Phases share `capacity`, so they fit once the
+                        // magnitudes do; a null `phases` borrows as empty.
+                        if !phases.is_empty() {
+                            let _ = abi::copy_exact(phases, &snapshot.phases);
+                        }
                         out.write(FfiAudioSpectrumSnapshot {
                             sample_rate: snapshot.sample_rate,
                             window_size: snapshot.window_size as u32,
                             dsp_sample: snapshot.dsp_sample,
                             sequence: snapshot.sequence,
                             rms: snapshot.rms,
+                            first_bin: snapshot.first_bin as u32,
+                            centroid_hz: snapshot.centroid_hz(),
                         });
                     }
                     copied.required as i32
@@ -138,7 +164,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_spectrum(
     }
     #[cfg(not(feature = "analysis"))]
     {
-        let _ = (bus, out, magnitudes);
+        let _ = (bus, out, magnitudes, phases);
         disabled();
         -1
     }

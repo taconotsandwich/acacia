@@ -158,6 +158,7 @@ fn starting_again_replaces_the_tap() {
         window_size: 512,
         window: SpectrumWindow::Blackman,
         hop_size: 64,
+        ..Default::default()
     };
     mixer.start_spectrum(BusId(0), &wide).unwrap();
     let mut second = take_analyzer(&receiver, BusId(0)).unwrap();

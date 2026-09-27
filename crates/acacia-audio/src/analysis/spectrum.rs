@@ -32,6 +32,10 @@ pub enum SpectrumWindow {
     Hamming,
     /// The least leakage, with wider peaks.
     Blackman,
+    /// Periodic triangular window with nonzero endpoints.
+    Triangle,
+    /// Four-term minimum-sidelobe Blackman-Harris window.
+    BlackmanHarris,
 }
 
 impl SpectrumWindow {
@@ -42,12 +46,19 @@ impl SpectrumWindow {
             Self::Hann => 0.5 - 0.5 * phase.cos(),
             Self::Hamming => 0.54 - 0.46 * phase.cos(),
             Self::Blackman => 0.42 - 0.5 * phase.cos() + 0.08 * (2.0 * phase).cos(),
+            Self::Triangle => {
+                1.0 - (index as f32 - size as f32 * 0.5).abs() / (size as f32 * 0.5 + 1.0)
+            }
+            Self::BlackmanHarris => {
+                0.35875 - 0.48829 * phase.cos() + 0.14128 * (2.0 * phase).cos()
+                    - 0.01168 * (3.0 * phase).cos()
+            }
         }
     }
 }
 
 /// How a spectrum tap analyzes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SpectrumOptions {
     /// Samples per analysis, a power of two in 128..=16384. A longer window
     /// tells nearby frequencies apart; a shorter one follows changes sooner.
@@ -56,6 +67,11 @@ pub struct SpectrumOptions {
     /// Samples between analyses, at most the window; 0 takes half the
     /// window.
     pub hop_size: usize,
+    /// Include bins whose centers are at or above this frequency.
+    pub min_hz: f32,
+    /// Include bins whose centers are at or below this frequency; None uses
+    /// Nyquist. The range must contain at least one bin at the mixer rate.
+    pub max_hz: Option<f32>,
 }
 
 impl Default for SpectrumOptions {
@@ -64,13 +80,15 @@ impl Default for SpectrumOptions {
             window_size: 2048,
             window: SpectrumWindow::Hann,
             hop_size: 0,
+            min_hz: 0.0,
+            max_hz: None,
         }
     }
 }
 
 impl SpectrumOptions {
     /// The hop the options mean, once they check out.
-    fn validate(&self) -> Result<usize, AudioError> {
+    fn validate(&self, sample_rate: u32) -> Result<(usize, std::ops::Range<usize>), AudioError> {
         let window_range = MIN_SPECTRUM_WINDOW..=MAX_SPECTRUM_WINDOW;
         if !self.window_size.is_power_of_two() || !window_range.contains(&self.window_size) {
             return Err(AudioError::InvalidParameter {
@@ -84,21 +102,49 @@ impl SpectrumOptions {
                 reason: "must be at most the window size",
             });
         }
-        Ok(if self.hop_size == 0 {
+        let nyquist = sample_rate as f32 * 0.5;
+        let max_hz = self.max_hz.unwrap_or(nyquist);
+        if sample_rate == 0
+            || !self.min_hz.is_finite()
+            || !max_hz.is_finite()
+            || self.min_hz < 0.0
+            || max_hz < self.min_hz
+            || max_hz > nyquist
+        {
+            return Err(AudioError::InvalidParameter {
+                name: "frequency_range",
+                reason: "must be finite and within 0..=Nyquist, with min <= max",
+            });
+        }
+        let width = sample_rate as f32 / self.window_size as f32;
+        let first = (self.min_hz / width).ceil() as usize;
+        let end = ((max_hz / width).floor() as usize + 1).min(self.window_size / 2 + 1);
+        if first >= end {
+            return Err(AudioError::InvalidParameter {
+                name: "frequency_range",
+                reason: "must include at least one FFT bin center",
+            });
+        }
+        let hop = if self.hop_size == 0 {
             self.window_size / 2
         } else {
             self.hop_size
-        })
+        };
+        Ok((hop, first..end))
     }
 }
 
 /// One analysis, as the game reads it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SpectrumSnapshot {
-    /// The linear magnitude of each bin from DC to Nyquist,
-    /// `window_size / 2 + 1` entries. A full-scale sine centered on a bin
-    /// reads 1.0 there.
+    /// Linear magnitudes for the selected bin range. A full-scale sine
+    /// centered on a bin reads 1.0 there.
     pub magnitudes: Vec<f32>,
+    /// Phase in radians (-PI..=PI), relative to the oldest sample in the
+    /// window, with the same indices as magnitudes. Zero for a zero-valued bin.
+    pub phases: Vec<f32>,
+    /// Index of the first selected bin in the full DC-to-Nyquist transform.
+    pub first_bin: usize,
     /// The rate the analyzed audio ran at.
     pub sample_rate: u32,
     pub window_size: usize,
@@ -123,7 +169,7 @@ impl SpectrumSnapshot {
 
     /// The frequency at the center of `bin`.
     pub fn bin_hz(&self, bin: usize) -> f32 {
-        bin as f32 * self.bin_width_hz()
+        (self.first_bin as f32 + bin as f32) * self.bin_width_hz()
     }
 
     /// The loudest bin as (Hz, magnitude); `None` for an empty snapshot.
@@ -143,7 +189,9 @@ impl SpectrumSnapshot {
         if width <= 0.0 || !hz.is_finite() || hz < 0.0 {
             return 0.0;
         }
-        let bin = (hz / width).round() as usize;
+        let Some(bin) = ((hz / width).round() as usize).checked_sub(self.first_bin) else {
+            return 0.0;
+        };
         self.magnitudes.get(bin).copied().unwrap_or(0.0)
     }
 
@@ -175,30 +223,42 @@ pub(crate) struct SpectrumShared {
     rms: AtomicU32,
     window_size: usize,
     bins: Box<[AtomicU32]>,
+    phases: Box<[AtomicU32]>,
+    first_bin: usize,
 }
 
 impl SpectrumShared {
-    pub(super) fn new(window_size: usize) -> Self {
+    pub(super) fn new(window_size: usize, range: std::ops::Range<usize>) -> Self {
         Self {
             sequence: AtomicU64::new(0),
             dsp_sample: AtomicU64::new(0),
             sample_rate: AtomicU32::new(0),
             rms: AtomicU32::new(0),
             window_size,
-            bins: (0..window_size / 2 + 1)
-                .map(|_| AtomicU32::new(0))
-                .collect(),
+            first_bin: range.start,
+            bins: (0..range.len()).map(|_| AtomicU32::new(0)).collect(),
+            phases: (0..range.len()).map(|_| AtomicU32::new(0)).collect(),
         }
     }
 
     /// Store one analysis. Only the render thread calls this.
-    pub(super) fn publish(&self, magnitudes: &[f32], sample_rate: u32, dsp_sample: u64, rms: f32) {
+    pub(super) fn publish(
+        &self,
+        magnitudes: &[f32],
+        phases: &[f32],
+        sample_rate: u32,
+        dsp_sample: u64,
+        rms: f32,
+    ) {
         let sequence = self.sequence.load(Ordering::Relaxed);
         self.sequence
             .store(sequence.wrapping_add(1), Ordering::Relaxed);
         fence(Ordering::Release);
         for (bin, magnitude) in self.bins.iter().zip(magnitudes) {
             bin.store(magnitude.to_bits(), Ordering::Relaxed);
+        }
+        for (bin, phase) in self.phases.iter().zip(phases) {
+            bin.store(phase.to_bits(), Ordering::Relaxed);
         }
         self.sample_rate.store(sample_rate, Ordering::Relaxed);
         self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
@@ -215,6 +275,7 @@ impl SpectrumShared {
             return false;
         }
         out.magnitudes.resize(self.bins.len(), 0.0);
+        out.phases.resize(self.bins.len(), 0.0);
         for _ in 0..MAX_READ_RETRIES {
             let before = self.sequence.load(Ordering::Acquire);
             if before & 1 == 1 {
@@ -224,6 +285,9 @@ impl SpectrumShared {
             for (magnitude, bin) in out.magnitudes.iter_mut().zip(&self.bins) {
                 *magnitude = f32::from_bits(bin.load(Ordering::Relaxed));
             }
+            for (phase, bin) in out.phases.iter_mut().zip(&self.phases) {
+                *phase = f32::from_bits(bin.load(Ordering::Relaxed));
+            }
             let sample_rate = self.sample_rate.load(Ordering::Relaxed);
             let dsp_sample = self.dsp_sample.load(Ordering::Relaxed);
             let rms = f32::from_bits(self.rms.load(Ordering::Relaxed));
@@ -231,6 +295,7 @@ impl SpectrumShared {
             if self.sequence.load(Ordering::Relaxed) == before {
                 out.sample_rate = sample_rate;
                 out.window_size = self.window_size;
+                out.first_bin = self.first_bin;
                 out.dsp_sample = dsp_sample;
                 out.sequence = before / 2;
                 out.rms = rms;
@@ -257,11 +322,13 @@ pub(crate) struct SpectrumAnalyzer {
     spectrum: Box<[Complex<f32>]>,
     scratch: Box<[Complex<f32>]>,
     magnitudes: Box<[f32]>,
+    phases: Box<[f32]>,
+    range: std::ops::Range<usize>,
 }
 
 impl SpectrumAnalyzer {
-    pub(crate) fn new(options: &SpectrumOptions) -> Result<Self, AudioError> {
-        let hop = options.validate()?;
+    pub(crate) fn new(options: &SpectrumOptions, sample_rate: u32) -> Result<Self, AudioError> {
+        let (hop, range) = options.validate(sample_rate)?;
         let size = options.window_size;
         let weights: Box<[f32]> = (0..size)
             .map(|index| options.window.weight(index, size))
@@ -270,7 +337,7 @@ impl SpectrumAnalyzer {
         let fft = RealFftPlanner::<f32>::new().plan_fft_forward(size);
         let spectrum = fft.make_output_vec().into_boxed_slice();
         Ok(Self {
-            shared: Arc::new(SpectrumShared::new(size)),
+            shared: Arc::new(SpectrumShared::new(size, range.clone())),
             weights,
             scale: 2.0 / weight_sum,
             hop,
@@ -279,7 +346,9 @@ impl SpectrumAnalyzer {
             since_hop: 0,
             scratch: vec![Complex::default(); fft.get_scratch_len()].into_boxed_slice(),
             time: fft.make_input_vec().into_boxed_slice(),
-            magnitudes: vec![0.0; spectrum.len()].into_boxed_slice(),
+            magnitudes: vec![0.0; range.len()].into_boxed_slice(),
+            phases: vec![0.0; range.len()].into_boxed_slice(),
+            range,
             spectrum,
             fft,
         })
@@ -301,15 +370,20 @@ impl SpectrumAnalyzer {
         self.fft
             .process_with_scratch(&mut self.time, &mut self.spectrum, &mut self.scratch)
             .expect("spectrum buffers match the FFT plan");
-        let last = self.magnitudes.len() - 1;
-        for (bin, (magnitude, value)) in self.magnitudes.iter_mut().zip(&self.spectrum).enumerate()
-        {
+        let last = self.spectrum.len() - 1;
+        for (index, bin) in self.range.clone().enumerate() {
+            let value = self.spectrum[bin];
             let edge = if bin == 0 || bin == last { 0.5 } else { 1.0 };
-            *magnitude = value.norm() * self.scale * edge;
+            self.magnitudes[index] = value.norm() * self.scale * edge;
+            self.phases[index] = if value.norm_sqr() == 0.0 {
+                0.0
+            } else {
+                value.arg()
+            };
         }
         let rms = (squares / size as f64).sqrt() as f32;
         self.shared
-            .publish(&self.magnitudes, sample_rate, dsp_sample, rms);
+            .publish(&self.magnitudes, &self.phases, sample_rate, dsp_sample, rms);
     }
 }
 
