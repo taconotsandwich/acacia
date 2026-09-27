@@ -337,6 +337,9 @@ fields = [
     { name = "max_momentary_lufs", type = "f32" },
     { name = "max_short_term_lufs", type = "f32" },
     { name = "true_peak_dbtp", type = "f32" },
+    { name = "loudness_range_lu", type = "f32" },
+    { name = "percentile_10_lufs", type = "f32" },
+    { name = "percentile_95_lufs", type = "f32" },
     { name = "sample_rate", type = "u32" },
     { name = "dsp_sample", type = "u64" },
     { name = "sequence", type = "u64" },
@@ -2291,5 +2294,16 @@ params = [
     { name = "out", type = "*mut AudioConstantQSnapshot", web_single_value = true },
     { name = "magnitudes", type = "*mut f32", web_length = "capacity" },
     { name = "phases", type = "*mut f32" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_read_loudness_histogram"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "out", type = "*mut AudioLoudnessSnapshot", web_single_value = true },
+    { name = "counts", type = "*mut u64" },
     { name = "capacity", type = "i32" },
 ]

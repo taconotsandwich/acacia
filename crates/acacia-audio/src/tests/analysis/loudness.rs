@@ -2,7 +2,7 @@ use std::f32::consts::PI;
 use std::sync::Arc;
 
 use super::super::loudness::filter::KWeighting;
-use crate::analysis::{LoudnessAnalyzer, LoudnessShared, LoudnessSnapshot};
+use crate::analysis::{LoudnessAnalyzer, LoudnessHistogram, LoudnessShared, LoudnessSnapshot};
 use crate::mixer::analysis::AudioAnalyzer;
 use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 
@@ -136,6 +136,9 @@ fn readings_wait_for_their_windows() {
     assert_eq!(snapshot.short_term_lufs, f32::NEG_INFINITY);
     assert_eq!(snapshot.integrated_lufs, f32::NEG_INFINITY);
     assert_eq!(snapshot.max_momentary_lufs, f32::NEG_INFINITY);
+    assert_eq!(snapshot.loudness_range_lu, 0.0);
+    assert_eq!(snapshot.percentile_10_lufs, f32::NEG_INFINITY);
+    assert_eq!(snapshot.percentile_95_lufs, f32::NEG_INFINITY);
     assert_true_peak(snapshot.true_peak_dbtp, -23.0);
     feed(&mut analyzer, &stereo(-23.0, 0.1), 2, RATE, 14_400);
     let snapshot = read(&shared);
@@ -268,6 +271,10 @@ fn a_reset_forgets_what_was_heard() {
     assert_eq!(snapshot.sequence, 102);
     assert_eq!(snapshot.integrated_lufs, f32::NEG_INFINITY);
     assert_eq!(snapshot.true_peak_dbtp, f32::NEG_INFINITY);
+    let mut histogram = LoudnessHistogram::default();
+    assert!(shared.read_histogram(&mut histogram));
+    assert_eq!(histogram.snapshot, snapshot);
+    assert!(histogram.counts.iter().all(|count| *count == 0));
 }
 
 #[test]
@@ -310,6 +317,12 @@ fn measuring_resetting_and_reading_never_allocate() {
         measure_memory_operations(|| assert!(shared.read().is_some())),
         none
     );
+    let mut histogram = LoudnessHistogram::default();
+    assert!(shared.read_histogram(&mut histogram));
+    assert_eq!(
+        measure_memory_operations(|| assert!(shared.read_histogram(&mut histogram))),
+        none
+    );
     shared.request_reset();
     assert_eq!(
         measure_memory_operations(|| analyzer.analyze(&block, 2, RATE, 48_000)),
@@ -333,7 +346,8 @@ fn readers_never_see_two_publications_mixed() {
             gate.wait();
             for publication in 1..=20_000_u64 {
                 shared.publish(
-                    &[publication as f32; 6],
+                    &[publication as f32; 9],
+                    &[publication; 1000],
                     publication as u32,
                     publication * 4800,
                 );
@@ -345,6 +359,7 @@ fn readers_never_see_two_publications_mixed() {
     // done, so a run without overlap still sees the final publication.
     gate.wait();
     let mut consistent = 0;
+    let mut histogram = LoudnessHistogram::default();
     loop {
         let finished = writer.is_finished();
         if let Some(snapshot) = shared.read() {
@@ -356,11 +371,26 @@ fn readers_never_see_two_publications_mixed() {
                 snapshot.max_momentary_lufs,
                 snapshot.max_short_term_lufs,
                 snapshot.true_peak_dbtp,
+                snapshot.loudness_range_lu,
+                snapshot.percentile_10_lufs,
+                snapshot.percentile_95_lufs,
             ];
-            assert_eq!(levels, [level; 6], "torn read at {}", snapshot.sequence);
+            assert_eq!(levels, [level; 9], "torn read at {}", snapshot.sequence);
             assert_eq!(u64::from(snapshot.sample_rate), snapshot.sequence);
             assert_eq!(snapshot.dsp_sample, snapshot.sequence * 4800);
             consistent += 1;
+        }
+        if shared.read_histogram(&mut histogram) {
+            let snapshot = histogram.snapshot;
+            assert!(
+                histogram
+                    .counts
+                    .iter()
+                    .all(|count| *count == snapshot.sequence)
+            );
+            assert_eq!(snapshot.percentile_10_lufs, snapshot.sequence as f32);
+            assert_eq!(snapshot.percentile_95_lufs, snapshot.sequence as f32);
+            assert_eq!(snapshot.dsp_sample, snapshot.sequence * 4800);
         }
         if finished {
             break;
@@ -383,4 +413,69 @@ fn an_empty_snapshot_is_silence() {
     assert_eq!(snapshot.sequence, 0);
     assert_eq!(snapshot.dsp_sample, 0);
     assert_eq!(snapshot.sample_rate, 0);
+}
+
+#[test]
+fn loudness_range_matches_the_ebu_3342_generated_signals() {
+    // Each stereo 1 kHz segment lasts 20 seconds; table 1 of EBU Tech 3342.
+    let cases: &[(&[f32], f32)] = &[
+        (&[-20.0, -30.0], 10.0),
+        (&[-20.0, -15.0], 5.0),
+        (&[-40.0, -20.0], 20.0),
+        (&[-50.0, -35.0, -20.0, -35.0, -50.0], 15.0),
+    ];
+    for &(levels, expected) in cases {
+        let mut analyzer = LoudnessAnalyzer::new(RATE);
+        let shared = analyzer.shared();
+        let mut end = 0;
+        for repeat in 1..=2 {
+            for &level in levels {
+                end = feed(&mut analyzer, &stereo(level, 20.0), 2, RATE, end);
+            }
+            let mut histogram = LoudnessHistogram::default();
+            assert!(shared.read_histogram(&mut histogram));
+            let snapshot = histogram.snapshot;
+            assert_eq!(snapshot, read(&shared));
+            assert_close(
+                snapshot.loudness_range_lu,
+                expected,
+                1.0,
+                "EBU loudness range",
+            );
+            assert_eq!(
+                snapshot.loudness_range_lu,
+                snapshot.percentile_95_lufs - snapshot.percentile_10_lufs
+            );
+            assert_eq!(
+                histogram.counts.iter().sum::<u64>(),
+                (levels.len() * repeat * 200 - 29) as u64
+            );
+        }
+    }
+}
+
+#[test]
+fn histogram_keeps_quiet_windows_that_percentiles_gate_out() {
+    let mut analyzer = LoudnessAnalyzer::new(RATE);
+    let shared = analyzer.shared();
+    let end = feed(&mut analyzer, &stereo(-65.0, 20.0), 2, RATE, 0);
+    feed(&mut analyzer, &stereo(-20.0, 20.0), 2, RATE, end);
+    let mut histogram = LoudnessHistogram::default();
+    assert!(shared.read_histogram(&mut histogram));
+    assert_eq!(histogram.counts.len(), LoudnessHistogram::BIN_COUNT);
+    assert_eq!(histogram.counts.iter().sum::<u64>(), 371);
+    assert!(histogram.counts[..100].iter().sum::<u64>() >= 170);
+    assert!(histogram.snapshot.percentile_10_lufs > -40.0);
+    assert_close(
+        histogram.snapshot.percentile_95_lufs,
+        -20.0,
+        0.1,
+        "upper percentile",
+    );
+    analyzer.reset();
+    feed(&mut analyzer, &stereo(-80.0, 4.0), 2, RATE, 0);
+    assert!(shared.read_histogram(&mut histogram));
+    assert_eq!(histogram.counts.iter().sum::<u64>(), 0);
+    assert_eq!(histogram.snapshot.percentile_10_lufs, f32::NEG_INFINITY);
+    assert_eq!(histogram.snapshot.loudness_range_lu, 0.0);
 }

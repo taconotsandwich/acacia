@@ -1,7 +1,6 @@
 //! The analysis exports: the managed twin of the bus spectrum and loudness
 //! taps on `AudioMixer`.
 
-#[cfg(feature = "analysis")]
 use std::cell::RefCell;
 
 use acacia_scripting_core::abi::{self, Out};
@@ -9,9 +8,14 @@ use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioLoudnessSnapshot, FfiAudioSpectrumSnapshot, StatusCode};
 
 use super::{FFI_ERROR_BOOL, mixer, value};
-use crate::{BusId, LoudnessSnapshot};
+use crate::{BusId, LoudnessHistogram, LoudnessSnapshot};
 #[cfg(feature = "analysis")]
 use crate::{SpectrumOptions, SpectrumSnapshot, SpectrumWindow};
+
+thread_local! {
+    /// The histogram a read lands in before it is copied out.
+    static LOUDNESS_SCRATCH: RefCell<LoudnessHistogram> = RefCell::new(LoudnessHistogram::default());
+}
 
 #[cfg(feature = "analysis")]
 thread_local! {
@@ -211,6 +215,48 @@ pub extern "C" fn acacia_audio_mixer_get_loudness(
     value::write_optional(out, reading)
 }
 
+/// Read short-term histogram counts and the corresponding loudness snapshot.
+/// Returns required bins (1000), zero before publication, or -1 on error.
+/// Capacity smaller than the bin count writes nothing. Bins start at -70 LUFS
+/// with width 0.1 LU; the last also contains all higher values.
+///
+/// # Safety
+/// `counts` must be null or point to at least `capacity` writable `u64`
+/// values.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_mixer_read_loudness_histogram(
+    bus: u32,
+    out: Out<'_, FfiAudioLoudnessSnapshot>,
+    counts: *mut u64,
+    capacity: i32,
+) -> i32 {
+    let Ok(out) = value::output(out) else {
+        return -1;
+    };
+    // SAFETY: the caller passes `counts` as null or writable for `capacity`
+    // values, as this export's contract states.
+    let counts = match unsafe { abi::out_slice(counts, capacity) } {
+        Ok(counts) => counts,
+        Err(err) => {
+            report("counts", err);
+            return -1;
+        }
+    };
+    LOUDNESS_SCRATCH.with_borrow_mut(|histogram| {
+        match mixer::read(|mixer| Ok(mixer.read_loudness_histogram(BusId(bus), histogram))) {
+            Err(_) => -1,
+            Ok(false) => 0,
+            Ok(true) => {
+                let copied = abi::copy_exact(counts, &histogram.counts);
+                if copied.is_complete() {
+                    out.write(ffi_loudness(histogram.snapshot));
+                }
+                copied.required as i32
+            }
+        }
+    })
+}
+
 fn ffi_loudness(reading: LoudnessSnapshot) -> FfiAudioLoudnessSnapshot {
     FfiAudioLoudnessSnapshot {
         momentary_lufs: reading.momentary_lufs,
@@ -219,6 +265,9 @@ fn ffi_loudness(reading: LoudnessSnapshot) -> FfiAudioLoudnessSnapshot {
         max_momentary_lufs: reading.max_momentary_lufs,
         max_short_term_lufs: reading.max_short_term_lufs,
         true_peak_dbtp: reading.true_peak_dbtp,
+        loudness_range_lu: reading.loudness_range_lu,
+        percentile_10_lufs: reading.percentile_10_lufs,
+        percentile_95_lufs: reading.percentile_95_lufs,
         sample_rate: reading.sample_rate,
         dsp_sample: reading.dsp_sample,
         sequence: reading.sequence,

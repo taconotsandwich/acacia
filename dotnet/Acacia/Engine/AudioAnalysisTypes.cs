@@ -148,6 +148,9 @@ public sealed class AudioSpectrumSnapshot
 /// <param name="MaxMomentaryLufs">The loudest 400 ms since the start.</param>
 /// <param name="MaxShortTermLufs">The loudest 3 s since the start.</param>
 /// <param name="TruePeakDbtp">The highest peak since the start, between samples too, in dB relative to full scale.</param>
+/// <param name="LoudnessRangeLu">Gated short-term 95th minus 10th percentile; zero before a measurement.</param>
+/// <param name="Percentile10Lufs">Gated short-term 10th percentile, quantized to 0.1 LU.</param>
+/// <param name="Percentile95Lufs">Gated short-term 95th percentile, quantized to 0.1 LU.</param>
 /// <param name="SampleRate">The rate the measured audio ran at.</param>
 /// <param name="DspSample">The output DSP clock just past the last sample measured.</param>
 /// <param name="Sequence">
@@ -160,6 +163,23 @@ public readonly record struct AudioLoudnessSnapshot(
     float MaxMomentaryLufs,
     float MaxShortTermLufs,
     float TruePeakDbtp,
+    float LoudnessRangeLu,
+    float Percentile10Lufs,
+    float Percentile95Lufs,
     uint SampleRate,
     ulong DspSample,
     ulong Sequence);
+
+/// <summary>
+/// Three-second windows measured every 100 ms, above -70 LUFS before relative gating.
+/// The final bin also includes all levels above the finite histogram range.
+/// </summary>
+public sealed class AudioLoudnessHistogram
+{
+    public const float MinLufs = -70f;
+    public const float BinWidthLu = 0.1f;
+    public const int BinCount = 1000;
+    public AudioLoudnessSnapshot Snapshot { get; internal set; }
+    public ulong[] Counts { get; internal set; } = [];
+    public float BinLufs(int bin) => MinLufs + (bin + 0.5f) * BinWidthLu;
+}

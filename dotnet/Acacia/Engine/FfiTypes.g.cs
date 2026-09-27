@@ -194,6 +194,9 @@ internal struct FfiAudioLoudnessSnapshot
     public float MaxMomentaryLufs;
     public float MaxShortTermLufs;
     public float TruePeakDbtp;
+    public float LoudnessRangeLu;
+    public float Percentile10Lufs;
+    public float Percentile95Lufs;
     public uint SampleRate;
     public ulong DspSample;
     public ulong Sequence;

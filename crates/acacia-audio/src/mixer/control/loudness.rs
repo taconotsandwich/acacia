@@ -1,5 +1,5 @@
 use super::*;
-use crate::analysis::{LoudnessAnalyzer, LoudnessSnapshot};
+use crate::analysis::{LoudnessAnalyzer, LoudnessHistogram, LoudnessSnapshot};
 
 /// The analyzer slot the loudness tap takes on every bus.
 const LOUDNESS_SLOT: usize = 1;
@@ -59,6 +59,19 @@ impl AudioMixer {
         self.bus(bus)
             .and_then(|info| info.loudness.as_ref())
             .and_then(|shared| shared.read())
+    }
+
+    pub fn loudness_histogram(&self, bus: BusId) -> Option<LoudnessHistogram> {
+        let mut histogram = LoudnessHistogram::default();
+        self.read_loudness_histogram(bus, &mut histogram)
+            .then_some(histogram)
+    }
+
+    /// Reuse the histogram buffer, with a snapshot from the same publication.
+    pub fn read_loudness_histogram(&self, bus: BusId, histogram: &mut LoudnessHistogram) -> bool {
+        self.bus(bus)
+            .and_then(|info| info.loudness.as_ref())
+            .is_some_and(|shared| shared.read_histogram(histogram))
     }
 }
 

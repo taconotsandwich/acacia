@@ -4,6 +4,7 @@
 //! oversampling peak detector reads the true peak.
 
 pub(super) mod filter;
+mod histogram;
 mod integrate;
 
 use std::sync::Arc;
@@ -11,6 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering, fence};
 
 use crate::mixer::analysis::AudioAnalyzer;
 use filter::{KState, KWeighting, PeakHistory, TruePeak};
+use histogram::BINS;
 use integrate::{Integrator, Readings};
 
 /// Channels the tap weighs; any beyond are ignored.
@@ -38,6 +40,13 @@ pub struct LoudnessSnapshot {
     /// The highest peak since the start, between samples too, in dB
     /// relative to full scale.
     pub true_peak_dbtp: f32,
+    /// EBU Tech 3342 gated short-term 95th minus 10th percentile, in LU.
+    /// Zero until the distribution contains a measurement.
+    pub loudness_range_lu: f32,
+    /// Gated short-term percentile, quantized to 0.1 LU; negative infinity
+    /// until a full 3-second window passes the absolute gate.
+    pub percentile_10_lufs: f32,
+    pub percentile_95_lufs: f32,
     /// The rate the measured audio ran at.
     pub sample_rate: u32,
     /// The output DSP clock just past the last sample measured.
@@ -56,6 +65,9 @@ impl Default for LoudnessSnapshot {
             max_momentary_lufs: f32::NEG_INFINITY,
             max_short_term_lufs: f32::NEG_INFINITY,
             true_peak_dbtp: f32::NEG_INFINITY,
+            loudness_range_lu: 0.0,
+            percentile_10_lufs: f32::NEG_INFINITY,
+            percentile_95_lufs: f32::NEG_INFINITY,
             sample_rate: 0,
             dsp_sample: 0,
             sequence: 0,
@@ -63,28 +75,69 @@ impl Default for LoudnessSnapshot {
     }
 }
 
+/// Distribution of 3-second short-term windows measured every 100 ms.
+/// Counts include windows above -70 LUFS before the relative gate. The last
+/// bin also includes levels above the finite histogram range.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LoudnessHistogram {
+    pub snapshot: LoudnessSnapshot,
+    pub counts: Vec<u64>,
+}
+
+impl LoudnessHistogram {
+    pub const MIN_LUFS: f32 = histogram::MIN_LUFS;
+    pub const BIN_WIDTH_LU: f32 = histogram::BIN_WIDTH_LU;
+    pub const BIN_COUNT: usize = BINS;
+    pub fn bin_lufs(&self, bin: usize) -> f32 {
+        Self::MIN_LUFS + (bin as f32 + 0.5) * Self::BIN_WIDTH_LU
+    }
+}
+
 /// The latest reading, written by the render thread and read by the game
 /// under the same sequence lock the spectrum tap uses, plus the game's
 /// request to start over.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct LoudnessShared {
     sequence: AtomicU64,
     dsp_sample: AtomicU64,
     sample_rate: AtomicU32,
-    levels: [AtomicU32; 6],
+    levels: [AtomicU32; 9],
+    histogram: [AtomicU64; BINS],
     reset_requested: AtomicBool,
 }
 
+impl Default for LoudnessShared {
+    fn default() -> Self {
+        Self {
+            sequence: AtomicU64::new(0),
+            dsp_sample: AtomicU64::new(0),
+            sample_rate: AtomicU32::new(0),
+            levels: std::array::from_fn(|_| AtomicU32::new(0)),
+            histogram: std::array::from_fn(|_| AtomicU64::new(0)),
+            reset_requested: AtomicBool::new(false),
+        }
+    }
+}
+
 impl LoudnessShared {
-    /// Store one reading: the six levels in snapshot order. Only the
+    /// Store one reading and its histogram in one publication. Only the
     /// render thread calls this.
-    pub(super) fn publish(&self, levels: &[f32; 6], sample_rate: u32, dsp_sample: u64) {
+    pub(super) fn publish(
+        &self,
+        levels: &[f32; 9],
+        histogram: &[u64; BINS],
+        sample_rate: u32,
+        dsp_sample: u64,
+    ) {
         let sequence = self.sequence.load(Ordering::Relaxed);
         self.sequence
             .store(sequence.wrapping_add(1), Ordering::Relaxed);
         fence(Ordering::Release);
         for (slot, level) in self.levels.iter().zip(levels) {
             slot.store(level.to_bits(), Ordering::Relaxed);
+        }
+        for (slot, count) in self.histogram.iter().zip(histogram) {
+            slot.store(*count, Ordering::Relaxed);
         }
         self.sample_rate.store(sample_rate, Ordering::Relaxed);
         self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
@@ -104,28 +157,58 @@ impl LoudnessShared {
                 std::hint::spin_loop();
                 continue;
             }
-            let levels = self
-                .levels
-                .each_ref()
-                .map(|level| f32::from_bits(level.load(Ordering::Relaxed)));
-            let sample_rate = self.sample_rate.load(Ordering::Relaxed);
-            let dsp_sample = self.dsp_sample.load(Ordering::Relaxed);
+            let snapshot = self.copy_snapshot(before);
             fence(Ordering::Acquire);
             if self.sequence.load(Ordering::Relaxed) == before {
-                return Some(LoudnessSnapshot {
-                    momentary_lufs: levels[0],
-                    short_term_lufs: levels[1],
-                    integrated_lufs: levels[2],
-                    max_momentary_lufs: levels[3],
-                    max_short_term_lufs: levels[4],
-                    true_peak_dbtp: levels[5],
-                    sample_rate,
-                    dsp_sample,
-                    sequence: before / 2,
-                });
+                return Some(snapshot);
             }
         }
         None
+    }
+
+    fn copy_snapshot(&self, sequence: u64) -> LoudnessSnapshot {
+        let levels = self
+            .levels
+            .each_ref()
+            .map(|value| f32::from_bits(value.load(Ordering::Relaxed)));
+        LoudnessSnapshot {
+            momentary_lufs: levels[0],
+            short_term_lufs: levels[1],
+            integrated_lufs: levels[2],
+            max_momentary_lufs: levels[3],
+            max_short_term_lufs: levels[4],
+            true_peak_dbtp: levels[5],
+            loudness_range_lu: levels[6],
+            percentile_10_lufs: levels[7],
+            percentile_95_lufs: levels[8],
+            sample_rate: self.sample_rate.load(Ordering::Relaxed),
+            dsp_sample: self.dsp_sample.load(Ordering::Relaxed),
+            sequence: sequence / 2,
+        }
+    }
+
+    pub(crate) fn read_histogram(&self, out: &mut LoudnessHistogram) -> bool {
+        if self.sequence.load(Ordering::Acquire) == 0 {
+            return false;
+        }
+        out.counts.resize(BINS, 0);
+        for _ in 0..MAX_READ_RETRIES {
+            let before = self.sequence.load(Ordering::Acquire);
+            if before & 1 != 0 {
+                std::hint::spin_loop();
+                continue;
+            }
+            let snapshot = self.copy_snapshot(before);
+            for (count, slot) in out.counts.iter_mut().zip(&self.histogram) {
+                *count = slot.load(Ordering::Relaxed);
+            }
+            fence(Ordering::Acquire);
+            if self.sequence.load(Ordering::Relaxed) == before {
+                out.snapshot = snapshot;
+                return true;
+            }
+        }
+        false
     }
 
     /// Ask the render thread to start the measurement over.
@@ -215,8 +298,14 @@ impl LoudnessAnalyzer {
         self.block_filled = 0;
         self.block_power = 0.0;
         self.peak = 0.0;
-        self.shared
-            .publish(&[f32::NEG_INFINITY; 6], self.sample_rate, self.dsp_sample);
+        let mut levels = [f32::NEG_INFINITY; 9];
+        levels[6] = 0.0;
+        self.shared.publish(
+            &levels,
+            self.integrator.histogram(),
+            self.sample_rate,
+            self.dsp_sample,
+        );
     }
 
     fn finish_block(&mut self, dsp_sample: u64) {
@@ -229,6 +318,8 @@ impl LoudnessAnalyzer {
             integrated,
             max_momentary,
             max_short_term,
+            percentile_10,
+            percentile_95,
         } = self.integrator.push(power);
         self.dsp_sample = dsp_sample;
         self.shared.publish(
@@ -239,7 +330,15 @@ impl LoudnessAnalyzer {
                 max_momentary,
                 max_short_term,
                 dbtp(self.peak),
+                if percentile_10.is_finite() {
+                    (percentile_95 - percentile_10).max(0.0)
+                } else {
+                    0.0
+                },
+                percentile_10,
+                percentile_95,
             ],
+            self.integrator.histogram(),
             self.sample_rate,
             dsp_sample,
         );

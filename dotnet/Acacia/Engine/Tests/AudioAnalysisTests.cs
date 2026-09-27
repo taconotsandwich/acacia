@@ -53,16 +53,22 @@ public class AudioAnalysisTests
     [Fact]
     public void FfiAudioLoudnessSnapshot_MatchesNativeLayout()
     {
-        Assert.Equal(48, Marshal.SizeOf<FfiAudioLoudnessSnapshot>());
+        Assert.Equal(56, Marshal.SizeOf<FfiAudioLoudnessSnapshot>());
         Assert.Equal(0, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.MomentaryLufs)));
         Assert.Equal(4, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.ShortTermLufs)));
         Assert.Equal(8, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.IntegratedLufs)));
         Assert.Equal(12, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.MaxMomentaryLufs)));
         Assert.Equal(16, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.MaxShortTermLufs)));
         Assert.Equal(20, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.TruePeakDbtp)));
-        Assert.Equal(24, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.SampleRate)));
-        Assert.Equal(32, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.DspSample)));
-        Assert.Equal(40, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.Sequence)));
+        Assert.Equal(24, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.LoudnessRangeLu)));
+        Assert.Equal(28, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.Percentile10Lufs)));
+        Assert.Equal(32, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.Percentile95Lufs)));
+        Assert.Equal(36, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.SampleRate)));
+        Assert.Equal(40, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.DspSample)));
+        Assert.Equal(48, Offset<FfiAudioLoudnessSnapshot>(nameof(FfiAudioLoudnessSnapshot.Sequence)));
+        Assert.Equal(-69.95f, new AudioLoudnessHistogram().BinLufs(0));
+        Assert.Equal(29.95f, new AudioLoudnessHistogram().BinLufs(999), 3);
+        Assert.Throws<ArgumentNullException>(() => AudioMixer.ReadLoudnessHistogram(AudioBusId.Master, null!));
     }
 
     [Fact]
@@ -140,5 +146,7 @@ public class AudioAnalysisTests
         Assert.Throws<InvalidOperationException>(() => AudioMixer.IsLoudnessRunning(AudioBusId.Master));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.ResetLoudness(AudioBusId.Master));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.Loudness(AudioBusId.Master));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.LoudnessHistogram(AudioBusId.Master));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.ReadLoudnessHistogram(AudioBusId.Master, new AudioLoudnessHistogram()));
     }
 }

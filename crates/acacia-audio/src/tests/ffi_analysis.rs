@@ -15,10 +15,10 @@ use crossbeam_channel::Receiver;
 use crate::config::AudioConfig;
 use crate::ffi::{
     FFI_ERROR_BOOL, acacia_audio_mixer_get_loudness, acacia_audio_mixer_is_loudness_running,
-    acacia_audio_mixer_is_spectrum_running, acacia_audio_mixer_read_spectrum,
-    acacia_audio_mixer_reset_loudness, acacia_audio_mixer_start_loudness,
-    acacia_audio_mixer_start_spectrum, acacia_audio_mixer_stop_loudness,
-    acacia_audio_mixer_stop_spectrum,
+    acacia_audio_mixer_is_spectrum_running, acacia_audio_mixer_read_loudness_histogram,
+    acacia_audio_mixer_read_spectrum, acacia_audio_mixer_reset_loudness,
+    acacia_audio_mixer_start_loudness, acacia_audio_mixer_start_spectrum,
+    acacia_audio_mixer_stop_loudness, acacia_audio_mixer_stop_spectrum,
 };
 use crate::mixer::analysis::AudioAnalyzer;
 use crate::{AudioCommand, AudioMixer, AudioState, LoudnessSnapshot};
@@ -68,6 +68,9 @@ const NO_READING: FfiAudioLoudnessSnapshot = FfiAudioLoudnessSnapshot {
     max_momentary_lufs: 7.0,
     max_short_term_lufs: 7.0,
     true_peak_dbtp: 7.0,
+    loudness_range_lu: 7.0,
+    percentile_10_lufs: 7.0,
+    percentile_95_lufs: 7.0,
     sample_rate: 7,
     dsp_sample: 7,
     sequence: 7,
@@ -90,6 +93,9 @@ fn from_ffi(reading: FfiAudioLoudnessSnapshot) -> LoudnessSnapshot {
         max_momentary_lufs: reading.max_momentary_lufs,
         max_short_term_lufs: reading.max_short_term_lufs,
         true_peak_dbtp: reading.true_peak_dbtp,
+        loudness_range_lu: reading.loudness_range_lu,
+        percentile_10_lufs: reading.percentile_10_lufs,
+        percentile_95_lufs: reading.percentile_95_lufs,
         sample_rate: reading.sample_rate,
         dsp_sample: reading.dsp_sample,
         sequence: reading.sequence,
@@ -376,7 +382,7 @@ fn every_spectrum_call_names_the_build_knob_without_analysis() {
 }
 
 #[test]
-fn loudness_crosses_with_its_nine_fields_and_starts_over_on_reset() {
+fn loudness_crosses_with_its_fields_and_starts_over_on_reset() {
     let (mut world, receiver) = mixer_world();
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_mixer_is_loudness_running(0), 0);
@@ -433,6 +439,88 @@ fn loudness_crosses_with_its_nine_fields_and_starts_over_on_reset() {
         assert_eq!(peek_last_error(), "out: null pointer");
     })
     .expect("no world is bound");
+}
+
+/// Read the master bus's loudness histogram into `header` and `counts`.
+fn read_histogram(header: &mut FfiAudioLoudnessSnapshot, counts: &mut [u64], capacity: i32) -> i32 {
+    assert!(capacity <= counts.len() as i32);
+    // SAFETY: `counts` is writable for at least `capacity` values.
+    unsafe {
+        acacia_audio_mixer_read_loudness_histogram(
+            0,
+            Out::from(header),
+            counts.as_mut_ptr(),
+            capacity,
+        )
+    }
+}
+
+#[test]
+fn loudness_histogram_crosses_atomically_and_short_buffers_stay_untouched() {
+    let (mut world, receiver) = mixer_world();
+    let mut header = NO_READING;
+    let mut counts = [u64::MAX; 1002];
+    enter_world(&mut world, |scope| {
+        assert_eq!(read_histogram(&mut header, &mut counts, 1002), 0);
+        assert_eq!(acacia_audio_mixer_start_loudness(0), StatusCode::Ok);
+        let mut analyzer = take_analyzer(&receiver, 1).unwrap();
+        assert_eq!(read_histogram(&mut header, &mut counts, 1002), 0);
+        analyzer.analyze(&sine(RATE as usize * 4, 1000.0, 0.1, 2), 2, RATE, 0);
+        assert_eq!(read_histogram(&mut header, &mut counts, 999), 1000);
+        assert_eq!(header, NO_READING);
+        assert_eq!(counts, [u64::MAX; 1002]);
+        // SAFETY: a null count buffer with a zero capacity asks for the size.
+        let required = unsafe {
+            acacia_audio_mixer_read_loudness_histogram(0, Out::from(&mut header), null_mut(), 0)
+        };
+        assert_eq!(required, 1000);
+        assert_eq!(header, NO_READING);
+        assert_eq!(read_histogram(&mut header, &mut counts, 1002), 1000);
+        let rust = scope.with_mut(|world| {
+            world
+                .resource::<AudioMixer>()
+                .loudness_histogram(crate::BusId(0))
+                .unwrap()
+        });
+        assert_eq!(from_ffi(header), rust.snapshot);
+        assert_eq!(counts[..1000], rust.counts);
+        assert_eq!(counts[1000..], [u64::MAX; 2]);
+        assert_eq!(counts[..1000].iter().sum::<u64>(), 11);
+        assert!(header.percentile_10_lufs.is_finite());
+        assert_eq!(header.loudness_range_lu, 0.0);
+
+        // SAFETY: the count buffer is writable for 1002 values.
+        let status = unsafe {
+            acacia_audio_mixer_read_loudness_histogram(0, Out::null(), counts.as_mut_ptr(), 1002)
+        };
+        assert_eq!(status, -1);
+        assert_eq!(peek_last_error(), "out: null pointer");
+        // SAFETY: the null count buffer is reported before anything is read.
+        let status = unsafe {
+            acacia_audio_mixer_read_loudness_histogram(0, Out::from(&mut header), null_mut(), 1)
+        };
+        assert_eq!(status, -1);
+        assert_eq!(peek_last_error(), "counts: null pointer with length 1");
+        // SAFETY: the negative capacity is reported before anything is read.
+        let status = unsafe {
+            acacia_audio_mixer_read_loudness_histogram(
+                0,
+                Out::from(&mut header),
+                counts.as_mut_ptr(),
+                -1,
+            )
+        };
+        assert_eq!(status, -1);
+        assert_eq!(peek_last_error(), "counts: negative length -1");
+
+        assert_eq!(acacia_audio_mixer_reset_loudness(0), StatusCode::Ok);
+        analyzer.analyze(&[0.0; 2], 2, RATE, RATE as u64 * 4);
+        assert_eq!(read_histogram(&mut header, &mut counts, 1000), 1000);
+        assert!(counts[..1000].iter().all(|count| *count == 0));
+        assert_eq!(header.percentile_10_lufs, f32::NEG_INFINITY);
+    })
+    .expect("no world is bound");
+    assert_eq!(read_histogram(&mut header, &mut counts, 1000), -1);
 }
 
 /// The reading the Rust side gets from the bound world's mixer.

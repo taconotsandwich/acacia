@@ -15,8 +15,8 @@ pub(crate) use constant_q::{ConstantQAnalyzer, ConstantQShared};
 #[cfg(feature = "analysis")]
 pub use constant_q::{ConstantQOptions, ConstantQSnapshot};
 
-pub use loudness::LoudnessSnapshot;
 pub(crate) use loudness::{LoudnessAnalyzer, LoudnessShared};
+pub use loudness::{LoudnessHistogram, LoudnessSnapshot};
 #[cfg(feature = "analysis")]
 pub use spectrum::{
     MAX_SPECTRUM_WINDOW, MIN_SPECTRUM_WINDOW, SpectrumOptions, SpectrumSnapshot, SpectrumWindow,

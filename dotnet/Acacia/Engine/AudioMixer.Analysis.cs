@@ -173,17 +173,50 @@ public static unsafe partial class AudioMixer
             throw new InvalidOperationException(NativeErrors.Describe("Audio loudness read failed"));
         if (status == 0)
             return null;
-        return new AudioLoudnessSnapshot(
+        return FromLoudnessHeader(value);
+    }
+
+    public static AudioLoudnessHistogram? LoudnessHistogram(AudioBusId bus)
+    {
+        var histogram = new AudioLoudnessHistogram();
+        return ReadLoudnessHistogram(bus, histogram) ? histogram : null;
+    }
+
+    /// <summary>Reuse the counts buffer; the snapshot and histogram come from the same publication.</summary>
+    public static bool ReadLoudnessHistogram(AudioBusId bus, AudioLoudnessHistogram histogram)
+    {
+        ArgumentNullException.ThrowIfNull(histogram);
+        if (histogram.Counts.Length != AudioLoudnessHistogram.BinCount)
+            histogram.Counts = new ulong[AudioLoudnessHistogram.BinCount];
+        FfiAudioLoudnessSnapshot header;
+        fixed (ulong* counts = histogram.Counts)
+        {
+            int result = NativeMethods.acacia_audio_mixer_read_loudness_histogram(
+                bus.Value, (IntPtr)(&header), (IntPtr)counts, histogram.Counts.Length);
+            if (result < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio loudness histogram read failed"));
+            if (result == 0) return false;
+            if (result != histogram.Counts.Length)
+                throw new InvalidOperationException("Audio loudness histogram size differs from the managed API.");
+        }
+        histogram.Snapshot = FromLoudnessHeader(header);
+        return true;
+    }
+
+    private static AudioLoudnessSnapshot FromLoudnessHeader(FfiAudioLoudnessSnapshot value) =>
+        new(
             value.MomentaryLufs,
             value.ShortTermLufs,
             value.IntegratedLufs,
             value.MaxMomentaryLufs,
             value.MaxShortTermLufs,
             value.TruePeakDbtp,
+            value.LoudnessRangeLu,
+            value.Percentile10Lufs,
+            value.Percentile95Lufs,
             value.SampleRate,
             value.DspSample,
             value.Sequence);
-    }
 
     /// <summary>Returns the bin count; the analysis is written only when <paramref name="magnitudes"/> holds it.</summary>
     private static int ReadSpectrumInto(AudioBusId bus, float[] magnitudes, float[] phases, FfiAudioSpectrumSnapshot* header)

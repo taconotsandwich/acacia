@@ -709,6 +709,9 @@ struct acacia_audio_loudness_snapshot {
     float max_momentary_lufs;
     float max_short_term_lufs;
     float true_peak_dbtp;
+    float loudness_range_lu;
+    float percentile_10_lufs;
+    float percentile_95_lufs;
     uint32_t sample_rate;
     uint64_t dsp_sample;
     uint64_t sequence;
@@ -2030,6 +2033,7 @@ acacia_status_code acacia_audio_mixer_start_constant_q(uint32_t bus, float min_h
 acacia_status_code acacia_audio_mixer_stop_constant_q(uint32_t bus);
 uint8_t acacia_audio_mixer_is_constant_q_running(uint32_t bus);
 int32_t acacia_audio_mixer_read_constant_q(uint32_t bus, acacia_audio_constant_q_snapshot* out, float* magnitudes, float* phases, int32_t capacity);
+int32_t acacia_audio_mixer_read_loudness_histogram(uint32_t bus, acacia_audio_loudness_snapshot* out, uint64_t* counts, int32_t capacity);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);
