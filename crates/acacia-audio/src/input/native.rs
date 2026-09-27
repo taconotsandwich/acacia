@@ -16,27 +16,76 @@ use super::ring::{CaptureReader, CaptureWriter, capture_ring};
 use super::timestamp::CaptureTimestamp;
 use super::{AudioInputOptions, DeviceFormat, Opened};
 
+mod device;
+mod port;
+
 /// The thread that keeps the stream.
 pub(super) type Owner = ThreadOwner;
 
 struct NativeInput {
-    stream: cpal::Stream,
+    stream: Option<device::Stream>,
     session: Arc<crate::session::Session>,
-    shared: Arc<super::ring::CaptureShared>,
+    capture: Arc<port::CapturePort>,
+    device_id: String,
+    config: cpal::StreamConfig,
+    last_rebuild: Option<std::time::Instant>,
+    consecutive_rebuilds: u8,
     _watch: crate::session::Watch,
 }
 
 impl NativeInput {
-    fn apply_session(&self) {
-        let result = if self.session.suspended() {
-            self.stream.pause()
-        } else {
-            self.stream.play()
-        };
-        if let Err(error) = result {
-            self.shared
-                .report_lost(format!("input stream lifecycle: {error}"));
+    fn service(&mut self) {
+        if self.capture.shared.lost() {
+            return;
         }
+        if self.capture.terminal() {
+            self.capture.shared.report_lost(
+                self.capture
+                    .take_error()
+                    .unwrap_or_else(|| "input device stopped".into()),
+            );
+            return;
+        }
+        if self.capture.invalidated()
+            && !self.session.suspended()
+            && let Err(error) = self.rebuild()
+        {
+            self.capture
+                .shared
+                .report_lost(format!("input stream recovery: {error}"));
+            return;
+        }
+        if let Some(stream) = &self.stream {
+            stream.apply_session(self.session.suspended());
+        }
+    }
+
+    fn rebuild(&mut self) -> Result<(), AudioError> {
+        let now = std::time::Instant::now();
+        self.consecutive_rebuilds = if self
+            .last_rebuild
+            .is_some_and(|last| now.duration_since(last).as_secs() < 1)
+        {
+            self.consecutive_rebuilds.saturating_add(1)
+        } else {
+            1
+        };
+        self.last_rebuild = Some(now);
+        if self.consecutive_rebuilds > 3 {
+            return Err(AudioError::Device(
+                "input repeatedly invalidated during recovery".into(),
+            ));
+        }
+        // Drop the old device before opening its replacement, while retaining
+        // the writer, subscribers, monitor, counters and native PCM format.
+        self.stream.take();
+        let host = cpal::default_host();
+        let device = find_device(&host, Some(&self.device_id))?;
+        self.capture.shared.report_discontinuity(false);
+        self.stream = Some(
+            device::open(&device, &mut self.config, self.capture.clone()).map_err(device_error)?,
+        );
+        Ok(())
     }
 }
 
@@ -59,20 +108,25 @@ pub(super) fn open(
             if session.suspended() {
                 return Err("cannot open capture while the audio session is suspended".into());
             }
-            let (stream, (reader, device)) =
-                open_stream(&options, clock, sample_rate).map_err(|error| error.to_string())?;
+            let (stream, reader, device, config, capture) =
+                open_stream(&options, clock, sample_rate, watch.sender())
+                    .map_err(|error| error.to_string())?;
             let events = watch.events.clone();
-            let input = NativeInput {
-                stream,
+            let mut input = NativeInput {
+                stream: Some(stream),
                 session,
-                shared: reader.shared().clone(),
+                capture,
+                device_id: device.id.clone(),
+                config,
+                last_rebuild: None,
+                consecutive_rebuilds: 0,
                 _watch: watch,
             };
-            input.apply_session();
+            input.service();
             Ok((input, (reader, device), events))
         },
         |_, (): ()| {},
-        |input, ()| input.apply_session(),
+        |input, ()| input.service(),
     )
     .map_err(AudioError::Device)?;
     Ok(Opened {
@@ -100,12 +154,19 @@ fn find_device(host: &cpal::Host, requested: Option<&str>) -> Result<cpal::Devic
     }
 }
 
-type StreamAndReader = (cpal::Stream, (CaptureReader, DeviceFormat));
+type StreamAndReader = (
+    device::Stream,
+    CaptureReader,
+    DeviceFormat,
+    cpal::StreamConfig,
+    Arc<port::CapturePort>,
+);
 
 fn open_stream(
     options: &AudioInputOptions,
     clock: Arc<DspClock>,
     sample_rate: u32,
+    wake: crossbeam_channel::Sender<()>,
 ) -> Result<StreamAndReader, AudioError> {
     #[cfg(target_os = "ios")]
     super::ios::prepare_session()?;
@@ -140,58 +201,17 @@ fn open_stream(
     };
     let capacity_frames =
         (u64::from(options.latency_ms) * u64::from(format.sample_rate) / 1000).max(1) as usize;
-    let attempt = build_stream(&device, stream_config, capacity_frames, Arc::clone(&clock));
-    let (stream, reader) = match attempt {
-        Ok(opened) => opened,
-        Err(error)
-            if should_retry_with_default(&error)
-                && matches!(stream_config.buffer_size, cpal::BufferSize::Fixed(_)) =>
-        {
-            stream_config.buffer_size = cpal::BufferSize::Default;
-            build_stream(&device, stream_config, capacity_frames, clock).map_err(device_error)?
-        }
-        Err(error) => return Err(device_error(error)),
-    };
-    Ok((stream, (reader, format)))
-}
-
-fn build_stream(
-    device: &cpal::Device,
-    stream_config: cpal::StreamConfig,
-    capacity_frames: usize,
-    clock: Arc<DspClock>,
-) -> Result<(cpal::Stream, CaptureReader), cpal::Error> {
-    let channels = usize::from(stream_config.channels);
     let session = clock.session.clone();
-    let mut capture_epoch = session.capture_epoch();
-    let (mut writer, reader) =
-        capture_ring(capacity_frames, channels, stream_config.sample_rate, clock);
-    let shared = writer.shared();
-    let stream = device.build_input_stream(
-        stream_config,
-        move |block: &[f32], info: &cpal::InputCallbackInfo| {
-            let time = info.timestamp();
-            write_capture_block(
-                &mut writer,
-                &session,
-                &mut capture_epoch,
-                block,
-                CaptureTimestamp {
-                    host_time_nanos: time.capture.as_nanos().min(u128::from(u64::MAX)) as u64,
-                    callback_delay_nanos: time
-                        .callback
-                        .duration_since(time.capture)
-                        .as_nanos()
-                        .min(u128::from(u64::MAX)) as u64,
-                    source: AudioTimestampSource::Host,
-                },
-            );
-        },
-        move |error| handle_stream_error(&shared, error),
-        None,
-    )?;
-    stream.play()?;
-    Ok((stream, reader))
+    let (writer, reader) = capture_ring(
+        capacity_frames,
+        usize::from(stream_config.channels),
+        stream_config.sample_rate,
+        clock,
+    );
+    let capture = port::CapturePort::new(writer, session, wake);
+    let stream =
+        device::open(&device, &mut stream_config, capture.clone()).map_err(device_error)?;
+    Ok((stream, reader, format, stream_config, capture))
 }
 
 fn write_capture_block(
@@ -212,10 +232,8 @@ fn write_capture_block(
     writer.write_at(block, timestamp);
 }
 
-fn handle_stream_error(shared: &super::ring::CaptureShared, error: cpal::Error) {
-    if crate::output::requires_rebuild(error.kind()) {
-        shared.report_lost(error.to_string());
-    } else if matches!(
+fn handle_stream_notice(shared: &super::ring::CaptureShared, error: cpal::Error) {
+    if matches!(
         error.kind(),
         cpal::ErrorKind::Xrun | cpal::ErrorKind::DeviceChanged
     ) {

@@ -49,7 +49,7 @@ fn route_changes_and_overruns_keep_capture_open_and_mark_the_next_nonempty_block
         cpal::ErrorKind::DeviceChanged,
         cpal::ErrorKind::RealtimeDenied,
     ] {
-        handle_stream_error(
+        handle_stream_notice(
             &shared,
             cpal::Error::with_message(kind, "host notification"),
         );
@@ -75,19 +75,4 @@ fn route_changes_and_overruns_keep_capture_open_and_mark_the_next_nonempty_block
     let diagnostics = reader.diagnostics();
     assert_eq!(diagnostics.overflows, 1);
     assert_eq!(diagnostics.overflow_frames, 0);
-}
-
-#[test]
-fn invalidated_or_disconnected_input_still_reports_device_loss() {
-    for kind in [
-        cpal::ErrorKind::DeviceNotAvailable,
-        cpal::ErrorKind::StreamInvalidated,
-        cpal::ErrorKind::HostUnavailable,
-    ] {
-        let (writer, _) = capture_ring(8, 1, 48_000, Arc::new(DspClock::new(48_000)));
-        let shared = writer.shared();
-        handle_stream_error(&shared, cpal::Error::with_message(kind, "capture stopped"));
-        assert!(shared.lost());
-        assert!(shared.error().unwrap().contains("capture stopped"));
-    }
 }

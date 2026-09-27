@@ -72,6 +72,24 @@ func checks() throws {
         try require(first >= 0 && first & (1 << 24) != 0, "resumed capture lacks discontinuity")
         try require(audio_probe_alive(probe) == 1, "interruption lost looping voice")
     }
+    for _ in 0..<3 {
+        let before = audio_probe_samples(probe)
+        NotificationCenter.default.post(name: AVAudioSession.routeChangeNotification,
+            object: session, userInfo: [AVAudioSessionRouteChangeReasonKey: AVAudioSession.RouteChangeReason.override.rawValue])
+        Thread.sleep(forTimeInterval: 0.15)
+        var read = Int32(0)
+        try waitFor("invalidated input did not recover") {
+            read = audio_probe_read(probe)
+            return read < 0 || read & (1 << 24) != 0
+        }
+        try require(read > 0, "input recovery closed the session")
+        try waitFor("invalidated output did not recover") {
+            _ = audio_probe_alive(probe)
+            return audio_probe_samples(probe) > before + 1024
+        }
+        try require(audio_probe_alive(probe) == 1, "route recovery lost looping voice")
+        Thread.sleep(forTimeInterval: 0.4)
+    }
 }
 
 @main final class ProbeApp: UIResponder, UIApplicationDelegate {
@@ -84,7 +102,7 @@ func checks() throws {
         window?.makeKeyAndVisible()
         DispatchQueue.global().async {
             let code: Int32
-            do { try checks(); print("PASS iOS interruption notifications, explicit resume, manual pause, voice and capture continuity"); code = 0 }
+            do { try checks(); print("PASS iOS interruptions, consent, manual pause, and route invalidation preserve voice and capture"); code = 0 }
             catch { print("FAIL \(error)"); code = 1 }
             fflush(stdout)
             DispatchQueue.main.async { exit(code) }

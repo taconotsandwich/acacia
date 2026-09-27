@@ -193,6 +193,13 @@ pub(crate) struct Watch {
     pub(crate) events: crossbeam_channel::Receiver<()>,
 }
 
+#[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
+impl Watch {
+    pub(crate) fn sender(&self) -> crossbeam_channel::Sender<()> {
+        self._sender.as_ref().clone()
+    }
+}
+
 impl AudioState {
     /// System interruption state. An active session can still have a manually
     /// paused mixer or an unavailable device; those have separate status queries.

@@ -1,0 +1,126 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use super::super::ring::{CaptureShared, CaptureWriter};
+use super::super::timestamp::CaptureTimestamp;
+
+/// A replacement stream borrows the same writer; stale callbacks and errors
+/// cannot reach it after their port is retired. The callback only tries the lock.
+pub(super) struct CapturePort {
+    writer: Mutex<(CaptureWriter, u64)>,
+    pub(super) shared: Arc<CaptureShared>,
+    session: Arc<crate::session::Session>,
+    active: AtomicU64,
+    next: AtomicU64,
+    errors: crossbeam_channel::Sender<(u64, cpal::Error)>,
+    pending_errors: crossbeam_channel::Receiver<(u64, cpal::Error)>,
+    wake: crossbeam_channel::Sender<()>,
+}
+
+impl CapturePort {
+    pub(super) fn new(
+        writer: CaptureWriter,
+        session: Arc<crate::session::Session>,
+        wake: crossbeam_channel::Sender<()>,
+    ) -> Arc<Self> {
+        let (errors, pending_errors) = crossbeam_channel::bounded(8);
+        Arc::new(Self {
+            shared: writer.shared(),
+            writer: Mutex::new((writer, session.capture_epoch())),
+            session,
+            active: AtomicU64::new(0),
+            next: AtomicU64::new(1),
+            errors,
+            pending_errors,
+            wake,
+        })
+    }
+
+    pub(super) fn next_id(&self) -> u64 {
+        self.next
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+                n.checked_add(1).filter(|next| *next <= u64::MAX >> 2)
+            })
+            .expect("capture port identity space exhausted")
+    }
+
+    pub(super) fn activate(&self, id: u64) {
+        let _writer = self.writer.lock().unwrap_or_else(PoisonError::into_inner);
+        self.take_error();
+        self.active.store(id << 2, Ordering::Release);
+    }
+
+    pub(super) fn retire(&self, id: u64) {
+        let _writer = self.writer.lock().unwrap_or_else(PoisonError::into_inner);
+        let _ = self
+            .active
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+                (active >> 2 == id).then_some(0)
+            });
+    }
+
+    pub(super) fn invalidated(&self) -> bool {
+        self.active.load(Ordering::Acquire) & 1 != 0
+    }
+
+    pub(super) fn terminal(&self) -> bool {
+        self.active.load(Ordering::Acquire) & 2 != 0
+    }
+
+    /// Only the owner drains and formats errors; stale-device messages cannot
+    /// close a replacement or release their storage on its data callback.
+    pub(super) fn take_error(&self) -> Option<String> {
+        let active = self.active.load(Ordering::Acquire) >> 2;
+        let mut message = None;
+        while let Ok((id, error)) = self.pending_errors.try_recv() {
+            if id == active {
+                message = Some(error.to_string());
+            }
+        }
+        message
+    }
+
+    pub(super) fn write(&self, id: u64, samples: &[f32], timestamp: CaptureTimestamp) {
+        if self.active.load(Ordering::Acquire) != id << 2 {
+            return;
+        }
+        let Ok(mut writer) = self.writer.try_lock() else {
+            self.shared.report_discontinuity(true);
+            return;
+        };
+        if self.active.load(Ordering::Acquire) != id << 2 {
+            return;
+        }
+        let (writer, epoch) = &mut *writer;
+        super::write_capture_block(writer, &self.session, epoch, samples, timestamp);
+    }
+
+    pub(super) fn error(&self, id: u64, error: cpal::Error) {
+        if self.active.load(Ordering::Acquire) >> 2 != id {
+            return;
+        }
+        if crate::output::requires_rebuild(error.kind()) {
+            let flag = if error.kind() == cpal::ErrorKind::StreamInvalidated {
+                1
+            } else {
+                2
+            };
+            // Compare both identity and failure bits. Only the first failure
+            // from the active stream wakes recovery; later old errors are inert.
+            if self
+                .active
+                .compare_exchange(id << 2, id << 2 | flag, Ordering::AcqRel, Ordering::Acquire)
+                .is_ok()
+            {
+                let _ = self.errors.try_send((id, error));
+                let _ = self.wake.try_send(());
+            }
+        } else {
+            super::handle_stream_notice(&self.shared, error);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/input/native_port.rs"]
+mod tests;

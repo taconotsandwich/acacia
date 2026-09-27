@@ -1,0 +1,96 @@
+use super::*;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+pub(super) struct Stream {
+    stream: cpal::Stream,
+    capture: Arc<port::CapturePort>,
+    id: u64,
+}
+
+impl Stream {
+    pub(super) fn apply_session(&self, suspended: bool) {
+        let result = if suspended {
+            self.stream.pause()
+        } else {
+            self.stream.play()
+        };
+        if let Err(error) = result {
+            self.capture.error(self.id, error);
+        }
+    }
+}
+
+impl Drop for Stream {
+    fn drop(&mut self) {
+        self.capture.retire(self.id);
+    }
+}
+
+pub(super) fn open(
+    device: &cpal::Device,
+    config: &mut cpal::StreamConfig,
+    capture: Arc<port::CapturePort>,
+) -> Result<Stream, cpal::Error> {
+    match build(device, *config, capture.clone()) {
+        Err(error)
+            if should_retry_with_default(&error)
+                && matches!(config.buffer_size, cpal::BufferSize::Fixed(_)) =>
+        {
+            config.buffer_size = cpal::BufferSize::Default;
+            build(device, *config, capture)
+        }
+        result => result,
+    }
+}
+
+fn build(
+    device: &cpal::Device,
+    config: cpal::StreamConfig,
+    capture: Arc<port::CapturePort>,
+) -> Result<Stream, cpal::Error> {
+    let id = capture.next_id();
+    let writer = capture.clone();
+    let errors = capture.clone();
+    let failed = Arc::new(AtomicBool::new(false));
+    let failed_callback = failed.clone();
+    let stream = device.build_input_stream(
+        config,
+        move |block: &[f32], info: &cpal::InputCallbackInfo| {
+            let time = info.timestamp();
+            writer.write(
+                id,
+                block,
+                CaptureTimestamp {
+                    host_time_nanos: time.capture.as_nanos().min(u128::from(u64::MAX)) as u64,
+                    callback_delay_nanos: time
+                        .callback
+                        .duration_since(time.capture)
+                        .as_nanos()
+                        .min(u128::from(u64::MAX)) as u64,
+                    source: AudioTimestampSource::Host,
+                },
+            );
+        },
+        move |error| {
+            if crate::output::requires_rebuild(error.kind()) {
+                failed_callback.store(true, Ordering::Release);
+            }
+            errors.error(id, error);
+        },
+        None,
+    )?;
+    let stream = Stream {
+        stream,
+        capture,
+        id,
+    };
+    stream.capture.activate(id);
+    stream.stream.play()?;
+    if failed.load(Ordering::Acquire) {
+        return Err(cpal::Error::with_message(
+            cpal::ErrorKind::StreamInvalidated,
+            "input stream failed during activation",
+        ));
+    }
+    Ok(stream)
+}
