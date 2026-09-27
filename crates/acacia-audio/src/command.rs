@@ -171,6 +171,11 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         curve: crate::FadeCurve,
     },
+    SetVoiceVolumeModulator {
+        voice_id: VoiceId,
+        slot: usize,
+        modulator: Option<crate::VolumeModulator>,
+    },
     SetBusFadePoints {
         bus: BusId,
         curve: crate::FadeCurve,

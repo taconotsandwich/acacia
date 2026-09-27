@@ -1,0 +1,218 @@
+use serde::{Deserialize, Serialize};
+
+pub const MAX_VOLUME_MODULATORS: usize = 8;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[repr(u8)]
+pub enum LfoWaveform {
+    Sine,
+    Triangle,
+    Saw,
+    Square,
+}
+
+/// A sample-rate gain multiplier. Slots multiply together with the voice's
+/// ordinary volume and clock fades. Replacing a slot restarts its phase.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum VolumeModulator {
+    Lfo {
+        waveform: LfoWaveform,
+        frequency_hz: f32,
+        /// Initial phase in cycles, from zero (inclusive) to one (exclusive).
+        phase: f32,
+        min: f32,
+        max: f32,
+    },
+    /// Linear attack, hold, decay, sustain and release. Key-off begins release
+    /// from the current level. A completed envelope stays at zero; it does not
+    /// stop source or effect processing.
+    Ahdsr {
+        attack: f32,
+        hold: f32,
+        decay: f32,
+        sustain: f32,
+        release: f32,
+    },
+    /// Seeded sample-and-hold. Rate zero chooses one value for the slot's lifetime.
+    Random {
+        min: f32,
+        max: f32,
+        rate_hz: f32,
+        seed: u64,
+    },
+}
+
+impl VolumeModulator {
+    pub fn validate(&self) -> Result<(), crate::AudioError> {
+        let range = |min: f32, max: f32| {
+            min.is_finite() && max.is_finite() && 0.0 <= min && min <= max && max <= 16.0
+        };
+        let rate = |value: f32| value.is_finite() && (0.0..=1000.0).contains(&value);
+        let valid = match *self {
+            Self::Lfo {
+                frequency_hz,
+                phase,
+                min,
+                max,
+                ..
+            } => {
+                range(min, max)
+                    && rate(frequency_hz)
+                    && frequency_hz > 0.0
+                    && (0.0..1.0).contains(&phase)
+            }
+            Self::Ahdsr {
+                attack,
+                hold,
+                decay,
+                sustain,
+                release,
+            } => {
+                [attack, hold, decay, release]
+                    .iter()
+                    .all(|v| v.is_finite() && (0.0..=86400.0).contains(v))
+                    && (0.0..=1.0).contains(&sustain)
+            }
+            Self::Random {
+                min, max, rate_hz, ..
+            } => range(min, max) && rate(rate_hz),
+        };
+        if valid {
+            Ok(())
+        } else {
+            Err(crate::AudioError::InvalidParameter {
+                name: "volume modulator",
+                reason: "invalid gain bounds, frequency, phase or envelope duration/level",
+            })
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ModulatorState {
+    definition: VolumeModulator,
+    seconds: f64,
+    phase: f64,
+    random_state: u64,
+    random_value: f32,
+    release: Option<(f64, f32)>,
+}
+
+impl ModulatorState {
+    pub(crate) fn new(definition: VolumeModulator) -> Self {
+        let phase = match definition {
+            VolumeModulator::Lfo { phase, .. } => f64::from(phase),
+            _ => 0.0,
+        };
+        let mut random_state = match definition {
+            VolumeModulator::Random { seed, .. } => seed,
+            _ => 0,
+        };
+        let random_value = random(&mut random_state);
+        Self {
+            definition,
+            seconds: 0.0,
+            phase,
+            random_state,
+            random_value,
+            release: None,
+        }
+    }
+
+    pub(crate) fn key_off(&mut self) {
+        if self.release.is_none() && matches!(self.definition, VolumeModulator::Ahdsr { .. }) {
+            self.release = Some((self.seconds, self.value()));
+        }
+    }
+
+    fn value(&self) -> f32 {
+        match self.definition {
+            VolumeModulator::Lfo {
+                waveform, min, max, ..
+            } => {
+                let value = match waveform {
+                    LfoWaveform::Sine => 0.5 - 0.5 * (self.phase * std::f64::consts::TAU).cos(),
+                    LfoWaveform::Triangle => 1.0 - (2.0 * self.phase - 1.0).abs(),
+                    LfoWaveform::Saw => self.phase,
+                    LfoWaveform::Square => {
+                        if self.phase < 0.5 {
+                            0.0
+                        } else {
+                            1.0
+                        }
+                    }
+                };
+                min + (max - min) * value as f32
+            }
+            VolumeModulator::Random { min, max, .. } => min + (max - min) * self.random_value,
+            VolumeModulator::Ahdsr {
+                attack,
+                hold,
+                decay,
+                sustain,
+                release,
+            } => {
+                if let Some((start, level)) = self.release {
+                    return if release == 0.0 {
+                        0.0
+                    } else {
+                        level
+                            * (1.0 - (self.seconds - start) / f64::from(release)).clamp(0.0, 1.0)
+                                as f32
+                    };
+                }
+                let attack = f64::from(attack);
+                let hold = f64::from(hold);
+                let decay = f64::from(decay);
+                if self.seconds < attack {
+                    (self.seconds / attack) as f32
+                } else if self.seconds < attack + hold {
+                    1.0
+                } else if self.seconds < attack + hold + decay {
+                    1.0 + (sustain - 1.0) * ((self.seconds - attack - hold) / decay) as f32
+                } else {
+                    sustain
+                }
+            }
+        }
+    }
+
+    pub(crate) fn next(&mut self, sample_rate: u32) -> f32 {
+        let value = self.value();
+        let seconds = 1.0 / f64::from(sample_rate.max(1));
+        self.seconds += seconds;
+        let frequency = match self.definition {
+            VolumeModulator::Lfo { frequency_hz, .. } => frequency_hz,
+            VolumeModulator::Random { rate_hz, .. } => rate_hz,
+            VolumeModulator::Ahdsr { .. } => 0.0,
+        };
+        self.phase += f64::from(frequency) * seconds;
+        // Roundoff from repeated phase increments must not delay an exact
+        // cycle boundary by one output sample (for example 7 Hz at 48 kHz).
+        if self.phase >= 1.0 - 1e-12 {
+            // Jump over unused random values in constant time even for unusually
+            // low output rates. The generator state advances once per cycle.
+            let cycles = (self.phase + 1e-12).floor() as u64;
+            self.phase = (self.phase - cycles as f64).max(0.0);
+            self.random_state = self
+                .random_state
+                .wrapping_add(0x9e3779b97f4a7c15u64.wrapping_mul(cycles - 1));
+            self.random_value = random(&mut self.random_state);
+        }
+        value
+    }
+}
+
+fn random(state: &mut u64) -> f32 {
+    *state = state.wrapping_add(0x9e3779b97f4a7c15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+    ((z ^ (z >> 31)) >> 40) as f32 / 16777216.0
+}
+
+#[cfg(test)]
+#[path = "../tests/voice/modulation.rs"]
+mod tests;

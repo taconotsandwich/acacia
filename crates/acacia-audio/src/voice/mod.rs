@@ -1,4 +1,5 @@
 pub mod fade;
+pub mod modulation;
 pub mod monitor;
 pub mod oscillator;
 pub mod pool;

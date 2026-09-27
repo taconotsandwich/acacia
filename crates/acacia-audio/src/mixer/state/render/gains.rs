@@ -107,7 +107,14 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
         .chunks_exact_mut(shape.channels)
         .enumerate()
     {
-        let volume = voice.volume_fade.advance()
+        let modulation: f32 = voice
+            .volume_modulators
+            .iter_mut()
+            .flatten()
+            .map(|m| m.next(shape.sample_rate))
+            .product();
+        let volume = modulation
+            * voice.volume_fade.advance()
             * voice
                 .fade_points
                 .gain_at(shape.dsp_sample.saturating_add(index as u64));

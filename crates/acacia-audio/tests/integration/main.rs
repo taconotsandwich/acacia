@@ -21,6 +21,7 @@ mod fade_points;
 mod global;
 mod listener;
 mod mixer;
+mod modulation;
 mod monitor;
 mod multiband;
 mod oscillator;

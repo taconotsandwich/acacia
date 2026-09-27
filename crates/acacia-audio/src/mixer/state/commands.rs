@@ -188,6 +188,19 @@ impl MixerEngine {
                 }
                 self.reclaimer.defer(Reclaim::FadeCurve(curve));
             }
+            AudioCommand::SetVoiceVolumeModulator {
+                voice_id,
+                slot,
+                modulator,
+            } => {
+                if slot < crate::MAX_VOLUME_MODULATORS
+                    && modulator.is_none_or(|m| m.validate().is_ok())
+                    && let Some(voice) = self.voice_mut(&voice_id)
+                {
+                    voice.volume_modulators[slot] =
+                        modulator.map(crate::voice::modulation::ModulatorState::new);
+                }
+            }
             AudioCommand::SetBusFadePoints { bus, mut curve } => {
                 if let Some(bus) = self.find_bus_mut(bus) {
                     std::mem::swap(&mut bus.fade_points, &mut curve);

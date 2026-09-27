@@ -41,6 +41,8 @@ pub(crate) fn status_from_audio_error(
 }
 
 mod bus_cost;
+mod modulation;
+pub use modulation::*;
 mod clip_metadata;
 pub use clip_metadata::*;
 mod fade_points;
@@ -187,6 +189,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_play_oscillator_at,
         acacia_audio_play_oscillator_attached,
         acacia_audio_voice_set_oscillator,
+        acacia_audio_voice_set_volume_modulator,
+        acacia_audio_voice_get_volume_modulator,
         acacia_audio_voice_get_oscillator,
         acacia_audio_pcm_stream_open,
         acacia_audio_pcm_stream_write,

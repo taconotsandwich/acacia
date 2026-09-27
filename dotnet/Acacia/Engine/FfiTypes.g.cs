@@ -518,6 +518,24 @@ internal struct FfiAudioClipAnalysisProgress
     public float Rms;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioVolumeModulator
+{
+    public ulong Seed;
+    public byte Kind;
+    public byte Waveform;
+    public ushort Reserved;
+    public float Min;
+    public float Max;
+    public float RateHz;
+    public float Phase;
+    public float Attack;
+    public float Hold;
+    public float Decay;
+    public float Sustain;
+    public float Release;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

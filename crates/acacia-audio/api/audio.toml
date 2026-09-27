@@ -2987,3 +2987,38 @@ params = [
     { name = "counts", type = "*mut u64" },
     { name = "capacity", type = "i32" },
 ]
+
+[[types]]
+name = "AudioVolumeModulator"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioVolumeModulator"
+fields = [
+    { name = "seed", type = "u64" },
+    { name = "kind", type = "u8" },
+    { name = "waveform", type = "u8" },
+    { name = "reserved", type = "u16" },
+    { name = "min", type = "f32" },
+    { name = "max", type = "f32" },
+    { name = "rate_hz", type = "f32" },
+    { name = "phase", type = "f32" },
+    { name = "attack", type = "f32" },
+    { name = "hold", type = "f32" },
+    { name = "decay", type = "f32" },
+    { name = "sustain", type = "f32" },
+    { name = "release", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_set_volume_modulator"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioVolumeModulator" }]
+doc = "Replace a voice gain modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3 are LFO/AHDSR/random. Replacement restarts phase."
+
+[[functions]]
+name = "acacia_audio_voice_get_volume_modulator"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "out", type = "*mut AudioVolumeModulator" }]
+doc = "Read the accepted modulator configuration; kind 0 means empty. Does not read its render-thread phase."

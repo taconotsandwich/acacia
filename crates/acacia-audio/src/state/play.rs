@@ -161,6 +161,7 @@ impl AudioState {
             ),
         };
         let tracked = TrackedVoice {
+            volume_modulators: [None; crate::MAX_VOLUME_MODULATORS],
             oscillator: source.oscillator(),
             fade_points: Default::default(),
             pcm: std::array::from_fn(|_| None),

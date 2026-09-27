@@ -513,6 +513,24 @@ pub struct FfiAudioClipAnalysisProgress {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioVolumeModulator {
+    pub seed: u64,
+    pub kind: u8,
+    pub waveform: u8,
+    pub reserved: u16,
+    pub min: f32,
+    pub max: f32,
+    pub rate_hz: f32,
+    pub phase: f32,
+    pub attack: f32,
+    pub hold: f32,
+    pub decay: f32,
+    pub sustain: f32,
+    pub release: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
     pub leaf_index: u32,
