@@ -9,7 +9,7 @@ impl AudioMixer {
         config: Option<&DspEffectConfig>,
     ) -> Result<(), AudioError> {
         self.bus_index(bus)?;
-        if slot >= MAX_BUS_EFFECTS {
+        if slot >= MAX_EFFECTS {
             return Err(invalid("slot", "effect slot must be in 0..8"));
         }
         let effect = config.map(|config| {

@@ -11,7 +11,6 @@ pub(crate) struct SpatialVoiceState {
     pub voice: Option<VoiceId>,
     pub renderer: Box<dyn HrtfSpatializer>,
     pub filter: OcclusionFilter,
-    pub tail_remaining: usize,
 }
 
 impl SpatialVoiceState {
@@ -20,14 +19,12 @@ impl SpatialVoiceState {
             voice: None,
             renderer: hrtf::build(kind, rate),
             filter: OcclusionFilter::default(),
-            tail_remaining: 0,
         }
     }
     pub fn reset(&mut self) {
         self.voice = None;
         self.renderer.reset();
         self.filter.reset();
-        self.tail_remaining = 0;
     }
     pub fn bind(&mut self, voice: VoiceId) {
         if self.voice != Some(voice) {

@@ -86,6 +86,7 @@ impl AudioState {
         self.tracked_voices.insert(
             voice_id,
             TrackedVoice {
+                effects: std::array::from_fn(|_| None),
                 monitor: monitor.clone(),
                 clip: None,
                 looping: false,

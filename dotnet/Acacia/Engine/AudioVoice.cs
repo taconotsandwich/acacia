@@ -77,6 +77,39 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
             throw new InvalidOperationException(NativeErrors.Describe("Audio voice resume failed", status));
     }
 
+    public int EffectCount
+    {
+        get
+        {
+            ThrowIfInvalid();
+            int count = NativeMethods.acacia_audio_voice_get_effect_count(Id.NativeValue);
+            if (count < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio voice effect count read failed"));
+            return count;
+        }
+    }
+
+    public unsafe AudioEffect AddEffect(AudioEffectType type)
+    {
+        if (!Enum.IsDefined(type))
+            throw new ArgumentOutOfRangeException(nameof(type));
+        ThrowIfInvalid();
+        FfiAudioEffectHandle handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_add_effect(Id.NativeValue, (byte)type, (IntPtr)(&handle)),
+            "Audio voice effect creation failed");
+        return new AudioEffect(handle);
+    }
+
+    public unsafe AudioEffect GetEffect(int slot)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(slot);
+        ThrowIfInvalid();
+        FfiAudioEffectHandle handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_get_effect(Id.NativeValue, (uint)slot, (IntPtr)(&handle)),
+            "Audio voice effect lookup failed");
+        return new AudioEffect(handle);
+    }
+
     public void KeyOff()
     {
         ThrowIfInvalid();

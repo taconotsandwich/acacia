@@ -3,7 +3,7 @@ use super::cost::CpuCost;
 use super::meter::{BusMeter, BusMeterSnapshot};
 use super::topology::GraphLayout;
 use crate::config::db_to_linear;
-use crate::dsp::chain::MAX_BUS_EFFECTS;
+use crate::dsp::chain::MAX_EFFECTS;
 use crate::dsp::{DspEffect, DspEffectKind, DspParam};
 use crate::state::command_sink::CommandSink;
 use crate::{AudioCommand, AudioConfig, AudioError, AudioState, BusId, Fade, VcaId};
@@ -28,7 +28,7 @@ pub struct EffectControl {
 }
 
 impl EffectControl {
-    fn from_effect(effect: &dyn DspEffect) -> Self {
+    pub(crate) fn from_effect(effect: &dyn DspEffect) -> Self {
         Self {
             generation: next_effect_generation(),
             load_state: EffectLoadState::Ready,
@@ -39,6 +39,16 @@ impl EffectControl {
                 .map(|i| effect.param(i).unwrap_or_default())
                 .collect(),
         }
+    }
+    pub(crate) fn clamp_value(&self, index: usize, value: f32) -> Result<f32, AudioError> {
+        let parameter = self
+            .parameters
+            .get(index)
+            .ok_or_else(|| invalid("index", "unknown effect parameter"))?;
+        if !value.is_finite() {
+            return Err(invalid("value", "must be finite"));
+        }
+        Ok(value.clamp(parameter.min, parameter.max))
     }
 }
 
@@ -68,7 +78,7 @@ pub struct BusInfo {
     pub volume: f32,
     pub muted: bool,
     pub paused: bool,
-    pub effects: [Option<EffectControl>; MAX_BUS_EFFECTS],
+    pub effects: [Option<EffectControl>; MAX_EFFECTS],
     meter: Arc<BusMeter>,
     #[cfg(feature = "analysis")]
     spectrum: Option<Arc<crate::analysis::SpectrumShared>>,
@@ -329,7 +339,7 @@ mod handles;
 mod loudness;
 pub use handles::{EffectHandle, EffectTarget};
 #[cfg(feature = "convolution")]
-mod impulse_response;
+pub(crate) mod impulse_response;
 mod snapshots;
 #[cfg(feature = "analysis")]
 mod spectrum;

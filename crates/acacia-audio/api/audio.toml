@@ -1704,3 +1704,31 @@ params = [
     { name = "out", type = "*mut u8" },
     { name = "capacity", type = "i32" },
 ]
+
+[[functions]]
+name = "acacia_audio_voice_get_effect"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "slot", type = "u32" },
+    { name = "out", type = "*mut AudioEffectHandle" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_add_effect"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "kind", type = "u8" },
+    { name = "out", type = "*mut AudioEffectHandle" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_get_effect_count"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "voice", type = "u32" },
+]

@@ -2,7 +2,7 @@ use super::*;
 use crate::{AudioClip, AudioClipData, DspEffectConfig};
 use acacia_loader::{Handle, HandleState};
 
-pub(super) struct PendingImpulse {
+pub(crate) struct PendingImpulse {
     config: DspEffectConfig,
     handle: Option<Handle<AudioClip>>,
     prepared: Option<std::sync::Mutex<Box<dyn DspEffect>>>,
@@ -10,16 +10,19 @@ pub(super) struct PendingImpulse {
 
 pub(crate) fn audio_impulse_response_update(
     mut mixer: acacia_ecs::ResMut<'_, AudioMixer>,
+    mut state: acacia_ecs::ResMut<'_, AudioState>,
     assets: acacia_ecs::Res<'_, acacia_loader::AssetServer>,
 ) {
-    mixer.update_impulse_responses(|path| {
+    let resolve = |path: &str| {
         if let Ok(id) = path.parse::<acacia_core::AssetId>() {
             return Ok(assets.load(id));
         }
         assets
             .load_key(path)
             .map_err(|error| AudioError::Decode(error.to_string()))
-    });
+    };
+    mixer.update_impulse_responses(resolve);
+    state.update_impulse_responses(resolve);
 }
 
 impl AudioMixer {
@@ -98,32 +101,11 @@ impl AudioMixer {
         pending: &mut PendingImpulse,
         resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
     ) -> Result<bool, AudioError> {
-        if pending.prepared.is_none() {
-            let DspEffectConfig::ConvolutionReverb { ir, .. } = &pending.config else {
-                unreachable!()
-            };
-            if pending.handle.is_none() {
-                pending.handle = Some(resolve(ir)?);
-            }
-            let handle = pending.handle.as_ref().expect("resolved IR handle");
-            if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
-                return Err(AudioError::Decode(handle.error().map_or_else(
-                    || format!("impulse response '{ir}' is missing"),
-                    |error| error.to_string(),
-                )));
-            }
-            let Some(clip) = handle.get() else {
-                return Ok(false);
-            };
-            let effect = self.prepare_impulse_clip(&pending.config, &clip)?;
-            pending.prepared = Some(std::sync::Mutex::new(effect));
-        }
-        let effect = pending
-            .prepared
-            .take()
-            .expect("prepared impulse response")
-            .into_inner()
-            .expect("game-thread owned impulse response");
+        let Some(effect) =
+            pending.prepare(self.resources.limits, self.resources.sample_rate, resolve)?
+        else {
+            return Ok(false);
+        };
         let handle = self
             .effect_handle(bus, slot)
             .expect("pending convolution effect");
@@ -149,66 +131,17 @@ impl AudioMixer {
             ));
         }
         let config = DspEffectConfig::for_kind(DspEffectKind::ConvolutionReverb)?;
-        let effect = self.prepare_impulse_clip(&config, clip)?;
+        let effect = prepare_impulse_clip(
+            &config,
+            clip,
+            self.resources.limits,
+            self.resources.sample_rate,
+        )?;
         self.submit_impulse(handle, effect)
             .map_err(|_| AudioError::CommandQueueFull)?;
         self.pending_impulses.remove(&(bus.0, slot));
         self.set_effect_load_state(bus, slot, EffectLoadState::Ready);
         Ok(())
-    }
-
-    fn prepare_impulse_clip(
-        &self,
-        config: &DspEffectConfig,
-        clip: &AudioClip,
-    ) -> Result<Box<dyn DspEffect>, AudioError> {
-        let AudioClipData::Buffer(samples) = &clip.data else {
-            return Err(AudioError::Decode(
-                "impulse response must be imported as buffered audio".into(),
-            ));
-        };
-        if clip.sample_rate == 0
-            || clip.channels == 0
-            || clip.channels > 8
-            || samples.len() % usize::from(clip.channels) != 0
-        {
-            return Err(AudioError::InvalidClipMetadata);
-        }
-        crate::resample::prepare_resampling();
-        let mut resampled = Vec::new();
-        let rate = self.resources.sample_rate;
-        let samples = if clip.sample_rate == rate {
-            samples.as_ref()
-        } else {
-            let channels = usize::from(clip.channels);
-            let frames = ((samples.len() / channels) as u64 * u64::from(rate))
-                .div_ceil(u64::from(clip.sample_rate)) as usize;
-            crate::resample::convert_source_format_into(
-                samples,
-                crate::resample::ResampleSpec {
-                    history: &[],
-                    input_channels: channels,
-                    source_rate: clip.sample_rate,
-                    output_rate: rate,
-                    source_phase: 0.0,
-                    output_channels: channels,
-                    max_output_frames: frames,
-                },
-                &mut resampled,
-                &mut crate::resample::ResampleScratch::default(),
-            );
-            &resampled
-        };
-        let (effect, error) = config.build_with_ir(
-            self.resources.limits.max_frames,
-            self.resources.limits.out_channels,
-            rate,
-            Some((samples, usize::from(clip.channels))),
-        );
-        if let Some(error) = error {
-            return Err(error);
-        }
-        Ok(effect)
     }
 
     fn submit_impulse(
@@ -256,3 +189,110 @@ impl AudioMixer {
 #[cfg(test)]
 #[path = "../../tests/mixer/impulse_response.rs"]
 mod tests;
+
+pub(crate) fn prepare_impulse_clip(
+    config: &DspEffectConfig,
+    clip: &AudioClip,
+    limits: RenderLimits,
+    rate: u32,
+) -> Result<Box<dyn DspEffect>, AudioError> {
+    let AudioClipData::Buffer(samples) = &clip.data else {
+        return Err(AudioError::Decode(
+            "impulse response must be imported as buffered audio".into(),
+        ));
+    };
+    if clip.sample_rate == 0
+        || clip.channels == 0
+        || clip.channels > 8
+        || samples.len() % usize::from(clip.channels) != 0
+    {
+        return Err(AudioError::InvalidClipMetadata);
+    }
+    crate::resample::prepare_resampling();
+    let mut resampled = Vec::new();
+    let samples = if clip.sample_rate == rate {
+        samples.as_ref()
+    } else {
+        let channels = usize::from(clip.channels);
+        let frames = ((samples.len() / channels) as u64 * u64::from(rate))
+            .div_ceil(u64::from(clip.sample_rate)) as usize;
+        crate::resample::convert_source_format_into(
+            samples,
+            crate::resample::ResampleSpec {
+                history: &[],
+                input_channels: channels,
+                source_rate: clip.sample_rate,
+                output_rate: rate,
+                source_phase: 0.0,
+                output_channels: channels,
+                max_output_frames: frames,
+            },
+            &mut resampled,
+            &mut crate::resample::ResampleScratch::default(),
+        );
+        &resampled
+    };
+    let (effect, error) = config.build_with_ir(
+        limits.max_frames,
+        limits.out_channels,
+        rate,
+        Some((samples, usize::from(clip.channels))),
+    );
+    if let Some(error) = error {
+        return Err(error);
+    }
+    Ok(effect)
+}
+
+impl PendingImpulse {
+    pub(crate) fn new(config: &DspEffectConfig) -> Self {
+        Self {
+            config: config.clone(),
+            handle: None,
+            prepared: None,
+        }
+    }
+
+    pub(crate) fn retry(&mut self, effect: Box<dyn DspEffect>) {
+        self.prepared = Some(std::sync::Mutex::new(effect));
+    }
+
+    pub(crate) fn prepare(
+        &mut self,
+        limits: RenderLimits,
+        rate: u32,
+        resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
+    ) -> Result<Option<Box<dyn DspEffect>>, AudioError> {
+        if self.prepared.is_none() {
+            let DspEffectConfig::ConvolutionReverb { ir, .. } = &self.config else {
+                unreachable!()
+            };
+            if self.handle.is_none() {
+                self.handle = Some(resolve(ir)?);
+            }
+            let handle = self.handle.as_ref().expect("resolved IR handle");
+            if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+                return Err(AudioError::Decode(handle.error().map_or_else(
+                    || format!("impulse response '{ir}' is missing"),
+                    |error| error.to_string(),
+                )));
+            }
+            let Some(clip) = handle.get() else {
+                return Ok(None);
+            };
+            self.prepared = Some(std::sync::Mutex::new(prepare_impulse_clip(
+                &self.config,
+                &clip,
+                limits,
+                rate,
+            )?));
+        }
+        Ok(Some(
+            self.prepared
+                .take()
+                .expect("prepared impulse response")
+                .into_inner()
+                .expect("game-thread owned impulse response"),
+        ))
+    }
+}

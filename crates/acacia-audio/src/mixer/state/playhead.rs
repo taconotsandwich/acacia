@@ -70,6 +70,8 @@ impl ActiveVoice {
         self.playback_position = frame.saturating_mul(channels);
         self.resample_phase = 0.0;
         self.resample_history.clear();
+        self.effects.reset();
+        self.tail_remaining = None;
         if let Some(monitor) = &self.monitor {
             monitor.rebase(frame as f64 / f64::from(self.clip_sample_rate), 0.0);
         }
@@ -99,6 +101,8 @@ impl ActiveVoice {
         self.playback_position = start_frame.saturating_mul(channels);
         self.resample_phase = 0.0;
         self.resample_history.clear();
+        self.effects.reset();
+        self.tail_remaining = None;
         self.looping = looping;
         self.loop_region = loop_region;
         if let Some(monitor) = &self.monitor {

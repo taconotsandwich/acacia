@@ -187,6 +187,23 @@ pub enum AudioCommand {
         bus: BusId,
         ramp: crate::mixer::snapshot_ramp::SnapshotRamp,
     },
+    SetVoiceEffect {
+        voice_id: VoiceId,
+        slot: usize,
+        effect: Option<Box<dyn crate::dsp::DspEffect>>,
+        bypass: bool,
+    },
+    SetVoiceEffectParam {
+        voice_id: VoiceId,
+        slot: usize,
+        index: usize,
+        value: f32,
+    },
+    SetVoiceEffectBypass {
+        voice_id: VoiceId,
+        slot: usize,
+        bypass: bool,
+    },
     SetBusEffect {
         bus: BusId,
         slot: usize,

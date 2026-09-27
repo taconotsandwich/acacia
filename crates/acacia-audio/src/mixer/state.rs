@@ -20,6 +20,8 @@ use crate::{BusId, VoiceId};
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub(crate) effects: crate::dsp::chain::EffectChain,
+    pub(crate) tail_remaining: Option<usize>,
     pub spatializer: Option<Box<dyn crate::spatial::hrtf::HrtfSpatializer>>,
     pub monitor: Option<crate::VoiceMonitor>,
     pub(crate) marker_writer: Option<crate::voice::monitor::MarkerWriter>,
@@ -313,6 +315,7 @@ fn reserve_vec_capacity<T>(vec: &mut Vec<T>, capacity: usize) {
 }
 
 mod commands;
+mod effects;
 mod playhead;
 mod render;
 mod stop;

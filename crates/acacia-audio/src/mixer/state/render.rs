@@ -18,7 +18,6 @@ enum VoiceRenderResult {
         finished: Option<usize>,
         underrun_frames: u64,
     },
-    Finished,
     Skipped,
 }
 
@@ -163,7 +162,6 @@ impl MixerEngine {
                     finished,
                     underrun_frames,
                 } => (Some(bus), finished, underrun_frames),
-                VoiceRenderResult::Finished => (None, Some(0), 0),
                 VoiceRenderResult::Skipped => (None, None, 0),
             };
             diagnostics.record_stream_underrun(underrun_frames);
@@ -227,34 +225,23 @@ fn render_voice_to_scratch(
         return VoiceRenderResult::Skipped;
     }
 
-    if voice.spatial.is_none() {
-        spatial_state.tail_remaining = 0;
-    }
     let stop_frame =
         (voice.state == VoiceState::Stopping).then_some(voice.fade.remaining_samples() as usize);
-    if spatial_state.tail_remaining > 0 {
-        let end_frame = spatial_state
-            .tail_remaining
-            .min(stop_frame.unwrap_or(usize::MAX));
+    if voice.tail_remaining.is_some() {
         scratch.clear();
-        scratch.processed.resize(shape.sample_count, 0.0);
-        apply_voice_gains(voice, shape, listener, scratch, spatial_state);
-        spatial_state.tail_remaining = spatial_state.tail_remaining.saturating_sub(shape.frames);
-        return VoiceRenderResult::Rendered {
-            bus: voice.bus,
-            finished: (end_frame <= shape.frames).then_some(end_frame),
-            underrun_frames: 0,
-        };
+        return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
     }
     let clip_channels = usize::from(voice.clip_channels);
     if clip_channels == 0 {
-        return VoiceRenderResult::Finished;
+        scratch.clear();
+        return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
     }
     if matches!(
         &voice.sample_source,
         VoiceSampleSource::Buffer(clip_data) if clip_data.len() / clip_channels == 0
     ) {
-        return VoiceRenderResult::Finished;
+        scratch.clear();
+        return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
     }
 
     let doppler = match &voice.spatial {
@@ -297,7 +284,8 @@ fn render_voice_to_scratch(
                     start_frame = loop_start + (start_frame - loop_start) % (loop_end - loop_start);
                 }
             } else if start_frame >= total_frames {
-                return VoiceRenderResult::Finished;
+                scratch.clear();
+                return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
             }
             let input_frames = streaming_input_frames(
                 source_frames,
@@ -314,7 +302,8 @@ fn render_voice_to_scratch(
                 &mut scratch.decoded,
             );
             if scratch.decoded.is_empty() {
-                return VoiceRenderResult::Finished;
+                scratch.clear();
+                return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
             }
             convert_source_format_into(
                 &scratch.decoded,
@@ -364,7 +353,10 @@ fn render_voice_to_scratch(
                 effective_src_rate,
                 scratch,
             ) {
-                stream::StreamRenderResult::Finished => return VoiceRenderResult::Finished,
+                stream::StreamRenderResult::Finished => {
+                    scratch.clear();
+                    return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
+                }
                 stream::StreamRenderResult::Skipped => return VoiceRenderResult::Skipped,
                 stream::StreamRenderResult::Rendered {
                     finished,
@@ -394,34 +386,62 @@ fn render_voice_to_scratch(
             voice.marker_writer.as_mut(),
         );
     }
-    scratch.processed.resize(shape.sample_count, 0.0);
-    apply_voice_gains(voice, shape, listener, scratch, spatial_state);
-    if source_finished && voice.spatial.is_some() && shape.channels == 2 {
-        let silent_frames = shape
-            .frames
-            .saturating_sub(scratch.channel_matched.len() / shape.channels);
-        spatial_state.tail_remaining = voice
-            .spatializer
+    process_voice(
+        voice,
+        shape,
+        listener,
+        scratch,
+        spatial_state,
+        source_finished,
+        underrun_frames,
+    )
+}
+
+fn process_voice(
+    voice: &mut ActiveVoice,
+    shape: RenderCallbackShape,
+    listener: &ListenerState,
+    scratch: &mut RenderScratch,
+    spatial_state: &mut SpatialVoiceState,
+    source_finished: bool,
+    underrun_frames: u64,
+) -> VoiceRenderResult {
+    let source_end = source_finished
+        .then(|| {
+            let remaining = voice.tail_remaining.unwrap_or_else(|| {
+                let spatial_tail = if voice.spatial.is_some() && shape.channels == 2 {
+                    voice
+                        .spatializer
+                        .as_ref()
+                        .unwrap_or(&spatial_state.renderer)
+                        .tail_frames()
+                } else {
+                    0
+                };
+                (scratch.channel_matched.len() / shape.channels)
+                    .saturating_add(voice.effects.tail_frames())
+                    .saturating_add(spatial_tail)
+            });
+            voice.tail_remaining = Some(remaining.saturating_sub(shape.frames));
+            remaining
+        })
+        .filter(|end| *end <= shape.frames);
+    scratch.channel_matched.resize(shape.sample_count, 0.0);
+    voice.effects.process(
+        &mut scratch.channel_matched,
+        shape.frames,
+        shape.channels,
+        shape.sample_rate,
+        voice
+            .monitor
             .as_ref()
-            .unwrap_or(&spatial_state.renderer)
-            .tail_frames()
-            .saturating_sub(silent_frames);
-    }
-    let source_end = if source_finished && spatial_state.tail_remaining == 0 {
-        let tail = if voice.spatial.is_some() && shape.channels == 2 {
-            voice
-                .spatializer
-                .as_ref()
-                .unwrap_or(&spatial_state.renderer)
-                .tail_frames()
-        } else {
-            0
-        };
-        Some((scratch.channel_matched.len() / shape.channels + tail).min(shape.frames))
-    } else {
-        None
-    };
-    let fade_end = stop_frame.filter(|frame| *frame <= shape.frames);
+            .map(crate::VoiceMonitor::effect_costs),
+    );
+    scratch.processed.resize(shape.sample_count, 0.0);
+    let fade_end = (voice.state == VoiceState::Stopping)
+        .then_some(voice.fade.remaining_samples() as usize)
+        .filter(|frame| *frame <= shape.frames);
+    apply_voice_gains(voice, shape, listener, scratch, spatial_state);
     let finished = match (source_end, fade_end) {
         (Some(source), Some(fade)) => Some(source.min(fade)),
         (source, fade) => source.or(fade),

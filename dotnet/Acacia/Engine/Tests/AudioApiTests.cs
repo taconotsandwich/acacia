@@ -378,6 +378,22 @@ public class AudioApiTests
     }
 
     [Fact]
+    public void VoiceEffects_ValidateOwnershipAndInputs()
+    {
+        var voice = default(AudioVoice);
+        Assert.Throws<InvalidOperationException>(() => voice.EffectCount);
+        Assert.Throws<InvalidOperationException>(() => voice.AddEffect(AudioEffectType.Gain));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.AddEffect((AudioEffectType)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.GetEffect(-1));
+        Assert.Throws<InvalidOperationException>(() => voice.GetEffect(0));
+        var effect = new AudioEffect(new FfiAudioEffectHandle { Generation = 5, TargetKind = 1, TargetId = 42, Slot = 2 });
+        Assert.Equal(AudioEffectTargetKind.Voice, effect.TargetKind);
+        Assert.Equal(new AudioVoice(42), effect.Voice);
+        Assert.Throws<InvalidOperationException>(() => effect.Bus);
+        Assert.Equal(2, effect.Slot);
+    }
+
+    [Fact]
     public void Routing_ValidatesSettingsAndConvertsTheNativeLayout()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MusicBus.SetSend(AudioMixer.SfxBus, float.NaN));

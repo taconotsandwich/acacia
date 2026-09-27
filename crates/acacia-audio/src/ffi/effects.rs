@@ -5,6 +5,21 @@ use crate::{
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::{FfiAudioCpuCost, FfiAudioEffectHandle, StatusCode};
 
+mod voice;
+pub use voice::{
+    acacia_audio_voice_add_effect, acacia_audio_voice_get_effect,
+    acacia_audio_voice_get_effect_count,
+};
+
+macro_rules! with_effect {
+    ($effect:expr, $mode:ident, |$owner:ident| $operation:expr) => {
+        match $effect.target_kind {
+            1 => voice::$mode(|$owner| $operation),
+            _ => mixer::$mode(|$owner| $operation),
+        }
+    };
+}
+
 impl From<EffectHandle> for FfiAudioEffectHandle {
     fn from(handle: EffectHandle) -> Self {
         let (target_kind, target_id) = match handle.target {
@@ -80,7 +95,8 @@ pub extern "C" fn acacia_audio_bus_get_effect(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_remove(effect: FfiAudioEffectHandle) -> StatusCode {
-    mixer::mutate(|mixer| mixer.remove_effect(effect.try_into()?))
+    with_effect!(effect, mutate, |mixer| mixer
+        .remove_effect(effect.try_into()?))
 }
 
 #[unsafe(no_mangle)]
@@ -89,12 +105,16 @@ pub extern "C" fn acacia_audio_effect_set_param(
     index: u32,
     value: f32,
 ) -> StatusCode {
-    mixer::mutate(|mixer| mixer.set_effect_param(effect.try_into()?, index as usize, value))
+    with_effect!(effect, mutate, |mixer| mixer.set_effect_param(
+        effect.try_into()?,
+        index as usize,
+        value
+    ))
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_param(effect: FfiAudioEffectHandle, index: u32) -> f32 {
-    mixer::read(|mixer| {
+    with_effect!(effect, read, |mixer| {
         mixer
             .effect_param(effect.try_into()?, index as usize)
             .ok_or_else(missing_effect)
@@ -110,12 +130,13 @@ pub extern "C" fn acacia_audio_effect_set_bypass(
     if bypass > 1 {
         return value::invalid("effect bypass must be 0 or 1");
     }
-    mixer::mutate(|mixer| mixer.set_effect_bypass(effect.try_into()?, bypass != 0))
+    with_effect!(effect, mutate, |mixer| mixer
+        .set_effect_bypass(effect.try_into()?, bypass != 0))
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_bypass(effect: FfiAudioEffectHandle) -> u8 {
-    mixer::read(|mixer| {
+    with_effect!(effect, read, |mixer| {
         mixer
             .effect(effect.try_into()?)
             .map(|effect| u8::from(effect.bypass))
@@ -131,7 +152,7 @@ pub extern "C" fn acacia_audio_bus_get_effect_count(bus: u32) -> i32 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_type(effect: FfiAudioEffectHandle) -> i32 {
-    mixer::read(|mixer| {
+    with_effect!(effect, read, |mixer| {
         mixer
             .effect_kind(effect.try_into()?)
             .map(|kind| i32::from(kind as u8))
@@ -149,12 +170,13 @@ pub extern "C" fn acacia_audio_effect_set_impulse_response(
         Ok(clip) => clip,
         Err(status) => return status,
     };
-    mixer::mutate(|mixer| mixer.set_impulse_response(effect.try_into()?, &clip))
+    with_effect!(effect, mutate, |mixer| mixer
+        .set_impulse_response(effect.try_into()?, &clip))
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_load_state(effect: FfiAudioEffectHandle) -> i32 {
-    mixer::read(|mixer| {
+    with_effect!(effect, read, |mixer| {
         let effect = mixer
             .effect(effect.try_into()?)
             .ok_or_else(missing_effect)?;
@@ -176,7 +198,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_error(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    mixer::read(|mixer| {
+    with_effect!(effect, read, |mixer| {
         let effect = mixer
             .effect(effect.try_into()?)
             .ok_or_else(missing_effect)?;
@@ -198,7 +220,7 @@ pub extern "C" fn acacia_audio_effect_get_cost(
     effect: FfiAudioEffectHandle,
     out: Out<'_, FfiAudioCpuCost>,
 ) -> StatusCode {
-    let result = mixer::read(|mixer| {
+    let result = with_effect!(effect, read, |mixer| {
         let cost = mixer
             .effect_cost(effect.try_into()?)
             .ok_or_else(missing_effect)?;

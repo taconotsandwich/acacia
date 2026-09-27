@@ -249,6 +249,9 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_bus_clear_sidechain,
 
         acacia_audio_bus_add_effect,
+        acacia_audio_voice_add_effect,
+        acacia_audio_voice_get_effect,
+        acacia_audio_voice_get_effect_count,
         acacia_audio_bus_get_effect,
         acacia_audio_effect_remove,
         acacia_audio_effect_set_param,

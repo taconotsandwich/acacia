@@ -1,5 +1,5 @@
 use super::cost::CostMeter;
-use crate::dsp::chain::MAX_BUS_EFFECTS;
+use crate::dsp::chain::MAX_EFFECTS;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -33,7 +33,7 @@ pub struct BusMeter {
     peak: [AtomicU32; 8],
     rms: [AtomicU32; 8],
     /// What each effect slot of the bus costs, written where the chain runs.
-    pub(crate) effects: [CostMeter; MAX_BUS_EFFECTS],
+    pub(crate) effects: [CostMeter; MAX_EFFECTS],
 }
 
 impl BusMeter {

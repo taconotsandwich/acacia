@@ -1,0 +1,71 @@
+use super::*;
+use crate::AudioState;
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
+
+pub(super) fn mutate(
+    operation: impl FnOnce(&mut AudioState) -> Result<(), AudioError>,
+) -> StatusCode {
+    change(operation).map_or_else(|status| status, |()| StatusCode::Ok)
+}
+
+fn change<T>(
+    operation: impl FnOnce(&mut AudioState) -> Result<T, AudioError>,
+) -> Result<T, StatusCode> {
+    match write_resource::<AudioState, _>(operation) {
+        Ok(result) => result.map_err(super::super::status_from_audio_error),
+        Err(_) => {
+            set_last_error("AudioState resource or world not found");
+            Err(StatusCode::InternalError)
+        }
+    }
+}
+
+pub(super) fn read<T>(
+    operation: impl FnOnce(&AudioState) -> Result<T, AudioError>,
+) -> Result<T, StatusCode> {
+    match read_resource_optional::<AudioState, _>(operation) {
+        Some(Some(result)) => result.map_err(super::super::status_from_audio_error),
+        _ => {
+            set_last_error("AudioState resource or world not found");
+            Err(StatusCode::InternalError)
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_add_effect(
+    voice: u32,
+    kind: u8,
+    out: Out<'_, FfiAudioEffectHandle>,
+) -> StatusCode {
+    let out = match value::output(out) {
+        Ok(out) => out,
+        Err(status) => return status,
+    };
+    let result = change(|state| {
+        let config = DspEffectConfig::for_kind(DspEffectKind::try_from(kind)?)?;
+        state.add_effect(VoiceId(voice), &config).map(Into::into)
+    });
+    value::write(out, result)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_get_effect(
+    voice: u32,
+    slot: u32,
+    out: Out<'_, FfiAudioEffectHandle>,
+) -> StatusCode {
+    let result = read(|state| {
+        state
+            .effect_handle(VoiceId(voice), slot as usize)
+            .map(Into::into)
+            .ok_or_else(missing_effect)
+    });
+    value::write(out, result)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_get_effect_count(voice: u32) -> i32 {
+    read(|state| state.effect_count(VoiceId(voice)).map(|count| count as i32)).unwrap_or(-1)
+}

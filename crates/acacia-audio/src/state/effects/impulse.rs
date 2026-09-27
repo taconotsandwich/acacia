@@ -1,0 +1,134 @@
+use super::*;
+use crate::AudioClip;
+use crate::mixer::control::EffectLoadState;
+use crate::mixer::control::impulse_response::{PendingImpulse, prepare_impulse_clip};
+use acacia_loader::Handle;
+
+impl AudioState {
+    pub(super) fn queue_voice_impulse(
+        &mut self,
+        voice: VoiceId,
+        slot: usize,
+        config: &DspEffectConfig,
+    ) {
+        self.pending_voice_impulses.remove(&(voice.0, slot));
+        if let DspEffectConfig::ConvolutionReverb { ir, .. } = config {
+            let state = if ir.is_empty() {
+                EffectLoadState::NeedsImpulse
+            } else {
+                self.pending_voice_impulses
+                    .insert((voice.0, slot), PendingImpulse::new(config));
+                EffectLoadState::Loading
+            };
+            self.set_voice_effect_load_state(voice, slot, state);
+        }
+    }
+
+    pub fn update_impulse_responses(
+        &mut self,
+        mut resolve: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
+    ) {
+        let keys: Vec<_> = self.pending_voice_impulses.keys().copied().collect();
+        let (limits, rate) = self.effect_format();
+        for key @ (id, slot) in keys {
+            let mut pending = self
+                .pending_voice_impulses
+                .remove(&key)
+                .expect("pending voice impulse");
+            let voice = VoiceId(id);
+            let Some(handle) = self.effect_handle(voice, slot) else {
+                continue;
+            };
+            match pending.prepare(limits, rate, &mut resolve) {
+                Ok(Some(effect)) => match self.submit_voice_impulse(handle, effect) {
+                    Ok(()) => self.set_voice_effect_load_state(voice, slot, EffectLoadState::Ready),
+                    Err(effect) => {
+                        pending.retry(effect);
+                        self.pending_voice_impulses.insert(key, pending);
+                    }
+                },
+                Ok(None) => {
+                    self.pending_voice_impulses.insert(key, pending);
+                }
+                Err(error) => self.set_voice_effect_load_state(
+                    voice,
+                    slot,
+                    EffectLoadState::Failed(error.to_string()),
+                ),
+            }
+        }
+    }
+
+    pub fn set_impulse_response(
+        &mut self,
+        handle: EffectHandle,
+        clip: &AudioClip,
+    ) -> Result<(), AudioError> {
+        let voice = self.validate_effect(handle)?;
+        if self.tracked_voices[&voice].effects[handle.slot]
+            .as_ref()
+            .expect("validated effect")
+            .kind
+            != DspEffectKind::ConvolutionReverb
+        {
+            return Err(invalid(
+                "effect",
+                "impulse response requires a convolution effect",
+            ));
+        }
+        let (limits, rate) = self.effect_format();
+        let config = DspEffectConfig::for_kind(DspEffectKind::ConvolutionReverb)?;
+        let effect = prepare_impulse_clip(&config, clip, limits, rate)?;
+        self.submit_voice_impulse(handle, effect)
+            .map_err(|_| AudioError::CommandQueueFull)?;
+        self.pending_voice_impulses.remove(&(voice.0, handle.slot));
+        self.set_voice_effect_load_state(voice, handle.slot, EffectLoadState::Ready);
+        Ok(())
+    }
+
+    fn submit_voice_impulse(
+        &self,
+        handle: EffectHandle,
+        mut effect: Box<dyn DspEffect>,
+    ) -> Result<(), Box<dyn DspEffect>> {
+        let EffectTarget::Voice(voice) = handle.target else {
+            return Err(effect);
+        };
+        let Some(control) = self
+            .tracked_voices
+            .get(&voice)
+            .and_then(|voice| voice.effects.get(handle.slot))
+            .and_then(Option::as_ref)
+            .filter(|control| control.generation == handle.generation)
+        else {
+            return Err(effect);
+        };
+        for (index, value) in control.values.iter().enumerate() {
+            effect.set_param(index, *value);
+        }
+        self.command_sink()
+            .try_send(AudioCommand::SetVoiceEffect {
+                voice_id: voice,
+                slot: handle.slot,
+                effect: Some(effect),
+                bypass: control.bypass,
+            })
+            .map_err(|command| match command {
+                AudioCommand::SetVoiceEffect {
+                    effect: Some(effect),
+                    ..
+                } => effect,
+                _ => unreachable!("refused command preserves its payload"),
+            })
+    }
+
+    fn set_voice_effect_load_state(&mut self, voice: VoiceId, slot: usize, state: EffectLoadState) {
+        if let Some(effect) = self
+            .tracked_voices
+            .get_mut(&voice)
+            .and_then(|voice| voice.effects[slot].as_mut())
+        {
+            effect.load_state = state;
+        }
+    }
+}

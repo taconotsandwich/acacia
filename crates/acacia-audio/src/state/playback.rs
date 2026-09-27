@@ -18,6 +18,12 @@ impl AudioState {
             });
             !voices.is_empty()
         });
+        #[cfg(feature = "convolution")]
+        self.pending_voice_impulses.retain(|(voice, _), _| {
+            self.tracked_voices
+                .get(&VoiceId(*voice))
+                .is_some_and(|tracked| !tracked.monitor.read().state.is_terminal())
+        });
         self.tracked_voices.retain(|id, tracked| {
             if tracked.monitor.read().state.is_terminal() {
                 self.voice_pool.free(*id);
@@ -37,6 +43,8 @@ impl AudioState {
             }
         }
         self.tracked_voices.clear();
+        #[cfg(feature = "convolution")]
+        self.pending_voice_impulses.clear();
     }
 }
 

@@ -1,5 +1,5 @@
 use crate::config::{AudioConfig, SendTap, SidechainConfig};
-use crate::dsp::chain::MAX_BUS_EFFECTS;
+use crate::dsp::chain::MAX_EFFECTS;
 use crate::{AudioError, BusId};
 
 pub const MAX_BUSES: usize = 64;
@@ -81,7 +81,7 @@ impl GraphLayout {
             validate_gain(vca.volume_db)?;
         }
         validate_gain(config.master.volume_db)?;
-        if config.master.effects.len() > MAX_BUS_EFFECTS {
+        if config.master.effects.len() > MAX_EFFECTS {
             return Err(invalid("Master exceeds eight effect slots"));
         }
         let mut routes = vec![BusRoute {
@@ -93,7 +93,7 @@ impl GraphLayout {
         let mut next_id = 1;
         for bus in &config.buses {
             validate_gain(bus.volume_db)?;
-            if bus.effects.len() > MAX_BUS_EFFECTS {
+            if bus.effects.len() > MAX_EFFECTS {
                 return Err(invalid("bus exceeds eight effect slots"));
             }
             while config.buses.iter().any(|b| b.id == Some(next_id)) {

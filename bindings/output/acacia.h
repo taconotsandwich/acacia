@@ -1876,6 +1876,9 @@ int32_t acacia_audio_mixer_stop_capture(uint32_t bus, acacia_audio_capture_statu
 uint8_t acacia_audio_mixer_is_capture_running(uint32_t bus);
 int32_t acacia_audio_mixer_get_capture_status(uint32_t bus, acacia_audio_capture_status* out);
 int32_t acacia_audio_mixer_get_capture_error(uint32_t bus, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_voice_get_effect(uint32_t voice, uint32_t slot, acacia_audio_effect_handle* out);
+acacia_status_code acacia_audio_voice_add_effect(uint32_t voice, uint8_t kind, acacia_audio_effect_handle* out);
+int32_t acacia_audio_voice_get_effect_count(uint32_t voice);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

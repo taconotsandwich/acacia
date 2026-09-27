@@ -183,6 +183,7 @@ impl AudioState {
             offset,
         );
         let tracked = TrackedVoice {
+            effects: std::array::from_fn(|_| None),
             monitor: monitor.clone(),
             clip: Some(clip.clone()),
             looping: loop_region.is_some(),

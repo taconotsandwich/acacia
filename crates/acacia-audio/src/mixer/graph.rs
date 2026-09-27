@@ -173,7 +173,7 @@ impl BusGraph {
                     frames,
                     channels,
                     rate,
-                    &bus.meter.effects,
+                    Some(&bus.meter.effects),
                 );
             }
             self.route_sends(index, samples, SendTap::PreFader);

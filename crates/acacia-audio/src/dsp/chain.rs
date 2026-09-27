@@ -3,11 +3,11 @@ use crate::mixer::RenderLimits;
 use crate::mixer::cost::{CostMeter, Stopwatch};
 use std::fmt;
 
-pub const MAX_BUS_EFFECTS: usize = 8;
+pub const MAX_EFFECTS: usize = 8;
 
 pub struct EffectChain {
-    pub(crate) slots: [Option<Box<dyn DspEffect>>; MAX_BUS_EFFECTS],
-    pub(crate) bypass: [bool; MAX_BUS_EFFECTS],
+    pub(crate) slots: [Option<Box<dyn DspEffect>>; MAX_EFFECTS],
+    pub(crate) bypass: [bool; MAX_EFFECTS],
 }
 
 impl fmt::Debug for EffectChain {
@@ -26,7 +26,7 @@ impl Default for EffectChain {
     fn default() -> Self {
         Self {
             slots: std::array::from_fn(|_| None),
-            bypass: [false; MAX_BUS_EFFECTS],
+            bypass: [false; MAX_EFFECTS],
         }
     }
 }
@@ -48,18 +48,33 @@ impl EffectChain {
         frames: usize,
         channels: usize,
         rate: u32,
-        costs: &[CostMeter; MAX_BUS_EFFECTS],
+        costs: Option<&[CostMeter; MAX_EFFECTS]>,
     ) {
-        for ((slot, bypass), cost) in self.slots.iter_mut().zip(self.bypass).zip(costs) {
+        for (index, (slot, bypass)) in self.slots.iter_mut().zip(self.bypass).enumerate() {
             if let Some(effect) = slot {
                 let stopwatch = Stopwatch::start();
                 if !bypass {
                     effect.process(buffer, frames, channels, rate);
                 }
-                cost.record(stopwatch.elapsed());
+                if let Some(costs) = costs {
+                    costs[index].record(stopwatch.elapsed());
+                }
             }
         }
         super::flush_non_finite(buffer);
+    }
+
+    pub(crate) fn tail_frames(&self) -> usize {
+        self.slots
+            .iter()
+            .zip(self.bypass)
+            .filter_map(|(effect, bypass)| {
+                effect
+                    .as_ref()
+                    .filter(|_| !bypass)
+                    .map(|effect| effect.tail_samples())
+            })
+            .fold(0usize, usize::saturating_add)
     }
 
     pub(crate) fn reset(&mut self) {

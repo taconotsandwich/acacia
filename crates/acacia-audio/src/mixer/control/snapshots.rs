@@ -147,14 +147,7 @@ impl AudioMixer {
             .and_then(|bus| bus.effects.get(slot))
             .and_then(Option::as_ref)
             .ok_or_else(|| invalid("slot", "no effect in slot"))?;
-        let parameter = effect
-            .parameters
-            .get(index)
-            .ok_or_else(|| invalid("index", "unknown effect parameter"))?;
-        if !value.is_finite() {
-            return Err(invalid("value", "must be finite"));
-        }
-        Ok(value.clamp(parameter.min, parameter.max))
+        effect.clamp_value(index, value)
     }
 
     fn snapshot_base_param(

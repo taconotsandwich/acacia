@@ -19,12 +19,111 @@ const UNSET: FfiAudioEffectHandle = FfiAudioEffectHandle {
 };
 
 #[test]
+fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
+    use acacia_audio::{AudioClip, PlayOptions};
+    let config = AudioConfig::default();
+    let (tx, rx) = crossbeam_channel::bounded(32);
+    let mut audio = AudioState::new(tx, &config);
+    let clip = AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
+    let voice = audio
+        .play(
+            &clip,
+            &PlayOptions {
+                looping: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let mut world = World::new();
+    world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(audio);
+    let blank = FfiAudioEffectHandle { slot: 0, ..UNSET };
+    let effect = enter_world(&mut world, |_| {
+        let (status, effect) = kept(blank, |out| {
+            acacia_audio_voice_add_effect(voice.0, DspEffectKind::Gain as u8, out)
+        });
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(effect.target_kind, 1);
+        assert_eq!(effect.target_id, voice.0);
+        assert_eq!(acacia_audio_voice_get_effect_count(voice.0), 1);
+        assert_eq!(acacia_audio_bus_get_effect_count(0), 0);
+        assert_eq!(
+            acacia_audio_effect_set_param(effect, 0, -6.0206),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_audio_effect_get_param(effect, 0), -6.0206);
+        assert_eq!(
+            acacia_audio_effect_get_type(effect),
+            DspEffectKind::Gain as i32
+        );
+        assert_eq!(acacia_audio_effect_get_load_state(effect), 0);
+        assert_eq!(acacia_audio_effect_set_bypass(effect, 1), StatusCode::Ok);
+        assert_eq!(acacia_audio_effect_get_bypass(effect), 1);
+        assert_eq!(acacia_audio_effect_set_bypass(effect, 0), StatusCode::Ok);
+        let wrong = FfiAudioEffectHandle {
+            target_kind: 0,
+            target_id: 0,
+            ..effect
+        };
+        assert_eq!(
+            acacia_audio_effect_remove(wrong),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            kept(wrong, |out| acacia_audio_voice_get_effect(voice.0, 0, out)),
+            (StatusCode::Ok, effect)
+        );
+        effect
+    })
+    .expect("no world is bound");
+
+    assert!(
+        matches!(rx.recv().unwrap(), AudioCommand::PlayVoice { voice_id, .. } if voice_id == voice)
+    );
+    assert!(
+        matches!(rx.recv().unwrap(), AudioCommand::SetVoiceEffect { voice_id, slot: 0, .. } if voice_id == voice)
+    );
+    assert!(
+        matches!(rx.recv().unwrap(), AudioCommand::SetVoiceEffectParam { voice_id, index: 0, value, .. } if voice_id == voice && value == -6.0206)
+    );
+    while rx.try_recv().is_ok() {}
+
+    enter_world(&mut world, |_| {
+        let untouched = FfiAudioCpuCost {
+            avg_micros: 99,
+            max_micros: 99,
+        };
+        assert_eq!(
+            kept(untouched, |out| acacia_audio_effect_get_cost(effect, out)).0,
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_audio_effect_remove(effect), StatusCode::Ok);
+        let (status, queried) = kept(blank, |out| {
+            acacia_audio_voice_add_effect(voice.0, DspEffectKind::Gain as u8, out)
+        });
+        assert_eq!(status, StatusCode::Ok);
+        assert_ne!(queried.generation, effect.generation);
+        assert_eq!(
+            acacia_audio_effect_set_param(effect, 0, 0.0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_effect_remove(effect),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_audio_effect_get_param(queried, 0), 0.0);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
     let config = AudioConfig::default();
     let (tx, rx) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
     world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
+    world.insert_resource(audio);
     enter_world(&mut world, |_| {
         assert_eq!(
             acacia_audio_bus_add_effect(0, DspEffectKind::Gain as u8, Out::null()),

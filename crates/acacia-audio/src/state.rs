@@ -39,6 +39,8 @@ pub struct AudioSourceKey {
 /// Game-side facts about a playing voice that the mixer never reports back.
 pub(crate) struct TrackedVoice {
     pub(crate) monitor: crate::VoiceMonitor,
+    pub(crate) effects:
+        [Option<crate::mixer::control::EffectControl>; crate::dsp::chain::MAX_EFFECTS],
     /// The clip behind the voice; a live stream has none.
     pub(crate) clip: Option<crate::AudioClip>,
     pub(crate) looping: bool,
@@ -46,6 +48,11 @@ pub(crate) struct TrackedVoice {
 }
 
 pub struct AudioState {
+    #[cfg(feature = "convolution")]
+    pending_voice_impulses: std::collections::BTreeMap<
+        (u32, usize),
+        crate::mixer::control::impulse_response::PendingImpulse,
+    >,
     spatializers: spatializers::Spatializers,
     tracked_voices: HashMap<VoiceId, TrackedVoice>,
     command_tx: AudioCommandSender,
@@ -233,6 +240,8 @@ impl AudioState {
         Self {
             command_tx,
             tracked_voices: HashMap::new(),
+            #[cfg(feature = "convolution")]
+            pending_voice_impulses: Default::default(),
             spatializers: Default::default(),
             voice_pool,
             tracked_audio_sources: HashMap::new(),
@@ -377,6 +386,7 @@ pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
     delta / dt
 }
 
+mod effects;
 pub(crate) mod output;
 mod play;
 mod playback;

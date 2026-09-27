@@ -1,0 +1,244 @@
+use super::{AudioState, TrackedVoice};
+use crate::dsp::DspEffect;
+use crate::dsp::chain::MAX_EFFECTS;
+use crate::mixer::RenderLimits;
+use crate::mixer::control::EffectControl;
+use crate::{
+    AudioCommand, AudioError, CpuCost, DspEffectConfig, DspEffectKind, EffectHandle, EffectTarget,
+    VoiceId,
+};
+
+impl AudioState {
+    fn effect_voice(&self, voice: VoiceId) -> Option<&TrackedVoice> {
+        self.tracked_voices
+            .get(&voice)
+            .filter(|voice| !voice.monitor.read().state.is_terminal())
+    }
+
+    pub fn effect_handle(&self, voice: VoiceId, slot: usize) -> Option<EffectHandle> {
+        let effect = self.effect_voice(voice)?.effects.get(slot)?.as_ref()?;
+        Some(EffectHandle {
+            target: EffectTarget::Voice(voice),
+            slot,
+            generation: effect.generation,
+        })
+    }
+
+    pub fn effect(&self, handle: EffectHandle) -> Option<&EffectControl> {
+        let EffectTarget::Voice(voice) = handle.target else {
+            return None;
+        };
+        let effect = self
+            .effect_voice(voice)?
+            .effects
+            .get(handle.slot)?
+            .as_ref()?;
+        (effect.generation == handle.generation).then_some(effect)
+    }
+
+    fn validate_effect(&self, handle: EffectHandle) -> Result<VoiceId, AudioError> {
+        self.effect(handle).ok_or_else(|| {
+            invalid(
+                "effect",
+                "effect handle is stale or belongs to another target",
+            )
+        })?;
+        let EffectTarget::Voice(voice) = handle.target else {
+            unreachable!()
+        };
+        Ok(voice)
+    }
+
+    pub fn effect_count(&self, voice: VoiceId) -> Result<usize, AudioError> {
+        Ok(self
+            .effect_voice(voice)
+            .ok_or_else(|| invalid("voice", "voice is not active"))?
+            .effects
+            .iter()
+            .flatten()
+            .count())
+    }
+
+    pub fn effect_kind(&self, handle: EffectHandle) -> Option<DspEffectKind> {
+        self.effect(handle).map(|effect| effect.kind)
+    }
+
+    pub fn effect_param(&self, handle: EffectHandle, index: usize) -> Option<f32> {
+        self.effect(handle)?.values.get(index).copied()
+    }
+
+    pub fn effect_cost(&self, handle: EffectHandle) -> Option<CpuCost> {
+        let voice = self.validate_effect(handle).ok()?;
+        Some(self.tracked_voices.get(&voice)?.monitor.effect_costs()[handle.slot].read())
+    }
+
+    fn free_effect_slot(&self, voice: VoiceId) -> Result<usize, AudioError> {
+        self.effect_voice(voice)
+            .ok_or_else(|| invalid("voice", "voice is not active"))?
+            .effects
+            .iter()
+            .position(Option::is_none)
+            .ok_or_else(|| invalid("effect", "voice has no free effect slots"))
+    }
+
+    fn effect_format(&self) -> (RenderLimits, u32) {
+        self.render_resources().map_or_else(
+            || {
+                (
+                    RenderLimits::new(self.runtime_config.buffer_size as usize, 2),
+                    self.runtime_config.sample_rate,
+                )
+            },
+            |resources| (resources.limits, resources.sample_rate),
+        )
+    }
+
+    pub fn add_effect(
+        &mut self,
+        voice: VoiceId,
+        config: &DspEffectConfig,
+    ) -> Result<EffectHandle, AudioError> {
+        let slot = self.free_effect_slot(voice)?;
+        let (limits, rate) = self.effect_format();
+        let effect = config.build(limits.max_frames, limits.out_channels, rate);
+        self.install_voice_effect(voice, slot, Some(effect))?;
+        #[cfg(feature = "convolution")]
+        self.queue_voice_impulse(voice, slot, config);
+        let effect = self.tracked_voices[&voice].effects[slot]
+            .as_ref()
+            .expect("installed effect");
+        Ok(EffectHandle {
+            target: EffectTarget::Voice(voice),
+            slot,
+            generation: effect.generation,
+        })
+    }
+
+    pub fn add_custom_effect(
+        &mut self,
+        voice: VoiceId,
+        build: impl FnOnce(usize, usize, u32) -> Box<dyn DspEffect>,
+    ) -> Result<EffectHandle, AudioError> {
+        let slot = self.free_effect_slot(voice)?;
+        let (limits, rate) = self.effect_format();
+        let effect = build(limits.max_frames, limits.out_channels, rate);
+        if effect.kind() != DspEffectKind::Custom {
+            return Err(invalid(
+                "effect",
+                "a custom effect must report the Custom kind",
+            ));
+        }
+        self.install_voice_effect(voice, slot, Some(effect))?;
+        let effect = self.tracked_voices[&voice].effects[slot]
+            .as_ref()
+            .expect("installed effect");
+        Ok(EffectHandle {
+            target: EffectTarget::Voice(voice),
+            slot,
+            generation: effect.generation,
+        })
+    }
+
+    fn install_voice_effect(
+        &mut self,
+        voice: VoiceId,
+        slot: usize,
+        effect: Option<Box<dyn DspEffect>>,
+    ) -> Result<(), AudioError> {
+        debug_assert!(slot < MAX_EFFECTS);
+        let control = effect
+            .as_ref()
+            .map(|effect| EffectControl::from_effect(effect.as_ref()));
+        self.command_sink().send(AudioCommand::SetVoiceEffect {
+            voice_id: voice,
+            slot,
+            effect,
+            bypass: false,
+        })?;
+        self.tracked_voices
+            .get_mut(&voice)
+            .expect("validated voice")
+            .effects[slot] = control;
+        Ok(())
+    }
+
+    pub fn remove_effect(&mut self, handle: EffectHandle) -> Result<(), AudioError> {
+        let voice = self.validate_effect(handle)?;
+        self.install_voice_effect(voice, handle.slot, None)?;
+        #[cfg(feature = "convolution")]
+        self.pending_voice_impulses.remove(&(voice.0, handle.slot));
+        Ok(())
+    }
+
+    pub fn set_effect_param(
+        &mut self,
+        handle: EffectHandle,
+        index: usize,
+        value: f32,
+    ) -> Result<(), AudioError> {
+        let voice = self.validate_effect(handle)?;
+        let value = self.tracked_voices[&voice].effects[handle.slot]
+            .as_ref()
+            .expect("validated effect")
+            .clamp_value(index, value)?;
+        self.command_sink()
+            .send(AudioCommand::SetVoiceEffectParam {
+                voice_id: voice,
+                slot: handle.slot,
+                index,
+                value,
+            })?;
+        self.tracked_voices
+            .get_mut(&voice)
+            .expect("validated voice")
+            .effects[handle.slot]
+            .as_mut()
+            .expect("validated effect")
+            .values[index] = value;
+        Ok(())
+    }
+
+    pub fn set_effect_bypass(
+        &mut self,
+        handle: EffectHandle,
+        bypass: bool,
+    ) -> Result<(), AudioError> {
+        let voice = self.validate_effect(handle)?;
+        self.command_sink()
+            .send(AudioCommand::SetVoiceEffectBypass {
+                voice_id: voice,
+                slot: handle.slot,
+                bypass,
+            })?;
+        self.tracked_voices
+            .get_mut(&voice)
+            .expect("validated voice")
+            .effects[handle.slot]
+            .as_mut()
+            .expect("validated effect")
+            .bypass = bypass;
+        Ok(())
+    }
+
+    #[cfg(not(feature = "convolution"))]
+    pub fn set_impulse_response(
+        &mut self,
+        _handle: EffectHandle,
+        _clip: &crate::AudioClip,
+    ) -> Result<(), AudioError> {
+        Err(AudioError::UnsupportedFormat(
+            "convolution support is disabled".into(),
+        ))
+    }
+}
+
+fn invalid(name: &'static str, reason: &'static str) -> AudioError {
+    AudioError::InvalidParameter { name, reason }
+}
+
+#[cfg(feature = "convolution")]
+mod impulse;
+
+#[cfg(test)]
+#[path = "../tests/voice_effects.rs"]
+mod tests;

@@ -228,51 +228,12 @@ impl MixerEngine {
                     bus.snapshot = ramp;
                 }
             }
-            AudioCommand::SetBusEffect {
-                bus,
-                slot,
-                effect,
-                bypass,
-            } => {
-                let retired = if let Some(bus) = self
-                    .graph
-                    .find_bus_mut(bus)
-                    .filter(|_| slot < crate::dsp::chain::MAX_BUS_EFFECTS)
-                {
-                    bus.effects.bypass[slot] = bypass;
-                    bus.meter.effects[slot].reset();
-                    std::mem::replace(&mut bus.effects.slots[slot], effect)
-                } else {
-                    effect
-                };
-                if let Some(effect) = retired {
-                    self.reclaimer.defer(Reclaim::Effect(effect));
-                }
-            }
-            AudioCommand::SetBusEffectParam {
-                bus,
-                slot,
-                index,
-                value,
-            } => {
-                if let Some(effect) = self
-                    .graph
-                    .find_bus_mut(bus)
-                    .and_then(|b| b.effects.slots.get_mut(slot))
-                    .and_then(Option::as_mut)
-                {
-                    effect.set_param(index, value);
-                }
-            }
-            AudioCommand::SetBusEffectBypass { bus, slot, bypass } => {
-                if let Some(flag) = self
-                    .graph
-                    .find_bus_mut(bus)
-                    .and_then(|b| b.effects.bypass.get_mut(slot))
-                {
-                    *flag = bypass;
-                }
-            }
+            command @ (AudioCommand::SetBusEffect { .. }
+            | AudioCommand::SetBusEffectParam { .. }
+            | AudioCommand::SetBusEffectBypass { .. }
+            | AudioCommand::SetVoiceEffect { .. }
+            | AudioCommand::SetVoiceEffectParam { .. }
+            | AudioCommand::SetVoiceEffectBypass { .. }) => self.apply_effect_command(command),
             AudioCommand::SetBusAnalyzer {
                 bus,
                 slot,
@@ -466,6 +427,8 @@ impl MixerEngine {
         let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
         let volume = sanitize_volume(start.volume);
         ActiveVoice {
+            effects: Default::default(),
+            tail_remaining: None,
             spatializer: start.spatializer,
             marker_writer: start
                 .monitor
