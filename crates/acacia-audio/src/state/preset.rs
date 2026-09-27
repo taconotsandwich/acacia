@@ -32,8 +32,10 @@ impl AudioState {
             sends: [None; MAX_VOICE_SENDS],
         };
         for (slot, modulator) in preset.volume_modulators.iter().enumerate() {
-            modulator.validate()?;
-            prepared.volume_modulators[slot] = Some(*modulator);
+            if let Some(modulator) = modulator {
+                modulator.validate()?;
+            }
+            prepared.volume_modulators[slot] = *modulator;
         }
         let layout = (!preset.sends.is_empty())
             .then(|| crate::mixer::topology::GraphLayout::from_config(&self.runtime_config))

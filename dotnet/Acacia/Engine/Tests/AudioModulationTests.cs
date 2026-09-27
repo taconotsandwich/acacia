@@ -6,6 +6,23 @@ namespace Acacia.Engine.Tests;
 public class AudioModulationTests
 {
     [Fact]
+    public void EventModulationValidatesSlotsValuesAndOwnershipBeforeNativeCalls()
+    {
+        var instance = new AudioEventInstance(42);
+        foreach (int slot in new[] { -1, 8, int.MaxValue })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetVolumeModulator(slot, null));
+            Assert.Throws<ArgumentOutOfRangeException>(() => instance.GetVolumeModulator(slot));
+        }
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetVolumeModulator(0, new AudioRandomModulator(1, 0)));
+        Assert.Throws<InvalidOperationException>(() => instance.SetVolumeModulator(0, null));
+        Assert.Throws<InvalidOperationException>(() => instance.GetVolumeModulator(0));
+        instance.Invalidate();
+        Assert.Throws<ObjectDisposedException>(() => instance.SetVolumeModulator(0, null));
+        Assert.Throws<ObjectDisposedException>(() => instance.GetVolumeModulator(0));
+    }
+
+    [Fact]
     public void ModulatorKindsRoundtripWithoutLosingSeedsOrEnvelopeTimes()
     {
         AudioVolumeModulator[] values = [

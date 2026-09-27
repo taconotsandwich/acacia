@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use glam::Vec3;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -9,8 +7,10 @@ use super::{AudioSourceKey, AudioState, TrackedVoice};
 use crate::command::{AudioCommand, SpatialParams, VoiceStart};
 use crate::voice::fade::Fade;
 use crate::voice::scoring::VirtualVoice;
-use crate::voice::source::{VoiceSource, VoiceState};
+use crate::voice::source::VoiceState;
 use crate::{AudioClip, AudioClipData, AudioError, Placement, PlayOptions, VoiceId};
+
+mod command;
 
 const MAX_SOURCE_CHANNELS: u16 = 8;
 const MAX_RATE_RATIO: f32 = 4.0;
@@ -26,6 +26,24 @@ impl AudioState {
         &mut self,
         source: StartSource<'_>,
         options: &PlayOptions,
+    ) -> Result<VoiceId, AudioError> {
+        self.play_source_with_gate(source, options, false)
+    }
+
+    pub(crate) fn play_event_voice(
+        &mut self,
+        clip: &AudioClip,
+        options: &PlayOptions,
+        key_off: bool,
+    ) -> Result<VoiceId, AudioError> {
+        self.play_source_with_gate(StartSource::Clip(clip), options, key_off)
+    }
+
+    fn play_source_with_gate(
+        &mut self,
+        source: StartSource<'_>,
+        options: &PlayOptions,
+        key_off: bool,
     ) -> Result<VoiceId, AudioError> {
         self.reconcile_voices();
         let output_sample_rate = self.clock.sample_rate();
@@ -173,6 +191,7 @@ impl AudioState {
             loop_region: loop_region.clone(),
         };
         let start = VoiceStart {
+            key_off,
             volume_modulators: preset.volume_modulators,
             effects: preset.chain,
             sends: preset.sends,
@@ -212,88 +231,6 @@ impl AudioState {
                 .push(voice_id);
         }
         Ok(voice_id)
-    }
-
-    fn play_command(
-        &mut self,
-        source: StartSource<'_>,
-        voice_id: VoiceId,
-        mut start: VoiceStart,
-    ) -> Result<AudioCommand, AudioError> {
-        let StartSource::Clip(clip) = source else {
-            return Ok(AudioCommand::PlayOscillator {
-                voice_id,
-                oscillator: source.oscillator().expect("oscillator source"),
-                start,
-            });
-        };
-        match &clip.data {
-            AudioClipData::Buffer(data) => Ok(AudioCommand::PlayVoice {
-                voice_id,
-                source: VoiceSource::Buffer,
-                clip_data: Arc::clone(data),
-                clip_sample_rate: clip.sample_rate,
-                clip_channels: clip.channels,
-                start,
-            }),
-            AudioClipData::Streaming {
-                path,
-                codec,
-                encoded,
-            } => {
-                use crate::stream::source::StreamSource;
-                use crate::stream::worker::{StreamDriver, StreamOpen};
-                if self.streams.is_none() {
-                    let capacity = self.runtime_config.max_stream_voices as usize;
-                    #[cfg(not(target_arch = "wasm32"))]
-                    if let Some(control) = &self.runtime_control {
-                        self.streams = Some(control.stream_driver(
-                            capacity,
-                            self.diagnostics.clone(),
-                            self.reclaim_rx.clone(),
-                        )?);
-                    }
-                    if self.streams.is_none() {
-                        self.streams = Some(Arc::new(StreamDriver::new(
-                            capacity,
-                            self.diagnostics.clone(),
-                            self.reclaim_rx.clone(),
-                        )?));
-                    }
-                }
-                let source = match encoded {
-                    Some(bytes) => StreamSource::Bytes(Arc::clone(bytes)),
-                    None => StreamSource::Path(path.clone()),
-                };
-                let (stream, release) = self
-                    .streams
-                    .as_ref()
-                    .expect("stream driver initialized")
-                    .open(StreamOpen {
-                    source,
-                    codec: *codec,
-                    source_rate: clip.sample_rate,
-                    output_rate: self.clock.sample_rate(),
-                    channels: clip.channels,
-                    latency_ms: self.runtime_config.stream_ring_ms,
-                    decode_frames: self.runtime_config.stream_decode_frames,
-                    start_frame: start.start_frame,
-                    looping: start.looping,
-                    loop_region: start.loop_region.clone(),
-                    total_frames: clip.frames,
-                })?;
-                if start.loop_region.is_none() {
-                    start.start_frame = 0;
-                    start.looping = false;
-                }
-                Ok(AudioCommand::PlayStream {
-                    voice_id,
-                    stream,
-                    release,
-                    start,
-                })
-            }
-        }
     }
 
     pub fn key_off(&self, voice_id: VoiceId) -> Result<(), AudioError> {

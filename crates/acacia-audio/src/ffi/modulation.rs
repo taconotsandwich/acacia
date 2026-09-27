@@ -39,7 +39,7 @@ pub(super) fn resolve(
     }))
 }
 
-fn encode(value: Option<VolumeModulator>) -> FfiAudioVolumeModulator {
+pub(super) fn encode(value: Option<VolumeModulator>) -> FfiAudioVolumeModulator {
     match value {
         None => empty(),
         Some(VolumeModulator::Lfo {

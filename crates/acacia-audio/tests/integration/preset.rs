@@ -113,6 +113,27 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
         assert_eq!(acacia_audio_effect_get_param(handle, 0), -6.0);
         preset.effect_count = 0;
         preset.send_count = 0;
+        // A zero-kind slot leaves a hole without renumbering subsequent entries.
+        let sparse = [empty, modulator];
+        preset.volume_modulators = sparse.as_ptr();
+        preset.modulator_count = 2;
+        assert_eq!(
+            // SAFETY: the effect and send counts are zero, and the modulator
+            // array points at the two entries of `sparse`.
+            unsafe { acacia_audio_voice_apply_preset(voice, Some(&preset)) },
+            StatusCode::Ok
+        );
+        let AudioCommand::SetVoicePreset {
+            volume_modulators, ..
+        } = rx.recv().unwrap()
+        else {
+            panic!("preset command");
+        };
+        assert_eq!(volume_modulators[0], None);
+        assert!(matches!(
+            volume_modulators[1],
+            Some(acacia_audio::VolumeModulator::Random { seed: 123, .. })
+        ));
         preset.modulator_count = 0;
         assert_eq!(
             // SAFETY: every count is zero, so no array is read.

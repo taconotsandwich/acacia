@@ -180,6 +180,7 @@ impl ActiveVoice {
 
     /// Stop looping now and on any stream about to take over.
     pub(super) fn key_off(&mut self) {
+        self.key_off = true;
         for modulator in self.volume_modulators.iter_mut().flatten() {
             modulator.key_off();
         }

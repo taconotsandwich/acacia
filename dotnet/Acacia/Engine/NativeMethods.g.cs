@@ -8514,6 +8514,54 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Configure a gain modulator for current and future event voices. Updates retry on queue pressure; null or kind 0 clears.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_volume_modulator")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_set_volume_modulator_native(uint @event, uint slot, IntPtr modulator);
+
+    internal static StatusCode acacia_audio_event_set_volume_modulator(uint @event, uint slot, IntPtr modulator)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_set_volume_modulator_native(@event, slot, modulator);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_set_volume_modulator_native(@event, slot, modulator);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_volume_modulator", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read an event's desired gain modulator; kind 0 means empty.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_volume_modulator")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_get_volume_modulator_native(uint @event, uint slot, IntPtr @out);
+
+    internal static StatusCode acacia_audio_event_get_volume_modulator(uint @event, uint slot, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_volume_modulator_native(@event, slot, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_volume_modulator_native(@event, slot, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_volume_modulator", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

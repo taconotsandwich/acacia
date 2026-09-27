@@ -10,6 +10,7 @@ use crate::AudioPlugin;
 #[test]
 fn audio_plugin_registers_event_and_snapshot_loaders() {
     let event = AudioEventDefinition {
+        volume_modulators: Vec::new(),
         spatializer: None,
         name: "Door".to_string(),
         bus: "SFX".to_string(),

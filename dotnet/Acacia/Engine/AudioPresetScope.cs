@@ -19,7 +19,7 @@ internal sealed unsafe class AudioPresetScope : IDisposable
             ArgumentNullException.ThrowIfNull(preset.VolumeModulators);
             AudioEffectPreset[] effects = preset.Effects.ToArray();
             AudioVoiceSend[] sends = preset.Sends.ToArray();
-            AudioVolumeModulator[] modulators = preset.VolumeModulators.ToArray();
+            AudioVolumeModulator?[] modulators = preset.VolumeModulators.ToArray();
             if (effects.Length > 8 || sends.Length > 8 || modulators.Length > 8)
                 throw new ArgumentException("A voice preset supports at most eight effects, eight sends and eight volume modulators.", nameof(preset));
 
@@ -42,8 +42,7 @@ internal sealed unsafe class AudioPresetScope : IDisposable
             FfiAudioVolumeModulator* modulatorBuffer = Allocate<FfiAudioVolumeModulator>(modulators.Length);
             for (int slot = 0; slot < modulators.Length; slot++)
             {
-                ArgumentNullException.ThrowIfNull(modulators[slot]);
-                modulatorBuffer[slot] = modulators[slot].ToNative();
+                modulatorBuffer[slot] = modulators[slot]?.ToNative() ?? default;
             }
             *value = new FfiAudioVoicePreset
             {

@@ -32,8 +32,7 @@ unsafe fn resolve(preset: &FfiAudioVoicePreset) -> Result<VoicePreset, AudioErro
     for modulator in unsafe { slice(preset.volume_modulators, preset.modulator_count, 8)? } {
         resolved.volume_modulators.push(
             super::modulation::resolve(*modulator)
-                .map_err(|_| invalid("invalid preset modulator"))?
-                .ok_or_else(|| invalid("preset modulator slots must contain a definition"))?,
+                .map_err(|_| invalid("invalid preset modulator"))?,
         );
     }
     // SAFETY: the caller's contract covers the effect array.

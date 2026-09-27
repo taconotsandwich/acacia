@@ -200,6 +200,9 @@ impl MixerEngine {
                 {
                     voice.volume_modulators[slot] =
                         modulator.map(crate::voice::modulation::ModulatorState::new);
+                    if voice.key_off {
+                        voice.key_off();
+                    }
                 }
             }
             AudioCommand::SetBusFadePoints { bus, mut curve } => {

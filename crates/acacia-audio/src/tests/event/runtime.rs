@@ -7,6 +7,8 @@ use std::{collections::HashMap, sync::Arc};
 #[cfg(feature = "ffi")]
 #[path = "runtime/ffi_notices.rs"]
 mod ffi_notices;
+#[path = "runtime/modulation.rs"]
+mod modulation;
 #[path = "runtime/timing.rs"]
 mod timing;
 
@@ -73,6 +75,7 @@ impl Harness {
 
 fn definition(instrument: Instrument) -> AudioEventDefinition {
     AudioEventDefinition {
+        volume_modulators: Vec::new(),
         spatializer: None,
         name: "test".into(),
         bus: "Master".into(),

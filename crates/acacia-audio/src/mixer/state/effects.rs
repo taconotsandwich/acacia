@@ -13,6 +13,9 @@ impl MixerEngine {
                 let retired = if let Some(voice) = self.voice_mut(&voice_id) {
                     voice.volume_modulators = volume_modulators
                         .map(|m| m.map(crate::voice::modulation::ModulatorState::new));
+                    if voice.key_off {
+                        voice.key_off();
+                    }
                     voice.sends = sends;
                     if let Some(monitor) = &voice.monitor {
                         for cost in monitor.effect_meters() {

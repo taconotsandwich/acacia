@@ -1,0 +1,230 @@
+use super::*;
+
+fn gain(value: f32) -> VolumeModulator {
+    VolumeModulator::Random {
+        min: value,
+        max: value,
+        rate_hz: 0.0,
+        seed: 123,
+    }
+}
+
+fn envelope(attack: f32, release: f32) -> VolumeModulator {
+    VolumeModulator::Ahdsr {
+        attack,
+        hold: 0.0,
+        decay: 0.0,
+        sustain: 1.0,
+        release,
+    }
+}
+
+fn event(modulators: Vec<VolumeModulator>) -> AudioEventDefinition {
+    let mut event = definition(Instrument::Single {
+        clip: "tone".into(),
+    });
+    event.volume_modulators = modulators;
+    event
+}
+
+fn assert_level(output: &[f32], gain: f32) {
+    let expected = 0.5 * std::f32::consts::FRAC_1_SQRT_2 * gain;
+    assert!(
+        output.iter().all(|sample| (sample - expected).abs() < 1e-5),
+        "{output:?} != {expected}"
+    );
+}
+
+#[test]
+fn event_modulators_roundtrip_and_reject_invalid_definitions() {
+    let definition = event(vec![gain(0.5), envelope(0.01, 0.2)]);
+    let decoded: AudioEventDefinition =
+        toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
+    assert_eq!(decoded, definition);
+    assert_eq!(
+        AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
+        definition
+    );
+    for invalid in [
+        vec![gain(1.0); 9],
+        vec![gain(-1.0)],
+        vec![envelope(f32::NAN, 0.0)],
+    ] {
+        assert!(event(invalid).validate().is_err());
+    }
+}
+
+#[test]
+fn authored_modulation_starts_atomically_and_multiplies_parameter_automation() {
+    let mut h = Harness::new(1);
+    h.clip("tone", 48_000);
+    let mut definition = event(vec![gain(0.5)]);
+    definition.parameters.push(ParameterDefinition {
+        name: "gain".into(),
+        kind: ParameterKind::Continuous {
+            min: 0.0,
+            max: 1.0,
+            default: 1.0,
+        },
+        flags: ParameterFlags::empty(),
+    });
+    definition.automation.push(
+        Automation::new(
+            "gain",
+            AutomationTarget::Volume,
+            vec![(0.0, 0.0), (1.0, 1.0)],
+        )
+        .unwrap(),
+    );
+    let id = h.events.create(Arc::new(definition)).unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    assert_eq!(h.receiver.len(), 1);
+    assert_level(&h.render(16), 0.5);
+    h.events.set_parameter(id, "gain", 0.25).unwrap();
+    h.tick();
+    assert_level(&h.render(16), 0.125);
+}
+
+#[test]
+fn cleared_slots_keep_later_indices_on_live_voices_and_after_restart() {
+    let mut h = Harness::new(8);
+    h.clip("tone", 48_000);
+    let id = h
+        .events
+        .create(Arc::new(event(vec![gain(0.5), gain(0.25)])))
+        .unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    assert_level(&h.render(1), 0.125);
+    h.events.set_volume_modulator(id, 0, None).unwrap();
+    h.tick();
+    assert_level(&h.render(1), 0.25);
+    h.events.stop(id, Fade::NONE).unwrap();
+    h.tick();
+    h.render(1);
+    h.tick();
+    assert_eq!(h.events.state(id), EventState::Stopped);
+    assert_eq!(h.events.volume_modulator(id, 0).unwrap(), None);
+    assert_eq!(h.events.volume_modulator(id, 1).unwrap(), Some(gain(0.25)));
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    assert_level(&h.render(1), 0.25);
+    h.events
+        .set_volume_modulator(id, 1, Some(gain(0.75)))
+        .unwrap();
+    h.tick();
+    assert_level(&h.render(1), 0.75);
+    h.events.release(id).unwrap();
+    assert!(h.events.volume_modulator(id, 0).is_err());
+    assert!(h.events.set_volume_modulator(id, 0, None).is_err());
+}
+
+#[test]
+fn queue_pressure_retries_each_voice_and_each_slot_without_restarting_accepted_slots() {
+    let mut h = Harness::new(1);
+    h.clip("tone", 48_000);
+    let mut definition = event(vec![gain(0.5), gain(0.5)]);
+    definition.instrument = Instrument::Scatterer {
+        clips: vec!["tone".into()],
+        interval_seconds: (0.0, 0.0),
+        spread: 0.0,
+        count: 2,
+    };
+    let id = h.events.create(Arc::new(definition)).unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    assert_level(&h.render(1), 0.25);
+    h.tick();
+    assert_level(&h.render(1), 0.5);
+    h.events
+        .set_volume_modulator(id, 0, Some(gain(0.25)))
+        .unwrap();
+    h.events.set_volume_modulator(id, 1, None).unwrap();
+    for expected in [0.375, 0.5, 0.375, 0.5] {
+        h.tick();
+        assert_eq!(h.receiver.len(), 1);
+        assert_level(&h.render(1), expected);
+    }
+    h.tick();
+    assert!(h.receiver.is_empty());
+    assert!(h.events.instance(id).unwrap().error().is_none());
+}
+
+#[test]
+fn modulation_phase_freezes_on_pause_and_is_not_reset_by_event_ticks() {
+    let mut h = Harness::new(8);
+    h.clip("tone", 48_000);
+    let lfo = VolumeModulator::Lfo {
+        waveform: LfoWaveform::Saw,
+        frequency_hz: 1000.0,
+        phase: 0.0,
+        min: 0.0,
+        max: 1.0,
+    };
+    let id = h.events.create(Arc::new(event(vec![lfo]))).unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    let first = h.render(12);
+    assert_level(&first[..2], 0.0);
+    h.tick();
+    assert!(h.receiver.is_empty());
+    h.events.pause(id).unwrap();
+    h.tick();
+    assert_level(&h.render(120), 0.0);
+    h.events.resume(id).unwrap();
+    h.tick();
+    assert_level(&h.render(1), 0.25);
+    assert!(h.events.set_volume_modulator(id, 8, None).is_err());
+    assert!(
+        h.events
+            .set_volume_modulator(id, 0, Some(gain(f32::NAN)))
+            .is_err()
+    );
+    assert_eq!(h.events.volume_modulator(id, 0).unwrap(), Some(lfo));
+}
+
+#[test]
+fn key_off_before_play_starts_in_release_even_with_a_single_command_queue() {
+    let mut h = Harness::new(1);
+    h.clip("tone", 48_000);
+    let id = h
+        .events
+        .create(Arc::new(event(vec![envelope(0.1, 0.1)])))
+        .unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.events.key_off(id).unwrap();
+    h.tick();
+    assert_eq!(h.receiver.len(), 1);
+    assert_level(&h.render(480), 0.0);
+    h.tick();
+    assert!(h.receiver.is_empty());
+    h.events
+        .set_volume_modulator(id, 0, Some(envelope(0.2, 0.1)))
+        .unwrap();
+    h.tick();
+    assert_level(&h.render(480), 0.0);
+}
+
+#[test]
+fn key_off_releases_from_the_current_level_and_replacement_keeps_the_gate_closed() {
+    let mut h = Harness::new(1);
+    h.clip("tone", 48_000);
+    let id = h
+        .events
+        .create(Arc::new(event(vec![envelope(0.0, 0.01)])))
+        .unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    assert_level(&h.render(8), 1.0);
+    h.events.key_off(id).unwrap();
+    h.tick();
+    let output = h.render(241);
+    assert_level(&output[..2], 1.0);
+    assert_level(&output[480..], 0.5);
+    h.events
+        .set_volume_modulator(id, 0, Some(envelope(0.1, 0.01)))
+        .unwrap();
+    h.tick();
+    assert_level(&h.render(480), 0.0);
+}

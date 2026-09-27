@@ -3024,3 +3024,17 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "out", type = "*mut AudioVolumeModulator" }]
 doc = "Read the accepted modulator configuration; kind 0 means empty. Does not read its render-thread phase."
+
+[[functions]]
+name = "acacia_audio_event_set_volume_modulator"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioVolumeModulator" }]
+doc = "Configure a gain modulator for current and future event voices. Updates retry on queue pressure; null or kind 0 clears."
+
+[[functions]]
+name = "acacia_audio_event_get_volume_modulator"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "out", type = "*mut AudioVolumeModulator" }]
+doc = "Read an event's desired gain modulator; kind 0 means empty."

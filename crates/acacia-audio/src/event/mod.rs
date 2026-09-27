@@ -8,6 +8,7 @@ pub mod definition;
 pub(crate) mod forward;
 pub mod instance;
 pub mod instrument;
+mod modulation;
 pub mod notices;
 pub mod parameter;
 mod parameter_value;

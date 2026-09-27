@@ -528,6 +528,7 @@ fn play_voice_command_snapshot() {
         clip_sample_rate: 44100,
         clip_channels: 2,
         start: VoiceStart {
+            key_off: false,
             volume_modulators: [None; crate::MAX_VOLUME_MODULATORS],
             effects: Default::default(),
             sends: Default::default(),

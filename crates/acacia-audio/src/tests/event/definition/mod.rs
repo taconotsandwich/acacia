@@ -24,6 +24,7 @@ fn footstep_event() -> AudioEventDefinition {
         })
         .collect();
     AudioEventDefinition {
+        volume_modulators: Vec::new(),
         spatializer: None,
         name: "Footstep".to_string(),
         bus: "SFX/Footsteps".to_string(),

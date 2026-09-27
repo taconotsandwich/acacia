@@ -5,6 +5,12 @@ use acacia_core::AssetId;
 
 fn event() -> AudioEventDefinition {
     AudioEventDefinition {
+        volume_modulators: vec![acacia_audio::VolumeModulator::Random {
+            min: 0.5,
+            max: 1.0,
+            rate_hz: 0.0,
+            seed: 123,
+        }],
         spatializer: None,
         name: "footstep".into(),
         bus: "SFX".into(),
@@ -89,6 +95,7 @@ fn event_analysis_tracks_clip_dependencies_and_bakes_resolved_asset_ids() {
         }
     );
     assert_eq!(definition.fade_out, Fade::ease_out(0.1));
+    assert_eq!(definition.volume_modulators, event().volume_modulators);
 }
 
 #[test]

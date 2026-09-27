@@ -11,7 +11,8 @@ impl MixerEngine {
     ) -> ActiveVoice {
         let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
         let volume = sanitize_volume(start.volume);
-        ActiveVoice {
+        let mut voice = ActiveVoice {
+            key_off: false,
             volume_modulators: start
                 .volume_modulators
                 .map(|m| m.map(crate::voice::modulation::ModulatorState::new)),
@@ -53,6 +54,10 @@ impl MixerEngine {
             pending_seek: None,
             pending_stop: None,
             spatial: start.spatial,
+        };
+        if start.key_off {
+            voice.key_off();
         }
+        voice
     }
 }

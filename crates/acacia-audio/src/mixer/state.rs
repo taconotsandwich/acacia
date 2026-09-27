@@ -20,6 +20,7 @@ use crate::{BusId, VoiceId};
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub(crate) key_off: bool,
     pub(crate) volume_modulators:
         [Option<crate::voice::modulation::ModulatorState>; crate::MAX_VOLUME_MODULATORS],
     pub(crate) pcm:

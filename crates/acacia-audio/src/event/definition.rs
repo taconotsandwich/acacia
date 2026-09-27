@@ -36,6 +36,8 @@ pub struct AudioEventDefinition {
     pub parameters: Vec<ParameterDefinition>,
     #[serde(default)]
     pub automation: Vec<Automation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub volume_modulators: Vec<crate::VolumeModulator>,
     #[serde(default)]
     pub timeline: Timeline,
     #[serde(default)]
@@ -80,6 +82,14 @@ impl AudioEventDefinition {
         nested_field("instrument", self.instrument.validate())?;
         self.validate_parameters()?;
         self.validate_automation()?;
+        if self.volume_modulators.len() > crate::MAX_VOLUME_MODULATORS {
+            return Err(AudioError::InvalidEvent(
+                "volume_modulators: at most eight slots are supported".into(),
+            ));
+        }
+        for (index, modulator) in self.volume_modulators.iter().enumerate() {
+            nested_field(&format!("volume_modulators[{index}]"), modulator.validate())?;
+        }
         nested_field("timeline", self.timeline.validate())
     }
 

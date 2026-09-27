@@ -116,6 +116,27 @@ public sealed class AudioEventInstance : IDisposable
     public void Pause() { ThrowIfReleased(); AudioInterop.Check(NativeMethods.acacia_audio_event_pause(Id), "Audio event pause failed"); }
     public void Resume() { ThrowIfReleased(); AudioInterop.Check(NativeMethods.acacia_audio_event_resume(Id), "Audio event resume failed"); }
 
+    /// <summary>Configure one of eight gain modulators for current and future voices. Event updates retry when the audio command queue is full.</summary>
+    public unsafe void SetVolumeModulator(int slot, AudioVolumeModulator? modulator)
+    {
+        AudioVolumeModulator.ValidateSlot(slot);
+        FfiAudioVolumeModulator value = modulator?.ToNative() ?? default;
+        ThrowIfReleased();
+        AudioInterop.Check(NativeMethods.acacia_audio_event_set_volume_modulator(Id, (uint)slot, (IntPtr)(&value)),
+            "Event volume modulator change failed");
+    }
+
+    /// <summary>Read the desired configuration, or null for an empty slot.</summary>
+    public unsafe AudioVolumeModulator? GetVolumeModulator(int slot)
+    {
+        AudioVolumeModulator.ValidateSlot(slot);
+        ThrowIfReleased();
+        FfiAudioVolumeModulator value;
+        AudioInterop.Check(NativeMethods.acacia_audio_event_get_volume_modulator(Id, (uint)slot, (IntPtr)(&value)),
+            "Event volume modulator read failed");
+        return AudioVolumeModulator.FromNative(value);
+    }
+
     public unsafe void SetParameter(string name, float value)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));

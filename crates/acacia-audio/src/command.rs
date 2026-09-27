@@ -37,6 +37,7 @@ impl Default for SpatialParams {
 
 #[derive(Debug)]
 pub struct VoiceStart {
+    pub key_off: bool,
     pub volume_modulators: [Option<crate::VolumeModulator>; crate::MAX_VOLUME_MODULATORS],
     pub effects: crate::dsp::chain::EffectChain,
     pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
@@ -58,6 +59,7 @@ pub struct VoiceStart {
 impl Default for VoiceStart {
     fn default() -> Self {
         Self {
+            key_off: false,
             volume_modulators: [None; crate::MAX_VOLUME_MODULATORS],
             effects: Default::default(),
             sends: [None; crate::voice::routing::MAX_VOICE_SENDS],

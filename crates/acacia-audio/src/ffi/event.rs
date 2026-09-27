@@ -7,8 +7,10 @@ use acacia_scripting_core::assets::loaded_asset;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 
+mod modulation;
 mod parameters;
 mod placement;
+pub use modulation::*;
 pub use parameters::*;
 pub use placement::*;
 

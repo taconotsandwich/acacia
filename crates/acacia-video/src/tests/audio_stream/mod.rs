@@ -66,6 +66,7 @@ fn play(stream: &mut AudioDecodeStream, voice_id: VoiceId) -> MixerEngine {
                 pitch: 1.0,
                 pan: 0.0,
                 spatial: None,
+                ..Default::default()
             },
         })
         .unwrap();

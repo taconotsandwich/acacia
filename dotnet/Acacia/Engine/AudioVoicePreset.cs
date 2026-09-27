@@ -15,6 +15,6 @@ public sealed class AudioVoicePreset
 {
     public IReadOnlyList<AudioEffectPreset> Effects { get; init; } = Array.Empty<AudioEffectPreset>();
     public IReadOnlyList<AudioVoiceSend> Sends { get; init; } = Array.Empty<AudioVoiceSend>();
-    /// <summary>Initial gain modulators, assigned to slots in list order. Applying a preset restarts them and clears unused slots.</summary>
-    public IReadOnlyList<AudioVolumeModulator> VolumeModulators { get; init; } = Array.Empty<AudioVolumeModulator>();
+    /// <summary>Initial gain modulators in slot order; null preserves an empty slot. Applying a preset restarts them and clears unused slots.</summary>
+    public IReadOnlyList<AudioVolumeModulator?> VolumeModulators { get; init; } = Array.Empty<AudioVolumeModulator?>();
 }

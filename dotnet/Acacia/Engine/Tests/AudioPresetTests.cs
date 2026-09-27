@@ -6,6 +6,17 @@ namespace Acacia.Engine.Tests;
 public sealed class AudioPresetTests
 {
     [Fact]
+    public void EmptyModulatorSlotsPreserveTheIndicesOfLaterSlots()
+    {
+        var modulator = new AudioRandomModulator(0.25f, 0.5f, 2, 123);
+        using var scope = new AudioPresetScope(new AudioVoicePreset { VolumeModulators = [null, modulator] });
+        var preset = Marshal.PtrToStructure<FfiAudioVoicePreset>(scope.Pointer);
+        Assert.Equal(2u, preset.ModulatorCount);
+        Assert.Null(AudioVolumeModulator.FromNative(Marshal.PtrToStructure<FfiAudioVolumeModulator>(preset.VolumeModulators)));
+        Assert.Equal(modulator, AudioVolumeModulator.FromNative(Marshal.PtrToStructure<FfiAudioVolumeModulator>(preset.VolumeModulators + Marshal.SizeOf<FfiAudioVolumeModulator>())));
+    }
+
+    [Fact]
     public void MultibandPresetMarshalsTheHighBandControls()
     {
         using var scope = new AudioPresetScope(new AudioVoicePreset {
@@ -75,7 +86,6 @@ public sealed class AudioPresetTests
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioVoicePreset { Effects = new AudioEffectPreset[9] }));
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioVoicePreset { Sends = new AudioVoiceSend[9] }));
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioVoicePreset { VolumeModulators = new AudioVolumeModulator[9] }));
-        Assert.Throws<ArgumentNullException>(() => new AudioPresetScope(new AudioVoicePreset { VolumeModulators = new AudioVolumeModulator[1] }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioVoicePreset { Effects = new[] { new AudioEffectPreset(AudioEffectType.Gain) { Parameters = new[] { new AudioEffectParameter(-1, 0) } } } }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioVoicePreset { Sends = new[] { new AudioVoiceSend(AudioBusId.Master, float.NaN) } }));
         Assert.Throws<InvalidOperationException>(() => default(AudioVoice).ApplyPreset(new AudioVoicePreset()));
