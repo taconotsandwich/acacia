@@ -9317,6 +9317,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Binary request: definition, subgraph, namespace, bindings, preset. Returns byte count for a table with definition and composition maps, or -1. No partial writes. The parent may be unfinished.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source_graph_compose")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_source_graph_compose_native(IntPtr data, uint length, IntPtr @out, uint capacity);
+
+    internal static int acacia_audio_source_graph_compose(IntPtr data, uint length, IntPtr @out, uint capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_source_graph_compose_native(data, length, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_source_graph_compose_native(data, length, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_source_graph_compose", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Binary request: definition and preset. Returns byte count for a copied definition with checked input defaults, or -1. No partial writes.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source_graph_preset")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_source_graph_preset_native(IntPtr data, uint length, IntPtr @out, uint capacity);
+
+    internal static int acacia_audio_source_graph_preset(IntPtr data, uint length, IntPtr @out, uint capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_source_graph_preset_native(data, length, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_source_graph_preset_native(data, length, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_source_graph_preset", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source_graph_prepare")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_source_graph_prepare_native(IntPtr data, uint length, uint sample_rate, float tail_seconds, uint control_capacity, IntPtr clips, uint clip_count, IntPtr @out);

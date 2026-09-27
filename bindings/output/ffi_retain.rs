@@ -643,9 +643,13 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_source3d_stop_all();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_source_graph_compose();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source_graph_create();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source_graph_prepare();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_source_graph_preset();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source_graph_read();
         #[cfg(feature = "acacia-audio")]
@@ -3327,9 +3331,13 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_source3d_stop_all as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_source_graph_compose as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source_graph_create as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source_graph_prepare as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_source_graph_preset as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source_graph_read as *const () as usize);
     #[cfg(feature = "acacia-audio")]

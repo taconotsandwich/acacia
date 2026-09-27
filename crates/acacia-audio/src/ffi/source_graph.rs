@@ -28,7 +28,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<SourceGraphDefinition, StatusCode> 
 
 /// Copies `bytes` into `out` when they all fit and returns their count; a
 /// short buffer is left untouched.
-fn copy_bytes(bytes: &[u8], out: &mut [MaybeUninit<u8>]) -> Result<i32, StatusCode> {
+pub(super) fn copy_bytes(bytes: &[u8], out: &mut [MaybeUninit<u8>]) -> Result<i32, StatusCode> {
     i32::try_from(abi::copy_exact(out, bytes).required)
         .map_err(|_| value::invalid("graph binary data exceeds the ABI length limit"))
 }

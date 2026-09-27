@@ -61,8 +61,10 @@ mod output;
 pub use output::*;
 mod granular;
 mod source_graph;
+mod source_graph_composition;
 mod source_graph_playback;
 pub use source_graph::*;
+pub use source_graph_composition::*;
 pub use source_graph_playback::*;
 mod input;
 mod input_processing;
@@ -192,6 +194,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_graph_set_boolean,
         acacia_audio_graph_trigger,
         acacia_audio_source_graph_validate,
+        acacia_audio_source_graph_compose,
+        acacia_audio_source_graph_preset,
         acacia_audio_source_graph_create,
         acacia_audio_source_graph_read,
         acacia_audio_play_granular,

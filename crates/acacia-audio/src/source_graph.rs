@@ -2,6 +2,8 @@ use acacia_core::{Asset, Resource};
 use serde::{Deserialize, Serialize};
 
 mod assets;
+mod composition;
+pub use composition::{GraphComposition, GraphPreset};
 mod pins;
 mod playback;
 #[doc(hidden)]

@@ -2342,6 +2342,8 @@ float acacia_audio_voice_get_tape_speed(uint32_t voice);
 int32_t acacia_audio_source_graph_validate(const uint8_t* data, uint32_t length, uint32_t sample_rate, const acacia_audio_graph_clip* clips, uint32_t clip_count, uint8_t* out, uint32_t capacity);
 acacia_status_code acacia_audio_source_graph_create(const uint8_t* data, uint32_t length, uint8_t* out_id, uint64_t* out_handle);
 int32_t acacia_audio_source_graph_read(uint64_t handle, uint8_t* out, uint32_t capacity);
+int32_t acacia_audio_source_graph_compose(const uint8_t* data, uint32_t length, uint8_t* out, uint32_t capacity);
+int32_t acacia_audio_source_graph_preset(const uint8_t* data, uint32_t length, uint8_t* out, uint32_t capacity);
 acacia_status_code acacia_audio_source_graph_prepare(const uint8_t* data, uint32_t length, uint32_t sample_rate, float tail_seconds, uint32_t control_capacity, const acacia_audio_graph_clip* clips, uint32_t clip_count, uint64_t* out);
 acacia_status_code acacia_audio_source_graph_release(uint64_t handle);
 acacia_status_code acacia_audio_play_source_graph(uint64_t handle, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, uint32_t* out);

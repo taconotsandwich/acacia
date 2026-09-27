@@ -145,9 +145,9 @@ pub use plugin::{
 };
 pub use session::AudioSessionState;
 pub use source_graph::{
-    AudioPlayable, GraphConnection, GraphError, GraphInterfacePin, GraphLayout, GraphMath,
-    GraphNodeLayout, GraphOutput, GraphPin, GraphSignal, GraphValue, SourceGraph,
-    SourceGraphDefinition, SourceGraphNode, SourceGraphNodeKind, SourceGraphOptions,
+    AudioPlayable, GraphComposition, GraphConnection, GraphError, GraphInterfacePin, GraphLayout,
+    GraphMath, GraphNodeLayout, GraphOutput, GraphPin, GraphPreset, GraphSignal, GraphValue,
+    SourceGraph, SourceGraphDefinition, SourceGraphNode, SourceGraphNodeKind, SourceGraphOptions,
 };
 pub use spatial::{
     ListenerState,

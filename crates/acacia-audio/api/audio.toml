@@ -3413,6 +3413,30 @@ params = [
 doc = "Returns binary definition byte count or -1 on error. Writes only when capacity is sufficient."
 
 [[functions]]
+name = "acacia_audio_source_graph_compose"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "data", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "u32" },
+]
+doc = "Binary request: definition, subgraph, namespace, bindings, preset. Returns byte count for a table with definition and composition maps, or -1. No partial writes. The parent may be unfinished."
+
+[[functions]]
+name = "acacia_audio_source_graph_preset"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "data", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "u32" },
+]
+doc = "Binary request: definition and preset. Returns byte count for a copied definition with checked input defaults, or -1. No partial writes."
+
+[[functions]]
 name = "acacia_audio_source_graph_prepare"
 package = "acacia-audio"
 returns = "StatusCode"

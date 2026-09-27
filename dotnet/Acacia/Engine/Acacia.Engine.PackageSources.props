@@ -295,6 +295,7 @@
     <Compile Include="AudioTape.cs" />
     <Compile Include="AudioSourceGraph.cs" />
     <Compile Include="AudioSourceGraphPlayback.cs" />
+    <Compile Include="AudioSourceGraphComposition.cs" />
     <Compile Include="AudioSourceGraphNodes.cs" />
     <Compile Include="AudioGraphLayout.cs" />
     <Compile Include="AudioStreamBuffers.cs" />
