@@ -7,6 +7,7 @@ pub mod control;
 pub use control::AudioMixer;
 pub(crate) mod cost;
 pub(crate) mod diagnostics;
+mod ducking;
 pub(crate) mod effect_meter;
 pub(crate) mod graph;
 pub mod limits;

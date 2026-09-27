@@ -10,6 +10,8 @@ use std::sync::Arc;
 #[path = "solo.rs"]
 mod solo;
 
+#[path = "ducking.rs"]
+mod ducking;
 #[path = "profile.rs"]
 mod profile;
 

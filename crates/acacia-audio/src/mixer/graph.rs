@@ -27,6 +27,7 @@ pub struct BusGraph {
     defaults: Box<[f32]>,
     vca_defaults: Box<[f32]>,
     effect_configs: Box<[Vec<crate::dsp::DspEffectConfig>]>,
+    duck_gains: Box<[f32]>,
     pub(crate) limits: RenderLimits,
     pub(crate) sample_rate: u32,
 }
@@ -78,6 +79,7 @@ impl BusGraph {
             })
             .collect();
         Ok(Self {
+            duck_gains: vec![1.0; limits.max_frames].into_boxed_slice(),
             solo: Default::default(),
             profile: Default::default(),
             effect_configs: std::iter::once(config.master.effects.clone())
@@ -95,6 +97,9 @@ impl BusGraph {
     }
 
     pub(crate) fn prepare(&mut self, limits: RenderLimits, sample_rate: u32) {
+        if self.duck_gains.len() != limits.max_frames {
+            self.duck_gains = vec![1.0; limits.max_frames].into_boxed_slice();
+        }
         if limits != self.limits || sample_rate != self.sample_rate {
             for (bus, config) in self.buses.iter_mut().zip(&self.effect_configs) {
                 bus.effects = EffectChain::from_config(config, limits, sample_rate);
@@ -171,16 +176,25 @@ impl BusGraph {
                 self.profile.bus(index, stopwatch.elapsed());
                 continue;
             }
-            let duck = route.sidechain.map(|duck| {
+            if let Some(duck) = route.sidechain {
                 let key = self
                     .layout
                     .index(duck.key_bus)
                     .expect("validated sidechain key");
-                let meter = self.buses[key].meter.read();
-                let rms = meter.rms_level();
-                let over = (20.0 * rms.max(1e-10).log10() - duck.threshold_db).max(0.0);
-                (10.0_f32.powf(-over * (1.0 - 1.0 / duck.ratio) / 20.0), duck)
-            });
+                let mut previous = self.buses[index].duck_gain;
+                super::ducking::gains(
+                    &self.buses[key].mix_buffer[..samples],
+                    channels,
+                    rate,
+                    duck,
+                    &mut previous,
+                    &mut self.duck_gains[..frames],
+                );
+                self.buses[index].duck_gain = previous;
+            } else {
+                self.buses[index].duck_gain = 1.0;
+                self.duck_gains[..frames].fill(1.0);
+            }
             {
                 let bus = &mut self.buses[index];
                 bus.effects.process(
@@ -200,19 +214,10 @@ impl BusGraph {
             );
             {
                 let bus = &mut self.buses[index];
-                let (duck_target, coefficient) = duck.map_or((1.0, 0.0), |(target, duck)| {
-                    let time = if target < bus.duck_gain {
-                        duck.attack_ms
-                    } else {
-                        duck.release_ms
-                    };
-                    (target, crate::dsp::smoothing_coefficient(time, rate))
-                });
                 for (frame_index, frame) in bus.mix_buffer[..samples]
                     .chunks_exact_mut(channels)
                     .enumerate()
                 {
-                    bus.duck_gain = duck_target + coefficient * (bus.duck_gain - duck_target);
                     let vca_gain = route
                         .vca
                         .map_or(1.0, |vca| self.vcas[vca as usize].gains[frame_index]);
@@ -224,7 +229,7 @@ impl BusGraph {
                             .snapshot
                             .gain_at(start_sample.saturating_add(frame_index as u64))
                         * vca_gain
-                        * bus.duck_gain
+                        * self.duck_gains[frame_index]
                         * if bus.muted { 0.0 } else { 1.0 };
                     for sample in frame {
                         *sample *= gain;
