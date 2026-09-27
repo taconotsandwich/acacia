@@ -124,6 +124,26 @@ fn play_streaming_clip_decodes_and_uses_streaming_source() {
         let path = std::env::temp_dir().join(format!("acacia-streaming-{}.wav", AssetId::new()));
         std::fs::write(&path, generate_pcm16_wav_bytes(48_000, 2, 4)).unwrap();
         let handle = make_streaming_audio_handle(path.clone());
+        if !cfg!(feature = "wav") {
+            let mut voice_id = 0u32;
+            // SAFETY: the spatializer name is null with a zero length.
+            let status = unsafe {
+                acacia_audio_play(
+                    handle,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    Out::from(&mut voice_id),
+                )
+            };
+            assert_eq!(status, StatusCode::InvalidArgument);
+            assert!(peek_last_error().contains("Wav decoder is disabled"));
+            assert_eq!(voice_id, 0);
+            assert!(rx.is_empty());
+            std::fs::remove_file(path).unwrap();
+            return;
+        }
         assert!(play(handle, None).is_ok());
         let command = rx.try_recv().unwrap();
         match command {
@@ -157,6 +177,25 @@ fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
             4.0 / 48_000.0,
         )));
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&handle));
+        if !cfg!(feature = "wav") {
+            let mut voice_id = 0u32;
+            // SAFETY: the spatializer name is null with a zero length.
+            let status = unsafe {
+                acacia_audio_play(
+                    raw,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    Out::from(&mut voice_id),
+                )
+            };
+            assert_eq!(status, StatusCode::InvalidArgument);
+            assert!(peek_last_error().contains("Wav decoder is disabled"));
+            assert_eq!(voice_id, 0);
+            assert!(rx.is_empty());
+            return;
+        }
         assert!(play(raw, None).is_ok());
         let command = rx.try_recv().unwrap();
         match command {
