@@ -143,11 +143,56 @@ try {
   assert.equal(initial.framesRead, 0);
   assert.equal(initial.format, null);
 
+  await granted.evaluate(`(() => {
+    globalThis.captureContexts = [];
+    const source = AudioContext.prototype.createMediaStreamSource;
+    AudioContext.prototype.createMediaStreamSource = function(stream) {
+      globalThis.captureContexts.push(this);
+      globalThis.captureTrack = stream.getAudioTracks()[0];
+      return source.call(this, stream);
+    };
+  })()`);
   await granted.run(["click", "#start"]);
   await granted.waitFor(reading);
   await granted.run(["wait", "1000"]);
   const capturing = await granted.read();
   assertTone(capturing, rate, 1);
+
+  const gaps = number(capturing.discontinuities);
+  await granted.evaluate("globalThis.captureContexts.at(-1).suspend()");
+  await granted.run(["wait", "200"]);
+  const suspended = await granted.read();
+  await granted.run(["wait", "200"]);
+  assert.equal((await granted.read()).captured, suspended.captured);
+  assert.equal(suspended.capturing, true);
+  await granted.evaluate("globalThis.captureContexts.at(-1).resume()");
+  await granted.waitFor(`globalThis.audioAcceptance.read().captured > ${number(suspended.captured)}`);
+  const resumed = await granted.read();
+  assert(number(resumed.discontinuities) > gaps);
+  assert.equal(resumed.lostNotices, 0);
+
+  await granted.evaluate(`(() => {
+    Object.defineProperty(globalThis.captureTrack, 'muted', { configurable: true, value: true });
+    globalThis.captureTrack.dispatchEvent(new Event('mute'));
+  })()`);
+  await granted.run(["wait", "200"]);
+  const muted = await granted.read();
+  await granted.run(["wait", "200"]);
+  assert.equal((await granted.read()).captured, muted.captured);
+  await granted.evaluate(`(() => {
+    delete globalThis.captureTrack.muted;
+    globalThis.captureTrack.dispatchEvent(new Event('unmute'));
+  })()`);
+  await granted.waitFor(`globalThis.audioAcceptance.read().captured > ${number(muted.captured)}`);
+  const unmuted = await granted.read();
+  assert(number(unmuted.discontinuities) > number(resumed.discontinuities));
+
+  await granted.evaluate(`(() => {
+    globalThis.captureTrack.dispatchEvent(new Event('mute'));
+    globalThis.captureTrack.dispatchEvent(new Event('unmute'));
+  })()`);
+  await granted.waitFor(`globalThis.audioAcceptance.read().discontinuities > ${number(unmuted.discontinuities)}`);
+  assert.equal((await granted.read()).lostNotices, 0);
 
   await granted.run(["click", "#stop"]);
   const stopped = await granted.read();
@@ -159,6 +204,12 @@ try {
   await granted.waitFor(reading);
   const restarted = await granted.read();
   assert.equal(restarted.capturing, true);
+
+  await granted.evaluate("globalThis.captureContexts.at(-1).close()");
+  await granted.waitFor("globalThis.audioAcceptance.read().lostNotices > 0");
+  const closed = await granted.read();
+  assert.equal(closed.capturing, false);
+  assert.match(String(closed.error), /AudioContext closed/);
 
   await granted.run(["open", `${url}/?rate=44100&channels=2&buffer=128&latency=200`]);
   await granted.waitFor(ready);
@@ -264,7 +315,7 @@ try {
 
   assert.deepEqual(await denied.pageErrors(), []);
 
-  console.log(JSON.stringify({ initial, capturing, stopped, restarted, stereo, ended, processed, requiredRaw, unsupported, unconfirmed, refused, unavailable, blocked }));
+  console.log(JSON.stringify({ initial, capturing, suspended, resumed, muted, unmuted, closed, stopped, restarted, stereo, ended, processed, requiredRaw, unsupported, unconfirmed, refused, unavailable, blocked }));
 } finally {
   await granted.close();
   await denied.close();

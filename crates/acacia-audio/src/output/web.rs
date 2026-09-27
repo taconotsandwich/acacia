@@ -21,10 +21,12 @@ pub(crate) struct OutputLifetime {
     closed: Arc<AtomicBool>,
 }
 
+type ActivationListener = (&'static str, EventListener);
+
 struct WebOutput {
     output: Rc<AudioOutputStream>,
     window: web_sys::Window,
-    listeners: Vec<(&'static str, EventListener)>,
+    listeners: Vec<ActivationListener>,
     observer: Option<Closure<dyn FnMut()>>,
     interval: Option<i32>,
 }

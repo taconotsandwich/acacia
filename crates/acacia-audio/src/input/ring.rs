@@ -72,7 +72,6 @@ pub(crate) struct CaptureShared {
 }
 
 impl CaptureShared {
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn report_discontinuity(&self, overrun: bool) {
         if overrun {
             // The host reports an overrun without a lost-frame count.

@@ -13,6 +13,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -26,6 +27,7 @@ use super::ring::{CaptureShared, CaptureWriter, capture_ring};
 use super::timestamp::CaptureTimestamp;
 use super::{AudioInputOptions, AudioTimestampSource, DeviceFormat, Opened};
 
+mod lifecycle;
 pub(crate) mod processing;
 
 /// Frames per posted block when `buffer_size` leaves the choice here: four
@@ -45,9 +47,14 @@ class AcaciaCapture extends AudioWorkletProcessor {
     this.filled = 0;
     this.free = [];
     this.running = true;
+    this.epoch = 0;
     this.port.onmessage = (event) => {
       if (event.data === 'stop') this.running = false;
       else if (event.data instanceof Float32Array) this.free.push(event.data);
+      else if (typeof event.data === 'number') {
+        this.epoch = event.data;
+        this.filled = 0;
+      }
     };
   }
   process(inputs) {
@@ -63,7 +70,7 @@ class AcaciaCapture extends AudioWorkletProcessor {
         this.block[base + channel] = input[Math.min(channel, input.length - 1)][frame];
       }
       if (++this.filled === this.chunkFrames) {
-        this.port.postMessage({ block: this.block, time: this.startFrame / sampleRate }, [this.block.buffer]);
+        this.port.postMessage({ block: this.block, time: this.startFrame / sampleRate, epoch: this.epoch }, [this.block.buffer]);
         this.block = this.free.pop() ?? new Float32Array(this.chunkFrames * channels);
         this.filled = 0;
       }
@@ -112,7 +119,7 @@ struct Connected {
     port: web_sys::MessagePort,
     _on_block: Closure<dyn FnMut(web_sys::MessageEvent)>,
     _on_error: Closure<dyn FnMut(web_sys::Event)>,
-    _on_ended: Closure<dyn FnMut(web_sys::Event)>,
+    lifecycle: lifecycle::Lifecycle,
 }
 
 struct StreamRequest {
@@ -236,12 +243,15 @@ impl Drop for WebCapture {
         if let Some(connected) = self.connected.take() {
             connected.close();
         }
-        let _ = self.context.close();
+        if self.context.state() != web_sys::AudioContextState::Closed {
+            let _ = self.context.close();
+        }
     }
 }
 
 impl Connected {
     fn close(self) {
+        drop(self.lifecycle);
         let _ = self.port.post_message(&JsValue::from_str("stop"));
         self.port.set_onmessage(None);
         self.node.set_onprocessorerror(None);
@@ -428,17 +438,20 @@ fn build_graph(
     let port = node
         .port()
         .map_err(|error| format!("capture port: {}", describe(&error)))?;
-    let on_block = block_writer(port.clone(), writer, request, context.clone());
+    let lifecycle = lifecycle::Lifecycle::new(context, stream, &port, shared.clone())?;
+    let on_block = block_writer(
+        port.clone(),
+        writer,
+        request,
+        context.clone(),
+        lifecycle.gate.clone(),
+    );
     port.set_onmessage(Some(on_block.as_ref().unchecked_ref()));
     let on_error = lost_reporter(&shared, "capture processor failed");
     node.set_onprocessorerror(Some(on_error.as_ref().unchecked_ref()));
-    let on_ended = lost_reporter(&shared, "microphone track ended");
-    let identity = tracks(stream).first().map(|track| {
-        track.set_onended(Some(on_ended.as_ref().unchecked_ref()));
-        TrackIdentity {
-            device_id: track.get_settings().get_device_id().unwrap_or_default(),
-            label: track.label(),
-        }
+    let identity = tracks(stream).first().map(|track| TrackIdentity {
+        device_id: track.get_settings().get_device_id().unwrap_or_default(),
+        label: track.label(),
     });
     let connected = Connected {
         stream: stream.clone(),
@@ -447,7 +460,7 @@ fn build_graph(
         port,
         _on_block: on_block,
         _on_error: on_error,
-        _on_ended: on_ended,
+        lifecycle,
     };
     Ok((connected, identity))
 }
@@ -466,6 +479,7 @@ fn block_writer(
     mut writer: CaptureWriter,
     request: &StreamRequest,
     context: web_sys::AudioContext,
+    gate: Rc<lifecycle::Gate>,
 ) -> Closure<dyn FnMut(web_sys::MessageEvent)> {
     let mut scratch = vec![0.0f32; request.chunk_frames as usize * usize::from(request.channels)];
     Closure::<dyn FnMut(web_sys::MessageEvent)>::new(move |event: web_sys::MessageEvent| {
@@ -475,6 +489,14 @@ fn block_writer(
         else {
             return;
         };
+        let epoch = js_sys::Reflect::get(&data, &"epoch".into())
+            .ok()
+            .and_then(|value| value.as_f64());
+        if !gate.accepts(epoch) {
+            let _ =
+                port.post_message_with_transferable(&block, &js_sys::Array::of1(&block.buffer()));
+            return;
+        }
         let Some(time) = js_sys::Reflect::get(&data, &"time".into())
             .ok()
             .and_then(|value| value.as_f64())

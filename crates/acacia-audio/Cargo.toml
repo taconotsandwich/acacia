@@ -130,6 +130,7 @@ js-sys.workspace = true
 web-sys = { workspace = true, features = [
     "AudioContext",
     "AudioContextOptions",
+    "AudioContextState",
     "AudioDestinationNode",
     "AudioNode",
     "AudioWorklet",
@@ -151,6 +152,7 @@ web-sys = { workspace = true, features = [
     "MediaStreamAudioSourceNode",
     "MediaStreamConstraints",
     "MediaStreamTrack",
+    "MediaStreamTrackState",
     "MediaTrackConstraints",
     "MediaTrackSettings",
     "MediaTrackSupportedConstraints",
