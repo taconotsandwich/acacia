@@ -32,6 +32,7 @@ mod preset;
 mod routing;
 mod snapshots;
 mod source;
+mod source_graph;
 mod spatial;
 mod spatializer;
 mod stream_buffers;

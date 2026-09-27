@@ -41,6 +41,7 @@ public static partial class Assets
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
         RegisterAssetServerAsset<AudioClipAsset>("acacia.audio.audioclip", static (id, handle) => new AudioClipAsset(id, handle));
         RegisterAssetServerAsset<AudioEventAsset>("acacia.audio.audioevent", static (id, handle) => new AudioEventAsset(id, handle));
+        RegisterAssetServerAsset<AudioSourceGraphAsset>("acacia.audio.sourcegraph", static (id, handle) => new AudioSourceGraphAsset(id, handle));
         RegisterAssetServerAsset<AudioSnapshotAsset>("acacia.audio.audiosnapshot", static (id, handle) => new AudioSnapshotAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO

@@ -3362,3 +3362,52 @@ package = "acacia-audio"
 returns = "f32"
 params = [{ name = "voice", type = "u32" }]
 doc = "Last accepted clip transport target, or NaN when unavailable."
+
+[[types]]
+name = "AudioGraphClip"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioGraphClip"
+fields = [
+    { name = "key", type = "*const u8" },
+    { name = "key_length", type = "u32" },
+    { name = "handle", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_source_graph_validate"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "data", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "sample_rate", type = "u32" },
+    { name = "clips", type = "*const AudioGraphClip" },
+    { name = "clip_count", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "u32" },
+]
+doc = "Returns binary GraphLayout byte count or -1 on error. Writes only when capacity is sufficient. Rate zero validates topology; a positive rate also validates clip bindings and oscillator frequency."
+
+[[functions]]
+name = "acacia_audio_source_graph_create"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "out_id", type = "*mut u8" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Create a source graph asset from the common binary definition. Release the returned handle with acacia_handle_release."
+
+[[functions]]
+name = "acacia_audio_source_graph_read"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "u32" },
+]
+doc = "Returns binary definition byte count or -1 on error. Writes only when capacity is sufficient."

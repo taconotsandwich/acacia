@@ -596,6 +596,14 @@ internal struct FfiAudioModulator
     public byte SourceInverted;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioGraphClip
+{
+    public IntPtr Key;
+    public uint KeyLength;
+    public ulong Handle;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

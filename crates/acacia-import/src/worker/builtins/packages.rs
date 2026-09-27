@@ -169,6 +169,9 @@ fn register_audio_importers(
     if package_enabled(PACKAGE_AUDIO) {
         registry.register_builtin(crate::audio_importer::AudioImporter);
         registry.register_builtin(crate::audio_definition_importer::AudioDefinitionImporter::Event);
+        registry.register_builtin(
+            crate::audio_definition_importer::AudioDefinitionImporter::SourceGraph,
+        );
         registry
             .register_builtin(crate::audio_definition_importer::AudioDefinitionImporter::Snapshot);
     }

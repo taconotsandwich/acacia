@@ -22,7 +22,7 @@ pub enum GrainEnvelope {
 /// existing grains. The playhead advances independently of grain pitch;
 /// zero playback rate scrubs a fixed position, and negative rates scan backward.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct GranularOptions {
     /// Preallocated voices within this generator, 1..=1024. Immutable after start.
     pub max_grains: u16,

@@ -629,6 +629,12 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_source3d_stop_all();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_source_graph_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_source_graph_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_source_graph_validate();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_switch_output_device();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_vca_count();
@@ -3288,6 +3294,12 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_source3d_set_sound as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_source3d_stop_all as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_source_graph_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_source_graph_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_source_graph_validate as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_switch_output_device as *const () as usize);
     #[cfg(feature = "acacia-audio")]

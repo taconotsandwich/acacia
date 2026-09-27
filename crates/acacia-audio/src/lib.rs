@@ -21,6 +21,7 @@ mod pcm;
 pub mod plugin;
 mod resample;
 mod session;
+pub mod source_graph;
 pub mod spatial;
 pub mod state;
 pub mod stream;
@@ -143,6 +144,11 @@ pub use plugin::{
     switch_audio_output_device,
 };
 pub use session::AudioSessionState;
+pub use source_graph::{
+    GraphConnection, GraphError, GraphInterfacePin, GraphLayout, GraphMath, GraphNodeLayout,
+    GraphOutput, GraphPin, GraphSignal, GraphValue, SourceGraphDefinition, SourceGraphNode,
+    SourceGraphNodeKind,
+};
 pub use spatial::{
     ListenerState,
     attenuation::{Attenuation, AttenuationModel},

@@ -402,6 +402,7 @@ mod oscillator;
 pub(crate) mod output;
 mod pcm;
 mod play;
+pub(crate) use play::validate_clip;
 mod playback;
 mod playhead;
 mod preset;

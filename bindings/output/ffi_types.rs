@@ -591,6 +591,14 @@ pub struct FfiAudioModulator {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioGraphClip {
+    pub key: *const u8,
+    pub key_length: u32,
+    pub handle: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
     pub leaf_index: u32,

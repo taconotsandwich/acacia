@@ -2,18 +2,20 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
     ImportStage, Importer, ImporterMetadata, ImporterSettingsSchema,
 };
-use acacia_audio::{AudioEventDefinition, SnapshotData};
+use acacia_audio::{AudioEventDefinition, SnapshotData, SourceGraphDefinition};
 use acacia_core::Asset;
 use std::{fs, path::Path};
 
 pub enum AudioDefinitionImporter {
     Event,
     Snapshot,
+    SourceGraph,
 }
 
 enum AudioDefinition {
     Event(Box<AudioEventDefinition>),
     Snapshot(SnapshotData),
+    SourceGraph(SourceGraphDefinition),
 }
 
 impl AudioDefinitionImporter {
@@ -25,11 +27,20 @@ impl AudioDefinitionImporter {
             Self::Snapshot => {
                 toml::from_str::<SnapshotData>(&source).map(AudioDefinition::Snapshot)
             }
+            Self::SourceGraph => {
+                toml::from_str::<SourceGraphDefinition>(&source).map(AudioDefinition::SourceGraph)
+            }
         }
         .map_err(|error| AssetRegistryError::Import(format!("{path}: {error}")))?;
         let validation = match &parsed {
-            AudioDefinition::Event(event) => event.validate(),
-            AudioDefinition::Snapshot(snapshot) => snapshot.validate(),
+            AudioDefinition::Event(event) => event.validate().map_err(|error| error.to_string()),
+            AudioDefinition::Snapshot(snapshot) => {
+                snapshot.validate().map_err(|error| error.to_string())
+            }
+            AudioDefinition::SourceGraph(graph) => graph
+                .validate()
+                .map(|_| ())
+                .map_err(|error| error.to_string()),
         };
         validation.map_err(|error| AssetRegistryError::Import(format!("{path}: {error}")))?;
         Ok(parsed)
@@ -41,6 +52,7 @@ impl Importer for AudioDefinitionImporter {
         let kind = match self {
             Self::Event => "audioevent",
             Self::Snapshot => "audiosnapshot",
+            Self::SourceGraph => "audiosourcegraph",
         };
         ImporterMetadata::new(
             kind,
@@ -69,6 +81,13 @@ impl Importer for AudioDefinitionImporter {
                     .map(|reference| reference.clone()),
             )?),
             AudioDefinition::Snapshot(_) => Ok(analysis),
+            AudioDefinition::SourceGraph(graph) => Ok(analysis.with_resolved_asset_references(
+                request,
+                graph
+                    .asset_references_mut()
+                    .into_iter()
+                    .map(|reference| reference.clone()),
+            )?),
         }
     }
 
@@ -97,6 +116,21 @@ impl Importer for AudioDefinitionImporter {
             AudioDefinition::Snapshot(snapshot) => {
                 (SnapshotData::TYPE_NAME, acacia_binary::to_value(snapshot))
             }
+            AudioDefinition::SourceGraph(graph) => {
+                for clip in graph.asset_references_mut() {
+                    let id = request.resolve_asset_reference(clip).ok_or_else(|| {
+                        AssetRegistryError::Import(format!(
+                            "{}: unresolved graph audio asset '{clip}'",
+                            request.source_path()
+                        ))
+                    })?;
+                    *clip = id.to_string();
+                }
+                (
+                    SourceGraphDefinition::TYPE_NAME,
+                    acacia_binary::to_value(graph),
+                )
+            }
         };
         let value = value.map_err(|error| AssetRegistryError::Import(error.to_string()))?;
         let bytes = acacia_binary::binary_value::encode(&value)
@@ -122,3 +156,7 @@ impl Importer for AudioDefinitionImporter {
 #[cfg(test)]
 #[path = "tests/audio_definition_importer.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/audio_source_graph_importer.rs"]
+mod source_graph_tests;

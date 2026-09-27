@@ -293,6 +293,9 @@
     <Compile Include="AudioOscillator.cs" />
     <Compile Include="AudioGranular.cs" />
     <Compile Include="AudioTape.cs" />
+    <Compile Include="AudioSourceGraph.cs" />
+    <Compile Include="AudioSourceGraphNodes.cs" />
+    <Compile Include="AudioGraphLayout.cs" />
     <Compile Include="AudioStreamBuffers.cs" />
     <Compile Include="AudioRecording.cs" />
     <Compile Include="AudioInterop.cs" />

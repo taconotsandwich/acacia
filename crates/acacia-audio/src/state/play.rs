@@ -312,7 +312,7 @@ impl AudioState {
     }
 }
 
-pub(super) fn validate_clip(clip: &AudioClip, output_sample_rate: u32) -> Result<(), AudioError> {
+pub(crate) fn validate_clip(clip: &AudioClip, output_sample_rate: u32) -> Result<(), AudioError> {
     if !clip.load_type_matches_data() {
         return Err(AudioError::InvalidClipMetadata);
     }

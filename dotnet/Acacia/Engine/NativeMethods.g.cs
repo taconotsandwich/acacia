@@ -9244,6 +9244,78 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Returns binary GraphLayout byte count or -1 on error. Writes only when capacity is sufficient. Rate zero validates topology; a positive rate also validates clip bindings and oscillator frequency.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source_graph_validate")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_source_graph_validate_native(IntPtr data, uint length, uint sample_rate, IntPtr clips, uint clip_count, IntPtr @out, uint capacity);
+
+    internal static int acacia_audio_source_graph_validate(IntPtr data, uint length, uint sample_rate, IntPtr clips, uint clip_count, IntPtr @out, uint capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_source_graph_validate_native(data, length, sample_rate, clips, clip_count, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_source_graph_validate_native(data, length, sample_rate, clips, clip_count, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_source_graph_validate", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Create a source graph asset from the common binary definition. Release the returned handle with acacia_handle_release.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source_graph_create")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_source_graph_create_native(IntPtr data, uint length, IntPtr out_id, IntPtr out_handle);
+
+    internal static StatusCode acacia_audio_source_graph_create(IntPtr data, uint length, IntPtr out_id, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_source_graph_create_native(data, length, out_id, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_source_graph_create_native(data, length, out_id, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_source_graph_create", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Returns binary definition byte count or -1 on error. Writes only when capacity is sufficient.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source_graph_read")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_source_graph_read_native(ulong handle, IntPtr @out, uint capacity);
+
+    internal static int acacia_audio_source_graph_read(ulong handle, IntPtr @out, uint capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_source_graph_read_native(handle, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_source_graph_read_native(handle, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_source_graph_read", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

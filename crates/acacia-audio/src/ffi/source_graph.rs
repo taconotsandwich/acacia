@@ -1,0 +1,188 @@
+use std::collections::BTreeMap;
+use std::mem::MaybeUninit;
+use std::sync::Arc;
+
+use acacia_core::AssetId;
+use acacia_loader::{Handle, UntypedHandle};
+use acacia_scripting_core::abi::{self, ArgError, IdOut, Out};
+use acacia_scripting_core::assets::{alloc_asset_handle, loaded_asset};
+use acacia_scripting_core::error_buffer::report;
+use acacia_scripting_core::{FfiAudioGraphClip, StatusCode};
+
+use super::value;
+use crate::{AudioClip, SourceGraphDefinition};
+
+const MAX_GRAPH_BYTES: usize = 4 * 1024 * 1024;
+const MAX_GRAPH_CLIPS: usize = 1024;
+const MAX_GRAPH_CLIP_KEY: u32 = 4096;
+
+fn decode(bytes: &[u8]) -> Result<SourceGraphDefinition, StatusCode> {
+    if bytes.is_empty() || bytes.len() > MAX_GRAPH_BYTES {
+        return Err(value::invalid(
+            "graph binary data must contain 1..=4194304 bytes",
+        ));
+    }
+    SourceGraphDefinition::from_runtime_bytes(bytes)
+        .map_err(|error| value::invalid(&error.to_string()))
+}
+
+/// Copies `bytes` into `out` when they all fit and returns their count; a
+/// short buffer is left untouched.
+fn copy_bytes(bytes: &[u8], out: &mut [MaybeUninit<u8>]) -> Result<i32, StatusCode> {
+    i32::try_from(abi::copy_exact(out, bytes).required)
+        .map_err(|_| value::invalid("graph binary data exceeds the ABI length limit"))
+}
+
+/// Resolves each clip binding to its loaded clip, keyed by its reference.
+///
+/// # Safety
+///
+/// Each binding's `key` must be readable for `key_length` bytes.
+unsafe fn clip_bindings(
+    bindings: &[FfiAudioGraphClip],
+) -> Result<BTreeMap<&str, Arc<AudioClip>>, StatusCode> {
+    let mut assets = BTreeMap::new();
+    for binding in bindings {
+        if binding.key_length == 0 || binding.key_length > MAX_GRAPH_CLIP_KEY {
+            return Err(value::invalid("graph clip key length is outside 1..=4096"));
+        }
+        // SAFETY: the caller guarantees each key is readable for its
+        // `key_length` bytes.
+        let key = value::name("clips", unsafe {
+            abi::utf8(binding.key, binding.key_length)
+        })?;
+        if key.contains('\0')
+            || assets
+                .insert(key, super::clip::resolve_audio_clip_handle(binding.handle)?)
+                .is_some()
+        {
+            return Err(value::invalid(
+                "graph clip binding keys must be unique and contain no NUL",
+            ));
+        }
+    }
+    Ok(assets)
+}
+
+/// Returns the required binary GraphLayout byte count, or -1 on error. Writes only when capacity
+/// is sufficient. A zero sample rate checks topology only; a positive rate also
+/// resolves every referenced clip against the supplied bindings.
+///
+/// # Safety
+/// `data` must be readable for `length` bytes and `clips` for `clip_count`
+/// bindings, each binding's key for its `key_length` bytes. `out` must be null
+/// or writable for `capacity` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_source_graph_validate(
+    data: *const u8,
+    length: u32,
+    sample_rate: u32,
+    clips: *const FfiAudioGraphClip,
+    clip_count: u32,
+    out: *mut u8,
+    capacity: u32,
+) -> i32 {
+    // SAFETY: the caller passes `data` readable for `length` bytes, as this
+    // export's contract states.
+    let data = unsafe { abi::slice(data, length) };
+    // SAFETY: the caller passes `clips` readable for `clip_count` bindings,
+    // as this export's contract states.
+    let clips = unsafe { abi::slice(clips, clip_count) };
+    // SAFETY: the caller passes `out` as null or writable for `capacity`
+    // bytes, as this export's contract states.
+    let out = unsafe { abi::query_out_slice(out, capacity) };
+    let result = (|| {
+        let definition = decode(data.map_err(|err| report("data", err))?)?;
+        let bindings = clips.map_err(|err| report("clips", err))?;
+        let out = out.map_err(|err| report("out", err))?;
+        if bindings.len() > MAX_GRAPH_CLIPS || (sample_rate == 0 && !bindings.is_empty()) {
+            return Err(value::invalid(
+                "invalid graph clip bindings or missing validation sample rate",
+            ));
+        }
+        // SAFETY: the caller passes each binding's key readable for its
+        // `key_length` bytes, as this export's contract states.
+        let assets = unsafe { clip_bindings(bindings) }?;
+        let layout = if sample_rate == 0 {
+            definition.validate()
+        } else {
+            definition.validate_assets(sample_rate, |key| assets.get(key).cloned())
+        }
+        .map_err(|error| value::invalid(&error.to_string()))?;
+        let layout =
+            acacia_binary::to_value(&layout).map_err(|error| value::invalid(&error.to_string()))?;
+        let bytes = acacia_binary::binary_value::encode(&layout)
+            .map_err(|error| value::invalid(&error.to_string()))?;
+        copy_bytes(&bytes, out)
+    })();
+    result.unwrap_or(-1)
+}
+
+/// Publishes a graph definition asset; clip resolution happens before playback.
+/// Release its handle with acacia_handle_release.
+///
+/// # Safety
+/// `data` must be readable for `length` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_source_graph_create(
+    data: *const u8,
+    length: u32,
+    out_id: IdOut<'_>,
+    out_handle: Out<'_, u64>,
+) -> StatusCode {
+    // SAFETY: the caller passes `data` readable for `length` bytes, as this
+    // export's contract states.
+    let data = match unsafe { abi::slice(data, length) } {
+        Ok(data) => data,
+        Err(err) => return report("data", err),
+    };
+    if out_id.is_null() {
+        return report("out_id", ArgError::Null { len: None });
+    }
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
+    let definition = match decode(data) {
+        Ok(definition) => definition,
+        Err(error) => return error,
+    };
+    let id = AssetId::new();
+    let handle = Handle::new(id);
+    handle.set_loading();
+    if !handle.set_loaded(definition) {
+        return value::invalid("graph definition could not be published");
+    }
+    out_id.write(*id.uuid().as_bytes());
+    out_handle.write(alloc_asset_handle(UntypedHandle::from_typed(&handle)));
+    StatusCode::Ok
+}
+
+/// Returns required binary byte length or -1 on failure. No partial writes.
+///
+/// # Safety
+/// `out` must be null or writable for `capacity` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_source_graph_read(
+    handle: u64,
+    out: *mut u8,
+    capacity: u32,
+) -> i32 {
+    // SAFETY: the caller passes `out` as null or writable for `capacity`
+    // bytes, as this export's contract states.
+    let out = match unsafe { abi::query_out_slice(out, capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out", err);
+            return -1;
+        }
+    };
+    let Some(graph) = loaded_asset::<SourceGraphDefinition>(handle) else {
+        value::invalid("handle is not a loaded source graph");
+        return -1;
+    };
+    graph
+        .to_runtime_bytes()
+        .map_err(|error| value::invalid(&error.to_string()))
+        .and_then(|bytes| copy_bytes(&bytes, out))
+        .unwrap_or(-1)
+}

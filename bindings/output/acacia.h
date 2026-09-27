@@ -66,6 +66,7 @@ typedef struct acacia_audio_onset_snapshot acacia_audio_onset_snapshot;
 typedef struct acacia_audio_clip_analysis_options acacia_audio_clip_analysis_options;
 typedef struct acacia_audio_clip_analysis_progress acacia_audio_clip_analysis_progress;
 typedef struct acacia_audio_modulator acacia_audio_modulator;
+typedef struct acacia_audio_graph_clip acacia_audio_graph_clip;
 typedef struct acacia_behavior_yield acacia_behavior_yield;
 typedef struct acacia_behavior_state acacia_behavior_state;
 typedef struct acacia_camera3_d acacia_camera3_d;
@@ -970,6 +971,12 @@ struct acacia_audio_modulator {
     float floor_db;
     float ceiling_db;
     uint8_t source_inverted;
+};
+
+struct acacia_audio_graph_clip {
+    const uint8_t* key;
+    uint32_t key_length;
+    uint64_t handle;
 };
 
 struct acacia_ray_hit {
@@ -2332,6 +2339,9 @@ acacia_status_code acacia_audio_event_get_parent(uint32_t id, uint32_t* out);
 int32_t acacia_audio_event_get_asset_reference(uint32_t id, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_voice_set_tape_speed(uint32_t voice, float speed, float seconds, uint8_t shape);
 float acacia_audio_voice_get_tape_speed(uint32_t voice);
+int32_t acacia_audio_source_graph_validate(const uint8_t* data, uint32_t length, uint32_t sample_rate, const acacia_audio_graph_clip* clips, uint32_t clip_count, uint8_t* out, uint32_t capacity);
+acacia_status_code acacia_audio_source_graph_create(const uint8_t* data, uint32_t length, uint8_t* out_id, uint64_t* out_handle);
+int32_t acacia_audio_source_graph_read(uint64_t handle, uint8_t* out, uint32_t capacity);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

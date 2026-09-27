@@ -59,6 +59,8 @@ pub use devices::*;
 mod output;
 pub use output::*;
 mod granular;
+mod source_graph;
+pub use source_graph::*;
 mod input;
 mod input_processing;
 mod oscillator;
@@ -177,6 +179,9 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_source_graph_validate,
+        acacia_audio_source_graph_create,
+        acacia_audio_source_graph_read,
         acacia_audio_play_granular,
         acacia_audio_play_granular_at,
         acacia_audio_play_granular_attached,

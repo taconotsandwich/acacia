@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 /// matching generated reference clips. Voice pitch changes its frequency;
 /// effective frequencies are limited below Nyquist. Noise ignores frequency.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct OscillatorOptions {
     pub waveform: Waveform,
     pub frequency: f64,

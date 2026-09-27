@@ -167,6 +167,7 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
         // shape: AudioPlugin needs the asset server whether or not this build
         // can decode anything, since a clip may arrive already decoded.
         server.register_loader(AudioEventLoader);
+        server.register_loader(crate::source_graph::SourceGraphLoader);
         server.register_loader(AudioSnapshotLoader);
         #[cfg(feature = "wav")]
         server.register_loader(WavLoader);
