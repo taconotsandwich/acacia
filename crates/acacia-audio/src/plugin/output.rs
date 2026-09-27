@@ -8,8 +8,8 @@ use acacia_ecs::{Command, Commands, ResMut, World};
 
 /// Move the output to `device`, an `AudioDeviceInfo::id`, or to the host
 /// default. Live voices, taps, effects, mixer settings and the clock survive
-/// a device change. Replacement devices currently need the running mixer's
-/// sample rate and channel count. When the device cannot open, the previous
+/// a device change. Replacement formats are converted from the fixed mixer
+/// format. When the device cannot open, the previous
 /// output keeps running and the error names the one that failed; without a previous device there
 /// is no output until the next request. `AudioState::output_error` keeps
 /// the error.

@@ -88,7 +88,7 @@ impl Default for Scratch {
 }
 
 impl Scratch {
-    pub(super) fn prepare_rate(&mut self, ratio: f64) {
+    pub(crate) fn prepare_rate(&mut self, ratio: f64) {
         let ratio = ratio.max(1.0);
         if self.ratio == ratio {
             return;

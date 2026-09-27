@@ -1483,6 +1483,12 @@ returns = "i32"
 params = [{ name = "out", type = "*mut AudioOutputFormat" }]
 
 [[functions]]
+name = "acacia_audio_get_mix_format"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "out", type = "*mut AudioPcmFormat" }]
+
+[[functions]]
 name = "acacia_audio_get_output_device_id"
 package = "acacia-audio"
 returns = "i32"

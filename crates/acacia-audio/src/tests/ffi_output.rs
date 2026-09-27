@@ -4,12 +4,12 @@ use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiAudioNotice, FfiAudioOutputFormat, StatusCode};
+use acacia_scripting_core::{FfiAudioNotice, FfiAudioOutputFormat, FfiAudioPcmFormat, StatusCode};
 
 use crate::ffi::{
-    acacia_audio_get_output_device_id, acacia_audio_get_output_device_name,
-    acacia_audio_get_output_error, acacia_audio_get_output_format, acacia_audio_poll_notices,
-    acacia_audio_switch_output_device,
+    acacia_audio_get_mix_format, acacia_audio_get_output_device_id,
+    acacia_audio_get_output_device_name, acacia_audio_get_output_error,
+    acacia_audio_get_output_format, acacia_audio_poll_notices, acacia_audio_switch_output_device,
 };
 use crate::output::AudioOutputFormat;
 use crate::plugin::output::audio_output_switch;
@@ -103,11 +103,48 @@ fn a_disabled_output_reports_nothing_open_and_fails_the_default_request() {
 }
 
 #[test]
+fn mixer_format_is_available_offline_and_independent_of_the_hardware_format() {
+    let mut app = offline_app();
+    let mut mix = FfiAudioPcmFormat {
+        sample_rate: 0,
+        channels: 0,
+    };
+    enter_world(&mut app.world, |scope| {
+        assert_eq!(acacia_audio_get_mix_format(Out::from(&mut mix)), 1);
+        assert_eq!((mix.sample_rate, mix.channels), (48_000, 2));
+        scope.with_mut(|world| {
+            world
+                .resource_mut::<AudioState>()
+                .set_output_format(Some(AudioOutputFormat {
+                    device_id: "test:converted".into(),
+                    device_name: "Converted output".into(),
+                    sample_rate: 44_100,
+                    channels: 6,
+                }));
+        });
+        assert_eq!(acacia_audio_get_mix_format(Out::from(&mut mix)), 1);
+        assert_eq!((mix.sample_rate, mix.channels), (48_000, 2));
+        assert_eq!(format(), Ok(Some((44_100, 6))));
+        assert_eq!(acacia_audio_get_mix_format(Out::null()), -1);
+    })
+    .expect("no world is bound");
+    assert_eq!(acacia_audio_get_mix_format(Out::from(&mut mix)), -1);
+    assert_eq!((mix.sample_rate, mix.channels), (48_000, 2));
+}
+
+#[test]
 fn a_state_without_a_runtime_refuses_the_switch() {
     let (sender, _receiver) = crossbeam_channel::bounded(1);
     let mut world = World::new();
     world.insert_resource(AudioState::new(sender, &AudioConfig::default()));
     bound(&mut world, || {
+        let mut mix = FfiAudioPcmFormat {
+            sample_rate: 123,
+            channels: 7,
+        };
+        assert_eq!(acacia_audio_get_mix_format(Out::from(&mut mix)), 0);
+        assert_eq!((mix.sample_rate, mix.channels), (123, 7));
+
         assert_eq!(
             // SAFETY: a null id with length 0 reads nothing.
             unsafe { acacia_audio_switch_output_device(null(), 0) },

@@ -25,6 +25,7 @@ public class AudioOutputTests
     public void WithoutAWorld_EveryCallThrows()
     {
         Assert.Throws<InvalidOperationException>(() => Audio.OutputFormat);
+        Assert.Throws<InvalidOperationException>(() => Audio.MixFormat);
         Assert.Throws<InvalidOperationException>(() => Audio.OutputError);
         Assert.Throws<InvalidOperationException>(() => Audio.SwitchOutputDevice(null));
         Assert.Throws<InvalidOperationException>(() => Audio.SwitchOutputDevice("core:speakers"));

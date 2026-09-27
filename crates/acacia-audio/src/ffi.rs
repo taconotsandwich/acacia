@@ -165,6 +165,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_devices_unwatch,
         acacia_audio_devices_is_watching,
         acacia_audio_get_output_format,
+        acacia_audio_get_mix_format,
         acacia_audio_get_output_device_id,
         acacia_audio_get_output_device_name,
         acacia_audio_get_output_error,

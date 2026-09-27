@@ -243,6 +243,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_master_volume();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_mix_format();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_output_device_id();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_output_device_name();
@@ -2722,6 +2724,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_get_global_parameter as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_master_volume as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_mix_format as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_output_device_id as *const () as usize);
     #[cfg(feature = "acacia-audio")]

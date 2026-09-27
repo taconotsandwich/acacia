@@ -69,6 +69,20 @@ pub(crate) struct ResampleSpec<'a> {
     pub(crate) max_output_frames: usize,
 }
 
+pub(crate) fn remix_frame(source: &[f32], destination: &mut [f32]) {
+    if source.len() == destination.len() {
+        destination.copy_from_slice(source);
+    } else if source.len() == 1 {
+        destination.fill(source[0]);
+    } else if destination.len() == 1 {
+        destination[0] = source.iter().sum::<f32>() / source.len() as f32;
+    } else {
+        destination.fill(0.0);
+        let count = source.len().min(destination.len());
+        destination[..count].copy_from_slice(&source[..count]);
+    }
+}
+
 pub(crate) fn convert_source_format_into(
     input: &[f32],
     spec: ResampleSpec<'_>,
@@ -132,16 +146,7 @@ pub(crate) fn convert_source_format_into(
                 .frame(src_pos)
         };
         let destination = &mut output[dst_frame * output_channels..][..output_channels];
-        if input_channels == output_channels {
-            destination.copy_from_slice(&frame[..input_channels]);
-        } else if input_channels == 1 {
-            destination.fill(frame[0]);
-        } else if output_channels == 1 {
-            destination[0] = frame[..input_channels].iter().sum::<f32>() / input_channels as f32;
-        } else {
-            let count = input_channels.min(output_channels);
-            destination[..count].copy_from_slice(&frame[..count]);
-        }
+        remix_frame(&frame[..input_channels], destination);
     }
 }
 

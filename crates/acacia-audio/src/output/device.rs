@@ -19,10 +19,15 @@ pub(super) fn report_current_error() {
 /// Activation takes it briefly on the device owner thread to retire the old
 /// callback before the replacement may advance the playback clock.
 pub(super) struct DeviceConsumer {
-    consumer: Mutex<prepared::PreparedConsumer>,
+    consumer: Mutex<Playback>,
     active: AtomicU64,
     pub(super) format: crate::AudioPcmFormat,
     diagnostics: AudioDiagnostics,
+}
+
+struct Playback {
+    consumer: prepared::PreparedConsumer,
+    cursor: convert::OutputCursor,
 }
 
 impl DeviceConsumer {
@@ -32,14 +37,17 @@ impl DeviceConsumer {
         diagnostics: AudioDiagnostics,
     ) -> Arc<Self> {
         Arc::new(Self {
-            consumer: Mutex::new(consumer),
+            consumer: Mutex::new(Playback {
+                consumer,
+                cursor: convert::OutputCursor::new(format.channels),
+            }),
             active: AtomicU64::new(0),
             format,
             diagnostics,
         })
     }
 
-    fn render(&self, port: u64, output: &mut [f32]) -> usize {
+    fn render(&self, port: u64, adapter: &mut convert::FormatAdapter, output: &mut [f32]) -> usize {
         output.fill(0.0);
         if self.active.load(Ordering::Acquire) >> 1 != port {
             return 0;
@@ -48,13 +56,14 @@ impl DeviceConsumer {
             Ok(consumer) => consumer,
             Err(TryLockError::Poisoned(error)) => error.into_inner(),
             Err(TryLockError::WouldBlock) => {
-                return output.len() / usize::from(self.format.channels);
+                return output.len() / usize::from(adapter.destination.channels);
             }
         };
         if self.active.load(Ordering::Acquire) >> 1 != port {
             return 0;
         }
-        consumer.render(output)
+        let Playback { consumer, cursor } = &mut *consumer;
+        adapter.render(consumer, cursor, output)
     }
 
     fn activate(&self, port: u64) {
@@ -71,7 +80,7 @@ impl DeviceConsumer {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn prepare_callback(&self, producer: &mut prepared::RenderProducer, frames: usize) {
         let mut consumer = self.consumer.lock().unwrap_or_else(PoisonError::into_inner);
-        producer.prepare_callback(&mut consumer, frames);
+        producer.prepare_callback(&mut consumer.consumer, frames);
     }
 
     fn report_error(&self, port: u64) {
@@ -95,6 +104,8 @@ pub(super) struct DeviceStream {
     pub(super) stream: OutputStream,
     port: u64,
     failed: Arc<AtomicBool>,
+    #[cfg(not(target_arch = "wasm32"))]
+    source_frames: usize,
 }
 
 impl DeviceStream {
@@ -131,13 +142,26 @@ pub(super) fn build_stream(
     let error_consumer = consumer.clone();
     let channels = usize::from(config.channels);
     let sample_rate = config.sample_rate;
+    let mut adapter = convert::FormatAdapter::new(
+        consumer.format,
+        crate::AudioPcmFormat {
+            channels: config.channels,
+            sample_rate,
+        },
+    )
+    .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error))?;
+    #[cfg(not(target_arch = "wasm32"))]
+    let source_frames = adapter.source_frames(match config.buffer_size {
+        cpal::BufferSize::Fixed(frames) => frames as usize,
+        cpal::BufferSize::Default => FALLBACK_MAX_CALLBACK_FRAMES,
+    });
     let stream = renderer.build_stream(
         device,
         config,
         move |data: &mut [f32], _info: &cpal::OutputCallbackInfo| {
             let stopwatch = Stopwatch::start();
             let frames = data.len() / channels;
-            let missing = consumer.render(port, data);
+            let missing = consumer.render(port, &mut adapter, data);
             let duration = Duration::from_secs_f64(frames as f64 / f64::from(sample_rate));
             if stopwatch.elapsed() > duration {
                 consumer.diagnostics.record_callback_deadline_miss();
@@ -154,6 +178,8 @@ pub(super) fn build_stream(
         stream,
         port,
         failed,
+        #[cfg(not(target_arch = "wasm32"))]
+        source_frames,
     })
 }
 
@@ -184,14 +210,12 @@ impl DeviceSpec {
             .supported_output_configs()
             .map(|configs| configs.collect::<Vec<_>>())
             .unwrap_or_default();
-        let selected = match required {
-            Some(format) => supported.iter().filter(|candidate| candidate.channels() == format.channels && candidate.sample_format() == cpal::SampleFormat::F32).find_map(|candidate| candidate.try_with_sample_rate(format.sample_rate))
-                .or_else(|| (default.channels() == format.channels && default.sample_rate() == format.sample_rate && default.sample_format() == cpal::SampleFormat::F32).then_some(default)),
-            None => select_f32_stream_config(config.sample_rate, default, &supported),
-        }.ok_or_else(|| match required {
-            Some(format) => format!("output device has no f32 configuration matching the running mixer at {} Hz and {} channels", format.sample_rate, format.channels),
-            None => format!("default audio output device has no f32 configuration at the requested {} Hz or default {} Hz rate (default sample format is {:?})", config.sample_rate, default.sample_rate(), default.sample_format()),
-        })?;
+        let selected = required.and_then(|format| {
+            supported.iter()
+                .filter(|candidate| candidate.channels() == format.channels && candidate.sample_format() == cpal::SampleFormat::F32)
+                .find_map(|candidate| candidate.try_with_sample_rate(format.sample_rate))
+        }).or_else(|| select_f32_stream_config(config.sample_rate, default, &supported))
+            .ok_or_else(|| format!("output device has no supported f32 configuration at {} Hz or its default rate {} Hz", config.sample_rate, default.sample_rate()))?;
         let format = AudioOutputFormat {
             device_id: device.id().map(|id| id.to_string()).unwrap_or_default(),
             device_name: device.description().map_or_else(
@@ -216,6 +240,14 @@ impl AudioOutputStream {
         config: &AudioConfig,
     ) -> Result<AudioOutputFormat, String> {
         let spec = DeviceSpec::select(config, Some(self.consumer.format))?;
+        self.replace_device(config, spec)
+    }
+
+    fn replace_device(
+        &mut self,
+        config: &AudioConfig,
+        spec: DeviceSpec,
+    ) -> Result<AudioOutputFormat, String> {
         let requested = cpal::StreamConfig {
             channels: spec.format.channels,
             sample_rate: spec.format.sample_rate,
@@ -224,34 +256,28 @@ impl AudioOutputStream {
                 *spec.selected.buffer_size(),
             ),
         };
-        let mut callback_frames =
-            warm_callback_frames(requested.buffer_size, *spec.selected.buffer_size());
         let stream = match build_stream(
             &self.renderer,
             &spec.device,
             requested,
             self.consumer.clone(),
         ) {
-            Err(error) if should_retry_with_default(&error) => {
-                callback_frames =
-                    warm_callback_frames(cpal::BufferSize::Default, *spec.selected.buffer_size());
-                build_stream(
-                    &self.renderer,
-                    &spec.device,
-                    cpal::StreamConfig {
-                        buffer_size: cpal::BufferSize::Default,
-                        ..requested
-                    },
-                    self.consumer.clone(),
-                )
-            }
+            Err(error) if should_retry_with_default(&error) => build_stream(
+                &self.renderer,
+                &spec.device,
+                cpal::StreamConfig {
+                    buffer_size: cpal::BufferSize::Default,
+                    ..requested
+                },
+                self.consumer.clone(),
+            ),
             result => result,
         }
         .map_err(|error| format!("failed to build replacement audio output: {error}"))?;
         let previous = self.consumer.suspend();
         let prepared = self
             .renderer
-            .prepare_callback(self.consumer.clone(), callback_frames)
+            .prepare_callback(self.consumer.clone(), stream.source_frames)
             .and_then(|()| stream.start(&self.consumer));
         if let Err(error) = prepared {
             let _consumer = self

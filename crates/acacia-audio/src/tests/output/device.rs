@@ -40,6 +40,7 @@ fn bridge() -> (
 #[test]
 fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
     let (mut producer, consumer, sender, control, clock) = bridge();
+    let mut adapter = convert::FormatAdapter::new(consumer.format, consumer.format).unwrap();
     let generation = control.current_generation();
     let monitor = VoiceMonitor::default();
     let (tap, recording) =
@@ -78,7 +79,7 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
     producer.pump();
     consumer.activate(10);
     let mut first = [0.0; 3];
-    consumer.render(10, &mut first);
+    consumer.render(10, &mut adapter, &mut first);
     assert_eq!(first, [0.0, 1.0 / 128.0, 2.0 / 128.0]);
     assert_eq!(clock.current_samples(), 3);
 
@@ -86,8 +87,8 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
     let mut next = [0.0; 5];
     consumer.activate(11);
     let operations = measure_memory_operations(|| {
-        assert_eq!(consumer.render(10, &mut retired), 0);
-        assert_eq!(consumer.render(11, &mut next), 0);
+        assert_eq!(consumer.render(10, &mut adapter, &mut retired), 0);
+        assert_eq!(consumer.render(11, &mut adapter, &mut next), 0);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(retired, [0.0; 5]);
@@ -107,7 +108,7 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
     assert!(!recording.status().finished);
     producer.pump();
     let mut following = [0.0; 8];
-    consumer.render(11, &mut following);
+    consumer.render(11, &mut adapter, &mut following);
     for (i, sample) in following.iter().enumerate() {
         assert_eq!(*sample, (i + 8) as f32 / 128.0);
     }
@@ -129,16 +130,18 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
 #[test]
 fn device_callback_never_waits_for_activation_or_advances_an_inactive_clock() {
     let (mut producer, consumer, _sender, _control, clock) = bridge();
+    let mut adapter = convert::FormatAdapter::new(consumer.format, consumer.format).unwrap();
     producer.pump();
     consumer.activate(20);
     let held = consumer.consumer.lock().unwrap();
     let mut output = [1.0; 8];
-    let operations = measure_memory_operations(|| assert_eq!(consumer.render(20, &mut output), 8));
+    let operations =
+        measure_memory_operations(|| assert_eq!(consumer.render(20, &mut adapter, &mut output), 8));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(output, [0.0; 8]);
     assert_eq!(clock.current_samples(), 0);
     drop(held);
-    assert_eq!(consumer.render(20, &mut output), 0);
+    assert_eq!(consumer.render(20, &mut adapter, &mut output), 0);
     assert_eq!(clock.current_samples(), 8);
 }
 
@@ -159,16 +162,18 @@ fn larger_device_buffers_preserve_partial_blocks_without_growing_the_dsp_block()
             },
         })
         .unwrap();
+    let mut adapter = convert::FormatAdapter::new(consumer.format, consumer.format).unwrap();
     producer.pump();
     consumer.activate(30);
-    consumer.render(30, &mut [0.0; 3]);
+    consumer.render(30, &mut adapter, &mut [0.0; 3]);
     consumer.suspend();
     consumer.prepare_callback(&mut producer, 40);
     consumer.activate(31);
     for start in [3, 43] {
         let mut block = [0.0; 40];
-        let operations =
-            measure_memory_operations(|| assert_eq!(consumer.render(31, &mut block), 0));
+        let operations = measure_memory_operations(|| {
+            assert_eq!(consumer.render(31, &mut adapter, &mut block), 0)
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         for (index, sample) in block.iter().enumerate() {
             assert_eq!(*sample, (start + index) as f32);
@@ -212,10 +217,22 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
         .unwrap();
     std::thread::sleep(Duration::from_millis(100));
     assert_eq!(monitor.read().state, PlaybackState::Playing);
-    for cycle in 0..3 {
+    for (cycle, rate) in [44_100, 96_000, 48_000].into_iter().enumerate() {
         let before = resources.clock.current_samples();
         let position = monitor.played_seconds();
-        stream.switch_device(&config).unwrap();
+        let requested = AudioConfig {
+            sample_rate: rate,
+            ..config.clone()
+        };
+        let spec = DeviceSpec::select(&requested, None).unwrap();
+        assert_eq!(
+            spec.format.sample_rate, rate,
+            "hardware must support the requested test rate"
+        );
+        let format = stream.replace_device(&requested, spec).unwrap();
+        assert_eq!(format.sample_rate, rate);
+        assert_eq!(resources.clock.sample_rate(), 48_000);
+        assert_eq!(stream.consumer.format.sample_rate, 48_000);
         let deadline = std::time::Instant::now() + Duration::from_secs(2);
         while resources.clock.current_samples() <= before || monitor.played_seconds() <= position {
             assert!(
@@ -230,6 +247,10 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
         assert_eq!(monitor.read().state, PlaybackState::Playing);
         assert_eq!(control.current_generation(), generation);
     }
+    eprintln!(
+        "format-switch diagnostics: {:?}",
+        stream.consumer.diagnostics.snapshot()
+    );
     let before = resources.clock.current_samples();
     let invalid = AudioConfig {
         output_device: Some("acacia-test:no-such-device".into()),

@@ -253,13 +253,71 @@ impl Drop for RenderProducer {
 }
 
 impl PreparedConsumer {
+    pub(super) fn is_paused(&self) -> bool {
+        self.clock.is_paused()
+    }
+
+    pub(super) fn generation(&self) -> u64 {
+        self.control.current_generation()
+    }
+
+    pub(super) fn request_frames(&self, frames: usize) {
+        self.requested_frames
+            .store(frames.max(self.min_frames), Ordering::Relaxed);
+    }
+
+    /// Read filter lookahead without publishing playback or advancing the clock.
+    pub(super) fn peek(&mut self, output: &mut [f32]) -> usize {
+        output.fill(0.0);
+        let frames = output.len() / self.channels;
+        let start = self.clock.current_samples();
+        let generation = self.control.current_generation();
+        let mut copied = 0;
+        let mut copy = |block: &Block| {
+            if block.generation != generation {
+                return;
+            }
+            let begin = start.max(block.start);
+            let end = start
+                .saturating_add(frames as u64)
+                .min(block.start.saturating_add(block.frames as u64));
+            if end <= begin {
+                return;
+            }
+            let count = (end - begin) as usize;
+            let destination = (begin - start) as usize * self.channels;
+            let source = (begin - block.start) as usize * self.channels;
+            output[destination..destination + count * self.channels]
+                .copy_from_slice(&block.samples[source..source + count * self.channels]);
+            copied += count;
+        };
+        if let Some(block) = &self.current {
+            copy(block);
+        }
+        if let Ok(chunk) = self.ready.read_chunk(self.ready.slots()) {
+            let (first, second) = chunk.as_slices();
+            for block in first.iter().chain(second) {
+                copy(block);
+            }
+            // Dropping an uncommitted chunk leaves all blocks in the queue.
+        }
+        frames.saturating_sub(copied)
+    }
+
+    pub(super) fn commit(&mut self, frames: usize) -> usize {
+        self.consume(None, frames)
+    }
+
     /// Copy already rendered PCM. Returns the number of output frames whose
     /// producer missed its deadline. No DSP, allocation, destruction or locks.
     pub(super) fn render(&mut self, output: &mut [f32]) -> usize {
         output.fill(0.0);
         let frames = output.len() / self.channels;
-        self.requested_frames
-            .store(frames.max(self.min_frames), Ordering::Relaxed);
+        self.request_frames(frames);
+        self.consume(Some(output), frames)
+    }
+
+    fn consume(&mut self, mut output: Option<&mut [f32]>, frames: usize) -> usize {
         if self.clock.is_paused() {
             return 0;
         }
@@ -299,9 +357,11 @@ impl PreparedConsumer {
             }
             let offset = (sample - block.start) as usize;
             let count = (block.frames - offset).min(frames - written);
-            output[written * self.channels..(written + count) * self.channels].copy_from_slice(
-                &block.samples[offset * self.channels..(offset + count) * self.channels],
-            );
+            if let Some(output) = output.as_deref_mut() {
+                output[written * self.channels..(written + count) * self.channels].copy_from_slice(
+                    &block.samples[offset * self.channels..(offset + count) * self.channels],
+                );
+            }
             block
                 .playback
                 .consume(sample, sample.saturating_add(count as u64));

@@ -6,6 +6,7 @@ use std::time::Duration;
 use std::time::Instant;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+mod convert;
 mod device;
 mod prepared;
 mod worker;

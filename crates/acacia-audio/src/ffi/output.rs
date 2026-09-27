@@ -6,7 +6,7 @@ use core::mem::MaybeUninit;
 use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource;
-use acacia_scripting_core::{FfiAudioOutputFormat, StatusCode};
+use acacia_scripting_core::{FfiAudioOutputFormat, FfiAudioPcmFormat, StatusCode};
 
 use super::{status, status_from_audio_error, value};
 use crate::AudioState;
@@ -25,6 +25,18 @@ fn copy_state_text(
 pub extern "C" fn acacia_audio_get_output_format(out: Out<'_, FfiAudioOutputFormat>) -> i32 {
     let format = status::read(|state| {
         state.output_format().map(|format| FfiAudioOutputFormat {
+            sample_rate: format.sample_rate,
+            channels: format.channels,
+        })
+    });
+    value::write_optional(out, format)
+}
+
+/// Returns 1 with the fixed mixer format, 0 without a renderer, or -1 on error.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_get_mix_format(out: Out<'_, FfiAudioPcmFormat>) -> i32 {
+    let format = status::read(|state| {
+        state.mix_format().map(|format| FfiAudioPcmFormat {
             sample_rate: format.sample_rate,
             channels: format.channels,
         })

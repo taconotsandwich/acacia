@@ -1,0 +1,177 @@
+use super::prepared::PreparedConsumer;
+use crate::AudioPcmFormat;
+use crate::resample::{
+    ResampleHistory, ResampleScratch, ResampleSpec, convert_source_format_into, snap_source_frame,
+    streaming_input_frames,
+};
+
+const CHUNK_FRAMES: usize = 256;
+
+/// Fractional playback position and past PCM belong to the mixer, not a device.
+pub(super) struct OutputCursor {
+    phase: f64,
+    history: Vec<ResampleHistory>,
+    generation: u64,
+}
+
+impl OutputCursor {
+    pub(super) fn new(channels: u16) -> Self {
+        Self {
+            phase: 0.0,
+            history: (0..usize::from(channels).div_ceil(8))
+                .map(|_| ResampleHistory::default())
+                .collect(),
+            generation: 0,
+        }
+    }
+
+    fn advance(&mut self, input: &[f32], frames: usize, channels: usize) {
+        for (bank, history) in self.history.iter_mut().enumerate() {
+            history.advance_channels(
+                input,
+                frames,
+                channels,
+                bank * 8..(bank * 8 + 8).min(channels),
+            );
+        }
+    }
+}
+
+/// All conversion storage and filter coefficients are prepared before a stream
+/// starts. A retired device keeps its own scratch until its owner drops it.
+pub(super) struct FormatAdapter {
+    source: AudioPcmFormat,
+    pub(super) destination: AudioPcmFormat,
+    source_pcm: Vec<f32>,
+    bank_pcm: Vec<f32>,
+    converted: Vec<f32>,
+    mixed: Vec<f32>,
+    scratch: ResampleScratch,
+}
+
+impl FormatAdapter {
+    pub(super) fn new(source: AudioPcmFormat, destination: AudioPcmFormat) -> Result<Self, String> {
+        if source.sample_rate == 0
+            || destination.sample_rate == 0
+            || !(1..=64).contains(&source.channels)
+            || !(1..=64).contains(&destination.channels)
+        {
+            return Err("output conversion requires a nonzero rate and 1..=64 channels".into());
+        }
+        let frames = streaming_input_frames(
+            CHUNK_FRAMES,
+            1.0,
+            source.sample_rate as f64,
+            destination.sample_rate,
+        );
+        if frames > 65_536 {
+            return Err("output sample-rate ratio exceeds conversion capacity".into());
+        }
+        let mut scratch = ResampleScratch::default();
+        scratch.prepare_rate(source.sample_rate as f64 / destination.sample_rate as f64);
+        Ok(Self {
+            source,
+            destination,
+            source_pcm: vec![0.0; frames * usize::from(source.channels)],
+            bank_pcm: Vec::with_capacity(frames * 8),
+            converted: Vec::with_capacity(CHUNK_FRAMES * 8),
+            mixed: vec![0.0; CHUNK_FRAMES * usize::from(source.channels)],
+            scratch,
+        })
+    }
+
+    pub(super) fn source_frames(&self, device_frames: usize) -> usize {
+        // Include the maximum fractional phase retained from the previous port.
+        streaming_input_frames(
+            device_frames,
+            1.0,
+            self.source.sample_rate as f64,
+            self.destination.sample_rate,
+        )
+    }
+
+    pub(super) fn render(
+        &mut self,
+        consumer: &mut PreparedConsumer,
+        cursor: &mut OutputCursor,
+        output: &mut [f32],
+    ) -> usize {
+        output.fill(0.0);
+        if consumer.is_paused() {
+            return 0;
+        }
+        let generation = consumer.generation();
+        if cursor.generation != generation {
+            cursor.phase = 0.0;
+            for history in &mut cursor.history {
+                history.clear();
+            }
+            cursor.generation = generation;
+        }
+        let channels = usize::from(self.source.channels);
+        let device_channels = usize::from(self.destination.channels);
+        if self.source == self.destination && cursor.phase == 0.0 {
+            let missing = consumer.render(output);
+            cursor.advance(output, output.len() / channels, channels);
+            return missing;
+        }
+        consumer.request_frames(self.source_frames(output.len() / device_channels));
+        let ratio = self.source.sample_rate as f64 / self.destination.sample_rate as f64;
+        let mut missing = 0;
+        for chunk in output.chunks_mut(CHUNK_FRAMES * device_channels) {
+            let frames = chunk.len() / device_channels;
+            let needed = streaming_input_frames(
+                frames,
+                cursor.phase,
+                self.source.sample_rate as f64,
+                self.destination.sample_rate,
+            );
+            let input = &mut self.source_pcm[..needed * channels];
+            let absent = consumer.peek(input);
+            let next = snap_source_frame(cursor.phase + frames as f64 * ratio);
+            let consumed = next.floor() as usize;
+            for (bank, history) in cursor.history.iter().enumerate() {
+                let first = bank * 8;
+                let count = (channels - first).min(8);
+                self.bank_pcm.clear();
+                for frame in input.chunks_exact(channels) {
+                    self.bank_pcm
+                        .extend_from_slice(&frame[first..first + count]);
+                }
+                convert_source_format_into(
+                    &self.bank_pcm,
+                    ResampleSpec {
+                        history: history.samples(),
+                        input_channels: count,
+                        source_rate: self.source.sample_rate as f64,
+                        output_rate: self.destination.sample_rate,
+                        source_phase: cursor.phase,
+                        output_channels: count,
+                        max_output_frames: frames,
+                    },
+                    &mut self.converted,
+                    &mut self.scratch,
+                );
+                for (frame, samples) in self.converted.chunks_exact(count).enumerate() {
+                    self.mixed[frame * channels + first..frame * channels + first + count]
+                        .copy_from_slice(samples);
+                }
+            }
+            for (source, destination) in self.mixed[..frames * channels]
+                .chunks_exact(channels)
+                .zip(chunk.chunks_exact_mut(device_channels))
+            {
+                crate::resample::remix_frame(source, destination);
+            }
+            cursor.advance(input, consumed, channels);
+            cursor.phase = next - consumed as f64;
+            let absent = absent.max(consumer.commit(consumed));
+            missing += ((absent as f64 / ratio).ceil() as usize).min(frames);
+        }
+        missing
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "../tests/output/convert.rs"]
+mod tests;

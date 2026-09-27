@@ -10,6 +10,19 @@ public static unsafe partial class Audio
     public static IDisposable OnOutputDeviceChanged(Action callback) => AudioEventDispatcher.OnOutputDeviceChanged(callback);
     public static IDisposable OnOutputDeviceFailed(Action callback) => AudioEventDispatcher.OnOutputDeviceFailed(callback);
 
+    /// <summary>The fixed mixer format used by DSP samples and PCM taps, including offline rendering; null before a renderer is installed.</summary>
+    public static AudioPcmFormat? MixFormat
+    {
+        get
+        {
+            FfiAudioPcmFormat value;
+            int status = NativeMethods.acacia_audio_get_mix_format((IntPtr)(&value));
+            if (status < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio mixer format read failed"));
+            return status == 0 ? null : new AudioPcmFormat(value.SampleRate, value.Channels);
+        }
+    }
+
     /// <summary>The device and format the output runs on; null without an open output.</summary>
     public static AudioOutputFormat? OutputFormat
     {
