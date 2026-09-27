@@ -3,6 +3,7 @@ use crate::mixer::compensation::{LatencyCompensation, MixBuffers};
 
 pub(super) fn mix_voice_routes(
     buses: &mut [Bus],
+    solo: crate::mixer::solo::SoloRouting,
     scratch: &RenderScratch,
     voice: &ActiveVoice,
     slot: usize,
@@ -29,6 +30,12 @@ pub(super) fn mix_voice_routes(
             };
             (bus, source, send.level)
         };
+        if !solo.voice_route(primary, bus) {
+            if let Some(compensation) = compensation.as_deref_mut() {
+                compensation.skip_voice(slot, route);
+            }
+            continue;
+        }
         let output = &mut buses[bus].mix_buffer[..samples];
         let source = &source[..samples];
         if let Some(compensation) = compensation.as_deref_mut() {

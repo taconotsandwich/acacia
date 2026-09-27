@@ -2368,6 +2368,54 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Add or remove a bus from the solo set; 0 or 1. Solo includes descendants, incoming audio paths, and returns without pausing other voices.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_set_bus_soloed")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_mixer_set_bus_soloed_native(uint bus_id, byte soloed);
+
+    internal static StatusCode acacia_audio_mixer_set_bus_soloed(uint bus_id, byte soloed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_mixer_set_bus_soloed_native(bus_id, soloed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_mixer_set_bus_soloed_native(bus_id, soloed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_mixer_set_bus_soloed", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read explicit bus solo state, or 255 on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_get_bus_soloed")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_audio_mixer_get_bus_soloed_native(uint bus_id);
+
+    internal static byte acacia_audio_mixer_get_bus_soloed(uint bus_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_mixer_get_bus_soloed_native(bus_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_mixer_get_bus_soloed_native(bus_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_mixer_get_bus_soloed", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read the buffer policy for future encoded clip streams.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_stream_buffers")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -343,16 +343,9 @@ impl MixerEngine {
                     );
                 }
             }
-            AudioCommand::SetBusMute { bus_id, muted } => {
-                if let Some(bus) = self.find_bus_mut(bus_id) {
-                    bus.muted = muted;
-                }
-            }
-            AudioCommand::SetBusPause { bus_id, paused } => {
-                if let Some(bus) = self.find_bus_mut(bus_id) {
-                    bus.paused = paused;
-                }
-            }
+            command @ (AudioCommand::SetBusMute { .. }
+            | AudioCommand::SetBusSolo { .. }
+            | AudioCommand::SetBusPause { .. }) => self.apply_bus_flag_command(command),
             AudioCommand::SetListenerState {
                 position,
                 forward,
@@ -409,6 +402,27 @@ impl MixerEngine {
             }
         }
         Ok(())
+    }
+
+    fn apply_bus_flag_command(&mut self, command: AudioCommand) {
+        match command {
+            AudioCommand::SetBusMute { bus_id, muted } => {
+                if let Some(bus) = self.find_bus_mut(bus_id) {
+                    bus.muted = muted;
+                }
+            }
+            AudioCommand::SetBusSolo { bus_id, soloed } => {
+                if let Some(bus) = self.find_bus_mut(bus_id) {
+                    bus.soloed = soloed;
+                }
+            }
+            AudioCommand::SetBusPause { bus_id, paused } => {
+                if let Some(bus) = self.find_bus_mut(bus_id) {
+                    bus.paused = paused;
+                }
+            }
+            _ => unreachable!("bus flag command dispatch"),
+        }
     }
 
     #[cfg(any(test, feature = "test-support"))]

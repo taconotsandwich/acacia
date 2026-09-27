@@ -1,5 +1,22 @@
 # --- Static Audio functions ---
 
+[[functions]]
+name = "acacia_audio_mixer_set_bus_soloed"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus_id", type = "u32" },
+    { name = "soloed", type = "u8" },
+]
+doc = "Add or remove a bus from the solo set; 0 or 1. Solo includes descendants, incoming audio paths, and returns without pausing other voices."
+
+[[functions]]
+name = "acacia_audio_mixer_get_bus_soloed"
+package = "acacia-audio"
+returns = "u8"
+params = [{ name = "bus_id", type = "u32" }]
+doc = "Read explicit bus solo state, or 255 on error."
+
 [[types]]
 name = "AudioStreamBufferOptions"
 kind = "struct"

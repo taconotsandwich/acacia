@@ -94,6 +94,9 @@ impl MixerEngine {
         self.dispatch_scheduled_at(dispatch_sample);
         self.apply_transport_at(dispatch_sample);
         self.apply_stops_at(dispatch_sample);
+        self.graph.solo =
+            crate::mixer::solo::SoloRouting::prepare(&self.graph, &self.active_voices);
+        let solo = self.graph.solo;
         let sample_count = frames * channels;
         for bus in &mut self.graph.buses {
             bus.mix_buffer[..sample_count].fill(0.0);
@@ -203,6 +206,7 @@ impl MixerEngine {
                 }
                 routing::mix_voice_routes(
                     buses,
+                    solo,
                     scratch,
                     slot.as_ref().expect("rendered voice"),
                     voice_slot,

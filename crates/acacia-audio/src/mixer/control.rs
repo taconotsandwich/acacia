@@ -80,6 +80,7 @@ pub struct BusInfo {
     pub vca: Option<VcaId>,
     pub volume: f32,
     pub muted: bool,
+    pub soloed: bool,
     pub paused: bool,
     pub effects: [Option<EffectControl>; MAX_EFFECTS],
     meter: Arc<BusMeter>,
@@ -180,6 +181,7 @@ impl AudioMixer {
                     vca: route.vca.map(|vca| VcaId(u32::from(vca))),
                     volume: db_to_linear(volume),
                     muted: false,
+                    soloed: false,
                     paused: false,
                     effects: std::array::from_fn(|slot| {
                         effects.get(slot).map(|config| {
@@ -297,6 +299,19 @@ impl AudioMixer {
         self.sender
             .send(AudioCommand::SetBusMute { bus_id: bus, muted })?;
         self.buses[index].muted = muted;
+        Ok(())
+    }
+
+    /// Add or remove a bus from the solo set. Solo includes its descendants,
+    /// incoming audio paths, and effect returns. Other paths keep advancing;
+    /// their output cannot enter the selected mix. Mute and pause still apply.
+    pub fn set_bus_soloed(&mut self, bus: BusId, soloed: bool) -> Result<(), AudioError> {
+        let index = self.bus_index(bus)?;
+        self.sender.send(AudioCommand::SetBusSolo {
+            bus_id: bus,
+            soloed,
+        })?;
+        self.buses[index].soloed = soloed;
         Ok(())
     }
 

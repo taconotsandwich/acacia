@@ -157,6 +157,18 @@ impl LatencyCompensation {
         }
     }
 
+    pub(crate) fn skip_voice(&mut self, slot: usize, route: usize) {
+        if self.active {
+            self.lines[slot * VOICE_ROUTES + route].reset();
+        }
+    }
+
+    pub(crate) fn skip_bus(&mut self, route: usize) {
+        if self.active {
+            self.lines[self.voice_count * VOICE_ROUTES + route].reset();
+        }
+    }
+
     pub(crate) fn prepare(
         &mut self,
         graph: &BusGraph,

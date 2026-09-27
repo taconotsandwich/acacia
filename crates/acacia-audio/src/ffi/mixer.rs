@@ -85,6 +85,20 @@ pub extern "C" fn acacia_audio_mixer_get_bus_muted(bus_id: u32) -> u8 {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_set_bus_soloed(bus_id: u32, soloed: u8) -> StatusCode {
+    if soloed > 1 {
+        set_last_error("soloed must be 0 or 1");
+        return StatusCode::InvalidArgument;
+    }
+    mutate(|mixer| mixer.set_bus_soloed(BusId(bus_id), soloed != 0))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_get_bus_soloed(bus_id: u32) -> u8 {
+    read_bus(bus_id, |bus| u8::from(bus.soloed)).unwrap_or(FFI_ERROR_BOOL)
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_set_bus_paused(bus_id: u32, paused: u8) -> StatusCode {
     if paused > 1 {
         set_last_error("paused must be 0 or 1");

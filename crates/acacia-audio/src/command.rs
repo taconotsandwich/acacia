@@ -289,6 +289,10 @@ pub enum AudioCommand {
         bus_id: BusId,
         muted: bool,
     },
+    SetBusSolo {
+        bus_id: BusId,
+        soloed: bool,
+    },
     SetBusPause {
         bus_id: BusId,
         paused: bool,

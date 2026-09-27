@@ -204,6 +204,13 @@ public class AudioApiTests
     }
 
     [Fact]
+    public void AudioBusSoloRequiresAnAudioWorld()
+    {
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.Soloed);
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.MusicBus.Soloed = true);
+    }
+
+    [Fact]
     public void AudioSourcesAndListeners_RejectInvalidValuesBeforeNativeCall()
     {
         var entity = new EntityRef(new Entity { Bits = 1 });

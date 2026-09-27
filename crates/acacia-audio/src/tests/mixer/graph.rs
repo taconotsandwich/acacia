@@ -7,6 +7,9 @@ use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 use crate::{AudioCommand, AudioMixer, AudioState, BusId, Fade, VoiceId, VoiceSource, VoiceStart};
 use std::sync::Arc;
 
+#[path = "solo.rs"]
+mod solo;
+
 fn config(buses: Vec<BusConfig>) -> AudioConfig {
     AudioConfig {
         sample_rate: 1000,

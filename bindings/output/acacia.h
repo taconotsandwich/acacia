@@ -1931,6 +1931,8 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_mixer_set_bus_soloed(uint32_t bus_id, uint8_t soloed);
+uint8_t acacia_audio_mixer_get_bus_soloed(uint32_t bus_id);
 acacia_status_code acacia_audio_get_stream_buffers(acacia_audio_stream_buffer_options* out);
 acacia_status_code acacia_audio_set_stream_buffers(const acacia_audio_stream_buffer_options* options);
 acacia_status_code acacia_audio_play_oscillator(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, uint32_t* out);

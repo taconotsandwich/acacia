@@ -14,6 +14,7 @@ pub mod meter;
 pub(crate) mod reclaim;
 pub(crate) mod snapshot_ramp;
 mod snapshots;
+mod solo;
 pub(crate) mod state;
 pub(crate) mod topology;
 pub(crate) mod voice_table;

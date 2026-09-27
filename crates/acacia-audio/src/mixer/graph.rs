@@ -21,6 +21,7 @@ pub struct BusGraph {
     pub buses: Box<[Bus]>,
     pub vcas: Box<[Vca]>,
     pub(crate) layout: GraphLayout,
+    pub(crate) solo: super::solo::SoloRouting,
     default_layout: GraphLayout,
     defaults: Box<[f32]>,
     vca_defaults: Box<[f32]>,
@@ -76,6 +77,7 @@ impl BusGraph {
             })
             .collect();
         Ok(Self {
+            solo: Default::default(),
             effect_configs: std::iter::once(config.master.effects.clone())
                 .chain(config.buses.iter().map(|bus| bus.effects.clone()))
                 .collect(),
@@ -234,6 +236,12 @@ impl BusGraph {
                 compensation.as_deref_mut(),
             );
             if let Some(parent) = route.parent {
+                if !self.solo.bus_route(index, parent as usize) {
+                    if let Some(compensation) = compensation.as_deref_mut() {
+                        compensation.skip_bus(index);
+                    }
+                    continue;
+                }
                 add_bus(
                     &mut self.buses,
                     BusMix {
@@ -262,6 +270,12 @@ impl BusGraph {
                 continue;
             };
             if send.source as usize == source && send.tap == tap && send.level > 0.0 {
+                if !self.solo.bus_route(source, send.target as usize) {
+                    if let Some(compensation) = compensation.as_deref_mut() {
+                        compensation.skip_bus(self.layout.routes.len() + slot);
+                    }
+                    continue;
+                }
                 add_bus(
                     &mut self.buses,
                     BusMix {
@@ -279,6 +293,7 @@ impl BusGraph {
     }
 
     pub(crate) fn reset(&mut self) {
+        self.solo = Default::default();
         self.layout
             .routes
             .copy_from_slice(&self.default_layout.routes);
@@ -292,6 +307,7 @@ impl BusGraph {
             bus.snapshot = Default::default();
             bus.fade_points.disable();
             bus.muted = false;
+            bus.soloed = false;
             bus.paused = false;
             bus.duck_gain = 1.0;
             bus.effects.reset();

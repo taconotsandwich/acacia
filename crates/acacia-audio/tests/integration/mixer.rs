@@ -43,6 +43,46 @@ fn bus_mute_set_and_get() {
 }
 
 #[test]
+fn bus_solo_roundtrips_and_failed_commands_do_not_change_the_mirror() {
+    use acacia_audio::ffi::{acacia_audio_mixer_get_bus_soloed, acacia_audio_mixer_set_bus_soloed};
+    let (mut world, rx) = mixer_world();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_audio_mixer_get_bus_soloed(1), 0);
+        assert_eq!(acacia_audio_mixer_set_bus_soloed(1, 1), StatusCode::Ok);
+        assert_eq!(acacia_audio_mixer_get_bus_soloed(1), 1);
+        assert!(matches!(
+            rx.recv().unwrap(),
+            acacia_audio::AudioCommand::SetBusSolo {
+                bus_id: acacia_audio::BusId(1),
+                soloed: true
+            }
+        ));
+        assert_eq!(
+            acacia_audio_mixer_set_bus_soloed(1, 2),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_mixer_set_bus_soloed(999, 0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_audio_mixer_get_bus_soloed(999), FFI_ERROR_BOOL);
+        assert!(rx.is_empty());
+        drop(rx);
+        assert_eq!(
+            acacia_audio_mixer_set_bus_soloed(1, 0),
+            StatusCode::PoolFull
+        );
+        assert_eq!(acacia_audio_mixer_get_bus_soloed(1), 1);
+    })
+    .expect("no world is bound");
+    assert_eq!(acacia_audio_mixer_get_bus_soloed(1), FFI_ERROR_BOOL);
+    assert_eq!(
+        acacia_audio_mixer_set_bus_soloed(1, 0),
+        StatusCode::InternalError
+    );
+}
+
+#[test]
 fn no_world_bus_getters_return_error_sentinels() {
     assert!(acacia_audio_mixer_get_bus_volume(0).is_nan());
     assert_eq!(acacia_audio_mixer_get_bus_muted(0), FFI_ERROR_BOOL);

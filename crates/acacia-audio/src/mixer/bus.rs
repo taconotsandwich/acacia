@@ -20,6 +20,7 @@ pub struct Bus {
     pub meter: Arc<BusMeter>,
     pub(crate) duck_gain: f32,
     pub muted: bool,
+    pub soloed: bool,
     pub paused: bool,
     pub mix_buffer: Vec<f32>,
 }
@@ -40,6 +41,7 @@ impl Bus {
             meter: Arc::new(BusMeter::default()),
             duck_gain: 1.0,
             muted: false,
+            soloed: false,
             paused: false,
             mix_buffer: vec![0.0; buffer_size],
         }
