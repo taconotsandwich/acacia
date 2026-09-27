@@ -43,6 +43,16 @@ pub struct TypeDef {
     pub csharp_name: String,
     #[serde(default)]
     pub skip_csharp: bool,
+    #[serde(default)]
+    pub web_borrows: Vec<WebBorrow>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WebBorrow {
+    pub pointer: String,
+    /// Omit for an optional pointer to one value; otherwise names an element count.
+    #[serde(default)]
+    pub length: Option<String>,
 }
 
 pub(crate) fn default_repr() -> String {

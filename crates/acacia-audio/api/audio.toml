@@ -374,6 +374,7 @@ fields = [
 
 [[types]]
 name = "AudioEffectPreset"
+web_borrows = [{ pointer = "parameters", length = "parameter_count" }, { pointer = "impulse", length = "impulse_length" }]
 kind = "struct"
 generate_ffi = true
 csharp_name = "FfiAudioEffectPreset"
@@ -399,6 +400,7 @@ fields = [
 
 [[types]]
 name = "AudioVoicePreset"
+web_borrows = [{ pointer = "effects", length = "effect_count" }, { pointer = "sends", length = "send_count" }]
 kind = "struct"
 generate_ffi = true
 csharp_name = "FfiAudioVoicePreset"

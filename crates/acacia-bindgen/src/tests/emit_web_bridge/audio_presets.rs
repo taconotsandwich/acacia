@@ -1,0 +1,99 @@
+#[test]
+fn audio_presets_relocate_nested_arrays_and_release_every_temporary_on_failure() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let model = ApiModel::load_workspace(&root).unwrap();
+    let mut script = emit_web_bridge_js(&model);
+    script.push_str(r#"
+const managed = new Uint8Array(8192);
+const native = new Uint8Array(65536);
+const dot = new DataView(managed.buffer);
+const view = new DataView(native.buffer);
+const allocations = new Map();
+let next = 1024;
+let fail = false;
+let allocationsBeforeFailure = Infinity;
+function allocation(pointer, size) {
+  if (pointer < 1024 || allocations.get(pointer) !== size) throw new Error('foreign pointer or wrong size');
+}
+function checkPreset(pointer) {
+  allocation(pointer, 16);
+  const effects = view.getUint32(pointer, true);
+  const sends = view.getUint32(pointer + 4, true);
+  if (view.getUint32(pointer + 8, true) !== 2 || view.getUint32(pointer + 12, true) !== 1) throw new Error('preset counts');
+  allocation(effects, 40);
+  allocation(sends, 12);
+  if (view.getUint32(sends, true) !== 7 || view.getFloat32(sends + 4, true) !== 0.5) throw new Error('send values');
+  const parameters = view.getUint32(effects, true);
+  const impulse = view.getUint32(effects + 4, true);
+  allocation(parameters, 16);
+  allocation(impulse, 4);
+  if (view.getUint32(parameters + 8, true) !== 3 || view.getFloat32(parameters + 12, true) !== -6) throw new Error('effect parameters');
+  if (new TextDecoder().decode(native.subarray(impulse, impulse + 4)) !== 'hall') throw new Error('impulse key');
+  if (view.getUint32(effects + 20, true) !== 0 || view.getUint32(effects + 24, true) !== 0) throw new Error('empty arrays');
+}
+const rust = {
+  memory: { buffer: native.buffer },
+  acacia_web_bridge_alloc(size, align) {
+    if (--allocationsBeforeFailure < 0) throw new Error('allocation failed');
+    next = Math.ceil(next / align) * align;
+    const pointer = next;
+    next += size;
+    allocations.set(pointer, size);
+    return pointer;
+  },
+  acacia_web_bridge_free(pointer, size) {
+    if (allocations.get(pointer) !== size) throw new Error('wrong free');
+    allocations.delete(pointer);
+  },
+  acacia_audio_play(asset, options, spatializer, spatializerLength, preset, out) {
+    allocation(options, 80);
+    if (spatializer !== 0 || spatializerLength !== 0) throw new Error('absent name');
+    checkPreset(preset);
+    if (fail) throw new Error('native failed');
+    view.setUint32(out, 42, true);
+    return 0;
+  },
+  acacia_audio_voice_apply_preset(voice, preset) {
+    if (voice !== 42) throw new Error('voice');
+    checkPreset(preset);
+    return 0;
+  },
+};
+dot.setUint32(256, 320, true);
+dot.setUint32(260, 384, true);
+dot.setUint32(264, 2, true);
+dot.setUint32(268, 1, true);
+dot.setUint32(320, 416, true);
+dot.setUint32(324, 448, true);
+dot.setUint32(328, 2, true);
+dot.setUint32(332, 4, true);
+dot.setUint8(336, 17);
+dot.setUint8(356, 8);
+dot.setUint32(384, 7, true);
+dot.setFloat32(388, 0.5, true);
+dot.setUint32(424, 3, true);
+dot.setFloat32(428, -6, true);
+managed.set(new TextEncoder().encode('hall'), 448);
+const before = managed.slice(64, 452);
+const bridge = installAcaciaWebBridge(rust);
+const call = (preset = 256) => bridge.invoke('acacia_audio_play', () => managed, () => 0, () => {}, [7n, 64, 0, 0, preset, 512]);
+call();
+bridge.invoke('acacia_audio_voice_apply_preset', () => managed, () => 0, () => {}, [42, 256]);
+if (dot.getUint32(512, true) !== 42 || allocations.size !== 0) throw new Error('call result or leaked memory');
+if (!before.every((value, index) => value === managed[64 + index])) throw new Error('managed input changed');
+fail = true;
+try { call(); throw new Error('expected failure'); } catch (error) { if (error.message !== 'native failed') throw error; }
+if (allocations.size !== 0) throw new Error('native failure leaked');
+fail = false;
+allocationsBeforeFailure = 3;
+try { call(); throw new Error('expected allocation failure'); } catch (error) { if (error.message !== 'allocation failed') throw error; }
+if (allocations.size !== 0) throw new Error('allocation failure leaked');
+allocationsBeforeFailure = Infinity;
+dot.setUint32(320, 8190, true);
+try { call(); throw new Error('expected invalid borrow'); } catch (error) { if (!error.message.includes('Invalid borrowed memory')) throw error; }
+if (allocations.size !== 0) throw new Error('invalid nested pointer leaked');
+try { call(8190); throw new Error('expected invalid preset'); } catch (error) { if (!error.message.includes('Invalid pointer memory')) throw error; }
+if (allocations.size !== 0) throw new Error('invalid preset leaked');
+"#);
+    run_js_module(&script);
+}

@@ -30,6 +30,7 @@ pub fn emit_web_bridge_js(model: &ApiModel) -> String {
         emit_function_spec_js(model, func, &mut out);
     }
     out.push_str("};\n\n");
+    out.push_str(include_str!("borrows.js"));
     out.push_str(&WEB_BRIDGE_JS_RUNTIME.replace(
         "__ACACIA_MANAGED_ABI_V1__",
         &crate::WEB_MANAGED_ABI_V1.to_string(),
@@ -250,6 +251,9 @@ fn emit_function_spec_js(model: &ApiModel, func: &FunctionDesc, out: &mut String
                 }
                 if let Some(index) = spec.length_multiplier {
                     parts.push(format!("lengthMultiplier: {index}"));
+                }
+                if !spec.borrows.is_empty() {
+                    parts.push(format!("borrows: {}", borrowed_fields_js(&spec.borrows)));
                 }
                 if spec.c_string_array {
                     parts.push("cStringArray: true".to_string());

@@ -97,8 +97,22 @@ class AcaciaWebBridge {
     if (dotPtr === 0 || byteLength === 0) {
       return { kind: "none", rustArg: 0 };
     }
+    if (!Number.isSafeInteger(dotPtr) || dotPtr < 0 || !Number.isSafeInteger(byteLength)
+        || byteLength < 0 || dotPtr > dotHeap.length || byteLength > dotHeap.length - dotPtr) {
+      throw new Error(`Invalid pointer memory in ${name}`);
+    }
     const rustPtr = this.rustMalloc(byteLength, param.align);
     this.rustHeap().set(dotHeap.subarray(dotPtr, dotPtr + byteLength), rustPtr);
+    if (param.borrows) {
+      const item = { kind: "many", rustArg: rustPtr, allocations: [{ ptr: rustPtr, size: byteLength, align: param.align }] };
+      try {
+        copyBorrowedTree(this, name, param.borrows, dotPtr, rustPtr, byteLength / param.size, param.size, dotHeap, item.allocations);
+        return item;
+      } catch (error) {
+        this.releasePrepared(item);
+        throw error;
+      }
+    }
     return {
       kind: "ptr",
       rustArg: rustPtr,

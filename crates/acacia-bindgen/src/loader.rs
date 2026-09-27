@@ -112,6 +112,12 @@ pub enum LoadError {
         parameter: String,
         length: String,
     },
+    #[error("invalid web borrow {pointer}/{length:?} in {ty}")]
+    InvalidWebBorrow {
+        ty: String,
+        pointer: String,
+        length: Option<String>,
+    },
 }
 
 /// The merged result of every API descriptor, from every registered source.
@@ -327,6 +333,28 @@ impl ApiModel {
 
         // Validate type references in struct fields.
         for ty in &self.types {
+            for slice in &ty.web_borrows {
+                if ty.kind != TypeKind::Struct
+                    || !ty.fields.iter().any(|field| {
+                        field.name == slice.pointer
+                            && field
+                                .ty
+                                .strip_prefix("*const ")
+                                .is_some_and(|base| base != "void" && known_types.contains(base))
+                    })
+                    || slice.length.as_ref().is_some_and(|length| {
+                        !ty.fields.iter().any(|field| {
+                            field.name == *length && matches!(field.ty.as_str(), "u32" | "usize")
+                        })
+                    })
+                {
+                    return Err(LoadError::InvalidWebBorrow {
+                        ty: ty.name.clone(),
+                        pointer: slice.pointer.clone(),
+                        length: slice.length.clone(),
+                    });
+                }
+            }
             for field in &ty.fields {
                 let fty = strip_pointer(&field.ty);
                 if !known_types.contains(fty) {
@@ -335,6 +363,51 @@ impl ApiModel {
             }
         }
 
+        for ty in &self.types {
+            self.validate_borrow_tree(ty, &mut Vec::new())?;
+        }
+
+        Ok(())
+    }
+
+    fn validate_borrow_tree(&self, ty: &TypeDef, path: &mut Vec<String>) -> Result<(), LoadError> {
+        if !path.is_empty() || !ty.web_borrows.is_empty() {
+            for field in &ty.fields {
+                if field.ty.starts_with('*')
+                    && !ty
+                        .web_borrows
+                        .iter()
+                        .any(|borrow| borrow.pointer == field.name)
+                {
+                    return Err(LoadError::InvalidWebBorrow {
+                        ty: ty.name.clone(),
+                        pointer: field.name.clone(),
+                        length: None,
+                    });
+                }
+            }
+        }
+        for borrow in &ty.web_borrows {
+            let field = ty
+                .fields
+                .iter()
+                .find(|field| field.name == borrow.pointer)
+                .unwrap();
+            let base = field.ty.strip_prefix("*const ").unwrap();
+            let Some(child) = self.types.iter().find(|child| child.name == base) else {
+                continue;
+            };
+            if path.len() >= 16 || child.name == ty.name || path.contains(&child.name) {
+                return Err(LoadError::InvalidWebBorrow {
+                    ty: ty.name.clone(),
+                    pointer: borrow.pointer.clone(),
+                    length: borrow.length.clone(),
+                });
+            }
+            path.push(ty.name.clone());
+            self.validate_borrow_tree(child, path)?;
+            path.pop();
+        }
         Ok(())
     }
 }

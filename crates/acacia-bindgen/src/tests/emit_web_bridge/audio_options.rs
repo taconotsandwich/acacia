@@ -64,6 +64,10 @@ fail = true;
 try { call(); throw new Error('failure swallowed'); }
 catch (error) { if (error.message !== 'native failure') throw error; }
 if (allocations.size !== 0) throw new Error('failure leaked temporaries');
+nameArgs = [4095, name.length];
+try { call(); throw new Error('invalid slice accepted'); }
+catch (error) { if (!error.message.includes('Invalid pointer memory')) throw error; }
+if (allocations.size !== 0) throw new Error('invalid slice leaked temporaries');
 "#);
     run_js_module(&script);
 }

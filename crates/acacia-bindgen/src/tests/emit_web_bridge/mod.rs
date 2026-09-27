@@ -7,3 +7,4 @@ include!("audio_options.rs");
 include!("single_outputs.rs");
 include!("handles.rs");
 include!("fn_pointers.rs");
+include!("audio_presets.rs");
