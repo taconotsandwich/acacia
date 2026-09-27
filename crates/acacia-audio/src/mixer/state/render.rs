@@ -61,6 +61,7 @@ impl MixerEngine {
                 self.scheduled_voices.next_dsp_sample(),
                 self.next_transport_sample(),
                 self.next_stop_sample(),
+                self.next_transition_sample(dispatch_sample),
             ];
             for next_sample in boundaries.into_iter().flatten() {
                 let frames_until = next_sample.saturating_sub(dispatch_sample);
@@ -96,6 +97,7 @@ impl MixerEngine {
         self.dispatch_scheduled_at(dispatch_sample);
         self.apply_transport_at(dispatch_sample);
         self.apply_stops_at(dispatch_sample);
+        self.apply_transitions_at(dispatch_sample);
         self.prepare_groups(dispatch_sample);
         self.graph.solo =
             crate::mixer::solo::SoloRouting::prepare(&self.graph, &self.active_voices);
@@ -263,6 +265,7 @@ impl MixerEngine {
             }
         }
         active_voices.record_removed_slots(finished_voices);
+        self.finish_transition_stops(dispatch_sample.saturating_add(frames as u64));
 
         self.graph.process(
             frames,

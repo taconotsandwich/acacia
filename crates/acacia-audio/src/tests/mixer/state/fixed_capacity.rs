@@ -251,13 +251,14 @@ fn reclaim_saturation_returns_ownership_and_reserves_room_to_finish_voices() {
     use crate::test_allocation::measure_memory_operations;
 
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
-    let reclaim_capacity = 2 * mixer.active_voices.capacity() + 64;
     mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0)).unwrap();
 
-    for _ in 0..reclaim_capacity * 2 - 3 {
-        mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0)).unwrap();
+    for _ in 0..10_000 {
+        if mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0)).is_err() {
+            break;
+        }
     }
-    assert_eq!(mixer.diagnostics().reclaim_overflow, 0);
+    assert_eq!(mixer.diagnostics().reclaim_overflow, 1);
 
     let overflow_command = fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0);
     let mut deferred = None;
@@ -267,7 +268,7 @@ fn reclaim_saturation_returns_ownership_and_reserves_room_to_finish_voices() {
     });
     assert_eq!(overflow_operations.allocations, 0);
     assert_eq!(overflow_operations.deallocations, 0);
-    assert_eq!(mixer.diagnostics().reclaim_overflow, 1);
+    assert_eq!(mixer.diagnostics().reclaim_overflow, 2);
     assert!(mixer.active_voices.is_empty());
     mixer.drain_reclaims();
     mixer.apply_command(deferred.unwrap()).unwrap();

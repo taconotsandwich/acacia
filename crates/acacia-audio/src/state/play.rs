@@ -13,6 +13,7 @@ use crate::{AudioClip, AudioClipData, AudioError, Placement, PlayOptions, VoiceI
 mod command;
 mod group;
 mod prepare;
+mod transition;
 
 const MAX_SOURCE_CHANNELS: u16 = 8;
 const MAX_RATE_RATIO: f32 = 4.0;

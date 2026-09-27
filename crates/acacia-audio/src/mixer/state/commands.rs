@@ -14,6 +14,11 @@ impl MixerEngine {
     #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
     pub fn apply_command(&mut self, mut command: AudioCommand) -> Result<(), AudioCommand> {
         let objects = match &command {
+            AudioCommand::StopVoice { voice_id, .. }
+            | AudioCommand::StopVoiceAt { voice_id, .. } => self.transition_reclaims(*voice_id),
+            AudioCommand::TransitionGroup(group) => {
+                2 + group.old.len().min(crate::command::MAX_GROUP_VOICES)
+            }
             AudioCommand::PlayGroup(group) => {
                 1 + 2 * group.commands.len().min(crate::command::MAX_GROUP_VOICES)
             }
@@ -26,6 +31,12 @@ impl MixerEngine {
             command.route_delivery(queue.clone());
         }
         if self.command_exceeds_render_limits(&command) {
+            if let AudioCommand::TransitionGroup(group) = &command {
+                let now = self.clock.current_samples();
+                for &id in &group.old {
+                    self.stop_voice(id, crate::Fade::NONE, now);
+                }
+            }
             self.diagnostics.reject_voice();
             command.report_retired(PlaybackState::Rejected, self.clock.current_samples());
             self.reclaimer.defer(Reclaim::Command(command));
@@ -38,6 +49,7 @@ impl MixerEngine {
 
     fn apply_prepared_command(&mut self, command: AudioCommand) {
         match command {
+            AudioCommand::TransitionGroup(group) => self.install_transition(group),
             AudioCommand::PlayGroup(mut group) => {
                 for slot in &mut group.commands {
                     let command = slot.take().expect("validated group start");
@@ -164,6 +176,7 @@ impl MixerEngine {
                 self.stop_voice_at(voice_id, dsp_sample, fade);
             }
             AudioCommand::PauseVoice { voice_id } => {
+                self.pause_transition_sources(voice_id, true);
                 let sample = self.clock.current_samples();
                 if let Some(voice) = self.voice_mut(&voice_id)
                     && voice.state != VoiceState::Stopping
@@ -173,8 +186,14 @@ impl MixerEngine {
                 }
             }
             AudioCommand::ResumeVoice { voice_id } => {
+                self.pause_transition_sources(voice_id, false);
                 let sample = self.clock.current_samples();
-                let scheduled = self.scheduled_voices.get_mut(&voice_id).is_some();
+                let scheduled = self.scheduled_voices.get_mut(&voice_id).is_some()
+                    || self
+                        .transitions
+                        .iter()
+                        .flatten()
+                        .any(|group| group.contains(voice_id));
                 if let Some(voice) = self.voice_mut(&voice_id)
                     && voice.state == VoiceState::Paused
                 {
@@ -495,7 +514,7 @@ impl MixerEngine {
         }
     }
 
-    fn insert_active(&mut self, voice: ActiveVoice, sample: u64) {
+    pub(super) fn insert_active(&mut self, voice: ActiveVoice, sample: u64) {
         voice.report(
             if voice.state == VoiceState::Paused {
                 PlaybackState::Paused
@@ -544,9 +563,14 @@ impl MixerEngine {
         if let Some(voice) = self.active_voices.get_mut(voice_id) {
             return Some(voice);
         }
-        self.scheduled_voices
-            .get_mut(voice_id)
-            .map(|scheduled| &mut scheduled.voice)
+        if let Some(scheduled) = self.scheduled_voices.get_mut(voice_id) {
+            return Some(&mut scheduled.voice);
+        }
+        self.transitions
+            .iter_mut()
+            .flatten()
+            .flat_map(|group| group.voices.iter_mut().flatten())
+            .find(|voice| voice.id == *voice_id)
     }
 }
 

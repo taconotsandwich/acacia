@@ -57,6 +57,8 @@ pub enum Instrument {
     /// measures output time; each layer keeps its own pitched clip playhead.
     /// All layers wait for stream priming. The timeline begins at their actual
     /// output start; rejecting a member before that start cancels the group.
+    /// Seeking restarts each clip at the requested output time multiplied by
+    /// its current effective pitch, including layers that already finished.
     Layered {
         layers: Vec<EventLayer>,
     },

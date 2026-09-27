@@ -27,6 +27,9 @@ impl MixerEngine {
     /// Stop `voice_id` now. A scheduled voice never starts; an active one
     /// fades out over `fade`, or leaves at once without one.
     pub(super) fn stop_voice(&mut self, voice_id: VoiceId, fade: Fade, sample: u64) {
+        if self.stop_transition(voice_id, fade, sample) {
+            return;
+        }
         if let Some(scheduled) = self.scheduled_voices.take(&voice_id) {
             scheduled.voice.report(PlaybackState::Stopped, sample);
             self.reclaimer.defer(Reclaim::Voice(scheduled.voice));

@@ -1,0 +1,95 @@
+use super::*;
+use crate::mixer::state::{ActiveVoice, VoiceSampleSource};
+
+/// Replacement voices prepared off the render thread for one event transport jump.
+#[derive(Debug)]
+pub struct VoiceTransition {
+    pub(crate) voices: Box<[Option<ActiveVoice>]>,
+    pub(crate) old: Box<[VoiceId]>,
+    pub(crate) start: Arc<crate::voice::group::GroupStart>,
+    pub(crate) at: u64,
+    pub(crate) fade: Fade,
+    pub(crate) rate: u32,
+    pub(crate) stopping: bool,
+}
+
+impl VoiceTransition {
+    pub(crate) fn contains(&self, id: VoiceId) -> bool {
+        self.voices.iter().flatten().any(|voice| voice.id == id)
+    }
+
+    pub(crate) fn report(&self, state: crate::PlaybackState, sample: u64) {
+        if state.is_terminal() {
+            self.start.cancel();
+        }
+        for voice in self.voices.iter().flatten() {
+            voice.report(state, sample);
+        }
+    }
+
+    pub(crate) fn route_delivery(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue) {
+        for voice in self.voices.iter_mut().flatten() {
+            if let Some(monitor) = &mut voice.monitor {
+                monitor.route_delivery(queue.clone());
+            }
+            if let VoiceSampleSource::Stream(source) = &mut voice.sample_source {
+                source.route_delivery(queue.clone());
+            }
+            if let Some(release) = &mut voice.release_source {
+                release.route_delivery(queue.clone());
+            }
+        }
+    }
+}
+
+impl ActiveVoice {
+    /// Claims streams and constructs replacement render state on the game thread.
+    pub(crate) fn from_prepared(
+        command: AudioCommand,
+        rate: u32,
+    ) -> Result<Self, crate::AudioError> {
+        Ok(match command {
+            AudioCommand::PlayVoice {
+                voice_id,
+                clip_data,
+                clip_sample_rate,
+                clip_channels,
+                start,
+                ..
+            } => Self::new(
+                voice_id,
+                VoiceSampleSource::Buffer(clip_data),
+                clip_sample_rate,
+                clip_channels,
+                start,
+                rate,
+                4.0,
+            ),
+            AudioCommand::PlayStream {
+                voice_id,
+                stream,
+                release,
+                start,
+            } => {
+                let source = stream.claim();
+                let (source_rate, channels) = (source.sample_rate(), source.channels());
+                let mut voice = Self::new(
+                    voice_id,
+                    VoiceSampleSource::Stream(source),
+                    source_rate,
+                    channels,
+                    start,
+                    rate,
+                    4.0,
+                );
+                voice.release_source = release.map(|release| release.claim());
+                voice
+            }
+            _ => {
+                return Err(crate::AudioError::InvalidEvent(
+                    "replacement must be a clip voice".into(),
+                ));
+            }
+        })
+    }
+}

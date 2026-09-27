@@ -286,13 +286,10 @@ impl AudioEvents {
         let instance = self.instance_mut(id)?;
         if matches!(
             instance.definition.instrument,
-            Instrument::Scatterer { .. }
-                | Instrument::Layered { .. }
-                | Instrument::Snapshot { .. }
-                | Instrument::Command { .. }
+            Instrument::Scatterer { .. } | Instrument::Snapshot { .. } | Instrument::Command { .. }
         ) {
             return Err(invalid(
-                "scatterer, layered, snapshot and command events have no seekable timeline",
+                "scatterer, snapshot and command events have no seekable timeline",
             ));
         }
         let child = instance.nested.child;

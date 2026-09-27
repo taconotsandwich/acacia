@@ -7,6 +7,8 @@ use crate::voice::stream::StreamingVoiceConsumer;
 use crate::{BusId, VoiceId};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
+mod transition;
+pub use transition::VoiceTransition;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpatialParams {
@@ -91,6 +93,9 @@ pub struct VoiceGroup {
 
 impl AudioCommand {
     pub(crate) fn route_delivery(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue) {
+        if let Self::TransitionGroup(group) = self {
+            group.route_delivery(queue.clone());
+        }
         if let Self::PlayGroup(group) = self {
             for command in group.commands.iter_mut().flatten() {
                 command.route_delivery(queue.clone());
@@ -117,6 +122,9 @@ impl AudioCommand {
         }
     }
     pub(crate) fn report_retired(&self, state: crate::PlaybackState, sample: u64) {
+        if let Self::TransitionGroup(group) = self {
+            group.report(state, sample);
+        }
         if let Self::PlayGroup(group) = self {
             group.start.cancel();
             for command in group.commands.iter().flatten() {
@@ -136,6 +144,7 @@ impl AudioCommand {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum AudioCommand {
+    TransitionGroup(Box<VoiceTransition>),
     PlayGroup(VoiceGroup),
     PlayOscillator {
         voice_id: VoiceId,

@@ -92,6 +92,24 @@ pitch = 2.0
                 .try_iter()
                 .all(|command| matches!(command, AudioCommand::ResumeVoice { .. }))
         );
+        assert_eq!(
+            acacia_audio_event_set_timeline_position(id, 0.002),
+            StatusCode::Ok
+        );
+        scope.with_mut(update);
+        assert_eq!(acacia_audio_event_get_timeline_position(id), 0.002);
+        let transition = receiver.recv().unwrap();
+        assert!(matches!(transition, AudioCommand::TransitionGroup(_)));
+        #[cfg(feature = "test-support")]
+        {
+            let mut engine =
+                acacia_audio::testing::MixerEngine::new_from_config(&AudioConfig::default());
+            engine.apply_command(transition).unwrap();
+            let mut output = [0.0; 256];
+            engine.render(&mut output, 128, 2, 48_000);
+            let expected = 0.5 * std::f32::consts::FRAC_1_SQRT_2 * 0.375;
+            assert!((output[254] - expected).abs() < 1e-6);
+        }
         assert_eq!(acacia_audio_event_stop(id, 0, 0), StatusCode::Ok);
         scope.with_mut(update);
         assert_eq!(receiver.len(), 2);

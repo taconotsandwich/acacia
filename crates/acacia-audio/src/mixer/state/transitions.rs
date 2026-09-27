@@ -1,0 +1,229 @@
+use super::*;
+use crate::command::{AudioCommand, VoiceTransition};
+use crate::{Fade, PlaybackState};
+
+impl MixerEngine {
+    pub(super) fn install_transition(&mut self, mut group: Box<VoiceTransition>) {
+        let now = self.clock.current_samples();
+        // A newer seek supersedes a queued seek and inherits the original
+        // sounding voices. Neither replacement group has rendered yet.
+        for slot in &mut self.transitions {
+            if slot
+                .as_ref()
+                .is_some_and(|previous| group.old.iter().any(|id| previous.contains(*id)))
+            {
+                let mut previous = slot.take().expect("matched transition");
+                std::mem::swap(&mut group.old, &mut previous.old);
+                previous.report(PlaybackState::Stopped, now);
+                self.reclaimer
+                    .defer(Reclaim::Command(AudioCommand::TransitionGroup(previous)));
+                break;
+            }
+        }
+        let pending: usize = self
+            .transitions
+            .iter()
+            .flatten()
+            .map(|group| group.voices.len())
+            .sum();
+        let index = self
+            .transitions
+            .iter()
+            .position(Option::is_none)
+            .filter(|_| pending + group.voices.len() <= self.active_voices.slots().len());
+        let Some(index) = index else {
+            group.report(PlaybackState::Rejected, now);
+            self.diagnostics.reject_voice();
+            for &id in &group.old {
+                self.stop_voice(id, Fade::NONE, now);
+            }
+            self.reclaimer
+                .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
+            return;
+        };
+        let duration = group.fade.duration_samples(self.output_sample_rate);
+        let mut sounding = false;
+        for &id in &group.old {
+            if let Some(scheduled) = self.scheduled_voices.get_mut(&id) {
+                group.at = group.at.max(scheduled.dsp_sample);
+            }
+            if let Some(voice) = self.active_voices.get_mut(&id)
+                && voice
+                    .group_start
+                    .as_ref()
+                    .is_none_or(|gate| gate.sample().is_some())
+            {
+                sounding = true;
+                voice.seek_ramp = FadeState::new_transition(
+                    voice.seek_ramp.current,
+                    0.0,
+                    duration,
+                    group.fade.shape,
+                );
+            }
+        }
+        if sounding {
+            group.at = group.at.max(now.saturating_add(u64::from(duration)));
+        }
+        group.report(PlaybackState::Scheduled, now);
+        self.transitions[index] = Some(group);
+    }
+
+    pub(super) fn next_transition_sample(&self, now: u64) -> Option<u64> {
+        self.transitions
+            .iter()
+            .flatten()
+            .filter(|group| !group.stopping)
+            .flat_map(|group| {
+                std::iter::once(group.at).chain(
+                    group
+                        .voices
+                        .iter()
+                        .flatten()
+                        .filter_map(|voice| voice.pending_stop.map(|stop| stop.at)),
+                )
+            })
+            .filter(|sample| *sample > now)
+            .min()
+    }
+
+    pub(super) fn apply_transitions_at(&mut self, sample: u64) {
+        for index in 0..self.transitions.len() {
+            let Some(group) = self.transitions[index].as_ref() else {
+                continue;
+            };
+            if group.stopping {
+                continue;
+            }
+            if let Some((id, stop)) = group.voices.iter().flatten().find_map(|voice| {
+                voice
+                    .pending_stop
+                    .filter(|stop| stop.at <= sample)
+                    .map(|stop| (voice.id, stop))
+            }) {
+                self.stop_transition(id, stop.fade, sample);
+                continue;
+            }
+            if sample < group.at {
+                continue;
+            }
+            if !group.start.primed() && !group.start.cancelled() {
+                continue;
+            }
+            let mut group = self.transitions[index].take().expect("ready transition");
+            for &id in &group.old {
+                self.stop_voice(id, Fade::NONE, sample);
+            }
+            if group.start.cancelled() {
+                group.report(PlaybackState::Stopped, sample);
+            } else {
+                for voice in &mut group.voices {
+                    let mut voice = voice.take().expect("prepared transition member");
+                    voice.group_start = Some(Arc::clone(&group.start));
+                    self.insert_active(voice, sample);
+                }
+            }
+            self.reclaimer
+                .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
+        }
+    }
+
+    pub(super) fn transition_reclaims(&self, id: VoiceId) -> usize {
+        self.transitions
+            .iter()
+            .flatten()
+            .find(|group| group.contains(id))
+            .map_or(2, |group| group.old.len() + 1)
+    }
+
+    pub(super) fn finish_transition_stops(&mut self, sample: u64) {
+        for slot in &mut self.transitions {
+            let finished = slot.as_ref().is_some_and(|group| {
+                group.stopping
+                    && !group.old.iter().any(|id| {
+                        self.active_voices
+                            .slots()
+                            .iter()
+                            .flatten()
+                            .any(|voice| voice.id == *id)
+                    })
+            });
+            if finished {
+                let group = slot.take().expect("finished transition stop");
+                group.report(PlaybackState::Stopped, sample);
+                self.reclaimer
+                    .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
+            }
+        }
+    }
+
+    pub(super) fn stop_transition(&mut self, id: VoiceId, fade: Fade, sample: u64) -> bool {
+        let Some(index) = self
+            .transitions
+            .iter()
+            .position(|group| group.as_ref().is_some_and(|group| group.contains(id)))
+        else {
+            return false;
+        };
+        let mut group = self.transitions[index].take().expect("matched transition");
+        if group.stopping {
+            self.transitions[index] = Some(group);
+            return true;
+        }
+        for &old in &group.old {
+            self.stop_voice(old, fade, sample);
+        }
+        if fade.duration_samples(self.output_sample_rate) > 0
+            && group.old.iter().any(|id| {
+                self.active_voices
+                    .slots()
+                    .iter()
+                    .flatten()
+                    .any(|voice| voice.id == *id)
+            })
+        {
+            group.stopping = true;
+            group.start.cancel();
+            group.report(PlaybackState::Stopping, sample);
+            self.transitions[index] = Some(group);
+            return true;
+        }
+        group.report(PlaybackState::Stopped, sample);
+        self.reclaimer
+            .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
+        true
+    }
+
+    pub(super) fn pause_transition_sources(&mut self, id: VoiceId, paused: bool) {
+        let Some(group) = self
+            .transitions
+            .iter()
+            .flatten()
+            .find(|group| group.contains(id))
+        else {
+            return;
+        };
+        for &old in &group.old {
+            let voice = self.active_voices.get_mut(&old).or_else(|| {
+                self.scheduled_voices
+                    .get_mut(&old)
+                    .map(|entry| &mut entry.voice)
+            });
+            if let Some(voice) = voice.filter(|voice| voice.state != VoiceState::Stopping) {
+                voice.state = if paused {
+                    VoiceState::Paused
+                } else {
+                    VoiceState::Playing
+                };
+                voice.report(
+                    if paused {
+                        PlaybackState::Paused
+                    } else {
+                        PlaybackState::Playing
+                    },
+                    self.clock.current_samples(),
+                );
+            }
+        }
+    }
+}

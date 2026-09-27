@@ -9,7 +9,29 @@ impl MixerEngine {
         clip_channels: u16,
         start: VoiceStart,
     ) -> ActiveVoice {
-        let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
+        ActiveVoice::new(
+            id,
+            sample_source,
+            clip_sample_rate,
+            clip_channels,
+            start,
+            self.output_sample_rate,
+            self.render_limits.max_pitch,
+        )
+    }
+}
+
+impl ActiveVoice {
+    pub(crate) fn new(
+        id: VoiceId,
+        sample_source: VoiceSampleSource,
+        clip_sample_rate: u32,
+        clip_channels: u16,
+        start: VoiceStart,
+        output_sample_rate: u32,
+        max_pitch: f32,
+    ) -> Self {
+        let pitch = clamp_pitch(start.pitch, max_pitch);
         let volume = sanitize_volume(start.volume);
         let mut voice = ActiveVoice {
             group_start: None,
@@ -50,7 +72,7 @@ impl MixerEngine {
             loop_region: start.loop_region,
             state: VoiceState::Playing,
             fade: FadeState::new_fade_in(
-                start.fade_in.duration_samples(self.output_sample_rate),
+                start.fade_in.duration_samples(output_sample_rate),
                 start.fade_in.shape,
             ),
             seek_ramp: FadeState::new_instant(1.0),

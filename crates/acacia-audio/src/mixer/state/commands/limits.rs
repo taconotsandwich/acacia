@@ -2,6 +2,22 @@ use super::*;
 
 impl MixerEngine {
     pub(super) fn command_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
+        if let AudioCommand::TransitionGroup(group) = command {
+            return group.rate != self.output_sample_rate
+                || group.voices.is_empty()
+                || group.voices.len() > crate::command::MAX_GROUP_VOICES
+                || group.old.len() > crate::command::MAX_GROUP_VOICES
+                || group.voices.iter().any(|voice| {
+                    voice.as_ref().is_none_or(|voice| {
+                        voice.clip_sample_rate == 0
+                            || voice.clip_channels == 0
+                            || voice.clip_channels > self.render_limits.max_source_channels
+                            || f64::from(voice.clip_sample_rate)
+                                / f64::from(self.output_sample_rate)
+                                > f64::from(self.render_limits.max_rate_ratio)
+                    })
+                });
+        }
         if let AudioCommand::PlayGroup(group) = command {
             return group.commands.is_empty()
                 || group.commands.len() > crate::command::MAX_GROUP_VOICES

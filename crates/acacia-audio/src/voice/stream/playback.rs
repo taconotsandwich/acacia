@@ -73,6 +73,10 @@ impl StreamingVoiceConsumer {
 }
 
 impl StreamingVoiceSource {
+    pub(crate) fn route_delivery(&mut self, queue: DeliveryQueue) {
+        self.ring.deferred_playback.store(true, Ordering::Release);
+        self.delivery = Some(queue);
+    }
     pub(crate) fn stage_playback(
         &self,
         sample: u64,

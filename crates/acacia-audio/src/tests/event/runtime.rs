@@ -11,6 +11,10 @@ mod effects;
 #[cfg(feature = "ffi")]
 #[path = "runtime/ffi_notices.rs"]
 mod ffi_notices;
+#[path = "runtime/layer_seek.rs"]
+mod layer_seek;
+#[path = "runtime/layer_stream_seek.rs"]
+mod layer_stream_seek;
 #[path = "runtime/layers.rs"]
 mod layers;
 #[path = "runtime/modulation.rs"]

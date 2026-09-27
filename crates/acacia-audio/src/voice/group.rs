@@ -23,12 +23,7 @@ impl GroupStart {
     }
 
     pub(crate) fn prepare(&self, sample: u64) {
-        if self.sample.load(Ordering::Acquire) == WAITING
-            && self
-                .producers
-                .iter()
-                .all(|primed| primed.load(Ordering::Acquire))
-        {
+        if self.sample.load(Ordering::Acquire) == WAITING && self.primed() {
             let _ = self.sample.compare_exchange(
                 WAITING,
                 sample.min(CANCELLED - 1),
@@ -36,6 +31,12 @@ impl GroupStart {
                 Ordering::Acquire,
             );
         }
+    }
+
+    pub(crate) fn primed(&self) -> bool {
+        self.producers
+            .iter()
+            .all(|primed| primed.load(Ordering::Acquire))
     }
 
     pub(crate) fn cancel(&self) {

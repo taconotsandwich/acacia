@@ -57,7 +57,7 @@ impl Reclaimer {
             sender,
             pending: pending.into_boxed_slice(),
             diagnostics,
-            voice_reserve: 2 * physical_voices.clamp(1, MAX_PHYSICAL_VOICES),
+            voice_reserve: 4 * physical_voices.clamp(1, MAX_PHYSICAL_VOICES),
         }
     }
 
@@ -68,7 +68,9 @@ impl Reclaimer {
     pub(crate) fn prepare_objects(&mut self, objects: usize) -> bool {
         self.retry_pending();
         // Keep room for every active and scheduled voice even if the worker
-        // stops draining, as well as every object the command can retire.
+        // stops draining, plus replacement voices and their transition payloads,
+        // as well as every object the command can retire. Pending replacements
+        // together cannot exceed the physical voice capacity.
         let available = self.pending.iter().filter(|slot| slot.is_none()).count();
         if available >= self.voice_reserve + objects {
             true
@@ -141,5 +143,5 @@ pub(crate) fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
 }
 
 fn reclaim_capacity(physical_voices: usize) -> usize {
-    2 * physical_voices.clamp(1, MAX_PHYSICAL_VOICES) + RECLAIM_QUEUE_SPARE
+    4 * physical_voices.clamp(1, MAX_PHYSICAL_VOICES) + RECLAIM_QUEUE_SPARE
 }

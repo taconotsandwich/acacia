@@ -8,6 +8,7 @@ impl AudioState {
         source: StartSource<'_>,
         voice_id: VoiceId,
         mut start: VoiceStart,
+        replacement: bool,
     ) -> Result<AudioCommand, AudioError> {
         let StartSource::Clip(clip) = source else {
             return Ok(AudioCommand::PlayOscillator {
@@ -54,11 +55,7 @@ impl AudioState {
                     Some(bytes) => StreamSource::Bytes(Arc::clone(bytes)),
                     None => StreamSource::Path(path.clone()),
                 };
-                let (stream, release) = self
-                    .streams
-                    .as_ref()
-                    .expect("stream driver initialized")
-                    .open(StreamOpen {
+                let open = StreamOpen {
                     source,
                     codec: *codec,
                     source_rate: clip.sample_rate,
@@ -70,7 +67,13 @@ impl AudioState {
                     looping: start.looping,
                     loop_region: start.loop_region.clone(),
                     total_frames: clip.frames,
-                })?;
+                };
+                let driver = self.streams.as_ref().expect("stream driver initialized");
+                let (stream, release) = if replacement {
+                    driver.reopen(open)
+                } else {
+                    driver.open(open)
+                }?;
                 if start.loop_region.is_none() {
                     start.start_frame = 0;
                     start.looping = false;

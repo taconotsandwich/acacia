@@ -17,6 +17,7 @@ use crate::voice::source::VoiceState;
 use crate::voice::stream::StreamingVoiceSource;
 use crate::{BusId, VoiceId};
 mod groups;
+mod transitions;
 
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
@@ -91,6 +92,7 @@ pub enum VoiceSampleSource {
 
 #[derive(Debug)]
 pub struct MixerEngine {
+    transitions: Box<[Option<Box<crate::command::VoiceTransition>>]>,
     pub graph: Box<BusGraph>,
     compensation: Option<Box<super::compensation::LatencyCompensation>>,
     pub master_id: BusId,
@@ -212,6 +214,9 @@ impl MixerEngine {
             Box::new(BusGraph::from_config(config, &limits).expect("validated audio bus graph"));
         let physical_voices = config.physical_voices as usize;
         let mut state = Self {
+            transitions: std::iter::repeat_with(|| None)
+                .take(physical_voices.clamp(1, crate::mixer::voice_table::MAX_PHYSICAL_VOICES))
+                .collect(),
             graph,
             compensation: None,
             master_id,
@@ -339,6 +344,14 @@ impl MixerEngine {
                 .report(crate::PlaybackState::Stopped, sample);
             reclaimer.defer(Reclaim::Voice(scheduled.voice));
         });
+        for slot in &mut self.transitions {
+            if let Some(group) = slot.take() {
+                group.report(crate::PlaybackState::Stopped, sample);
+                reclaimer.defer(Reclaim::Command(crate::AudioCommand::TransitionGroup(
+                    group,
+                )));
+            }
+        }
         if let Some(delivery) = &self.delivery {
             delivery.retire(sample);
         }

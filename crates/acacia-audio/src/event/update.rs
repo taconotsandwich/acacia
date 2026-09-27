@@ -152,6 +152,7 @@ impl AudioEvents {
             return Ok(());
         }
         let (volume, pitch) = self.apply_automation(instance, mixer)?;
+        let layered = matches!(instance.definition.instrument, Instrument::Layered { .. });
         let paused = instance.paused();
         let placement = instance.inherited.placement.or(instance.placement);
         for voice in &mut instance.voices {
@@ -198,7 +199,7 @@ impl AudioEvents {
                 }
                 voice.placement = placement;
             }
-            if let Some(seconds) = instance.seek {
+            if let Some(seconds) = instance.seek.filter(|_| !layered) {
                 match audio.seek(voice.id, seconds as f32) {
                     Ok(()) => {}
                     Err(AudioError::SeekOutOfRange { .. }) => {
@@ -209,17 +210,17 @@ impl AudioEvents {
                 }
             }
         }
-        if !instance.voices.is_empty() {
+        if !layered && !instance.voices.is_empty() {
             instance.seek = None;
         }
-        if paused {
-            return Ok(());
-        }
-        if matches!(instance.definition.instrument, Instrument::Layered { .. }) {
+        if layered {
             self.start_layers(instance, audio, mixer, beat, resolve, volume, pitch)?;
             if instance.spawned != 0 && instance.voices.is_empty() {
                 self.finish_instance(id, instance);
             }
+            return Ok(());
+        }
+        if paused {
             return Ok(());
         }
         for _ in 0..64 {
@@ -410,7 +411,7 @@ impl AudioEvents {
         }
         for (index, marker) in instance.definition.timeline.markers.iter().enumerate() {
             let position = f64::from(marker.position_seconds);
-            if (position > previous || (position == 0.0 && !instance.initial_markers_sent))
+            if (position > previous || (position == previous && !instance.initial_markers_sent))
                 && position <= instance.timeline
             {
                 self.notices.push(AudioNotice::Marker {

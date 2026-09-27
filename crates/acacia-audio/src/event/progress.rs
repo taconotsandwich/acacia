@@ -12,6 +12,12 @@ impl AudioEvents {
         rate: f64,
         count: u32,
     ) {
+        if matches!(instance.definition.instrument, Instrument::Layered { .. })
+            && instance.seek.is_some()
+        {
+            instance.last_sample = Some(sample);
+            return;
+        }
         if let Some(start) = &instance.layer_start {
             instance.start_sample = start.sample();
         }

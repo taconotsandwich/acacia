@@ -14,6 +14,16 @@ impl AudioState {
         options: &PlayOptions,
         key_off: bool,
     ) -> Result<PreparedVoice, AudioError> {
+        self.prepare_source_mode(source, options, key_off, false)
+    }
+
+    pub(super) fn prepare_source_mode(
+        &mut self,
+        source: StartSource<'_>,
+        options: &PlayOptions,
+        key_off: bool,
+        replacement: bool,
+    ) -> Result<PreparedVoice, AudioError> {
         let output_sample_rate = self.clock.sample_rate();
         source
             .validate(output_sample_rate, options)
@@ -78,7 +88,7 @@ impl AudioState {
             ));
         let pitch = options.pitch.clamp(MIN_PITCH, MAX_PITCH);
         let mut start_frame =
-            (f64::from(options.start_seconds) * f64::from(sample_rate)).min(u64::MAX as f64) as u64;
+            (f64::from(options.start_seconds) * f64::from(sample_rate)).round() as u64;
         let loop_region = options
             .loop_region
             .clone()
@@ -177,7 +187,7 @@ impl AudioState {
             pan: options.pan,
             spatial,
         };
-        let command = match self.play_command(source, voice_id, start) {
+        let command = match self.play_command(source, voice_id, start, replacement) {
             Ok(command) => command,
             Err(error) => {
                 self.voice_pool.rollback(allocation);
