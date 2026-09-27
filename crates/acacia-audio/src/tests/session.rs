@@ -7,6 +7,59 @@ fn resume(session: &Session) {
 }
 
 #[test]
+fn android_focus_suspends_the_clock_and_preserves_manual_pause_on_gain() {
+    let clock = DspClock::new(48_000);
+    clock.advance(64);
+    clock.session.android_focus_changed(1);
+    assert!(clock.is_paused());
+    clock.advance(64);
+    assert_eq!(clock.current_samples(), 64);
+    assert!(clock.session.begin_resume().is_err());
+    clock.set_paused(true);
+    clock.session.android_focus_changed(0);
+    assert_eq!(clock.session.state(), AudioSessionState::Active);
+    assert!(clock.is_paused());
+    clock.set_paused(false);
+    clock.advance(64);
+    assert_eq!(clock.current_samples(), 128);
+    clock.session.android_focus_changed(2);
+    assert!(clock.is_paused());
+    let revision = clock.session.begin_resume().unwrap().unwrap();
+    clock.session.android_focus_changed(0);
+    clock
+        .session
+        .complete_resume(revision, Err("stale JNI failure".into()));
+    assert_eq!(clock.session.state(), AudioSessionState::Active);
+    assert!(clock.session.inner.lock().unwrap().error.is_none());
+}
+
+#[test]
+fn android_denied_focus_keeps_a_retryable_error_and_notices_are_ordered() {
+    let session = Session::default();
+    for code in [3, 4, 4, 3, 1, 0, 0, 100] {
+        session.android_focus_changed(code);
+        if code == 4 {
+            assert_eq!(
+                session.inner.lock().unwrap().error.as_deref(),
+                Some("Android denied audio focus")
+            );
+        }
+    }
+    let inner = session.inner.lock().unwrap();
+    assert!(inner.error.is_none());
+    assert_eq!(
+        inner.notices.iter().copied().collect::<Vec<_>>(),
+        [
+            AudioSessionState::Resuming,
+            AudioSessionState::ResumeRequired,
+            AudioSessionState::Resuming,
+            AudioSessionState::Interrupted,
+            AudioSessionState::Active,
+        ]
+    );
+}
+
+#[test]
 fn automatic_resume_does_not_request_application_consent() {
     let session = Session::default();
     session.interrupted();

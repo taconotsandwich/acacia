@@ -1,37 +1,9 @@
 use jni::Env;
-use jni::objects::{Global, JObject, JString};
+use jni::objects::{Global, JObject};
 
 use super::super::permission::android::with_activity;
 
-pub(super) fn call<'local, T>(
-    env: &mut Env<'local>,
-    operation: impl FnOnce(&mut Env<'local>) -> jni::errors::Result<T>,
-) -> Result<T, String> {
-    operation(env).map_err(|error| {
-        let exception = env.exception_occurred();
-        env.exception_clear();
-        let detail = exception.and_then(|exception| {
-            let result = env.call_method(
-                exception,
-                jni::jni_str!("toString"),
-                jni::jni_sig!("()Ljava/lang/String;"),
-                &[],
-            );
-            let result = result.and_then(|value| value.l()).and_then(|value| {
-                Ok(JString::cast_local(env, value)?
-                    .mutf8_chars(env)?
-                    .to_str()
-                    .into_owned())
-            });
-            env.exception_clear();
-            result.ok()
-        });
-        format!(
-            "Android audio: {}",
-            detail.unwrap_or_else(|| error.to_string())
-        )
-    })
-}
+pub(super) use crate::android::call;
 
 /// AudioRecord and AudioEffect both require release(), independently of the
 /// lifetime of their JNI reference. This guard also handles partial opens.

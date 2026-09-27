@@ -8,6 +8,8 @@ use std::sync::{Arc, Mutex};
 
 use crate::{AudioClock, AudioError, AudioNotice, AudioState};
 
+#[cfg(all(target_os = "android", not(test)))]
+mod android;
 #[cfg(target_os = "ios")]
 mod apple;
 
@@ -30,11 +32,13 @@ pub(crate) struct Session {
     inner: Mutex<Inner>,
     #[cfg(target_os = "ios")]
     apple: std::sync::OnceLock<Result<apple::Controller, String>>,
+    #[cfg(all(target_os = "android", not(test)))]
+    android: std::sync::OnceLock<Result<android::Controller, String>>,
 }
 
 #[derive(Default)]
 struct Inner {
-    #[cfg(any(target_os = "ios", test))]
+    #[cfg(any(target_os = "ios", target_os = "android", test))]
     revision: u64,
     error: Option<String>,
     notices: VecDeque<AudioSessionState>,
@@ -69,6 +73,11 @@ impl Session {
             .get_or_init(|| apple::Controller::new(Arc::downgrade(self)))
             .as_ref()
             .map_err(|error| AudioError::Device(error.clone()))?;
+        #[cfg(all(target_os = "android", not(test)))]
+        self.android
+            .get_or_init(|| android::Controller::new(Arc::downgrade(self)))
+            .as_ref()
+            .map_err(|error| AudioError::Device(error.clone()))?;
         Ok(())
     }
 
@@ -81,7 +90,12 @@ impl Session {
             self.ensure_platform()?;
             self.apple.get().unwrap().as_ref().unwrap().resume(self)
         }
-        #[cfg(not(target_os = "ios"))]
+        #[cfg(all(target_os = "android", not(test)))]
+        {
+            self.ensure_platform()?;
+            self.android.get().unwrap().as_ref().unwrap().resume(self)
+        }
+        #[cfg(all(not(target_os = "ios"), any(not(target_os = "android"), test)))]
         Err(AudioError::Device(
             "audio session cannot resume on this host".into(),
         ))
@@ -102,7 +116,7 @@ impl Session {
         }
     }
 
-    #[cfg(any(target_os = "ios", test))]
+    #[cfg(any(target_os = "ios", target_os = "android", test))]
     fn change(&self, inner: &mut Inner, state: AudioSessionState, error: Option<String>) {
         if self.state() == state && inner.error == error {
             return;
@@ -152,7 +166,7 @@ impl Session {
         None
     }
 
-    #[cfg(any(target_os = "ios", test))]
+    #[cfg(any(target_os = "ios", target_os = "android", test))]
     pub(crate) fn begin_resume(&self) -> Result<Option<u64>, AudioError> {
         let mut inner = self.inner.lock().unwrap();
         match self.state() {
@@ -167,7 +181,7 @@ impl Session {
         }
     }
 
-    #[cfg(any(target_os = "ios", test))]
+    #[cfg(any(target_os = "ios", target_os = "android", test))]
     pub(crate) fn complete_resume(&self, revision: u64, result: Result<(), String>) {
         let mut inner = self.inner.lock().unwrap();
         if inner.revision != revision || self.state() != AudioSessionState::Resuming {
@@ -177,6 +191,26 @@ impl Session {
             Ok(()) => (AudioSessionState::Active, None),
             Err(error) => (AudioSessionState::ResumeRequired, Some(error)),
         };
+        self.change(&mut inner, state, error);
+    }
+
+    #[cfg(any(target_os = "android", test))]
+    fn android_focus_changed(&self, code: i32) {
+        let (state, error) = match code {
+            0 => (AudioSessionState::Active, None),
+            1 => (AudioSessionState::Interrupted, None),
+            2 => (AudioSessionState::ResumeRequired, None),
+            3 => (AudioSessionState::Resuming, None),
+            4 => (
+                AudioSessionState::ResumeRequired,
+                Some("Android denied audio focus".into()),
+            ),
+            _ => return,
+        };
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.change(&mut inner, state, error);
     }
 

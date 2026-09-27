@@ -21,7 +21,6 @@ pub fn bundle_android(
     let main_dir = app_dir.join("src/main");
     let jni_dir = main_dir.join("jniLibs/arm64-v8a");
     let assets_dir = main_dir.join("assets");
-
     let native_lib =
         find_named_or_ext(linked_dir, "libacacia_runtime.so", "so").ok_or_else(|| {
             std::io::Error::new(std::io::ErrorKind::NotFound, "missing Android runtime .so")
@@ -39,6 +38,13 @@ pub fn bundle_android(
                 "android-build-tools must be a nonempty string in .config/dev-tools.toml",
             )
         })?;
+
+    let java_dir = main_dir.join("java/com/acacia/audio");
+    std::fs::create_dir_all(&java_dir)?;
+    std::fs::write(
+        java_dir.join("AudioFocus.java"),
+        include_str!("../../../acacia-audio/platform/android/com/acacia/audio/AudioFocus.java"),
+    )?;
 
     // Re-stage the inputs we own from scratch so a rebuild never ships a stale
     // managed library or asset left behind by an earlier bundle (e.g. a `.so`
@@ -136,7 +142,7 @@ android {{
             r#"<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 {uses_permissions}    <application
         android:allowBackup="false"
-        android:hasCode="false"
+        android:hasCode="true"
         android:label="{app_name}">
         <activity
             android:name="android.app.NativeActivity"

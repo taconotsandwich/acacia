@@ -580,7 +580,8 @@ fn test_bundle_android() {
     assert!(app_gradle.contains("enableKotlin = false"));
     let android_manifest = std::fs::read_to_string(main.join("AndroidManifest.xml")).unwrap();
     assert!(android_manifest.contains("android.app.NativeActivity"));
-    assert!(android_manifest.contains("android:hasCode=\"false\""));
+    assert!(android_manifest.contains("android:hasCode=\"true\""));
+    assert!(main.join("java/com/acacia/audio/AudioFocus.java").is_file());
     assert!(android_manifest.contains("android:value=\"acacia_runtime\""));
 }
 
