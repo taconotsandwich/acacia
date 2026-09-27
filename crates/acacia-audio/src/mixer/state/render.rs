@@ -334,6 +334,18 @@ fn process_voice(
     source_finished: bool,
     underrun_frames: u64,
 ) -> VoiceRenderResult {
+    scratch
+        .effect_modulation
+        .prepare(&mut voice.modulators, shape.frames, shape.sample_rate);
+    let effect_tail = voice
+        .effect_modulation
+        .tail_frames(&voice.effects, &voice.modulators);
+    if let Some(remaining) = &mut voice.tail_remaining {
+        *remaining = remaining.saturating_add(effect_tail.saturating_sub(voice.effect_tail));
+        voice.effect_tail = voice.effect_tail.max(effect_tail);
+    } else {
+        voice.effect_tail = effect_tail;
+    }
     let source_end = source_finished
         .then(|| {
             let remaining = voice.tail_remaining.unwrap_or_else(|| {
@@ -347,7 +359,7 @@ fn process_voice(
                     0
                 };
                 (scratch.channel_matched.len() / shape.channels)
-                    .saturating_add(voice.effects.tail_frames())
+                    .saturating_add(voice.effect_tail)
                     .saturating_add(spatial_tail)
                     .saturating_add(shape.compensation_tail)
             });
@@ -365,6 +377,7 @@ fn process_voice(
             .monitor
             .as_ref()
             .map(crate::VoiceMonitor::effect_meters),
+        Some((&voice.effect_modulation, &scratch.effect_modulation)),
     );
     scratch.processed.resize(shape.sample_count, 0.0);
     let fade_end = (voice.state == VoiceState::Stopping)

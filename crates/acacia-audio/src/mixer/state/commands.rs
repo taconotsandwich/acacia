@@ -200,6 +200,9 @@ impl MixerEngine {
                 {
                     voice.modulators[slot] =
                         modulator.map(crate::voice::modulation::ModulatorState::new);
+                    voice
+                        .effect_modulation
+                        .sync(&mut voice.effects, &voice.modulators);
                     if voice.key_off {
                         voice.key_off();
                     }

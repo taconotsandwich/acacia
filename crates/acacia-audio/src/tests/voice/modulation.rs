@@ -2,6 +2,8 @@ use super::*;
 use crate::{AudioClip, AudioCommand, AudioConfig, AudioState, MixerEngine, PlayOptions};
 use std::sync::Arc;
 
+#[path = "effect_modulation.rs"]
+mod effects;
 #[path = "pitch_modulation.rs"]
 mod pitch;
 #[path = "send_modulation.rs"]

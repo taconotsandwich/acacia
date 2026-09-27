@@ -1,3 +1,4 @@
+pub(crate) mod effect_modulation;
 pub mod fade;
 pub mod modulation;
 pub mod monitor;

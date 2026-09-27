@@ -50,12 +50,28 @@ impl EffectChain {
         channels: usize,
         rate: u32,
         meters: Option<&[EffectMeter; MAX_EFFECTS]>,
+        modulation: Option<(
+            &crate::voice::effect_modulation::EffectModulation,
+            &crate::voice::effect_modulation::EffectModulationBlock,
+        )>,
     ) {
         for (index, (slot, bypass)) in self.slots.iter_mut().zip(self.bypass).enumerate() {
             if let Some(effect) = slot {
                 let stopwatch = Stopwatch::start();
                 if !bypass {
-                    effect.process(buffer, frames, channels, rate);
+                    let modulated = modulation.is_some_and(|(cache, block)| {
+                        block.process(
+                            effect.as_mut(),
+                            index,
+                            cache,
+                            &mut buffer[..frames * channels],
+                            channels,
+                            rate,
+                        )
+                    });
+                    if !modulated {
+                        effect.process(buffer, frames, channels, rate);
+                    }
                 }
                 if let Some(meters) = meters {
                     meters[index].cost.record(stopwatch.elapsed());

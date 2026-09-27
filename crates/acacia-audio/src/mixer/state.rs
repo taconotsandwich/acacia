@@ -20,6 +20,8 @@ use crate::{BusId, VoiceId};
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub(crate) effect_modulation: crate::voice::effect_modulation::EffectModulation,
+    pub(crate) effect_tail: usize,
     pub(crate) key_off: bool,
     pub(crate) modulators:
         [Option<crate::voice::modulation::ModulatorState>; crate::MAX_MODULATORS],
@@ -107,6 +109,7 @@ pub struct MixerEngine {
 
 #[derive(Debug, Default)]
 struct RenderScratch {
+    effect_modulation: crate::voice::effect_modulation::EffectModulationBlock,
     resample: crate::resample::ResampleScratch,
     decoded: Vec<f32>,
     channel_matched: Vec<f32>,
@@ -121,6 +124,7 @@ struct RenderScratch {
 
 impl RenderScratch {
     fn prepare(&mut self, limits: RenderLimits) {
+        self.effect_modulation.reserve(limits.max_frames);
         reserve_vec_capacity(&mut self.decoded, limits.decoded_capacity());
         reserve_vec_capacity(&mut self.channel_matched, limits.sample_capacity());
         reserve_vec_capacity(&mut self.processed, limits.sample_capacity());

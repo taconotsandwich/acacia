@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
+use acacia_audio::dsp::Limiter;
 use acacia_audio::ffi::{acacia_audio_voice_get_modulator, acacia_audio_voice_set_modulator};
-use acacia_audio::{AudioClip, AudioState, PlayOptions};
+use acacia_audio::{AudioClip, AudioState, DspEffectKind, PlayOptions};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiAudioModulator, StatusCode};
@@ -16,6 +17,10 @@ fn modulator(kind: u8) -> FfiAudioModulator {
         waveform: 0,
         target: 0,
         target_pre_fader: 0,
+        target_slot: 0,
+        target_effect: 0,
+        target_parameter: 0,
+        amount: 0.0,
         target_bus: 0,
         min: 0.0,
         max: 0.0,
@@ -49,6 +54,17 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
     enter_world(&mut world, |_| {
         assert_eq!(read(voice.0).unwrap().kind, 0);
         for input in [
+            FfiAudioModulator {
+                target: 3,
+                target_slot: 7,
+                target_effect: DspEffectKind::Gain as u8,
+                target_parameter: 0,
+                amount: -12.0,
+                rate_hz: 2.0,
+                min: -1.0,
+                max: 1.0,
+                ..modulator(1)
+            },
             FfiAudioModulator {
                 target: 2,
                 target_bus: 42,
@@ -90,6 +106,34 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
             assert_eq!(read(voice.0), Ok(input));
         }
         for input in [
+            FfiAudioModulator {
+                target: 3,
+                target_effect: 255,
+                ..modulator(3)
+            },
+            FfiAudioModulator {
+                target: 3,
+                target_effect: DspEffectKind::Gain as u8,
+                target_parameter: 1,
+                ..modulator(3)
+            },
+            FfiAudioModulator {
+                target: 3,
+                target_effect: DspEffectKind::Gain as u8,
+                target_slot: 8,
+                ..modulator(3)
+            },
+            FfiAudioModulator {
+                target: 3,
+                target_effect: DspEffectKind::Limiter as u8,
+                target_parameter: Limiter::LOOKAHEAD_MS as u16,
+                ..modulator(3)
+            },
+            FfiAudioModulator {
+                min: -1.0,
+                max: 1.0,
+                ..modulator(3)
+            },
             FfiAudioModulator {
                 target: 255,
                 ..modulator(3)
@@ -152,5 +196,5 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
         )),
         (StatusCode::InternalError, modulator(7))
     );
-    assert_eq!(std::mem::size_of::<FfiAudioModulator>(), 56);
+    assert_eq!(std::mem::size_of::<FfiAudioModulator>(), 64);
 }

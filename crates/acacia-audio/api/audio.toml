@@ -3011,6 +3011,10 @@ fields = [
     { name = "sustain", type = "f32" },
     { name = "release", type = "f32" },
     { name = "target_bus", type = "u32" },
+    { name = "target_slot", type = "u8" },
+    { name = "target_effect", type = "u8" },
+    { name = "target_parameter", type = "u16" },
+    { name = "amount", type = "f32" },
 ]
 
 [[functions]]
@@ -3018,7 +3022,7 @@ name = "acacia_audio_voice_set_modulator"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioModulator" }]
-doc = "Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3 are LFO/AHDSR/random. Target 0 is volume, 1 is pitch, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Replacement restarts phase."
+doc = "Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3 are LFO/AHDSR/random. Target 0 is volume, 1 is pitch, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Target 3 adds amount * source to an effect parameter selected by target_slot/effect/parameter; limiter lookahead is excluded. Replacement restarts phase."
 
 [[functions]]
 name = "acacia_audio_voice_get_modulator"

@@ -531,6 +531,10 @@ pub struct FfiAudioModulator {
     pub sustain: f32,
     pub release: f32,
     pub target_bus: u32,
+    pub target_slot: u8,
+    pub target_effect: u8,
+    pub target_parameter: u16,
+    pub amount: f32,
 }
 
 #[repr(C)]

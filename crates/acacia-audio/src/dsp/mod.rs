@@ -68,7 +68,8 @@ impl DspParam {
 
 /// Every effect the audio stack has or will have; the config tag and the
 /// managed `AudioEffectType` enum mirror it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum DspEffectKind {
     LowPass = 0,

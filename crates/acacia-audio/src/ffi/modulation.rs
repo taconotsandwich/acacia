@@ -15,6 +15,13 @@ pub(super) fn resolve(value: FfiAudioModulator) -> Result<Option<Modulator>, Sta
             bus: crate::BusId(value.target_bus),
             tap: super::routing::tap(value.target_pre_fader).map_err(status_from_audio_error)?,
         },
+        3 => ModulationTarget::EffectParameter {
+            slot: usize::from(value.target_slot),
+            kind: crate::DspEffectKind::try_from(value.target_effect)
+                .map_err(status_from_audio_error)?,
+            index: usize::from(value.target_parameter),
+            amount: value.amount,
+        },
         _ => return Err(value::invalid("invalid modulator target")),
     };
     Ok(Some(Modulator {
@@ -58,6 +65,7 @@ pub(super) fn encode(value: Option<Modulator>) -> FfiAudioModulator {
     let (target, target_bus, target_pre_fader) = match value.target {
         ModulationTarget::Volume => (0, 0, 0),
         ModulationTarget::Pitch => (1, 0, 0),
+        ModulationTarget::EffectParameter { .. } => (3, 0, 0),
         ModulationTarget::SendLevel { bus, tap } => {
             (2, bus.0, u8::from(tap == crate::SendTap::PreFader))
         }
@@ -107,10 +115,23 @@ pub(super) fn encode(value: Option<Modulator>) -> FfiAudioModulator {
             ..empty()
         },
     };
+    let (target_slot, target_effect, target_parameter, amount) = match value.target {
+        ModulationTarget::EffectParameter {
+            slot,
+            kind,
+            index,
+            amount,
+        } => (slot as u8, kind as u8, index as u16, amount),
+        _ => (0, 0, 0, 0.0),
+    };
     FfiAudioModulator {
         target,
         target_bus,
         target_pre_fader,
+        target_slot,
+        target_effect,
+        target_parameter,
+        amount,
         ..encoded
     }
 }
@@ -160,6 +181,10 @@ fn empty() -> FfiAudioModulator {
         kind: 0,
         waveform: 0,
         target: 0,
+        target_slot: 0,
+        target_effect: 0,
+        target_parameter: 0,
+        amount: 0.0,
         target_bus: 0,
         target_pre_fader: 0,
         min: 0.0,

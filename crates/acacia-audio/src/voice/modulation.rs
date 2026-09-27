@@ -12,14 +12,22 @@ pub enum LfoWaveform {
     Square,
 }
 
-/// The source's output multiplies the voice's base value. Pitch is clamped
-/// to the engine's supported playback ratio after modulation and Doppler.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// Volume, pitch and sends multiply their base value. Effect parameters add
+/// `amount * source` to their base value, clamped to the parameter's range.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum ModulationTarget {
     Volume,
     Pitch,
+    /// Slots follow replacements of the same effect kind; a different kind or
+    /// empty slot leaves the modulator running without changing an effect.
+    EffectParameter {
+        slot: usize,
+        kind: crate::DspEffectKind,
+        index: usize,
+        amount: f32,
+    },
     /// Multiply an existing route's base level. The phase continues while the
     /// route is absent or solo-muted; adding it later uses the current phase.
     SendLevel {
@@ -56,8 +64,54 @@ impl Modulator {
         }
     }
 
+    pub fn effect_parameter(
+        slot: usize,
+        kind: crate::DspEffectKind,
+        index: usize,
+        amount: f32,
+        source: ModulatorSource,
+    ) -> Self {
+        Self {
+            target: ModulationTarget::EffectParameter {
+                slot,
+                kind,
+                index,
+                amount,
+            },
+            source,
+        }
+    }
+
     pub fn validate(&self) -> Result<(), crate::AudioError> {
-        self.source.validate()
+        self.source.validate()?;
+        match self.target {
+            ModulationTarget::EffectParameter {
+                slot,
+                kind,
+                index,
+                amount,
+            } => {
+                if slot >= crate::dsp::chain::MAX_EFFECTS
+                    || !amount.is_finite()
+                    || kind.params().get(index).is_none()
+                    || (kind == crate::DspEffectKind::Limiter
+                        && index == crate::dsp::Limiter::LOOKAHEAD_MS)
+                {
+                    return Err(crate::AudioError::InvalidParameter {
+                        name: "effect modulator",
+                        reason: "requires slot 0..8, finite amount and a built-in parameter; latency-changing lookahead is not modulatable",
+                    });
+                }
+            }
+            _ if self.source.bounds().0 < 0.0 => {
+                return Err(crate::AudioError::InvalidParameter {
+                    name: "modulator",
+                    reason: "volume, pitch and send multipliers must be non-negative",
+                });
+            }
+            _ => {}
+        }
+        Ok(())
     }
 }
 
@@ -93,9 +147,15 @@ pub enum ModulatorSource {
 }
 
 impl ModulatorSource {
+    pub(crate) fn bounds(&self) -> (f32, f32) {
+        match *self {
+            Self::Lfo { min, max, .. } | Self::Random { min, max, .. } => (min, max),
+            Self::Ahdsr { .. } => (0.0, 1.0),
+        }
+    }
     pub fn validate(&self) -> Result<(), crate::AudioError> {
         let range = |min: f32, max: f32| {
-            min.is_finite() && max.is_finite() && 0.0 <= min && min <= max && max <= 16.0
+            min.is_finite() && max.is_finite() && -16.0 <= min && min <= max && max <= 16.0
         };
         let rate = |value: f32| value.is_finite() && (0.0..=1000.0).contains(&value);
         let valid = match *self {
@@ -167,6 +227,10 @@ impl ModulatorState {
             random_value,
             release: None,
         }
+    }
+
+    pub(crate) fn bounds(&self) -> (f32, f32) {
+        self.definition.source.bounds()
     }
 
     pub(crate) fn target(&self) -> ModulationTarget {

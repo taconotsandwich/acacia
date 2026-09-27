@@ -917,6 +917,10 @@ struct acacia_audio_modulator {
     float sustain;
     float release;
     uint32_t target_bus;
+    uint8_t target_slot;
+    uint8_t target_effect;
+    uint16_t target_parameter;
+    float amount;
 };
 
 struct acacia_ray_hit {

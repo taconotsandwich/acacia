@@ -189,6 +189,7 @@ impl BusGraph {
                     channels,
                     rate,
                     Some(&bus.meter.effects),
+                    None,
                 );
             }
             self.route_sends(

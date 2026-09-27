@@ -12,6 +12,8 @@ impl MixerEngine {
         let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
         let volume = sanitize_volume(start.volume);
         let mut voice = ActiveVoice {
+            effect_modulation: Default::default(),
+            effect_tail: 0,
             key_off: false,
             modulators: start
                 .modulators
@@ -55,6 +57,9 @@ impl MixerEngine {
             pending_stop: None,
             spatial: start.spatial,
         };
+        voice
+            .effect_modulation
+            .sync(&mut voice.effects, &voice.modulators);
         if start.key_off {
             voice.key_off();
         }

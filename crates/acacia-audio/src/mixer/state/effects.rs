@@ -22,7 +22,12 @@ impl MixerEngine {
                             cost.reset();
                         }
                     }
-                    std::mem::replace(&mut voice.effects, effects)
+                    voice.effect_modulation = Default::default();
+                    let retired = std::mem::replace(&mut voice.effects, effects);
+                    voice
+                        .effect_modulation
+                        .sync(&mut voice.effects, &voice.modulators);
+                    retired
                 } else {
                     effects
                 };
@@ -63,7 +68,12 @@ impl MixerEngine {
                     if let Some(monitor) = &voice.monitor {
                         monitor.effect_meters()[slot].reset();
                     }
-                    std::mem::replace(&mut voice.effects.slots[slot], effect)
+                    voice.effect_modulation.forget_slot(slot);
+                    let retired = std::mem::replace(&mut voice.effects.slots[slot], effect);
+                    voice
+                        .effect_modulation
+                        .sync(&mut voice.effects, &voice.modulators);
+                    retired
                 } else {
                     effect
                 };
@@ -92,12 +102,10 @@ impl MixerEngine {
                 index,
                 value,
             } => {
-                if let Some(effect) = self
-                    .voice_mut(&voice_id)
-                    .and_then(|voice| voice.effects.slots.get_mut(slot))
-                    .and_then(Option::as_mut)
-                {
-                    effect.set_param(index, value);
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    voice
+                        .effect_modulation
+                        .set_param(&mut voice.effects, slot, index, value);
                 }
             }
             AudioCommand::SetBusEffectBypass { bus, slot, bypass } => {
