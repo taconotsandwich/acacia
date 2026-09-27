@@ -19,6 +19,9 @@ use acacia_node::NodeFile;
 #[path = "render_frame/imported_fbx.rs"]
 mod imported_fbx;
 
+#[path = "render_frame/activity.rs"]
+mod activity;
+
 const CAMERA_SCENE: &str = r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "RenderTest"

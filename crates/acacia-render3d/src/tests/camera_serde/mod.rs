@@ -159,7 +159,7 @@ field 19 CullingMask
   type U32
   display Culling Mask
   default None
-  attributes [FieldAttribute { name: \"Flags\", arguments: Null }]
+  attributes [FieldAttribute { name: \"RenderLayers\", arguments: Null }]
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 20 TargetTexture
   id 8986dae4-f53b-51e9-8267-7a99050fe510
@@ -296,7 +296,7 @@ fn camera_rejects_invalid_priority() {
 
 #[test]
 #[cfg(feature = "authoring")]
-fn culling_mask_field_carries_flags_marker() {
+fn culling_mask_field_uses_render_layer_metadata() {
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
@@ -314,7 +314,7 @@ fn culling_mask_field_carries_flags_marker() {
             .attributes
             .iter()
             .any(|attribute| attribute.name == "RenderLayers"),
-        "CullingMask must carry the Flags marker so the inspector decodes it \
+        "CullingMask must carry the RenderLayers marker so the inspector decodes it \
              as a layer mask instead of a raw u32"
     );
 }
