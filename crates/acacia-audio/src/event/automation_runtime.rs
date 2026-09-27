@@ -41,8 +41,9 @@ impl AudioEvents {
                         .bus(bus)
                         .and_then(|b| b.effects.get(*slot as usize))
                         .and_then(Option::as_ref)
-                        .and_then(|e| e.values.get(*index as usize));
-                    if current != Some(&value) {
+                        .and_then(|e| e.values.get(*index as usize))
+                        .and_then(|value| value.float());
+                    if current != Some(value) {
                         let handle = mixer.effect_handle(bus, *slot as usize).ok_or(
                             AudioError::InvalidParameter {
                                 name: "effect",

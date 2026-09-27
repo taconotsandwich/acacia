@@ -20,6 +20,9 @@ macro_rules! with_effect {
     };
 }
 
+mod parameters;
+pub use parameters::*;
+
 impl From<EffectHandle> for FfiAudioEffectHandle {
     fn from(handle: EffectHandle) -> Self {
         let (target_kind, target_id) = match handle.target {
@@ -117,7 +120,8 @@ pub extern "C" fn acacia_audio_effect_get_param(effect: FfiAudioEffectHandle, in
     with_effect!(effect, read, |mixer| {
         mixer
             .effect_param(effect.try_into()?, index as usize)
-            .ok_or_else(missing_effect)
+            .and_then(|value| value.float())
+            .ok_or_else(parameters::invalid_parameter)
     })
     .unwrap_or(f32::NAN)
 }

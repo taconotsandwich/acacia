@@ -118,7 +118,12 @@ fn effect_modulation_sums_offsets_per_sample_and_preserves_base_values() {
                 "frame {frame}: {sample} != {expected}"
             );
         }
-        assert_eq!(h.audio.effect_param(handle, 0), Some(3.0));
+        assert_eq!(
+            h.audio
+                .effect_param(handle, 0)
+                .and_then(|value| value.float()),
+            Some(3.0)
+        );
         output
     };
     let expected = render(1);
@@ -175,7 +180,12 @@ fn live_base_edits_and_removing_modulators_restore_the_latest_base() {
     let handle = h.audio.effect_handle(h.voice, 0).unwrap();
     assert!((h.sample() - 0.1 * db(6.0)).abs() < 1e-6);
     h.audio.set_effect_param(handle, 0, 4.0).unwrap();
-    assert_eq!(h.audio.effect_param(handle, 0), Some(4.0));
+    assert_eq!(
+        h.audio
+            .effect_param(handle, 0)
+            .and_then(|value| value.float()),
+        Some(4.0)
+    );
     assert!((h.sample() - 0.1 * db(9.0)).abs() < 1e-6);
     h.audio.set_modulator(h.voice, 0, None).unwrap();
     assert!((h.sample() - 0.1 * db(7.0)).abs() < 1e-6);
@@ -288,7 +298,7 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
             gain(f32::MAX, constant(16.0)),
         ],
     );
-    assert!((h.sample() - 0.1 * db(dsp::Gain::PARAMS[0].max)).abs() < 1e-5);
+    assert!((h.sample() - 0.1 * db(dsp::Gain::PARAMS[0].float_bounds().unwrap().1)).abs() < 1e-5);
     for (slot, kind, index, amount) in [
         (8, DspEffectKind::Gain, 0, 1.0),
         (0, DspEffectKind::Gain, 1, 1.0),

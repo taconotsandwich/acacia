@@ -138,13 +138,13 @@ fn parameter_tables_have_valid_defaults_and_runtime_clamping() {
     for mut effect in default_effects() {
         for param in effect.params() {
             assert!(
-                param.min <= param.default,
+                param.float_bounds().unwrap().0 <= param.float_bounds().unwrap().2,
                 "{}: {}",
                 effect.name(),
                 param.name
             );
             assert!(
-                param.default <= param.max,
+                param.float_bounds().unwrap().2 <= param.float_bounds().unwrap().1,
                 "{}: {}",
                 effect.name(),
                 param.name
@@ -153,19 +153,28 @@ fn parameter_tables_have_valid_defaults_and_runtime_clamping() {
 
         let parameters = effect.params().to_vec();
         for (index, param) in parameters.iter().enumerate() {
-            assert!(effect.set_param(index, f32::INFINITY));
-            assert_eq!(effect.param(index), Some(param.max));
-            assert!(effect.set_param(index, f32::NEG_INFINITY));
-            assert_eq!(effect.param(index), Some(param.min));
-            assert!(effect.set_param(index, f32::NAN));
-            assert_eq!(effect.param(index), Some(param.default));
+            assert!(effect.set_param(index, (f32::INFINITY).into()));
+            assert_eq!(
+                effect.param(index).and_then(|value| value.float()),
+                Some(param.float_bounds().unwrap().1)
+            );
+            assert!(effect.set_param(index, (f32::NEG_INFINITY).into()));
+            assert_eq!(
+                effect.param(index).and_then(|value| value.float()),
+                Some(param.float_bounds().unwrap().0)
+            );
+            assert!(effect.set_param(index, (f32::NAN).into()));
+            assert_eq!(
+                effect.param(index).and_then(|value| value.float()),
+                Some(param.float_bounds().unwrap().2)
+            );
         }
 
         let unknown = effect.params().len();
-        let prior = effect.param(0);
-        assert!(!effect.set_param(unknown, 1.0));
-        assert_eq!(effect.param(unknown), None);
-        assert_eq!(effect.param(0), prior);
+        let prior = effect.param(0).and_then(|value| value.float());
+        assert!(!effect.set_param(unknown, (1.0).into()));
+        assert_eq!(effect.param(unknown).and_then(|value| value.float()), None);
+        assert_eq!(effect.param(0).and_then(|value| value.float()), prior);
     }
 }
 

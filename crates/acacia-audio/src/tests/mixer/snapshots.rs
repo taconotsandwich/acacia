@@ -126,7 +126,9 @@ fn snapshot_effect_overrides_restore_the_latest_base_parameter() {
         h.mixer.bus(BusId(0)).unwrap().effects[0]
             .as_ref()
             .unwrap()
-            .values[0],
+            .values[0]
+            .float()
+            .unwrap(),
         -3.0
     );
     h.mixer.deactivate_snapshot("filtered", Fade::NONE).unwrap();
@@ -168,6 +170,7 @@ fn effect_value(h: &Harness) -> f32 {
         .as_ref()
         .unwrap()
         .param(0)
+        .and_then(|value| value.float())
         .unwrap()
 }
 
@@ -189,6 +192,7 @@ fn snapshots_drive_and_restore_the_last_multiband_parameter() {
             .as_ref()
             .unwrap()
             .param(usize::from(index))
+            .and_then(|value| value.float())
             .unwrap()
     };
     assert_eq!(value(&h), 6.0);

@@ -184,15 +184,15 @@ impl DspEffect for PitchShift {
     fn tail_samples(&self) -> usize {
         WINDOW * 2 + SEARCH
     }
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
         self.values[index] = value;
         true
     }
-    fn param(&self, index: usize) -> Option<f32> {
-        self.values.get(index).copied()
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        (self.values.get(index).copied()).map(Into::into)
     }
     fn params(&self) -> &'static [DspParam] {
         Self::PARAMS

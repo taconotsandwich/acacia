@@ -28,7 +28,7 @@ impl EffectPreset {
                     if !value.is_finite() {
                         return Err(invalid());
                     }
-                    crate::dsp::clamp_param(params, index, value).ok_or_else(invalid)
+                    crate::dsp::clamp_param(params, index, value.into()).ok_or_else(invalid)
                 })
                 .collect::<Result<Vec<_>, _>>()
         })?;
@@ -36,7 +36,7 @@ impl EffectPreset {
             if !value.is_finite() {
                 return Err(invalid());
             }
-            let value = crate::dsp::clamp_param(params, index, value).ok_or_else(invalid)?;
+            let value = crate::dsp::clamp_param(params, index, value.into()).ok_or_else(invalid)?;
             *values.get_mut(index).ok_or_else(invalid)? = value;
         }
         Ok(values)

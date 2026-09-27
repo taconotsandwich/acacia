@@ -104,7 +104,7 @@ impl AudioState {
             return Err(effect);
         };
         for (index, value) in control.values.iter().enumerate() {
-            effect.set_param(index, *value);
+            effect.set_param(index, value.borrowed());
         }
         self.command_sink()
             .try_send(AudioCommand::SetVoiceEffect {

@@ -8,6 +8,8 @@ use std::time::Duration;
 use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 use crate::*;
 
+mod typed_parameters;
+
 /// Multiplies the signal by its one parameter.
 struct Scale {
     gain: f32,
@@ -35,7 +37,7 @@ impl DspEffect for Scale {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         match crate::dsp::clamp_param(Self::PARAMS, index, value) {
             Some(value) => {
                 self.gain = value;
@@ -44,8 +46,8 @@ impl DspEffect for Scale {
             None => false,
         }
     }
-    fn param(&self, index: usize) -> Option<f32> {
-        (index == 0).then_some(self.gain)
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        ((index == 0).then_some(self.gain)).map(Into::into)
     }
     fn params(&self) -> &'static [DspParam] {
         Self::PARAMS
@@ -69,10 +71,10 @@ impl DspEffect for Sleep {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, _index: usize, _value: f32) -> bool {
+    fn set_param(&mut self, _index: usize, _value: crate::dsp::DspValue<'_>) -> bool {
         false
     }
-    fn param(&self, _index: usize) -> Option<f32> {
+    fn param(&self, _index: usize) -> Option<crate::dsp::DspValue<'_>> {
         None
     }
     fn params(&self) -> &'static [DspParam] {
@@ -112,7 +114,7 @@ impl DspEffect for NamedScale {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         match crate::dsp::clamp_param(&self.parameters, index, value) {
             Some(value) => {
                 self.gain = value;
@@ -121,8 +123,8 @@ impl DspEffect for NamedScale {
             None => false,
         }
     }
-    fn param(&self, index: usize) -> Option<f32> {
-        (index == 0).then_some(self.gain)
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        ((index == 0).then_some(self.gain)).map(Into::into)
     }
     fn params(&self) -> &[DspParam] {
         &self.parameters
@@ -147,9 +149,11 @@ fn dynamic_parameter_metadata_remains_owned_after_processor_reclamation() {
                 name: String::from("registered scale"),
                 parameters: vec![DspParam {
                     name: String::from("registered gain").into(),
-                    min: 0.0,
-                    max: 4.0,
-                    default: 1.0,
+                    kind: crate::dsp::DspParamKind::Float {
+                        min: 0.0,
+                        max: 4.0,
+                        default: 1.0,
+                    },
                 }],
                 gain: 1.0,
                 dropped: Arc::clone(&dropped),
@@ -271,14 +275,16 @@ fn a_custom_effect_is_built_for_the_live_output_and_tuned_like_a_built_in() {
     assert_eq!(h.mixer.effect_count(MASTER).unwrap(), 1);
     let control = h.mixer.effect(slot).unwrap();
     assert_eq!(control.parameters.as_ref(), Scale::PARAMS);
-    assert_eq!(control.values, [1.0]);
+    assert_eq!(control.values, [crate::dsp::DspValue::Float(1.0)]);
     assert_eq!(h.render(), 1.0);
 
     h.mixer.set_effect_param(slot, 0, 0.5).unwrap();
     assert_eq!(h.render(), 0.5);
     h.mixer.set_effect_param(slot, 0, 10.0).unwrap();
     assert_eq!(
-        h.mixer.effect_param(slot, 0),
+        h.mixer
+            .effect_param(slot, 0)
+            .and_then(|value| value.float()),
         Some(4.0),
         "clamped by the table"
     );
@@ -320,15 +326,30 @@ fn snapshots_override_a_custom_parameter_from_the_moment_it_is_installed() {
     assert_eq!(h.render(), 0.25);
     h.mixer.set_effect_param(slot, 0, 2.0).unwrap();
     assert_eq!(h.render(), 0.25, "the snapshot holds the parameter");
-    assert_eq!(h.mixer.effect_param(slot, 0), Some(2.0));
+    assert_eq!(
+        h.mixer
+            .effect_param(slot, 0)
+            .and_then(|value| value.float()),
+        Some(2.0)
+    );
 
     // A replacement starts at the override before any snapshot update.
     h.mixer.remove_effect(slot).unwrap();
     let replacement = h.add_scale();
     assert_eq!(replacement.slot, slot.slot);
     assert_ne!(replacement.generation, slot.generation);
-    assert_eq!(h.mixer.effect_param(slot, 0), None);
-    assert_eq!(h.mixer.effect_param(replacement, 0), Some(1.0));
+    assert_eq!(
+        h.mixer
+            .effect_param(slot, 0)
+            .and_then(|value| value.float()),
+        None
+    );
+    assert_eq!(
+        h.mixer
+            .effect_param(replacement, 0)
+            .and_then(|value| value.float()),
+        Some(1.0)
+    );
     assert_eq!(h.render(), 0.25);
 
     h.mixer.deactivate_snapshot("override", Fade::NONE).unwrap();

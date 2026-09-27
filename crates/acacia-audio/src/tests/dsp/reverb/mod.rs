@@ -4,7 +4,7 @@ use crate::test_allocation::measure_memory_operations;
 const SAMPLE_RATE: u32 = 48_000;
 
 fn set(effect: &mut Reverb, index: usize, value: f32) {
-    assert!(effect.set_param(index, value));
+    assert!(effect.set_param(index, value.into()));
 }
 
 #[test]

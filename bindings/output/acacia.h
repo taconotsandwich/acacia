@@ -67,6 +67,7 @@ typedef struct acacia_audio_clip_analysis_options acacia_audio_clip_analysis_opt
 typedef struct acacia_audio_clip_analysis_progress acacia_audio_clip_analysis_progress;
 typedef struct acacia_audio_modulator acacia_audio_modulator;
 typedef struct acacia_audio_graph_clip acacia_audio_graph_clip;
+typedef struct acacia_audio_dsp_param acacia_audio_dsp_param;
 typedef struct acacia_behavior_yield acacia_behavior_yield;
 typedef struct acacia_behavior_state acacia_behavior_state;
 typedef struct acacia_camera3_d acacia_camera3_d;
@@ -1173,6 +1174,18 @@ struct acacia_tween_debug_info_ffi {
     float duration;
     float delay;
     float progress;
+};
+
+struct acacia_audio_dsp_param {
+    uint32_t kind;
+    float float_min;
+    float float_max;
+    float float_default;
+    int32_t int_min;
+    int32_t int_max;
+    int32_t int_default;
+    uint32_t data_max_bytes;
+    uint8_t bool_default;
 };
 
 struct acacia_behavior_yield {
@@ -2355,6 +2368,15 @@ acacia_status_code acacia_audio_graph_set_float(uint32_t voice, const uint8_t* n
 acacia_status_code acacia_audio_graph_set_integer(uint32_t voice, const uint8_t* name, uint32_t length, int32_t value, uint64_t at);
 acacia_status_code acacia_audio_graph_set_boolean(uint32_t voice, const uint8_t* name, uint32_t length, uint8_t value, uint64_t at);
 acacia_status_code acacia_audio_graph_trigger(uint32_t voice, const uint8_t* name, uint32_t length, uint64_t at);
+int32_t acacia_audio_effect_get_param_count(acacia_audio_effect_handle effect);
+acacia_status_code acacia_audio_effect_get_param_info(acacia_audio_effect_handle effect, uint32_t index, acacia_audio_dsp_param* out);
+int32_t acacia_audio_effect_get_param_name(acacia_audio_effect_handle effect, uint32_t index, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_effect_set_param_int(acacia_audio_effect_handle effect, uint32_t index, int32_t value);
+acacia_status_code acacia_audio_effect_get_param_int(acacia_audio_effect_handle effect, uint32_t index, int32_t* out);
+acacia_status_code acacia_audio_effect_set_param_bool(acacia_audio_effect_handle effect, uint32_t index, uint8_t value);
+acacia_status_code acacia_audio_effect_get_param_bool(acacia_audio_effect_handle effect, uint32_t index, uint8_t* out);
+acacia_status_code acacia_audio_effect_set_param_data(acacia_audio_effect_handle effect, uint32_t index, const uint8_t* data, int32_t len);
+int32_t acacia_audio_effect_get_param_data(acacia_audio_effect_handle effect, uint32_t index, uint8_t default_value, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

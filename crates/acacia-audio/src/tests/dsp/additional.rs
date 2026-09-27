@@ -3,8 +3,8 @@ use super::*;
 #[test]
 fn tremolo_reaches_the_requested_depth_on_both_channels() {
     let mut effect = Tremolo::new();
-    effect.set_param(Tremolo::RATE_HZ, 10.0);
-    effect.set_param(Tremolo::DEPTH, 1.0);
+    effect.set_param(Tremolo::RATE_HZ, (10.0).into());
+    effect.set_param(Tremolo::DEPTH, (1.0).into());
     let mut buffer = [1.0; 2_000];
     effect.process(&mut buffer, 1_000, 2, 1_000);
     let minimum = buffer.iter().copied().fold(f32::INFINITY, f32::min);
@@ -23,12 +23,12 @@ fn tremolo_reaches_the_requested_depth_on_both_channels() {
 #[test]
 fn bitcrusher_quantizes_and_holds_samples_without_introducing_dc_on_silence() {
     let mut effect = Bitcrusher::new();
-    effect.set_param(Bitcrusher::BITS, 2.0);
+    effect.set_param(Bitcrusher::BITS, (2.0).into());
     let mut samples = [-1.0, -0.6, -0.4, -0.1, 0.0, 0.1, 0.4, 0.6, 1.0];
     effect.process(&mut samples, 9, 1, SAMPLE_RATE);
     assert_eq!(samples, [-1.0, -0.5, -0.5, 0.0, 0.0, 0.0, 0.5, 0.5, 0.5]);
     effect.reset();
-    effect.set_param(Bitcrusher::DOWNSAMPLE, 2.0);
+    effect.set_param(Bitcrusher::DOWNSAMPLE, (2.0).into());
     let mut samples = [0.5, -0.5, 0.0, 0.5];
     effect.process(&mut samples, 4, 1, SAMPLE_RATE);
     assert_eq!(samples, [0.5, 0.5, 0.0, 0.0]);
@@ -41,10 +41,10 @@ fn modulation_delays_put_an_impulse_at_the_configured_delay() {
         Box::new(Flanger::new(1, SAMPLE_RATE)),
     ];
     for effect in &mut effects {
-        effect.set_param(Chorus::DEPTH_MS, 0.0);
-        effect.set_param(Chorus::DELAY_MS, 10.0);
-        effect.set_param(Chorus::FEEDBACK, 0.0);
-        effect.set_param(Chorus::MIX, 1.0);
+        effect.set_param(Chorus::DEPTH_MS, (0.0).into());
+        effect.set_param(Chorus::DELAY_MS, (10.0).into());
+        effect.set_param(Chorus::FEEDBACK, (0.0).into());
+        effect.set_param(Chorus::MIX, (1.0).into());
         let mut samples = [0.0; 600];
         samples[0] = 1.0;
         effect.process(&mut samples, 600, 1, SAMPLE_RATE);
@@ -56,7 +56,7 @@ fn modulation_delays_put_an_impulse_at_the_configured_delay() {
 #[test]
 fn equalizer_applies_the_authored_gain_at_the_band_center() {
     let mut effect = Eq::new(SAMPLE_RATE);
-    effect.set_param(Eq::LOW_MID_GAIN_DB, 6.0);
+    effect.set_param(Eq::LOW_MID_GAIN_DB, (6.0).into());
     let mut samples: Vec<_> = (0..4_800)
         .map(|frame| {
             (std::f32::consts::TAU * 500.0 * frame as f32 / SAMPLE_RATE as f32).sin() * 0.25

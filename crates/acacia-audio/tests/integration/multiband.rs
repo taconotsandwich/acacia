@@ -37,7 +37,7 @@ fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
         for (index, param) in MultibandDynamics::PARAMS.iter().enumerate() {
             assert_eq!(
                 acacia_audio_effect_get_param(handle, index as u32),
-                param.default
+                param.float_bounds().unwrap().2
             );
         }
         assert_eq!(
@@ -48,7 +48,12 @@ fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
             panic!("high band parameter command");
         };
         assert!(effect.set_param(index, value));
-        assert_eq!(effect.param(MultibandDynamics::HIGH_GAIN_DB), Some(-9.0));
+        assert_eq!(
+            effect
+                .param(MultibandDynamics::HIGH_GAIN_DB)
+                .and_then(|value| value.float()),
+            Some(-9.0)
+        );
         assert_eq!(acacia_audio_effect_get_param(handle, 22), -9.0);
         assert_eq!(
             acacia_audio_effect_set_param(handle, 23, 0.0),

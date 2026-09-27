@@ -39,7 +39,7 @@ impl DspEffectConfig {
         };
         self.with_parameters(|values| {
             for (index, &value) in values.iter().enumerate() {
-                let configured = effect.set_param(index, value);
+                let configured = effect.set_param(index, value.into());
                 debug_assert!(configured);
             }
         });
@@ -62,8 +62,8 @@ impl DspEffectConfig {
         };
 
         let mut effect = ConvolutionReverb::new(max_frames, channels);
-        let configured_mix = effect.set_param(ConvolutionReverb::MIX, *mix);
-        let configured_gain = effect.set_param(ConvolutionReverb::GAIN_DB, *gain_db);
+        let configured_mix = effect.set_param(ConvolutionReverb::MIX, (*mix).into());
+        let configured_gain = effect.set_param(ConvolutionReverb::GAIN_DB, (*gain_db).into());
         debug_assert!(configured_mix && configured_gain);
         let error = match impulse_response {
             Some((samples, ir_channels)) => effect.set_impulse_response(samples, ir_channels).err(),

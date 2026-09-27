@@ -19,10 +19,10 @@ impl DspEffect for DropNotice {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, _: usize, _: f32) -> bool {
+    fn set_param(&mut self, _: usize, _: crate::dsp::DspValue<'_>) -> bool {
         false
     }
-    fn param(&self, _: usize) -> Option<f32> {
+    fn param(&self, _: usize) -> Option<crate::dsp::DspValue<'_>> {
         None
     }
     fn params(&self) -> &'static [crate::DspParam] {

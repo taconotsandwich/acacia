@@ -18,15 +18,15 @@ pub struct DynamicsBandConfig {
 
 impl Default for DynamicsBandConfig {
     fn default() -> Self {
-        let params = MultibandDynamics::PARAMS;
+        let params = crate::dsp::defaults::<9>(MultibandDynamics::PARAMS);
         Self {
-            upper_threshold_db: params[2].default,
-            upper_ratio: params[3].default,
-            lower_threshold_db: params[4].default,
-            lower_ratio: params[5].default,
-            attack_ms: params[6].default,
-            release_ms: params[7].default,
-            gain_db: params[8].default,
+            upper_threshold_db: params[2],
+            upper_ratio: params[3],
+            lower_threshold_db: params[4],
+            lower_ratio: params[5],
+            attack_ms: params[6],
+            release_ms: params[7],
+            gain_db: params[8],
         }
     }
 }

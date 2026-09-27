@@ -33,8 +33,8 @@ fn parameter_tail_bounds_cover_extrema_without_mutating_audio_state_or_allocatin
                 .enumerate()
                 .map(|(index, param)| DspParamRange {
                     index,
-                    min: param.min,
-                    max: param.max,
+                    min: param.float_bounds().unwrap().0,
+                    max: param.float_bounds().unwrap().1,
                 })
                 .collect();
             let mut first = [0.0; 64];
@@ -52,7 +52,10 @@ fn parameter_tail_bounds_cover_extrema_without_mutating_audio_state_or_allocatin
             assert!(bound >= before);
             assert_eq!(measured.tail_samples(), before);
             for index in 0..ranges.len() {
-                assert_eq!(measured.param(index), reference.param(index));
+                assert_eq!(
+                    measured.param(index).and_then(|value| value.float()),
+                    reference.param(index).and_then(|value| value.float())
+                );
             }
             first.fill(0.0);
             second.fill(0.0);
@@ -65,11 +68,12 @@ fn parameter_tail_bounds_cover_extrema_without_mutating_audio_state_or_allocatin
                 for (index, range) in ranges.iter().enumerate() {
                     measured.set_param(
                         index,
-                        if corner & (1 << index) == 0 {
+                        (if corner & (1 << index) == 0 {
                             range.min
                         } else {
                             range.max
-                        },
+                        })
+                        .into(),
                     );
                 }
                 assert!(
@@ -85,9 +89,9 @@ fn parameter_tail_bounds_cover_extrema_without_mutating_audio_state_or_allocatin
 #[test]
 fn narrow_tail_ranges_reserve_only_the_reachable_delay_and_include_current_values() {
     let mut delay = Delay::new(1, 48_000);
-    delay.set_param(Delay::TIME_MS, 10.0);
-    delay.set_param(Delay::FEEDBACK, 0.0);
-    delay.set_param(Delay::MIX, 1.0);
+    delay.set_param(Delay::TIME_MS, (10.0).into());
+    delay.set_param(Delay::FEEDBACK, (0.0).into());
+    delay.set_param(Delay::MIX, (1.0).into());
     let range = |min, max| DspParamRange {
         index: Delay::TIME_MS,
         min,
@@ -96,7 +100,7 @@ fn narrow_tail_ranges_reserve_only_the_reachable_delay_and_include_current_value
     assert_eq!(delay.tail_samples(), 480);
     assert_eq!(delay.tail_samples_with_params(&[range(20.0, 30.0)]), 1440);
     assert_eq!(delay.tail_samples_with_params(&[range(0.0, 5.0)]), 480);
-    delay.set_param(Delay::MIX, 0.0);
+    delay.set_param(Delay::MIX, (0.0).into());
     assert_eq!(delay.tail_samples_with_params(&[range(20.0, 30.0)]), 0);
     assert_eq!(
         delay.tail_samples_with_params(&[

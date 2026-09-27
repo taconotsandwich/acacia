@@ -12,8 +12,8 @@ const SAMPLE_RATE: u32 = 48_000;
 const TOLERANCE: f32 = 1e-4;
 
 fn wet(effect: &mut ConvolutionReverb) {
-    assert!(effect.set_param(ConvolutionReverb::MIX, 1.0));
-    assert!(effect.set_param(ConvolutionReverb::GAIN_DB, 0.0));
+    assert!(effect.set_param(ConvolutionReverb::MIX, (1.0).into()));
+    assert!(effect.set_param(ConvolutionReverb::GAIN_DB, (0.0).into()));
 }
 
 fn direct_convolution(
@@ -187,14 +187,23 @@ fn loaded_effect_flushes_non_finite_input_and_reports_its_kind() {
 fn parameter_table_clamps_values_and_rejects_unknown_indices() {
     let mut effect = ConvolutionReverb::new(64, 2);
     for (index, param) in ConvolutionReverb::PARAMS.iter().enumerate() {
-        assert!(effect.set_param(index, f32::INFINITY));
-        assert_eq!(effect.param(index), Some(param.max));
-        assert!(effect.set_param(index, f32::NEG_INFINITY));
-        assert_eq!(effect.param(index), Some(param.min));
-        assert!(effect.set_param(index, f32::NAN));
-        assert_eq!(effect.param(index), Some(param.default));
+        assert!(effect.set_param(index, (f32::INFINITY).into()));
+        assert_eq!(
+            effect.param(index).and_then(|value| value.float()),
+            Some(param.float_bounds().unwrap().1)
+        );
+        assert!(effect.set_param(index, (f32::NEG_INFINITY).into()));
+        assert_eq!(
+            effect.param(index).and_then(|value| value.float()),
+            Some(param.float_bounds().unwrap().0)
+        );
+        assert!(effect.set_param(index, (f32::NAN).into()));
+        assert_eq!(
+            effect.param(index).and_then(|value| value.float()),
+            Some(param.float_bounds().unwrap().2)
+        );
     }
-    assert!(!effect.set_param(ConvolutionReverb::PARAMS.len(), 1.0));
+    assert!(!effect.set_param(ConvolutionReverb::PARAMS.len(), (1.0).into()));
 }
 
 #[test]

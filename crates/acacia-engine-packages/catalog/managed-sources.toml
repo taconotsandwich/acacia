@@ -308,6 +308,7 @@ files = [
   "AudioDevices.cs",
   "AudioDiagnostics.cs",
   "AudioEffect.cs",
+  "AudioEffectParameters.cs",
   "AudioEffectParams.cs",
   "AudioEventAsset.cs",
   "AudioEventDispatcher.cs",

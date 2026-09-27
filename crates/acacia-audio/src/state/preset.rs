@@ -58,7 +58,7 @@ impl AudioState {
                 .effect
                 .build(limits.max_frames, limits.out_channels, rate);
             for (index, value) in values.into_iter().enumerate() {
-                effect.set_param(index, value);
+                effect.set_param(index, value.into());
             }
             let mut control = EffectControl::from_effect(effect.as_ref());
             control.bypass = preset.bypass;

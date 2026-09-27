@@ -604,6 +604,20 @@ internal struct FfiAudioGraphClip
     public ulong Handle;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioDspParam
+{
+    public uint Kind;
+    public float FloatMin;
+    public float FloatMax;
+    public float FloatDefault;
+    public int IntMin;
+    public int IntMax;
+    public int IntDefault;
+    public uint DataMaxBytes;
+    public byte BoolDefault;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

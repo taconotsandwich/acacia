@@ -45,26 +45,8 @@ pub use tremolo::Tremolo;
 /// it pass through untouched.
 pub const MAX_CHANNELS: usize = 8;
 
-/// One runtime parameter of an effect. `set_param` clamps into `min..=max`
-/// and a constructor starts the value at `default`.
-#[derive(Clone, Debug, PartialEq)]
-pub struct DspParam {
-    pub name: std::borrow::Cow<'static, str>,
-    pub min: f32,
-    pub max: f32,
-    pub default: f32,
-}
-
-impl DspParam {
-    pub const fn new(name: &'static str, min: f32, max: f32, default: f32) -> Self {
-        Self {
-            name: std::borrow::Cow::Borrowed(name),
-            min,
-            max,
-            default,
-        }
-    }
-}
+pub(crate) mod parameter;
+pub use parameter::{DspParam, DspParamKind, DspValue, MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
 
 /// Every effect the audio stack has or will have; the config tag and the
 /// managed `AudioEffectType` enum mirror it.
@@ -232,10 +214,13 @@ pub trait DspEffect: Send + 'static {
     fn latency_frames(&self) -> usize {
         0
     }
-    /// Clamps `value` into the table range; false for an index outside the
-    /// table.
-    fn set_param(&mut self, index: usize, value: f32) -> bool;
-    fn param(&self, index: usize) -> Option<f32>;
+    /// Clamp numeric values to their descriptor bounds. Return false for an
+    /// unknown index, a type mismatch or data beyond the declared capacity.
+    /// Data is borrowed for this call only; copy it into preallocated storage.
+    fn set_param(&mut self, index: usize, value: DspValue<'_>) -> bool;
+    /// Return the current value without allocating. Data borrows processor storage.
+    fn param(&self, index: usize) -> Option<DspValue<'_>>;
+    /// Descriptors remain unchanged for the processor's lifetime.
     fn params(&self) -> &[DspParam];
     fn name(&self) -> &str;
     fn kind(&self) -> DspEffectKind;
@@ -269,19 +254,23 @@ pub(crate) fn smoothing_coefficient(time_ms: f32, sample_rate: u32) -> f32 {
 pub(crate) fn defaults<const N: usize>(params: &[DspParam]) -> [f32; N] {
     let mut values = [0.0; N];
     for (value, param) in values.iter_mut().zip(params) {
-        *value = param.default;
+        *value = param
+            .default_value()
+            .float()
+            .expect("built-in float parameter");
     }
     values
 }
 
 /// `value` clamped to the table entry at `index`, or None outside the table.
 /// A NaN falls back to the default so no effect ever computes from one.
-pub(crate) fn clamp_param(params: &[DspParam], index: usize, value: f32) -> Option<f32> {
-    let param = params.get(index)?;
+pub(crate) fn clamp_param(params: &[DspParam], index: usize, value: DspValue<'_>) -> Option<f32> {
+    let (min, max, default) = params.get(index)?.float_bounds()?;
+    let value = value.float()?;
     Some(if value.is_nan() {
-        param.default
+        default
     } else {
-        value.clamp(param.min, param.max)
+        value.clamp(min, max)
     })
 }
 

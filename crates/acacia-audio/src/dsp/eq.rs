@@ -38,7 +38,7 @@ impl Eq {
             bands: std::array::from_fn(|_| Peaking::new(sample_rate)),
         };
         for (index, param) in Self::PARAMS.iter().enumerate() {
-            effect.set_param(index, param.default);
+            effect.set_param(index, param.default_value());
         }
         effect
     }
@@ -58,13 +58,13 @@ impl DspEffect for Eq {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
-        self.bands[index / 3].set_param(index % 3, value)
+        self.bands[index / 3].set_param(index % 3, value.into())
     }
-    fn param(&self, index: usize) -> Option<f32> {
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
         self.bands.get(index / 3)?.param(index % 3)
     }
     fn params(&self) -> &'static [DspParam] {

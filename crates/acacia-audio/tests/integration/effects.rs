@@ -97,7 +97,7 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
         matches!(rx.recv().unwrap(), AudioCommand::SetVoiceEffect { voice_id, slot: 0, .. } if voice_id == voice)
     );
     assert!(
-        matches!(rx.recv().unwrap(), AudioCommand::SetVoiceEffectParam { voice_id, index: 0, value, .. } if voice_id == voice && value == -6.0206)
+        matches!(rx.recv().unwrap(), AudioCommand::SetVoiceEffectParam { voice_id, index: 0, value, .. } if voice_id == voice && value == (-6.0206).into())
     );
     while rx.try_recv().is_ok() {}
 
@@ -171,7 +171,7 @@ fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
         let AudioCommand::SetBusEffectParam { value, .. } = rx.recv().unwrap() else {
             panic!("parameter command")
         };
-        assert_eq!(value, -6.0);
+        assert_eq!(value, (-6.0).into());
         assert_eq!(
             acacia_audio_effect_set_param(slot, 0, f32::NAN),
             StatusCode::InvalidArgument
@@ -412,17 +412,23 @@ impl DspEffect for Scale {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: acacia_audio::dsp::DspValue<'_>) -> bool {
         match Self::PARAMS.get(index) {
             Some(param) => {
-                self.0 = value.clamp(param.min, param.max);
+                let Some(value) = value.float() else {
+                    return false;
+                };
+                self.0 = value.clamp(
+                    param.float_bounds().unwrap().0,
+                    param.float_bounds().unwrap().1,
+                );
                 true
             }
             None => false,
         }
     }
-    fn param(&self, index: usize) -> Option<f32> {
-        (index == 0).then_some(self.0)
+    fn param(&self, index: usize) -> Option<acacia_audio::dsp::DspValue<'_>> {
+        ((index == 0).then_some(self.0)).map(Into::into)
     }
     fn params(&self) -> &'static [DspParam] {
         Self::PARAMS

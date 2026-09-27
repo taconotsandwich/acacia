@@ -3579,3 +3579,112 @@ params = [
     { name = "length", type = "u32" },
     { name = "at", type = "u64" },
 ]
+
+[[types]]
+name = "AudioDspParam"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioDspParam"
+fields = [
+    { name = "kind", type = "u32" },
+    { name = "float_min", type = "f32" },
+    { name = "float_max", type = "f32" },
+    { name = "float_default", type = "f32" },
+    { name = "int_min", type = "i32" },
+    { name = "int_max", type = "i32" },
+    { name = "int_default", type = "i32" },
+    { name = "data_max_bytes", type = "u32" },
+    { name = "bool_default", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_effect_get_param_count"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "effect", type = "AudioEffectHandle" },
+]
+
+[[functions]]
+name = "acacia_audio_effect_get_param_info"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "effect", type = "AudioEffectHandle" },
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut AudioDspParam" },
+]
+
+[[functions]]
+name = "acacia_audio_effect_get_param_name"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "effect", type = "AudioEffectHandle" },
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_effect_set_param_int"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "effect", type = "AudioEffectHandle" },
+    { name = "index", type = "u32" },
+    { name = "value", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_effect_get_param_int"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "effect", type = "AudioEffectHandle" },
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut i32" },
+]
+
+[[functions]]
+name = "acacia_audio_effect_set_param_bool"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "effect", type = "AudioEffectHandle" },
+    { name = "index", type = "u32" },
+    { name = "value", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_effect_get_param_bool"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "effect", type = "AudioEffectHandle" },
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut u8" },
+]
+
+[[functions]]
+name = "acacia_audio_effect_set_param_data"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "effect", type = "AudioEffectHandle" },
+    { name = "index", type = "u32" },
+    { name = "data", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_effect_get_param_data"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "effect", type = "AudioEffectHandle" },
+    { name = "index", type = "u32" },
+    { name = "default_value", type = "u8" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]

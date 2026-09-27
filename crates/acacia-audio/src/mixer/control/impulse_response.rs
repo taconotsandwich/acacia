@@ -156,7 +156,16 @@ impl AudioMixer {
             .effect(handle)
             .expect("validated pending convolution slot");
         for (index, value) in control.values.iter().enumerate() {
-            effect.set_param(index, self.snapshot_effect_value(bus, slot, index, *value));
+            effect.set_param(
+                index,
+                (self.snapshot_effect_value(
+                    bus,
+                    slot,
+                    index,
+                    value.float().expect("convolution float parameter"),
+                ))
+                .into(),
+            );
         }
         self.sender
             .try_send(AudioCommand::SetBusEffect {

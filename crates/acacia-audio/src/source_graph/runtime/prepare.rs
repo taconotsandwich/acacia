@@ -292,7 +292,7 @@ fn node_state(
                 .into_iter()
                 .enumerate()
             {
-                processor.set_param(index, value);
+                processor.set_param(index, value.into());
             }
             NodeState::Effect {
                 effect: processor,

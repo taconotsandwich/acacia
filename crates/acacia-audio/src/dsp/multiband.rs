@@ -178,7 +178,7 @@ impl DspEffect for MultibandDynamics {
         (20.0 * self.sample_rate.max(1) as f32 / cutoff).ceil() as usize
     }
 
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -187,8 +187,8 @@ impl DspEffect for MultibandDynamics {
         true
     }
 
-    fn param(&self, index: usize) -> Option<f32> {
-        self.values.get(index).copied()
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        (self.values.get(index).copied()).map(Into::into)
     }
 
     fn params(&self) -> &'static [DspParam] {
@@ -219,10 +219,10 @@ impl Crossover {
 
     fn set_cutoff(&mut self, hz: f32) {
         for filter in &mut self.low {
-            filter.set_param(LowPass::CUTOFF, hz);
+            filter.set_param(LowPass::CUTOFF, hz.into());
         }
         for filter in &mut self.high {
-            filter.set_param(HighPass::CUTOFF, hz);
+            filter.set_param(HighPass::CUTOFF, hz.into());
         }
     }
 

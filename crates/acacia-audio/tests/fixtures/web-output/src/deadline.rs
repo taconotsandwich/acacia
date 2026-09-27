@@ -41,10 +41,10 @@ impl DspEffect for DeadlineProbe {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, _: usize, _: f32) -> bool {
+    fn set_param(&mut self, _: usize, _: acacia_audio::dsp::DspValue<'_>) -> bool {
         false
     }
-    fn param(&self, _: usize) -> Option<f32> {
+    fn param(&self, _: usize) -> Option<acacia_audio::dsp::DspValue<'_>> {
         None
     }
     fn params(&self) -> &'static [DspParam] {

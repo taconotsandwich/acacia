@@ -253,7 +253,12 @@ fn queue_pressure_preserves_voice_controls_and_failed_installation() {
         h.audio.set_effect_param(handle, 0, 10.0),
         Err(AudioError::CommandQueueFull)
     ));
-    assert_eq!(h.audio.effect_param(handle, 0), Some(2.0));
+    assert_eq!(
+        h.audio
+            .effect_param(handle, 0)
+            .and_then(|value| value.float()),
+        Some(2.0)
+    );
     assert!(matches!(
         h.audio.remove_effect(handle),
         Err(AudioError::CommandQueueFull)

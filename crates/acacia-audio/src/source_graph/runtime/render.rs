@@ -167,8 +167,8 @@ fn execute(
             for index in 0..effect.params().len() {
                 if node.inputs[index + 1].is_some() {
                     let target = float(index + 1, 0.0);
-                    if effect.param(index) != Some(target) {
-                        effect.set_param(index, target);
+                    if effect.param(index).and_then(|value| value.float()) != Some(target) {
+                        effect.set_param(index, target.into());
                     }
                 }
             }

@@ -40,10 +40,17 @@ impl AudioMixer {
         let mut held = Vec::new();
         if let (Some(effect), Some(mirror)) = (effect.as_mut(), mirror.as_ref()) {
             for (param, base) in mirror.values.iter().enumerate() {
-                let value = self.snapshot_effect_value(bus, slot, param, *base);
-                effect.set_param(param, value);
-                if value != *base {
-                    held.push((param, effect.param(param).unwrap_or(value)));
+                let Some(base) = base.float() else { continue };
+                let value = self.snapshot_effect_value(bus, slot, param, base);
+                effect.set_param(param, value.into());
+                if value != base {
+                    held.push((
+                        param,
+                        effect
+                            .param(param)
+                            .and_then(|value| value.float())
+                            .unwrap_or(value),
+                    ));
                 }
             }
         }
@@ -71,21 +78,31 @@ impl AudioMixer {
         Ok(())
     }
 
-    pub fn set_effect_param(
+    pub fn set_effect_param<'a>(
         &mut self,
         handle: EffectHandle,
         index: usize,
-        value: f32,
+        value: impl Into<crate::dsp::DspValue<'a>>,
     ) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         let bus_index = self.bus_index(bus)?;
-        let value = self.clamp_effect_value(bus, slot, index, value)?;
-        let effective = self.clamp_effect_value(
-            bus,
-            slot,
-            index,
-            self.snapshot_effect_value(bus, slot, index, value),
-        )?;
+        let value = self.buses[bus_index].effects[slot]
+            .as_ref()
+            .expect("validated effect")
+            .clamp_value(index, value.into())?
+            .into_owned();
+        let effective = if let Some(base) = value.float() {
+            self.clamp_effect_value(
+                bus,
+                slot,
+                index,
+                self.snapshot_effect_value(bus, slot, index, base),
+            )?
+            .into()
+        } else {
+            value.clone()
+        };
+        let snapshot_value = effective.float();
         self.sender.send(AudioCommand::SetBusEffectParam {
             bus,
             slot,
@@ -96,14 +113,15 @@ impl AudioMixer {
             .as_mut()
             .expect("validated effect slot")
             .values[index] = value;
-        if self
-            .snapshots
-            .applied_effects
-            .contains_key(&(bus.0, slot, index))
+        if let Some(value) = snapshot_value
+            && self
+                .snapshots
+                .applied_effects
+                .contains_key(&(bus.0, slot, index))
         {
             self.snapshots
                 .applied_effects
-                .insert((bus.0, slot, index), effective);
+                .insert((bus.0, slot, index), value);
         }
         Ok(())
     }

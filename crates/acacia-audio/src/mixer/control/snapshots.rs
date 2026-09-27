@@ -119,7 +119,7 @@ impl AudioMixer {
                     bus: BusId(bus),
                     slot,
                     index,
-                    value,
+                    value: value.into(),
                 })?;
             }
             self.snapshots
@@ -172,7 +172,10 @@ impl AudioMixer {
             .and_then(|bus| bus.effects.get(slot))
             .and_then(Option::as_ref)
             .ok_or_else(|| invalid("slot", "no effect in slot"))?;
-        effect.clamp_value(index, value)
+        effect
+            .clamp_value(index, value.into())?
+            .float()
+            .ok_or_else(|| invalid("snapshot", "requires a float parameter"))
     }
 
     fn snapshot_base_param(
@@ -185,7 +188,7 @@ impl AudioMixer {
             .and_then(|bus| bus.effects.get(slot))
             .and_then(Option::as_ref)
             .and_then(|effect| effect.values.get(index))
-            .copied()
+            .and_then(|value| value.float())
             .ok_or_else(|| invalid("snapshot", "unknown effect parameter"))
     }
     fn snapshot_bus(&self, path: &str) -> Result<BusId, AudioError> {

@@ -74,8 +74,8 @@ fn dc_nyquist_and_boundary_impulses_preserve_normalization_mix_and_gain() {
         for mix in [0.0, 0.35, 1.0] {
             for gain_db in [-6.0, 0.0, 6.0] {
                 let mut effect = ConvolutionReverb::new(64, 1);
-                assert!(effect.set_param(ConvolutionReverb::MIX, mix));
-                assert!(effect.set_param(ConvolutionReverb::GAIN_DB, gain_db));
+                assert!(effect.set_param(ConvolutionReverb::MIX, mix.into()));
+                assert!(effect.set_param(ConvolutionReverb::GAIN_DB, gain_db.into()));
                 effect.set_impulse_response(&impulse_response, 1).unwrap();
                 let gain = 10.0_f64.powf(f64::from(gain_db) / 20.0) as f32;
                 let mut actual = input.clone();

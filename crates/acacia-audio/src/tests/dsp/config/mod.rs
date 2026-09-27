@@ -29,8 +29,8 @@ fn minimal_toml_fills_defaults_and_round_trips_every_config() {
         assert_eq!(effect.kind(), *expected_kind);
         for (index, param) in effect.params().iter().enumerate() {
             assert_eq!(
-                effect.param(index),
-                Some(param.default),
+                effect.param(index).and_then(|value| value.float()),
+                Some(param.float_bounds().unwrap().2),
                 "{tag}: {}",
                 param.name
             );
@@ -53,8 +53,8 @@ gain_db = 1000.0
     .unwrap();
     let effect = config.build(512, 2, 48_000);
     assert_eq!(
-        effect.param(Gain::GAIN_DB),
-        Some(Gain::PARAMS[Gain::GAIN_DB].max)
+        effect.param(Gain::GAIN_DB).and_then(|value| value.float()),
+        Some(Gain::PARAMS[Gain::GAIN_DB].float_bounds().unwrap().1)
     );
 }
 
@@ -81,8 +81,18 @@ gain_db = -3.0
     let (loaded, error) = config.build_with_ir(128, 2, 48_000, Some((&[1.0], 1)));
     assert!(error.is_none());
     assert_eq!(loaded.kind(), DspEffectKind::ConvolutionReverb);
-    assert_eq!(loaded.param(ConvolutionReverb::MIX), Some(0.75));
-    assert_eq!(loaded.param(ConvolutionReverb::GAIN_DB), Some(-3.0));
+    assert_eq!(
+        loaded
+            .param(ConvolutionReverb::MIX)
+            .and_then(|value| value.float()),
+        Some(0.75)
+    );
+    assert_eq!(
+        loaded
+            .param(ConvolutionReverb::GAIN_DB)
+            .and_then(|value| value.float()),
+        Some(-3.0)
+    );
 
     let encoded = toml::to_string(&config).unwrap();
     let decoded: DspEffectConfig = toml::from_str(&encoded).unwrap();

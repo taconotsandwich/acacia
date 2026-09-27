@@ -166,7 +166,7 @@ impl<M: FilterMode> DspEffect for Filter<M> {
         0
     }
 
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(M::PARAMS, index, value) else {
             return false;
         };
@@ -175,8 +175,8 @@ impl<M: FilterMode> DspEffect for Filter<M> {
         true
     }
 
-    fn param(&self, index: usize) -> Option<f32> {
-        M::PARAMS.get(index).map(|_| self.values[index])
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        (M::PARAMS.get(index).map(|_| self.values[index])).map(Into::into)
     }
 
     fn params(&self) -> &'static [DspParam] {

@@ -342,7 +342,7 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         slot: usize,
         index: usize,
-        value: f32,
+        value: crate::dsp::DspValue<'static>,
     },
     SetVoiceEffectBypass {
         voice_id: VoiceId,
@@ -359,7 +359,7 @@ pub enum AudioCommand {
         bus: BusId,
         slot: usize,
         index: usize,
-        value: f32,
+        value: crate::dsp::DspValue<'static>,
     },
     SetBusEffectBypass {
         bus: BusId,

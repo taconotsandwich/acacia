@@ -64,7 +64,7 @@ impl AudioEvents {
             .effects
             .get_mut(slot)
             .ok_or_else(invalid)?;
-        let value = crate::dsp::clamp_param(effect.effect.kind().params(), index, value)
+        let value = crate::dsp::clamp_param(effect.effect.kind().params(), index, value.into())
             .ok_or_else(invalid)?;
         effect.parameters.get_mut(index).ok_or_else(invalid)?.1 = value;
         Ok(())
@@ -104,7 +104,11 @@ pub(super) fn sync_effects(
             return Err(invalid());
         }
         for &(index, value) in &effect.parameters {
-            if audio.effect_param(handle, index) != Some(value) {
+            if audio
+                .effect_param(handle, index)
+                .and_then(|value| value.float())
+                != Some(value)
+            {
                 audio.set_effect_param(handle, index, value)?;
             }
         }

@@ -123,15 +123,15 @@ impl<M: DelayMode> DspEffect for ModulatedDelay<M> {
         self.capacity
             .saturating_mul(super::tail::decay_repeats(low.abs().max(high.abs())))
     }
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(M::PARAMS, index, value) else {
             return false;
         };
         self.values[index] = value;
         true
     }
-    fn param(&self, index: usize) -> Option<f32> {
-        self.values.get(index).copied()
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        (self.values.get(index).copied()).map(Into::into)
     }
     fn params(&self) -> &'static [DspParam] {
         M::PARAMS

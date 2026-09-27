@@ -63,8 +63,15 @@ impl AudioState {
         self.effect(handle).map(|effect| effect.kind)
     }
 
-    pub fn effect_param(&self, handle: EffectHandle, index: usize) -> Option<f32> {
-        self.effect(handle)?.values.get(index).copied()
+    pub fn effect_param(
+        &self,
+        handle: EffectHandle,
+        index: usize,
+    ) -> Option<crate::dsp::DspValue<'_>> {
+        self.effect(handle)?
+            .values
+            .get(index)
+            .map(crate::dsp::DspValue::borrowed)
     }
 
     pub fn effect_cost(&self, handle: EffectHandle) -> Option<CpuCost> {
@@ -165,6 +172,7 @@ impl AudioState {
         let slot = self.free_effect_slot(voice)?;
         let (limits, rate) = self.effect_format();
         let effect = build(limits.max_frames, limits.out_channels, rate);
+        crate::dsp::parameter::validate_effect(effect.as_ref())?;
         if effect.kind() != DspEffectKind::Custom {
             return Err(invalid(
                 "effect",
@@ -213,23 +221,24 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn set_effect_param(
+    pub fn set_effect_param<'a>(
         &mut self,
         handle: EffectHandle,
         index: usize,
-        value: f32,
+        value: impl Into<crate::dsp::DspValue<'a>>,
     ) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
         let value = self.tracked_voices[&voice].effects[handle.slot]
             .as_ref()
             .expect("validated effect")
-            .clamp_value(index, value)?;
+            .clamp_value(index, value.into())?
+            .into_owned();
         self.command_sink()
             .send(AudioCommand::SetVoiceEffectParam {
                 voice_id: voice,
                 slot: handle.slot,
                 index,
-                value,
+                value: value.clone(),
             })?;
         self.tracked_voices
             .get_mut(&voice)

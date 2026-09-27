@@ -5,7 +5,7 @@ use crate::test_allocation::measure_memory_operations;
 fn octave_shifts_keep_duration_and_change_frequency_without_callback_allocations() {
     for semitones in [-24.0, -12.0, 12.0, 24.0] {
         let mut effect = PitchShift::new(1);
-        effect.set_param(PitchShift::SEMITONES, semitones);
+        effect.set_param(PitchShift::SEMITONES, semitones.into());
         let mut samples: Vec<_> = (0..48_000)
             .map(|frame| (std::f32::consts::TAU * 440.0 * frame as f32 / 48_000.0).sin() * 0.5)
             .collect();

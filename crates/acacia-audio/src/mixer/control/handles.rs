@@ -56,8 +56,15 @@ impl AudioMixer {
         self.effect(handle).map(|effect| effect.kind)
     }
 
-    pub fn effect_param(&self, handle: EffectHandle, index: usize) -> Option<f32> {
-        self.effect(handle)?.values.get(index).copied()
+    pub fn effect_param(
+        &self,
+        handle: EffectHandle,
+        index: usize,
+    ) -> Option<crate::dsp::DspValue<'_>> {
+        self.effect(handle)?
+            .values
+            .get(index)
+            .map(crate::dsp::DspValue::borrowed)
     }
 
     pub fn effect_cost(&self, handle: EffectHandle) -> Option<CpuCost> {
@@ -130,6 +137,7 @@ impl AudioMixer {
             self.resources.limits.out_channels,
             self.resources.sample_rate,
         );
+        crate::dsp::parameter::validate_effect(effect.as_ref())?;
         if effect.kind() != DspEffectKind::Custom {
             return Err(invalid(
                 "effect",

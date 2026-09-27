@@ -4,7 +4,7 @@ use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
 use acacia_audio::testing::MixerEngine;
 use acacia_audio::{
     AudioClock, AudioConfig, AudioDevices, AudioEvents, AudioInput, AudioMixer, AudioNotice,
-    AudioState, BeatClock, BusId, DspClock,
+    AudioState, BeatClock, BusId, DspClock, DspValue,
 };
 use acacia_scripting_core::PendingScriptFields;
 use std::sync::Arc;
@@ -65,7 +65,7 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
             .as_ref()
             .unwrap()
             .values[0],
-        -6.0
+        DspValue::Float(-6.0)
     );
     for command in receiver.try_iter() {
         engine.apply_command(command).unwrap();

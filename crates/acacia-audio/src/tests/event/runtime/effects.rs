@@ -143,12 +143,15 @@ fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() 
         for index in 0..processor.params().len() {
             assert_eq!(
                 h.events.effect_param(id, 0, index).unwrap(),
-                processor.param(index).unwrap()
+                processor
+                    .param(index)
+                    .and_then(|value| value.float())
+                    .unwrap()
             );
             h.events.set_effect_param(id, 0, index, f32::MAX).unwrap();
             assert_eq!(
                 h.events.effect_param(id, 0, index).unwrap(),
-                processor.params()[index].max
+                processor.params()[index].float_bounds().unwrap().1
             );
         }
         for (slot, index, value) in [(8, 0, 0.0), (0, 255, 0.0), (0, 0, f32::NAN)] {

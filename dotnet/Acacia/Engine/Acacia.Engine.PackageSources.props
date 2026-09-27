@@ -279,6 +279,7 @@
     <Compile Include="AudioDevices.cs" />
     <Compile Include="AudioDiagnostics.cs" />
     <Compile Include="AudioEffect.cs" />
+    <Compile Include="AudioEffectParameters.cs" />
     <Compile Include="AudioEffectParams.cs" />
     <Compile Include="AudioEventAsset.cs" />
     <Compile Include="AudioEventDispatcher.cs" />

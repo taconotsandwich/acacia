@@ -85,7 +85,7 @@ impl MixerEngine {
                 bus,
                 slot,
                 index,
-                value,
+                ref value,
             } => {
                 if let Some(effect) = self
                     .graph
@@ -93,19 +93,28 @@ impl MixerEngine {
                     .and_then(|bus| bus.effects.slots.get_mut(slot))
                     .and_then(Option::as_mut)
                 {
-                    effect.set_param(index, value);
+                    effect.set_param(index, value.borrowed());
+                }
+                if matches!(value, crate::dsp::DspValue::Data(_)) {
+                    self.reclaimer.defer(Reclaim::Command(command));
                 }
             }
             AudioCommand::SetVoiceEffectParam {
                 voice_id,
                 slot,
                 index,
-                value,
+                ref value,
             } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {
-                    voice
-                        .effect_modulation
-                        .set_param(&mut voice.effects, slot, index, value);
+                    voice.effect_modulation.set_param(
+                        &mut voice.effects,
+                        slot,
+                        index,
+                        value.borrowed(),
+                    );
+                }
+                if matches!(value, crate::dsp::DspValue::Data(_)) {
+                    self.reclaimer.defer(Reclaim::Command(command));
                 }
             }
             AudioCommand::SetBusEffectBypass { bus, slot, bypass } => {

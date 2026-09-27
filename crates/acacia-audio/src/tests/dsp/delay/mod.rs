@@ -3,9 +3,9 @@ use super::*;
 #[test]
 fn impulse_echoes_at_the_exact_delay_with_feedback() {
     let mut delay = Delay::new(1, 1000);
-    assert!(delay.set_param(Delay::TIME_MS, 10.0));
-    assert!(delay.set_param(Delay::FEEDBACK, 0.5));
-    assert!(delay.set_param(Delay::MIX, 0.25));
+    assert!(delay.set_param(Delay::TIME_MS, (10.0).into()));
+    assert!(delay.set_param(Delay::FEEDBACK, (0.5).into()));
+    assert!(delay.set_param(Delay::MIX, (0.25).into()));
 
     let mut buffer = [0.0; 31];
     buffer[0] = 1.0;
@@ -21,7 +21,7 @@ fn impulse_echoes_at_the_exact_delay_with_feedback() {
 #[test]
 fn zero_time_is_a_passthrough_and_has_no_tail() {
     let mut delay = Delay::new(2, 48_000);
-    assert!(delay.set_param(Delay::TIME_MS, 0.0));
+    assert!(delay.set_param(Delay::TIME_MS, (0.0).into()));
     assert_eq!(delay.tail_samples(), 0);
     let mut buffer = [0.25, -0.5, 0.75, -1.0];
     let expected = buffer;
@@ -32,8 +32,8 @@ fn zero_time_is_a_passthrough_and_has_no_tail() {
 #[test]
 fn reset_clears_pending_echoes() {
     let mut delay = Delay::new(1, 1000);
-    assert!(delay.set_param(Delay::TIME_MS, 5.0));
-    assert!(delay.set_param(Delay::MIX, 1.0));
+    assert!(delay.set_param(Delay::TIME_MS, (5.0).into()));
+    assert!(delay.set_param(Delay::MIX, (1.0).into()));
     let mut impulse = [0.0; 1];
     impulse[0] = 1.0;
     delay.process(&mut impulse, 1, 1, 1000);

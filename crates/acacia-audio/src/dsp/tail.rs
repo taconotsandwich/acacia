@@ -14,12 +14,14 @@ pub(super) fn bounds(
     index: usize,
     current: f32,
 ) -> (f32, f32) {
-    let parameter = &table[index];
+    let Some((min, max, _)) = table[index].float_bounds() else {
+        return (current, current);
+    };
     let mut bounds = (current, current);
     for range in ranges.iter().filter(|range| range.index == index) {
         if range.min.is_finite() && range.max.is_finite() && range.min <= range.max {
-            bounds.0 = bounds.0.min(range.min.clamp(parameter.min, parameter.max));
-            bounds.1 = bounds.1.max(range.max.clamp(parameter.min, parameter.max));
+            bounds.0 = bounds.0.min(range.min.clamp(min, max));
+            bounds.1 = bounds.1.max(range.max.clamp(min, max));
         }
     }
     bounds

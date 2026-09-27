@@ -61,7 +61,7 @@ impl EffectModulation {
                     .as_mut()
                     .filter(|effect| effect.kind() == base.target.kind)
                 {
-                    effect.set_param(base.target.index, base.value);
+                    effect.set_param(base.target.index, base.value.into());
                 }
                 *entry = None;
             }
@@ -83,7 +83,7 @@ impl EffectModulation {
             else {
                 continue;
             };
-            if let Some(value) = effect.param(target.index) {
+            if let Some(value) = effect.param(target.index).and_then(|value| value.float()) {
                 *self
                     .bases
                     .iter_mut()
@@ -98,7 +98,7 @@ impl EffectModulation {
         effects: &mut EffectChain,
         slot: usize,
         index: usize,
-        value: f32,
+        value: crate::dsp::DspValue<'_>,
     ) {
         let Some(effect) = effects.slots.get_mut(slot).and_then(Option::as_mut) else {
             return;
@@ -152,11 +152,13 @@ impl EffectModulation {
                     low += a.min(b);
                     high += a.max(b);
                 }
-                let param = &effect.params()[base.target.index];
+                let Some((min, max, _)) = effect.params()[base.target.index].float_bounds() else {
+                    continue;
+                };
                 ranges[count] = DspParamRange {
                     index: base.target.index,
-                    min: low.clamp(f64::from(param.min), f64::from(param.max)) as f32,
-                    max: high.clamp(f64::from(param.min), f64::from(param.max)) as f32,
+                    min: low.clamp(f64::from(min), f64::from(max)) as f32,
+                    max: high.clamp(f64::from(min), f64::from(max)) as f32,
                 };
                 count += 1;
             }
@@ -238,12 +240,17 @@ impl EffectModulationBlock {
                             .map(|(_, amount)| f64::from(amount) * f64::from(values[index]))
                     })
                     .sum();
-                let param = &effect.params()[base.target.index];
-                let value = (f64::from(base.value) + delta)
-                    .clamp(f64::from(param.min), f64::from(param.max))
-                    as f32;
-                if effect.param(base.target.index) != Some(value) {
-                    effect.set_param(base.target.index, value);
+                let Some((min, max, _)) = effect.params()[base.target.index].float_bounds() else {
+                    continue;
+                };
+                let value =
+                    (f64::from(base.value) + delta).clamp(f64::from(min), f64::from(max)) as f32;
+                if effect
+                    .param(base.target.index)
+                    .and_then(|value| value.float())
+                    != Some(value)
+                {
+                    effect.set_param(base.target.index, value.into());
                 }
             }
             effect.process(frame, 1, channels, rate);

@@ -21,8 +21,8 @@ fn peak_of(samples: &[f32]) -> f32 {
 
 fn normalize(fade_ms: f32, threshold: f32) -> Normalize {
     let mut effect = Normalize::new(RATE);
-    assert!(effect.set_param(Normalize::FADE_MS, fade_ms));
-    assert!(effect.set_param(Normalize::THRESHOLD, threshold));
+    assert!(effect.set_param(Normalize::FADE_MS, fade_ms.into()));
+    assert!(effect.set_param(Normalize::THRESHOLD, threshold.into()));
     effect
 }
 
@@ -45,7 +45,7 @@ fn quiet_input_rises_to_full_scale_over_the_fade_without_allocating() {
 #[test]
 fn the_gain_stops_at_its_maximum() {
     let mut effect = normalize(50.0, 0.001);
-    assert!(effect.set_param(Normalize::MAX_GAIN, 20.0));
+    assert!(effect.set_param(Normalize::MAX_GAIN, (20.0).into()));
     let mut samples = tone(0.01);
     effect.process(&mut samples, RATE as usize, 2, RATE);
     let settled = peak_of(&samples[samples.len() - 9_600..]);

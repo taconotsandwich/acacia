@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public readonly record struct AudioEffect
+public readonly partial record struct AudioEffect
 {
     private readonly FfiAudioEffectHandle _handle;
 

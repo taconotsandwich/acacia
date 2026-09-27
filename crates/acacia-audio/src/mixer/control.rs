@@ -4,7 +4,7 @@ use super::meter::{BusMeter, BusMeterSnapshot};
 use super::topology::GraphLayout;
 use crate::config::db_to_linear;
 use crate::dsp::chain::MAX_EFFECTS;
-use crate::dsp::{DspEffect, DspEffectKind, DspParam};
+use crate::dsp::{DspEffect, DspEffectKind, DspParam, DspValue};
 use crate::state::command_sink::CommandSink;
 use crate::{AudioCommand, AudioConfig, AudioError, AudioState, BusId, Fade, VcaId};
 use acacia_ecs::Resource;
@@ -25,7 +25,7 @@ pub struct EffectControl {
     pub kind: DspEffectKind,
     pub bypass: bool,
     pub parameters: Arc<[DspParam]>,
-    pub values: Vec<f32>,
+    pub values: Vec<DspValue<'static>>,
 }
 
 impl EffectControl {
@@ -38,19 +38,25 @@ impl EffectControl {
             bypass: false,
             parameters: effect.params().into(),
             values: (0..effect.params().len())
-                .map(|i| effect.param(i).unwrap_or_default())
+                .map(|i| {
+                    effect
+                        .param(i)
+                        .unwrap_or_else(|| effect.params()[i].default_value())
+                        .into_owned()
+                })
                 .collect(),
         }
     }
-    pub(crate) fn clamp_value(&self, index: usize, value: f32) -> Result<f32, AudioError> {
+    pub(crate) fn clamp_value<'a>(
+        &self,
+        index: usize,
+        value: DspValue<'a>,
+    ) -> Result<DspValue<'a>, AudioError> {
         let parameter = self
             .parameters
             .get(index)
             .ok_or_else(|| invalid("index", "unknown effect parameter"))?;
-        if !value.is_finite() {
-            return Err(invalid("value", "must be finite"));
-        }
-        Ok(value.clamp(parameter.min, parameter.max))
+        parameter.clamp(value)
     }
 }
 

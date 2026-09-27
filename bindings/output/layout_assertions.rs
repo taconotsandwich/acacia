@@ -351,6 +351,16 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioModulator, floor_db) == 64);
     assert!(std::mem::offset_of!(FfiAudioModulator, ceiling_db) == 68);
     assert!(std::mem::offset_of!(FfiAudioModulator, source_inverted) == 72);
+    assert!(std::mem::size_of::<FfiAudioDspParam>() == 36);
+    assert!(std::mem::offset_of!(FfiAudioDspParam, kind) == 0);
+    assert!(std::mem::offset_of!(FfiAudioDspParam, float_min) == 4);
+    assert!(std::mem::offset_of!(FfiAudioDspParam, float_max) == 8);
+    assert!(std::mem::offset_of!(FfiAudioDspParam, float_default) == 12);
+    assert!(std::mem::offset_of!(FfiAudioDspParam, int_min) == 16);
+    assert!(std::mem::offset_of!(FfiAudioDspParam, int_max) == 20);
+    assert!(std::mem::offset_of!(FfiAudioDspParam, int_default) == 24);
+    assert!(std::mem::offset_of!(FfiAudioDspParam, data_max_bytes) == 28);
+    assert!(std::mem::offset_of!(FfiAudioDspParam, bool_default) == 32);
     assert!(std::mem::size_of::<FfiBehaviorYield>() == 40);
     assert!(std::mem::offset_of!(FfiBehaviorYield, graph_revision) == 0);
     assert!(std::mem::offset_of!(FfiBehaviorYield, leaf_index) == 8);

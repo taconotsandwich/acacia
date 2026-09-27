@@ -119,7 +119,9 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
                 SourceGraphNodeKind::Input {
                     name: "parameter".into(),
                     signal: GraphSignal::Float,
-                    default: Some(GraphValue::Float(kind.params()[0].default)),
+                    default: Some(GraphValue::Float(
+                        kind.params()[0].float_bounds().unwrap().2,
+                    )),
                 },
             )
             .connect(pin(1, "audio"), pin(2, "audio"))
@@ -140,7 +142,7 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
             .set_graph_value(
                 voice,
                 "parameter",
-                GraphValue::Float(kind.params()[0].min),
+                GraphValue::Float(kind.params()[0].float_bounds().unwrap().0),
                 32,
             )
             .unwrap();

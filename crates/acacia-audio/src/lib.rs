@@ -94,7 +94,7 @@ pub use components::{
 pub use config::SendTap;
 pub use config::{AudioConfig, BusConfig};
 pub use devices::{AudioDeviceInfo, AudioDeviceKind, AudioDevices};
-pub use dsp::{DspEffect, DspEffectConfig, DspEffectKind, DspParam};
+pub use dsp::{DspEffect, DspEffectConfig, DspEffectKind, DspParam, DspParamKind, DspValue};
 pub use error::AudioError;
 pub use event::{
     ActiveSnapshot, AudioEventDefinition, AudioEventId, AudioEvents, AudioNotice, Automation,

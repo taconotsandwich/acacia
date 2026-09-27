@@ -123,7 +123,10 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
         )
         .unwrap();
     let old = audio.effect_handle(voice, 0).unwrap();
-    assert_eq!(audio.effect_param(old, 0), Some(-6.0206));
+    assert_eq!(
+        audio.effect_param(old, 0).and_then(|value| value.float()),
+        Some(-6.0206)
+    );
     let start = rx.recv().unwrap();
     assert!(rx.is_empty(), "a preset starts in one command");
     let mut output = [0.0; 4];
@@ -149,7 +152,12 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
         audio.apply_preset(voice, &VoicePreset::default()),
         Err(AudioError::CommandQueueFull)
     ));
-    assert_eq!(audio.effect_param(replacement, 0), Some(-12.0412));
+    assert_eq!(
+        audio
+            .effect_param(replacement, 0)
+            .and_then(|value| value.float()),
+        Some(-12.0412)
+    );
     let command = rx.recv().unwrap();
     let operations = measure_memory_operations(|| {
         engine.apply_command(command).unwrap();
@@ -229,7 +237,12 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
                 )
                 .is_err()
         );
-        assert_eq!(audio.effect_param(handle, 0), Some(-6.0));
+        assert_eq!(
+            audio
+                .effect_param(handle, 0)
+                .and_then(|value| value.float()),
+            Some(-6.0)
+        );
         assert!(rx.is_empty());
     }
 }

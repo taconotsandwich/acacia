@@ -599,6 +599,20 @@ pub struct FfiAudioGraphClip {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioDspParam {
+    pub kind: u32,
+    pub float_min: f32,
+    pub float_max: f32,
+    pub float_default: f32,
+    pub int_min: i32,
+    pub int_max: i32,
+    pub int_default: i32,
+    pub data_max_bytes: u32,
+    pub bool_default: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
     pub leaf_index: u32,
