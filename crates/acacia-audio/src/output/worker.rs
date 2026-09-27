@@ -4,11 +4,22 @@ use super::prepared::RenderProducer;
 pub(super) struct RenderWorker {
     stopped: std::sync::Arc<std::sync::atomic::AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
+    updates: crossbeam_channel::Sender<PrepareCallback>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+struct PrepareCallback {
+    frames: usize,
+    consumer: std::sync::Arc<super::device::DeviceConsumer>,
+    reply: std::sync::mpsc::SyncSender<()>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl RenderWorker {
-    pub(super) fn start(mut producer: RenderProducer) -> Result<Self, cpal::Error> {
+    pub(super) fn start(
+        mut producer: RenderProducer,
+        consumer: std::sync::Arc<super::device::DeviceConsumer>,
+    ) -> Result<Self, cpal::Error> {
         use std::sync::{
             Arc,
             atomic::{AtomicBool, Ordering},
@@ -16,6 +27,7 @@ impl RenderWorker {
         producer.pump();
         let stopped = Arc::new(AtomicBool::new(false));
         let closing = Arc::clone(&stopped);
+        let (updates, incoming) = crossbeam_channel::bounded::<PrepareCallback>(1);
         let thread = std::thread::Builder::new()
             .name("acacia-audio-render".into())
             .spawn(move || {
@@ -35,6 +47,15 @@ impl RenderWorker {
                     }
                 }
                 while !closing.load(Ordering::Acquire) {
+                    if let Ok(update) = incoming.try_recv() {
+                        update
+                            .consumer
+                            .prepare_callback(&mut producer, update.frames);
+                        let _ = update.reply.send(());
+                    }
+                    if let Some(frames) = producer.larger_callback() {
+                        consumer.prepare_callback(&mut producer, frames);
+                    }
                     producer.pump();
                     std::thread::sleep(std::time::Duration::from_millis(1));
                 }
@@ -45,7 +66,26 @@ impl RenderWorker {
         Ok(Self {
             stopped,
             thread: Some(thread),
+            updates,
         })
+    }
+
+    pub(super) fn prepare_callback(
+        &self,
+        consumer: std::sync::Arc<super::device::DeviceConsumer>,
+        frames: usize,
+    ) -> Result<(), String> {
+        let (reply, response) = std::sync::mpsc::sync_channel(1);
+        self.updates
+            .send(PrepareCallback {
+                frames,
+                consumer,
+                reply,
+            })
+            .map_err(|_| "audio render worker stopped".to_owned())?;
+        response
+            .recv()
+            .map_err(|_| "audio render worker stopped during device preparation".to_owned())
     }
 
     pub(super) fn shutdown(&mut self) {
@@ -136,17 +176,19 @@ pub(super) type OutputStream = cpal::Stream;
 )))]
 impl RenderWorker {
     /// The device callback only copies prepared PCM, so it may start at once.
-    pub(super) fn build_stream<D>(
+    pub(super) fn build_stream<D, E>(
         &self,
         device: &cpal::Device,
         config: cpal::StreamConfig,
         data: D,
+        error: E,
     ) -> Result<cpal::Stream, cpal::Error>
     where
         D: FnMut(&mut [f32], &cpal::OutputCallbackInfo) + Send + 'static,
+        E: FnMut(cpal::Error) + Send + Clone + 'static,
     {
         use cpal::traits::DeviceTrait;
-        device.build_output_stream(config, data, super::stream_error, None)
+        device.build_output_stream(config, data, error, None)
     }
 }
 

@@ -6,6 +6,7 @@ use std::time::Duration;
 use std::time::Instant;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+mod device;
 mod prepared;
 mod worker;
 use worker::{OutputStream, RenderWorker};
@@ -18,7 +19,9 @@ mod lifetime;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use lifetime::ThreadOwner;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) type OutputLifetime = ThreadOwner;
+mod native;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use native::OutputLifetime;
 
 use crate::clock::DspClock;
 use crate::config::AudioConfig;
@@ -48,7 +51,6 @@ pub(crate) struct OutputResources {
     pub(crate) format: AudioOutputFormat,
 }
 
-static AUDIO_ERROR_FLAG: AtomicBool = AtomicBool::new(false);
 const MAX_COMMANDS_PER_PUMP: usize = 256;
 const FALLBACK_MAX_CALLBACK_FRAMES: usize = 4096;
 pub const AUDIO_OUTPUT_PROBE_SAMPLE_RATE: u32 = 44_100;
@@ -59,7 +61,7 @@ const AUDIO_OUTPUT_PROBE_POLL_INTERVAL: Duration = Duration::from_millis(10);
 
 /// Returns true if the audio output stream has encountered an error.
 pub fn audio_has_error() -> bool {
-    AUDIO_ERROR_FLAG.load(Ordering::Acquire)
+    device::has_error()
 }
 
 /// Open the output `config` names on the thread that will own it for its
@@ -71,10 +73,7 @@ pub(crate) fn open_output(
     control: AudioRuntimeControl,
     clock: Option<Arc<DspClock>>,
 ) -> Result<(OutputLifetime, OutputResources), String> {
-    let config = config.clone();
-    ThreadOwner::spawn("acacia-audio-output", move || {
-        AudioOutputStream::open(&config, diagnostics, control, clock)
-    })
+    OutputLifetime::open(config.clone(), diagnostics, control, clock)
 }
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
@@ -92,7 +91,9 @@ pub(crate) fn open_output(
 /// `cpal::Stream` is intentionally not `Send + Sync`, so this type cannot
 /// implement `Resource`. `OutputLifetime` owns it on its creation thread.
 pub struct AudioOutputStream {
-    _stream: OutputStream,
+    _stream: device::DeviceStream,
+    #[cfg(not(target_arch = "wasm32"))]
+    consumer: Arc<device::DeviceConsumer>,
     renderer: RenderWorker,
     web_autoplay_resumed: std::sync::Arc<AtomicBool>,
 }
@@ -193,11 +194,6 @@ fn warm_callback_frames(
     }
 }
 
-fn stream_error(err: cpal::Error) {
-    eprintln!("audio stream error: {err}");
-    AUDIO_ERROR_FLAG.store(true, Ordering::Release);
-}
-
 pub(crate) fn should_retry_with_default(err: &cpal::Error) -> bool {
     err.kind() == cpal::ErrorKind::UnsupportedConfig
 }
@@ -221,6 +217,13 @@ fn find_output_device(host: &cpal::Host, requested: Option<&str>) -> Result<cpal
     }
 }
 
+struct BuiltOutput {
+    stream: device::DeviceStream,
+    resources: OutputResources,
+    renderer: RenderWorker,
+    consumer: Arc<device::DeviceConsumer>,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_output_attempt(
     device: &cpal::Device,
@@ -231,7 +234,7 @@ fn build_output_attempt(
     runtime_control: AudioRuntimeControl,
     clock: Option<Arc<DspClock>>,
     format: &AudioOutputFormat,
-) -> Result<(OutputStream, OutputResources, RenderWorker), cpal::Error> {
+) -> Result<BuiltOutput, cpal::Error> {
     let (command_tx, command_rx) = runtime_channel(config.command_queue_capacity);
     let (reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
     let sample_rate = stream_config.sample_rate;
@@ -246,7 +249,7 @@ fn build_output_attempt(
         // The stream keeps counting where the output it replaces stopped.
         mixer.clock = clock;
     }
-    let (producer, mut consumer, clock) = prepared::RenderProducer::new(
+    let (producer, consumer, clock) = prepared::RenderProducer::new(
         mixer,
         command_rx,
         reclaim_rx.clone(),
@@ -256,33 +259,30 @@ fn build_output_attempt(
         channels,
     );
 
-    // Start rendering first: on the web worklet host the device stream may only
-    // start its own wasm thread once the worker's thread start has finished.
-    let renderer = RenderWorker::start(producer)?;
-    let stream = renderer.build_stream(
-        device,
-        stream_config,
-        move |data: &mut [f32], _info: &cpal::OutputCallbackInfo| {
-            let stopwatch = Stopwatch::start();
-            let frames = data.len() / channels;
-            let missing = consumer.render(data);
-            let buffer_duration = Duration::from_secs_f64(frames as f64 / f64::from(sample_rate));
-            if stopwatch.elapsed() > buffer_duration {
-                diagnostics.record_callback_deadline_miss();
-            }
-            diagnostics.record_output_underrun(missing as u64);
+    let consumer = device::DeviceConsumer::new(
+        consumer,
+        crate::AudioPcmFormat {
+            sample_rate,
+            channels: channels as u16,
         },
-    )?;
-    Ok((
+        diagnostics,
+    );
+    #[cfg(not(target_arch = "wasm32"))]
+    let renderer = RenderWorker::start(producer, consumer.clone())?;
+    #[cfg(target_arch = "wasm32")]
+    let renderer = RenderWorker::start(producer)?;
+    let stream = device::build_stream(&renderer, device, stream_config, consumer.clone())?;
+    Ok(BuiltOutput {
         stream,
-        OutputResources {
+        resources: OutputResources {
             clock,
             commands: command_tx,
             reclaims: reclaim_rx,
             format: format.clone(),
         },
         renderer,
-    ))
+        consumer,
+    })
 }
 
 fn synchronize_runtime_generation(
@@ -348,53 +348,12 @@ impl AudioOutputStream {
         clock: Option<Arc<DspClock>>,
     ) -> Result<(Self, OutputResources), String> {
         let web_autoplay_resumed = std::sync::Arc::clone(&runtime_control.autoplay_resumed);
-        let host = cpal::default_host();
-        #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-        let host = web_output_host(host);
-        #[cfg(not(target_arch = "wasm32"))]
-        let device = find_output_device(&host, config.output_device.as_deref())?;
-        #[cfg(target_arch = "wasm32")]
-        let device = host
-            .default_output_device()
-            .ok_or_else(|| "no default audio output device found".to_string())?;
-
-        let supported_config = device
-            .default_output_config()
-            .map_err(|e| format!("failed to get default output config: {e}"))?;
-
-        let supported_configs = match device.supported_output_configs() {
-            Ok(configs) => configs.collect::<Vec<_>>(),
-            Err(err) => {
-                eprintln!(
-                    "failed to query supported audio output configurations; using the device default: {err}"
-                );
-                Vec::new()
-            }
-        };
-        let selected_config = select_f32_stream_config(
-            config.sample_rate,
-            supported_config,
-            &supported_configs,
-        )
-        .ok_or_else(|| {
-            format!(
-                "default audio output device has no f32 configuration at the requested {} Hz or default {} Hz rate (default sample format is {:?})",
-                config.sample_rate,
-                supported_config.sample_rate(),
-                supported_config.sample_format()
-            )
-        })?;
-
-        let sample_rate = selected_config.sample_rate();
-        let format = AudioOutputFormat {
-            device_id: device.id().map(|id| id.to_string()).unwrap_or_default(),
-            device_name: device.description().map_or_else(
-                |_| device.to_string(),
-                |description| description.name().to_owned(),
-            ),
-            sample_rate,
-            channels: selected_config.channels(),
-        };
+        let device::DeviceSpec {
+            device,
+            selected: selected_config,
+            format,
+        } = device::DeviceSpec::select(config, None)?;
+        let sample_rate = format.sample_rate;
         if let Some(clock) = &clock
             && clock.sample_rate() != sample_rate
         {
@@ -420,8 +379,6 @@ impl AudioOutputStream {
             buffer_size: requested_buffer_size,
         };
 
-        AUDIO_ERROR_FLAG.store(false, Ordering::Release);
-
         let first_attempt = build_output_attempt(
             &device,
             requested_stream_config,
@@ -432,7 +389,12 @@ impl AudioOutputStream {
             clock.clone(),
             &format,
         );
-        let (stream, resources, renderer) = match first_attempt {
+        let BuiltOutput {
+            stream,
+            resources,
+            renderer,
+            consumer,
+        } = match first_attempt {
             Ok(output) => output,
             Err(requested_err) if should_retry_with_default(&requested_err) => {
                 let default_stream_config = cpal::StreamConfig {
@@ -465,24 +427,14 @@ impl AudioOutputStream {
             Err(err) => return Err(format!("failed to build audio output stream: {err}")),
         };
 
-        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-        stream
-            .play()
-            .map_err(|e| format!("failed to start audio stream: {e}"))?;
-
-        #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-        web_sys::console::info_1(
-            &format!(
-                "audio output host {} at {sample_rate} Hz; waiting for user activation",
-                host.id()
-            )
-            .into(),
-        );
+        stream.start(&consumer)?;
 
         web_autoplay_resumed.store(autoplay_resumed_at_open(), Ordering::Release);
         Ok((
             Self {
                 _stream: stream,
+                #[cfg(not(target_arch = "wasm32"))]
+                consumer,
                 renderer,
                 web_autoplay_resumed,
             },
@@ -572,7 +524,7 @@ fn web_output_host(default: cpal::Host) -> cpal::Host {
 
 impl Drop for AudioOutputStream {
     fn drop(&mut self) {
-        let _ = self._stream.pause();
+        let _ = self._stream.stream.pause();
         self.renderer.shutdown();
     }
 }

@@ -104,7 +104,7 @@ impl RenderWorker {
             let result = wasm_bindgen_futures::JsFuture::from(done).await;
             release(slot);
             if let Err(error) = result {
-                crate::output::AUDIO_ERROR_FLAG.store(true, Ordering::Release);
+                crate::output::device::report_current_error();
                 web_sys::console::error_1(&format!("audio producer stopped: {error:?}").into());
             }
         });
@@ -115,14 +115,16 @@ impl RenderWorker {
     ///
     /// The AudioWorklet starts its own wasm thread, which traps instead of
     /// waiting if a worker start holds the shared temporary stack lock.
-    pub(in crate::output) fn build_stream<D>(
+    pub(in crate::output) fn build_stream<D, E>(
         &self,
         device: &cpal::Device,
         config: cpal::StreamConfig,
         data: D,
+        error: E,
     ) -> Result<DeferredStream, cpal::Error>
     where
         D: FnMut(&mut [f32], &cpal::OutputCallbackInfo) + Send + 'static,
+        E: FnMut(cpal::Error) + Send + Clone + 'static,
     {
         let deferred = Rc::new(RefCell::new(Deferred::default()));
         let pending = Rc::clone(&deferred);
@@ -134,25 +136,22 @@ impl RenderWorker {
             {
                 return;
             }
-            let failure =
-                match device.build_output_stream(config, data, crate::output::stream_error, None) {
-                    Ok(stream) => {
-                        let mut pending = pending.borrow_mut();
-                        let started = if pending.playing {
-                            stream.play()
-                        } else {
-                            Ok(())
-                        };
-                        pending.stream = Some(stream);
-                        started.err()
-                    }
-                    Err(error) => Some(error),
-                };
+            let mut startup_error = error.clone();
+            let failure = match device.build_output_stream(config, data, error, None) {
+                Ok(stream) => {
+                    let mut pending = pending.borrow_mut();
+                    let started = if pending.playing {
+                        stream.play()
+                    } else {
+                        Ok(())
+                    };
+                    pending.stream = Some(stream);
+                    started.err()
+                }
+                Err(error) => Some(error),
+            };
             if let Some(error) = failure {
-                crate::output::AUDIO_ERROR_FLAG.store(true, Ordering::Release);
-                web_sys::console::error_1(
-                    &format!("failed to start web audio output: {error}").into(),
-                );
+                startup_error(error);
             }
         });
         Ok(DeferredStream(deferred))

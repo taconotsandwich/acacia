@@ -40,7 +40,7 @@ public static unsafe partial class Audio
     /// <summary>
     /// Ask for the output to move to <paramref name="deviceId"/>, an <see cref="AudioDeviceInfo.Id"/>, or to the host default
     /// when null. The engine applies it before the next frame and raises <see cref="OnOutputDeviceChanged"/> or
-    /// <see cref="OnOutputDeviceFailed"/>; every voice stops when the output moves. The web has one output and refuses the request.
+    /// <see cref="OnOutputDeviceFailed"/>; live voices and mixer state survive device changes. The web has one output and refuses the request.
     /// </summary>
     public static void SwitchOutputDevice(string? deviceId)
     {

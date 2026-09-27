@@ -58,6 +58,58 @@ fn failed_initialization_returns_its_error_and_releases_partial_resources() {
 }
 
 #[test]
+fn service_requests_preserve_thread_bound_state_across_a_failed_operation() {
+    type Request = (
+        bool,
+        std::sync::mpsc::SyncSender<Result<usize, &'static str>>,
+    );
+    let dropped = Arc::new(AtomicBool::new(false));
+    let observed = dropped.clone();
+    let (owner, thread, requests) = ThreadOwner::spawn_service(
+        "test-device-service",
+        move || {
+            let thread = std::thread::current().id();
+            Ok((
+                (
+                    ThreadBound {
+                        thread,
+                        dropped,
+                        _not_send: Rc::new(()),
+                    },
+                    0usize,
+                ),
+                thread,
+            ))
+        },
+        |(bound, count), (succeed, reply): Request| {
+            assert_eq!(bound.thread, std::thread::current().id());
+            let result = if succeed {
+                *count += 1;
+                Ok(*count)
+            } else {
+                Err("device failed")
+            };
+            reply.send(result).unwrap();
+        },
+    )
+    .unwrap();
+    assert_ne!(thread, std::thread::current().id());
+    for (succeed, expected) in [(true, Ok(1)), (false, Err("device failed")), (true, Ok(2))] {
+        let (reply, response) = std::sync::mpsc::sync_channel(1);
+        requests.send((succeed, reply)).unwrap();
+        assert_eq!(
+            response
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .unwrap(),
+            expected
+        );
+    }
+    assert!(!observed.load(Ordering::Acquire));
+    drop(owner);
+    assert!(observed.load(Ordering::Acquire));
+}
+
+#[test]
 #[ignore = "requires a real default audio output device"]
 fn repeated_device_ownership_stops_callbacks_and_releases_playing_sources() {
     check_device_cycles(512, false);

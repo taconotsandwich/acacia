@@ -17,11 +17,16 @@ impl AudioState {
         self.output = output;
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn set_output_device(&mut self, device: Option<String>) {
+        self.runtime_config.output_device = device;
+    }
+
     /// Ask for the output to move to `device`, an `AudioDeviceInfo::id`, or
     /// to the host default. The plugin applies it before the next frame's
     /// update and sends `AudioNotice::OutputDeviceChanged` or
     /// `AudioNotice::OutputDeviceFailed`; `output_error` keeps a failure.
-    /// Every voice stops when the output moves. The web has one output and
+    /// Live voices and mixer state survive device changes. The web has one output and
     /// refuses the request.
     pub fn switch_output_device(&mut self, device: Option<&str>) -> Result<(), AudioError> {
         validate_device_request(device)?;

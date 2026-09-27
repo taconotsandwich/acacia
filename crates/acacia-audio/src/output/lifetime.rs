@@ -1,11 +1,11 @@
-use std::sync::mpsc::{SyncSender, sync_channel};
+use std::sync::mpsc::sync_channel;
 use std::thread::JoinHandle;
 
 /// Owns a value that must stay on the thread that made it, such as a
 /// `cpal::Stream`, on a thread of its own. Dropping the owner stops that
 /// thread, which drops the value there.
 pub(crate) struct ThreadOwner {
-    stop: Option<SyncSender<()>>,
+    stop: Option<crossbeam_channel::Sender<()>>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -16,14 +16,32 @@ impl ThreadOwner {
         name: &str,
         initialize: impl FnOnce() -> Result<(T, R), String> + Send + 'static,
     ) -> Result<(Self, R), String> {
+        Self::spawn_service(name, initialize, |_: &mut T, (): ()| {})
+            .map(|(owner, resources, _requests)| (owner, resources))
+    }
+
+    pub(crate) fn spawn_service<T: 'static, R: Send + 'static, Q: Send + 'static>(
+        name: &str,
+        initialize: impl FnOnce() -> Result<(T, R), String> + Send + 'static,
+        mut handle: impl FnMut(&mut T, Q) + Send + 'static,
+    ) -> Result<(Self, R, crossbeam_channel::Sender<Q>), String> {
         let (ready_tx, ready_rx) = sync_channel(1);
-        let (stop, stopped) = sync_channel(1);
+        let (stop, stopped) = crossbeam_channel::bounded(1);
+        let (requests, incoming) = crossbeam_channel::bounded(8);
         let thread = std::thread::Builder::new()
             .name(name.into())
             .spawn(move || match initialize() {
-                Ok((output, resources)) => {
+                Ok((mut output, resources)) => {
                     if ready_tx.send(Ok(resources)).is_ok() {
-                        let _ = stopped.recv();
+                        loop {
+                            crossbeam_channel::select! {
+                                recv(stopped) -> _ => break,
+                                recv(incoming) -> request => match request {
+                                    Ok(request) => handle(&mut output, request),
+                                    Err(_) => { let _ = stopped.recv(); break; }
+                                }
+                            }
+                        }
                     }
                     drop(output);
                 }
@@ -39,7 +57,7 @@ impl ThreadOwner {
         let resources = ready_rx
             .recv()
             .map_err(|_| format!("{name} owner stopped during initialization"))??;
-        Ok((owner, resources))
+        Ok((owner, resources, requests))
     }
 }
 

@@ -101,10 +101,9 @@ fn open_process_output(
     Ok((stream, resources))
 }
 
-/// Close the process output that `control` and `generation` own, if one is
-/// open, and open the one `config` names on `clock`, so the samples keep
-/// counting where the closed output left them. A failed open leaves no
-/// output behind.
+/// Replace the owned device while preserving its renderer. A failed
+/// replacement leaves the old device and all runtime handles intact.
+/// Without an existing runtime, initialize one on the supplied clock.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn reopen_output(
     control: &AudioRuntimeControl,
@@ -113,12 +112,14 @@ pub(super) fn reopen_output(
     clock: Arc<DspClock>,
 ) -> Result<AudioRuntimeHandles, String> {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
-    if let Some(runtime) = process.as_ref() {
+    if let Some(runtime) = process.as_mut() {
         if !owns(runtime, control, generation) {
             return Err("the audio output belongs to another runtime".to_string());
         }
-        control.retire(generation);
-        close_runtime(control, process.take().expect("matched runtime"));
+        let format = runtime.output.switch_device(config)?;
+        runtime.handles.output = Some(format);
+        runtime.handles.effective_config.output_device = config.output_device.clone();
+        return Ok(runtime.handles.clone());
     }
     let runtime_control = AudioRuntimeControl::new();
     let generation = runtime_control.begin_generation();
@@ -142,6 +143,15 @@ pub(super) fn reopen_output(
         output: stream,
     });
     Ok(handles)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn has_runtime(control: &AudioRuntimeControl, generation: u64) -> bool {
+    PROCESS_AUDIO_RUNTIME
+        .lock()
+        .expect("process audio runtime")
+        .as_ref()
+        .is_some_and(|runtime| owns(runtime, control, generation))
 }
 
 // Compare the installed owner's generation: request_stop_all may already

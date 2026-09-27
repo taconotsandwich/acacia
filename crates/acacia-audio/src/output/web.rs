@@ -1,6 +1,5 @@
 use super::{
-    AUDIO_ERROR_FLAG, AudioConfig, AudioDiagnostics, AudioOutputStream, AudioRuntimeControl,
-    OutputResources,
+    AudioConfig, AudioDiagnostics, AudioOutputStream, AudioRuntimeControl, OutputResources,
 };
 use cpal::traits::StreamTrait;
 use std::cell::RefCell;
@@ -54,11 +53,11 @@ impl OutputLifetime {
             let output = Rc::clone(&output);
             let listener = EventListener::new(move |_| {
                 // Resume is asynchronous; the clock observer confirms activation.
-                if let Err(error) = output._stream.play() {
+                if let Err(error) = output._stream.stream.play() {
                     web_sys::console::error_1(
                         &format!("failed to activate web audio output: {error}").into(),
                     );
-                    AUDIO_ERROR_FLAG.store(true, Ordering::Release);
+                    super::device::report_current_error();
                 }
             });
             owned
@@ -68,7 +67,7 @@ impl OutputLifetime {
             owned.listeners.push((event, listener));
         }
         let closing = Arc::clone(&closed);
-        let mut previous = output._stream.now();
+        let mut previous = output._stream.stream.now();
         let observer = Closure::<dyn FnMut()>::new(move || {
             if closing.load(Ordering::Acquire) {
                 release(id);
@@ -76,7 +75,7 @@ impl OutputLifetime {
             }
             if super::observe_web_output_clock(
                 &mut previous,
-                output._stream.now(),
+                output._stream.stream.now(),
                 &output.web_autoplay_resumed,
             ) {
                 web_sys::console::info_1(

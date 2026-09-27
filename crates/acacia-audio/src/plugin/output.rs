@@ -7,10 +7,10 @@ use crate::{AudioError, AudioNotice};
 use acacia_ecs::{Command, Commands, ResMut, World};
 
 /// Move the output to `device`, an `AudioDeviceInfo::id`, or to the host
-/// default, and start the mixer over on it: every voice stops, taps and bus
-/// settings restart from the configuration, and the clock keeps counting.
-/// When the device cannot open, the output goes back to the previous device
-/// and the error names the one that failed; without a previous device there
+/// default. Live voices, taps, effects, mixer settings and the clock survive
+/// a device change. Replacement devices currently need the running mixer's
+/// sample rate and channel count. When the device cannot open, the previous
+/// output keeps running and the error names the one that failed; without a previous device there
 /// is no output until the next request. `AudioState::output_error` keeps
 /// the error.
 pub fn switch_audio_output_device(
@@ -18,10 +18,8 @@ pub fn switch_audio_output_device(
     device: Option<&str>,
 ) -> Result<(), AudioError> {
     let result = switch_output(world, device);
-    if let Err(error) = &result
-        && let Some(state) = world.get_resource_mut::<AudioState>()
-    {
-        state.set_output_error(Some(error.to_string()));
+    if let Some(state) = world.get_resource_mut::<AudioState>() {
+        state.set_output_error(result.as_ref().err().map(ToString::to_string));
     }
     result
 }
@@ -51,18 +49,22 @@ fn switch_output(world: &mut World, device: Option<&str>) -> Result<(), AudioErr
         let previous = state.output_format().cloned();
         if let (Some(requested), Some(current)) = (device, &previous)
             && requested == current.device_id
+            && !crate::audio_has_error()
         {
             return Ok(());
         }
         let config = state.runtime_config().clone();
         (control, generation, config, state.clock_handle(), previous)
     };
-    stop_active_audio_voices(world);
+    let existing = process::has_runtime(&control, generation);
     config.output_device = device.map(str::to_owned);
     let opened = process::reopen_output(&control, generation, &config, Arc::clone(&clock));
     let (handles, requested_error) = match opened {
         Ok(handles) => (handles, None),
         Err(error) => {
+            if existing {
+                return Err(AudioError::Device(error));
+            }
             let fallback = previous
                 .as_ref()
                 .map(|format| format.device_id.as_str())
@@ -82,7 +84,16 @@ fn switch_output(world: &mut World, device: Option<&str>) -> Result<(), AudioErr
             }
         }
     };
-    install(world, handles);
+    if handles.runtime_control.is_same_runtime(&control) && handles.generation == generation {
+        if let Some(state) = world.get_resource_mut::<AudioState>() {
+            state.set_output_format(handles.output);
+            state.set_output_device(config.output_device);
+            state.set_output_error(None);
+        }
+    } else {
+        stop_active_audio_voices(world);
+        install(world, handles);
+    }
     match requested_error {
         None => Ok(()),
         Some(error) => Err(AudioError::Device(error)),

@@ -31,6 +31,7 @@ pub(super) struct PreparedConsumer {
     control: AudioRuntimeControl,
     requested_frames: Arc<AtomicUsize>,
     channels: usize,
+    min_frames: usize,
 }
 
 pub(super) struct RenderProducer {
@@ -89,6 +90,7 @@ impl RenderProducer {
             control: control.clone(),
             requested_frames: Arc::clone(&requested_frames),
             channels,
+            min_frames: config.buffer_size.max(1) as usize,
         };
         let producer = Self {
             mixer,
@@ -140,13 +142,21 @@ impl RenderProducer {
             self.free.push(block);
         }
         let callback_frames = self.requested_frames.load(Ordering::Relaxed);
-        let queued = BLOCKS * callback_frames.clamp(1, self.max_frames);
+        let block_frames = callback_frames.clamp(1, self.max_frames);
+        let target_blocks = callback_frames
+            .saturating_mul(BLOCKS)
+            .div_ceil(block_frames)
+            .clamp(1, self.ready.buffer().capacity());
+        let queued = target_blocks * block_frames;
         self.clock
             .set_output_latency_frames((queued + callback_frames) as u64);
         if self.clock.is_paused() {
             return;
         }
-        for _ in 0..BLOCKS {
+        for _ in 0..target_blocks {
+            if self.ready.buffer().capacity() - self.ready.slots() >= target_blocks {
+                break;
+            }
             let Some(mut block) = self.free.pop() else {
                 break;
             };
@@ -181,6 +191,56 @@ impl RenderProducer {
             }
         }
     }
+
+    /// Called by the producer's owner with the device consumer suspended.
+    /// Grow transport storage without changing the mixer's DSP block limits,
+    /// live effect state or queued playback publications.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn prepare_callback(&mut self, consumer: &mut PreparedConsumer, frames: usize) {
+        let frames = frames.max(1);
+        let capacity = frames
+            .div_ceil(self.max_frames)
+            .saturating_mul(BLOCKS)
+            .saturating_add(1);
+        let old_capacity = self.ready.buffer().capacity();
+        if capacity > old_capacity {
+            let (mut ready, incoming) = rtrb::RingBuffer::new(capacity);
+            while let Ok(block) = consumer.ready.pop() {
+                if let Err(rtrb::PushError::Full(_)) = ready.push(block) {
+                    unreachable!("larger prepared queue");
+                }
+            }
+            while let Ok(mut block) = self.recycled.pop() {
+                block.playback.finish();
+                self.free.push(block);
+            }
+            let (recycled, returned) = rtrb::RingBuffer::new(capacity);
+            self.ready = ready;
+            consumer.ready = incoming;
+            self.recycled = returned;
+            consumer.recycled = recycled;
+            self.free.extend((old_capacity..capacity).map(|_| {
+                Box::new(Block {
+                    samples: vec![0.0; self.max_frames * self.channels].into_boxed_slice(),
+                    playback: Default::default(),
+                    frames: 0,
+                    start: 0,
+                    generation: 0,
+                })
+            }));
+        }
+        self.requested_frames
+            .store(frames.max(consumer.min_frames), Ordering::Relaxed);
+        self.pump();
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn larger_callback(&self) -> Option<usize> {
+        let frames = self.requested_frames.load(Ordering::Relaxed);
+        (frames > self.max_frames
+            && frames.div_ceil(self.max_frames) * BLOCKS + 1 > self.ready.buffer().capacity())
+        .then_some(frames)
+    }
 }
 
 impl Drop for RenderProducer {
@@ -199,7 +259,7 @@ impl PreparedConsumer {
         output.fill(0.0);
         let frames = output.len() / self.channels;
         self.requested_frames
-            .fetch_max(frames.max(1), Ordering::Relaxed);
+            .store(frames.max(self.min_frames), Ordering::Relaxed);
         if self.clock.is_paused() {
             return 0;
         }
