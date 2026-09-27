@@ -189,7 +189,7 @@ fn validate_contract(
     );
 
     for function in &model.functions {
-        validate_c_prototype(function, c_prototypes, &mut errors);
+        validate_c_prototype(function, model, c_prototypes, &mut errors);
         validate_managed_import(function, model, managed_imports, &mut errors);
     }
 
@@ -218,6 +218,7 @@ fn validate_symbol_inventory(
 
 fn validate_c_prototype(
     function: &FunctionDesc,
+    model: &ApiModel,
     prototypes: &BTreeMap<String, Vec<String>>,
     errors: &mut Vec<String>,
 ) {
@@ -227,7 +228,7 @@ fn validate_c_prototype(
     if actual.len() != 1 {
         return;
     }
-    let expected = expected_c_prototype(function);
+    let expected = expected_c_prototype(function, model);
     if actual[0] != expected {
         errors.push(format!(
             "{} C signature differs: expected `{expected}`, found `{}`",
@@ -274,18 +275,22 @@ fn validate_managed_import(
     }
 }
 
-fn expected_c_prototype(function: &FunctionDesc) -> String {
+fn expected_c_prototype(function: &FunctionDesc, model: &ApiModel) -> String {
     let params = if function.params.is_empty() {
         "void".to_owned()
     } else {
         function
             .params
             .iter()
-            .map(|param| c_declaration(&c_type(&param.ty), &param.name))
+            .map(|p| c_declaration(&c_type(&p.ty, model), &p.name))
             .collect::<Vec<_>>()
             .join(", ")
     };
-    format!("{} {}({params});", c_type(&function.returns), function.name)
+    format!(
+        "{} {}({params});",
+        c_type(&function.returns, model),
+        function.name
+    )
 }
 
 /// Names a parameter; a function pointer names it inside: `uint8_t (*panel)(uint64_t)`.
@@ -296,26 +301,26 @@ fn c_declaration(ty: &str, name: &str) -> String {
     }
 }
 
-fn c_type(ty: &str) -> String {
+fn c_type(ty: &str, model: &ApiModel) -> String {
     if acacia_bindgen::parse_asset_ref(ty).is_some() {
         return "acacia_asset_ref_t".to_owned();
     }
     if let Some(fn_pointer) = acacia_bindgen::parse_fn_pointer(ty) {
-        let params = fn_pointer.params.iter().map(|param| c_type(param));
+        let params = fn_pointer.params.iter().map(|param| c_type(param, model));
         return format!(
             "{} (*)({})",
-            c_type(fn_pointer.returns),
+            c_type(fn_pointer.returns, model),
             params.collect::<Vec<_>>().join(", ")
         );
     }
     if let Some(inner) = ty.strip_prefix("*const *const ") {
-        return format!("const {}* const*", c_type(inner));
+        return format!("const {}* const*", c_type(inner, model));
     }
     if let Some(inner) = ty.strip_prefix("*const ") {
-        return format!("const {}*", c_type(inner));
+        return format!("const {}*", c_type(inner, model));
     }
     if let Some(inner) = ty.strip_prefix("*mut ") {
-        return format!("{}*", c_type(inner));
+        return format!("{}*", c_type(inner, model));
     }
     match ty {
         "f32" => "float".to_owned(),
@@ -329,7 +334,14 @@ fn c_type(ty: &str) -> String {
         "usize" => "size_t".to_owned(),
         "bool" => "uint8_t".to_owned(),
         "void" => "void".to_owned(),
-        other => format!("acacia_{}", snake_case(other)),
+        other => {
+            let name = format!("acacia_{}", snake_case(other));
+            if model.functions.iter().any(|function| function.name == name) {
+                format!("{name}_t")
+            } else {
+                name
+            }
+        }
     }
 }
 
