@@ -79,6 +79,7 @@ AudioEventDefinition {
     sends: [],
     effects: [],
     timeline: Timeline {
+        transitions: [],
         markers: [
             Marker {
                 name: "Contact",

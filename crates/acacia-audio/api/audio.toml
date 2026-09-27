@@ -1536,6 +1536,16 @@ params = [
 ]
 
 [[functions]]
+name = "acacia_audio_event_trigger_transition"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+
+[[functions]]
 name = "acacia_audio_event_stop"
 package = "acacia-audio"
 returns = "StatusCode"

@@ -12,6 +12,62 @@ impl AudioEvents {
         rate: f64,
         count: u32,
     ) {
+        let Some(request) = instance.transition.take() else {
+            self.update_progress_inner(id, instance, mixer, sample, rate, count);
+            return;
+        };
+        let mut request = request;
+        let start = request
+            .start
+            .as_ref()
+            .and_then(|gate| gate.sample())
+            .filter(|start| *start <= sample);
+        let saved_seek = instance.seek;
+        if request.immediate_cursor {
+            instance.seek = Some(request.seconds);
+        }
+        if !request.old.is_empty() {
+            std::mem::swap(&mut instance.voices, &mut request.old);
+            self.update_progress_inner(
+                id,
+                instance,
+                mixer,
+                start.unwrap_or(sample).min(sample),
+                rate,
+                count,
+            );
+            std::mem::swap(&mut instance.voices, &mut request.old);
+        } else if request.start.is_none() {
+            self.update_progress_inner(id, instance, mixer, sample, rate, count);
+        }
+        instance.seek = saved_seek;
+        if let Some(start) = start {
+            instance.timeline = request.seconds;
+            instance.last_sample = Some(start);
+            instance.start_sample = Some(start);
+            instance.layer_start = request.start;
+            instance.played_seconds = 0.0;
+            instance.initial_markers_sent = false;
+            self.update_progress_inner(id, instance, mixer, sample, rate, count);
+        } else if !(request.start.as_ref().is_some_and(|gate| gate.cancelled())
+            && instance
+                .voices
+                .iter()
+                .all(|voice| voice.monitor.read().state.is_terminal()))
+        {
+            instance.transition = Some(request);
+        }
+    }
+
+    fn update_progress_inner(
+        &mut self,
+        id: AudioEventId,
+        instance: &mut EventInstance,
+        mixer: &AudioMixer,
+        sample: u64,
+        rate: f64,
+        count: u32,
+    ) {
         if matches!(instance.definition.instrument, Instrument::Layered { .. })
             && instance.seek.is_some()
         {

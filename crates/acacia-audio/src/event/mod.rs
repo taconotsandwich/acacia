@@ -27,7 +27,10 @@ pub mod snapshot;
 mod snapshot_runtime;
 pub(crate) mod systems;
 pub mod timeline;
+mod transition;
+mod transition_runtime;
 mod update;
+mod voice_options;
 pub use instance::{AudioEventId, EventInstance, EventState};
 pub use notices::AudioNotice;
 pub use runtime::AudioEvents;
@@ -42,6 +45,7 @@ pub use snapshot::{
     blend,
 };
 pub use timeline::{Marker, Region, Timeline};
+pub use transition::{EventTransition, TransitionCondition};
 
 use crate::error::AudioError;
 

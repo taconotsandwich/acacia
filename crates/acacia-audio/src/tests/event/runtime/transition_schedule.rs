@@ -75,3 +75,16 @@ fn postponing_a_transition_restores_the_original_group_until_the_new_fade() {
     level(output[(600 - 112 - 1) * 2], 0.0);
     level(output[(600 - 112 + 96) * 2], 1.0);
 }
+
+#[test]
+fn a_nearby_future_boundary_shortens_the_fade_instead_of_moving_the_jump() {
+    let mut h = Harness::new(8);
+    let old = start(&mut h);
+    let (_, gate) = replace(&mut h, &old, 48, Fade::linear(0.002));
+    let output = h.render(256);
+    assert_eq!(gate.sample(), Some(48));
+    assert!(output[0] > 0.0);
+    level(output[31 * 2], 0.0);
+    assert!(output[32 * 2] > 0.0);
+    level(output[(32 + 96) * 2], 1.0);
+}

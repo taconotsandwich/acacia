@@ -25,6 +25,8 @@ public class AudioEventApiTests
         var instance = new AudioEventInstance(1);
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetParameter("mood", float.NaN));
         Assert.Throws<ArgumentException>(() => instance.GetParameter(" "));
+        Assert.Throws<ArgumentException>(() => instance.TriggerTransition(" "));
+        Assert.Throws<InvalidOperationException>(() => instance.TriggerTransition("chorus"));
         Assert.Throws<ArgumentException>(() => instance.SetParameterLabel("mood", ""));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Start(Quantization.NextBeatMultiple, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Stop(-1));

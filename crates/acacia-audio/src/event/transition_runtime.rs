@@ -1,0 +1,258 @@
+use super::instance::EventVoice;
+use super::{AudioEventId, AudioEvents, EventInstance, EventState, EventTransition, Instrument};
+use crate::{AudioError, AudioMixer, AudioState, BeatClock, Fade, Quantization};
+use std::sync::Arc;
+
+pub(super) struct PendingTransition {
+    pub seconds: f64,
+    pub quantization: Quantization,
+    pub fade: Fade,
+    pub at: Option<u64>,
+    pub start: Option<Arc<crate::voice::group::GroupStart>>,
+    pub old: Vec<EventVoice>,
+    pub immediate_cursor: bool,
+}
+
+impl PendingTransition {
+    pub fn new(
+        seconds: f64,
+        quantization: Quantization,
+        fade: Fade,
+        immediate_cursor: bool,
+    ) -> Self {
+        Self {
+            seconds,
+            quantization,
+            fade,
+            at: None,
+            start: None,
+            old: Vec::new(),
+            immediate_cursor,
+        }
+    }
+}
+
+impl AudioEvents {
+    /// Trigger an authored transition while its source region and conditions
+    /// match. A later request supersedes the pending jump. Stream readiness may
+    /// delay the shared start beyond the selected grid sample.
+    pub fn trigger_transition(&mut self, id: AudioEventId, name: &str) -> Result<(), AudioError> {
+        let instance = self
+            .instance(id)
+            .filter(|instance| !instance.released)
+            .ok_or_else(|| invalid("unknown or released event"))?;
+        if let Some(child) = instance.nested.child {
+            return self.trigger_transition(child, name);
+        }
+        if !matches!(instance.state, EventState::Playing | EventState::Sustaining) {
+            return Err(invalid("transitions require a playing event"));
+        }
+        let transition = instance
+            .definition
+            .timeline
+            .transitions
+            .iter()
+            .find(|transition| transition.name == name)
+            .ok_or_else(|| invalid("unknown transition"))?;
+        if !self.transition_matches(instance, transition) {
+            return Err(invalid(
+                "transition source region or conditions do not match",
+            ));
+        }
+        let seconds = instance
+            .definition
+            .timeline
+            .markers
+            .iter()
+            .find(|marker| marker.name == transition.destination)
+            .expect("validated destination")
+            .position_seconds;
+        let request = PendingTransition::new(
+            f64::from(seconds),
+            transition.quantization,
+            transition.fade,
+            false,
+        );
+        let instance = self.instance_mut(id)?;
+        Self::request_transition(instance, request);
+        Ok(())
+    }
+
+    pub(super) fn request_transition(instance: &mut EventInstance, mut request: PendingTransition) {
+        if let Some(previous) = instance.transition.take() {
+            request.old = previous.old;
+        }
+        instance.transition = Some(request);
+    }
+
+    fn transition_matches(&self, instance: &EventInstance, transition: &EventTransition) -> bool {
+        let in_region = transition.source_region.as_ref().is_none_or(|name| {
+            instance
+                .definition
+                .timeline
+                .regions
+                .iter()
+                .find(|region| region.name == *name)
+                .is_some_and(|region| {
+                    instance.timeline >= f64::from(region.start)
+                        && instance.timeline < f64::from(region.end)
+                })
+        });
+        in_region
+            && transition.conditions.iter().all(|condition| {
+                self.parameter_for(instance, &condition.parameter)
+                    .is_some_and(|value| value >= condition.min && value <= condition.max)
+            })
+    }
+
+    pub(super) fn evaluate_transitions(&self, instance: &mut EventInstance) {
+        if instance.paused() {
+            return;
+        }
+        let mut selected = None;
+        for (index, transition) in instance.definition.timeline.transitions.iter().enumerate() {
+            let matched = transition.automatic && self.transition_matches(instance, transition);
+            if matched && !instance.transition_matches[index] && selected.is_none() {
+                selected = Some(index);
+            }
+            instance.transition_matches[index] = matched;
+        }
+        if instance.transition.is_some() {
+            return;
+        }
+        if let Some(index) = selected {
+            let transition = &instance.definition.timeline.transitions[index];
+            let seconds = instance
+                .definition
+                .timeline
+                .markers
+                .iter()
+                .find(|marker| marker.name == transition.destination)
+                .expect("validated destination")
+                .position_seconds;
+            Self::request_transition(
+                instance,
+                PendingTransition::new(
+                    f64::from(seconds),
+                    transition.quantization,
+                    transition.fade,
+                    false,
+                ),
+            );
+        }
+    }
+
+    pub(super) fn prepare_transition(
+        &mut self,
+        instance: &mut EventInstance,
+        audio: &mut AudioState,
+        mixer: &AudioMixer,
+        beat: &BeatClock,
+        volume: f32,
+        pitch: f32,
+    ) -> Result<(), AudioError> {
+        let Some(request) = instance
+            .transition
+            .as_mut()
+            .filter(|request| request.start.is_none())
+        else {
+            return Ok(());
+        };
+        if instance.spawned == 0 {
+            return Ok(());
+        }
+        let at = *request
+            .at
+            .get_or_insert_with(|| beat.quantize(request.quantization));
+        let (seconds, fade) = (request.seconds, request.fade);
+        let layered = matches!(instance.definition.instrument, Instrument::Layered { .. });
+        let clips: Vec<_> = if layered {
+            instance
+                .pending_layers
+                .iter()
+                .map(|handle| handle.get())
+                .collect::<Option<Vec<_>>>()
+                .ok_or_else(|| invalid("transition layer asset is unavailable"))?
+        } else if let Some(clip) = &instance.programmer_clip {
+            vec![Arc::new(clip.clone())]
+        } else {
+            vec![
+                instance
+                    .pending_clip
+                    .as_ref()
+                    .and_then(|handle| handle.get())
+                    .ok_or_else(|| invalid("transition clip asset is unavailable"))?,
+            ]
+        };
+        let layers = match &instance.definition.instrument {
+            Instrument::Layered { layers } => Some(layers.as_slice()),
+            _ => None,
+        };
+        let options = super::voice_options::EventVoiceOptions {
+            bus: mixer
+                .find_bus(&instance.definition.bus)
+                .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?,
+            volume,
+            pitch,
+            seconds,
+            at,
+            fade,
+        };
+        let prepared: Vec<_> = clips
+            .iter()
+            .enumerate()
+            .map(|(index, clip)| {
+                (
+                    clip.as_ref(),
+                    options.build(
+                        instance,
+                        clip,
+                        layers.map(|layers| &layers[index]),
+                        glam::Vec3::ZERO,
+                        !layered,
+                    ),
+                )
+            })
+            .collect();
+        let old: Vec<_> = instance.voices.iter().map(|voice| voice.id).collect();
+        let (ids, gate) = audio.transition_event_group(
+            &old,
+            &prepared,
+            instance.key_off,
+            instance.paused(),
+            fade,
+        )?;
+        let voices: Vec<_> = ids
+            .into_iter()
+            .zip(prepared)
+            .enumerate()
+            .map(|(index, (id, (_, options)))| EventVoice {
+                layer_volume: layers.map_or(1.0, |layers| layers[index].volume),
+                layer_pitch: layers.map_or(1.0, |layers| layers[index].pitch),
+                sends: instance.sends,
+                modulators: instance.modulators,
+                id,
+                monitor: audio.voice_monitor(id).expect("accepted transition voice"),
+                volume: options.volume,
+                pitch: options.pitch,
+                paused: instance.paused(),
+                stop_sent: false,
+                key_off_sent: instance.key_off,
+                dropped_markers: 0,
+                placement: options.placement,
+                offset: glam::Vec3::ZERO,
+            })
+            .collect();
+        let previous = std::mem::replace(&mut instance.voices, voices);
+        let request = instance.transition.as_mut().expect("prepared transition");
+        if request.old.is_empty() {
+            request.old = previous;
+        }
+        request.start = Some(gate);
+        Ok(())
+    }
+}
+
+fn invalid(message: &str) -> AudioError {
+    AudioError::InvalidEvent(message.into())
+}

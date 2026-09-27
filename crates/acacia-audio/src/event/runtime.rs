@@ -297,7 +297,23 @@ impl AudioEvents {
             self.set_timeline_position(child, seconds)?;
         }
         let instance = self.instance_mut(id)?;
-        instance.seek = child.is_none().then_some(seconds);
+        if child.is_none()
+            && instance.spawned != 0
+            && matches!(instance.state, EventState::Playing | EventState::Sustaining)
+        {
+            Self::request_transition(
+                instance,
+                super::transition_runtime::PendingTransition::new(
+                    seconds,
+                    Quantization::Immediate,
+                    Fade::linear(0.002),
+                    true,
+                ),
+            );
+            instance.seek = None;
+        } else {
+            instance.seek = child.is_none().then_some(seconds);
+        }
         instance.timeline = seconds;
         Ok(())
     }

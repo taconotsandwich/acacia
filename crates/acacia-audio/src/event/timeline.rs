@@ -37,6 +37,8 @@ impl Region {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Timeline {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub transitions: Vec<super::EventTransition>,
     pub markers: Vec<Marker>,
     pub regions: Vec<Region>,
     pub loop_region: Option<Region>,

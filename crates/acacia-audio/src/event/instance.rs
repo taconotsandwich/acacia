@@ -35,6 +35,8 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
+    pub(super) transition: Option<super::transition_runtime::PendingTransition>,
+    pub(super) transition_matches: Vec<bool>,
     pub(super) layer_start: Option<Arc<crate::voice::group::GroupStart>>,
     pub(super) auto_release: bool,
     pub(super) snapshot: super::snapshot_runtime::SnapshotState,
@@ -79,6 +81,8 @@ pub struct EventInstance {
 impl EventInstance {
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
+            transition: None,
+            transition_matches: vec![false; definition.timeline.transitions.len()],
             layer_start: None,
             auto_release: false,
             nested: Default::default(),

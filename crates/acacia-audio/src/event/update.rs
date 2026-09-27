@@ -3,7 +3,7 @@ use super::notices::AudioNotice;
 use super::runtime::AudioEvents;
 use super::{Instrument, SelectionMode};
 use crate::clock::BeatNotice;
-use crate::{AudioClip, AudioError, AudioMixer, AudioState, BeatClock, Fade, PlayOptions};
+use crate::{AudioClip, AudioError, AudioMixer, AudioState, BeatClock, Fade};
 use acacia_loader::{Handle, HandleState};
 
 impl AudioEvents {
@@ -151,11 +151,22 @@ impl AudioEvents {
             }
             return Ok(());
         }
+        self.evaluate_transitions(instance);
         let (volume, pitch) = self.apply_automation(instance, mixer)?;
         let layered = matches!(instance.definition.instrument, Instrument::Layered { .. });
         let paused = instance.paused();
         let placement = instance.inherited.placement.or(instance.placement);
-        for voice in &mut instance.voices {
+        for voice in instance
+            .voices
+            .iter_mut()
+            .chain(
+                instance
+                    .transition
+                    .iter_mut()
+                    .flat_map(|request| request.old.iter_mut()),
+            )
+            .filter(|voice| !voice.monitor.read().state.is_terminal())
+        {
             let volume =
                 (f64::from(volume) * f64::from(voice.layer_volume)).min(f64::from(f32::MAX)) as f32;
             let pitch = (pitch * voice.layer_pitch).clamp(1.0 / 16.0, 4.0);
@@ -199,23 +210,15 @@ impl AudioEvents {
                 }
                 voice.placement = placement;
             }
-            if let Some(seconds) = instance.seek.filter(|_| !layered) {
-                match audio.seek(voice.id, seconds as f32) {
-                    Ok(()) => {}
-                    Err(AudioError::SeekOutOfRange { .. }) => {
-                        audio.stop(voice.id, Fade::NONE)?;
-                        voice.stop_sent = true;
-                    }
-                    Err(error) => return Err(error),
-                }
-            }
         }
         if !layered && !instance.voices.is_empty() {
             instance.seek = None;
         }
+        self.prepare_transition(instance, audio, mixer, beat, volume, pitch)?;
         if layered {
             self.start_layers(instance, audio, mixer, beat, resolve, volume, pitch)?;
-            if instance.spawned != 0 && instance.voices.is_empty() {
+            if instance.spawned != 0 && instance.voices.is_empty() && instance.transition.is_none()
+            {
                 self.finish_instance(id, instance);
             }
             return Ok(());
@@ -243,48 +246,21 @@ impl AudioEvents {
             let bus = mixer
                 .find_bus(&instance.definition.bus)
                 .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?;
-            let options = PlayOptions {
-                preset: Some(crate::VoicePreset {
-                    effects: instance.effects.clone(),
-                    sends: instance.sends.iter().flatten().copied().collect(),
-                    modulators: instance.modulators.to_vec(),
-                }),
-                use_clip_markers: false,
-                spatializer: instance.definition.spatializer.clone(),
+            let options = super::voice_options::EventVoiceOptions {
                 bus,
                 volume,
                 pitch,
-                start_seconds: instance.seek.unwrap_or(0.0) as f32,
-                priority: instance.definition.priority,
-                fade_in: instance.definition.fade_in,
-                loop_region: instance
-                    .definition
-                    .timeline
-                    .loop_region
-                    .as_ref()
-                    .filter(|_| !instance.key_off)
-                    .map(|region| {
-                        (f64::from(region.start) * f64::from(clip.sample_rate)).round() as u64
-                            ..(f64::from(region.end) * f64::from(clip.sample_rate)).round() as u64
-                    }),
-                marker_positions: if matches!(
-                    instance.definition.instrument,
-                    Instrument::Scatterer { .. }
-                ) {
-                    Vec::new()
-                } else {
-                    instance
-                        .definition
-                        .timeline
-                        .markers
-                        .iter()
-                        .map(|marker| marker.position_seconds)
-                        .collect()
-                },
-                placement: offset_placement(placement, instance.position, instance.pending_offset),
-                start_at: Some(start.saturating_add((instance.next_spawn * rate) as u64)),
-                ..Default::default()
-            };
+                seconds: instance.seek.unwrap_or(0.0),
+                at: start.saturating_add((instance.next_spawn * rate) as u64),
+                fade: instance.definition.fade_in,
+            }
+            .build(
+                instance,
+                &clip,
+                None,
+                instance.pending_offset,
+                !matches!(instance.definition.instrument, Instrument::Scatterer { .. }),
+            );
             let voice = audio.play_event_voice(&clip, &options, instance.key_off)?;
             instance.voices.push(EventVoice {
                 layer_volume: 1.0,
@@ -306,7 +282,9 @@ impl AudioEvents {
             });
             instance.start_sample = Some(start);
             instance.requested_start = None;
-            instance.pending_clip = None;
+            if matches!(instance.definition.instrument, Instrument::Scatterer { .. }) {
+                instance.pending_clip = None;
+            }
             instance.seek = None;
             instance.spawned += 1;
             if let Instrument::Scatterer {
@@ -317,7 +295,10 @@ impl AudioEvents {
                 instance.next_spawn += f64::from(min + (max - min) * self.random.unit());
             }
         }
-        if (instance.spawned >= count || instance.key_off) && instance.voices.is_empty() {
+        if (instance.spawned >= count || instance.key_off)
+            && instance.voices.is_empty()
+            && instance.transition.is_none()
+        {
             self.finish_instance(id, instance);
         }
         Ok(())
@@ -387,6 +368,8 @@ impl AudioEvents {
 
     pub(super) fn finish_instance(&mut self, id: AudioEventId, instance: &mut EventInstance) {
         instance.state = EventState::Stopped;
+        instance.transition = None;
+        instance.transition_matches.fill(false);
         instance.pending_clip = None;
         instance.pending_layers.clear();
         instance.layer_start = None;

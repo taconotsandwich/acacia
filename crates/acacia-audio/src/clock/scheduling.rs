@@ -1,6 +1,7 @@
 use super::BeatClock;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "type", content = "multiple", rename_all = "snake_case")]
 pub enum Quantization {
     Immediate,
     NextBeat,

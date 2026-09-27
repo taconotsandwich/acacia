@@ -1,6 +1,6 @@
 use super::instance::EventVoice;
 use super::{AudioEvents, EventInstance, Instrument};
-use crate::{AudioClip, AudioError, AudioMixer, AudioState, BeatClock, PlayOptions};
+use crate::{AudioClip, AudioError, AudioMixer, AudioState, BeatClock};
 use acacia_loader::{Handle, HandleState};
 
 impl AudioEvents {
@@ -15,8 +15,7 @@ impl AudioEvents {
         volume: f32,
         pitch: f32,
     ) -> Result<(), AudioError> {
-        let replacing = instance.spawned != 0;
-        if (replacing && instance.seek.is_none()) || (!replacing && instance.paused()) {
+        if instance.spawned != 0 || instance.paused() {
             return Ok(());
         }
         let Instrument::Layered { layers } = &instance.definition.instrument else {
@@ -43,81 +42,31 @@ impl AudioEvents {
         let bus = mixer
             .find_bus(&instance.definition.bus)
             .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?;
-        let start = if replacing {
-            beat.clock_sample()
-        } else {
-            beat.quantize(
-                instance
-                    .requested_start
-                    .unwrap_or(crate::Quantization::Immediate),
-            )
-        };
-        let seek = instance.seek.unwrap_or(0.0);
-        let fade = crate::Fade::linear(0.002);
-        let placement = super::update::offset_placement(
-            instance.inherited.placement.or(instance.placement),
-            instance.position,
-            glam::Vec3::ZERO,
+        let start = beat.quantize(
+            instance
+                .requested_start
+                .unwrap_or(crate::Quantization::Immediate),
         );
+        let seek = instance.seek.unwrap_or(0.0);
+        let options = super::voice_options::EventVoiceOptions {
+            bus,
+            volume,
+            pitch,
+            seconds: seek,
+            at: start,
+            fade: instance.definition.fade_in,
+        };
         let prepared: Vec<_> = clips
             .iter()
             .zip(layers)
             .map(|(clip, layer)| {
                 (
                     clip.as_ref(),
-                    PlayOptions {
-                        preset: Some(crate::VoicePreset {
-                            effects: instance.effects.clone(),
-                            sends: instance.sends.iter().flatten().copied().collect(),
-                            modulators: instance.modulators.to_vec(),
-                        }),
-                        use_clip_markers: false,
-                        spatializer: instance.definition.spatializer.clone(),
-                        bus,
-                        volume: (f64::from(volume) * f64::from(layer.volume))
-                            .min(f64::from(f32::MAX)) as f32,
-                        pitch: (pitch * layer.pitch).clamp(1.0 / 16.0, 4.0),
-                        start_seconds: (seek
-                            * f64::from((pitch * layer.pitch).clamp(1.0 / 16.0, 4.0)))
-                        .min(clip.frames as f64 / f64::from(clip.sample_rate))
-                            as f32,
-                        priority: instance.definition.priority,
-                        fade_in: if replacing {
-                            fade
-                        } else {
-                            instance.definition.fade_in
-                        },
-                        loop_region: instance
-                            .definition
-                            .timeline
-                            .loop_region
-                            .as_ref()
-                            .filter(|_| !instance.key_off)
-                            .map(|region| {
-                                (f64::from(region.start) * f64::from(clip.sample_rate)).round()
-                                    as u64
-                                    ..(f64::from(region.end) * f64::from(clip.sample_rate)).round()
-                                        as u64
-                            }),
-                        placement,
-                        start_at: Some(start),
-                        ..Default::default()
-                    },
+                    options.build(instance, clip, Some(layer), glam::Vec3::ZERO, false),
                 )
             })
             .collect();
-        let (voices, group_start) = if replacing {
-            let old: Vec<_> = instance.voices.iter().map(|voice| voice.id).collect();
-            audio.transition_event_group(
-                &old,
-                &prepared,
-                instance.key_off,
-                instance.paused(),
-                fade,
-            )?
-        } else {
-            audio.play_event_group(&prepared, instance.key_off)?
-        };
+        let (voices, group_start) = audio.play_event_group(&prepared, instance.key_off)?;
         instance.voices.clear();
         for ((id, (_, options)), layer) in voices.into_iter().zip(prepared).zip(layers) {
             instance.voices.push(EventVoice {
@@ -135,7 +84,7 @@ impl AudioEvents {
                 stop_sent: false,
                 key_off_sent: instance.key_off,
                 dropped_markers: 0,
-                placement,
+                placement: options.placement,
                 offset: glam::Vec3::ZERO,
             });
         }

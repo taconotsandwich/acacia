@@ -83,6 +83,23 @@ pub extern "C" fn acacia_audio_event_start(
     mutate(|events| events.start(AudioEventId(id), quantization))
 }
 
+/// # Safety
+/// `name` must be null or point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_event_trigger_transition(
+    id: u32,
+    name: *const u8,
+    len: i32,
+) -> StatusCode {
+    // SAFETY: the caller passes `name` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
+        Ok(name) => name,
+        Err(status) => return status,
+    };
+    mutate(|events| events.trigger_transition(AudioEventId(id), name))
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_stop(id: u32, fade_ms: u32, shape: u8) -> StatusCode {
     mutate(|events| {

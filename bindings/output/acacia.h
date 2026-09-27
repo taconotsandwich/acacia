@@ -2113,6 +2113,7 @@ acacia_status_code acacia_audio_clock_get_output_latency_frames(uint64_t* out);
 double acacia_audio_clock_get_output_latency_seconds(void);
 acacia_status_code acacia_audio_event_create(uint64_t asset, uint32_t* out);
 acacia_status_code acacia_audio_event_start(uint32_t id, uint8_t quantization, uint8_t beat_multiple);
+acacia_status_code acacia_audio_event_trigger_transition(uint32_t id, const uint8_t* name, int32_t len);
 acacia_status_code acacia_audio_event_stop(uint32_t id, uint32_t fade_ms, uint8_t shape);
 acacia_status_code acacia_audio_event_key_off(uint32_t id);
 acacia_status_code acacia_audio_event_pause(uint32_t id);

@@ -20,6 +20,12 @@ volume = 0.25
 clip = "tone"
 volume = 0.5
 pitch = 2.0
+[[timeline.markers]]
+name = "chorus"
+position_seconds = 0.001
+[[timeline.transitions]]
+name = "to-chorus"
+destination = "chorus"
 "#,
     )
     .unwrap();
@@ -110,6 +116,23 @@ pitch = 2.0
             let expected = 0.5 * std::f32::consts::FRAC_1_SQRT_2 * 0.375;
             assert!((output[254] - expected).abs() < 1e-6);
         }
+        // SAFETY: each name pointer is null with length 0 or a byte string
+        // literal of exactly `len` bytes.
+        let (empty, missing, chorus) = unsafe {
+            (
+                acacia_audio_event_trigger_transition(id, std::ptr::null(), 0),
+                acacia_audio_event_trigger_transition(id, b"missing".as_ptr(), 7),
+                acacia_audio_event_trigger_transition(id, b"to-chorus".as_ptr(), 9),
+            )
+        };
+        assert_ne!(empty, StatusCode::Ok);
+        assert_ne!(missing, StatusCode::Ok);
+        assert_eq!(chorus, StatusCode::Ok);
+        scope.with_mut(update);
+        assert!(matches!(
+            receiver.recv().unwrap(),
+            AudioCommand::TransitionGroup(_)
+        ));
         assert_eq!(acacia_audio_event_stop(id, 0, 0), StatusCode::Ok);
         scope.with_mut(update);
         assert_eq!(receiver.len(), 2);

@@ -301,6 +301,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_stop();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_trigger_transition();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_diagnostics();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_dsp_time();
@@ -2930,6 +2932,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_event_start as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_stop as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_trigger_transition as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_diagnostics as *const () as usize);
     #[cfg(feature = "acacia-audio")]

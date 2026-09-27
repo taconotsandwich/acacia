@@ -146,7 +146,8 @@ impl AudioEventDefinition {
                 effect.parameter_values().map(|_| ()),
             )?;
         }
-        nested_field("timeline", self.timeline.validate())
+        nested_field("timeline", self.timeline.validate())?;
+        self.timeline.validate_transitions(self)
     }
 
     pub(super) fn initial_sends(

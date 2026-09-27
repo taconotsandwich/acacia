@@ -56,8 +56,8 @@ impl MixerEngine {
                     .is_none_or(|gate| gate.sample().is_some())
             });
         }
-        if sounding {
-            group.at = group.at.max(now.saturating_add(u64::from(duration)));
+        if sounding && group.at <= now {
+            group.at = now.saturating_add(u64::from(duration));
         }
         group.fade_at = Some(group.at.saturating_sub(u64::from(duration)).max(now));
         if restoring && group.fade_at.is_some_and(|at| at > now) {
@@ -104,7 +104,10 @@ impl MixerEngine {
             }
             if group.fade_at.is_some_and(|at| at <= sample) {
                 group.fade_at = None;
-                let duration = group.fade.duration_samples(self.output_sample_rate);
+                let duration = group
+                    .fade
+                    .duration_samples(self.output_sample_rate)
+                    .min(group.at.saturating_sub(sample).min(u64::from(u32::MAX)) as u32);
                 for id in &group.old {
                     if let Some(voice) = self.active_voices.get_mut(id) {
                         voice.seek_ramp = FadeState::new_transition(

@@ -12,7 +12,13 @@ fn delay_replacement(h: &mut Harness, id: AudioEventId) -> StreamingVoiceProduce
     group.voices[1].as_mut().unwrap().sample_source =
         crate::mixer::state::VoiceSampleSource::Stream(stream.claim());
     group.start = Arc::clone(&gate);
-    h.events.instance_mut(id).unwrap().layer_start = Some(gate);
+    h.events
+        .instance_mut(id)
+        .unwrap()
+        .transition
+        .as_mut()
+        .unwrap()
+        .start = Some(gate);
     h.engine
         .apply_command(AudioCommand::TransitionGroup(group))
         .unwrap();
@@ -169,8 +175,10 @@ fn encoded_stream_layers_reopen_together_at_the_stream_limit() {
             .events
             .instance(id)
             .unwrap()
-            .layer_start
+            .transition
             .as_ref()
+            .and_then(|request| request.start.as_ref())
+            .or(h.events.instance(id).unwrap().layer_start.as_ref())
             .unwrap()
             .primed()
         {

@@ -185,7 +185,14 @@ impl AudioState {
         placement: Placement,
     ) -> Result<(), AudioError> {
         let (position, source) = placement_details(Some(placement));
-        self.find_voice(voice_id).ok_or(AudioError::NoVoiceSlot)?;
+        if self.find_voice(voice_id).is_none()
+            && self
+                .tracked_voices
+                .get(&voice_id)
+                .is_none_or(|voice| voice.monitor.read().state.is_terminal())
+        {
+            return Err(AudioError::NoVoiceSlot);
+        }
         let position = position.unwrap_or(Vec3::ZERO);
         if !position.is_finite() {
             return Err(AudioError::InvalidParameter {

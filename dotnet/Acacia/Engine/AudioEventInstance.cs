@@ -144,6 +144,15 @@ public sealed class AudioEventInstance : IDisposable
 
     public void Stop(float fadeSeconds = 0.1f) => Stop(AudioFade.Linear(fadeSeconds));
 
+    /// <summary>Trigger a named transition whose region and parameter conditions currently match.</summary>
+    public unsafe void TriggerTransition(string name)
+    {
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        ThrowIfReleased();
+        fixed (byte* data = bytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_event_trigger_transition(Id, (IntPtr)data, bytes.Length), "Audio event transition failed");
+    }
+
     public void Stop(AudioFade fade)
     {
         AudioGuards.RequireFade(fade, nameof(fade));

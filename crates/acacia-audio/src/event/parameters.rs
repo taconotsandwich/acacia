@@ -24,6 +24,10 @@ impl AudioEvents {
 
     pub fn parameter(&self, id: AudioEventId, name: &str) -> Option<f32> {
         let instance = self.instance(id)?;
+        self.parameter_for(instance, name)
+    }
+
+    pub(super) fn parameter_for(&self, instance: &super::EventInstance, name: &str) -> Option<f32> {
         if let Some((index, definition)) = instance.parameter_definition(name) {
             if definition.flags.contains(ParameterFlags::GLOBAL) {
                 return self.global_parameter(name);
