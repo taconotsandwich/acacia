@@ -20,6 +20,7 @@ mod capture;
 mod device;
 mod effects;
 mod java;
+mod record;
 
 pub(super) struct Owner {
     stop: Arc<AtomicBool>,

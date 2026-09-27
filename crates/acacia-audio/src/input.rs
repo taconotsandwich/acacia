@@ -23,6 +23,9 @@ mod android;
 mod convert;
 pub(crate) mod drift;
 pub use drift::{AudioInputDriftOptions, AudioInputDriftStatus};
+#[cfg(any(target_os = "android", all(test, not(target_arch = "wasm32"))))]
+#[path = "input/android/recovery.rs"]
+mod android_recovery;
 #[cfg(target_os = "ios")]
 mod ios;
 mod monitor;

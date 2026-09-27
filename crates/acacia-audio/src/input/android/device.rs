@@ -77,6 +77,15 @@ pub(super) fn identity(
     record: &JObject<'_>,
 ) -> Result<Option<(i32, String)>, String> {
     call(env, |env| {
+        env.with_local_frame(8, |env| Ok(identity_inner(env, record)))
+    })?
+}
+
+fn identity_inner(
+    env: &mut Env<'_>,
+    record: &JObject<'_>,
+) -> Result<Option<(i32, String)>, String> {
+    call(env, |env| {
         let device = env
             .call_method(
                 record,
