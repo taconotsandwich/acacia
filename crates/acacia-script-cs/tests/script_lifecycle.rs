@@ -54,3 +54,7 @@ mod terrain;
 #[cfg(feature = "dimension-3d")]
 #[path = "script_lifecycle/teleport.rs"]
 mod teleport;
+
+#[cfg(feature = "acacia-audio")]
+#[path = "script_lifecycle/audio_processors.rs"]
+mod audio_processors;
