@@ -76,6 +76,26 @@ PlayVoice {
     clip_sample_rate: 44100,
     clip_channels: 2,
     start: VoiceStart {
+        effects: [
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        ],
+        sends: [
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        ],
         spatializer: None,
         monitor: None,
         bus: BusId(

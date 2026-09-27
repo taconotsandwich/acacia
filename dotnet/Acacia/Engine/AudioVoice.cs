@@ -110,6 +110,15 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
         return new AudioEffect(handle);
     }
 
+    public void ApplyPreset(AudioVoicePreset preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        ThrowIfInvalid();
+        using var scope = new AudioPresetScope(preset);
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_apply_preset(Id.NativeValue, scope.Pointer),
+            "Audio voice preset application failed");
+    }
+
     public void KeyOff()
     {
         ThrowIfInvalid();

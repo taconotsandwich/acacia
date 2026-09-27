@@ -36,6 +36,7 @@ public sealed partial class AudioSource2D : Component2D
                 ? System.Text.Encoding.UTF8.GetBytes(renderer.Name) : null;
             fixed (byte* spatializerName = spatializerBytes)
             {
+                using var preset = new AudioPresetScope(options.Preset);
                 FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
                 uint voiceId;
                 StatusCode status = NativeMethods.acacia_audio_source2d_play(
@@ -44,6 +45,7 @@ public sealed partial class AudioSource2D : Component2D
                     (nint)(&ffiOptions),
                     (nint)spatializerName,
                     (uint)(spatializerBytes?.Length ?? 0),
+                    preset.Pointer,
                     (nint)(&voiceId));
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe("Audio source 2D play failed", status));

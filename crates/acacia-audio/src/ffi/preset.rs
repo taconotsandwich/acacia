@@ -1,0 +1,135 @@
+use crate::{
+    AudioError, DspEffectConfig, DspEffectKind, EffectPreset, SendTap, VoiceId, VoicePreset,
+    VoiceSend,
+};
+use acacia_scripting_core::abi::{self, In};
+use acacia_scripting_core::error_buffer::report;
+use acacia_scripting_core::{FfiAudioEffectPreset, FfiAudioVoicePreset, StatusCode};
+
+/// Borrows one of a preset's nested arrays, refusing more than `max` values.
+///
+/// # Safety
+///
+/// When `count` is above zero, `data` is null or points to `count` readable
+/// values that stay unchanged for `'a`.
+unsafe fn slice<'a, T>(data: *const T, count: u32, max: u32) -> Result<&'a [T], AudioError> {
+    if count > max {
+        return Err(invalid("invalid preset array pointer or count"));
+    }
+    // SAFETY: the caller's contract covers `count` values at `data`.
+    unsafe { abi::slice(data, count) }.map_err(|_| invalid("invalid preset array pointer or count"))
+}
+
+/// Copies a managed preset and every array it points to.
+///
+/// # Safety
+///
+/// The preset's effect, parameter, impulse and send arrays are null or point
+/// to readable storage for their declared counts for this call.
+unsafe fn resolve(preset: &FfiAudioVoicePreset) -> Result<VoicePreset, AudioError> {
+    let mut resolved = VoicePreset::default();
+    // SAFETY: the caller's contract covers the effect array.
+    for effect in unsafe { slice(preset.effects, preset.effect_count, 8)? } {
+        if effect.bypass > 1 {
+            return Err(invalid("bypass must be 0 or 1"));
+        }
+        let kind = DspEffectKind::try_from(effect.kind)?;
+        let mut config = DspEffectConfig::for_kind(kind)?;
+        // SAFETY: the caller's contract covers each effect's impulse bytes.
+        unsafe { set_impulse(&mut config, effect)? };
+        // SAFETY: the caller's contract covers each effect's parameter array.
+        let parameters = unsafe { slice(effect.parameters, effect.parameter_count, 64)? }
+            .iter()
+            .map(|parameter| (parameter.index as usize, parameter.value))
+            .collect();
+        resolved.effects.push(EffectPreset {
+            effect: config,
+            parameters,
+            bypass: effect.bypass != 0,
+        });
+    }
+    // SAFETY: the caller's contract covers the send array.
+    for send in unsafe { slice(preset.sends, preset.send_count, 8)? } {
+        let tap = match send.pre_fader {
+            0 => SendTap::PostFader,
+            1 => SendTap::PreFader,
+            _ => return Err(invalid("send tap must be 0 or 1")),
+        };
+        resolved.sends.push(VoiceSend {
+            bus: crate::BusId(send.bus),
+            level: send.level,
+            tap,
+        });
+    }
+    Ok(resolved)
+}
+
+/// Reads the preset a play call passed beside its options, if any.
+///
+/// # Safety
+///
+/// The contract of [`resolve`] when `preset` is not null.
+pub(super) unsafe fn optional(
+    preset: In<'_, FfiAudioVoicePreset>,
+) -> Result<Option<VoicePreset>, StatusCode> {
+    let Some(preset) = preset else {
+        return Ok(None);
+    };
+    // SAFETY: the caller upholds the contract of `resolve`.
+    unsafe { resolve(preset) }
+        .map(Some)
+        .map_err(super::status_from_audio_error)
+}
+
+/// # Safety
+///
+/// The impulse bytes are null or point to `impulse_length` readable bytes.
+unsafe fn set_impulse(
+    config: &mut DspEffectConfig,
+    preset: &FfiAudioEffectPreset,
+) -> Result<(), AudioError> {
+    if preset.impulse_length == 0 {
+        return Ok(());
+    }
+    // SAFETY: the caller's contract covers the impulse bytes.
+    let bytes = unsafe { slice(preset.impulse, preset.impulse_length, 4096)? };
+    let key = std::str::from_utf8(bytes).map_err(|_| invalid("impulse key must be UTF-8"))?;
+    #[cfg(feature = "convolution")]
+    if let DspEffectConfig::ConvolutionReverb { ir, .. } = config {
+        *ir = key.into();
+        return Ok(());
+    }
+    let _ = (config, key);
+    Err(invalid("only convolution effects accept an impulse key"))
+}
+
+fn invalid(reason: &'static str) -> AudioError {
+    AudioError::InvalidParameter {
+        name: "voice preset",
+        reason,
+    }
+}
+
+/// Replace a voice's effects and sends with one preset.
+///
+/// # Safety
+///
+/// The preset's nested arrays are null or point to readable storage for their
+/// declared counts, which stays valid for this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_voice_apply_preset(
+    voice: u32,
+    preset: In<'_, FfiAudioVoicePreset>,
+) -> StatusCode {
+    let preset = match abi::required(preset) {
+        Ok(preset) => preset,
+        Err(err) => return report("preset", err),
+    };
+    // SAFETY: the caller passes the preset's arrays as this export's contract
+    // states.
+    let preset = match unsafe { resolve(preset) } {
+        Ok(preset) => preset,
+        Err(error) => return super::status_from_audio_error(error),
+    };
+    super::voice::with_audio_state_mut(|state| state.apply_preset(VoiceId(voice), &preset))
+}

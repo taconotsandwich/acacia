@@ -528,6 +528,8 @@ fn play_voice_command_snapshot() {
         clip_sample_rate: 44100,
         clip_channels: 2,
         start: VoiceStart {
+            effects: Default::default(),
+            sends: Default::default(),
             spatializer: None,
             monitor: None,
             bus: BusId(2),

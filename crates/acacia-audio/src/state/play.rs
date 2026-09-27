@@ -1,80 +1,20 @@
 use std::sync::Arc;
 
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_core::Entity;
-#[cfg(feature = "dimension-2d")]
-use glam::Vec2;
 use glam::Vec3;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use super::AudioSourceDomain;
 use super::{AudioSourceKey, AudioState, TrackedVoice};
 use crate::command::{AudioCommand, SpatialParams, VoiceStart};
-use crate::spatial::attenuation::Attenuation;
 use crate::voice::fade::Fade;
 use crate::voice::scoring::VirtualVoice;
 use crate::voice::source::{VoiceSource, VoiceState};
-use crate::{AudioClip, AudioClipData, AudioError, BusId, VoiceId};
+use crate::{AudioClip, AudioClipData, AudioError, Placement, PlayOptions, VoiceId};
 
 const MAX_SOURCE_CHANNELS: u16 = 8;
 const MAX_RATE_RATIO: f32 = 4.0;
 const MIN_PITCH: f32 = 1.0 / 16.0;
 const MAX_PITCH: f32 = 4.0;
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Placement {
-    #[cfg(feature = "dimension-3d")]
-    At3D(Vec3),
-    #[cfg(feature = "dimension-3d")]
-    Attached3D(Entity),
-    #[cfg(feature = "dimension-2d")]
-    At2D(Vec2),
-    #[cfg(feature = "dimension-2d")]
-    Attached2D(Entity),
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct PlayOptions {
-    pub spatializer: Option<String>,
-    pub bus: BusId,
-    pub volume: f32,
-    pub pitch: f32,
-    pub pan: f32,
-    pub start_seconds: f32,
-    pub looping: bool,
-    pub loop_region: Option<std::ops::Range<u64>>,
-    pub marker_positions: Vec<f32>,
-    pub priority: u8,
-    pub fade_in: Fade,
-    pub attenuation: Option<Attenuation>,
-    pub cone: Option<crate::DirectionalCone>,
-    pub occlusion: crate::OcclusionParams,
-    pub placement: Option<Placement>,
-    pub start_at: Option<u64>,
-}
-
-impl Default for PlayOptions {
-    fn default() -> Self {
-        Self {
-            bus: BusId(0),
-            spatializer: None,
-            volume: 1.0,
-            pitch: 1.0,
-            pan: 0.0,
-            start_seconds: 0.0,
-            looping: false,
-            loop_region: None,
-            marker_positions: Vec::new(),
-            priority: 128,
-            fade_in: Fade::NONE,
-            attenuation: None,
-            cone: None,
-            occlusion: Default::default(),
-            placement: None,
-            start_at: None,
-        }
-    }
-}
 
 impl AudioState {
     pub fn play(&mut self, clip: &AudioClip, options: &PlayOptions) -> Result<VoiceId, AudioError> {
@@ -164,6 +104,12 @@ impl AudioState {
         let spatializer = self
             .spatializers
             .prepare(options.spatializer.as_deref(), output_sample_rate)?;
+        let preset = self.prepare_voice_preset(
+            options
+                .preset
+                .as_ref()
+                .unwrap_or(&crate::VoicePreset::default()),
+        )?;
         let Some(allocation) = self.voice_pool.allocate_reversible(voice) else {
             self.diagnostics.reject_voice();
             return Err(AudioError::NoVoiceSlot);
@@ -183,14 +129,16 @@ impl AudioState {
             offset,
         );
         let tracked = TrackedVoice {
-            sends: [None; crate::voice::routing::MAX_VOICE_SENDS],
-            effects: std::array::from_fn(|_| None),
+            sends: preset.sends,
+            effects: preset.controls,
             monitor: monitor.clone(),
             clip: Some(clip.clone()),
             looping: loop_region.is_some(),
             loop_region: loop_region.clone(),
         };
         let start = VoiceStart {
+            effects: preset.chain,
+            sends: preset.sends,
             spatializer,
             monitor: Some(monitor),
             bus: options.bus,
@@ -217,6 +165,9 @@ impl AudioState {
             return Err(AudioError::CommandQueueFull);
         }
         self.tracked_voices.insert(voice_id, tracked);
+        if let Some(preset) = &options.preset {
+            self.queue_preset_impulses(voice_id, preset);
+        }
         if let Some(source) = tracked_source {
             self.tracked_audio_sources
                 .entry(source)

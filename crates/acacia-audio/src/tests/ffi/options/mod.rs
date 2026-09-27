@@ -3,7 +3,7 @@ use super::*;
 /// Resolves options that set no spatializer name.
 fn resolve(options: &FfiAudioPlayOptions) -> Result<PlayOptions, crate::AudioError> {
     assert_eq!(options.flags & PLAY_OPT_SPATIALIZER, 0);
-    resolve_play_options(Some(options), &[], None, false)
+    resolve_play_options(Some(options), &[], None, None, false)
 }
 
 #[test]

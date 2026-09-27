@@ -1,0 +1,53 @@
+using System.Runtime.InteropServices;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public sealed class AudioPresetTests
+{
+    [Fact]
+    public void PresetMarshallingCopiesEffectsParametersSendsAndUtf8Keys()
+    {
+        var preset = new AudioVoicePreset
+        {
+            Effects = new[] { new AudioEffectPreset(AudioEffectType.ConvolutionReverb)
+            {
+                Parameters = new[] { new AudioEffectParameter(0, 0.25f) },
+                Bypass = true,
+                ImpulseResponse = "room/音楽",
+            } },
+            Sends = new[] { new AudioVoiceSend(AudioBusId.Master, 0.5f, true) },
+        };
+        using var scope = new AudioPresetScope(preset);
+        FfiAudioVoicePreset value = Marshal.PtrToStructure<FfiAudioVoicePreset>(scope.Pointer);
+        Assert.Equal(1u, value.EffectCount);
+        Assert.Equal(1u, value.SendCount);
+        FfiAudioEffectPreset effect = Marshal.PtrToStructure<FfiAudioEffectPreset>(value.Effects);
+        Assert.Equal((byte)AudioEffectType.ConvolutionReverb, effect.Kind);
+        Assert.Equal(1, effect.Bypass);
+        Assert.Equal(1u, effect.ParameterCount);
+        FfiAudioEffectParameter parameter = Marshal.PtrToStructure<FfiAudioEffectParameter>(effect.Parameters);
+        Assert.Equal(0u, parameter.Index);
+        Assert.Equal(0.25f, parameter.Value);
+        byte[] key = new byte[effect.ImpulseLength];
+        Marshal.Copy(effect.Impulse, key, 0, key.Length);
+        Assert.Equal("room/音楽", System.Text.Encoding.UTF8.GetString(key));
+        FfiAudioVoiceSend send = Marshal.PtrToStructure<FfiAudioVoiceSend>(value.Sends);
+        Assert.Equal(AudioBusId.Master.Value, send.Bus);
+        Assert.Equal(0.5f, send.Level);
+        Assert.Equal(1, send.PreFader);
+        scope.Dispose();
+        Assert.Equal(IntPtr.Zero, scope.Pointer);
+    }
+
+    [Fact]
+    public void PresetsRejectInvalidEffectsCountsAndParameters()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioVoicePreset { Effects = new[] { new AudioEffectPreset(AudioEffectType.Custom) } }));
+        Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioVoicePreset { Effects = new AudioEffectPreset[9] }));
+        Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioVoicePreset { Sends = new AudioVoiceSend[9] }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioVoicePreset { Effects = new[] { new AudioEffectPreset(AudioEffectType.Gain) { Parameters = new[] { new AudioEffectParameter(-1, 0) } } } }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioVoicePreset { Sends = new[] { new AudioVoiceSend(AudioBusId.Master, float.NaN) } }));
+        Assert.Throws<InvalidOperationException>(() => default(AudioVoice).ApplyPreset(new AudioVoicePreset()));
+    }
+}

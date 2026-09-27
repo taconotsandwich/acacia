@@ -23,6 +23,7 @@ mod mixer;
 mod monitor;
 mod placement;
 mod playback;
+mod preset;
 mod routing;
 mod snapshots;
 mod source;

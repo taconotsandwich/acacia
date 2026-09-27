@@ -137,6 +137,7 @@ public readonly record struct AudioAttenuation
 /// <summary>Per-play overrides for one audio playback request.</summary>
 public readonly record struct AudioPlayOptions
 {
+    public AudioVoicePreset? Preset { get; init; }
     public AudioSpatializer? Spatializer { get; init; }
     /// <summary>Bus route override.</summary>
     public AudioBusId? Bus { get; init; }

@@ -38,6 +38,41 @@ impl FfiHandleState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioEffectParameter {
+    pub index: u32,
+    pub value: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioEffectPreset {
+    pub parameters: *const FfiAudioEffectParameter,
+    pub impulse: *const u8,
+    pub parameter_count: u32,
+    pub impulse_length: u32,
+    pub kind: u8,
+    pub bypass: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioVoiceSend {
+    pub bus: u32,
+    pub level: f32,
+    pub pre_fader: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioVoicePreset {
+    pub effects: *const FfiAudioEffectPreset,
+    pub sends: *const FfiAudioVoiceSend,
+    pub effect_count: u32,
+    pub send_count: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioEffectHandle {
     pub generation: u64,
     pub target_id: u32,

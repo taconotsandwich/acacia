@@ -137,6 +137,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     asset_handle: u64,
     options: In<'_, FfiAudioPlayOptions>,
     spatializer: &[u8],
+    preset: Option<crate::VoicePreset>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -189,11 +190,16 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             }
         };
         let position = D::position(world, e);
-        let mut resolved =
-            match resolve_play_options(options, spatializer, Some(&component_defaults), true) {
-                Ok(options) => options,
-                Err(error) => return status_from_audio_error(error),
-            };
+        let mut resolved = match resolve_play_options(
+            options,
+            spatializer,
+            preset,
+            Some(&component_defaults),
+            true,
+        ) {
+            Ok(options) => options,
+            Err(error) => return status_from_audio_error(error),
+        };
         resolved.placement = Some(D::placement(position));
         if let Some(cone) = &mut resolved.cone {
             cone.forward = D::forward(world, e);

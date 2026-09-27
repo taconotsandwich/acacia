@@ -5,10 +5,10 @@ use crate::Placement;
 use acacia_scripting_core::FfiVec2;
 #[cfg(feature = "dimension-3d")]
 use acacia_scripting_core::FfiVec3;
-use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::{FfiAudioVoicePreset, StatusCode};
 
 use super::{
     FfiAudioPlayOptions, resolve_audio_clip_handle, resolve_play_options, status_from_audio_error,
@@ -19,13 +19,15 @@ use super::{
 /// # Safety
 ///
 /// `spatializer_ptr` points to `spatializer_len` readable bytes, or
-/// `spatializer_len` is 0.
+/// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
+/// or point to readable storage for their declared counts.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_play(
     asset_handle: u64,
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
+    preset: In<'_, FfiAudioVoicePreset>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -37,13 +39,18 @@ pub unsafe extern "C" fn acacia_audio_play(
         Ok(bytes) => bytes,
         Err(err) => return report("spatializer_ptr", err),
     };
+    // SAFETY: C# passes the preset's arrays as this export's contract states.
+    let preset = match unsafe { super::preset::optional(preset) } {
+        Ok(preset) => preset,
+        Err(status) => return status,
+    };
     let clip = match resolve_audio_clip_handle(asset_handle) {
         Ok(clip) => clip,
         Err(status) => return status,
     };
 
     match with_world_mut(|world| {
-        let resolved = match resolve_play_options(options, spatializer, None, false) {
+        let resolved = match resolve_play_options(options, spatializer, preset, None, false) {
             Ok(options) => options,
             Err(error) => return status_from_audio_error(error),
         };
@@ -69,6 +76,7 @@ fn play_spatial_audio_at(
     placement: Placement,
     options: In<'_, FfiAudioPlayOptions>,
     spatializer: &[u8],
+    preset: Option<crate::VoicePreset>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -80,7 +88,7 @@ fn play_spatial_audio_at(
     };
 
     match with_world_mut(|world| {
-        let mut resolved = match resolve_play_options(options, spatializer, None, true) {
+        let mut resolved = match resolve_play_options(options, spatializer, preset, None, true) {
             Ok(options) => options,
             Err(error) => return status_from_audio_error(error),
         };
@@ -106,7 +114,8 @@ fn play_spatial_audio_at(
 /// # Safety
 ///
 /// `spatializer_ptr` points to `spatializer_len` readable bytes, or
-/// `spatializer_len` is 0.
+/// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
+/// or point to readable storage for their declared counts.
 #[cfg(feature = "dimension-3d")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_play_at(
@@ -115,6 +124,7 @@ pub unsafe extern "C" fn acacia_audio_play_at(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
+    preset: In<'_, FfiAudioVoicePreset>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -123,11 +133,17 @@ pub unsafe extern "C" fn acacia_audio_play_at(
         Ok(bytes) => bytes,
         Err(err) => return report("spatializer_ptr", err),
     };
+    // SAFETY: C# passes the preset's arrays as this export's contract states.
+    let preset = match unsafe { super::preset::optional(preset) } {
+        Ok(preset) => preset,
+        Err(status) => return status,
+    };
     play_spatial_audio_at(
         asset_handle,
         Placement::At3D(glam::Vec3::new(position.x, position.y, position.z)),
         options,
         spatializer,
+        preset,
         out_voice_id,
     )
 }
@@ -137,7 +153,8 @@ pub unsafe extern "C" fn acacia_audio_play_at(
 /// # Safety
 ///
 /// `spatializer_ptr` points to `spatializer_len` readable bytes, or
-/// `spatializer_len` is 0.
+/// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
+/// or point to readable storage for their declared counts.
 #[cfg(feature = "dimension-2d")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_play_at_2d(
@@ -146,6 +163,7 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
+    preset: In<'_, FfiAudioVoicePreset>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -154,11 +172,17 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
         Ok(bytes) => bytes,
         Err(err) => return report("spatializer_ptr", err),
     };
+    // SAFETY: C# passes the preset's arrays as this export's contract states.
+    let preset = match unsafe { super::preset::optional(preset) } {
+        Ok(preset) => preset,
+        Err(status) => return status,
+    };
     play_spatial_audio_at(
         asset_handle,
         Placement::At2D(glam::Vec2::new(position.x, position.y)),
         options,
         spatializer,
+        preset,
         out_voice_id,
     )
 }

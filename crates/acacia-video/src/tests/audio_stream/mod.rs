@@ -51,6 +51,8 @@ fn play(stream: &mut AudioDecodeStream, voice_id: VoiceId) -> MixerEngine {
             stream: consumer,
             release: None,
             start: VoiceStart {
+                effects: Default::default(),
+                sends: Default::default(),
                 spatializer: None,
                 monitor: None,
                 bus: BusId(0),

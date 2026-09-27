@@ -81,7 +81,7 @@ impl AudioState {
             .ok_or_else(|| invalid("effect", "voice has no free effect slots"))
     }
 
-    fn effect_format(&self) -> (RenderLimits, u32) {
+    pub(super) fn effect_format(&self) -> (RenderLimits, u32) {
         self.render_resources().map_or_else(
             || {
                 (

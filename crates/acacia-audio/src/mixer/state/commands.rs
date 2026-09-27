@@ -240,7 +240,8 @@ impl MixerEngine {
             | AudioCommand::SetBusEffectBypass { .. }
             | AudioCommand::SetVoiceEffect { .. }
             | AudioCommand::SetVoiceEffectParam { .. }
-            | AudioCommand::SetVoiceEffectBypass { .. }) => self.apply_effect_command(command),
+            | AudioCommand::SetVoiceEffectBypass { .. }
+            | AudioCommand::SetVoicePreset { .. }) => self.apply_effect_command(command),
             AudioCommand::SetBusAnalyzer {
                 bus,
                 slot,
@@ -434,8 +435,8 @@ impl MixerEngine {
         let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
         let volume = sanitize_volume(start.volume);
         ActiveVoice {
-            sends: [None; crate::voice::routing::MAX_VOICE_SENDS],
-            effects: Default::default(),
+            sends: start.sends,
+            effects: start.effects,
             tail_remaining: None,
             spatializer: start.spatializer,
             marker_writer: start

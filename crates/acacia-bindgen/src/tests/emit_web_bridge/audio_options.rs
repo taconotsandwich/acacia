@@ -25,7 +25,7 @@ const rust = {
     if (allocations.get(pointer) !== size) throw new Error('wrong allocation size');
     allocations.delete(pointer);
   },
-  acacia_audio_play(asset, options, spatializer, spatializerLength, outVoice) {
+  acacia_audio_play(asset, options, spatializer, spatializerLength, preset, outVoice) {
     if (asset !== 42n || allocations.get(options) !== 80) throw new Error('truncated options');
     if (view.getUint32(options + 4, true) !== 2) throw new Error('bus');
     if (Math.abs(view.getFloat32(options + 8, true) - 0.6) > 0.00001) throw new Error('volume');
@@ -35,6 +35,7 @@ const rust = {
       if (spatializer === 512 || allocations.get(spatializer) !== spatializerLength) throw new Error('foreign heap pointer');
       if (new TextDecoder().decode(native.subarray(spatializer, spatializer + spatializerLength)) !== 'custom-hrtf') throw new Error('spatializer name');
     } else if (spatializer !== 0 || spatializerLength !== 0) throw new Error('absent name');
+    if (preset !== 0) throw new Error('absent preset');
     if (fail) throw new Error('native failure');
     view.setUint32(outVoice, 123, true);
     return 0;
@@ -49,7 +50,7 @@ dot.setFloat32(options + 12, 1.5, true);
 dot.setBigUint64(options + 72, 0x100000003n, true);
 let nameArgs = [0, 0];
 const call = () => bridge.invoke('acacia_audio_play', () => managed,
-  () => { throw new Error('unexpected managed allocation'); }, () => {}, [42n, options, ...nameArgs, 256]);
+  () => { throw new Error('unexpected managed allocation'); }, () => {}, [42n, options, ...nameArgs, 0, 256]);
 if (call() !== 0 || dot.getUint32(256, true) !== 123) throw new Error('voice result');
 if (allocations.size !== 0) throw new Error('options leaked');
 named = true;

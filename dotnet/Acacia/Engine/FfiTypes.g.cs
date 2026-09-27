@@ -14,6 +14,41 @@ public enum HandleState : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioEffectParameter
+{
+    public uint Index;
+    public float Value;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioEffectPreset
+{
+    public IntPtr Parameters;
+    public IntPtr Impulse;
+    public uint ParameterCount;
+    public uint ImpulseLength;
+    public byte Kind;
+    public byte Bypass;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioVoiceSend
+{
+    public uint Bus;
+    public float Level;
+    public byte PreFader;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioVoicePreset
+{
+    public IntPtr Effects;
+    public IntPtr Sends;
+    public uint EffectCount;
+    public uint SendCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioEffectHandle
 {
     public ulong Generation;

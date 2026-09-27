@@ -431,6 +431,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_add_effect();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_apply_preset();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_attach();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_effect();
@@ -2850,6 +2852,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_vca_set_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_add_effect as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_apply_preset as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_attach as *const () as usize);
     #[cfg(feature = "acacia-audio")]

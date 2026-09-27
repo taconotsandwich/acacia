@@ -59,6 +59,8 @@ impl AudioState {
         let voice_id = allocation.id;
         let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0);
         let start = VoiceStart {
+            effects: Default::default(),
+            sends: [None; crate::voice::routing::MAX_VOICE_SENDS],
             spatializer: None,
             monitor: Some(monitor.clone()),
             bus: play.bus,

@@ -1,7 +1,7 @@
 use crate::AudioState;
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::{FfiAudioSource, FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiAudioSource, FfiAudioVoicePreset, FfiEntity, StatusCode};
 
 use crate::ffi::FfiAudioPlayOptions;
 
@@ -24,7 +24,8 @@ pub extern "C" fn acacia_audio_source3d_add(entity: FfiEntity) -> StatusCode {
 /// # Safety
 ///
 /// `spatializer_ptr` points to `spatializer_len` readable bytes, or
-/// `spatializer_len` is 0.
+/// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
+/// or point to readable storage for their declared counts.
 #[cfg(feature = "dimension-3d")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_source3d_play(
@@ -33,6 +34,7 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
+    preset: In<'_, FfiAudioVoicePreset>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -41,11 +43,17 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
         Ok(bytes) => bytes,
         Err(err) => return report("spatializer_ptr", err),
     };
+    // SAFETY: C# passes the preset's arrays as this export's contract states.
+    let preset = match unsafe { crate::ffi::preset::optional(preset) } {
+        Ok(preset) => preset,
+        Err(status) => return status,
+    };
     audio_source_play::<AudioSource3DDomain>(
         entity,
         asset_handle,
         options,
         spatializer,
+        preset,
         out_voice_id,
     )
 }
@@ -129,7 +137,8 @@ pub extern "C" fn acacia_audio_source2d_add(entity: FfiEntity) -> StatusCode {
 /// # Safety
 ///
 /// `spatializer_ptr` points to `spatializer_len` readable bytes, or
-/// `spatializer_len` is 0.
+/// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
+/// or point to readable storage for their declared counts.
 #[cfg(feature = "dimension-2d")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_source2d_play(
@@ -138,6 +147,7 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
+    preset: In<'_, FfiAudioVoicePreset>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -146,11 +156,17 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
         Ok(bytes) => bytes,
         Err(err) => return report("spatializer_ptr", err),
     };
+    // SAFETY: C# passes the preset's arrays as this export's contract states.
+    let preset = match unsafe { crate::ffi::preset::optional(preset) } {
+        Ok(preset) => preset,
+        Err(status) => return status,
+    };
     audio_source_play::<AudioSource2DDomain>(
         entity,
         asset_handle,
         options,
         spatializer,
+        preset,
         out_voice_id,
     )
 }

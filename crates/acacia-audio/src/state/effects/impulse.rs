@@ -5,7 +5,7 @@ use crate::mixer::control::impulse_response::{PendingImpulse, prepare_impulse_cl
 use acacia_loader::Handle;
 
 impl AudioState {
-    pub(super) fn queue_voice_impulse(
+    pub(in crate::state) fn queue_voice_impulse(
         &mut self,
         voice: VoiceId,
         slot: usize,

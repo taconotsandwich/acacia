@@ -388,14 +388,16 @@ pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
 }
 
 mod effects;
+mod options;
 pub(crate) mod output;
 mod play;
 mod playback;
 mod playhead;
+mod preset;
 mod routing;
 mod spatial;
 mod stream;
-pub use play::{Placement, PlayOptions};
+pub use options::{Placement, PlayOptions};
 pub(crate) use stream::StreamPlay;
 
 #[cfg(test)]

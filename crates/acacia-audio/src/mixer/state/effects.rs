@@ -4,6 +4,24 @@ use crate::AudioCommand;
 impl MixerEngine {
     pub(super) fn apply_effect_command(&mut self, command: AudioCommand) {
         match command {
+            AudioCommand::SetVoicePreset {
+                voice_id,
+                effects,
+                sends,
+            } => {
+                let retired = if let Some(voice) = self.voice_mut(&voice_id) {
+                    voice.sends = sends;
+                    if let Some(monitor) = &voice.monitor {
+                        for cost in monitor.effect_costs() {
+                            cost.reset();
+                        }
+                    }
+                    std::mem::replace(&mut voice.effects, effects)
+                } else {
+                    effects
+                };
+                self.reclaimer.defer(Reclaim::Effects(retired));
+            }
             AudioCommand::SetBusEffect {
                 bus,
                 slot,

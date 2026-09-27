@@ -339,6 +339,8 @@ files = [
   "AudioTypes.cs",
   "AudioVCA.cs",
   "AudioVoice.cs",
+  "AudioVoicePreset.cs",
+  "AudioPresetScope.cs",
   "AudioVoiceMonitor.cs",
 ]
 

@@ -1,6 +1,62 @@
 # --- Static Audio functions ---
 
 [[types]]
+name = "AudioEffectParameter"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioEffectParameter"
+fields = [
+    { name = "index", type = "u32" },
+    { name = "value", type = "f32" },
+]
+
+[[types]]
+name = "AudioEffectPreset"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioEffectPreset"
+fields = [
+    { name = "parameters", type = "*const AudioEffectParameter" },
+    { name = "impulse", type = "*const u8" },
+    { name = "parameter_count", type = "u32" },
+    { name = "impulse_length", type = "u32" },
+    { name = "kind", type = "u8" },
+    { name = "bypass", type = "u8" },
+]
+
+[[types]]
+name = "AudioVoiceSend"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioVoiceSend"
+fields = [
+    { name = "bus", type = "u32" },
+    { name = "level", type = "f32" },
+    { name = "pre_fader", type = "u8" },
+]
+
+[[types]]
+name = "AudioVoicePreset"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioVoicePreset"
+fields = [
+    { name = "effects", type = "*const AudioEffectPreset" },
+    { name = "sends", type = "*const AudioVoiceSend" },
+    { name = "effect_count", type = "u32" },
+    { name = "send_count", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_apply_preset"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "preset", type = "*const AudioVoicePreset" },
+]
+
+[[types]]
 name = "AudioEffectHandle"
 kind = "struct"
 generate_ffi = true

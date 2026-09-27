@@ -61,7 +61,8 @@ fn play_null_out_returns_invalid() {
     enter_world(&mut world, |_| {
         let handle = make_audio_handle();
         // SAFETY: the spatializer name is null with a zero length.
-        let status = unsafe { acacia_audio_play(handle, None, std::ptr::null(), 0, Out::null()) };
+        let status =
+            unsafe { acacia_audio_play(handle, None, std::ptr::null(), 0, None, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_voice_id: null pointer");
     })
@@ -178,7 +179,7 @@ fn play_at_sends_spatial_command() {
         };
         let status = written(|out| {
             // SAFETY: the spatializer name is null with a zero length.
-            unsafe { acacia_audio_play_at(handle, pos, None, std::ptr::null(), 0, out) }
+            unsafe { acacia_audio_play_at(handle, pos, None, std::ptr::null(), 0, None, out) }
         });
         assert!(status.is_ok());
         let command = rx.try_recv().unwrap();
@@ -203,7 +204,7 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
         let pos = FfiVec2 { x: -4.0, y: 5.5 };
         let status = written(|out| {
             // SAFETY: the spatializer name is null with a zero length.
-            unsafe { acacia_audio_play_at_2d(handle, pos, None, std::ptr::null(), 0, out) }
+            unsafe { acacia_audio_play_at_2d(handle, pos, None, std::ptr::null(), 0, None, out) }
         });
         assert!(status.is_ok());
         let command = rx.try_recv().unwrap();

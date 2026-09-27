@@ -18,6 +18,7 @@ public static partial class Audio
                 ? System.Text.Encoding.UTF8.GetBytes(renderer.Name) : null;
             fixed (byte* spatializerName = spatializerBytes)
             {
+                using var preset = new AudioPresetScope(options.Preset);
                 FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
                 uint voiceId;
 
@@ -26,6 +27,7 @@ public static partial class Audio
                     (IntPtr)(&ffiOptions),
                     (IntPtr)spatializerName,
                     (uint)(spatializerBytes?.Length ?? 0),
+                    preset.Pointer,
                     (IntPtr)(&voiceId));
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe("Audio play failed", status));
@@ -49,6 +51,7 @@ public static partial class Audio
                 ? System.Text.Encoding.UTF8.GetBytes(renderer.Name) : null;
             fixed (byte* spatializerName = spatializerBytes)
             {
+                using var preset = new AudioPresetScope(options.Preset);
                 FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
                 uint voiceId;
                 var ffiPosition = new Vec3 { X = position.X, Y = position.Y, Z = position.Z };
@@ -59,6 +62,7 @@ public static partial class Audio
                     (IntPtr)(&ffiOptions),
                     (IntPtr)spatializerName,
                     (uint)(spatializerBytes?.Length ?? 0),
+                    preset.Pointer,
                     (IntPtr)(&voiceId));
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe("Audio play-at 3D failed", status));
@@ -82,6 +86,7 @@ public static partial class Audio
                 ? System.Text.Encoding.UTF8.GetBytes(renderer.Name) : null;
             fixed (byte* spatializerName = spatializerBytes)
             {
+                using var preset = new AudioPresetScope(options.Preset);
                 FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
                 uint voiceId;
                 var ffiPosition = new Vec2 { X = position.X, Y = position.Y };
@@ -92,6 +97,7 @@ public static partial class Audio
                     (IntPtr)(&ffiOptions),
                     (IntPtr)spatializerName,
                     (uint)(spatializerBytes?.Length ?? 0),
+                    preset.Pointer,
                     (IntPtr)(&voiceId));
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe("Audio play-at 2D failed", status));
@@ -287,6 +293,7 @@ public static partial class Audio
         IntPtr options,
         IntPtr spatializerPtr,
         uint spatializerLen,
+        IntPtr preset,
         IntPtr outVoiceId);
 
     private static AudioVoice PlayOnSource(
@@ -305,6 +312,7 @@ public static partial class Audio
                 ? System.Text.Encoding.UTF8.GetBytes(renderer.Name) : null;
             fixed (byte* spatializerName = spatializerBytes)
             {
+                using var preset = new AudioPresetScope(options.Preset);
                 FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
                 uint voiceId;
 
@@ -314,6 +322,7 @@ public static partial class Audio
                     (IntPtr)(&ffiOptions),
                     (IntPtr)spatializerName,
                     (uint)(spatializerBytes?.Length ?? 0),
+                    preset.Pointer,
                     (IntPtr)(&voiceId));
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe(errorPrefix, status));

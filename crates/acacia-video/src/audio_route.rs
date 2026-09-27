@@ -163,6 +163,8 @@ fn start_stream_voice(
         stream: consumer,
         release: None,
         start: VoiceStart {
+            effects: Default::default(),
+            sends: Default::default(),
             spatializer: None,
             monitor: None,
             bus: BusId(settings.bus()),
