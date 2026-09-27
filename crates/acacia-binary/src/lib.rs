@@ -21,7 +21,7 @@ pub mod binary_value;
 pub mod typed_payload;
 pub mod value;
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "value-encoding", test))]
 pub use value::to_value;
 pub use value::{Table, Value, ValueError, from_value};
 

@@ -82,7 +82,7 @@ server = []
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
-acacia-binary = { path = "../acacia-binary" }
+acacia-binary = { path = "../acacia-binary", features = ["value-encoding"] }
 acacia-core   = { path = "../acacia-core" }
 acacia-ecs    = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
