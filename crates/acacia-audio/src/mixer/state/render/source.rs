@@ -9,138 +9,11 @@ pub(super) enum SourceRenderResult {
     },
 }
 
-pub(super) fn render_pitch_source(
-    voice: &mut ActiveVoice,
-    shape: RenderCallbackShape,
+pub(super) fn voice_doppler(
+    voice: &ActiveVoice,
     listener: &ListenerState,
     speed_of_sound: f32,
-    scratch: &mut RenderScratch,
-) -> SourceRenderResult {
-    if !matches!(voice.sample_source, VoiceSampleSource::Stream(_)) {
-        return render_pitch_block(voice, shape, listener, speed_of_sound, scratch);
-    }
-    scratch.pitch_source.clear();
-    let frames = if voice.state == VoiceState::Stopping {
-        shape.frames.min(voice.fade.remaining_samples() as usize)
-    } else {
-        shape.frames
-    };
-    let base_pitch = voice.pitch;
-    let mut finished = false;
-    let mut underruns = 0;
-    for frame in 0..frames {
-        let before = voice.modulators;
-        let ratio: f32 = voice
-            .modulators
-            .iter_mut()
-            .enumerate()
-            .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
-            .filter(|(_, m)| m.target() == crate::ModulationTarget::Pitch)
-            .map(|(slot, m)| {
-                m.next(
-                    shape.sample_rate,
-                    scratch.sidechain_inputs.level(slot, frame),
-                )
-            })
-            .product();
-        voice.pitch = base_pitch * ratio;
-        let result = render_source(
-            voice,
-            RenderCallbackShape {
-                frames: 1,
-                sample_count: shape.channels,
-                dsp_sample: shape.dsp_sample.saturating_add(frame as u64),
-                ..shape
-            },
-            listener,
-            speed_of_sound,
-            scratch,
-            None,
-        );
-        voice.pitch = base_pitch;
-        match result {
-            SourceRenderResult::Finished => {
-                finished = true;
-                break;
-            }
-            SourceRenderResult::Skipped => {
-                // Stream flushes may invalidate this source sample. Keep phase
-                // until a sample can be rendered from the new generation.
-                voice.modulators = before;
-                if frame == 0 {
-                    return SourceRenderResult::Skipped;
-                }
-            }
-            SourceRenderResult::Rendered {
-                finished: ended,
-                underrun_frames,
-            } => {
-                finished = ended;
-                underruns += underrun_frames;
-                scratch
-                    .pitch_source
-                    .extend_from_slice(&scratch.channel_matched);
-                if finished {
-                    break;
-                }
-            }
-        }
-        scratch
-            .pitch_source
-            .resize((frame + 1) * shape.channels, 0.0);
-    }
-    std::mem::swap(&mut scratch.pitch_source, &mut scratch.channel_matched);
-    SourceRenderResult::Rendered {
-        finished,
-        underrun_frames: underruns,
-    }
-}
-
-fn render_pitch_block(
-    voice: &mut ActiveVoice,
-    shape: RenderCallbackShape,
-    listener: &ListenerState,
-    speed_of_sound: f32,
-    scratch: &mut RenderScratch,
-) -> SourceRenderResult {
-    let mut rates = std::mem::take(&mut scratch.pitch_rates);
-    rates.clear();
-    let doppler = voice_doppler(voice, listener, speed_of_sound);
-    let frames = if voice.state == VoiceState::Stopping {
-        shape.frames.min(voice.fade.remaining_samples() as usize)
-    } else {
-        shape.frames
-    };
-    for frame in 0..frames {
-        let ratio: f32 = voice
-            .modulators
-            .iter_mut()
-            .enumerate()
-            .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
-            .filter(|(_, m)| m.target() == crate::ModulationTarget::Pitch)
-            .map(|(slot, m)| {
-                m.next(
-                    shape.sample_rate,
-                    scratch.sidechain_inputs.level(slot, frame),
-                )
-            })
-            .product();
-        let pitch = (voice.pitch * ratio * doppler).clamp(1.0 / 16.0, shape.max_pitch);
-        rates.push(effective_source_rate(voice.clip_sample_rate, pitch));
-    }
-    let result = render_source(
-        voice,
-        shape,
-        listener,
-        speed_of_sound,
-        scratch,
-        Some(&rates),
-    );
-    scratch.pitch_rates = rates;
-    result
-}
-
-fn voice_doppler(voice: &ActiveVoice, listener: &ListenerState, speed_of_sound: f32) -> f32 {
+) -> f32 {
     match &voice.spatial {
         Some(spatial) => doppler_pitch(
             spatial.position,
@@ -166,7 +39,9 @@ pub(super) fn render_source(
     let clip_channels = usize::from(voice.clip_channels);
     let doppler = voice_doppler(voice, listener, speed_of_sound);
     let pitch = (voice.pitch * doppler).clamp(1.0 / 16.0, shape.max_pitch);
-    let mut effective_src_rate = effective_source_rate(voice.clip_sample_rate, pitch);
+    let mut effective_src_rate = rates
+        .and_then(|rates| rates.first().copied())
+        .unwrap_or_else(|| effective_source_rate(voice.clip_sample_rate, pitch));
     let frame_channels = u64::from(voice.clip_channels);
     let progress_start = (voice.playback_position / frame_channels) as f64 + voice.resample_phase;
     let progress_loop = voice.loop_region.clone().or_else(|| {
@@ -290,6 +165,14 @@ pub(super) fn render_source(
             };
             (!voice.looping && next_frame >= total_frames, 0)
         }
+        VoiceSampleSource::Stream(_) if effective_src_rate == 0.0 => {
+            // A stopped tape holds the stream cursor and decoder ring, while
+            // downstream effects continue to render their tails.
+            scratch
+                .channel_matched
+                .resize(source_frames * shape.channels, 0.0);
+            (false, 0)
+        }
         VoiceSampleSource::Stream(_) => {
             match stream::render_stream(
                 voice,
@@ -388,7 +271,7 @@ fn copy_buffer_frames(
     }
 }
 
-fn effective_source_rate(clip_sample_rate: u32, pitch: f32) -> f64 {
+pub(super) fn effective_source_rate(clip_sample_rate: u32, pitch: f32) -> f64 {
     (f64::from(clip_sample_rate) * f64::from(pitch)).clamp(1.0, f64::from(u32::MAX))
 }
 

@@ -5,6 +5,7 @@ use crate::spatial::doppler::doppler_pitch;
 use crate::spatial::panning::constant_power_pan;
 use crate::spatial::voice::SpatialVoiceState;
 mod gains;
+mod pitch;
 mod routing;
 mod source;
 mod stream;
@@ -319,13 +320,15 @@ fn render_voice_to_scratch(
         return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
     }
 
-    let result = if voice
-        .modulators
-        .iter()
-        .flatten()
-        .any(|m| m.target() == crate::ModulationTarget::Pitch)
+    let result = if voice.tape.active
+        || voice.tape.current != 1.0
+        || voice
+            .modulators
+            .iter()
+            .flatten()
+            .any(|m| m.target() == crate::ModulationTarget::Pitch)
     {
-        source::render_pitch_source(voice, shape, listener, speed_of_sound, scratch)
+        pitch::render_pitch_source(voice, shape, listener, speed_of_sound, scratch)
     } else {
         source::render_source(voice, shape, listener, speed_of_sound, scratch, None)
     };

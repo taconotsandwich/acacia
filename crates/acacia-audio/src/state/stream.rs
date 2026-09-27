@@ -152,6 +152,7 @@ impl AudioState {
                 modulators: [None; crate::MAX_MODULATORS],
                 oscillator: None,
                 granular: None,
+                tape_speed: 1.0,
                 fade_points: Default::default(),
                 pcm: std::array::from_fn(|_| None),
                 sends: [None; crate::voice::routing::MAX_VOICE_SENDS],

@@ -3343,3 +3343,22 @@ params = [
     { name = "out", type = "*mut u8" },
     { name = "capacity", type = "i32" },
 ]
+
+[[functions]]
+name = "acacia_audio_voice_set_tape_speed"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "speed", type = "f32" },
+    { name = "seconds", type = "f32" },
+    { name = "shape", type = "u8" },
+]
+doc = "Ramp clip transport and source amplitude to a speed in 0..1, independently of voice pitch and volume. Zero holds the cursor; pause holds the ramp."
+
+[[functions]]
+name = "acacia_audio_voice_get_tape_speed"
+package = "acacia-audio"
+returns = "f32"
+params = [{ name = "voice", type = "u32" }]
+doc = "Last accepted clip transport target, or NaN when unavailable."

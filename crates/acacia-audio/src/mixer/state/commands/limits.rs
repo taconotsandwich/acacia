@@ -42,6 +42,9 @@ impl MixerEngine {
         if modulators.is_some_and(|values| values.iter().flatten().any(|m| m.validate().is_err())) {
             return true;
         }
+        if let AudioCommand::SetVoiceTapeSpeed { speed, ramp, .. } = command {
+            return !speed.is_finite() || !(0.0..=1.0).contains(speed) || ramp.validate().is_err();
+        }
         if let AudioCommand::SetGranular { options, .. } = command {
             return options.validate().is_err();
         }

@@ -7,6 +7,7 @@ use crate::voice::fade::FadeState;
 
 mod generators;
 mod limits;
+mod modulation;
 mod start;
 
 const MIN_PITCH: f32 = 1.0 / 16.0;
@@ -205,30 +206,15 @@ impl MixerEngine {
                     );
                 }
             }
+            command @ (AudioCommand::SetVoiceTapeSpeed { .. }
+            | AudioCommand::SetVoiceDucking { .. }
+            | AudioCommand::SetVoiceModulator { .. }) => {
+                self.apply_voice_modulation_command(command)
+            }
             AudioCommand::SetVoicePitch { voice_id, pitch } => {
                 let max_pitch = self.render_limits.max_pitch;
                 if let Some(voice) = self.voice_mut(&voice_id) {
                     voice.pitch = clamp_pitch(pitch, max_pitch);
-                }
-            }
-            AudioCommand::SetVoiceDucking {
-                voice_id,
-                gain,
-                fade,
-                dsp_sample,
-            } => {
-                let rate = self.output_sample_rate;
-                let now = self.clock.current_samples();
-                if let Some(voice) = self.voice_mut(&voice_id) {
-                    let at = now.max(voice.ducking_sample);
-                    voice.advance_ducking(at);
-                    let late = at.saturating_sub(dsp_sample).min(u64::from(u32::MAX)) as u32;
-                    voice.ducking_fade = FadeState::new_transition(
-                        voice.ducking_fade.current,
-                        sanitize_volume(gain).min(1.0),
-                        fade.duration_samples(rate).saturating_sub(late),
-                        fade.shape,
-                    );
                 }
             }
             AudioCommand::SetVoiceFadePoints {
@@ -239,25 +225,6 @@ impl MixerEngine {
                     std::mem::swap(&mut voice.fade_points, &mut curve);
                 }
                 self.reclaimer.defer(Reclaim::FadeCurve(curve));
-            }
-            AudioCommand::SetVoiceModulator {
-                voice_id,
-                slot,
-                modulator,
-            } => {
-                if slot < crate::MAX_MODULATORS
-                    && modulator.is_none_or(|m| m.validate().is_ok())
-                    && let Some(voice) = self.voice_mut(&voice_id)
-                {
-                    voice.modulators[slot] =
-                        modulator.map(crate::voice::modulation::ModulatorState::new);
-                    voice
-                        .effect_modulation
-                        .sync(&mut voice.effects, &voice.modulators);
-                    if voice.key_off {
-                        voice.key_off();
-                    }
-                }
             }
             AudioCommand::SetBusFadePoints { bus, mut curve } => {
                 if let Some(bus) = self.find_bus_mut(bus) {

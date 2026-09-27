@@ -36,6 +36,7 @@ mod spatial;
 mod spatializer;
 mod stream_buffers;
 mod support;
+mod tape;
 mod transport;
 mod voice;
 

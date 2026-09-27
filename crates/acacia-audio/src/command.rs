@@ -258,6 +258,11 @@ pub enum AudioCommand {
         bus: BusId,
         curve: crate::FadeCurve,
     },
+    SetVoiceTapeSpeed {
+        voice_id: VoiceId,
+        speed: f32,
+        ramp: Fade,
+    },
     SetVoicePitch {
         voice_id: VoiceId,
         pitch: f32,

@@ -151,10 +151,10 @@ pub use mixer::{
 mod voice;
 pub use voice::{
     acacia_audio_voice_get_pan, acacia_audio_voice_get_pitch, acacia_audio_voice_get_position,
-    acacia_audio_voice_get_state, acacia_audio_voice_get_volume, acacia_audio_voice_is_finished,
-    acacia_audio_voice_key_off, acacia_audio_voice_pause, acacia_audio_voice_resume,
-    acacia_audio_voice_set_pan, acacia_audio_voice_set_pitch, acacia_audio_voice_set_volume,
-    acacia_audio_voice_stop,
+    acacia_audio_voice_get_state, acacia_audio_voice_get_tape_speed, acacia_audio_voice_get_volume,
+    acacia_audio_voice_is_finished, acacia_audio_voice_key_off, acacia_audio_voice_pause,
+    acacia_audio_voice_resume, acacia_audio_voice_set_pan, acacia_audio_voice_set_pitch,
+    acacia_audio_voice_set_tape_speed, acacia_audio_voice_set_volume, acacia_audio_voice_stop,
 };
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -518,6 +518,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_voice_resume,
         acacia_audio_voice_set_pan,
         acacia_audio_voice_set_pitch,
+        acacia_audio_voice_set_tape_speed,
+        acacia_audio_voice_get_tape_speed,
         acacia_audio_voice_set_volume,
         acacia_audio_voice_stop,
         acacia_audio_voice_seek,

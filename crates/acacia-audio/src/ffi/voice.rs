@@ -7,6 +7,31 @@ use crate::{AudioState, VoiceId, VoiceState};
 use super::status_from_audio_error;
 
 #[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_set_tape_speed(
+    voice: u32,
+    speed: f32,
+    seconds: f32,
+    shape: u8,
+) -> StatusCode {
+    with_audio_state_mut(|state| {
+        state.set_tape_speed(
+            VoiceId(voice),
+            speed,
+            super::options::resolve_fade(seconds, shape)?,
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_get_tape_speed(voice: u32) -> f32 {
+    read_voice_value(
+        voice,
+        |state, voice| state.tape_speed(voice).ok(),
+        "clip transport is unavailable",
+    )
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_stop(voice_id: u32, fade_ms: u32, shape: u8) -> StatusCode {
     with_audio_state_mut(|state| {
         state.stop(

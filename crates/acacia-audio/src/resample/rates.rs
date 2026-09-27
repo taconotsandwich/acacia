@@ -19,6 +19,11 @@ impl SourceRates<'_> {
         let mut required = 0;
         for frame in 0..frames {
             let rate = self.at(frame);
+            if rate == 0.0 {
+                required = required.max(
+                    (position.floor() as usize).saturating_add(super::MAX_FILTER_LOOKAHEAD + 1),
+                );
+            }
             required = required.max(super::streaming_input_frames(
                 1,
                 position,
@@ -49,7 +54,10 @@ impl SourceRates<'_> {
         let valid = |value: f64| value.is_finite() && value > 0.0;
         match self {
             Self::Constant(value) => valid(value),
-            Self::PerFrame(values) => values.iter().take(frames).all(|value| valid(*value)),
+            Self::PerFrame(values) => values
+                .iter()
+                .take(frames)
+                .all(|value| value.is_finite() && *value >= 0.0),
         }
     }
 

@@ -9196,6 +9196,54 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Ramp clip transport and source amplitude to a speed in 0..1, independently of voice pitch and volume. Zero holds the cursor; pause holds the ramp.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_tape_speed")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_set_tape_speed_native(uint voice, float speed, float seconds, byte shape);
+
+    internal static StatusCode acacia_audio_voice_set_tape_speed(uint voice, float speed, float seconds, byte shape)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_set_tape_speed_native(voice, speed, seconds, shape);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_set_tape_speed_native(voice, speed, seconds, shape);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_tape_speed", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Last accepted clip transport target, or NaN when unavailable.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_tape_speed")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial float acacia_audio_voice_get_tape_speed_native(uint voice);
+
+    internal static float acacia_audio_voice_get_tape_speed(uint voice)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_get_tape_speed_native(voice);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_get_tape_speed_native(voice);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_get_tape_speed", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

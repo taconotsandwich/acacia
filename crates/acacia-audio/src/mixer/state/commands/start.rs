@@ -82,6 +82,7 @@ impl ActiveVoice {
             ducking_sample: start.ducking.dsp_sample,
             fade_points: Default::default(),
             pitch,
+            tape: FadeState::new_instant(1.0),
             pan: sanitize_pan(start.pan),
             looping: start.looping,
             loop_region: start.loop_region,
