@@ -119,6 +119,11 @@ pub(super) struct DeviceStream {
 }
 
 impl DeviceStream {
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn has_failed(&self) -> bool {
+        self.failed.load(Ordering::Acquire)
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn set_suspended(&self, suspended: bool, consumer: &DeviceConsumer) {
         if self.failed.load(Ordering::Acquire) {

@@ -12,6 +12,8 @@ use crate::{AudioClock, AudioError, AudioNotice, AudioState};
 mod android;
 #[cfg(target_os = "ios")]
 mod apple;
+#[cfg(any(target_arch = "wasm32", test))]
+mod web;
 
 /// Operating-system ownership of audio, independent of the application's mixer pause.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -38,8 +40,10 @@ pub(crate) struct Session {
 
 #[derive(Default)]
 struct Inner {
-    #[cfg(any(target_os = "ios", target_os = "android", test))]
+    #[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32", test))]
     revision: u64,
+    #[cfg(any(target_arch = "wasm32", test))]
+    web_output: Option<u64>,
     error: Option<String>,
     notices: VecDeque<AudioSessionState>,
     dropped: u64,
@@ -95,7 +99,18 @@ impl Session {
             self.ensure_platform()?;
             self.android.get().unwrap().as_ref().unwrap().resume(self)
         }
-        #[cfg(all(not(target_os = "ios"), any(not(target_os = "android"), test)))]
+        #[cfg(target_arch = "wasm32")]
+        {
+            let id = self.inner.lock().unwrap().web_output.ok_or_else(|| {
+                AudioError::Device("no browser output owns this audio session".into())
+            })?;
+            crate::output::resume_web_session(id, self)
+        }
+        #[cfg(all(
+            not(target_arch = "wasm32"),
+            not(target_os = "ios"),
+            any(not(target_os = "android"), test)
+        ))]
         Err(AudioError::Device(
             "audio session cannot resume on this host".into(),
         ))
@@ -116,7 +131,7 @@ impl Session {
         }
     }
 
-    #[cfg(any(target_os = "ios", target_os = "android", test))]
+    #[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32", test))]
     fn change(&self, inner: &mut Inner, state: AudioSessionState, error: Option<String>) {
         if self.state() == state && inner.error == error {
             return;
@@ -166,7 +181,7 @@ impl Session {
         None
     }
 
-    #[cfg(any(target_os = "ios", target_os = "android", test))]
+    #[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32", test))]
     pub(crate) fn begin_resume(&self) -> Result<Option<u64>, AudioError> {
         let mut inner = self.inner.lock().unwrap();
         match self.state() {

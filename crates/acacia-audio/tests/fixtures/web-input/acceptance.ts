@@ -139,6 +139,7 @@ try {
   await granted.waitFor(ready);
   const initial = await granted.read();
   assert.equal(initial.alive, true);
+  assert([0, 2].includes(number(initial.sessionState)));
   assert.equal(initial.capturing, false);
   assert.equal(initial.framesRead, 0);
   assert.equal(initial.format, null);
@@ -157,6 +158,21 @@ try {
   await granted.run(["wait", "1000"]);
   const capturing = await granted.read();
   assertTone(capturing, rate, 1);
+
+  await granted.waitFor("globalThis.audioAcceptance.read().sessionState === 0");
+  await granted.evaluate("globalThis.audioAcceptance.suspendOutput()");
+  await granted.waitFor("globalThis.audioAcceptance.read().sessionState === 2");
+  const outputSuspended = await granted.read();
+  await granted.run(["wait", "200"]);
+  assert.equal((await granted.read()).clockSamples, outputSuspended.clockSamples);
+  await granted.evaluate("globalThis.audioAcceptance.pauseMixer(true)");
+  await granted.evaluate("globalThis.audioAcceptance.resumeOutput()");
+  await granted.waitFor("globalThis.audioAcceptance.read().sessionState === 0");
+  const outputResumed = await granted.read();
+  assert.equal(outputResumed.paused, true);
+  assert.equal(outputResumed.clockSamples, outputSuspended.clockSamples);
+  await granted.evaluate("globalThis.audioAcceptance.pauseMixer(false)");
+  await granted.waitFor(`globalThis.audioAcceptance.read().clockSamples > ${number(outputSuspended.clockSamples)}`);
 
   const gaps = number(capturing.discontinuities);
   await granted.evaluate("globalThis.captureContexts.at(-1).suspend()");
@@ -315,7 +331,7 @@ try {
 
   assert.deepEqual(await denied.pageErrors(), []);
 
-  console.log(JSON.stringify({ initial, capturing, suspended, resumed, muted, unmuted, closed, stopped, restarted, stereo, ended, processed, requiredRaw, unsupported, unconfirmed, refused, unavailable, blocked }));
+  console.log(JSON.stringify({ initial, capturing, outputSuspended, outputResumed, suspended, resumed, muted, unmuted, closed, stopped, restarted, stereo, ended, processed, requiredRaw, unsupported, unconfirmed, refused, unavailable, blocked }));
 } finally {
   await granted.close();
   await denied.close();

@@ -24,6 +24,8 @@ pub(crate) struct OutputLifetime {
 type ActivationListener = (&'static str, EventListener);
 
 struct WebOutput {
+    id: u64,
+    session: Arc<crate::session::Session>,
     output: Rc<AudioOutputStream>,
     window: web_sys::Window,
     listeners: Vec<ActivationListener>,
@@ -43,8 +45,11 @@ impl OutputLifetime {
         let (output, resources) = AudioOutputStream::open(config, diagnostics, control, clock)?;
         let output = Rc::new(output);
         let id = NEXT_OUTPUT.fetch_add(1, Ordering::Relaxed);
+        let session = resources.clock.session.clone();
         let closed = Arc::new(AtomicBool::new(false));
         let mut owned = WebOutput {
+            id,
+            session: session.clone(),
             output: Rc::clone(&output),
             window,
             listeners: Vec::new(),
@@ -52,14 +57,13 @@ impl OutputLifetime {
             interval: None,
         };
         for event in ["pointerdown", "keydown"] {
-            let output = Rc::clone(&output);
+            let session = session.clone();
             let listener = EventListener::new(move |_| {
                 // Resume is asynchronous; the clock observer confirms activation.
-                if let Err(error) = output._stream.stream.play() {
+                if let Err(error) = resume_session(id, &session) {
                     web_sys::console::error_1(
                         &format!("failed to activate web audio output: {error}").into(),
                     );
-                    super::device::report_current_error();
                 }
             });
             owned
@@ -84,6 +88,12 @@ impl OutputLifetime {
                     &"web audio output active: AudioContext clock advancing".into(),
                 );
             }
+            let error = output_error(&output);
+            session.observe_web_output(
+                id,
+                output.web_autoplay_resumed.load(Ordering::Acquire),
+                error,
+            );
         });
         owned.interval = Some(
             owned
@@ -95,9 +105,52 @@ impl OutputLifetime {
                 .map_err(|error| format!("failed to observe web audio activation: {error:?}"))?,
         );
         owned.observer = Some(observer);
+        owned.session.attach_web_output(id);
         OUTPUTS.with(|outputs| outputs.borrow_mut().insert(id, owned));
         Ok((Self { id, closed }, resources))
     }
+}
+
+fn output_error(output: &AudioOutputStream) -> Option<String> {
+    if output._stream.has_failed() {
+        return Some("browser audio output failed".into());
+    }
+    #[cfg(not(target_feature = "atomics"))]
+    {
+        let cpal::platform::StreamInner::WebAudio(stream) = output._stream.stream.as_inner();
+        if stream.audio_context().state() == web_sys::AudioContextState::Closed {
+            return Some("browser audio output context is closed".into());
+        }
+    }
+    None
+}
+
+pub(crate) fn resume_session(
+    id: u64,
+    session: &crate::session::Session,
+) -> Result<(), crate::AudioError> {
+    let output = OUTPUTS
+        .with(|outputs| outputs.borrow().get(&id).map(|owned| owned.output.clone()))
+        .ok_or_else(|| {
+            crate::AudioError::Device("browser audio must resume on its owner thread".into())
+        })?;
+    session.begin_resume()?;
+    let result = output_error(&output).map_or_else(
+        || {
+            output
+                ._stream
+                .stream
+                .play()
+                .map_err(|error| error.to_string())
+        },
+        Err,
+    );
+    if let Err(error) = result {
+        session.observe_web_output(id, false, Some(error.clone()));
+        super::device::report_current_error();
+        return Err(crate::AudioError::Device(error));
+    }
+    Ok(())
 }
 
 fn release(id: u64) {
@@ -116,6 +169,7 @@ impl Drop for OutputLifetime {
 
 impl Drop for WebOutput {
     fn drop(&mut self) {
+        self.session.detach_web_output(self.id);
         if let Some(interval) = self.interval.take() {
             self.window.clear_interval_with_handle(interval);
         }

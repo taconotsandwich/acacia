@@ -7,6 +7,51 @@ fn resume(session: &Session) {
 }
 
 #[test]
+fn browser_activation_requires_clock_progress_and_preserves_manual_pause() {
+    let clock = DspClock::new(48_000);
+    let session = &clock.session;
+    session.attach_web_output(1);
+    assert_eq!(session.state(), AudioSessionState::ResumeRequired);
+    session.begin_resume().unwrap();
+    session.observe_web_output(1, false, None);
+    assert_eq!(session.state(), AudioSessionState::Resuming);
+    clock.set_paused(true);
+    session.observe_web_output(1, true, None);
+    assert_eq!(session.state(), AudioSessionState::Active);
+    assert!(clock.is_paused());
+    clock.set_paused(false);
+    clock.advance(128);
+    session.observe_web_output(1, false, None);
+    clock.advance(128);
+    assert_eq!(clock.current_samples(), 128);
+    assert_eq!(session.state(), AudioSessionState::ResumeRequired);
+}
+
+#[test]
+fn replaced_browser_output_cannot_change_or_release_the_current_session() {
+    let session = Session::default();
+    session.attach_web_output(1);
+    session.attach_web_output(2);
+    session.observe_web_output(1, true, None);
+    session.detach_web_output(1);
+    assert_eq!(session.state(), AudioSessionState::ResumeRequired);
+    session.observe_web_output(2, false, Some("output failed".into()));
+    assert_eq!(
+        session.inner.lock().unwrap().error.as_deref(),
+        Some("output failed")
+    );
+    session.begin_resume().unwrap();
+    session.observe_web_output(1, false, Some("old output".into()));
+    assert_eq!(session.state(), AudioSessionState::Resuming);
+    assert!(session.inner.lock().unwrap().error.is_none());
+    session.observe_web_output(2, true, None);
+    session.detach_web_output(2);
+    session.observe_web_output(2, false, Some("late callback".into()));
+    assert_eq!(session.state(), AudioSessionState::Active);
+    assert!(session.inner.lock().unwrap().web_output.is_none());
+}
+
+#[test]
 fn android_focus_suspends_the_clock_and_preserves_manual_pause_on_gain() {
     let clock = DspClock::new(48_000);
     clock.advance(64);

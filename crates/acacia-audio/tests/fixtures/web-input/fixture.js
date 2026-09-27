@@ -1,4 +1,13 @@
-const { default: init, boot, tick, status, start_capture, stop_capture, end_session, request_permission } = await import('./pkg/acacia_audio_web_input.js');
+const NativeContext = globalThis.AudioContext;
+const contexts = [];
+globalThis.AudioContext = class extends NativeContext {
+  constructor(options) {
+    super(options);
+    contexts.push(this);
+  }
+};
+let outputContext;
+const { default: init, boot, tick, status, start_capture, stop_capture, end_session, request_permission, resume_audio, pause_mixer } = await import('./pkg/acacia_audio_web_input.js');
 await init();
 const params = new URLSearchParams(location.search);
 const channels = Number(params.get('channels') ?? 1);
@@ -12,6 +21,7 @@ let stopTimer;
 let startError = null;
 function start() {
   boot();
+  outputContext = contexts.at(-1);
   clearTimeout(stopTimer);
   stopTimer = setTimeout(end, 90000);
 }
@@ -40,4 +50,4 @@ document.querySelector('#start').addEventListener('click', async () => {
 document.querySelector('#stop').addEventListener('click', () => { stop_capture(); render(); });
 document.querySelector('#end').addEventListener('click', () => { end(); render(); });
 document.querySelector('#restart').addEventListener('click', () => { start(); render(); });
-globalThis.audioAcceptance = { read };
+globalThis.audioAcceptance = { read, suspendOutput: () => outputContext.suspend(), resumeOutput: resume_audio, pauseMixer: pause_mixer };

@@ -127,6 +127,34 @@ pub fn start_capture(
 }
 
 #[wasm_bindgen]
+pub fn resume_audio() -> Result<(), JsValue> {
+    SESSION.with_borrow(|slot| {
+        slot.as_ref()
+            .ok_or_else(|| JsValue::from_str("no session"))?
+            .app
+            .world
+            .resource::<AudioClock>()
+            .0
+            .resume_session()
+            .map_err(|error| JsValue::from_str(&error.to_string()))
+    })
+}
+
+#[wasm_bindgen]
+pub fn pause_mixer(paused: bool) {
+    SESSION.with_borrow(|slot| {
+        if let Some(session) = slot {
+            session
+                .app
+                .world
+                .resource::<AudioClock>()
+                .0
+                .set_paused(paused);
+        }
+    });
+}
+
+#[wasm_bindgen]
 pub fn stop_capture() {
     SESSION.with_borrow_mut(|slot| {
         if let Some(session) = slot {
@@ -220,7 +248,7 @@ pub fn status() -> String {
             (session.energy / session.samples_read as f64).sqrt()
         };
         format!(
-            "{{\"alive\":true,\"permission\":{permission},\"permissionError\":{permission_error},\"processing\":{processing},\"capturing\":{},\"format\":{format},\"captured\":{},\"consumed\":{},\"dspSample\":{},\"overflowFrames\":{},\"overflows\":{},\"framesRead\":{},\"discontinuities\":{},\"peak\":{},\"rms\":{},\"error\":{},\"readError\":{},\"lostNotices\":{},\"clockSamples\":{},\"clockRate\":{}}}",
+            "{{\"alive\":true,\"permission\":{permission},\"permissionError\":{permission_error},\"processing\":{processing},\"capturing\":{},\"format\":{format},\"captured\":{},\"consumed\":{},\"dspSample\":{},\"overflowFrames\":{},\"overflows\":{},\"framesRead\":{},\"discontinuities\":{},\"peak\":{},\"rms\":{},\"error\":{},\"readError\":{},\"lostNotices\":{},\"sessionState\":{},\"paused\":{},\"clockSamples\":{},\"clockRate\":{}}}",
             input.is_some_and(AudioInputSession::is_capturing),
             position.captured,
             position.consumed,
@@ -234,6 +262,8 @@ pub fn status() -> String {
             json_option(input.and_then(AudioInputSession::error).as_deref()),
             json_option(session.read_error.as_deref()),
             session.lost_notices,
+            clock.session_state() as u8,
+            clock.is_paused(),
             clock.current_samples(),
             clock.sample_rate(),
         )
