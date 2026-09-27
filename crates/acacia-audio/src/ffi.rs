@@ -63,6 +63,8 @@ mod constant_q;
 pub use constant_q::*;
 mod envelope;
 pub use envelope::*;
+mod onset;
+pub use onset::*;
 mod capture;
 pub use capture::*;
 mod transport;
@@ -222,6 +224,12 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_mixer_read_spectrum,
         acacia_audio_mixer_start_constant_q,
         acacia_audio_mixer_start_envelope,
+        acacia_audio_mixer_start_onset,
+        acacia_audio_mixer_stop_onset,
+        acacia_audio_mixer_reset_onset,
+        acacia_audio_mixer_is_onset_running,
+        acacia_audio_mixer_get_onset,
+        acacia_audio_mixer_poll_onset,
         acacia_audio_mixer_stop_envelope,
         acacia_audio_mixer_reset_envelope,
         acacia_audio_mixer_is_envelope_running,

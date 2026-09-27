@@ -89,6 +89,8 @@ pub struct BusInfo {
     constant_q: Option<Arc<crate::analysis::ConstantQShared>>,
     loudness: Option<Arc<crate::analysis::LoudnessShared>>,
     envelope: Option<Arc<crate::analysis::EnvelopeShared>>,
+    #[cfg(feature = "analysis")]
+    onset: Option<Arc<crate::analysis::OnsetShared>>,
     #[cfg(feature = "wav")]
     capture: Option<super::capture::CaptureHandle>,
 }
@@ -198,6 +200,8 @@ impl AudioMixer {
                     constant_q: None,
                     loudness: None,
                     envelope: None,
+                    #[cfg(feature = "analysis")]
+                    onset: None,
                     #[cfg(feature = "wav")]
                     capture: None,
                 }
@@ -353,6 +357,8 @@ mod capture;
 mod envelope;
 mod handles;
 mod loudness;
+#[cfg(feature = "analysis")]
+mod onset;
 pub(crate) mod pcm;
 pub use handles::{EffectHandle, EffectTarget};
 #[cfg(feature = "analysis")]

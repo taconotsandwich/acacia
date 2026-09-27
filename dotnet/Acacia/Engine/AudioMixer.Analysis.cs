@@ -7,6 +7,49 @@ public static unsafe partial class AudioMixer
     private const int MinSpectrumWindow = 128;
     private const int MaxSpectrumWindow = 16_384;
 
+    /// <summary>Analyze post-fader mono-downmixed spectral flux with one hop of peak-picking lookahead.</summary>
+    public static void StartOnset(AudioBusId bus, AudioOnsetOptions options)
+    {
+        if (options.WindowSize is < 128 or > 16384 || !BitOperations.IsPow2(options.WindowSize)
+            || options.HopSize < 1 || options.HopSize > options.WindowSize
+            || !float.IsFinite(options.Sensitivity) || options.Sensitivity is < 0f or > 100f
+            || !float.IsFinite(options.HistoryMs) || options.HistoryMs is < 1f or > 10000f
+            || !float.IsFinite(options.MinIntervalMs) || options.MinIntervalMs is < 0f or > 10000f
+            || !float.IsFinite(options.SilenceDb) || options.SilenceDb is < -160f or > 0f
+            || options.EventCapacity is < 1 or > 4096)
+            throw new ArgumentOutOfRangeException(nameof(options), "Invalid onset window, threshold, timing, or queue capacity.");
+        AudioInterop.Check(NativeMethods.acacia_audio_mixer_start_onset(bus.Value,
+            (uint)options.WindowSize, (uint)options.HopSize, options.Sensitivity, options.HistoryMs,
+            options.MinIntervalMs, options.SilenceDb, (uint)options.EventCapacity), "Audio onset start failed");
+    }
+
+    public static void StopOnset(AudioBusId bus) =>
+        AudioInterop.Check(NativeMethods.acacia_audio_mixer_stop_onset(bus.Value), "Audio onset stop failed");
+
+    public static void ResetOnset(AudioBusId bus) =>
+        AudioInterop.Check(NativeMethods.acacia_audio_mixer_reset_onset(bus.Value), "Audio onset reset failed");
+
+    public static bool IsOnsetRunning(AudioBusId bus) =>
+        AudioInterop.ReadBool(NativeMethods.acacia_audio_mixer_is_onset_running(bus.Value), "Audio onset state read failed");
+
+    public static AudioOnsetSnapshot? Onset(AudioBusId bus)
+    {
+        FfiAudioOnsetSnapshot value;
+        int status = NativeMethods.acacia_audio_mixer_get_onset(bus.Value, (IntPtr)(&value));
+        if (status < 0) throw new InvalidOperationException(NativeErrors.Describe("Audio onset read failed"));
+        return status == 0 ? null : new AudioOnsetSnapshot(value.Flux, value.Threshold, value.Rms,
+            value.SampleRate, value.DspSample, value.Sequence, value.OnsetCount, value.LastOnsetSample, value.DroppedEvents);
+    }
+
+    /// <summary>Consume the oldest queued onset. Multiple readers share this queue.</summary>
+    public static AudioOnsetEvent? PollOnset(AudioBusId bus)
+    {
+        FfiAudioOnsetEvent value;
+        int status = NativeMethods.acacia_audio_mixer_poll_onset(bus.Value, (IntPtr)(&value));
+        if (status < 0) throw new InvalidOperationException(NativeErrors.Describe("Audio onset event read failed"));
+        return status == 0 ? null : new AudioOnsetEvent(value.DspSample, value.Strength, value.SampleRate);
+    }
+
     public static void StartEnvelope(AudioBusId bus, AudioEnvelopeOptions options)
     {
         if (!float.IsFinite(options.AttackMs) || options.AttackMs is < 0f or > 60000f

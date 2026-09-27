@@ -1,0 +1,59 @@
+use super::*;
+use crate::analysis::{OnsetAnalyzer, OnsetEvent, OnsetOptions, OnsetSnapshot};
+
+const SLOT: usize = 5 + crate::pcm::MAX_SUBSCRIPTIONS;
+
+impl AudioMixer {
+    /// Analyze post-fader audio downmixed to mono, with a bounded queue of detected attacks.
+    pub fn start_onset(&mut self, bus: BusId, options: &OnsetOptions) -> Result<(), AudioError> {
+        let index = self.bus_index(bus)?;
+        let analyzer = OnsetAnalyzer::new(options, self.resources.sample_rate)?;
+        let shared = analyzer.shared();
+        self.sender.send(AudioCommand::SetBusAnalyzer {
+            bus,
+            slot: SLOT,
+            analyzer: Some(Box::new(analyzer)),
+        })?;
+        self.buses[index].onset = Some(shared);
+        Ok(())
+    }
+
+    pub fn stop_onset(&mut self, bus: BusId) -> Result<(), AudioError> {
+        let index = self.bus_index(bus)?;
+        if self.buses[index].onset.is_none() {
+            return Ok(());
+        }
+        self.sender.send(AudioCommand::SetBusAnalyzer {
+            bus,
+            slot: SLOT,
+            analyzer: None,
+        })?;
+        self.buses[index].onset = None;
+        Ok(())
+    }
+
+    pub fn reset_onset(&self, bus: BusId) -> Result<(), AudioError> {
+        let index = self.bus_index(bus)?;
+        if let Some(shared) = &self.buses[index].onset {
+            shared.request_reset();
+        }
+        Ok(())
+    }
+
+    pub fn onset_running(&self, bus: BusId) -> bool {
+        self.bus(bus).is_some_and(|info| info.onset.is_some())
+    }
+
+    pub fn onset(&self, bus: BusId) -> Option<OnsetSnapshot> {
+        self.bus(bus)
+            .and_then(|info| info.onset.as_ref())
+            .and_then(|shared| shared.read())
+    }
+
+    /// Consume the oldest queued onset. Multiple readers share this queue.
+    pub fn poll_onset(&self, bus: BusId) -> Option<OnsetEvent> {
+        self.bus(bus)
+            .and_then(|info| info.onset.as_ref())
+            .and_then(|shared| shared.poll())
+    }
+}

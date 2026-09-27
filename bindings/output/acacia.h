@@ -50,6 +50,8 @@ typedef struct acacia_audio_input_processing_status acacia_audio_input_processin
 typedef struct acacia_audio_pcm_format acacia_audio_pcm_format;
 typedef struct acacia_audio_pcm_status acacia_audio_pcm_status;
 typedef struct acacia_audio_recording_status acacia_audio_recording_status;
+typedef struct acacia_audio_onset_event acacia_audio_onset_event;
+typedef struct acacia_audio_onset_snapshot acacia_audio_onset_snapshot;
 typedef struct acacia_behavior_yield acacia_behavior_yield;
 typedef struct acacia_behavior_state acacia_behavior_state;
 typedef struct acacia_camera3_d acacia_camera3_d;
@@ -763,6 +765,24 @@ struct acacia_audio_recording_status {
     uint8_t paused;
     uint8_t finished;
     uint8_t limit_reached;
+};
+
+struct acacia_audio_onset_event {
+    uint64_t dsp_sample;
+    float strength;
+    uint32_t sample_rate;
+};
+
+struct acacia_audio_onset_snapshot {
+    float flux;
+    float threshold;
+    float rms;
+    uint32_t sample_rate;
+    uint64_t dsp_sample;
+    uint64_t sequence;
+    uint64_t onset_count;
+    uint64_t last_onset_sample;
+    uint64_t dropped_events;
 };
 
 struct acacia_ray_hit {
@@ -2047,6 +2067,12 @@ acacia_status_code acacia_audio_mixer_stop_envelope(uint32_t bus);
 acacia_status_code acacia_audio_mixer_reset_envelope(uint32_t bus);
 uint8_t acacia_audio_mixer_is_envelope_running(uint32_t bus);
 int32_t acacia_audio_mixer_get_envelope(uint32_t bus, acacia_audio_envelope_snapshot* out);
+acacia_status_code acacia_audio_mixer_start_onset(uint32_t bus, uint32_t window_size, uint32_t hop_size, float sensitivity, float history_ms, float min_interval_ms, float silence_db, uint32_t event_capacity);
+acacia_status_code acacia_audio_mixer_stop_onset(uint32_t bus);
+acacia_status_code acacia_audio_mixer_reset_onset(uint32_t bus);
+uint8_t acacia_audio_mixer_is_onset_running(uint32_t bus);
+int32_t acacia_audio_mixer_get_onset(uint32_t bus, acacia_audio_onset_snapshot* out);
+int32_t acacia_audio_mixer_poll_onset(uint32_t bus, acacia_audio_onset_event* out);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

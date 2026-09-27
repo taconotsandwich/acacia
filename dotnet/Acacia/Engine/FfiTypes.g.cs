@@ -373,6 +373,28 @@ internal struct FfiAudioRecordingStatus
     public byte LimitReached;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioOnsetEvent
+{
+    public ulong DspSample;
+    public float Strength;
+    public uint SampleRate;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioOnsetSnapshot
+{
+    public float Flux;
+    public float Threshold;
+    public float Rms;
+    public uint SampleRate;
+    public ulong DspSample;
+    public ulong Sequence;
+    public ulong OnsetCount;
+    public ulong LastOnsetSample;
+    public ulong DroppedEvents;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

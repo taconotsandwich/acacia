@@ -368,6 +368,28 @@ pub struct FfiAudioRecordingStatus {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioOnsetEvent {
+    pub dsp_sample: u64,
+    pub strength: f32,
+    pub sample_rate: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioOnsetSnapshot {
+    pub flux: f32,
+    pub threshold: f32,
+    pub rms: f32,
+    pub sample_rate: u32,
+    pub dsp_sample: u64,
+    pub sequence: u64,
+    pub onset_count: u64,
+    pub last_onset_sample: u64,
+    pub dropped_events: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
     pub leaf_index: u32,

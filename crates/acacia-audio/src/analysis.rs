@@ -12,11 +12,17 @@ mod loudness;
 pub(crate) use envelope::{EnvelopeAnalyzer, EnvelopeShared};
 pub use envelope::{EnvelopeMode, EnvelopeOptions, EnvelopeSnapshot};
 #[cfg(feature = "analysis")]
+mod onset;
+#[cfg(feature = "analysis")]
 mod spectrum;
 #[cfg(feature = "analysis")]
 pub(crate) use constant_q::{ConstantQAnalyzer, ConstantQShared};
 #[cfg(feature = "analysis")]
 pub use constant_q::{ConstantQOptions, ConstantQSnapshot};
+#[cfg(feature = "analysis")]
+pub(crate) use onset::{OnsetAnalyzer, OnsetShared};
+#[cfg(feature = "analysis")]
+pub use onset::{OnsetEvent, OnsetOptions, OnsetSnapshot};
 
 pub(crate) use loudness::{LoudnessAnalyzer, LoudnessShared};
 pub use loudness::{LoudnessHistogram, LoudnessSnapshot};

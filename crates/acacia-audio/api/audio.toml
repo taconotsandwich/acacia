@@ -2364,3 +2364,88 @@ params = [
     { name = "bus", type = "u32" },
     { name = "out", type = "*mut AudioEnvelopeSnapshot", web_single_value = true },
 ]
+
+[[types]]
+name = "AudioOnsetEvent"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioOnsetEvent"
+fields = [
+    { name = "dsp_sample", type = "u64" },
+    { name = "strength", type = "f32" },
+    { name = "sample_rate", type = "u32" },
+]
+
+[[types]]
+name = "AudioOnsetSnapshot"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioOnsetSnapshot"
+fields = [
+    { name = "flux", type = "f32" },
+    { name = "threshold", type = "f32" },
+    { name = "rms", type = "f32" },
+    { name = "sample_rate", type = "u32" },
+    { name = "dsp_sample", type = "u64" },
+    { name = "sequence", type = "u64" },
+    { name = "onset_count", type = "u64" },
+    { name = "last_onset_sample", type = "u64" },
+    { name = "dropped_events", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_start_onset"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "window_size", type = "u32" },
+    { name = "hop_size", type = "u32" },
+    { name = "sensitivity", type = "f32" },
+    { name = "history_ms", type = "f32" },
+    { name = "min_interval_ms", type = "f32" },
+    { name = "silence_db", type = "f32" },
+    { name = "event_capacity", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_stop_onset"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_reset_onset"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_is_onset_running"
+package = "acacia-audio"
+returns = "u8"
+params = [
+    { name = "bus", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_get_onset"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "out", type = "*mut AudioOnsetSnapshot", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_poll_onset"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "out", type = "*mut AudioOnsetEvent", web_single_value = true },
+]

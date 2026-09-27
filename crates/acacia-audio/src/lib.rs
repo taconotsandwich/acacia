@@ -73,6 +73,8 @@ pub use analysis::{
 };
 pub use analysis::{EnvelopeMode, EnvelopeOptions, EnvelopeSnapshot};
 pub use analysis::{LoudnessHistogram, LoudnessSnapshot};
+#[cfg(feature = "analysis")]
+pub use analysis::{OnsetEvent, OnsetOptions, OnsetSnapshot};
 pub use clip::{AudioClip, AudioClipData, AudioClipLoadType, AudioCodec, Waveform};
 pub use clock::{BeatClock, DspClock, Quantization};
 pub use command::{AudioCommand, SpatialParams, VoiceStart};

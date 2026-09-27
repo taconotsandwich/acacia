@@ -9,6 +9,37 @@ public class AudioAnalysisTests
     private static int Offset<T>(string field) => Marshal.OffsetOf<T>(field).ToInt32();
 
     [Fact]
+    public void Onset_OptionsLayoutsAndNativeErrors()
+    {
+        var options = new AudioOnsetOptions();
+        Assert.Equal(1024, options.WindowSize);
+        Assert.Equal(256, options.HopSize);
+        Assert.Equal(1.5f, options.Sensitivity);
+        Assert.Equal(200f, options.HistoryMs);
+        Assert.Equal(50f, options.MinIntervalMs);
+        Assert.Equal(-60f, options.SilenceDb);
+        Assert.Equal(64, options.EventCapacity);
+        Assert.Equal(56, Marshal.SizeOf<FfiAudioOnsetSnapshot>());
+        Assert.Equal(16, Offset<FfiAudioOnsetSnapshot>(nameof(FfiAudioOnsetSnapshot.DspSample)));
+        Assert.Equal(48, Offset<FfiAudioOnsetSnapshot>(nameof(FfiAudioOnsetSnapshot.DroppedEvents)));
+        Assert.Equal(16, Marshal.SizeOf<FfiAudioOnsetEvent>());
+        Assert.Equal(8, Offset<FfiAudioOnsetEvent>(nameof(FfiAudioOnsetEvent.Strength)));
+        foreach (var invalid in new[] {
+            options with { WindowSize = 1000 }, options with { HopSize = 0 }, options with { HopSize = 1025 },
+            options with { Sensitivity = float.NaN }, options with { HistoryMs = 0f },
+            options with { MinIntervalMs = -1f }, options with { SilenceDb = float.PositiveInfinity },
+            options with { EventCapacity = 0 }, options with { EventCapacity = 4097 },
+        })
+            Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartOnset(AudioBusId.Master, invalid));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.StartOnset(AudioBusId.Master, options));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.StopOnset(AudioBusId.Master));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.ResetOnset(AudioBusId.Master));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.IsOnsetRunning(AudioBusId.Master));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.Onset(AudioBusId.Master));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.PollOnset(AudioBusId.Master));
+    }
+
+    [Fact]
     public void Envelope_OptionsLayoutAndNativeErrors()
     {
         var options = new AudioEnvelopeOptions();

@@ -359,7 +359,7 @@ impl SpectrumAnalyzer {
     }
 
     /// Transform the window that ends now and publish it.
-    fn analyze_window(&mut self, sample_rate: u32, dsp_sample: u64) {
+    fn analyze_window(&mut self, sample_rate: u32, dsp_sample: u64) -> f32 {
         let size = self.ring.len();
         let mut squares = 0.0_f64;
         for (index, (time, weight)) in self.time.iter_mut().zip(&self.weights).enumerate() {
@@ -384,11 +384,19 @@ impl SpectrumAnalyzer {
         let rms = (squares / size as f64).sqrt() as f32;
         self.shared
             .publish(&self.magnitudes, &self.phases, sample_rate, dsp_sample, rms);
+        rms
     }
-}
 
-impl AudioAnalyzer for SpectrumAnalyzer {
-    fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
+    /// Observe every hop, including when a callback contains several windows.
+    /// The slices borrow prepared storage and must not escape the callback.
+    pub(super) fn analyze_with(
+        &mut self,
+        samples: &[f32],
+        channels: usize,
+        sample_rate: u32,
+        start_sample: u64,
+        mut observe: impl FnMut(&[f32], f32, u64),
+    ) {
         let channels = channels.max(1);
         let size = self.ring.len();
         for (frame_index, frame) in samples.chunks_exact(channels).enumerate() {
@@ -398,9 +406,16 @@ impl AudioAnalyzer for SpectrumAnalyzer {
             if self.since_hop == self.hop {
                 self.since_hop = 0;
                 let end = start_sample.saturating_add(frame_index as u64 + 1);
-                self.analyze_window(sample_rate, end);
+                let rms = self.analyze_window(sample_rate, end);
+                observe(&self.magnitudes, rms, end);
             }
         }
+    }
+}
+
+impl AudioAnalyzer for SpectrumAnalyzer {
+    fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
+        self.analyze_with(samples, channels, sample_rate, start_sample, |_, _, _| {});
     }
 
     fn reset(&mut self) {

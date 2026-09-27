@@ -1,5 +1,25 @@
 namespace Acacia.Engine;
 
+public readonly record struct AudioOnsetOptions
+{
+    public AudioOnsetOptions() { }
+    public int WindowSize { get; init; } = 1024;
+    public int HopSize { get; init; } = 256;
+    /// <summary>Threshold is preceding flux mean plus this many standard deviations.</summary>
+    public float Sensitivity { get; init; } = 1.5f;
+    public float HistoryMs { get; init; } = 200f;
+    public float MinIntervalMs { get; init; } = 50f;
+    public float SilenceDb { get; init; } = -60f;
+    public int EventCapacity { get; init; } = 64;
+}
+
+/// <summary>Detected window center on the DSP clock and its positive spectral flux.</summary>
+public readonly record struct AudioOnsetEvent(ulong DspSample, float Strength, uint SampleRate);
+
+/// <summary>Newest hop and cumulative event counts since start/reset. Overflow drops new events.</summary>
+public readonly record struct AudioOnsetSnapshot(float Flux, float Threshold, float Rms, uint SampleRate,
+    ulong DspSample, ulong Sequence, ulong OnsetCount, ulong LastOnsetSample, ulong DroppedEvents);
+
 public enum AudioEnvelopeMode : byte
 {
     Peak = 0,
