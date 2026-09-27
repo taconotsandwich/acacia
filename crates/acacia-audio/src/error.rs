@@ -40,6 +40,9 @@ pub enum AudioError {
     #[error("invalid audio event: {0}")]
     InvalidEvent(String),
 
+    #[error(transparent)]
+    InvalidGraph(#[from] crate::GraphError),
+
     #[error("audio device error: {0}")]
     Device(String),
 

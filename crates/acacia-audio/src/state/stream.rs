@@ -151,6 +151,7 @@ impl AudioState {
             TrackedVoice {
                 modulators: [None; crate::MAX_MODULATORS],
                 oscillator: None,
+                graph: None,
                 granular: None,
                 tape_speed: 1.0,
                 fade_points: Default::default(),

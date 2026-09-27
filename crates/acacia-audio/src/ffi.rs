@@ -28,6 +28,7 @@ pub(crate) fn status_from_audio_error(
         | crate::AudioError::SeekOutOfRange { .. }
         | crate::AudioError::InvalidBus(_)
         | crate::AudioError::InvalidEvent(_)
+        | crate::AudioError::InvalidGraph(_)
         | crate::AudioError::InvalidClipMetadata
         | crate::AudioError::TooManyChannels { .. }
         | crate::AudioError::SampleRateRatioExceeded { .. }
@@ -60,7 +61,9 @@ mod output;
 pub use output::*;
 mod granular;
 mod source_graph;
+mod source_graph_playback;
 pub use source_graph::*;
+pub use source_graph_playback::*;
 mod input;
 mod input_processing;
 mod oscillator;
@@ -179,6 +182,15 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_source_graph_prepare,
+        acacia_audio_source_graph_release,
+        acacia_audio_play_source_graph,
+        acacia_audio_play_source_graph_at,
+        acacia_audio_play_source_graph_attached,
+        acacia_audio_graph_set_float,
+        acacia_audio_graph_set_integer,
+        acacia_audio_graph_set_boolean,
+        acacia_audio_graph_trigger,
         acacia_audio_source_graph_validate,
         acacia_audio_source_graph_create,
         acacia_audio_source_graph_read,

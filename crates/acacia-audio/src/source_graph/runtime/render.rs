@@ -1,0 +1,236 @@
+use super::*;
+
+impl GraphRenderer {
+    pub(crate) fn channels(&self) -> usize {
+        self.channels
+    }
+    pub(crate) fn sample_rate(&self) -> u32 {
+        self.rate
+    }
+
+    pub(crate) fn sample(&mut self, dsp_sample: u64, pitch: f32) -> ([f32; 2], bool) {
+        if self.tail_remaining == Some(0) {
+            return ([0.0; 2], true);
+        }
+        self.pending.apply(dsp_sample, &mut self.input_values);
+        let draining = self.tail_remaining.is_some();
+        for &index in &self.delays {
+            let node = &self.nodes[index];
+            if let NodeState::Delay { history, cursor } = &node.state {
+                self.values[node.outputs[0]] = history[*cursor];
+            }
+        }
+        for &index in &self.order {
+            let node = &mut self.nodes[index];
+            if matches!(node.state, NodeState::Delay { .. }) {
+                continue;
+            }
+            let (value, finished) = execute(
+                node,
+                &self.values,
+                &self.input_values,
+                self.rate,
+                dsp_sample,
+                pitch,
+                draining,
+            );
+            self.values[node.outputs[0]] = value;
+            if node.outputs.len() > 1 {
+                self.values[node.outputs[1]] = finished;
+            }
+        }
+        for &index in &self.delays {
+            let node = &mut self.nodes[index];
+            if let NodeState::Delay { history, cursor } = &mut node.state {
+                history[*cursor] = self.values[node.inputs[0].expect("validated delay input")];
+                *cursor = (*cursor + 1) % history.len();
+            }
+        }
+        for (value, signal) in self.input_values.iter_mut().zip(&self.input_signals) {
+            if *signal == GraphSignal::Trigger {
+                *value = Sample::Trigger(false);
+            }
+        }
+        if let Some(remaining) = &mut self.tail_remaining {
+            *remaining = remaining.saturating_sub(1);
+        } else if self
+            .completion
+            .is_some_and(|slot| self.values[slot].boolean())
+        {
+            self.begin_tail();
+        }
+        (
+            self.values[self.output].audio(),
+            self.tail_remaining == Some(0),
+        )
+    }
+
+    pub(crate) fn begin_tail(&mut self) {
+        if self.tail_remaining.is_some() {
+            return;
+        }
+        for node in &mut self.nodes {
+            match &mut node.state {
+                NodeState::Clip(clip) => clip.stop(),
+                NodeState::Granular { source, .. } => source.key_off(),
+                _ => {}
+            }
+        }
+        self.tail_remaining = Some(self.tail_limit);
+    }
+}
+
+fn execute(
+    node: &mut Node,
+    values: &[Sample],
+    inputs: &[Sample],
+    rate: u32,
+    dsp_sample: u64,
+    pitch: f32,
+    draining: bool,
+) -> (Sample, Sample) {
+    let read = |index: usize, default: Sample| {
+        node.inputs
+            .get(index)
+            .copied()
+            .flatten()
+            .map_or(default, |slot| values[slot])
+    };
+    let float = |index, default| read(index, Sample::Float(default)).float();
+    let trigger = |index| read(index, Sample::Trigger(false)).boolean();
+    let audio = |index| read(index, Sample::Audio([0.0; 2])).audio();
+    let mut finished = Sample::Trigger(false);
+    let value = match &mut node.state {
+        NodeState::Input(index) => inputs[*index],
+        NodeState::Constant(value) => *value,
+        NodeState::Oscillator { source, options } => {
+            if trigger(1) {
+                *source = crate::voice::oscillator::Oscillator::new(*options);
+            }
+            let mut current = *options;
+            current.frequency = f64::from(float(0, options.frequency as f32).max(0.0));
+            source.set_options(current);
+            let value = source.sample(rate, pitch);
+            finished = Sample::Float(value);
+            Sample::Audio([if draining { 0.0 } else { value }, 0.0])
+        }
+        NodeState::Clip(clip) => {
+            if !draining && trigger(0) {
+                clip.restart();
+            }
+            if trigger(1) {
+                clip.stop();
+            }
+            let (value, ended) = clip.sample(dsp_sample, float(2, 1.0).max(0.0) * pitch);
+            finished = Sample::Trigger(ended);
+            Sample::Audio(value)
+        }
+        NodeState::Granular { source, playing } => {
+            if !draining && trigger(0) {
+                source.restart();
+                *playing = true;
+            }
+            if trigger(1) {
+                source.key_off();
+            }
+            if !*playing {
+                return (Sample::Audio([0.0; 2]), finished);
+            }
+            if node.inputs[2].is_some() {
+                source.seek(
+                    f64::from(float(2, 0.0)).clamp(0.0, source.duration()),
+                    0.0,
+                    rate,
+                );
+            }
+            let mut options = source.options();
+            options.grain_pitch = float(3, options.grain_pitch).clamp(-4.0, 4.0);
+            options.grains_per_second = float(4, options.grains_per_second).clamp(0.0, 1000.0);
+            source.set_options(options);
+            let value = source.sample(rate, pitch);
+            let ended = source.finished();
+            *playing &= !ended;
+            finished = Sample::Trigger(ended);
+            Sample::Audio(value)
+        }
+        NodeState::Effect {
+            effect,
+            channels,
+            bypass,
+        } => {
+            let mut value = audio(0);
+            for index in 0..effect.params().len() {
+                if node.inputs[index + 1].is_some() {
+                    let target = float(index + 1, 0.0);
+                    if effect.param(index) != Some(target) {
+                        effect.set_param(index, target);
+                    }
+                }
+            }
+            if !*bypass {
+                effect.process(&mut value[..*channels], 1, *channels, rate);
+            }
+            Sample::Audio(value.map(finite))
+        }
+        NodeState::Gain(base) => {
+            Sample::Audio(audio(0).map(|value| finite(value * float(1, *base))))
+        }
+        NodeState::Mix => {
+            let mut value = [0.0; 2];
+            for index in 0..node.inputs.len() {
+                let next = audio(index);
+                value[0] += next[0];
+                value[1] += next[1];
+            }
+            Sample::Audio(value.map(finite))
+        }
+        NodeState::Math(operation) => {
+            let (a, b) = (float(0, 0.0), float(1, 0.0));
+            Sample::Float(finite(match operation {
+                GraphMath::Add => a + b,
+                GraphMath::Subtract => a - b,
+                GraphMath::Multiply => a * b,
+                GraphMath::Divide => {
+                    if b == 0.0 {
+                        0.0
+                    } else {
+                        a / b
+                    }
+                }
+                GraphMath::Minimum => a.min(b),
+                GraphMath::Maximum => a.max(b),
+            }))
+        }
+        NodeState::Greater => Sample::Boolean(float(0, 0.0) > float(1, 0.0)),
+        NodeState::Select => read(if trigger(0) { 1 } else { 2 }, Sample::Float(0.0)),
+        NodeState::Delay { .. } => unreachable!("delay state is read before the node pass"),
+        NodeState::OnStart(started) => {
+            let value = !*started;
+            *started = true;
+            Sample::Trigger(value)
+        }
+        NodeState::Interval { period, phase } => {
+            if trigger(1) {
+                *phase = 0.0;
+            }
+            let mut value = false;
+            if read(0, Sample::Boolean(true)).boolean() {
+                value = *phase >= *period;
+                if value {
+                    *phase %= *period;
+                }
+                *phase += 1.0;
+            }
+            Sample::Trigger(value)
+        }
+        NodeState::TriggerMerge => Sample::Trigger((0..node.inputs.len()).any(trigger)),
+        NodeState::TriggerGate => Sample::Trigger(trigger(0) && trigger(1)),
+        NodeState::SampleHold(value) => {
+            if trigger(1) {
+                *value = read(0, *value);
+            }
+            *value
+        }
+    };
+    (value, finished)
+}

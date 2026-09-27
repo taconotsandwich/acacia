@@ -153,7 +153,9 @@ impl ActiveVoice {
             return;
         }
         match &self.sample_source {
-            VoiceSampleSource::Oscillator(_) | VoiceSampleSource::Granular(_) => {}
+            VoiceSampleSource::Oscillator(_)
+            | VoiceSampleSource::Granular(_)
+            | VoiceSampleSource::Graph(_) => {}
             VoiceSampleSource::Buffer(clip_data) => {
                 let total_frames = (clip_data.len() / channels) as u64;
                 if loop_region
@@ -183,6 +185,9 @@ impl ActiveVoice {
         self.key_off = true;
         if let VoiceSampleSource::Granular(source) = &mut self.sample_source {
             source.key_off();
+        }
+        if let VoiceSampleSource::Graph(source) = &mut self.sample_source {
+            source.begin_tail();
         }
         for modulator in self.modulators.iter_mut().flatten() {
             modulator.key_off();

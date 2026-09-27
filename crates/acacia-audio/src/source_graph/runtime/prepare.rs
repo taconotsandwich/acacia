@@ -1,0 +1,325 @@
+use super::super::{GraphLayout, SourceGraphOptions};
+use super::*;
+
+#[derive(Debug)]
+struct PreparedNode {
+    id: u32,
+    kind: SourceGraphNodeKind,
+    inputs: Box<[Option<usize>]>,
+    outputs: Box<[usize]>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Program {
+    pub(crate) layout: GraphLayout,
+    pub(crate) rate: u32,
+    pub(crate) options: SourceGraphOptions,
+    clips: BTreeMap<String, Arc<AudioClip>>,
+    nodes: Box<[PreparedNode]>,
+    order: Box<[usize]>,
+    delays: Box<[usize]>,
+    values: Box<[Sample]>,
+    input_values: Box<[Sample]>,
+    input_names: BTreeMap<String, usize>,
+    output: usize,
+    completion: Option<usize>,
+    channels: usize,
+}
+
+impl Program {
+    pub(crate) fn new(
+        definition: &SourceGraphDefinition,
+        layout: GraphLayout,
+        rate: u32,
+        options: SourceGraphOptions,
+        clips: BTreeMap<String, Arc<AudioClip>>,
+    ) -> Result<Self, GraphError> {
+        if !options.tail_seconds.is_finite() || !(0.0..=600.0).contains(&options.tail_seconds) {
+            return Err(GraphError::new(
+                None,
+                None,
+                "tail duration must be finite and in 0..=600 seconds",
+            ));
+        }
+        if !(1..=4096).contains(&options.control_capacity) {
+            return Err(GraphError::new(
+                None,
+                None,
+                "control capacity must be in 1..=4096",
+            ));
+        }
+        let audio = layout
+            .outputs
+            .iter()
+            .find(|pin| pin.name == "audio")
+            .ok_or_else(|| {
+                GraphError::new(
+                    None,
+                    Some("audio"),
+                    "playback requires a named audio output",
+                )
+            })?;
+        let GraphSignal::Audio { channels } = audio.signal else {
+            return Err(GraphError::new(
+                None,
+                Some("audio"),
+                "playback output must carry audio",
+            ));
+        };
+        let completion = layout.outputs.iter().find(|pin| pin.name == "finished");
+        if completion.is_some_and(|pin| pin.signal != GraphSignal::Trigger) {
+            return Err(GraphError::new(
+                None,
+                Some("finished"),
+                "completion output must carry triggers",
+            ));
+        }
+        let indices: BTreeMap<_, _> = definition
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(index, node)| (node.id, index))
+            .collect();
+        let mut output_slots = BTreeMap::new();
+        let mut values = Vec::new();
+        for node in &layout.nodes {
+            for pin in &node.outputs {
+                output_slots.insert((node.id, pin.name.as_str()), values.len());
+                values.push(Sample::zero(pin.signal));
+            }
+        }
+        let input_names: BTreeMap<_, _> = layout
+            .inputs
+            .iter()
+            .enumerate()
+            .map(|(index, input)| (input.name.clone(), index))
+            .collect();
+        let mut input_values: Vec<_> = layout
+            .inputs
+            .iter()
+            .map(|input| Sample::zero(input.signal))
+            .collect();
+        let mut nodes = Vec::new();
+        let mut delays = Vec::new();
+        for (index, node) in definition.nodes.iter().enumerate() {
+            if let SourceGraphNodeKind::Input {
+                name,
+                signal,
+                default,
+            } = &node.kind
+            {
+                if matches!(signal, GraphSignal::Audio { .. }) {
+                    return Err(GraphError::new(
+                        Some(node.id),
+                        Some("out"),
+                        "root audio inputs require a subgraph connection",
+                    ));
+                }
+                if let Some(value) = default {
+                    input_values[input_names[name]] = (*value).into();
+                }
+            }
+            if let SourceGraphNodeKind::Clip { clip, .. } = &node.kind
+                && !matches!(clips[clip].data, crate::AudioClipData::Buffer(_))
+            {
+                return Err(GraphError::new(
+                    Some(node.id),
+                    Some("clip"),
+                    "graph clip playback currently requires buffered PCM",
+                ));
+            }
+            let pins = &layout.nodes[index];
+            let inputs = pins
+                .inputs
+                .iter()
+                .map(|pin| {
+                    definition
+                        .connections
+                        .iter()
+                        .find(|edge| edge.to.node == node.id && edge.to.pin == pin.name)
+                        .map(|edge| output_slots[&(edge.from.node, edge.from.pin.as_str())])
+                })
+                .collect();
+            let outputs = pins
+                .outputs
+                .iter()
+                .map(|pin| output_slots[&(node.id, pin.name.as_str())])
+                .collect();
+            if matches!(node.kind, SourceGraphNodeKind::Delay { .. }) {
+                delays.push(index);
+            }
+            nodes.push(PreparedNode {
+                id: node.id,
+                kind: node.kind.clone(),
+                inputs,
+                outputs,
+            });
+        }
+        let output = output_slots[&(audio.source.node, audio.source.pin.as_str())];
+        let completion =
+            completion.map(|pin| output_slots[&(pin.source.node, pin.source.pin.as_str())]);
+        Ok(Self {
+            order: layout
+                .execution_order
+                .iter()
+                .map(|id| indices[id])
+                .collect(),
+            layout,
+            rate,
+            options,
+            clips,
+            nodes: nodes.into_boxed_slice(),
+            delays: delays.into_boxed_slice(),
+            values: values.into_boxed_slice(),
+            input_values: input_values.into_boxed_slice(),
+            input_names,
+            output,
+            completion,
+            channels: usize::from(channels),
+        })
+    }
+
+    pub(crate) fn instantiate(&self) -> Result<GraphRenderer, GraphError> {
+        let mut input_values = self.input_values.clone();
+        let nodes = self
+            .nodes
+            .iter()
+            .map(|node| {
+                Ok(Node {
+                    inputs: node.inputs.clone(),
+                    outputs: node.outputs.clone(),
+                    state: node_state(
+                        node.id,
+                        &node.kind,
+                        self.rate,
+                        &self.clips,
+                        &self.input_names,
+                        &mut input_values,
+                    )?,
+                })
+            })
+            .collect::<Result<Box<[_]>, GraphError>>()?;
+        let (pending, control) = controls::PendingControls::new(
+            self.options.control_capacity as usize,
+            &self.layout.inputs,
+        );
+        Ok(GraphRenderer {
+            nodes,
+            order: self.order.clone(),
+            delays: self.delays.clone(),
+            values: self.values.clone(),
+            input_values,
+            input_signals: self.layout.inputs.iter().map(|pin| pin.signal).collect(),
+            output: self.output,
+            completion: self.completion,
+            channels: self.channels,
+            rate: self.rate,
+            tail_limit: (f64::from(self.options.tail_seconds) * f64::from(self.rate)).round()
+                as u64,
+            tail_remaining: None,
+            pending,
+            control: Some(control),
+        })
+    }
+}
+
+fn node_state(
+    id: u32,
+    kind: &SourceGraphNodeKind,
+    rate: u32,
+    clips: &BTreeMap<String, Arc<AudioClip>>,
+    inputs: &BTreeMap<String, usize>,
+    values: &mut [Sample],
+) -> Result<NodeState, GraphError> {
+    use SourceGraphNodeKind as Kind;
+    let fail = |message: String| GraphError::new(Some(id), None, message);
+    Ok(match kind {
+        Kind::Input {
+            name,
+            signal,
+            default,
+        } => {
+            if matches!(signal, GraphSignal::Audio { .. }) {
+                return Err(GraphError::new(
+                    Some(id),
+                    Some("out"),
+                    "root audio inputs require a subgraph connection",
+                ));
+            }
+            let index = inputs[name];
+            if let Some(default) = default {
+                values[index] = (*default).into();
+            }
+            NodeState::Input(index)
+        }
+        Kind::Constant { value } => NodeState::Constant((*value).into()),
+        Kind::Oscillator { options } => NodeState::Oscillator {
+            source: crate::voice::oscillator::Oscillator::new(*options),
+            options: *options,
+        },
+        Kind::Clip {
+            clip,
+            looping,
+            autoplay,
+            ..
+        } => NodeState::Clip(Box::new(
+            crate::mixer::state::GraphClip::new(&clips[clip], rate, *looping, *autoplay)
+                .map_err(|error| fail(error.to_string()))?,
+        )),
+        Kind::Granular {
+            clip,
+            options,
+            autoplay,
+        } => NodeState::Granular {
+            source: Box::new(
+                crate::voice::granular::Granulator::new(&clips[clip], *options)
+                    .map_err(|error| fail(error.to_string()))?,
+            ),
+            playing: *autoplay,
+        },
+        Kind::Effect { effect, channels } => {
+            let channels = usize::from(*channels);
+            let mut processor = effect.effect.build(1, channels, rate);
+            #[cfg(feature = "convolution")]
+            if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &effect.effect {
+                processor = crate::mixer::control::impulse_response::prepare_impulse_clip(
+                    &effect.effect,
+                    &clips[ir],
+                    crate::RenderLimits::new(1, channels),
+                    rate,
+                )
+                .map_err(|error| fail(error.to_string()))?;
+            }
+            for (index, value) in effect
+                .parameter_values()
+                .map_err(|error| fail(error.to_string()))?
+                .into_iter()
+                .enumerate()
+            {
+                processor.set_param(index, value);
+            }
+            NodeState::Effect {
+                effect: processor,
+                channels,
+                bypass: effect.bypass,
+            }
+        }
+        Kind::Gain { gain, .. } => NodeState::Gain(*gain),
+        Kind::Mix { .. } => NodeState::Mix,
+        Kind::Math { operation } => NodeState::Math(*operation),
+        Kind::Greater => NodeState::Greater,
+        Kind::Select { .. } => NodeState::Select,
+        Kind::Delay { signal, frames } => NodeState::Delay {
+            history: vec![Sample::zero(*signal); *frames as usize].into_boxed_slice(),
+            cursor: 0,
+        },
+        Kind::OnStart => NodeState::OnStart(false),
+        Kind::Interval { seconds } => NodeState::Interval {
+            period: (f64::from(*seconds) * f64::from(rate)).round().max(1.0),
+            phase: 0.0,
+        },
+        Kind::TriggerMerge { .. } => NodeState::TriggerMerge,
+        Kind::TriggerGate => NodeState::TriggerGate,
+        Kind::SampleHold { initial } => NodeState::SampleHold((*initial).into()),
+    })
+}

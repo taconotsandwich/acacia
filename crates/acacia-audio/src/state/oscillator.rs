@@ -4,8 +4,9 @@ use crate::{
 };
 
 #[derive(Clone, Copy)]
-pub(super) enum StartSource<'a> {
+pub(crate) enum StartSource<'a> {
     Clip(&'a AudioClip),
+    Graph(&'a crate::SourceGraph),
     Oscillator(OscillatorOptions),
     Granular(&'a AudioClip, crate::GranularOptions),
 }
@@ -18,6 +19,19 @@ impl<'a> StartSource<'a> {
     ) -> Result<(), AudioError> {
         match self {
             Self::Clip(clip) => super::play::validate_clip(clip, output_rate),
+            Self::Graph(graph) => {
+                if graph.sample_rate() != output_rate
+                    || options.start_seconds != 0.0
+                    || options.looping
+                    || options.loop_region.is_some()
+                {
+                    return Err(AudioError::InvalidParameter {
+                        name: "graph",
+                        reason: "requires its prepared sample rate and does not support clip seek or looping options",
+                    });
+                }
+                Ok(())
+            }
             Self::Granular(clip, granular) => {
                 crate::voice::granular::validate_clip(clip)?;
                 granular.validate()?;
@@ -52,7 +66,7 @@ impl<'a> StartSource<'a> {
                     AudioClipData::Streaming { .. } => clip.frames,
                 },
             ),
-            Self::Oscillator(_) | Self::Granular(..) => (output_rate, 0),
+            Self::Oscillator(_) | Self::Granular(..) | Self::Graph(_) => (output_rate, 0),
         }
     }
     pub(super) fn clip(self) -> Option<&'a AudioClip> {

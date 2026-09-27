@@ -21,11 +21,15 @@ const MIN_PITCH: f32 = 1.0 / 16.0;
 const MAX_PITCH: f32 = 4.0;
 
 impl AudioState {
-    pub fn play(&mut self, clip: &AudioClip, options: &PlayOptions) -> Result<VoiceId, AudioError> {
-        self.play_source(StartSource::Clip(clip), options)
+    pub fn play(
+        &mut self,
+        source: &(impl crate::AudioPlayable + ?Sized),
+        options: &PlayOptions,
+    ) -> Result<VoiceId, AudioError> {
+        source.play_on(self, options)
     }
 
-    pub(super) fn play_source(
+    pub(crate) fn play_source(
         &mut self,
         source: StartSource<'_>,
         options: &PlayOptions,

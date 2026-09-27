@@ -1,8 +1,197 @@
 use acacia_audio::ffi::*;
-use acacia_audio::{GraphPin, SourceGraphDefinition, SourceGraphNodeKind};
+use acacia_audio::{GraphPin, GraphSignal, GraphValue, SourceGraphDefinition, SourceGraphNodeKind};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::{loaded_asset, release_asset_handle};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiAudioGraphClip, StatusCode};
+
+use super::support::kept;
+
+/// Start the prepared graph `handle` with default play options, no
+/// spatializer and no preset.
+fn play(handle: u64, out: Out<'_, u32>) -> StatusCode {
+    // SAFETY: the spatializer name and the markers are null with zero lengths.
+    unsafe {
+        acacia_audio_play_source_graph(
+            handle,
+            None,
+            std::ptr::null(),
+            0,
+            None,
+            std::ptr::null(),
+            0,
+            out,
+        )
+    }
+}
+
+#[test]
+fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
+    let mut definition = SourceGraphDefinition::default();
+    definition
+        .node(
+            1,
+            SourceGraphNodeKind::Clip {
+                clip: "tone".into(),
+                channels: 1,
+                looping: true,
+                autoplay: false,
+            },
+        )
+        .node(
+            2,
+            SourceGraphNodeKind::Input {
+                name: "play".into(),
+                signal: GraphSignal::Trigger,
+                default: None,
+            },
+        )
+        .node(
+            3,
+            SourceGraphNodeKind::Input {
+                name: "gain".into(),
+                signal: GraphSignal::Float,
+                default: Some(GraphValue::Float(1.0)),
+            },
+        )
+        .node(
+            4,
+            SourceGraphNodeKind::Gain {
+                channels: 1,
+                gain: 1.0,
+            },
+        )
+        .node(
+            5,
+            SourceGraphNodeKind::Input {
+                name: "integer".into(),
+                signal: GraphSignal::Integer,
+                default: None,
+            },
+        )
+        .node(
+            6,
+            SourceGraphNodeKind::Input {
+                name: "boolean".into(),
+                signal: GraphSignal::Boolean,
+                default: None,
+            },
+        )
+        .connect(GraphPin::new(2, "out"), GraphPin::new(1, "play"))
+        .connect(GraphPin::new(1, "audio"), GraphPin::new(4, "audio"))
+        .connect(GraphPin::new(3, "out"), GraphPin::new(4, "gain"))
+        .output("audio", GraphPin::new(4, "audio"));
+    let bytes = definition.to_runtime_bytes().unwrap();
+    let (mut world, rx) = super::support::audio_world_with_queue_capacity(8);
+    rx.try_iter().for_each(drop);
+    let (mut id, mut clip, mut graph, mut voice) = ([0; 16], 0, 0, 0);
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            acacia_audio_clip_generated(
+                0,
+                440.0,
+                0.01,
+                48_000,
+                Out::from(&mut id),
+                Out::from(&mut clip)
+            ),
+            StatusCode::Ok
+        );
+        let binding = FfiAudioGraphClip {
+            key: b"tone".as_ptr(),
+            key_length: 4,
+            handle: clip,
+        };
+        // SAFETY: the graph bytes and the binding are live for the lengths
+        // passed with them, and the binding's key is a live 4-byte string.
+        let prepared = unsafe {
+            acacia_audio_source_graph_prepare(
+                bytes.as_ptr(),
+                bytes.len() as u32,
+                48_000,
+                0.0,
+                4,
+                &binding,
+                1,
+                Out::from(&mut graph),
+            )
+        };
+        assert_eq!(prepared, StatusCode::Ok);
+        release_asset_handle(clip).unwrap();
+        assert_eq!(play(graph, Out::from(&mut voice)), StatusCode::Ok);
+        assert_eq!(acacia_audio_source_graph_release(graph), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_source_graph_release(graph),
+            StatusCode::InvalidArgument
+        );
+        // SAFETY: every input name is a live byte string of the length passed
+        // with it; the null name with a nonzero length is a rejection under
+        // test.
+        unsafe {
+            assert_eq!(
+                acacia_audio_graph_set_integer(voice, b"gain".as_ptr(), 4, 1, 0),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_audio_graph_set_float(voice, b"gain".as_ptr(), 4, f32::NAN, 0),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_audio_graph_set_boolean(voice, b"boolean".as_ptr(), 7, 2, 0),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_audio_graph_trigger(voice, b"gain".as_ptr(), 4, 0),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_audio_graph_trigger(voice, std::ptr::null(), 4, 0),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_audio_graph_trigger(voice, b"play".as_ptr(), 4, 5),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_audio_graph_set_float(voice, b"gain".as_ptr(), 4, 0.5, 8),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_audio_graph_set_integer(voice, b"integer".as_ptr(), 7, i32::MAX, 0),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_audio_graph_set_boolean(voice, b"boolean".as_ptr(), 7, 1, 0),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_audio_graph_trigger(voice, b"play".as_ptr(), 4, 10),
+                StatusCode::PoolFull
+            );
+        }
+        let start = rx.recv().unwrap();
+        #[cfg(feature = "test-support")]
+        {
+            let mut mixer = acacia_audio::testing::MixerEngine::new_from_config(
+                &acacia_audio::AudioConfig::default(),
+            );
+            mixer.apply_command(start).unwrap();
+            let mut output = [0.0; 32];
+            mixer.render(&mut output, 32, 1, 48_000);
+            assert_eq!(&output[..5], &[0.0; 5]);
+            assert!(output[6..].iter().any(|v| v.abs() > 0.01));
+            // SAFETY: the input name is a live 4-byte string.
+            let triggered = unsafe { acacia_audio_graph_trigger(voice, b"play".as_ptr(), 4, 33) };
+            assert_eq!(triggered, StatusCode::Ok);
+        }
+        #[cfg(not(feature = "test-support"))]
+        drop(start);
+        assert_eq!(
+            kept(99, |out| play(graph, out)),
+            (StatusCode::InvalidArgument, 99)
+        );
+    });
+}
 
 #[test]
 fn graph_ffi_validates_assets_and_does_not_partially_write_on_failure() {

@@ -1,11 +1,9 @@
 using Acacia.Engine.Serialization;
-using PinnedHandle = System.Runtime.InteropServices.GCHandle;
-using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
 /// <summary>A source graph definition shared with Rust and imported .audiosourcegraph assets.</summary>
-public sealed class AudioSourceGraphDefinition
+public sealed partial class AudioSourceGraphDefinition
 {
     private readonly Dictionary<string, object> _value;
     public AudioSourceGraphDefinition() => _value = AudioSourceGraphNode.Table(
@@ -73,38 +71,24 @@ public sealed class AudioSourceGraphDefinition
 
     private static unsafe AudioGraphLayout ValidateBytes(byte[] bytes, uint sampleRate, IReadOnlyDictionary<string, AudioClipAsset>? clips)
     {
-        var pinned = new List<PinnedHandle>();
-        try
+        using var scope = new AudioGraphClipScope(clips);
+        byte[] layout;
+        fixed (byte* data = bytes)
+        fixed (FfiAudioGraphClip* assets = scope.Bindings)
         {
-            var bindings = new FfiAudioGraphClip[clips?.Count ?? 0];
-            int index = 0;
-            if (clips is not null)
-                foreach (var (key, clip) in clips)
-                {
-                    ArgumentNullException.ThrowIfNull(clip);
-                    byte[] utf8 = RuntimeReferenceGuards.StrictUtf8.GetBytes(key);
-                    var pin = PinnedHandle.Alloc(utf8, GCHandleType.Pinned);
-                    pinned.Add(pin);
-                    bindings[index++] = new() { Key = pin.AddrOfPinnedObject(), KeyLength = (uint)utf8.Length, Handle = clip.Handle };
-                }
-            byte[] layout;
-            fixed (byte* data = bytes)
-            fixed (FfiAudioGraphClip* assets = bindings)
+            int count = NativeMethods.acacia_audio_source_graph_validate((IntPtr)data, (uint)bytes.Length, sampleRate, (IntPtr)assets, (uint)scope.Bindings.Length, IntPtr.Zero, 0);
+            if (count < 0) throw new InvalidOperationException(NativeErrors.Describe("Source graph validation failed"));
+            layout = new byte[count];
+            fixed (byte* output = layout)
             {
-                int count = NativeMethods.acacia_audio_source_graph_validate((IntPtr)data, (uint)bytes.Length, sampleRate, (IntPtr)assets, (uint)bindings.Length, IntPtr.Zero, 0);
-                if (count < 0) throw new InvalidOperationException(NativeErrors.Describe("Source graph validation failed"));
-                layout = new byte[count];
-                fixed (byte* output = layout)
-                {
-                    int written = NativeMethods.acacia_audio_source_graph_validate((IntPtr)data, (uint)bytes.Length, sampleRate, (IntPtr)assets, (uint)bindings.Length, (IntPtr)output, (uint)layout.Length);
-                    if (written != count) throw new InvalidOperationException(NativeErrors.Describe("Source graph validation failed"));
-                }
+                int written = NativeMethods.acacia_audio_source_graph_validate((IntPtr)data, (uint)bytes.Length, sampleRate, (IntPtr)assets, (uint)scope.Bindings.Length, (IntPtr)output, (uint)layout.Length);
+                if (written != count) throw new InvalidOperationException(NativeErrors.Describe("Source graph validation failed"));
             }
-            GC.KeepAlive(clips);
-            return AudioGraphLayout.Read(layout);
         }
-        finally { foreach (var pin in pinned) pin.Free(); }
+        GC.KeepAlive(clips);
+        return AudioGraphLayout.Read(layout);
     }
+
 }
 
 [AssetCatalogType("acacia.audio.sourcegraph")]

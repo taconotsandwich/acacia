@@ -3411,3 +3411,124 @@ params = [
     { name = "capacity", type = "u32" },
 ]
 doc = "Returns binary definition byte count or -1 on error. Writes only when capacity is sufficient."
+
+[[functions]]
+name = "acacia_audio_source_graph_prepare"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "sample_rate", type = "u32" },
+    { name = "tail_seconds", type = "f32" },
+    { name = "control_capacity", type = "u32" },
+    { name = "clips", type = "*const AudioGraphClip" },
+    { name = "clip_count", type = "u32" },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_source_graph_release"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_play_source_graph"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
+    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_play_source_graph_at"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
+    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
+    { name = "dimension", type = "u8" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_play_source_graph_attached"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
+    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_graph_set_float"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "name", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "value", type = "f32" },
+    { name = "at", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_graph_set_integer"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "name", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "value", type = "i32" },
+    { name = "at", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_graph_set_boolean"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "name", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "value", type = "u8" },
+    { name = "at", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_graph_trigger"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "name", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "at", type = "u64" },
+]

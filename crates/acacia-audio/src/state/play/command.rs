@@ -10,6 +10,13 @@ impl AudioState {
         mut start: VoiceStart,
         replacement: bool,
     ) -> Result<AudioCommand, AudioError> {
+        if let StartSource::Graph(graph) = source {
+            return Ok(AudioCommand::PlaySourceGraph {
+                voice_id,
+                graph: Box::new(graph.0.instantiate()?),
+                start,
+            });
+        }
         if let StartSource::Granular(clip, options) = source {
             return Ok(AudioCommand::PlayGranular {
                 voice_id,

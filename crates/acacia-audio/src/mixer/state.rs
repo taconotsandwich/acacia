@@ -18,6 +18,7 @@ use crate::voice::stream::StreamingVoiceSource;
 use crate::{BusId, VoiceId};
 mod groups;
 mod transitions;
+pub(crate) use render::graph_clip::GraphClip;
 
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
@@ -89,6 +90,7 @@ impl ActiveVoice {
 #[derive(Debug)]
 pub enum VoiceSampleSource {
     Oscillator(crate::voice::oscillator::Oscillator),
+    Graph(Box<crate::source_graph::runtime::GraphRenderer>),
     Granular(Box<crate::voice::granular::Granulator>),
     Buffer(Arc<[f32]>),
     Stream(StreamingVoiceSource),

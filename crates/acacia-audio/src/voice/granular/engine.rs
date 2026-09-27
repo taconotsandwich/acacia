@@ -89,6 +89,17 @@ impl Granulator {
         self.keyed_off = true;
     }
 
+    pub(crate) fn restart(&mut self) {
+        self.grains.fill(None);
+        self.position = 0.0;
+        self.seek_target = 0.0;
+        self.seek_left = 0;
+        self.spawn_phase = 1.0;
+        self.noise = self.options.seed.max(1);
+        self.dropped = 0;
+        self.keyed_off = false;
+    }
+
     pub(crate) fn finished(&self) -> bool {
         (self.keyed_off
             || (!self.options.looping

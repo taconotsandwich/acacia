@@ -59,6 +59,7 @@ impl MixerEngine {
                         AudioCommand::PlayVoice { voice_id, .. }
                         | AudioCommand::PlayStream { voice_id, .. }
                         | AudioCommand::PlayGranular { voice_id, .. }
+                        | AudioCommand::PlaySourceGraph { voice_id, .. }
                         | AudioCommand::PlayOscillator { voice_id, .. } => *voice_id,
                         _ => unreachable!("validated group contains only starts"),
                     };
@@ -74,7 +75,8 @@ impl MixerEngine {
                 self.reclaimer
                     .defer(Reclaim::Command(AudioCommand::PlayGroup(group)));
             }
-            command @ (AudioCommand::PlayOscillator { .. }
+            command @ (AudioCommand::PlaySourceGraph { .. }
+            | AudioCommand::PlayOscillator { .. }
             | AudioCommand::SetOscillator { .. }
             | AudioCommand::PlayGranular { .. }
             | AudioCommand::SetGranular { .. }

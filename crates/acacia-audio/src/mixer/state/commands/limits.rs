@@ -26,6 +26,7 @@ impl MixerEngine {
                         command @ (AudioCommand::PlayVoice { .. }
                         | AudioCommand::PlayStream { .. }
                         | AudioCommand::PlayGranular { .. }
+                        | AudioCommand::PlaySourceGraph { .. }
                         | AudioCommand::PlayOscillator { .. }),
                     ) => self.command_exceeds_render_limits(command),
                     _ => true,
@@ -35,6 +36,7 @@ impl MixerEngine {
             AudioCommand::PlayVoice { start, .. }
             | AudioCommand::PlayStream { start, .. }
             | AudioCommand::PlayGranular { start, .. }
+            | AudioCommand::PlaySourceGraph { start, .. }
             | AudioCommand::PlayOscillator { start, .. } => Some(&start.modulators),
             AudioCommand::SetVoicePreset { modulators, .. } => Some(modulators),
             _ => None,
@@ -44,6 +46,9 @@ impl MixerEngine {
         }
         if let AudioCommand::SetVoiceTapeSpeed { speed, ramp, .. } = command {
             return !speed.is_finite() || !(0.0..=1.0).contains(speed) || ramp.validate().is_err();
+        }
+        if let AudioCommand::PlaySourceGraph { graph, .. } = command {
+            return graph.sample_rate() != self.output_sample_rate || graph.control.is_some();
         }
         if let AudioCommand::SetGranular { options, .. } = command {
             return options.validate().is_err();

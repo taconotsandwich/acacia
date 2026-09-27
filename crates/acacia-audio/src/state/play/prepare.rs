@@ -13,6 +13,7 @@ impl PreparedVoice {
             AudioCommand::PlayVoice { start, .. }
             | AudioCommand::PlayStream { start, .. }
             | AudioCommand::PlayGranular { start, .. }
+            | AudioCommand::PlaySourceGraph { start, .. }
             | AudioCommand::PlayOscillator { start, .. } => start.ducking = ducking,
             _ => unreachable!("prepared source command"),
         }
@@ -169,6 +170,7 @@ impl AudioState {
             ),
         };
         let mut tracked = TrackedVoice {
+            graph: None,
             granular: None,
             tape_speed: 1.0,
             modulators: preset.modulators,
@@ -202,13 +204,16 @@ impl AudioState {
             pan: options.pan,
             spatial,
         };
-        let command = match self.play_command(source, voice_id, start, replacement) {
+        let mut command = match self.play_command(source, voice_id, start, replacement) {
             Ok(command) => command,
             Err(error) => {
                 self.voice_pool.rollback(allocation);
                 return Err(error);
             }
         };
+        if let AudioCommand::PlaySourceGraph { graph, .. } = &mut command {
+            tracked.graph = graph.control.take();
+        }
         if let AudioCommand::PlayGranular { granular, .. } = &command {
             tracked.granular = Some(super::super::granular::TrackedGranular {
                 options: granular.options(),

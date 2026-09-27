@@ -16,7 +16,7 @@ const MAX_GRAPH_BYTES: usize = 4 * 1024 * 1024;
 const MAX_GRAPH_CLIPS: usize = 1024;
 const MAX_GRAPH_CLIP_KEY: u32 = 4096;
 
-fn decode(bytes: &[u8]) -> Result<SourceGraphDefinition, StatusCode> {
+pub(super) fn decode(bytes: &[u8]) -> Result<SourceGraphDefinition, StatusCode> {
     if bytes.is_empty() || bytes.len() > MAX_GRAPH_BYTES {
         return Err(value::invalid(
             "graph binary data must contain 1..=4194304 bytes",
@@ -38,9 +38,12 @@ fn copy_bytes(bytes: &[u8], out: &mut [MaybeUninit<u8>]) -> Result<i32, StatusCo
 /// # Safety
 ///
 /// Each binding's `key` must be readable for `key_length` bytes.
-unsafe fn clip_bindings(
+pub(super) unsafe fn clip_bindings(
     bindings: &[FfiAudioGraphClip],
-) -> Result<BTreeMap<&str, Arc<AudioClip>>, StatusCode> {
+) -> Result<BTreeMap<String, Arc<AudioClip>>, StatusCode> {
+    if bindings.len() > MAX_GRAPH_CLIPS {
+        return Err(value::invalid("invalid graph clip bindings"));
+    }
     let mut assets = BTreeMap::new();
     for binding in bindings {
         if binding.key_length == 0 || binding.key_length > MAX_GRAPH_CLIP_KEY {
@@ -53,7 +56,10 @@ unsafe fn clip_bindings(
         })?;
         if key.contains('\0')
             || assets
-                .insert(key, super::clip::resolve_audio_clip_handle(binding.handle)?)
+                .insert(
+                    key.to_owned(),
+                    super::clip::resolve_audio_clip_handle(binding.handle)?,
+                )
                 .is_some()
         {
             return Err(value::invalid(
@@ -95,9 +101,9 @@ pub unsafe extern "C" fn acacia_audio_source_graph_validate(
         let definition = decode(data.map_err(|err| report("data", err))?)?;
         let bindings = clips.map_err(|err| report("clips", err))?;
         let out = out.map_err(|err| report("out", err))?;
-        if bindings.len() > MAX_GRAPH_CLIPS || (sample_rate == 0 && !bindings.is_empty()) {
+        if sample_rate == 0 && !bindings.is_empty() {
             return Err(value::invalid(
-                "invalid graph clip bindings or missing validation sample rate",
+                "topology validation does not accept clip bindings",
             ));
         }
         // SAFETY: the caller passes each binding's key readable for its

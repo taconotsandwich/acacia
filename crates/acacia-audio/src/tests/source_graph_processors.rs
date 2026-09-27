@@ -1,0 +1,230 @@
+use super::*;
+
+#[test]
+fn graph_clip_uses_the_same_resampler_as_clip_voices() {
+    for channels in [1, 2] {
+        let data: Vec<_> = (0..128)
+            .flat_map(|i| (0..channels).map(move |c| ((i * (c + 1)) as f32 * 0.1).sin() * 0.25))
+            .collect();
+        let clip = AudioClip::buffered(data.into(), 44_100, channels as u16, 128, 128.0 / 44_100.0);
+        for pitch in [0.5, 1.0, 1.5, 4.0] {
+            let mut definition = SourceGraphDefinition::default();
+            definition
+                .node(
+                    1,
+                    SourceGraphNodeKind::Clip {
+                        clip: "source".into(),
+                        channels: channels as u16,
+                        looping: true,
+                        autoplay: true,
+                    },
+                )
+                .output("audio", pin(1, "audio"));
+            let graph = definition
+                .prepare(48_000, options(0), |_| Some(Arc::new(clip.clone())))
+                .unwrap();
+            let mut outputs = Vec::new();
+            for source in [&clip as &dyn AudioPlayable, &graph as &dyn AudioPlayable] {
+                let (mut audio, mut mixer, rx) = engine();
+                audio
+                    .play(
+                        source,
+                        &PlayOptions {
+                            pitch,
+                            looping: outputs.is_empty(),
+                            ..Default::default()
+                        },
+                    )
+                    .unwrap();
+                apply(&mut mixer, &rx);
+                let mut output = vec![0.0; 512 * channels];
+                for block in output.chunks_mut(64 * channels) {
+                    mixer.render(block, 64, channels, 48_000);
+                    mixer.advance_clock(64);
+                }
+                outputs.push(output);
+            }
+            let error = outputs[0]
+                .iter()
+                .zip(&outputs[1])
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0, f32::max);
+            assert!(
+                error < 1e-5,
+                "channels {channels}, pitch {pitch}, error {error}"
+            );
+        }
+    }
+}
+
+#[test]
+fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
+    let configurations: Vec<DspEffectConfig> = [
+        "LowPass",
+        "HighPass",
+        "BandPass",
+        "Notch",
+        "LowShelf",
+        "HighShelf",
+        "Peaking",
+        "Gain",
+        "Pan",
+        "Delay",
+        "Compressor",
+        "Limiter",
+        "Gate",
+        "Reverb",
+        "Chorus",
+        "Flanger",
+        "Phaser",
+        "Tremolo",
+        "Distortion",
+        "Bitcrusher",
+        "Eq",
+        "PitchShift",
+        "Normalize",
+        "MultibandDynamics",
+    ]
+    .into_iter()
+    .map(|tag| toml::from_str(&format!("type = \"{tag}\"")).unwrap())
+    .collect();
+    #[cfg(feature = "convolution")]
+    let configurations = {
+        let mut values = configurations;
+        values.push(toml::from_str("type = \"ConvolutionReverb\"\nir = \"ir\"").unwrap());
+        values
+    };
+    for config in configurations {
+        let kind = config.kind();
+        let mut definition = SourceGraphDefinition::default();
+        definition
+            .node(
+                1,
+                SourceGraphNodeKind::Clip {
+                    clip: "tone".into(),
+                    channels: 2,
+                    looping: true,
+                    autoplay: true,
+                },
+            )
+            .node(
+                2,
+                SourceGraphNodeKind::Effect {
+                    effect: config.into(),
+                    channels: 2,
+                },
+            )
+            .node(
+                3,
+                SourceGraphNodeKind::Input {
+                    name: "parameter".into(),
+                    signal: GraphSignal::Float,
+                    default: Some(GraphValue::Float(kind.params()[0].default)),
+                },
+            )
+            .connect(pin(1, "audio"), pin(2, "audio"))
+            .connect(pin(3, "out"), pin(2, "param_0"))
+            .output("audio", pin(2, "audio"));
+        let program = definition
+            .prepare(48_000, options(64), |name| {
+                Some(if name == "ir" {
+                    clip(&[1.0, 0.0, 0.5, 0.0], 1)
+                } else {
+                    clip(&[0.1, 0.2].repeat(64), 2)
+                })
+            })
+            .unwrap();
+        let (mut audio, mut mixer, rx) = engine();
+        let voice = audio.play(&program, &PlayOptions::default()).unwrap();
+        audio
+            .set_graph_value(
+                voice,
+                "parameter",
+                GraphValue::Float(kind.params()[0].min),
+                32,
+            )
+            .unwrap();
+        let mut output = [0.0; 128];
+        let memory = crate::test_allocation::measure_memory_operations(|| {
+            apply(&mut mixer, &rx);
+            mixer.render(&mut output, 64, 2, 48_000);
+            mixer.advance_clock(64);
+        });
+        assert_eq!(
+            (memory.allocations, memory.deallocations),
+            (0, 0),
+            "{kind:?}"
+        );
+        assert!(output.iter().all(|value| value.is_finite()), "{kind:?}");
+        audio.key_off(voice).unwrap();
+        let memory = crate::test_allocation::measure_memory_operations(|| {
+            apply(&mut mixer, &rx);
+            mixer.render(&mut output, 64, 2, 48_000);
+        });
+        assert_eq!(
+            (memory.allocations, memory.deallocations),
+            (0, 0),
+            "{kind:?}"
+        );
+        assert!(
+            audio
+                .voice_monitor(voice)
+                .unwrap()
+                .read()
+                .state
+                .is_terminal()
+        );
+    }
+}
+
+#[test]
+fn graph_granular_node_reuses_the_generator_and_releases_on_key_off() {
+    let data = clip(&[0.1; 512], 1);
+    let granular = GranularOptions {
+        grain_seconds: 0.001,
+        playback_rate: 0.0,
+        ..Default::default()
+    };
+    let mut definition = SourceGraphDefinition::default();
+    definition
+        .node(
+            1,
+            SourceGraphNodeKind::Granular {
+                clip: "grain".into(),
+                options: granular,
+                autoplay: true,
+            },
+        )
+        .output("audio", pin(1, "audio"));
+    let program = definition
+        .prepare(48_000, options(64), |_| Some(Arc::clone(&data)))
+        .unwrap();
+    let (mut audio, mut mixer, rx) = engine();
+    let voice = audio.play(&program, &PlayOptions::default()).unwrap();
+    let mut expected = crate::voice::granular::Granulator::new(&data, granular).unwrap();
+    let mut output = [0.0; 128];
+    let memory = crate::test_allocation::measure_memory_operations(|| {
+        apply(&mut mixer, &rx);
+        mixer.render(&mut output, 64, 2, 48_000);
+    });
+    assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+    for frame in output.as_chunks::<2>().0 {
+        let expected = expected
+            .sample(48_000, 1.0)
+            .map(|sample| sample * std::f32::consts::FRAC_1_SQRT_2);
+        for (actual, expected) in frame.iter().zip(expected) {
+            assert!((actual - expected).abs() < 1e-7);
+        }
+    }
+    audio.key_off(voice).unwrap();
+    apply(&mut mixer, &rx);
+    mixer.render(&mut output, 64, 2, 48_000);
+    assert!(
+        audio
+            .voice_monitor(voice)
+            .unwrap()
+            .read()
+            .state
+            .is_terminal()
+    );
+}

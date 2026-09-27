@@ -1,0 +1,114 @@
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use super::{GraphError, GraphLayout, SourceGraphDefinition};
+use crate::{AudioClip, AudioError, AudioState, PlayOptions, VoiceId};
+
+/// Construction limits for each graph voice.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SourceGraphOptions {
+    /// Render this many seconds after `finished` or key-off. Audible generators
+    /// stop, granular voices release, and DSP/delays continue. This explicit
+    /// duration also bounds feedback loops that would otherwise never finish.
+    pub tail_seconds: f32,
+    /// Maximum accepted controls, including future controls already read by
+    /// the render thread. A full queue rejects a write without changing audio.
+    pub control_capacity: u32,
+}
+
+impl Default for SourceGraphOptions {
+    fn default() -> Self {
+        Self {
+            tail_seconds: 2.0,
+            control_capacity: 256,
+        }
+    }
+}
+
+/// Immutable graph program and resolved assets. Each play constructs its own
+/// mutable processors on the control thread. Cloning this handle shares only
+/// the program and assets, never an oscillator phase, delay, or DSP instance.
+#[derive(Debug, Clone)]
+pub struct SourceGraph(pub(crate) Arc<super::runtime::prepare::Program>);
+
+impl SourceGraphDefinition {
+    /// Prepare a graph for a mixer sample rate. Playback requires an `audio`
+    /// output and optionally a `finished` trigger output. Without completion
+    /// the graph plays until key-off or stop. Clip nodes currently require
+    /// buffered PCM; preparation rejects streamed assets rather than decoding
+    /// or allocating on the audio thread.
+    pub fn prepare(
+        &self,
+        sample_rate: u32,
+        options: SourceGraphOptions,
+        mut resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
+    ) -> Result<SourceGraph, GraphError> {
+        let mut clips = BTreeMap::new();
+        let layout = self.validate_assets(sample_rate, |key| {
+            if let Some(clip) = clips.get(key) {
+                return Some(Arc::clone(clip));
+            }
+            let clip = resolve(key)?;
+            clips.insert(key.to_owned(), Arc::clone(&clip));
+            Some(clip)
+        })?;
+        super::runtime::prepare::Program::new(self, layout, sample_rate, options, clips)
+            .map(|program| SourceGraph(Arc::new(program)))
+    }
+}
+
+impl SourceGraph {
+    pub fn sample_rate(&self) -> u32 {
+        self.0.rate
+    }
+    pub fn layout(&self) -> &GraphLayout {
+        &self.0.layout
+    }
+    pub fn options(&self) -> SourceGraphOptions {
+        self.0.options
+    }
+}
+
+mod sealed {
+    pub trait Sealed {}
+    impl Sealed for crate::AudioClip {}
+    impl Sealed for super::SourceGraph {}
+    impl<T: super::AudioPlayable + ?Sized> Sealed for std::sync::Arc<T> {}
+}
+
+/// Sources accepted by `AudioState::play`.
+pub trait AudioPlayable: sealed::Sealed {
+    #[doc(hidden)]
+    fn play_on(&self, audio: &mut AudioState, options: &PlayOptions)
+    -> Result<VoiceId, AudioError>;
+}
+
+impl AudioPlayable for AudioClip {
+    fn play_on(
+        &self,
+        audio: &mut AudioState,
+        options: &PlayOptions,
+    ) -> Result<VoiceId, AudioError> {
+        audio.play_source(crate::state::oscillator::StartSource::Clip(self), options)
+    }
+}
+
+impl AudioPlayable for SourceGraph {
+    fn play_on(
+        &self,
+        audio: &mut AudioState,
+        options: &PlayOptions,
+    ) -> Result<VoiceId, AudioError> {
+        audio.play_source(crate::state::oscillator::StartSource::Graph(self), options)
+    }
+}
+
+impl<T: AudioPlayable + ?Sized> AudioPlayable for Arc<T> {
+    fn play_on(
+        &self,
+        audio: &mut AudioState,
+        options: &PlayOptions,
+    ) -> Result<VoiceId, AudioError> {
+        (**self).play_on(audio, options)
+    }
+}

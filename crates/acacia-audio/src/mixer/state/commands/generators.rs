@@ -3,6 +3,25 @@ use super::*;
 impl MixerEngine {
     pub(super) fn apply_generator_command(&mut self, command: AudioCommand) {
         match command {
+            AudioCommand::PlaySourceGraph {
+                voice_id,
+                mut graph,
+                start,
+            } => {
+                if start.key_off {
+                    graph.begin_tail();
+                }
+                let at = start.start_at;
+                let channels = graph.channels() as u16;
+                let voice = self.new_active_voice(
+                    voice_id,
+                    VoiceSampleSource::Graph(graph),
+                    self.output_sample_rate,
+                    channels,
+                    start,
+                );
+                self.start_voice_at(voice, at);
+            }
             AudioCommand::PlayOscillator {
                 voice_id,
                 oscillator,

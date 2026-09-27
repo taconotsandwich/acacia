@@ -3,6 +3,10 @@ use serde::{Deserialize, Serialize};
 
 mod assets;
 mod pins;
+mod playback;
+#[doc(hidden)]
+pub mod runtime;
+pub use playback::{AudioPlayable, SourceGraph, SourceGraphOptions};
 mod validation;
 pub use assets::SourceGraphLoader;
 pub use pins::GraphNodePin;
@@ -117,6 +121,7 @@ pub enum SourceGraphNodeKind {
         frames: u32,
     },
     OnStart,
+    /// Interval rounded to the nearest output sample, with a minimum of one.
     Interval {
         seconds: f32,
     },
@@ -224,3 +229,7 @@ impl SourceGraphDefinition {
 #[cfg(test)]
 #[path = "tests/source_graph.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/source_graph_playback.rs"]
+mod playback_tests;

@@ -57,6 +57,40 @@ pub(super) fn render_source(
     scratch.clear();
 
     let (source_finished, underrun_frames) = match &mut voice.sample_source {
+        VoiceSampleSource::Graph(graph) => {
+            effective_src_rate = f64::from(shape.sample_rate);
+            let mut finished = false;
+            for frame in 0..source_frames {
+                let pitch = rates.map_or(pitch, |rates| {
+                    (rates[frame] / f64::from(voice.clip_sample_rate)) as f32
+                });
+                let (sample, ended) =
+                    graph.sample(shape.dsp_sample.saturating_add(frame as u64), pitch);
+                if graph.channels() == 1 {
+                    scratch
+                        .channel_matched
+                        .extend(std::iter::repeat_n(sample[0], shape.channels));
+                } else if shape.channels == 1 {
+                    scratch
+                        .channel_matched
+                        .push((sample[0] + sample[1]) * std::f32::consts::FRAC_1_SQRT_2);
+                } else {
+                    scratch.channel_matched.extend_from_slice(&sample);
+                    scratch
+                        .channel_matched
+                        .extend(std::iter::repeat_n(0.0, shape.channels - 2));
+                }
+                finished = ended;
+                if ended {
+                    break;
+                }
+            }
+            let frames = (scratch.channel_matched.len() / shape.channels) as u64;
+            voice.playback_position = voice
+                .playback_position
+                .saturating_add(frames * frame_channels);
+            (finished, 0)
+        }
         VoiceSampleSource::Granular(granular) => {
             effective_src_rate = f64::from(shape.sample_rate);
             for frame in 0..source_frames {

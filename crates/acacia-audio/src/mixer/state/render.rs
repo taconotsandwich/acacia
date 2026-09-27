@@ -5,6 +5,7 @@ use crate::spatial::doppler::doppler_pitch;
 use crate::spatial::panning::constant_power_pan;
 use crate::spatial::voice::SpatialVoiceState;
 mod gains;
+pub(crate) mod graph_clip;
 mod pitch;
 mod routing;
 mod source;
