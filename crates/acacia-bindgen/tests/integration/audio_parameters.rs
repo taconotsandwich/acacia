@@ -74,7 +74,7 @@ fn managed_effect_types_and_parameter_indices_match_the_runtime_tables() {
             .params()
             .iter()
             .enumerate()
-            .map(|(index, param)| (pascal(param.name), index))
+            .map(|(index, param)| (pascal(&param.name), index))
             .collect();
         assert_eq!(managed[&name], expected, "{name}");
         let config = DspEffectConfig::for_kind(kind).unwrap();
@@ -83,7 +83,7 @@ fn managed_effect_types_and_parameter_indices_match_the_runtime_tables() {
         for (index, param) in kind.params().iter().enumerate() {
             assert_eq!(
                 effect.param(index),
-                Some(param.default),
+                Some(param.default_value()),
                 "{} / {}",
                 kind.name(),
                 param.name

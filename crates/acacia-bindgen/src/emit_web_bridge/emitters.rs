@@ -40,6 +40,11 @@ pub fn emit_web_bridge_js(model: &ApiModel) -> String {
 
 fn emit_type_definitions(model: &ApiModel, out: &mut String) {
     for ty in &model.types {
+        if ty.kind == TypeKind::Callback {
+            // Function references crossing this bridge are indices into the
+            // engine Wasm instance's function table, never host addresses.
+            let _ = writeln!(out, "typedef uint32_t {};", c_named_type(&ty.name));
+        }
         if ty.kind == TypeKind::Enum {
             let repr = c_scalar_type(&ty.repr);
             let c_name = c_named_type(&ty.name);

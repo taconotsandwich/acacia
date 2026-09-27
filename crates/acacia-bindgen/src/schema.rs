@@ -25,6 +25,9 @@ pub struct TypeDef {
     pub kind: TypeKind,
     #[serde(default)]
     pub fields: Vec<FieldDesc>,
+    /// Callback return type. Callback `fields` describe arguments in order.
+    #[serde(default = "default_void")]
+    pub returns: String,
     #[serde(default)]
     pub variants: Vec<String>,
     #[serde(default = "default_repr")]
@@ -66,6 +69,7 @@ pub enum TypeKind {
     Primitive,
     Struct,
     Enum,
+    Callback,
 }
 
 /// A field within a struct type or component.

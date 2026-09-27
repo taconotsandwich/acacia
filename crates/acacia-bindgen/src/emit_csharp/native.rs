@@ -11,8 +11,17 @@ pub(crate) fn csharp_name_map(model: &ApiModel) -> HashMap<&str, &str> {
     model
         .types
         .iter()
-        .filter(|t| !t.csharp_name.is_empty())
-        .map(|t| (t.name.as_str(), t.csharp_name.as_str()))
+        .filter(|t| t.kind == TypeKind::Callback || !t.csharp_name.is_empty())
+        .map(|t| {
+            (
+                t.name.as_str(),
+                if t.kind == TypeKind::Callback {
+                    "IntPtr"
+                } else {
+                    t.csharp_name.as_str()
+                },
+            )
+        })
         .collect()
 }
 
@@ -351,6 +360,7 @@ pub fn emit_csharp_ffi_types(model: &ApiModel) -> Vec<(String, String)> {
     for ty in &model.types {
         if ty.skip_csharp
             || ty.kind == TypeKind::Primitive
+            || ty.kind == TypeKind::Callback
             || is_manually_defined_csharp_type(ty.name.as_str())
         {
             continue;
@@ -362,7 +372,7 @@ pub fn emit_csharp_ffi_types(model: &ApiModel) -> Vec<(String, String)> {
         let cs_name = ffi_type_name(ty.name.as_str(), &comp_names);
 
         match ty.kind {
-            TypeKind::Primitive => {}
+            TypeKind::Primitive | TypeKind::Callback => {}
             TypeKind::Struct => {
                 out.push_str("[StructLayout(LayoutKind.Sequential)]\n");
                 let unsafe_struct = ty

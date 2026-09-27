@@ -1,4 +1,5 @@
 use super::*;
+mod callbacks;
 use crate::loader::ApiModel;
 
 fn test_model() -> ApiModel {

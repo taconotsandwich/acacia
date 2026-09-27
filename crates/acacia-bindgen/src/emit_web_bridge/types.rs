@@ -1,4 +1,7 @@
 fn c_helper_return_type(model: &ApiModel, ty: &str) -> String {
+    if is_callback(model, ty) {
+        return "uint32_t".into();
+    }
     if ty == "void" {
         return "void".to_string();
     }
@@ -39,7 +42,7 @@ fn single_field_struct_return<'a>(
 }
 
 fn is_scalar_for_wasm(model: &ApiModel, ty: &str) -> bool {
-    if primitive_size(ty).is_some() || ty == "usize" || ty == "void" {
+    if primitive_size(ty).is_some() || ty == "usize" || ty == "void" || is_callback(model, ty) {
         return true;
     }
     model
@@ -58,7 +61,11 @@ fn fixed_type_size(model: &ApiModel, ty: &str) -> Option<usize> {
     match field_size(ty, &model.types) {
         FieldSize::Fixed(size) if size > 0 => Some(size),
         FieldSize::Fixed(_) if ty == "void" => Some(0),
-        FieldSize::PlatformDependent if is_pointer(ty) || ty == "usize" => Some(4),
+        FieldSize::PlatformDependent
+            if is_pointer(ty) || ty == "usize" || is_callback(model, ty) =>
+        {
+            Some(4)
+        }
         FieldSize::PlatformDependent => {
             let fields = web_field_offsets(model, ty)?;
             let (last, offset) = fields.last()?;
@@ -70,7 +77,7 @@ fn fixed_type_size(model: &ApiModel, ty: &str) -> Option<usize> {
 }
 
 fn fixed_type_align(model: &ApiModel, ty: &str) -> usize {
-    if ty == "usize" || is_pointer(ty) {
+    if ty == "usize" || is_pointer(ty) || is_callback(model, ty) {
         return 4;
     }
     if let Some((inner, _)) = parse_fixed_array(ty) {
@@ -198,6 +205,13 @@ fn js_scalar_type(model: &ApiModel, ty: &str) -> String {
 
 fn is_pointer(ty: &str) -> bool {
     ty.starts_with("*const ") || ty.starts_with("*mut ")
+}
+
+fn is_callback(model: &ApiModel, ty: &str) -> bool {
+    model
+        .types
+        .iter()
+        .any(|candidate| candidate.name == ty && candidate.kind == TypeKind::Callback)
 }
 
 fn base_type(ty: &str) -> &str {

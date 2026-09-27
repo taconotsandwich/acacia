@@ -76,7 +76,7 @@ impl Plugin<'_> {
                     }
                     out.push_str("}\n");
                 }
-                TypeKind::Primitive => unreachable!("rejected by validation"),
+                TypeKind::Primitive | TypeKind::Callback => unreachable!("rejected by validation"),
             }
         }
     }

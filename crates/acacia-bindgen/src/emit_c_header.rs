@@ -21,6 +21,10 @@ pub fn emit_c_header(model: &ApiModel) -> String {
     }
     out.push('\n');
 
+    if model.types.iter().any(|ty| ty.kind == TypeKind::Callback) {
+        out.push_str("#if defined(_WIN32)\n#define ACACIA_CALL __cdecl\n#else\n#define ACACIA_CALL\n#endif\n\n");
+    }
+
     for ty in value_dependency_order(&model.types) {
         match ty.kind {
             TypeKind::Struct => {
@@ -71,6 +75,24 @@ pub fn emit_c_header(model: &ApiModel) -> String {
                     out.push_str(&format!("}} {};\n\n", c_type_name(&ty.name, model)));
                 }
             }
+            TypeKind::Callback => {
+                let parameters = ty
+                    .fields
+                    .iter()
+                    .map(|field| c_declaration(&rust_type_to_c(&field.ty, model), &field.name))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let parameters = if parameters.is_empty() {
+                    "void"
+                } else {
+                    &parameters
+                };
+                out.push_str(&format!(
+                    "typedef {} (ACACIA_CALL *{})({parameters});\n\n",
+                    rust_type_to_c(&ty.returns, model),
+                    c_type_name(&ty.name, model)
+                ));
+            }
             TypeKind::Primitive => {}
         }
     }
@@ -101,15 +123,30 @@ fn value_dependency_order(types: &[TypeDef]) -> Vec<&TypeDef> {
     let mut ordered = Vec::with_capacity(types.len());
     while !remaining.is_empty() {
         let ready = remaining.iter().position(|ty| {
-            ty.fields.iter().all(|field| {
-                let mut dependency = field.ty.as_str();
-                while let Some((element, _)) = parse_fixed_array(dependency) {
-                    dependency = element;
-                }
-                // Pointer fields use the forward declarations; only values need
-                // their complete definition before the containing structure.
-                !remaining.iter().any(|pending| pending.name == dependency)
-            })
+            ty.fields
+                .iter()
+                .map(|field| field.ty.as_str())
+                .chain((ty.kind == TypeKind::Callback).then_some(ty.returns.as_str()))
+                .all(|mut dependency| {
+                    while let Some((element, _)) = parse_fixed_array(dependency) {
+                        dependency = element;
+                    }
+                    let pointer = dependency.starts_with('*');
+                    while let Some(inner) = dependency
+                        .strip_prefix("*const ")
+                        .or_else(|| dependency.strip_prefix("*mut "))
+                    {
+                        dependency = inner;
+                    }
+                    // Struct forward declarations also suffice for callback
+                    // argument/return declarations. Callback and enum aliases
+                    // must already exist, even when referenced through a pointer.
+                    !remaining.iter().any(|pending| {
+                        pending.name == dependency
+                            && !(pending.kind == TypeKind::Struct
+                                && (pointer || ty.kind == TypeKind::Callback))
+                    })
+                })
         });
         let index = ready.unwrap_or_else(|| {
             panic!(

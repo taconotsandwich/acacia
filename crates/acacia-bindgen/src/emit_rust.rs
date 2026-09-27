@@ -1,10 +1,13 @@
 use std::fmt::Write as _;
 
 use crate::loader::ApiModel;
+
+mod callbacks;
 use crate::schema::TypeKind;
 use crate::type_size::{
     FieldSize, compute_struct_size, field_alignment, field_size, to_screaming_snake_case,
 };
+use callbacks::contains_callback;
 
 pub fn emit_rust_assertions(model: &ApiModel) -> String {
     let mut out = String::new();
@@ -64,7 +67,12 @@ pub fn emit_rust_ffi_types(model: &ApiModel) -> String {
         match ty.kind {
             TypeKind::Struct => {
                 writeln!(out, "#[repr(C)]").unwrap();
-                writeln!(out, "#[derive(Clone, Copy, Debug, PartialEq)]").unwrap();
+                let equality = if contains_callback(&ty.name, &model.types, &mut Vec::new()) {
+                    ""
+                } else {
+                    ", PartialEq"
+                };
+                writeln!(out, "#[derive(Clone, Copy, Debug{equality})]").unwrap();
                 writeln!(out, "pub struct {} {{", rust_ffi_name(&ty.name)).unwrap();
                 for field in &ty.fields {
                     let rust_type = ffi_rust_type(&field.ty, &model.types);
@@ -92,6 +100,7 @@ pub fn emit_rust_ffi_types(model: &ApiModel) -> String {
                 writeln!(out, "}}").unwrap();
                 out.push('\n');
             }
+            TypeKind::Callback => callbacks::emit_type(ty, model, &mut out),
             TypeKind::Primitive => {}
         }
     }

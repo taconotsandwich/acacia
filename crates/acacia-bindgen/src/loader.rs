@@ -333,6 +333,9 @@ impl ApiModel {
 
         // Validate type references in struct fields.
         for ty in &self.types {
+            if ty.kind == TypeKind::Callback && !known_types.contains(strip_pointer(&ty.returns)) {
+                return Err(LoadError::UndefinedType(ty.returns.clone()));
+            }
             for slice in &ty.web_borrows {
                 if ty.kind != TypeKind::Struct
                     || !ty.fields.iter().any(|field| {
@@ -371,6 +374,9 @@ impl ApiModel {
     }
 
     fn validate_borrow_tree(&self, ty: &TypeDef, path: &mut Vec<String>) -> Result<(), LoadError> {
+        if ty.kind == TypeKind::Callback {
+            return Ok(());
+        }
         if !path.is_empty() || !ty.web_borrows.is_empty() {
             for field in &ty.fields {
                 if field.ty.starts_with('*')
