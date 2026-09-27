@@ -149,14 +149,17 @@ fn visit_value(
     Ok(())
 }
 pub fn renamed_tag(name: &str, old: &str, new: &str) -> Option<String> {
-    if name == old {
-        Some(new.to_string())
+    let suffix = if name == old {
+        ""
     } else {
         name.strip_prefix(old)
-            .filter(|suffix| suffix.starts_with('.'))
-            .map(|suffix| format!("{new}{suffix}"))
-    }
+            .filter(|suffix| suffix.starts_with('.'))?
+    };
+    let mut renamed = new.to_string();
+    renamed.push_str(suffix);
+    Some(renamed)
 }
+
 pub fn tag_reference_changes(
     project: &Path,
     old: &str,

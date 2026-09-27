@@ -55,12 +55,14 @@ fn rewrite_tag_value(
     value: &mut Value,
     old: &str,
     new: &str,
+    id: &str,
+    field_id: &str,
 ) -> Result<(), super::EditorStateError> {
     match value {
-        Value::Table(table) => rewrite_tags(table, old, new)?,
+        Value::Table(table) => rewrite_tag_table(table, old, new, id, field_id)?,
         Value::Array(values) => {
             for value in values {
-                rewrite_tag_value(value, old, new)?;
+                rewrite_tag_value(value, old, new, id, field_id)?;
             }
         }
         _ => {}
@@ -76,13 +78,23 @@ fn rewrite_tags(
     let key = acacia_api_desc::DescriptorKey::new("acacia.core.Tags").unwrap();
     let id = key.descriptor_id().to_string();
     let field_id = acacia_api_desc::FieldId::from_component_field(&key, "names").to_string();
+    rewrite_tag_table(components, old, new, &id, &field_id)
+}
+
+fn rewrite_tag_table(
+    components: &mut acacia_binary::Table,
+    old: &str,
+    new: &str,
+    id: &str,
+    field_id: &str,
+) -> Result<(), super::EditorStateError> {
     for (component, value) in components.iter_mut() {
-        let field = if component == &id {
+        let field = if component == id {
             value
                 .as_table_mut()
                 .and_then(|table| table.get_mut("fields"))
                 .and_then(Value::as_table_mut)
-                .and_then(|fields| fields.get_mut(&field_id))
+                .and_then(|fields| fields.get_mut(field_id))
         } else if matches!(component.as_str(), "Tags" | "acacia.core.Tags") {
             value
                 .as_table_mut()
@@ -91,31 +103,47 @@ fn rewrite_tags(
             None
         };
         if let Some(names) = field.and_then(Value::as_array_mut) {
-            let mut used = std::collections::BTreeSet::new();
-            for value in names {
-                let invalid = |message| {
-                    super::field_values::invalid_component_input(component, "names", old, message)
-                };
-                let name = value
-                    .as_str()
-                    .ok_or_else(|| invalid("tag names must be strings"))?;
-                let renamed = acacia_project::classification::renamed_tag(name, old, new);
-                if renamed.is_some() && new.is_empty() {
-                    return Err(invalid(
-                        "tag is used in the open world or a cached instance",
-                    ));
-                }
-                let name = renamed.unwrap_or_else(|| name.to_string());
-                if !used.insert(name.clone()) {
-                    return Err(invalid("rename would duplicate a tag membership"));
-                }
-                *value = Value::String(name);
-            }
+            rewrite_tag_names(names, component, old, new)?;
         } else {
-            rewrite_tag_value(value, old, new)?;
+            rewrite_tag_value(value, old, new, id, field_id)?;
         }
     }
     Ok(())
+}
+
+fn rewrite_tag_names(
+    names: &mut [Value],
+    component: &str,
+    old: &str,
+    new: &str,
+) -> Result<(), super::EditorStateError> {
+    let mut used = Vec::new();
+    for value in names {
+        let name = renamed_membership(value.as_str(), &mut used, old, new).map_err(|message| {
+            super::field_values::invalid_component_input(component, "names", old, message)
+        })?;
+        *value = Value::String(name);
+    }
+    Ok(())
+}
+
+fn renamed_membership(
+    name: Option<&str>,
+    used: &mut Vec<String>,
+    old: &str,
+    new: &str,
+) -> Result<String, &'static str> {
+    let name = name.ok_or("tag names must be strings")?;
+    let renamed = acacia_project::classification::renamed_tag(name, old, new);
+    if renamed.is_some() && new.is_empty() {
+        return Err("tag is used in the open world or a cached instance");
+    }
+    let name = renamed.unwrap_or_else(|| name.to_string());
+    if used.contains(&name) {
+        return Err("rename would duplicate a tag membership");
+    }
+    used.push(name.clone());
+    Ok(name)
 }
 
 fn rewrite_source(
@@ -417,3 +445,7 @@ impl super::EditorState {
 #[cfg(test)]
 #[path = "../tests/state/classification.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "../proofs/classification.rs"]
+mod proofs;
