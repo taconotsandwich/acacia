@@ -151,7 +151,8 @@ fn parameter_tables_have_valid_defaults_and_runtime_clamping() {
             );
         }
 
-        for (index, param) in effect.params().iter().copied().enumerate() {
+        let parameters = effect.params().to_vec();
+        for (index, param) in parameters.iter().enumerate() {
             assert!(effect.set_param(index, f32::INFINITY));
             assert_eq!(effect.param(index), Some(param.max));
             assert!(effect.set_param(index, f32::NEG_INFINITY));

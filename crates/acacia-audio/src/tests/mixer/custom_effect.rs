@@ -88,6 +88,90 @@ impl DspEffect for Sleep {
 
 const MASTER: BusId = BusId(0);
 
+struct NamedScale {
+    name: String,
+    parameters: Vec<DspParam>,
+    gain: f32,
+    dropped: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl Drop for NamedScale {
+    fn drop(&mut self) {
+        self.dropped
+            .store(true, std::sync::atomic::Ordering::Release);
+    }
+}
+
+impl DspEffect for NamedScale {
+    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, _: u32) {
+        for sample in &mut buffer[..frames * channels] {
+            *sample *= self.gain;
+        }
+    }
+    fn reset(&mut self) {}
+    fn tail_samples(&self) -> usize {
+        0
+    }
+    fn set_param(&mut self, index: usize, value: f32) -> bool {
+        match crate::dsp::clamp_param(&self.parameters, index, value) {
+            Some(value) => {
+                self.gain = value;
+                true
+            }
+            None => false,
+        }
+    }
+    fn param(&self, index: usize) -> Option<f32> {
+        (index == 0).then_some(self.gain)
+    }
+    fn params(&self) -> &[DspParam] {
+        &self.parameters
+    }
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn kind(&self) -> DspEffectKind {
+        DspEffectKind::Custom
+    }
+}
+
+#[test]
+fn dynamic_parameter_metadata_remains_owned_after_processor_reclamation() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let mut h = Harness::new();
+    let dropped = Arc::new(AtomicBool::new(false));
+    let handle = h
+        .mixer
+        .add_custom_effect(MASTER, |_, _, _| {
+            Box::new(NamedScale {
+                name: String::from("registered scale"),
+                parameters: vec![DspParam {
+                    name: String::from("registered gain").into(),
+                    min: 0.0,
+                    max: 4.0,
+                    default: 1.0,
+                }],
+                gain: 1.0,
+                dropped: Arc::clone(&dropped),
+            })
+        })
+        .unwrap();
+    let metadata = Arc::clone(&h.mixer.effect(handle).unwrap().parameters);
+    let weak = Arc::downgrade(&metadata);
+    h.mixer.set_effect_param(handle, 0, 0.25).unwrap();
+    let operations = measure_memory_operations(|| assert_eq!(h.render(), 0.25));
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    h.mixer.remove_effect(handle).unwrap();
+    let operations = measure_memory_operations(|| assert_eq!(h.render(), 1.0));
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert!(!dropped.load(Ordering::Acquire));
+    assert_eq!(h.engine.drain_reclaims(), 1);
+    assert!(dropped.load(Ordering::Acquire));
+    assert_eq!(metadata[0].name, "registered gain");
+    drop(metadata);
+    assert!(weak.upgrade().is_none());
+}
+
 fn config() -> AudioConfig {
     AudioConfig {
         sample_rate: 1_000,
@@ -186,7 +270,7 @@ fn a_custom_effect_is_built_for_the_live_output_and_tuned_like_a_built_in() {
     assert_eq!(h.mixer.effect_kind(slot), Some(DspEffectKind::Custom));
     assert_eq!(h.mixer.effect_count(MASTER).unwrap(), 1);
     let control = h.mixer.effect(slot).unwrap();
-    assert_eq!(control.parameters, Scale::PARAMS);
+    assert_eq!(control.parameters.as_ref(), Scale::PARAMS);
     assert_eq!(control.values, [1.0]);
     assert_eq!(h.render(), 1.0);
 

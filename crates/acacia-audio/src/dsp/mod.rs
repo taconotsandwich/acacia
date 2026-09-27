@@ -47,9 +47,9 @@ pub const MAX_CHANNELS: usize = 8;
 
 /// One runtime parameter of an effect. `set_param` clamps into `min..=max`
 /// and a constructor starts the value at `default`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DspParam {
-    pub name: &'static str,
+    pub name: std::borrow::Cow<'static, str>,
     pub min: f32,
     pub max: f32,
     pub default: f32,
@@ -58,7 +58,7 @@ pub struct DspParam {
 impl DspParam {
     pub const fn new(name: &'static str, min: f32, max: f32, default: f32) -> Self {
         Self {
-            name,
+            name: std::borrow::Cow::Borrowed(name),
             min,
             max,
             default,
@@ -236,8 +236,8 @@ pub trait DspEffect: Send + 'static {
     /// table.
     fn set_param(&mut self, index: usize, value: f32) -> bool;
     fn param(&self, index: usize) -> Option<f32>;
-    fn params(&self) -> &'static [DspParam];
-    fn name(&self) -> &'static str;
+    fn params(&self) -> &[DspParam];
+    fn name(&self) -> &str;
     fn kind(&self) -> DspEffectKind;
 }
 

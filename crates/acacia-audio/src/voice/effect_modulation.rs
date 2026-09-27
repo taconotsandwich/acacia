@@ -152,7 +152,7 @@ impl EffectModulation {
                     low += a.min(b);
                     high += a.max(b);
                 }
-                let param = effect.params()[base.target.index];
+                let param = &effect.params()[base.target.index];
                 ranges[count] = DspParamRange {
                     index: base.target.index,
                     min: low.clamp(f64::from(param.min), f64::from(param.max)) as f32,
@@ -238,7 +238,7 @@ impl EffectModulationBlock {
                             .map(|(_, amount)| f64::from(amount) * f64::from(values[index]))
                     })
                     .sum();
-                let param = effect.params()[base.target.index];
+                let param = &effect.params()[base.target.index];
                 let value = (f64::from(base.value) + delta)
                     .clamp(f64::from(param.min), f64::from(param.max))
                     as f32;

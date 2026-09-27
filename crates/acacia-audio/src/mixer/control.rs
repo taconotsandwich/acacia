@@ -24,7 +24,7 @@ pub struct EffectControl {
     pub load_state: EffectLoadState,
     pub kind: DspEffectKind,
     pub bypass: bool,
-    pub parameters: &'static [DspParam],
+    pub parameters: Arc<[DspParam]>,
     pub values: Vec<f32>,
 }
 
@@ -36,7 +36,7 @@ impl EffectControl {
             load_state: EffectLoadState::Ready,
             kind: effect.kind(),
             bypass: false,
-            parameters: effect.params(),
+            parameters: effect.params().into(),
             values: (0..effect.params().len())
                 .map(|i| effect.param(i).unwrap_or_default())
                 .collect(),

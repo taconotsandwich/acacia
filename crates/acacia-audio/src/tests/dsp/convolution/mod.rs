@@ -186,7 +186,7 @@ fn loaded_effect_flushes_non_finite_input_and_reports_its_kind() {
 #[test]
 fn parameter_table_clamps_values_and_rejects_unknown_indices() {
     let mut effect = ConvolutionReverb::new(64, 2);
-    for (index, param) in ConvolutionReverb::PARAMS.iter().copied().enumerate() {
+    for (index, param) in ConvolutionReverb::PARAMS.iter().enumerate() {
         assert!(effect.set_param(index, f32::INFINITY));
         assert_eq!(effect.param(index), Some(param.max));
         assert!(effect.set_param(index, f32::NEG_INFINITY));
