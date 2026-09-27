@@ -131,7 +131,7 @@ impl AudioInput {
             #[cfg(feature = "ffi")]
             managed: Default::default(),
             error: None,
-            permission: Permission::default(),
+            permission: Default::default(),
             permission_state: AudioInputPermission::Undetermined,
             permission_notified: AudioInputPermission::Undetermined,
         };
