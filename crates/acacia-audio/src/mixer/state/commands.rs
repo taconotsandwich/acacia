@@ -13,7 +13,13 @@ const MIN_PITCH: f32 = 1.0 / 16.0;
 impl MixerEngine {
     #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
     pub fn apply_command(&mut self, mut command: AudioCommand) -> Result<(), AudioCommand> {
-        if !self.can_accept_command() {
+        let objects = match &command {
+            AudioCommand::PlayGroup(group) => {
+                1 + 2 * group.commands.len().min(crate::command::MAX_GROUP_VOICES)
+            }
+            _ => 2,
+        };
+        if !self.reclaimer.prepare_objects(objects) {
             return Err(command);
         }
         if let Some(queue) = &self.delivery {
@@ -26,7 +32,19 @@ impl MixerEngine {
             return Ok(());
         }
 
+        self.apply_prepared_command(command);
+        Ok(())
+    }
+
+    fn apply_prepared_command(&mut self, command: AudioCommand) {
         match command {
+            AudioCommand::PlayGroup(mut group) => {
+                for slot in &mut group.commands {
+                    self.apply_prepared_command(slot.take().expect("validated group start"));
+                }
+                self.reclaimer
+                    .defer(Reclaim::Command(AudioCommand::PlayGroup(group)));
+            }
             AudioCommand::PlayOscillator {
                 voice_id,
                 oscillator,
@@ -421,7 +439,6 @@ impl MixerEngine {
                 });
             }
         }
-        Ok(())
     }
 
     fn apply_bus_flag_command(&mut self, command: AudioCommand) {

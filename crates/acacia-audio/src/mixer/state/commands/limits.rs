@@ -2,6 +2,18 @@ use super::*;
 
 impl MixerEngine {
     pub(super) fn command_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
+        if let AudioCommand::PlayGroup(group) = command {
+            return group.commands.is_empty()
+                || group.commands.len() > crate::command::MAX_GROUP_VOICES
+                || group.commands.iter().any(|command| match command {
+                    Some(
+                        command @ (AudioCommand::PlayVoice { .. }
+                        | AudioCommand::PlayStream { .. }
+                        | AudioCommand::PlayOscillator { .. }),
+                    ) => self.command_exceeds_render_limits(command),
+                    _ => true,
+                });
+        }
         let modulators = match command {
             AudioCommand::PlayVoice { start, .. }
             | AudioCommand::PlayStream { start, .. }

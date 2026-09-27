@@ -12,9 +12,12 @@ impl AudioEvents {
         rate: f64,
         count: u32,
     ) {
-        let delta = if matches!(instance.definition.instrument, Instrument::Scatterer { .. }) {
-            // A scatterer's timeline schedules emissions, including the silence
-            // between clips. Individual clips keep independent pitched playheads.
+        let delta = if matches!(
+            instance.definition.instrument,
+            Instrument::Scatterer { .. } | Instrument::Layered { .. }
+        ) {
+            // Multiple clips have independent pitched playheads. Their shared
+            // timeline follows output time, including gaps between emissions.
             let last = instance.last_sample.replace(sample).unwrap_or(sample);
             let previous = instance.timeline;
             let complete = instance.spawned >= count

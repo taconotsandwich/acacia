@@ -59,13 +59,17 @@ impl Asset for AudioEventDefinition {
 impl AudioEventDefinition {
     /// Asset references used by importers, including per-voice impulse responses.
     pub fn asset_references_mut(&mut self) -> Vec<&mut String> {
-        let clips = match &mut self.instrument {
-            Instrument::Single { clip } => std::slice::from_mut(clip),
-            Instrument::Multi { clips, .. } | Instrument::Scatterer { clips, .. } => clips,
-            Instrument::Programmer { .. } => &mut [],
-        };
         #[allow(unused_mut)]
-        let mut references: Vec<_> = clips.iter_mut().collect();
+        let mut references: Vec<_> = match &mut self.instrument {
+            Instrument::Layered { layers } => {
+                layers.iter_mut().map(|layer| &mut layer.clip).collect()
+            }
+            Instrument::Single { clip } => vec![clip],
+            Instrument::Multi { clips, .. } | Instrument::Scatterer { clips, .. } => {
+                clips.iter_mut().collect()
+            }
+            Instrument::Programmer { .. } => Vec::new(),
+        };
         #[cfg(feature = "convolution")]
         for effect in &mut self.effects {
             if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &mut effect.effect

@@ -152,6 +152,7 @@ impl AudioEvents {
         instance.played_seconds = 0.0;
         instance.initial_markers_sent = false;
         instance.pending_clip = None;
+        instance.pending_layers.clear();
         instance.spawned = 0;
         instance.next_spawn = 0.0;
         instance.key_off = false;
@@ -272,8 +273,13 @@ impl AudioEvents {
             return Err(invalid("timeline position must be finite and non-negative"));
         }
         let instance = self.instance_mut(id)?;
-        if matches!(instance.definition.instrument, Instrument::Scatterer { .. }) {
-            return Err(invalid("scatterer events have no seekable timeline"));
+        if matches!(
+            instance.definition.instrument,
+            Instrument::Scatterer { .. } | Instrument::Layered { .. }
+        ) {
+            return Err(invalid(
+                "scatterer and layered events have no seekable timeline",
+            ));
         }
         instance.seek = Some(seconds);
         instance.timeline = seconds;

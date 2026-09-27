@@ -11,11 +11,31 @@ pub enum SelectionMode {
     RandomNoRepeat,
 }
 
+/// One clip in a synchronized layered instrument. Volume and pitch multiply
+/// the event controls. All layers start on the same DSP sample.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EventLayer {
+    pub clip: String,
+    #[serde(default = "unity")]
+    pub volume: f32,
+    #[serde(default = "unity")]
+    pub pitch: f32,
+}
+
+fn unity() -> f32 {
+    1.0
+}
+
 /// What an event plays. Clip references are asset paths that instances
 /// resolve when they start; the definition never holds clip data.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Instrument {
+    /// Up to sixteen clips, loaded and submitted together. The event timeline
+    /// measures output time; each layer keeps its own pitched clip playhead.
+    Layered {
+        layers: Vec<EventLayer>,
+    },
     Single {
         clip: String,
     },
@@ -37,6 +57,27 @@ pub enum Instrument {
 impl Instrument {
     pub fn validate(&self) -> Result<(), AudioError> {
         match self {
+            Self::Layered { layers } => {
+                if layers.is_empty() || layers.len() > crate::command::MAX_GROUP_VOICES {
+                    return Err(AudioError::InvalidEvent(
+                        "layers: must contain one to sixteen clips".into(),
+                    ));
+                }
+                for (index, layer) in layers.iter().enumerate() {
+                    non_empty(&format!("layers[{index}].clip"), &layer.clip)?;
+                    if !layer.volume.is_finite() || layer.volume < 0.0 {
+                        return Err(AudioError::InvalidEvent(format!(
+                            "layers[{index}].volume: must be finite and non-negative"
+                        )));
+                    }
+                    if !layer.pitch.is_finite() || !(1.0 / 16.0..=4.0).contains(&layer.pitch) {
+                        return Err(AudioError::InvalidEvent(format!(
+                            "layers[{index}].pitch: must be between 1/16 and 4"
+                        )));
+                    }
+                }
+                Ok(())
+            }
             Self::Single { clip } => non_empty("clip", clip),
             Self::Multi { clips, .. } => validate_clips(clips),
             Self::Scatterer {

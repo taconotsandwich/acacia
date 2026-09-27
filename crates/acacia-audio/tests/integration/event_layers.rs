@@ -1,0 +1,98 @@
+use super::*;
+
+#[test]
+fn layered_assets_use_the_existing_event_abi_for_playback_and_controls() {
+    let (mut world, receiver) = audio_world();
+    world.insert_resource(AudioEvents::default());
+    let definition: AudioEventDefinition = toml::from_str(
+        r#"
+name = "layers"
+bus = "Master"
+priority = 128
+max_instances = 2
+stealing = "oldest"
+[instrument]
+type = "layered"
+[[instrument.layers]]
+clip = "tone"
+volume = 0.25
+[[instrument.layers]]
+clip = "tone"
+volume = 0.5
+pitch = 2.0
+"#,
+    )
+    .unwrap();
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(definition);
+    let asset = alloc_asset_handle(UntypedHandle::from_typed(&handle));
+    let clip = Handle::new(AssetId::new());
+    clip.set_loading();
+    clip.set_loaded(AudioClip::buffered(
+        vec![0.5; 512].into(),
+        48_000,
+        1,
+        512,
+        512.0 / 48_000.0,
+    ));
+    let update = |world: &mut World| {
+        let mut events = world.remove_resource::<AudioEvents>().unwrap();
+        let mut audio = world.remove_resource::<AudioState>().unwrap();
+        let mut mixer = world.remove_resource::<AudioMixer>().unwrap();
+        let beat = BeatClock::new(world.resource::<AudioClock>().0.clone());
+        events.update(&mut audio, &mut mixer, &beat, |path| {
+            assert_eq!(path, "tone");
+            Ok(clip.clone())
+        });
+        world.insert_resource(events);
+        world.insert_resource(audio);
+        world.insert_resource(mixer);
+    };
+    enter_world(&mut world, |scope| {
+        let id = create(asset);
+        release_asset_handle(asset).unwrap();
+        assert_eq!(acacia_audio_event_set_volume(id, 0.5), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_set_pitch(id, 0.5), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
+        scope.with_mut(update);
+        assert_eq!(receiver.len(), 1);
+        let command = receiver.recv().unwrap();
+        assert!(matches!(&command, AudioCommand::PlayGroup(_)));
+        #[cfg(feature = "test-support")]
+        {
+            let mut engine =
+                acacia_audio::testing::MixerEngine::new_from_config(&AudioConfig::default());
+            engine.apply_command(command).unwrap();
+            let mut output = [0.0; 16];
+            engine.render(&mut output, 8, 2, 48_000);
+            let expected = 0.5 * std::f32::consts::FRAC_1_SQRT_2 * 0.375;
+            assert!(output.iter().all(|sample| (sample - expected).abs() < 1e-6));
+        }
+        assert_eq!(acacia_audio_event_pause(id), StatusCode::Ok);
+        scope.with_mut(update);
+        assert_eq!(receiver.len(), 2);
+        assert!(
+            receiver
+                .try_iter()
+                .all(|command| matches!(command, AudioCommand::PauseVoice { .. }))
+        );
+        assert_eq!(acacia_audio_event_resume(id), StatusCode::Ok);
+        scope.with_mut(update);
+        assert_eq!(receiver.len(), 2);
+        assert!(
+            receiver
+                .try_iter()
+                .all(|command| matches!(command, AudioCommand::ResumeVoice { .. }))
+        );
+        assert_eq!(acacia_audio_event_stop(id, 0, 0), StatusCode::Ok);
+        scope.with_mut(update);
+        assert_eq!(receiver.len(), 2);
+        assert!(
+            receiver
+                .try_iter()
+                .all(|command| matches!(command, AudioCommand::StopVoice { .. }))
+        );
+    })
+    .expect("no world is bound");
+}

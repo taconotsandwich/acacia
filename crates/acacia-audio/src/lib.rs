@@ -98,8 +98,8 @@ pub use error::AudioError;
 pub use event::{
     ActiveSnapshot, AudioEventDefinition, AudioEventId, AudioEvents, AudioNotice, Automation,
     AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, EffectParamMix, EventInstance,
-    EventState, Instrument, Marker, ParameterDefinition, ParameterFlags, ParameterKind, Region,
-    SelectionMode, SnapshotData, StealingMode, Timeline, blend,
+    EventLayer, EventState, Instrument, Marker, ParameterDefinition, ParameterFlags, ParameterKind,
+    Region, SelectionMode, SnapshotData, StealingMode, Timeline, blend,
 };
 #[cfg(all(not(test), target_os = "android"))]
 pub use input::set_android_activity;
@@ -154,7 +154,7 @@ pub use stream::buffers::StreamBufferOptions;
 pub use stream::decoder::AudioDecoder;
 pub use voice::{
     fade::{Fade, FadeCurve, FadePoint, FadeShape},
-    modulation::{LfoWaveform, ModulationTarget, Modulator, ModulatorSource, MAX_MODULATORS},
+    modulation::{LfoWaveform, MAX_MODULATORS, ModulationTarget, Modulator, ModulatorSource},
     oscillator::OscillatorOptions,
     pool::VoicePool,
     scoring::{VirtualVoice, compute_voice_score},

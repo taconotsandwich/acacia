@@ -9,6 +9,8 @@ mod effects;
 #[cfg(feature = "ffi")]
 #[path = "runtime/ffi_notices.rs"]
 mod ffi_notices;
+#[path = "runtime/layers.rs"]
+mod layers;
 #[path = "runtime/modulation.rs"]
 mod modulation;
 #[path = "runtime/routing.rs"]

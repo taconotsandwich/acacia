@@ -9,6 +9,7 @@ mod effects;
 pub(crate) mod forward;
 pub mod instance;
 pub mod instrument;
+mod layers;
 mod modulation;
 pub mod notices;
 pub mod parameter;
@@ -28,7 +29,7 @@ pub use runtime::AudioEvents;
 
 pub use automation::{Automation, AutomationTarget};
 pub use definition::{AudioEventDefinition, AudioEventLoader, StealingMode};
-pub use instrument::{Instrument, SelectionMode};
+pub use instrument::{EventLayer, Instrument, SelectionMode};
 pub use parameter::{BuiltinParameter, ParameterDefinition, ParameterFlags, ParameterKind};
 pub use snapshot::{
     ActiveSnapshot, AudioSnapshotLoader, BlendedMix, BusVolumeMix, EffectParamMix, SnapshotData,

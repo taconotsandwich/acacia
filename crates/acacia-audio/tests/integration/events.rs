@@ -13,6 +13,8 @@ use acacia_scripting_core::{FfiAudioModulator, FfiVec2, FfiVec3, StatusCode};
 
 #[path = "event_effects.rs"]
 mod effects;
+#[path = "event_layers.rs"]
+mod layers;
 
 fn asset() -> u64 {
     asset_with_effects(Vec::new())

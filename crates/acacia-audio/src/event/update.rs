@@ -112,6 +112,9 @@ impl AudioEvents {
         }
         let (volume, pitch) = self.apply_automation(instance, mixer)?;
         for voice in &mut instance.voices {
+            let volume =
+                (f64::from(volume) * f64::from(voice.layer_volume)).min(f64::from(f32::MAX)) as f32;
+            let pitch = (pitch * voice.layer_pitch).clamp(1.0 / 16.0, 4.0);
             super::effects::sync_effects(voice.id, &instance.effects, audio)?;
             super::routing::sync_sends(voice, &instance.sends, audio)?;
             for (slot, (current, desired)) in voice
@@ -167,6 +170,13 @@ impl AudioEvents {
             instance.seek = None;
         }
         if instance.paused {
+            return Ok(());
+        }
+        if matches!(instance.definition.instrument, Instrument::Layered { .. }) {
+            self.start_layers(instance, audio, mixer, beat, resolve, volume, pitch)?;
+            if instance.spawned != 0 && instance.voices.is_empty() {
+                self.finish_instance(id, instance);
+            }
             return Ok(());
         }
         for _ in 0..64 {
@@ -237,6 +247,8 @@ impl AudioEvents {
             };
             let voice = audio.play_event_voice(&clip, &options, instance.key_off)?;
             instance.voices.push(EventVoice {
+                layer_volume: 1.0,
+                layer_pitch: 1.0,
                 sends: instance.sends,
                 modulators: instance.modulators,
                 id: voice,
@@ -312,7 +324,7 @@ impl AudioEvents {
                         .or_default();
                     &clips[selection.choose(SelectionMode::Random, clips.len(), &mut self.random)]
                 }
-                Instrument::Programmer { .. } => unreachable!(),
+                Instrument::Programmer { .. } | Instrument::Layered { .. } => unreachable!(),
             };
             instance.pending_clip = Some(resolve(path)?);
         }
@@ -332,6 +344,7 @@ impl AudioEvents {
     fn finish_instance(&mut self, id: AudioEventId, instance: &mut EventInstance) {
         instance.state = EventState::Stopped;
         instance.pending_clip = None;
+        instance.pending_layers.clear();
         instance.seek = None;
         instance.programmer_clip = None;
         instance.reset_parameters();
@@ -366,7 +379,7 @@ impl AudioEvents {
     }
 }
 
-fn offset_placement(
+pub(super) fn offset_placement(
     placement: Option<crate::Placement>,
     position: Option<glam::Vec3>,
     offset: glam::Vec3,

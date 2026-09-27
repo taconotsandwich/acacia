@@ -18,6 +18,8 @@ pub enum EventState {
 }
 
 pub(super) struct EventVoice {
+    pub layer_volume: f32,
+    pub layer_pitch: f32,
     pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub id: VoiceId,
@@ -64,6 +66,7 @@ pub struct EventInstance {
     pub(super) error: Option<String>,
     pub(super) previous_position: Option<glam::Vec3>,
     pub(super) position: Option<glam::Vec3>,
+    pub(super) pending_layers: Vec<acacia_loader::Handle<AudioClip>>,
     pub(super) pending_clip: Option<acacia_loader::Handle<AudioClip>>,
     pub(super) pending_offset: glam::Vec3,
 }
@@ -116,6 +119,7 @@ impl EventInstance {
             error: None,
             previous_position: None,
             position: None,
+            pending_layers: Vec::new(),
             pending_clip: None,
             pending_offset: glam::Vec3::ZERO,
         }

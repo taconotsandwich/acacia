@@ -11,6 +11,8 @@ use crate::voice::source::VoiceState;
 use crate::{AudioClip, AudioClipData, AudioError, Placement, PlayOptions, VoiceId};
 
 mod command;
+mod group;
+mod prepare;
 
 const MAX_SOURCE_CHANNELS: u16 = 8;
 const MAX_RATE_RATIO: f32 = 4.0;
@@ -46,191 +48,30 @@ impl AudioState {
         key_off: bool,
     ) -> Result<VoiceId, AudioError> {
         self.reconcile_voices();
-        let output_sample_rate = self.clock.sample_rate();
-        source
-            .validate(output_sample_rate, options)
-            .inspect_err(|_| self.diagnostics.reject_voice())?;
-        let (sample_rate, total_frames) = source.format(output_sample_rate);
-        validate_options(options)?;
-        if options.marker_positions.len() > 4096
-            || options
-                .marker_positions
-                .iter()
-                .any(|position| !position.is_finite() || *position < 0.0)
+        let mut prepared = self.prepare_source(source, options, key_off)?;
+        if self
+            .try_send(prepared.command.take().expect("prepared start"))
+            .is_err()
         {
-            return Err(AudioError::InvalidParameter {
-                name: "marker positions",
-                reason: "at most 4096 finite, non-negative positions are supported",
-            });
-        }
-        let cue_markers = source
-            .clip()
-            .filter(|_| options.use_clip_markers && options.marker_positions.is_empty())
-            .map(|clip| clip.metadata.cues.as_slice());
-        if cue_markers.is_some_and(|cues| {
-            cues.len() > 4096 || cues.iter().any(|cue| cue.frame > total_frames)
-        }) {
-            return Err(AudioError::InvalidParameter {
-                name: "clip cues",
-                reason: "at most 4096 cues within the clip are supported",
-            });
-        }
-        let (position, tracked_source) = placement_details(options.placement);
-        if position.is_some_and(|position| !position.is_finite()) {
-            return Err(AudioError::InvalidParameter {
-                name: "position",
-                reason: "must be finite",
-            });
-        }
-        let attenuation = position.map(|_| options.attenuation.clone().unwrap_or_default());
-        let spatial = position
-            .zip(attenuation.as_ref())
-            .map(|(position, attenuation)| SpatialParams {
-                position,
-                velocity: Vec3::ZERO,
-                min_distance: attenuation.min_distance,
-                max_distance: attenuation.max_distance,
-                attenuation_model: attenuation.model.clone(),
-                cone: options.cone,
-                occlusion: options.occlusion,
-            });
-        let voice_position = position.unwrap_or(Vec3::ZERO);
-        let (min_distance, max_distance, attenuation_model) = attenuation
-            .map(|attenuation| {
-                (
-                    attenuation.min_distance,
-                    attenuation.max_distance,
-                    attenuation.model,
-                )
-            })
-            .unwrap_or((
-                1.0,
-                100.0,
-                crate::spatial::attenuation::AttenuationModel::Linear,
-            ));
-        let pitch = options.pitch.clamp(MIN_PITCH, MAX_PITCH);
-        let mut start_frame =
-            (f64::from(options.start_seconds) * f64::from(sample_rate)).min(u64::MAX as f64) as u64;
-        let loop_region = options
-            .loop_region
-            .clone()
-            .or_else(|| options.looping.then_some(0..total_frames));
-        if let Some(region) = &loop_region {
-            if region.start >= region.end
-                || region.end > total_frames
-                || region.end > u64::MAX / u64::from(source.clip().map_or(1, |clip| clip.channels))
-            {
-                return Err(AudioError::InvalidParameter {
-                    name: "loop region",
-                    reason: "must be a non-empty source-frame range within the clip",
-                });
-            }
-            if start_frame >= region.end {
-                start_frame =
-                    region.start + (start_frame - region.start) % (region.end - region.start);
-            }
-        }
-        let voice = VirtualVoice {
-            id: VoiceId(0),
-            position: voice_position,
-            velocity: Vec3::ZERO,
-            volume: options.volume,
-            pitch,
-            pan: options.pan,
-            priority: options.priority,
-            min_distance,
-            max_distance,
-            attenuation_model,
-            state: VoiceState::Playing,
-            bus: options.bus,
-            playback_position: start_frame,
-        };
-        let spatializer = self
-            .spatializers
-            .prepare(options.spatializer.as_deref(), output_sample_rate)?;
-        let preset = self.prepare_voice_preset(
-            options
-                .preset
-                .as_ref()
-                .unwrap_or(&crate::VoicePreset::default()),
-        )?;
-        let Some(allocation) = self.voice_pool.allocate_reversible(voice) else {
-            self.diagnostics.reject_voice();
-            return Err(AudioError::NoVoiceSlot);
-        };
-        let voice_id = allocation.id;
-        let start_seconds = start_frame as f64 / f64::from(sample_rate);
-        let offset = if source
-            .clip()
-            .is_some_and(|clip| matches!(clip.data, AudioClipData::Streaming { .. }))
-            && loop_region.is_none()
-        {
-            start_seconds
-        } else {
-            0.0
-        };
-        let monitor = match cue_markers {
-            Some(cues) => crate::VoiceMonitor::from_cues(cues, sample_rate, start_seconds, offset),
-            None => crate::VoiceMonitor::new(
-                &options.marker_positions,
-                sample_rate,
-                start_seconds,
-                offset,
-            ),
-        };
-        let tracked = TrackedVoice {
-            modulators: preset.modulators,
-            oscillator: source.oscillator(),
-            fade_points: Default::default(),
-            pcm: std::array::from_fn(|_| None),
-            sends: preset.sends,
-            effects: preset.controls,
-            monitor: monitor.clone(),
-            clip: source.clip().cloned(),
-            looping: loop_region.is_some(),
-            loop_region: loop_region.clone(),
-        };
-        let start = VoiceStart {
-            key_off,
-            modulators: preset.modulators,
-            effects: preset.chain,
-            sends: preset.sends,
-            spatializer,
-            monitor: Some(monitor),
-            bus: options.bus,
-            priority: options.priority,
-            start_at: options.start_at,
-            start_frame,
-            looping: loop_region.is_some(),
-            loop_region,
-            fade_in: options.fade_in,
-            volume: options.volume,
-            pitch,
-            pan: options.pan,
-            spatial,
-        };
-        let command = match self.play_command(source, voice_id, start) {
-            Ok(command) => command,
-            Err(error) => {
-                self.voice_pool.rollback(allocation);
-                return Err(error);
-            }
-        };
-        if self.try_send(command).is_err() {
-            self.voice_pool.rollback(allocation);
+            self.voice_pool.rollback(prepared.allocation);
             return Err(AudioError::CommandQueueFull);
         }
-        self.tracked_voices.insert(voice_id, tracked);
+        Ok(self.accept_voice(prepared, options))
+    }
+
+    fn accept_voice(&mut self, prepared: prepare::PreparedVoice, options: &PlayOptions) -> VoiceId {
+        let voice_id = prepared.allocation.id;
+        self.tracked_voices.insert(voice_id, prepared.tracked);
         if let Some(preset) = &options.preset {
             self.queue_preset_impulses(voice_id, preset);
         }
-        if let Some(source) = tracked_source {
+        if let Some(source) = prepared.tracked_source {
             self.tracked_audio_sources
                 .entry(source)
                 .or_default()
                 .push(voice_id);
         }
-        Ok(voice_id)
+        voice_id
     }
 
     pub fn key_off(&self, voice_id: VoiceId) -> Result<(), AudioError> {

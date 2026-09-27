@@ -80,8 +80,21 @@ impl Default for VoiceStart {
     }
 }
 
+pub(crate) const MAX_GROUP_VOICES: usize = 16;
+
+/// Prepared starts owned by one event. Constructed by the event runtime.
+#[derive(Debug)]
+pub struct VoiceGroup {
+    pub(crate) commands: Box<[Option<AudioCommand>]>,
+}
+
 impl AudioCommand {
     pub(crate) fn route_delivery(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue) {
+        if let Self::PlayGroup(group) = self {
+            for command in group.commands.iter_mut().flatten() {
+                command.route_delivery(queue.clone());
+            }
+        }
         if let Self::PlayStream {
             stream, release, ..
         }
@@ -103,6 +116,11 @@ impl AudioCommand {
         }
     }
     pub(crate) fn report_retired(&self, state: crate::PlaybackState, sample: u64) {
+        if let Self::PlayGroup(group) = self {
+            for command in group.commands.iter().flatten() {
+                command.report_retired(state, sample);
+            }
+        }
         if let Self::PlayVoice { start, .. }
         | Self::PlayStream { start, .. }
         | Self::PlayOscillator { start, .. } = self
@@ -116,6 +134,7 @@ impl AudioCommand {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum AudioCommand {
+    PlayGroup(VoiceGroup),
     PlayOscillator {
         voice_id: VoiceId,
         oscillator: crate::OscillatorOptions,

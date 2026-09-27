@@ -62,11 +62,15 @@ impl Reclaimer {
     }
 
     pub(crate) fn prepare_command(&mut self) -> bool {
+        self.prepare_objects(2)
+    }
+
+    pub(crate) fn prepare_objects(&mut self, objects: usize) -> bool {
         self.retry_pending();
         // Keep room for every active and scheduled voice even if the worker
-        // stops draining. A command can retire at most two additional objects.
+        // stops draining, as well as every object the command can retire.
         let available = self.pending.iter().filter(|slot| slot.is_none()).count();
-        if available >= self.voice_reserve + 2 {
+        if available >= self.voice_reserve + objects {
             true
         } else {
             self.diagnostics.record_reclaim_overflow();
