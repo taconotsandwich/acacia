@@ -80,6 +80,7 @@ impl FormatAdapter {
         })
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn source_frames(&self, device_frames: usize) -> usize {
         // Include the maximum fractional phase retained from the previous port.
         streaming_input_frames(
