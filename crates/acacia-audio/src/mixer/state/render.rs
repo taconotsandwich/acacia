@@ -277,7 +277,7 @@ fn render_voice_to_scratch(
         None => 1.0,
     };
     let pitch = (voice.pitch * doppler).clamp(1.0 / 16.0, shape.max_pitch);
-    let effective_src_rate = effective_source_rate(voice.clip_sample_rate, pitch);
+    let mut effective_src_rate = effective_source_rate(voice.clip_sample_rate, pitch);
     let frame_channels = u64::from(voice.clip_channels);
     let progress_start = (voice.playback_position / frame_channels) as f64 + voice.resample_phase;
     let progress_loop = voice.loop_region.clone().or_else(|| {
@@ -345,7 +345,7 @@ fn render_voice_to_scratch(
             let rendered_frames = scratch.channel_matched.len() / shape.channels;
             let next_source_position = resample::snap_source_frame(
                 voice.resample_phase
-                    + rendered_frames as f64 * effective_src_rate as f64 / shape.sample_rate as f64,
+                    + rendered_frames as f64 * effective_src_rate / shape.sample_rate as f64,
             );
             let consumed_frames = (next_source_position.floor() as usize).min(decoded_frames);
             voice
@@ -383,7 +383,11 @@ fn render_voice_to_scratch(
                 stream::StreamRenderResult::Rendered {
                     finished,
                     underrun_frames,
-                } => (finished, underrun_frames),
+                    source_rate,
+                } => {
+                    effective_src_rate = source_rate;
+                    (finished, underrun_frames)
+                }
             }
         }
     };
@@ -398,7 +402,7 @@ fn render_voice_to_scratch(
                 start: progress_start / rate,
                 end: ((voice.playback_position / frame_channels) as f64 + voice.resample_phase)
                     / rate,
-                step: f64::from(effective_src_rate) / f64::from(shape.sample_rate) / rate,
+                step: effective_src_rate / f64::from(shape.sample_rate) / rate,
                 frames: scratch.channel_matched.len() / shape.channels,
                 dsp_sample: shape.dsp_sample,
                 loop_region: progress_loop
@@ -511,6 +515,6 @@ fn copy_buffer_frames(
     }
 }
 
-fn effective_source_rate(clip_sample_rate: u32, pitch: f32) -> u32 {
-    (f64::from(clip_sample_rate) * f64::from(pitch)).max(1.0) as u32
+fn effective_source_rate(clip_sample_rate: u32, pitch: f32) -> f64 {
+    (f64::from(clip_sample_rate) * f64::from(pitch)).clamp(1.0, f64::from(u32::MAX))
 }

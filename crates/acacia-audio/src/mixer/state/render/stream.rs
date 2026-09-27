@@ -6,13 +6,14 @@ pub(super) enum StreamRenderResult {
     Rendered {
         finished: bool,
         underrun_frames: u64,
+        source_rate: f64,
     },
 }
 
 pub(super) fn render_stream(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
-    source_rate: u32,
+    source_rate: f64,
     scratch: &mut RenderScratch,
 ) -> StreamRenderResult {
     let VoiceSampleSource::Stream(stream) = &mut voice.sample_source else {
@@ -32,6 +33,13 @@ pub(super) fn render_stream(
             return StreamRenderResult::Skipped;
         }
     }
+    let source_rate = stream.drift_source_rate(
+        source_rate,
+        shape.frames,
+        shape.sample_rate,
+        shape.dsp_sample,
+        f64::from(voice.clip_sample_rate) * f64::from(shape.max_pitch),
+    );
     let input_frames = streaming_input_frames(
         shape.frames,
         voice.resample_phase,
@@ -94,6 +102,7 @@ pub(super) fn render_stream(
         return StreamRenderResult::Rendered {
             finished: false,
             underrun_frames: stream.underrun_frames() - underruns_before,
+            source_rate,
         };
     }
     let usable = (scratch.decoded.len() / channels).saturating_sub(if ended {
@@ -131,11 +140,10 @@ pub(super) fn render_stream(
     }
     let underrun_frames = stream.underrun_frames() - underruns_before;
     let next_source = resample::snap_source_frame(
-        voice.resample_phase
-            + rendered as f64 * f64::from(source_rate) / f64::from(shape.sample_rate),
+        voice.resample_phase + rendered as f64 * source_rate / f64::from(shape.sample_rate),
     );
     let consumed = (next_source.floor() as usize).min(scratch.decoded.len() / channels);
-    let step = f64::from(source_rate) / f64::from(shape.sample_rate);
+    let step = source_rate / f64::from(shape.sample_rate);
     let body_output = until_release.map_or(rendered, |remaining| {
         (((remaining as f64 - voice.resample_phase) / step)
             .ceil()
@@ -191,5 +199,6 @@ pub(super) fn render_stream(
     StreamRenderResult::Rendered {
         finished,
         underrun_frames,
+        source_rate,
     }
 }

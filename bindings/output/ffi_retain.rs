@@ -271,6 +271,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_input_get_format();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_get_monitor_drift();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_input_get_monitor_voice();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_input_get_permission();
@@ -2708,6 +2710,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_input_get_error as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_input_get_format as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_get_monitor_drift as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_input_get_monitor_voice as *const () as usize);
     #[cfg(feature = "acacia-audio")]

@@ -89,9 +89,10 @@ pub use event::{
 #[cfg(all(not(test), target_os = "android"))]
 pub use input::set_android_activity;
 pub use input::{
-    AudioInput, AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions,
-    AudioInputOptions, AudioInputPermission, AudioInputPosition, AudioInputRead, AudioInputSession,
-    AudioInputSessionId, AudioInputTimestampSource,
+    AudioInput, AudioInputDiagnostics, AudioInputDriftOptions, AudioInputDriftStatus,
+    AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
+    AudioInputPosition, AudioInputRead, AudioInputSession, AudioInputSessionId,
+    AudioInputTimestampSource,
 };
 #[cfg(test)]
 use mixer::MixerEngine;

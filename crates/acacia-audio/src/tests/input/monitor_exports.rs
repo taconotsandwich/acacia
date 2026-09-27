@@ -44,7 +44,18 @@ fn a_monitor_plays_the_capture_and_stops_behind_its_fade() {
 
         let mut voice = 0;
         assert_eq!(
-            acacia_audio_input_monitor(session, 0, 0.5, 200, 100, 2, 20, Out::from(&mut voice)),
+            acacia_audio_input_monitor(
+                session,
+                0,
+                0.5,
+                200,
+                100,
+                2,
+                20,
+                1000.0,
+                2.0,
+                Out::from(&mut voice)
+            ),
             StatusCode::Ok
         );
         let Ok(AudioCommand::PlayStream {
@@ -104,7 +115,7 @@ fn a_monitor_is_refused_before_anything_reaches_the_mixer() {
         let mut voice = u32::MAX;
 
         assert_eq!(
-            acacia_audio_input_monitor(session, 0, 1.0, 128, 0, 0, 20, Out::null()),
+            acacia_audio_input_monitor(session, 0, 1.0, 128, 0, 0, 20, 1000.0, 2.0, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: null pointer");

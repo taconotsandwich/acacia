@@ -38,7 +38,7 @@ fn response_matches_analytic_bandlimited_signals_and_rejects_aliases() {
             ResampleSpec {
                 history: &[],
                 input_channels: 1,
-                source_rate,
+                source_rate: f64::from(source_rate),
                 output_rate,
                 source_phase: 0.0,
                 output_channels: 1,
@@ -88,7 +88,8 @@ fn measure_sixty_four_stereo_conversions_per_callback() {
     prepare_resampling();
     let mut scratch = ResampleScratch::default();
     for source_rate in [44_100, 96_000, 192_000, 763_200, 765_017, 768_000] {
-        let input = vec![0.25; streaming_input_frames(512, 0.37, source_rate, 48_000) * 2];
+        let input =
+            vec![0.25; streaming_input_frames(512, 0.37, f64::from(source_rate), 48_000) * 2];
         let mut output = Vec::with_capacity(1024);
         let mut maximum = std::time::Duration::ZERO;
         let operations = measure_memory_operations(|| {
@@ -100,7 +101,7 @@ fn measure_sixty_four_stereo_conversions_per_callback() {
                         ResampleSpec {
                             history: &[],
                             input_channels: 2,
-                            source_rate,
+                            source_rate: f64::from(source_rate),
                             output_rate: 48_000,
                             source_phase: 0.37,
                             output_channels: 2,
@@ -161,7 +162,7 @@ fn filter_history_preserves_signal_across_callback_sizes_and_pitch_changes() {
                 ResampleSpec {
                     history: &[],
                     input_channels: channels,
-                    source_rate,
+                    source_rate: f64::from(source_rate),
                     output_rate: 48_000,
                     source_phase: consumed_total as f64 + phase,
                     output_channels: channels,
@@ -170,14 +171,14 @@ fn filter_history_preserves_signal_across_callback_sizes_and_pitch_changes() {
                 &mut expected,
                 &mut scratch,
             );
-            let count = streaming_input_frames(block, phase, source_rate, 48_000);
+            let count = streaming_input_frames(block, phase, f64::from(source_rate), 48_000);
             let chunk = &input[consumed_total * channels..(consumed_total + count) * channels];
             convert_source_format_into(
                 chunk,
                 ResampleSpec {
                     history: history.samples(),
                     input_channels: channels,
-                    source_rate,
+                    source_rate: f64::from(source_rate),
                     output_rate: 48_000,
                     source_phase: phase,
                     output_channels: channels,

@@ -19,16 +19,19 @@ const BLOCK: usize = 96;
 const RING_FRAMES: usize = 4_800;
 
 /// The game side, the device callback, and the mixer of one capture.
-struct Rig {
-    input: AudioInputSession,
-    writer: CaptureWriter,
-    audio: AudioState,
+pub(super) struct Rig {
+    pub(super) input: AudioInputSession,
+    pub(super) writer: CaptureWriter,
+    pub(super) audio: AudioState,
     commands: Receiver<AudioCommand>,
-    mixer: MixerEngine,
+    pub(super) mixer: MixerEngine,
 }
 
-fn rig(device_sample_rate: u32, device_channels: u16) -> Rig {
-    let config = AudioConfig::default();
+pub(super) fn rig(device_sample_rate: u32, device_channels: u16) -> Rig {
+    let config = AudioConfig {
+        buffer_size: BLOCK as u32,
+        ..Default::default()
+    };
     let (sender, commands) = crossbeam_channel::bounded(8);
     let (writer, reader) = ring(RING_FRAMES, usize::from(device_channels), &clock(RATE));
     let input = AudioInputSession::with_capture(
@@ -56,7 +59,7 @@ impl Rig {
         voice
     }
 
-    fn apply_commands(&mut self) {
+    pub(super) fn apply_commands(&mut self) {
         while let Ok(command) = self.commands.try_recv() {
             assert!(self.mixer.apply_command(command).is_ok());
         }

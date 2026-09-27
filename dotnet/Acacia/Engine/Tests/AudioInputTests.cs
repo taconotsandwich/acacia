@@ -65,6 +65,7 @@ public class AudioInputTests
         Assert.Equal((byte)128, monitor.Priority);
         Assert.Equal(AudioFade.Immediate, monitor.FadeIn);
         Assert.Equal(20u, monitor.LatencyMs);
+        Assert.Equal(new AudioInputDriftOptions(), monitor.Drift);
     }
 
     [Fact]
@@ -86,6 +87,10 @@ public class AudioInputTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { FadeIn = new AudioFade { Seconds = -1f } }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { FadeIn = new AudioFade { Shape = (FadeShape)9 } }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioInputSession(1).StopMonitor(new AudioFade { Shape = (FadeShape)9 }));
+        foreach (float value in new[] { float.NaN, float.PositiveInfinity, 0f, 10_001f })
+            Assert.Throws<ArgumentOutOfRangeException>(() => new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { Drift = new AudioInputDriftOptions { MaxCorrectionPpm = value } }));
+        foreach (float value in new[] { float.NaN, float.PositiveInfinity, 0f, 61f })
+            Assert.Throws<ArgumentOutOfRangeException>(() => new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { Drift = new AudioInputDriftOptions { ResponseSeconds = value } }));
     }
 
     [Fact]
@@ -109,6 +114,17 @@ public class AudioInputTests
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).Monitor(new AudioInputMonitorOptions()));
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).StopMonitor());
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).MonitorVoice);
+        Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).MonitorDrift);
+    }
+
+    [Fact]
+    public void DriftStatusMatchesNativeLayout()
+    {
+        Assert.Equal(16, Marshal.SizeOf<FfiAudioInputDriftStatus>());
+        Assert.Equal(0, Offset<FfiAudioInputDriftStatus>(nameof(FfiAudioInputDriftStatus.CorrectionPpm)));
+        Assert.Equal(4, Offset<FfiAudioInputDriftStatus>(nameof(FfiAudioInputDriftStatus.BufferedFrames)));
+        Assert.Equal(8, Offset<FfiAudioInputDriftStatus>(nameof(FfiAudioInputDriftStatus.TargetFrames)));
+        Assert.Equal(12, Offset<FfiAudioInputDriftStatus>(nameof(FfiAudioInputDriftStatus.Limited)));
     }
 
     [Fact]

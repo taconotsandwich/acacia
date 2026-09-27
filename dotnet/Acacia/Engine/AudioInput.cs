@@ -200,10 +200,17 @@ public sealed unsafe class AudioInputSession : IDisposable
         if (options.LatencyMs == 0)
             throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputMonitorOptions.LatencyMs)}", options.LatencyMs, "LatencyMs must be longer than zero.");
 
+        if (options.Drift is { } drift)
+        {
+            if (!float.IsFinite(drift.MaxCorrectionPpm) || drift.MaxCorrectionPpm < 1f || drift.MaxCorrectionPpm > 10_000f)
+                throw new ArgumentOutOfRangeException(nameof(options), "Drift correction must be finite and in 1..=10000 ppm.");
+            if (!float.IsFinite(drift.ResponseSeconds) || drift.ResponseSeconds < 0.1f || drift.ResponseSeconds > 60f)
+                throw new ArgumentOutOfRangeException(nameof(options), "Drift response must be finite and in 0.1..=60 seconds.");
+        }
         uint fadeMs = AudioGuards.SecondsToMilliseconds(options.FadeIn.Seconds, $"{nameof(options)}.{nameof(AudioInputMonitorOptions.FadeIn)}");
         uint voice;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_input_monitor(RequireSession(), options.Bus.Value, options.Volume, options.Priority, fadeMs, (byte)options.FadeIn.Shape, options.LatencyMs, (IntPtr)(&voice)),
+            NativeMethods.acacia_audio_input_monitor(RequireSession(), options.Bus.Value, options.Volume, options.Priority, fadeMs, (byte)options.FadeIn.Shape, options.LatencyMs, options.Drift?.MaxCorrectionPpm ?? 0f, options.Drift?.ResponseSeconds ?? 0f, (IntPtr)(&voice)),
             "Audio input monitor failed");
         return new AudioVoice(voice);
     }
@@ -226,6 +233,18 @@ public sealed unsafe class AudioInputSession : IDisposable
             if (status < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio input monitor voice read failed"));
             return status == 0 ? null : new AudioVoice(voice);
+        }
+    }
+
+    public AudioInputDriftStatus? MonitorDrift
+    {
+        get
+        {
+            FfiAudioInputDriftStatus value;
+            int status = NativeMethods.acacia_audio_input_get_monitor_drift(RequireSession(), (IntPtr)(&value));
+            if (status < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio input drift read failed"));
+            return status == 0 ? null : new AudioInputDriftStatus(value.CorrectionPpm, value.BufferedFrames, value.TargetFrames, value.Limited != 0);
         }
     }
 

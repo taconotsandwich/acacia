@@ -1,6 +1,46 @@
 use super::*;
 
 impl StreamingVoiceSource {
+    pub(crate) fn drift_source_rate(
+        &mut self,
+        source_rate: f64,
+        frames: usize,
+        output_rate: u32,
+        dsp_sample: u64,
+        max_rate: f64,
+    ) -> f64 {
+        let Some(meter) = &self.ring.drift else {
+            return source_rate;
+        };
+        let queued = self
+            .ring
+            .buffered_frames()
+            .saturating_add(self.decoded_frames);
+        let correction = if self.input_ended
+            || self.ring.ended_generation.load(Ordering::Acquire) == self.generation
+        {
+            f64::from(meter.read().correction_ppm)
+        } else {
+            self.drift
+                .as_mut()
+                .expect("adaptive stream owns its controller")
+                .update(
+                    meter,
+                    queued,
+                    self.ring.sample_rate,
+                    frames,
+                    output_rate,
+                    dsp_sample,
+                )
+        };
+        let adjusted = (source_rate * (1.0 + correction / 1_000_000.0)).clamp(1.0, max_rate);
+        meter.publish(
+            ((adjusted / source_rate - 1.0) * 1_000_000.0) as f32,
+            queued,
+        );
+        adjusted
+    }
+
     pub(crate) fn sample_rate(&self) -> u32 {
         self.ring.sample_rate
     }
@@ -35,6 +75,9 @@ impl StreamingVoiceSource {
             self.decoded_frames = 0;
             self.input_ended = false;
             self.underrun_phase = 0.0;
+            if let Some(drift) = &mut self.drift {
+                **drift = DriftController::default();
+            }
         }
         Some(changed)
     }
@@ -61,6 +104,9 @@ impl StreamingVoiceSource {
             self.decoded_frames = 0;
             self.input_ended = false;
             self.underrun_phase = 0.0;
+            if let Some(drift) = &mut self.drift {
+                **drift = DriftController::default();
+            }
             return StreamingRead::flushed(true);
         }
 
@@ -100,19 +146,19 @@ impl StreamingVoiceSource {
     pub(crate) fn record_resample_underrun(
         &mut self,
         missing_output_frames: usize,
-        src_rate: u32,
+        src_rate: f64,
         dst_rate: u32,
     ) {
         if !self.ring.primed.load(Ordering::Acquire)
             || self.input_ended
             || missing_output_frames == 0
-            || src_rate == 0
+            || src_rate <= 0.0
             || dst_rate == 0
         {
             return;
         }
         let missing_source_frames =
-            self.underrun_phase + missing_output_frames as f64 * src_rate as f64 / dst_rate as f64;
+            self.underrun_phase + missing_output_frames as f64 * src_rate / dst_rate as f64;
         let whole_frames = missing_source_frames.floor() as u64;
         self.underrun_phase = missing_source_frames - whole_frames as f64;
         self.ring

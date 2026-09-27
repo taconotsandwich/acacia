@@ -55,6 +55,8 @@ public readonly record struct AudioInputMonitorOptions
     public AudioFade FadeIn { get; init; } = AudioFade.Immediate;
     /// <summary>Microphone audio queued before the voice starts; the voice plays that far behind the microphone.</summary>
     public uint LatencyMs { get; init; } = 20;
+    /// <summary>Clock correction; null uses a fixed ratio. Buffering may grow to fit the output block and filter.</summary>
+    public AudioInputDriftOptions? Drift { get; init; } = new AudioInputDriftOptions();
 }
 
 public enum AudioInputTimestampSource : byte
@@ -67,3 +69,13 @@ public enum AudioInputTimestampSource : byte
 public readonly record struct AudioInputRead(
     int Frames, ulong DeviceFrame, ulong HostTimeNanos, ulong DspSample, uint DspSampleRate,
     ulong DroppedFrames, bool Discontinuous, AudioInputTimestampSource TimestampSource);
+
+public readonly record struct AudioInputDriftOptions
+{
+    public AudioInputDriftOptions() { }
+    public float MaxCorrectionPpm { get; init; } = 1000f;
+    public float ResponseSeconds { get; init; } = 2f;
+}
+
+public readonly record struct AudioInputDriftStatus(
+    float CorrectionPpm, uint BufferedFrames, uint TargetFrames, bool Limited);

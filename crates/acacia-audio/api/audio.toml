@@ -1645,6 +1645,8 @@ params = [
     { name = "fade_ms", type = "u32" },
     { name = "fade_shape", type = "u8" },
     { name = "latency_ms", type = "u32" },
+    { name = "drift_max_ppm", type = "f32" },
+    { name = "drift_response_seconds", type = "f32" },
     { name = "out", type = "*mut u32" },
 ]
 
@@ -1923,4 +1925,26 @@ fields = [
     { name = "dsp_sample_rate", type = "u32" },
     { name = "discontinuous", type = "u8" },
     { name = "timestamp_source", type = "u8" },
+]
+
+[[types]]
+name = "AudioInputDriftStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioInputDriftStatus"
+fields = [
+    { name = "correction_ppm", type = "f32" },
+    { name = "buffered_frames", type = "u32" },
+    { name = "target_frames", type = "u32" },
+    { name = "limited", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_input_get_monitor_drift"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "i32"
+params = [
+    { name = "session", type = "u64" },
+    { name = "out", type = "*mut AudioInputDriftStatus" },
 ]

@@ -135,7 +135,7 @@ fn a_capture_converts_to_the_delivered_format() {
     let expected = crate::resample::available_output_frames(
         4_410 - crate::resample::MAX_FILTER_LOOKAHEAD,
         0.0,
-        44_100,
+        44_100.0,
         48_000,
     );
     assert_eq!(frames, expected);

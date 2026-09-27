@@ -74,7 +74,7 @@ impl Converter {
     /// Convert one continuous span, preserving the timestamp of its first
     /// frame. A gap flushes the old filter tail before starting a new span.
     pub(crate) fn read(&mut self, reader: &mut CaptureReader, out: &mut [f32]) -> AudioInputRead {
-        let (source_rate, output_rate) = (self.source_rate, self.output_rate);
+        let (source_rate, output_rate) = (f64::from(self.source_rate), self.output_rate);
         let (input_channels, output_channels) = (self.input_channels, self.output_channels);
         let want = out.len() / output_channels;
         let need = resample::streaming_input_frames(want, self.phase, source_rate, output_rate);
@@ -125,7 +125,7 @@ impl Converter {
             .expect("staged frames carry timestamps");
         let mut result = stamp
             .timestamp
-            .advance(self.stamp_offset as f64 + self.phase, source_rate);
+            .advance(self.stamp_offset as f64 + self.phase, self.source_rate);
         if self.stamp_offset == 0 {
             result.dropped_frames = stamp.timestamp.dropped_frames;
             result.discontinuous = stamp.timestamp.discontinuous;
@@ -149,7 +149,7 @@ impl Converter {
         let rendered = self.converted.len() / output_channels;
         out[..rendered * output_channels].copy_from_slice(&self.converted);
         let next_source = resample::snap_source_frame(
-            self.phase + rendered as f64 * f64::from(source_rate) / f64::from(output_rate),
+            self.phase + rendered as f64 * source_rate / f64::from(output_rate),
         );
         let consumed = (next_source.floor() as usize).min(staged);
         self.history.advance(&self.staged, consumed, input_channels);

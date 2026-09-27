@@ -148,6 +148,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioInputRead, dsp_sample_rate) == 36);
     assert!(std::mem::offset_of!(FfiAudioInputRead, discontinuous) == 40);
     assert!(std::mem::offset_of!(FfiAudioInputRead, timestamp_source) == 41);
+    assert!(std::mem::size_of::<FfiAudioInputDriftStatus>() == 16);
+    assert!(std::mem::offset_of!(FfiAudioInputDriftStatus, correction_ppm) == 0);
+    assert!(std::mem::offset_of!(FfiAudioInputDriftStatus, buffered_frames) == 4);
+    assert!(std::mem::offset_of!(FfiAudioInputDriftStatus, target_frames) == 8);
+    assert!(std::mem::offset_of!(FfiAudioInputDriftStatus, limited) == 12);
     assert!(std::mem::size_of::<FfiBehaviorYield>() == 40);
     assert!(std::mem::offset_of!(FfiBehaviorYield, graph_revision) == 0);
     assert!(std::mem::offset_of!(FfiBehaviorYield, leaf_index) == 8);

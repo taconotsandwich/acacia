@@ -10,6 +10,7 @@ use crate::clock::DspClock;
 
 mod capture_ring;
 mod conversion;
+mod drift;
 #[cfg(feature = "ffi")]
 mod exports;
 mod monitor;

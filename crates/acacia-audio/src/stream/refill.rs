@@ -134,7 +134,7 @@ impl DecodedStream {
             available
         } else {
             available.saturating_sub(crate::resample::filter_lookahead(
-                source_rate,
+                f64::from(source_rate),
                 output_rate,
                 self.phase_numerator as f64 / f64::from(output_rate),
             ))
@@ -149,7 +149,7 @@ impl DecodedStream {
             ResampleSpec {
                 history: self.history.samples(),
                 input_channels: channels,
-                source_rate,
+                source_rate: f64::from(source_rate),
                 output_rate,
                 source_phase: self.phase_numerator as f64 / f64::from(output_rate),
                 output_channels: channels,

@@ -83,6 +83,10 @@ impl AudioInputSession {
         self.lock().monitor_voice()
     }
 
+    pub fn monitor_drift(&self) -> Option<AudioInputDriftStatus> {
+        self.lock().monitor_drift()
+    }
+
     #[cfg(test)]
     pub(super) fn with_capture(
         reader: CaptureReader,

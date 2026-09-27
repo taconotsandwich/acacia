@@ -129,6 +129,8 @@ pub(super) fn monitor_with(
         0,
         fade_shape,
         latency_ms,
+        1000.0,
+        2.0,
         Out::from(voice),
     )
 }

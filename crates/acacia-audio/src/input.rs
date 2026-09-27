@@ -19,6 +19,8 @@ pub use session::{AudioInputSession, AudioInputSessionId};
 pub use types::{AudioInputDiagnostics, AudioInputFormat, AudioInputOptions, AudioInputPosition};
 
 mod convert;
+pub(crate) mod drift;
+pub use drift::{AudioInputDriftOptions, AudioInputDriftStatus};
 #[cfg(target_os = "ios")]
 mod ios;
 mod monitor;

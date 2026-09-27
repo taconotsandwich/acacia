@@ -8,8 +8,8 @@ pub(crate) fn prepare_resampling() {
     filter::prepare();
 }
 
-pub(crate) fn filter_lookahead(source_rate: u32, output_rate: u32, phase: f64) -> usize {
-    if source_rate == output_rate && phase == 0.0 {
+pub(crate) fn filter_lookahead(source_rate: f64, output_rate: u32, phase: f64) -> usize {
+    if source_rate == f64::from(output_rate) && phase == 0.0 {
         0
     } else {
         filter::HALF
@@ -19,11 +19,11 @@ pub(crate) fn filter_lookahead(source_rate: u32, output_rate: u32, phase: f64) -
 pub(crate) fn available_output_frames(
     input_frames: usize,
     phase: f64,
-    source_rate: u32,
+    source_rate: f64,
     output_rate: u32,
 ) -> usize {
-    (((input_frames as f64 - phase).max(0.0) * f64::from(output_rate) / f64::from(source_rate))
-        .ceil()) as usize
+    (((input_frames as f64 - phase).max(0.0) * f64::from(output_rate) / source_rate).ceil())
+        as usize
 }
 
 pub(crate) fn snap_source_frame(position: f64) -> f64 {
@@ -40,17 +40,17 @@ pub(crate) fn snap_source_frame(position: f64) -> f64 {
 pub(crate) fn streaming_input_frames(
     output_frames: usize,
     source_phase: f64,
-    src_rate: u32,
+    src_rate: f64,
     dst_rate: u32,
 ) -> usize {
-    if output_frames == 0 || src_rate == 0 || dst_rate == 0 {
+    if output_frames == 0 || (!src_rate.is_finite() || src_rate <= 0.0) || dst_rate == 0 {
         return 0;
     }
-    if src_rate == dst_rate && source_phase == 0.0 {
+    if src_rate == f64::from(dst_rate) && source_phase == 0.0 {
         return output_frames;
     }
 
-    let ratio = src_rate as f64 / dst_rate as f64;
+    let ratio = src_rate / dst_rate as f64;
     let last_output_position = source_phase + (output_frames - 1) as f64 * ratio;
     let next_output_position = source_phase + output_frames as f64 * ratio;
     let interpolation_frames =
@@ -62,7 +62,7 @@ pub(crate) fn streaming_input_frames(
 pub(crate) struct ResampleSpec<'a> {
     pub(crate) history: &'a [f32],
     pub(crate) input_channels: usize,
-    pub(crate) source_rate: u32,
+    pub(crate) source_rate: f64,
     pub(crate) output_rate: u32,
     pub(crate) source_phase: f64,
     pub(crate) output_channels: usize,
@@ -90,7 +90,7 @@ pub(crate) fn convert_source_format_into(
         || input_channels == 0
         || input_channels > 8
         || output_channels == 0
-        || src_rate == 0
+        || (!src_rate.is_finite() || src_rate <= 0.0)
         || dst_rate == 0
     {
         return;
@@ -105,8 +105,8 @@ pub(crate) fn convert_source_format_into(
     if source_phase >= src_frames as f64 {
         return;
     }
-    let ratio = src_rate as f64 / dst_rate as f64;
-    let direct = src_rate == dst_rate && source_phase == 0.0;
+    let ratio = src_rate / dst_rate as f64;
+    let direct = src_rate == f64::from(dst_rate) && source_phase == 0.0;
     let dst_frames = if direct {
         src_frames
     } else {

@@ -12,10 +12,10 @@
 use crate::state::{AudioState, StreamPlay};
 use crate::voice::fade::Fade;
 use crate::voice::source::VoiceState;
-use crate::voice::stream::{StreamingVoiceProducer, streaming_voice_with_latency};
+use crate::voice::stream::{StreamingVoiceProducer, streaming_voice_with_drift};
 use crate::{AudioError, BusId, VoiceId, VoiceMonitor};
 
-use super::{Capture, SessionState};
+use super::{AudioInputDriftOptions, AudioInputDriftStatus, Capture, SessionState};
 
 /// The voice ring holds four times the latency: one part fills before the
 /// voice starts, the rest takes callback jitter.
@@ -33,6 +33,9 @@ pub struct AudioInputMonitorOptions {
     /// The voice then plays that far behind the microphone; the queue takes
     /// callback jitter up to three times as long before frames drop.
     pub latency_ms: u32,
+    /// Bounded clock correction. `None` uses a fixed conversion ratio.
+    /// The queue may grow to fit the configured output block and filter.
+    pub drift: Option<AudioInputDriftOptions>,
 }
 
 impl Default for AudioInputMonitorOptions {
@@ -43,6 +46,7 @@ impl Default for AudioInputMonitorOptions {
             priority: 128,
             fade_in: Fade::NONE,
             latency_ms: 20,
+            drift: Some(AudioInputDriftOptions::default()),
         }
     }
 }
@@ -69,20 +73,37 @@ impl SessionState {
                 reason: "must be longer than zero",
             });
         }
+        if let Some(drift) = options.drift {
+            drift.validate()?;
+        }
         if self.capture.as_ref().is_some_and(Capture::lost) {
             return Err(AudioError::DeviceLost(self.close_lost()));
         }
-        self.retire_monitor();
         let Some(capture) = self.capture.as_mut() else {
             return Err(AudioError::InvalidParameter {
                 name: "input",
                 reason: "is not capturing",
             });
         };
-        let (producer, consumer) = streaming_voice_with_latency(
+        let mut latency_ms = options.latency_ms;
+        if options.drift.is_some() {
+            let config = audio.runtime_config();
+            let output_rate = audio
+                .output_format()
+                .map_or(config.sample_rate, |format| format.sample_rate);
+            let frames = (u64::from(config.buffer_size)
+                * u64::from(capture.format.device_sample_rate))
+            .div_ceil(u64::from(output_rate.max(1)))
+                + crate::resample::MAX_FILTER_LOOKAHEAD as u64
+                + 1;
+            let minimum_ms = (frames * 1000).div_ceil(u64::from(capture.format.device_sample_rate));
+            latency_ms = latency_ms.max(minimum_ms.min(u64::from(u32::MAX)) as u32);
+        }
+        let (producer, consumer) = streaming_voice_with_drift(
             capture.format.device_sample_rate,
             capture.format.device_channels,
-            options.latency_ms.saturating_mul(RING_LATENCY_FACTOR),
+            latency_ms.saturating_mul(RING_LATENCY_FACTOR),
+            options.drift,
         )
         .ok_or(AudioError::InvalidParameter {
             name: "latency_ms",
@@ -123,6 +144,10 @@ impl SessionState {
             .as_ref()
             .and_then(|capture| capture.monitor.as_ref())
             .map(|monitor| monitor.voice)
+    }
+
+    pub fn monitor_drift(&self) -> Option<AudioInputDriftStatus> {
+        self.capture.as_ref()?.shared.monitor_drift()
     }
 
     /// Take the producer back from the callback and let the voice play out

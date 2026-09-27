@@ -1,3 +1,6 @@
+use crate::input::drift::{
+    AudioInputDriftOptions, AudioInputDriftStatus, DriftController, DriftMeter,
+};
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
@@ -43,6 +46,15 @@ pub fn streaming_voice_with_latency(
     channels: u16,
     latency_ms: u32,
 ) -> Option<(StreamingVoiceProducer, StreamingVoiceConsumer)> {
+    streaming_voice_with_drift(sample_rate, channels, latency_ms, None)
+}
+
+pub(crate) fn streaming_voice_with_drift(
+    sample_rate: u32,
+    channels: u16,
+    latency_ms: u32,
+    drift: Option<AudioInputDriftOptions>,
+) -> Option<(StreamingVoiceProducer, StreamingVoiceConsumer)> {
     if sample_rate == 0 || channels == 0 || latency_ms == 0 {
         return None;
     }
@@ -58,6 +70,12 @@ pub fn streaming_voice_with_latency(
     let decoded = allocate(capacity_samples, || 0.0)?;
 
     let ring = Arc::new(StreamingVoiceRing {
+        drift: drift.map(|options| {
+            DriftMeter::new(
+                options,
+                capacity_frames.div_ceil(4).min(u32::MAX as usize) as u32,
+            )
+        }),
         slots,
         capacity_frames,
         sample_rate,
@@ -86,6 +104,7 @@ pub fn streaming_voice_with_latency(
             finished: false,
         },
         StreamingVoiceConsumer {
+            drift: drift.map(|_| Box::default()),
             ring,
             delivery: None,
             decoded,
@@ -94,6 +113,7 @@ pub fn streaming_voice_with_latency(
 }
 
 struct StreamingVoiceRing {
+    drift: Option<DriftMeter>,
     /// Interleaved samples as `f32` bits. The unique producer stores a frame
     /// only while the read cursor marks it free, and the claimed consumer loads
     /// it only after the write cursor publishes it, so the Release/Acquire
@@ -179,6 +199,10 @@ pub struct StreamingVoiceProducer {
 }
 
 impl StreamingVoiceProducer {
+    pub(crate) fn drift_status(&self) -> Option<AudioInputDriftStatus> {
+        self.ring.drift.as_ref().map(DriftMeter::read)
+    }
+
     pub(crate) fn prime(&self) {
         self.ring.primed.store(true, Ordering::Release);
     }
@@ -357,6 +381,7 @@ impl fmt::Debug for StreamingVoiceProducer {
 }
 
 pub struct StreamingVoiceConsumer {
+    drift: Option<Box<DriftController>>,
     ring: Arc<StreamingVoiceRing>,
     delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
     /// The claimed source's resample input, allocated with the ring so that
@@ -364,100 +389,7 @@ pub struct StreamingVoiceConsumer {
     decoded: Box<[f32]>,
 }
 
-/// Observes a streaming voice without the right to claim it or the claimed
-/// source's sample storage.
-#[derive(Clone)]
-pub struct StreamingVoiceMonitor {
-    ring: Arc<StreamingVoiceRing>,
-}
-
-impl StreamingVoiceMonitor {
-    pub fn sample_rate(&self) -> u32 {
-        self.ring.sample_rate
-    }
-
-    pub fn channels(&self) -> u16 {
-        self.ring.channels
-    }
-
-    pub fn capacity_frames(&self) -> usize {
-        self.ring.capacity_frames
-    }
-
-    pub fn cursor(&self) -> Option<StreamingVoiceCursor> {
-        self.ring.cursor()
-    }
-
-    /// Returns cumulative missing source frames replaced with silence.
-    /// Multichannel frames count once; flushes and end-of-stream tails are not
-    /// underruns.
-    pub fn underrun_frames(&self) -> u64 {
-        self.ring.underrun_frames.load(Ordering::Acquire)
-    }
-
-    /// Returns a snapshot of complete frames currently queued in the ring.
-    pub fn buffered_frames(&self) -> usize {
-        self.ring.buffered_frames()
-    }
-
-    /// Returns whether the one-shot consumer token has ever been claimed.
-    pub fn is_claimed(&self) -> bool {
-        self.ring.consumer_claimed.load(Ordering::Acquire)
-    }
-
-    /// Returns whether the claimed source is still active.
-    pub fn is_active(&self) -> bool {
-        self.ring.consumer_active.load(Ordering::Acquire)
-            || self.ring.pending_playback.load(Ordering::Acquire) != 0
-    }
-
-    /// Returns the generation whose final queued frame the consumer drained.
-    ///
-    /// A voice stopped or stolen before reaching its matching end marker does
-    /// not publish a generation here.
-    pub fn ended_generation(&self) -> Option<u64> {
-        let generation = self.ring.consumer_ended_generation.load(Ordering::Acquire);
-        if self.ring.deferred_playback.load(Ordering::Acquire) {
-            let cursor = self.cursor()?;
-            if cursor.generation != generation
-                || cursor.consumed_frames < self.ring.consumed_frames.load(Ordering::Acquire)
-            {
-                return None;
-            }
-        }
-        (generation != 0).then_some(generation)
-    }
-
-    /// Returns whether this handle is the ring's only remaining owner.
-    ///
-    /// An off-thread owner can use this after a voice becomes inactive to
-    /// ensure the audio thread has released its `Arc` before reclaiming the
-    /// fixed ring allocation.
-    pub fn is_released(&self) -> bool {
-        !self.is_active() && Arc::strong_count(&self.ring) == 1
-    }
-}
-
-impl fmt::Debug for StreamingVoiceMonitor {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("StreamingVoiceMonitor")
-            .field("sample_rate", &self.ring.sample_rate)
-            .field("channels", &self.ring.channels)
-            .field("capacity_frames", &self.ring.capacity_frames)
-            .finish()
-    }
-}
-
 impl StreamingVoiceConsumer {
-    /// Returns a handle that observes this voice after the consumer is
-    /// claimed or moved.
-    pub fn monitor(&self) -> StreamingVoiceMonitor {
-        StreamingVoiceMonitor {
-            ring: Arc::clone(&self.ring),
-        }
-    }
-
     #[cfg(test)]
     pub(crate) fn allocated_sample_bytes(&self) -> usize {
         std::mem::size_of_val(&*self.decoded)
@@ -467,6 +399,7 @@ impl StreamingVoiceConsumer {
     /// one consumer and claiming consumes it, so a claim always succeeds.
     pub(crate) fn claim(self) -> StreamingVoiceSource {
         let Self {
+            drift,
             ring,
             delivery,
             decoded,
@@ -491,6 +424,7 @@ impl StreamingVoiceConsumer {
             read_position,
             generation,
             decoded,
+            drift,
             decoded_frames: 0,
             input_ended: false,
             underrun_phase: 0.0,
@@ -510,6 +444,7 @@ impl fmt::Debug for StreamingVoiceConsumer {
 }
 
 pub struct StreamingVoiceSource {
+    drift: Option<Box<DriftController>>,
     ring: Arc<StreamingVoiceRing>,
     delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
     read_position: u64,
@@ -526,8 +461,11 @@ impl StreamingVoiceSource {
     }
 }
 
+mod monitor;
 pub(crate) mod playback;
 mod read;
+
+pub use monitor::StreamingVoiceMonitor;
 
 impl fmt::Debug for StreamingVoiceSource {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {

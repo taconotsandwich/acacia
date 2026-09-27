@@ -290,6 +290,15 @@ pub struct FfiAudioInputRead {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioInputDriftStatus {
+    pub correction_ppm: f32,
+    pub buffered_frames: u32,
+    pub target_frames: u32,
+    pub limited: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
     pub leaf_index: u32,

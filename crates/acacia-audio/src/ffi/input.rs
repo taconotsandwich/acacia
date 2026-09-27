@@ -9,16 +9,16 @@ use acacia_scripting_core::ffi::access::{
     read_resource_optional, write_resource_optional, write_world,
 };
 use acacia_scripting_core::{
-    FfiAudioInputDiagnostics, FfiAudioInputFormat, FfiAudioInputPosition, FfiAudioInputRead,
-    StatusCode,
+    FfiAudioInputDiagnostics, FfiAudioInputDriftStatus, FfiAudioInputFormat, FfiAudioInputPosition,
+    FfiAudioInputRead, StatusCode,
 };
 
 use super::notices::permission_code;
 use super::options::resolve_fade;
 use super::{FFI_ERROR_BOOL, status_from_audio_error, value};
 use crate::{
-    AudioClock, AudioError, AudioInput, AudioInputMonitorOptions, AudioInputOptions,
-    AudioInputSession, AudioInputSessionId, AudioState, BusId,
+    AudioClock, AudioError, AudioInput, AudioInputDriftOptions, AudioInputMonitorOptions,
+    AudioInputOptions, AudioInputSession, AudioInputSessionId, AudioState, BusId,
 };
 
 const WITH_STATE: &str = "AudioInput or AudioState resource or world not found";
@@ -329,6 +329,8 @@ pub extern "C" fn acacia_audio_input_monitor(
     fade_ms: u32,
     fade_shape: u8,
     latency_ms: u32,
+    drift_max_ppm: f32,
+    drift_response_seconds: f32,
     out: Out<'_, u32>,
 ) -> StatusCode {
     let out = match value::output(out) {
@@ -345,6 +347,14 @@ pub extern "C" fn acacia_audio_input_monitor(
         priority,
         fade_in,
         latency_ms,
+        drift: if drift_max_ppm == 0.0 && drift_response_seconds == 0.0 {
+            None
+        } else {
+            Some(AudioInputDriftOptions {
+                max_correction_ppm: drift_max_ppm,
+                response_seconds: drift_response_seconds,
+            })
+        },
     };
     let voice = change_with::<AudioState, _>(WITH_STATE, |input, audio| {
         input
@@ -409,4 +419,23 @@ pub unsafe extern "C" fn acacia_audio_input_get_permission_error(
     // bytes, as this export's contract states.
     let out = unsafe { abi::query_out_slice(out, capacity) };
     read_manager(|input| value::copy_text(input.error().unwrap_or(""), out)).unwrap_or(-1)
+}
+
+/// Return 1 with drift status, 0 without adaptive monitoring, or -1 on error.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_get_monitor_drift(
+    session: u64,
+    out: Out<'_, FfiAudioInputDriftStatus>,
+) -> i32 {
+    let status = read(session, |input| {
+        input
+            .monitor_drift()
+            .map(|status| FfiAudioInputDriftStatus {
+                correction_ppm: status.correction_ppm,
+                buffered_frames: status.buffered_frames,
+                target_frames: status.target_frames,
+                limited: u8::from(status.limited),
+            })
+    });
+    value::write_optional(out, status)
 }

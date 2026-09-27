@@ -295,6 +295,15 @@ internal struct FfiAudioInputRead
     public byte TimestampSource;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioInputDriftStatus
+{
+    public float CorrectionPpm;
+    public uint BufferedFrames;
+    public uint TargetFrames;
+    public byte Limited;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

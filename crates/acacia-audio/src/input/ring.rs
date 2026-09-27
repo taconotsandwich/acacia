@@ -70,6 +70,14 @@ pub(crate) struct CaptureShared {
 }
 
 impl CaptureShared {
+    pub(crate) fn monitor_drift(&self) -> Option<super::AudioInputDriftStatus> {
+        self.monitor
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()?
+            .drift_status()
+    }
+
     /// Route every block from now on into `producer` as well. Returns the
     /// producer this one replaces.
     pub(crate) fn install_monitor(

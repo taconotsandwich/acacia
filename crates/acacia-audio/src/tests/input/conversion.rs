@@ -37,7 +37,7 @@ fn chunked_reads_match_one_conversion_and_the_signal() {
 
     // The last lookahead frames stay inside the filter until more arrive.
     let expected_frames =
-        crate::resample::available_output_frames(input.len() - LOOKAHEAD, 0.0, 44_100, 48_000);
+        crate::resample::available_output_frames(input.len() - LOOKAHEAD, 0.0, 44_100.0, 48_000);
     assert_eq!(one_shot.len(), expected_frames);
     assert_eq!(chunked.len(), one_shot.len());
     for (frame, (a, b)) in one_shot.iter().zip(&chunked).enumerate() {
