@@ -80,6 +80,51 @@ pub extern "C" fn acacia_audio_source_graph_release(handle: u64) -> StatusCode {
     }
 }
 
+/// Installs a fresh graph on the same voice at a DSP sample. The replacement
+/// temporarily requires resources for both programs; failure keeps the old one.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_graph_replace(
+    voice: u32,
+    handle: u64,
+    at: u64,
+    fade_seconds: f32,
+    fade_shape: u8,
+) -> StatusCode {
+    let graph = match programs().and_then(|programs| {
+        programs
+            .get(&handle)
+            .cloned()
+            .ok_or_else(|| value::invalid("graph program handle is invalid"))
+    }) {
+        Ok(graph) => graph,
+        Err(error) => return error,
+    };
+    let fade = match super::options::resolve_fade(fade_seconds, fade_shape) {
+        Ok(fade) => fade,
+        Err(error) => return status_from_audio_error(error),
+    };
+    super::voice::with_audio_state_mut(|audio| {
+        audio.replace_graph(VoiceId(voice), &graph, at, fade)
+    })
+}
+
+/// Reports Idle=0, Pending=1, Active=2, Complete=3, Rejected=4.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_graph_replacement_state(
+    voice: u32,
+    out: Out<'_, u32>,
+) -> StatusCode {
+    let out = match value::output(out) {
+        Ok(out) => out,
+        Err(status) => return status,
+    };
+    super::voice::with_audio_state_mut(|audio| {
+        let state = audio.graph_replacement_state(VoiceId(voice))?;
+        out.write(state as u32);
+        Ok(())
+    })
+}
+
 /// The voice settings every graph play export passes beside its program:
 /// play options, spatializer name bytes, an optional preset and marker
 /// positions.

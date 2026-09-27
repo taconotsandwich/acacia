@@ -6,6 +6,8 @@ mod composition;
 pub use composition::{GraphComposition, GraphPreset};
 mod pins;
 mod playback;
+mod replacement;
+pub use replacement::GraphReplacementState;
 #[doc(hidden)]
 pub mod runtime;
 pub use playback::{AudioPlayable, SourceGraph, SourceGraphOptions};

@@ -345,6 +345,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_web_autoplay_resumed();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_graph_replace();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_graph_replacement_state();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_graph_set_boolean();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_graph_set_float();
@@ -3032,6 +3036,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_get_stream_buffers as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_web_autoplay_resumed as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_graph_replace as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_graph_replacement_state as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_graph_set_boolean as *const () as usize);
     #[cfg(feature = "acacia-audio")]

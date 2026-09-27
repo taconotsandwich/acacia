@@ -11,24 +11,12 @@ impl AudioState {
         replacement: bool,
     ) -> Result<AudioCommand, AudioError> {
         if let StartSource::Graph(graph) = source {
-            let driver = graph
-                .0
-                .has_streams()
-                .then(|| self.stream_driver())
-                .transpose()?;
-            let context =
-                driver
-                    .as_deref()
-                    .map(|driver| crate::stream::restart::GraphStreamContext {
-                        driver,
-                        buffers: crate::StreamBufferOptions {
-                            ring_ms: self.runtime_config.stream_ring_ms,
-                            decode_frames: self.runtime_config.stream_decode_frames,
-                        },
-                    });
+            let renderer = self.prepare_graph(graph)?;
             return Ok(AudioCommand::PlaySourceGraph {
                 voice_id,
-                graph: Box::new(graph.0.instantiate(context)?),
+                graph: Box::new(crate::source_graph::runtime::replacement::GraphVoice::new(
+                    renderer,
+                )),
                 start,
             });
         }
@@ -98,6 +86,27 @@ impl AudioState {
             }
         }
     }
+    pub(crate) fn prepare_graph(
+        &mut self,
+        graph: &crate::SourceGraph,
+    ) -> Result<Box<crate::source_graph::runtime::GraphRenderer>, AudioError> {
+        let driver = graph
+            .0
+            .has_streams()
+            .then(|| self.stream_driver())
+            .transpose()?;
+        let context = driver
+            .as_deref()
+            .map(|driver| crate::stream::restart::GraphStreamContext {
+                driver,
+                buffers: crate::StreamBufferOptions {
+                    ring_ms: self.runtime_config.stream_ring_ms,
+                    decode_frames: self.runtime_config.stream_decode_frames,
+                },
+            });
+        Ok(Box::new(graph.0.instantiate(context)?))
+    }
+
     fn stream_driver(&mut self) -> Result<Arc<crate::stream::worker::StreamDriver>, AudioError> {
         use crate::stream::worker::StreamDriver;
         if self.streams.is_none() {

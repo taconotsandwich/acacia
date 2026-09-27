@@ -76,6 +76,7 @@ impl MixerEngine {
                     .defer(Reclaim::Command(AudioCommand::PlayGroup(group)));
             }
             command @ (AudioCommand::PlaySourceGraph { .. }
+            | AudioCommand::ReplaceSourceGraph { .. }
             | AudioCommand::PlayOscillator { .. }
             | AudioCommand::SetOscillator { .. }
             | AudioCommand::PlayGranular { .. }

@@ -109,8 +109,31 @@ public static partial class Audio
     }
 }
 
+public enum AudioGraphReplacementState { Idle, Pending, Active, Complete, Rejected }
+
 public readonly partial struct AudioVoice
 {
+    /// <summary>Crossfade a prepared graph on this voice. Both graphs need resources until the old tail finishes.</summary>
+    public void ReplaceGraph(AudioSourceGraph graph, ulong dspSample = 0, AudioFade fade = default)
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        AudioGuards.RequireNonNegative(fade.Seconds, nameof(fade));
+        EnumGuards.ThrowIfUndefined(fade.Shape, nameof(fade));
+        StatusCode status = NativeMethods.acacia_audio_graph_replace(Id.NativeValue, graph.Handle, dspSample, fade.Seconds, (byte)fade.Shape);
+        GC.KeepAlive(graph);
+        AudioInterop.Check(status, "Source graph replacement failed");
+    }
+
+    public unsafe AudioGraphReplacementState GraphReplacementState
+    {
+        get
+        {
+            uint value;
+            AudioInterop.Check(NativeMethods.acacia_audio_graph_replacement_state(Id.NativeValue, (IntPtr)(&value)), "Source graph replacement state unavailable");
+            return (AudioGraphReplacementState)value;
+        }
+    }
+
     /// <summary>Set a typed input at a DSP sample. Overdue values apply on the next rendered sample, including after voice resume.</summary>
     public unsafe void SetGraphValue(string name, AudioGraphValue value, ulong dspSample)
     {

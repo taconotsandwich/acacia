@@ -6,6 +6,8 @@ use std::sync::Arc;
 pub(crate) mod controls;
 pub(crate) mod prepare;
 mod render;
+pub mod replacement;
+pub(crate) mod replacement_control;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Sample {

@@ -8,6 +8,9 @@ mod processors;
 #[path = "source_graph_timing.rs"]
 mod timing;
 
+#[path = "source_graph_replacement.rs"]
+mod replacement;
+
 fn pin(node: u32, name: &str) -> GraphPin {
     GraphPin::new(node, name)
 }

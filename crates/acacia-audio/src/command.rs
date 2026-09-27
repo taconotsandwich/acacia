@@ -146,6 +146,9 @@ impl AudioCommand {
         }
     }
     pub(crate) fn report_retired(&self, state: crate::PlaybackState, sample: u64) {
+        if let Self::ReplaceSourceGraph { replacement, .. } = self {
+            replacement.reject();
+        }
         if let Self::TransitionGroup(group) = self {
             group.report(state, sample);
         }
@@ -174,8 +177,12 @@ pub enum AudioCommand {
     PlayGroup(VoiceGroup),
     PlaySourceGraph {
         voice_id: VoiceId,
-        graph: Box<crate::source_graph::runtime::GraphRenderer>,
+        graph: Box<crate::source_graph::runtime::replacement::GraphVoice>,
         start: VoiceStart,
+    },
+    ReplaceSourceGraph {
+        voice_id: VoiceId,
+        replacement: Box<crate::source_graph::runtime::replacement::GraphReplacement>,
     },
     PlayGranular {
         voice_id: VoiceId,

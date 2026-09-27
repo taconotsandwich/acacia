@@ -3460,6 +3460,29 @@ params = [
 ]
 
 [[functions]]
+name = "acacia_audio_graph_replace"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "handle", type = "u64" },
+    { name = "at", type = "u64" },
+    { name = "fade_seconds", type = "f32" },
+    { name = "fade_shape", type = "u8" },
+]
+doc = "Prepare and crossfade a fresh graph on the same voice at a DSP sample; old resources drain before reclamation."
+
+[[functions]]
+name = "acacia_audio_graph_replacement_state"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Most recent replacement: Idle=0, Pending=1, Active=2, Complete=3, Rejected=4. Writes only on success."
+
+[[functions]]
 name = "acacia_audio_play_source_graph"
 package = "acacia-audio"
 returns = "StatusCode"

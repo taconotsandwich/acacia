@@ -50,6 +50,10 @@ impl MixerEngine {
         if let AudioCommand::PlaySourceGraph { graph, .. } = command {
             return graph.sample_rate() != self.output_sample_rate || graph.control.is_some();
         }
+        if let AudioCommand::ReplaceSourceGraph { replacement, .. } = command {
+            return replacement.renderer.sample_rate() != self.output_sample_rate
+                || replacement.renderer.control.is_some();
+        }
         if let AudioCommand::SetGranular { options, .. } = command {
             return options.validate().is_err();
         }

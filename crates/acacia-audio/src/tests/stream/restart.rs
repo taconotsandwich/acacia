@@ -251,3 +251,47 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
     }
     driver.shutdown();
 }
+
+#[test]
+fn full_stream_pool_rejects_graph_replacement_without_stopping_the_original() {
+    use crate::*;
+    let (clip, expected) = clip(20_000, 48_000);
+    let mut definition = SourceGraphDefinition::default();
+    definition
+        .node(
+            1,
+            SourceGraphNodeKind::Clip {
+                clip: "long".into(),
+                channels: 1,
+                looping: true,
+                autoplay: true,
+            },
+        )
+        .output("audio", GraphPin::new(1, "audio"));
+    let graph = definition
+        .prepare(48_000, SourceGraphOptions::default(), |_| {
+            Some(Arc::new(clip.clone()))
+        })
+        .unwrap();
+    let config = AudioConfig {
+        max_stream_voices: 1,
+        stream_ring_ms: 100,
+        ..Default::default()
+    };
+    let (tx, rx) = crossbeam_channel::bounded(8);
+    let mut audio = AudioState::new(tx, &config);
+    let mut mixer = crate::mixer::MixerEngine::new_from_config(&config);
+    let voice = audio.play(&graph, &PlayOptions::default()).unwrap();
+    assert!(matches!(
+        audio.replace_graph(voice, &graph, 0, Fade::NONE),
+        Err(AudioError::NoVoiceSlot)
+    ));
+    assert_eq!(
+        audio.graph_replacement_state(voice).unwrap(),
+        GraphReplacementState::Idle
+    );
+    mixer.apply_command(rx.recv().unwrap()).unwrap();
+    let mut output = [0.0; 32];
+    mixer.render(&mut output, 32, 1, 48_000);
+    assert_eq!(output, expected[..32]);
+}

@@ -40,7 +40,7 @@ pub struct AudioSourceKey {
 pub(crate) struct TrackedVoice {
     pub(crate) modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub(crate) oscillator: Option<crate::OscillatorOptions>,
-    pub(crate) graph: Option<crate::source_graph::runtime::controls::GraphControl>,
+    pub(crate) graph: Option<crate::source_graph::runtime::replacement_control::VoiceGraphControl>,
     pub(crate) granular: Option<granular::TrackedGranular>,
     pub(crate) tape_speed: f32,
     pub(crate) fade_points: crate::FadeCurve,

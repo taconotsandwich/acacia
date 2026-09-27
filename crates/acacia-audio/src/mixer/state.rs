@@ -90,7 +90,7 @@ impl ActiveVoice {
 #[derive(Debug)]
 pub enum VoiceSampleSource {
     Oscillator(crate::voice::oscillator::Oscillator),
-    Graph(Box<crate::source_graph::runtime::GraphRenderer>),
+    Graph(Box<crate::source_graph::runtime::replacement::GraphVoice>),
     Granular(Box<crate::voice::granular::Granulator>),
     Buffer(Arc<[f32]>),
     Stream(StreamingVoiceSource),

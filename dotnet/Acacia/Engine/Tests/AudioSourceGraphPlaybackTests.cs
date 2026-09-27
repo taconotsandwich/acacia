@@ -47,4 +47,17 @@ public class AudioSourceGraphPlaybackTests
         Assert.Throws<InvalidOperationException>(() => voice.SetGraphValue("count", new AudioGraphValue(1), 123));
         Assert.Throws<InvalidOperationException>(() => voice.SetGraphValue("enabled", new AudioGraphValue(true), 123));
     }
+
+    [Fact]
+    public void ReplacementValidatesArgumentsAndPreparedProgramLifetime()
+    {
+        using var graph = new AudioSourceGraphDefinition().Node(1, AudioSourceGraphNode.Oscillator()).Output("audio", new(1, "audio")).Prepare(48000);
+        var voice = new AudioVoice(999);
+        Assert.Throws<ArgumentNullException>(() => voice.ReplaceGraph(null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.ReplaceGraph(graph, 0, new AudioFade { Seconds = float.NaN }));
+        Assert.Throws<InvalidOperationException>(() => voice.ReplaceGraph(graph));
+        Assert.Throws<InvalidOperationException>(() => voice.GraphReplacementState);
+        graph.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => voice.ReplaceGraph(graph));
+    }
 }

@@ -1,0 +1,76 @@
+use std::sync::{
+    Arc,
+    atomic::{AtomicU8, Ordering},
+};
+
+use super::controls::GraphControl;
+use crate::{AudioError, GraphReplacementState, GraphValue};
+
+pub(crate) struct VoiceGraphControl {
+    active: GraphControl,
+    pending: Option<GraphControl>,
+    status: Option<Arc<AtomicU8>>,
+    pub(crate) channels: usize,
+}
+
+impl VoiceGraphControl {
+    pub(crate) fn new(active: GraphControl, channels: usize) -> Self {
+        Self {
+            active,
+            channels,
+            pending: None,
+            status: None,
+        }
+    }
+
+    pub(crate) fn state(&self) -> GraphReplacementState {
+        self.status
+            .as_ref()
+            .map_or(GraphReplacementState::Idle, |status| {
+                GraphReplacementState::read(status.load(Ordering::Acquire))
+            })
+    }
+
+    fn resolve(&mut self) {
+        match self.state() {
+            GraphReplacementState::Complete => {
+                if let Some(control) = self.pending.take() {
+                    self.active = control;
+                }
+            }
+            GraphReplacementState::Rejected => {
+                self.pending = None;
+            }
+            _ => {}
+        }
+    }
+
+    pub(crate) fn can_replace(&mut self) -> Result<(), AudioError> {
+        self.resolve();
+        if self.pending.is_some() {
+            return Err(AudioError::InvalidParameter {
+                name: "graph replacement",
+                reason: "the previous replacement is still pending or draining",
+            });
+        }
+        Ok(())
+    }
+
+    pub(crate) fn accept(&mut self, control: GraphControl, status: Arc<AtomicU8>) {
+        self.pending = Some(control);
+        self.status = Some(status);
+    }
+
+    pub(crate) fn send(
+        &mut self,
+        name: &str,
+        value: Option<GraphValue>,
+        at: u64,
+    ) -> Result<(), AudioError> {
+        self.resolve();
+        self.pending
+            .as_mut()
+            .unwrap_or(&mut self.active)
+            .send(name, value, at)
+    }
+}

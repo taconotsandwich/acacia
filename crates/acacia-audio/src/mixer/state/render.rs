@@ -218,6 +218,13 @@ impl MixerEngine {
             };
             diagnostics.record_stream_underrun(underrun_frames);
 
+            if let Some(voice) = slot.as_mut()
+                && let VoiceSampleSource::Graph(graph) = &mut voice.sample_source
+                && let Some(retired) = graph.take_retired()
+            {
+                reclaimer.defer(Reclaim::SourceGraph(retired));
+            }
+
             if bus.is_some() {
                 let rendered_samples = finished.map_or(sample_count, |frames| frames * channels);
                 for tap in slot

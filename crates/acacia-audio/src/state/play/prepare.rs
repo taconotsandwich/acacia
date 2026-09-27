@@ -212,7 +212,12 @@ impl AudioState {
             }
         };
         if let AudioCommand::PlaySourceGraph { graph, .. } = &mut command {
-            tracked.graph = graph.control.take();
+            tracked.graph = graph.control.take().map(|control| {
+                crate::source_graph::runtime::replacement_control::VoiceGraphControl::new(
+                    control,
+                    graph.channels(),
+                )
+            });
         }
         if let AudioCommand::PlayGranular { granular, .. } = &command {
             tracked.granular = Some(super::super::granular::TrackedGranular {

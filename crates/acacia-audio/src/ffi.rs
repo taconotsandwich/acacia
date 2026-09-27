@@ -186,6 +186,8 @@ acacia_scripting_core::domain_ffi_exports! {
     exports: [
         acacia_audio_source_graph_prepare,
         acacia_audio_source_graph_release,
+        acacia_audio_graph_replace,
+        acacia_audio_graph_replacement_state,
         acacia_audio_play_source_graph,
         acacia_audio_play_source_graph_at,
         acacia_audio_play_source_graph_attached,

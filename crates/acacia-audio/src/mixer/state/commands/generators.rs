@@ -3,6 +3,27 @@ use super::*;
 impl MixerEngine {
     pub(super) fn apply_generator_command(&mut self, command: AudioCommand) {
         match command {
+            AudioCommand::ReplaceSourceGraph {
+                voice_id,
+                mut replacement,
+            } => {
+                let result = match self.voice_mut(&voice_id) {
+                    Some(voice) => {
+                        if voice.key_off {
+                            replacement.renderer.begin_tail();
+                        }
+                        match &mut voice.sample_source {
+                            VoiceSampleSource::Graph(graph) => graph.replace(replacement),
+                            _ => Err(replacement),
+                        }
+                    }
+                    None => Err(replacement),
+                };
+                if let Err(replacement) = result {
+                    replacement.reject();
+                    self.reclaimer.defer(Reclaim::SourceGraph(replacement));
+                }
+            }
             AudioCommand::PlaySourceGraph {
                 voice_id,
                 mut graph,

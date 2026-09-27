@@ -34,6 +34,7 @@ mod snapshots;
 mod source;
 mod source_graph;
 mod source_graph_composition;
+mod source_graph_replacement;
 mod spatial;
 mod spatializer;
 mod stream_buffers;

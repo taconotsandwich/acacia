@@ -9411,6 +9411,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Prepare and crossfade a fresh graph on the same voice at a DSP sample; old resources drain before reclamation.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_graph_replace")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_graph_replace_native(uint voice, ulong handle, ulong at, float fade_seconds, byte fade_shape);
+
+    internal static StatusCode acacia_audio_graph_replace(uint voice, ulong handle, ulong at, float fade_seconds, byte fade_shape)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_graph_replace_native(voice, handle, at, fade_seconds, fade_shape);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_graph_replace_native(voice, handle, at, fade_seconds, fade_shape);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_graph_replace", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Most recent replacement: Idle=0, Pending=1, Active=2, Complete=3, Rejected=4. Writes only on success.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_graph_replacement_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_graph_replacement_state_native(uint voice, IntPtr @out);
+
+    internal static StatusCode acacia_audio_graph_replacement_state(uint voice, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_graph_replacement_state_native(voice, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_graph_replacement_state_native(voice, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_graph_replacement_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_source_graph")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_play_source_graph_native(ulong handle, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr @out);
