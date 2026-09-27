@@ -60,8 +60,8 @@ fn managed_component_kinds_are_package_guarded() {
 
             [[managed_components]]
             id = 66
-            name = "Layers2D"
-            csharp_type = "Layers2D"
+            name = "CharacterController2D"
+            csharp_type = "CharacterController2D"
             rust_probe = "false"
             csharp_bases = ["Component"]
 
@@ -119,7 +119,7 @@ fn managed_component_kinds_are_package_guarded() {
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D\n        RegisterNativeCategory<Renderer2D>(NativeComponentCategory.Renderer2D);\n#endif"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\n        RegisterNativeKind<Layers2D>(ManagedComponentKind.Layers2D);\n#endif"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\n        RegisterNativeKind<CharacterController2D>(ManagedComponentKind.CharacterController2D);\n#endif"
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeKind<ParticleSystem3D>(ManagedComponentKind.ParticleSystem3D);\n#endif"
@@ -320,7 +320,7 @@ fn ffi_types_are_package_guarded() {
             ]
 
             [[types]]
-            name = "FfiLayers2D"
+            name = "FfiColliderProps2D"
             kind = "struct"
             fields = [{ name = "mask", type = "u64" }]
 
@@ -362,7 +362,11 @@ fn ffi_types_are_package_guarded() {
     let files = emit_csharp_ffi_types(&model);
     let (_, content) = &files[0];
 
-    for declaration in ["internal struct FfiAudioBusInfo", "internal unsafe struct FfiAudioBusMeter", "internal struct FfiAudioSidechain"] {
+    for declaration in [
+        "internal struct FfiAudioBusInfo",
+        "internal unsafe struct FfiAudioBusMeter",
+        "internal struct FfiAudioSidechain",
+    ] {
         assert!(content.contains(&format!("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO\n[StructLayout(LayoutKind.Sequential)]\n{declaration}")));
     }
 
@@ -378,7 +382,7 @@ fn ffi_types_are_package_guarded() {
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiCamera3D"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiLayers2D"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiColliderProps2D"
     ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\npublic enum BodyType2D : byte"

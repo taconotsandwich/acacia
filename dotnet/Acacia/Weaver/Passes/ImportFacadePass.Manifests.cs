@@ -142,7 +142,6 @@ public sealed partial class ImportFacadePass
                 "PolygonCollider2D" or "EdgeCollider2D" or "Collider2D" =>
                 "acacia.physics2d.Collider2D",
             "CharacterController2D" => "acacia.physics2d.CharacterController2D",
-            "Layers2D" => "acacia.physics2d.Layers2D",
             "PointLight2D" => "acacia.render2d.PointLight2D",
             "DirectionalLight2D" => "acacia.render2d.DirectionalLight2D",
             "AmbientLight2D" => "acacia.render2d.AmbientLight2D",

@@ -204,25 +204,43 @@ fn multi_world_bodies_are_isolated() {
 }
 
 // -------------------------------------------------------------------------
-// 6. Layer filtering — two bodies on different layers. Default matrix → they
-//    collide. After `CollisionMatrix2D::disable(a, b)` no collision event
+// 6. Layer filtering — two bodies on different layers. Permissive masks → they
+//    collide. After `excluding the other membership` no collision event
 //    fires. Direct assertion (event count), not a snapshot.
 // -------------------------------------------------------------------------
 
 #[test]
 fn layer_filter_disable_blocks_collision_event() {
-    // Run 1: default matrix — bodies on layers 1 and 2 should collide.
+    // Run 1: permissive masks — bodies on layers 1 and 2 should collide.
     let mut app_default = new_app();
     let a_default = app_default.world.spawn();
     app_default.world.insert(a_default, make_dynamic(0.0));
     app_default.world.insert(a_default, Collider2D::circle(0.5));
-    app_default.world.insert(a_default, Layers2D::single(1));
+    app_default.world.insert(
+        a_default,
+        ColliderProps2D {
+            filter: acacia_ecs::CollisionFilter {
+                membership: 2,
+                mask: u32::MAX,
+            },
+            ..Default::default()
+        },
+    );
     insert_transform_2d(&mut app_default.world, a_default, Vec2::new(-0.3, 0.0));
 
     let b_default = app_default.world.spawn();
     app_default.world.insert(b_default, make_dynamic(0.0));
     app_default.world.insert(b_default, Collider2D::circle(0.5));
-    app_default.world.insert(b_default, Layers2D::single(2));
+    app_default.world.insert(
+        b_default,
+        ColliderProps2D {
+            filter: acacia_ecs::CollisionFilter {
+                membership: 4,
+                mask: u32::MAX,
+            },
+            ..Default::default()
+        },
+    );
     insert_transform_2d(&mut app_default.world, b_default, Vec2::new(0.3, 0.0));
 
     let mut default_enter_seen = false;
@@ -238,26 +256,40 @@ fn layer_filter_disable_blocks_collision_event() {
     }
     assert!(
         default_enter_seen,
-        "with default matrix, bodies on layers 1 and 2 should collide (Enter fires)"
+        "with permissive masks, bodies on layers 1 and 2 should collide (Enter fires)"
     );
 
     // Run 2: disable layer pair (1, 2) on a fresh app — no Enter event for the pair.
     let mut app_disabled = new_app();
-    app_disabled
-        .world
-        .resource_mut::<CollisionMatrix2D>()
-        .disable(1, 2);
 
     let a_dis = app_disabled.world.spawn();
     app_disabled.world.insert(a_dis, make_dynamic(0.0));
     app_disabled.world.insert(a_dis, Collider2D::circle(0.5));
-    app_disabled.world.insert(a_dis, Layers2D::single(1));
+    app_disabled.world.insert(
+        a_dis,
+        ColliderProps2D {
+            filter: acacia_ecs::CollisionFilter {
+                membership: 2,
+                mask: !4,
+            },
+            ..Default::default()
+        },
+    );
     insert_transform_2d(&mut app_disabled.world, a_dis, Vec2::new(-0.3, 0.0));
 
     let b_dis = app_disabled.world.spawn();
     app_disabled.world.insert(b_dis, make_dynamic(0.0));
     app_disabled.world.insert(b_dis, Collider2D::circle(0.5));
-    app_disabled.world.insert(b_dis, Layers2D::single(2));
+    app_disabled.world.insert(
+        b_dis,
+        ColliderProps2D {
+            filter: acacia_ecs::CollisionFilter {
+                membership: 4,
+                mask: u32::MAX,
+            },
+            ..Default::default()
+        },
+    );
     insert_transform_2d(&mut app_disabled.world, b_dis, Vec2::new(0.3, 0.0));
 
     let mut disabled_event_count = 0usize;

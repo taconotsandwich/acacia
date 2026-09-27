@@ -16,7 +16,6 @@ use hashbrown::HashSet;
 
 use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D};
 use crate::events::{CollisionEvent2D, TriggerEvent2D};
-use crate::layers::{CollisionMatrix2D, Layers2D};
 use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
 use crate::resources::force_buffer::ForceEntry2D;
 
@@ -39,8 +38,6 @@ pub trait PhysicsBackend2D: Send + Sync {
         global_rot: f32,
         collider: Option<&Collider2D>,
         props: Option<&ColliderProps2D>,
-        layers: Option<&Layers2D>,
-        matrix: Option<&CollisionMatrix2D>,
     );
 
     /// Rebuild the collider owned by `entity` after a shape or property change.
@@ -49,8 +46,6 @@ pub trait PhysicsBackend2D: Send + Sync {
         entity: Entity,
         collider: &Collider2D,
         props: Option<&ColliderProps2D>,
-        layers: Option<&Layers2D>,
-        matrix: Option<&CollisionMatrix2D>,
     );
 
     /// Build and attach a child collider to `parent_entity`'s body, folding in
@@ -62,10 +57,9 @@ pub trait PhysicsBackend2D: Send + Sync {
         parent_entity: Entity,
         collider: &Collider2D,
         props: Option<&ColliderProps2D>,
-        layers: Option<&Layers2D>,
+
         local_pos: Vec2,
         local_rot: f32,
-        matrix: Option<&CollisionMatrix2D>,
     );
 
     /// Remove a body and its attached colliders, emitting Exit events for any

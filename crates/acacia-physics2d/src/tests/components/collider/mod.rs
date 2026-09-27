@@ -88,6 +88,7 @@ fn collider_2d_serde_round_trip_extended() {
 #[test]
 fn collider_props_serde_round_trip() {
     let p = ColliderProps2D {
+        filter: acacia_ecs::CollisionFilter::default(),
         offset: Vec2::new(1.0, 2.0),
         is_trigger: true,
         material: PhysicsMaterial2D {

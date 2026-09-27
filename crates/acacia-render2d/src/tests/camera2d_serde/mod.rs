@@ -167,7 +167,7 @@ fn culling_mask_field_carries_flags_marker() {
         field
             .attributes
             .iter()
-            .any(|attribute| attribute.name == "Flags"),
+            .any(|attribute| attribute.name == "RenderLayers"),
         "CullingMask must carry the Flags marker so the inspector decodes it \
          as a layer mask instead of a raw u32"
     );

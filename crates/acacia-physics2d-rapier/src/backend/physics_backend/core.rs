@@ -8,8 +8,6 @@ macro_rules! physics_backend_core {
         global_rot: f32,
         collider: Option<&Collider2D>,
         props: Option<&ColliderProps2D>,
-        layers: Option<&Layers2D>,
-        matrix: Option<&CollisionMatrix2D>,
     ) {
         let pose = pose_from_pos_angle(global_pos, global_rot);
 
@@ -23,13 +21,17 @@ macro_rules! physics_backend_core {
                 // 2D: X and Y rotations are not physically meaningful; always
                 // lock them and toggle Z based on user's freeze flag.
                 body.set_enabled_rotations(false, false, !rb.freeze_rotation, true);
-                body.set_enabled_translations(!rb.freeze_position.x, !rb.freeze_position.y, true);
+                body.set_enabled_translations(
+                    !rb.freeze_position.x,
+                    !rb.freeze_position.y,
+                    true,
+                );
                 body.enable_ccd(rb.ccd_enabled);
             }
             // Update existing collider's collision_groups in place.
             if let Some(ch) = self.lookup_collider(entity) {
                 if let Some(col) = self.collider_set.get_mut(ch) {
-                    col.set_collision_groups(compute_interaction_groups(layers, matrix));
+                    col.set_collision_groups(compute_interaction_groups(props));
                 }
             }
             apply_mass_override(rb.mass_override, body_handle, self);
@@ -43,7 +45,7 @@ macro_rules! physics_backend_core {
             self.body_to_entity.insert(body_handle, entity);
 
             if let Some(shape) = collider {
-                if let Some(rapier_col) = build_rapier_collider(shape, props, layers, matrix) {
+                if let Some(rapier_col) = build_rapier_collider(shape, props) {
                     let ch = self.collider_set.insert_with_parent(
                         rapier_col,
                         body_handle,
@@ -62,15 +64,13 @@ macro_rules! physics_backend_core {
         entity: Entity,
         collider: &Collider2D,
         props: Option<&ColliderProps2D>,
-        layers: Option<&Layers2D>,
-        matrix: Option<&CollisionMatrix2D>,
     ) {
         let body_handle = match self.lookup_body(entity) {
             Some(h) => h,
             None => return,
         };
         self.remove_collider(entity);
-        if let Some(rapier_col) = build_rapier_collider(collider, props, layers, matrix) {
+        if let Some(rapier_col) = build_rapier_collider(collider, props) {
             let ch = self.collider_set.insert_with_parent(
                 rapier_col,
                 body_handle,
@@ -87,10 +87,9 @@ macro_rules! physics_backend_core {
         parent_entity: Entity,
         collider: &Collider2D,
         props: Option<&ColliderProps2D>,
-        layers: Option<&Layers2D>,
+
         local_pos: Vec2,
         local_rot: f32,
-        matrix: Option<&CollisionMatrix2D>,
     ) {
         let Some(body_handle) = self.lookup_body(parent_entity) else {
             return;
@@ -112,7 +111,7 @@ macro_rules! physics_backend_core {
                     base_offset + local_pos,
                     local_rot,
                 ));
-                col.set_collision_groups(compute_interaction_groups(layers, matrix));
+                col.set_collision_groups(compute_interaction_groups(props));
                 if let Some(props) = props {
                     col.set_sensor(props.is_trigger);
                     col.set_friction(props.material.friction);
@@ -123,17 +122,20 @@ macro_rules! physics_backend_core {
             self.remove_collider(child_entity);
         }
 
-        let Some(mut rapier_col) = build_rapier_collider(collider, props, layers, matrix) else {
+        let Some(mut rapier_col) = build_rapier_collider(collider, props) else {
             return;
         };
         // Compose the child's LocalTransform2D with the props.offset so the
         // collider lives in the body's local frame at the requested pose.
         let base_offset = props.map(|p| p.offset).unwrap_or(Vec2::ZERO);
-        rapier_col.set_position_wrt_parent(pose_from_pos_angle(base_offset + local_pos, local_rot));
+        rapier_col
+            .set_position_wrt_parent(pose_from_pos_angle(base_offset + local_pos, local_rot));
 
-        let ch =
-            self.collider_set
-                .insert_with_parent(rapier_col, body_handle, &mut self.rigid_body_set);
+        let ch = self.collider_set.insert_with_parent(
+            rapier_col,
+            body_handle,
+            &mut self.rigid_body_set,
+        );
         self.entity_to_collider.insert(child_entity, ch);
         self.collider_to_entity.insert(ch, child_entity);
     }
@@ -301,9 +303,11 @@ macro_rules! physics_backend_core {
             ForceEntry2D::ForceAtPoint { force, point, .. } => {
                 body.add_force_at_point(vec2_to_rapier(*force), vec2_to_rapier(*point), true)
             }
-            ForceEntry2D::ImpulseAtPoint { impulse, point, .. } => {
-                body.apply_impulse_at_point(vec2_to_rapier(*impulse), vec2_to_rapier(*point), true)
-            }
+            ForceEntry2D::ImpulseAtPoint { impulse, point, .. } => body.apply_impulse_at_point(
+                vec2_to_rapier(*impulse),
+                vec2_to_rapier(*point),
+                true,
+            ),
         }
     }
 
@@ -382,6 +386,5 @@ macro_rules! physics_backend_core {
     fn trigger_events(&self) -> &[TriggerEvent2D] {
         &self.pending_trigger_events
     }
-
     };
 }

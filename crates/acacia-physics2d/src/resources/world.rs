@@ -20,7 +20,6 @@ use hashbrown::{HashMap, HashSet};
 use crate::backend::PhysicsBackend2D;
 use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D, WorldId2D};
 use crate::events::{CollisionEvent2D, JointBreakEvent2D, TriggerEvent2D};
-use crate::layers::{CollisionMatrix2D, Layers2D};
 use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
 use crate::resources::force_buffer::ForceEntry2D;
 
@@ -61,12 +60,9 @@ impl PhysicsWorld2D {
         global_rot: f32,
         collider: Option<&Collider2D>,
         props: Option<&ColliderProps2D>,
-        layers: Option<&Layers2D>,
-        matrix: Option<&CollisionMatrix2D>,
     ) {
-        self.backend.sync_entity(
-            entity, rb, global_pos, global_rot, collider, props, layers, matrix,
-        );
+        self.backend
+            .sync_entity(entity, rb, global_pos, global_rot, collider, props);
     }
 
     /// Rebuild the collider for an entity whose shape or props changed.
@@ -75,11 +71,8 @@ impl PhysicsWorld2D {
         entity: Entity,
         collider: &Collider2D,
         props: Option<&ColliderProps2D>,
-        layers: Option<&Layers2D>,
-        matrix: Option<&CollisionMatrix2D>,
     ) {
-        self.backend
-            .rebuild_collider(entity, collider, props, layers, matrix);
+        self.backend.rebuild_collider(entity, collider, props);
     }
 
     /// Attach a child entity's collider to `parent_entity`'s body.
@@ -90,20 +83,17 @@ impl PhysicsWorld2D {
         parent_entity: Entity,
         collider: &Collider2D,
         props: Option<&ColliderProps2D>,
-        layers: Option<&Layers2D>,
+
         local_pos: Vec2,
         local_rot: f32,
-        matrix: Option<&CollisionMatrix2D>,
     ) {
         self.backend.sync_child_collider(
             child_entity,
             parent_entity,
             collider,
             props,
-            layers,
             local_pos,
             local_rot,
-            matrix,
         );
     }
 

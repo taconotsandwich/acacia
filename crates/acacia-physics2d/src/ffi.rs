@@ -17,8 +17,8 @@
 pub mod character;
 pub mod colliders;
 pub mod extended_colliders;
+pub mod gravity;
 pub mod joints;
-pub mod layers_and_gravity;
 pub mod queries;
 pub mod rigidbody;
 pub mod types;
@@ -39,12 +39,8 @@ use extended_colliders::{
     acacia_edge_collider_2d_set, acacia_polygon_collider_2d_get_vertex_count,
     acacia_polygon_collider_2d_get_vertices, acacia_polygon_collider_2d_set,
 };
+use gravity::{acacia_physics_2d_get_gravity, acacia_physics_2d_set_gravity};
 use joints::{acacia_joint_2d_get, acacia_joint_2d_remove, acacia_joint_2d_set};
-use layers_and_gravity::{
-    acacia_collision_matrix_2d_disable, acacia_collision_matrix_2d_enable,
-    acacia_collision_matrix_2d_get, acacia_collision_matrix_2d_set, acacia_entity_get_layers_2d,
-    acacia_entity_set_layers_2d, acacia_physics_2d_get_gravity, acacia_physics_2d_set_gravity,
-};
 use queries::{
     acacia_physics_2d_overlap_box, acacia_physics_2d_overlap_circle,
     acacia_physics_2d_point_inside, acacia_physics_2d_raycast, acacia_physics_2d_raycast_all,
@@ -79,14 +75,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_collider_2d_get_type,
         acacia_collider_props_2d_get,
         acacia_collider_props_2d_set,
-        acacia_collision_matrix_2d_disable,
-        acacia_collision_matrix_2d_enable,
-        acacia_collision_matrix_2d_get,
-        acacia_collision_matrix_2d_set,
         acacia_edge_collider_2d_get,
         acacia_edge_collider_2d_set,
-        acacia_entity_get_layers_2d,
-        acacia_entity_set_layers_2d,
         acacia_joint_2d_get,
         acacia_joint_2d_remove,
         acacia_joint_2d_set,

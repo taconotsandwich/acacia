@@ -13,13 +13,6 @@ pub(super) fn exists(
                 .get_component::<acacia_physics2d::Rigidbody2D>(entity)
                 .is_some()
         ),
-        41 => gated_component_exists!(
-            feature = "acacia-physics2d",
-            acacia_physics2d::Layers2D,
-            world
-                .get_component::<acacia_physics2d::Layers2D>(entity)
-                .is_some()
-        ),
         42 => gated_component_exists!(
             feature = "acacia-physics2d",
             acacia_physics2d::CharacterController2D,

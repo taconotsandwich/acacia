@@ -14,7 +14,6 @@ use glam::{Quat, Vec3};
 
 use crate::components::{Collider3D, ColliderProps3D, Joint3D, Rigidbody3D};
 use crate::events::{CollisionEvent3D, TriggerEvent3D};
-use crate::layers::{CollisionMatrix3D, Layers3D};
 use crate::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
 use crate::resources::config::PhysicsConfig3D;
 use crate::resources::force_buffer::ForceEntry3D;
@@ -37,8 +36,7 @@ pub trait PhysicsBackend3D: Send + Sync {
         global: &GlobalTransform3D,
         collider: Option<&Collider3D>,
         props: Option<&ColliderProps3D>,
-        layers: Option<&Layers3D>,
-        matrix: &CollisionMatrix3D,
+
         config: &PhysicsConfig3D,
     );
 
@@ -49,8 +47,7 @@ pub trait PhysicsBackend3D: Send + Sync {
         entity: Entity,
         collider: &Collider3D,
         props: Option<&ColliderProps3D>,
-        layers: Option<&Layers3D>,
-        matrix: &CollisionMatrix3D,
+
         enforce_heightfield_static: bool,
     ) -> bool;
 
@@ -64,9 +61,8 @@ pub trait PhysicsBackend3D: Send + Sync {
         parent_entity: Entity,
         collider: &Collider3D,
         props: Option<&ColliderProps3D>,
-        layers: Option<&Layers3D>,
+
         local_position: Option<Vec3>,
-        matrix: &CollisionMatrix3D,
     );
 
     /// Remove a body and its attached colliders, emitting Exit events for any

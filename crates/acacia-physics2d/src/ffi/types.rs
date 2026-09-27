@@ -44,7 +44,6 @@ pub(super) const COLLIDER_2D_BOX_KEY: &str = "acacia.collider2d.box";
 pub(super) const COLLIDER_2D_CAPSULE_KEY: &str = "acacia.collider2d.capsule";
 pub(super) const COLLIDER_2D_EDGE_KEY: &str = "acacia.collider2d.edge";
 pub(super) const COLLIDER_2D_POLYGON_KEY: &str = "acacia.collider2d.polygon";
-pub(super) const LAYERS_2D_KEY: &str = "acacia.layers2d.value";
 pub(super) const JOINT_2D_KEY: &str = "acacia.joint2d.value";
 
 /// FFI-safe view of `Rigidbody2D`. Layout matches the generated `FfiRigidbody2D`
@@ -81,6 +80,8 @@ pub struct FfiBVec2 {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiColliderProps2D {
+    pub collision_membership: u32,
+    pub collision_mask: u32,
     pub offset: FfiVec2,
     pub density: f32,
     pub contact_skin: f32,
@@ -112,12 +113,6 @@ pub struct FfiCapsuleCollider2D {
 pub struct FfiEdgeCollider2D {
     pub a: FfiVec2,
     pub b: FfiVec2,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiLayers2D {
-    pub bits: u32,
 }
 
 /// 2D physics query descriptor. Layout matches generated `FfiPhysicsQuery2DFfi`
@@ -290,6 +285,8 @@ pub fn rigidbody_from_ffi(ffi: FfiRigidbody2D) -> Result<Rigidbody2D, StatusCode
 
 pub(super) fn collider_props_to_ffi(p: ColliderProps2D) -> FfiColliderProps2D {
     FfiColliderProps2D {
+        collision_membership: p.filter.membership,
+        collision_mask: p.filter.mask,
         offset: vec2_to_ffi(p.offset),
         density: p.density,
         contact_skin: p.contact_skin,
@@ -304,6 +301,10 @@ pub(super) fn collider_props_from_ffi(
     prev: Option<ColliderProps2D>,
 ) -> ColliderProps2D {
     ColliderProps2D {
+        filter: acacia_ecs::CollisionFilter {
+            membership: ffi.collision_membership,
+            mask: ffi.collision_mask,
+        },
         offset: vec2_from_ffi(ffi.offset),
         is_trigger: ffi.is_trigger != 0,
         material: prev.map(|p| p.material).unwrap_or_default(),

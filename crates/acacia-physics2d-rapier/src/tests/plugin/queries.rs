@@ -325,7 +325,6 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
 #[test]
 fn bodies_on_disabled_pair_do_not_collide() {
     let mut app = make_app();
-    app.world.resource_mut::<CollisionMatrix2D>().disable(1, 2);
 
     // Two dynamic balls falling onto floor; layers chosen so they don't
     // collide with each other but BOTH collide with the floor (layer 0).
@@ -339,7 +338,7 @@ fn bodies_on_disabled_pair_do_not_collide() {
     );
     app.world
         .insert(floor, Collider2D::rect(Vec2::new(10.0, 0.1)));
-    app.world.insert(floor, Layers2D::single(0));
+    set_filter_2d(&mut app, floor, 1 << 0, u32::MAX);
     app.world.insert(floor, local(Vec2::ZERO));
     app.world.insert(floor, global(Vec2::ZERO));
 
@@ -347,14 +346,14 @@ fn bodies_on_disabled_pair_do_not_collide() {
     let ball_a = app.world.spawn();
     app.world.insert(ball_a, Rigidbody2D::default());
     app.world.insert(ball_a, Collider2D::circle(0.5));
-    app.world.insert(ball_a, Layers2D::single(1));
+    set_filter_2d(&mut app, ball_a, 1 << 1, !(1 << 2));
     app.world.insert(ball_a, local(Vec2::new(-0.1, 2.0)));
     app.world.insert(ball_a, global(Vec2::new(-0.1, 2.0)));
 
     let ball_b = app.world.spawn();
     app.world.insert(ball_b, Rigidbody2D::default());
     app.world.insert(ball_b, Collider2D::circle(0.5));
-    app.world.insert(ball_b, Layers2D::single(2));
+    set_filter_2d(&mut app, ball_b, 1 << 2, u32::MAX);
     app.world.insert(ball_b, local(Vec2::new(0.1, 2.0)));
     app.world.insert(ball_b, global(Vec2::new(0.1, 2.0)));
 
@@ -400,7 +399,7 @@ fn query_layer_filter_excludes_wrong_layer() {
         },
     );
     app.world.insert(on_one, Collider2D::rect(Vec2::splat(0.2)));
-    app.world.insert(on_one, Layers2D::single(1));
+    set_filter_2d(&mut app, on_one, 1 << 1, u32::MAX);
     app.world.insert(on_one, local(Vec2::new(1.0, 0.0)));
     app.world.insert(on_one, global(Vec2::new(1.0, 0.0)));
 
@@ -413,7 +412,7 @@ fn query_layer_filter_excludes_wrong_layer() {
         },
     );
     app.world.insert(on_two, Collider2D::rect(Vec2::splat(0.2)));
-    app.world.insert(on_two, Layers2D::single(2));
+    set_filter_2d(&mut app, on_two, 1 << 2, u32::MAX);
     app.world.insert(on_two, local(Vec2::new(2.0, 0.0)));
     app.world.insert(on_two, global(Vec2::new(2.0, 0.0)));
     app.update();

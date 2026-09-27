@@ -16,7 +16,7 @@ fn decode_boot_content_maps_settings_and_startup_node() {
         "layer_names".to_string(),
         Value::String("Gameplay".to_string()),
     );
-    let path = "settings/project/layers.acaciadata";
+    let path = "settings/project/render_layers.acaciadata";
     let node = node_bytes(None);
     let image = content_image(
         runtime_manifest(vec![path.to_string()], Some("nodes/main.bin")),
@@ -27,7 +27,7 @@ fn decode_boot_content_maps_settings_and_startup_node() {
     let content = decode_boot_content(&image).expect("boot content should decode");
     assert_eq!(
         content.settings,
-        vec![(SettingsScope::Project, "layers".to_string(), layers)]
+        vec![(SettingsScope::Project, "render_layers".to_string(), layers)]
     );
     assert_eq!(
         content.startup_node,
@@ -50,7 +50,7 @@ fn decode_boot_content_rejects_missing_startup_node() {
 
 #[test]
 fn decode_boot_content_rejects_missing_setting_payload() {
-    let path = "settings/project/layers.acaciadata";
+    let path = "settings/project/render_layers.acaciadata";
     let image = content_image(runtime_manifest(vec![path.to_string()], None), &[], None);
     assert!(matches!(
         decode_boot_content(&image),
@@ -61,8 +61,8 @@ fn decode_boot_content_rejects_missing_setting_payload() {
 #[test]
 fn scoped_setting_identity_accepts_project_and_player() {
     assert_eq!(
-        scoped_setting_identity("settings/project/layers.acaciadata"),
-        Ok((SettingsScope::Project, "layers".to_string()))
+        scoped_setting_identity("settings/project/render_layers.acaciadata"),
+        Ok((SettingsScope::Project, "render_layers".to_string()))
     );
     assert_eq!(
         scoped_setting_identity("settings/player/player.acaciadata"),
@@ -75,11 +75,11 @@ fn scoped_setting_identity_rejects_user_scope_and_bad_paths() {
     for path in [
         "settings/user/editor.acaciadata",
         "",
-        "/settings/project/layers.acaciadata",
-        "settings/project/../layers.acaciadata",
+        "/settings/project/render_layers.acaciadata",
+        "settings/project/../render_layers.acaciadata",
         "settings/project/.acaciadata",
         "settings/project/layers.toml",
-        "project/layers.acaciadata",
+        "project/render_layers.acaciadata",
     ] {
         assert!(
             scoped_setting_identity(path).is_err(),

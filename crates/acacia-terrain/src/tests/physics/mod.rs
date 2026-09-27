@@ -331,7 +331,7 @@ fn collision_resolution_downsample_keeps_origin_vertex() {
 // -----------------------------------------------------------------
 //
 // `create_terrain_physics_props` is the bridge between the
-// `TerrainData` asset and the [`ColliderProps3D`] + [`Layers3D`]
+// `TerrainData` asset and the [`ColliderProps3D`]
 // components the `physics_sync` system reads. The tests below
 // pin: (1) the default values match the spec defaults
 // (`friction = 1.0`, `restitution = 0.0`, groups = `0xFFFFFFFF`),
@@ -359,7 +359,7 @@ fn terrain_data_fixture() -> TerrainData {
 #[test]
 fn friction_default_is_one() {
     let data = terrain_data_fixture();
-    let (props, _) = create_terrain_physics_props(&data);
+    let props = create_terrain_physics_props(&data);
     assert!(
         (props.material.friction - 1.0).abs() < f32::EPSILON,
         "default friction should be 1.0, got {}",
@@ -371,7 +371,7 @@ fn friction_default_is_one() {
 fn friction_propagates_from_asset() {
     let mut data = terrain_data_fixture();
     data.friction = 0.3;
-    let (props, _) = create_terrain_physics_props(&data);
+    let props = create_terrain_physics_props(&data);
     assert!(
         (props.material.friction - 0.3).abs() < f32::EPSILON,
         "expected friction 0.3, got {}",
@@ -382,7 +382,7 @@ fn friction_propagates_from_asset() {
 #[test]
 fn restitution_default_is_zero() {
     let data = terrain_data_fixture();
-    let (props, _) = create_terrain_physics_props(&data);
+    let props = create_terrain_physics_props(&data);
     assert!(
         props.material.restitution.abs() < f32::EPSILON,
         "default restitution should be 0.0, got {}",
@@ -394,7 +394,7 @@ fn restitution_default_is_zero() {
 fn restitution_propagates_from_asset() {
     let mut data = terrain_data_fixture();
     data.restitution = 0.7;
-    let (props, _) = create_terrain_physics_props(&data);
+    let props = create_terrain_physics_props(&data);
     assert!(
         (props.material.restitution - 0.7).abs() < f32::EPSILON,
         "expected restitution 0.7, got {}",
@@ -405,39 +405,26 @@ fn restitution_propagates_from_asset() {
 #[test]
 fn collision_groups_default_is_all() {
     let data = terrain_data_fixture();
-    let (_, layers) = create_terrain_physics_props(&data);
-    assert_eq!(layers.bits, u32::MAX);
-    // Filter is preserved on the asset for round-tripping even
-    // though the runtime currently routes filtering through the
-    // project-wide CollisionMatrix3D.
-    assert_eq!(data.collision_groups_filter, u32::MAX);
+    let props = create_terrain_physics_props(&data);
+    assert_eq!(props.filter.membership, u32::MAX);
+    assert_eq!(props.filter.mask, u32::MAX);
 }
 
 #[test]
 fn collision_groups_membership_propagates() {
     let mut data = terrain_data_fixture();
     data.collision_groups_membership = 0b1010;
-    let (_, layers) = create_terrain_physics_props(&data);
-    assert_eq!(layers.bits, 0b1010);
+    let props = create_terrain_physics_props(&data);
+    assert_eq!(props.filter.membership, 0b1010);
 }
 
-/// The per-terrain `filter` value is stored on `TerrainData`
-/// (so the spec's `[physics] collision_groups_filter = ...` value
-/// round-trips) but is not wired through to a per-collider
-/// `InteractionGroups` override in this slice — the project-wide
-/// `CollisionMatrix3D` is the spec-mandated mechanism for the
-/// filter side. This test asserts the value is preserved on the
-/// asset, not on the components.
 #[test]
-fn collision_groups_filter_round_trips_on_asset() {
+fn collision_groups_filter_propagates_to_collider() {
     let mut data = terrain_data_fixture();
     data.collision_groups_filter = 0b0101;
-    let (_, layers) = create_terrain_physics_props(&data);
-    // Membership component carries only the membership bitmask.
-    assert_eq!(layers.bits, u32::MAX);
-    // Filter is preserved on the data side for tooling /
-    // round-trip purposes.
-    assert_eq!(data.collision_groups_filter, 0b0101);
+    let props = create_terrain_physics_props(&data);
+    assert_eq!(props.filter.membership, u32::MAX);
+    assert_eq!(props.filter.mask, 0b0101);
 }
 
 // ---------------------------------------------------------------
@@ -468,7 +455,6 @@ fn register_terrain_components(world: &mut World) {
     world.register_component::<TerrainCollider>("TerrainCollider");
     world.register_component::<Collider3D>("Collider3D");
     world.register_component::<ColliderProps3D>("ColliderProps3D");
-    world.register_component::<Layers3D>("Layers3D");
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<Parent>("Parent");
 }

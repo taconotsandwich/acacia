@@ -5,39 +5,27 @@ use acacia_scripting_core::ffi::access::{
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 
-/// Get the entity's primary layer index. Returns the lowest set bit in the
-/// `Layers` bitmask, or 0 if no `Layers` component is present.
+/// Read every render membership bit; absent membership uses the default layer.
 #[no_mangle]
-pub extern "C" fn acacia_entity_get_layer(entity: FfiEntity) -> i32 {
-    let e = acacia_core::Entity::from(entity);
-    read_component::<acacia_ecs::tags::Layers, _>(e, |layers| layers.0.trailing_zeros() as i32)
-        .unwrap_or_default()
+pub extern "C" fn acacia_entity_get_render_layers(entity: FfiEntity) -> u32 {
+    read_component::<acacia_ecs::RenderLayers, _>(entity.into(), |layers| layers.0).unwrap_or(1)
 }
 
-/// Set the entity's layer. Replaces the `Layers` bitmask with a single bit
-/// at the given index.
 #[no_mangle]
-pub extern "C" fn acacia_entity_set_layer(entity: FfiEntity, layer: i32) -> StatusCode {
-    if !(0..32).contains(&layer) {
-        set_last_error("layer must be 0..=31");
-        return StatusCode::InvalidArgument;
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
+pub extern "C" fn acacia_entity_set_render_layers(entity: FfiEntity, mask: u32) -> StatusCode {
+    with_world_mut(|world| {
+        let entity = entity.into();
+        if !world.is_alive(entity) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        world.add_component(e, acacia_ecs::tags::Layers(1u32 << layer as u32));
+        world.add_component(entity, acacia_ecs::RenderLayers(mask));
         StatusCode::Ok
-    }) {
-        Some(s) => s,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
 }
 
 /// Destroy the entity after a delay in seconds.

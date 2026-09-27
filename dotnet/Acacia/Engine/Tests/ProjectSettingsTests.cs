@@ -91,14 +91,15 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void LayerSettings_DefaultValues()
+    public void RenderAndCollisionSettings_HaveIndependentDefaults()
     {
-        var s = new LayerSettings();
-        Assert.StartsWith("Default,", s.layer_names);
-        Assert.Equal(32, s.collision_matrix_3d.Length);
-        Assert.Equal(32, s.collision_matrix_2d.Length);
-        Assert.Equal(0xFFFFFFFFL, s.collision_matrix_3d[0]);
-        Assert.Equal(0xFFFFFFFFL, s.collision_matrix_2d[31]);
+        var render = new RenderLayerSettings();
+        var collision = new CollisionSettings();
+        render.layer_names = "Default,UI";
+        Assert.StartsWith("Default,", collision.layer_names);
+        Assert.Empty(collision.presets);
+        Assert.Equal(1u, CollisionFilter.Default.Membership.Value);
+        Assert.Equal(uint.MaxValue, CollisionFilter.Default.Mask.Value);
     }
 
     [Fact]

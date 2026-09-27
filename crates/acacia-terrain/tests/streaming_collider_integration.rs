@@ -14,7 +14,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
-use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D};
+use acacia_physics3d::{Collider3D, ColliderProps3D};
 use acacia_terrain::{
     sync_terrain_colliders_system, terrain_streaming_system, HeightmapFormat, StreamingConfig,
     Terrain3D, TerrainCollider, TerrainData, TerrainTile, TileData, TileState,
@@ -80,7 +80,6 @@ fn register_components(world: &mut World) {
     world.register_component::<TerrainCollider>("TerrainCollider");
     world.register_component::<Collider3D>("Collider3D");
     world.register_component::<ColliderProps3D>("ColliderProps3D");
-    world.register_component::<Layers3D>("Layers3D");
     world.register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");

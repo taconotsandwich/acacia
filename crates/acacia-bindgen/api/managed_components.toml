@@ -197,12 +197,6 @@ csharp_type = "global::Acacia.Engine.Lighting2D.ShadowCaster2D"
 rust_probe = "world.get_component::<acacia_light2d::ShadowCaster2D>(entity).is_some()"
 
 [[managed_components]]
-id = 41
-name = "Layers2D"
-csharp_type = "Layers2D"
-rust_probe = "world.get_component::<acacia_physics2d::Layers2D>(entity).is_some()"
-
-[[managed_components]]
 id = 42
 name = "CharacterController2D"
 csharp_type = "CharacterController2D"

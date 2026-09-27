@@ -9,7 +9,7 @@
 //! were split to remove.
 
 use acacia_ecs::World;
-use acacia_physics2d::ffi::layers_and_gravity::{
+use acacia_physics2d::ffi::gravity::{
     acacia_physics_2d_get_gravity, acacia_physics_2d_set_gravity,
 };
 use acacia_physics2d::resources::PhysicsWorlds2D;

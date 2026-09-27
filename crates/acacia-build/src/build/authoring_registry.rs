@@ -34,7 +34,8 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     // `acacia-core` is always enabled (seeded via REQUIRED_ENGINE_PACKAGE), so
     // core-owned descriptors never trip the gate.
     register_owned(&mut registry, &mut owners, &["acacia-core"], |registry| {
-        acacia_node::register_layers_node_descriptor(registry);
+        acacia_node::register_render_layers_node_descriptor(registry);
+        acacia_node::register_tags_descriptor(registry);
     });
 
     register_owned(
@@ -155,7 +156,6 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         &["acacia-physics2d"],
         |registry| {
             acacia_physics2d::register_rigidbody_descriptor_2d(registry);
-            acacia_physics2d::register_layers2d_descriptor_2d(registry);
             acacia_physics2d::register_collider_props_descriptor_2d(registry);
             acacia_physics2d::register_character_controller_descriptor_2d(registry);
             acacia_physics2d::register_collider_descriptor_2d(registry);

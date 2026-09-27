@@ -7,7 +7,6 @@ use glam::{Quat, Vec3};
 use crate::backend::PhysicsBackend3D;
 use crate::components::{Collider3D, ColliderProps3D, Joint3D, PhysicsMaterial3D, Rigidbody3D};
 use crate::events::{CollisionEvent3D, JointBrokenEvent3D, TriggerEvent3D};
-use crate::layers::{CollisionMatrix3D, Layers3D};
 use crate::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
 use crate::resources::config::PhysicsConfig3D;
 use crate::resources::force_buffer::ForceEntry3D;
@@ -44,12 +43,11 @@ impl PhysicsWorld3D {
         global: &GlobalTransform3D,
         collider: Option<&Collider3D>,
         props: Option<&ColliderProps3D>,
-        layers: Option<&Layers3D>,
-        matrix: &CollisionMatrix3D,
+
         config: &PhysicsConfig3D,
     ) {
         self.backend
-            .sync_entity(entity, rb, global, collider, props, layers, matrix, config);
+            .sync_entity(entity, rb, global, collider, props, config);
     }
 
     /// Rebuild the collider owned by `entity` after a shape or property change.
@@ -59,18 +57,11 @@ impl PhysicsWorld3D {
         entity: Entity,
         collider: &Collider3D,
         props: Option<&ColliderProps3D>,
-        layers: Option<&Layers3D>,
-        matrix: &CollisionMatrix3D,
+
         enforce_heightfield_static: bool,
     ) -> bool {
-        self.backend.rebuild_collider(
-            entity,
-            collider,
-            props,
-            layers,
-            matrix,
-            enforce_heightfield_static,
-        )
+        self.backend
+            .rebuild_collider(entity, collider, props, enforce_heightfield_static)
     }
 
     /// Build and attach a child collider to `parent_entity`'s body.
@@ -81,18 +72,15 @@ impl PhysicsWorld3D {
         parent_entity: Entity,
         collider: &Collider3D,
         props: Option<&ColliderProps3D>,
-        layers: Option<&Layers3D>,
+
         local_position: Option<Vec3>,
-        matrix: &CollisionMatrix3D,
     ) {
         self.backend.sync_child_collider(
             child_entity,
             parent_entity,
             collider,
             props,
-            layers,
             local_position,
-            matrix,
         );
     }
 

@@ -88,6 +88,18 @@ public abstract partial class Collider2D : Component2D
         }
     }
 
+    public CollisionFilter Filter
+    {
+        get { var data = ReadProps(); return new(data.CollisionMembership, data.CollisionMask); }
+        set
+        {
+            var data = ReadProps();
+            data.CollisionMembership = value.Membership.Value;
+            data.CollisionMask = value.Mask.Value;
+            WriteProps(data);
+        }
+    }
+
     /// <summary>Whether this collider is a (non-blocking) trigger / sensor.</summary>
     public bool IsTrigger
     {

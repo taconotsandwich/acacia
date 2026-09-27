@@ -206,7 +206,7 @@ fn core_node_registry_contains_initial_authoring_components() {
 
     let registry = app.world.resource::<NodeComponentRegistry>();
     for component_name in [
-        "Layers",
+        "RenderLayers",
         "Camera3D",
         "MeshFilter3D",
         "MeshRenderer3D",

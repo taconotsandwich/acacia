@@ -480,7 +480,6 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         || name.starts_with("acacia_rigidbody2d")
         || name.starts_with("acacia_joint_2d")
         || name.starts_with("acacia_physics_2d")
-        || name.starts_with("acacia_collision_matrix_2d")
         || (name.contains("_2d") && name.contains("collider"))
     {
         return Some("acacia-physics2d");

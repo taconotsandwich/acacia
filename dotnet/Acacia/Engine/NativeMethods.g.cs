@@ -8525,47 +8525,47 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Get the entity's physics/rendering layer index.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_layer")]
+    /// <summary>Get the entity's render membership mask.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_render_layers")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_entity_get_layer_native(Entity entity);
+    private static partial uint acacia_entity_get_render_layers_native(Entity entity);
 
-    internal static int acacia_entity_get_layer(Entity entity)
+    internal static uint acacia_entity_get_render_layers(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_layer_native(entity);
+            return acacia_entity_get_render_layers_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_layer_native(entity);
+            return acacia_entity_get_render_layers_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_layer", __ffiStart);
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_render_layers", __ffiStart);
         }
     }
 
-    /// <summary>Set the entity's physics/rendering layer index.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_layer")]
+    /// <summary>Set the entity's render membership mask.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_render_layers")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_set_layer_native(Entity entity, int layer);
+    private static partial StatusCode acacia_entity_set_render_layers_native(Entity entity, uint mask);
 
-    internal static StatusCode acacia_entity_set_layer(Entity entity, int layer)
+    internal static StatusCode acacia_entity_set_render_layers(Entity entity, uint mask)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_set_layer_native(entity, layer);
+            return acacia_entity_set_render_layers_native(entity, mask);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_set_layer_native(entity, layer);
+            return acacia_entity_set_render_layers_native(entity, mask);
         }
         finally
         {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_set_layer", __ffiStart);
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_set_render_layers", __ffiStart);
         }
     }
 
@@ -10567,18 +10567,18 @@ internal static partial class NativeMethods
     /// <summary>Get a layer index by name. Returns -1 if not found.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_layer_get_by_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_layer_get_by_name_native(IntPtr name_ptr, int name_len);
+    private static partial int acacia_layer_get_by_name_native(byte domain, IntPtr name_ptr, int name_len);
 
-    internal static int acacia_layer_get_by_name(IntPtr name_ptr, int name_len)
+    internal static int acacia_layer_get_by_name(byte domain, IntPtr name_ptr, int name_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_layer_get_by_name_native(name_ptr, name_len);
+            return acacia_layer_get_by_name_native(domain, name_ptr, name_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_layer_get_by_name_native(name_ptr, name_len);
+            return acacia_layer_get_by_name_native(domain, name_ptr, name_len);
         }
         finally
         {
@@ -10589,18 +10589,18 @@ internal static partial class NativeMethods
     /// <summary>Get the name of a layer by index. Returns bytes written, 0 if not found, or negative required length when the buffer is too small.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_layer_get_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_layer_get_name_native(int layer, IntPtr out_buf, int buf_len);
+    private static partial int acacia_layer_get_name_native(byte domain, int layer, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_layer_get_name(int layer, IntPtr out_buf, int buf_len)
+    internal static int acacia_layer_get_name(byte domain, int layer, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_layer_get_name_native(layer, out_buf, buf_len);
+            return acacia_layer_get_name_native(domain, layer, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_layer_get_name_native(layer, out_buf, buf_len);
+            return acacia_layer_get_name_native(domain, layer, out_buf, buf_len);
         }
         finally
         {
@@ -10608,150 +10608,27 @@ internal static partial class NativeMethods
         }
     }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Read the entity's `Layers2D` component.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_layers_2d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collision_preset_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_layers_2d_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_collision_preset_get_native(IntPtr ptr, int len, IntPtr membership, IntPtr mask);
 
-    internal static StatusCode acacia_entity_get_layers_2d(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_collision_preset_get(IntPtr ptr, int len, IntPtr membership, IntPtr mask)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_layers_2d_native(entity, @out);
+            return acacia_collision_preset_get_native(ptr, len, membership, mask);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_layers_2d_native(entity, @out);
+            return acacia_collision_preset_get_native(ptr, len, membership, mask);
         }
         finally
         {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_layers_2d", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collision_preset_get", __ffiStart);
         }
     }
 
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Write the entity's `Layers2D` component.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_layers_2d")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_set_layers_2d_native(Entity entity, IntPtr data);
-
-    internal static StatusCode acacia_entity_set_layers_2d(Entity entity, IntPtr data)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_entity_set_layers_2d_native(entity, data);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_entity_set_layers_2d_native(entity, data);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_set_layers_2d", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Query whether two 2D layers can collide. Writes 0 or 1 to `out`.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collision_matrix_2d_get")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_collision_matrix_2d_get_native(byte layer_a, byte layer_b, IntPtr @out);
-
-    internal static StatusCode acacia_collision_matrix_2d_get(byte layer_a, byte layer_b, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_collision_matrix_2d_get_native(layer_a, layer_b, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_collision_matrix_2d_get_native(layer_a, layer_b, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collision_matrix_2d_get", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Enable or disable collisions between two 2D layers.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collision_matrix_2d_set")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_collision_matrix_2d_set_native(byte layer_a, byte layer_b, byte can_collide);
-
-    internal static StatusCode acacia_collision_matrix_2d_set(byte layer_a, byte layer_b, byte can_collide)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_collision_matrix_2d_set_native(layer_a, layer_b, can_collide);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_collision_matrix_2d_set_native(layer_a, layer_b, can_collide);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collision_matrix_2d_set", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Enable collisions between two 2D layers (sets both directions).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collision_matrix_2d_enable")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_collision_matrix_2d_enable_native(byte layer_a, byte layer_b);
-
-    internal static StatusCode acacia_collision_matrix_2d_enable(byte layer_a, byte layer_b)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_collision_matrix_2d_enable_native(layer_a, layer_b);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_collision_matrix_2d_enable_native(layer_a, layer_b);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collision_matrix_2d_enable", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Disable collisions between two 2D layers (clears both directions).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collision_matrix_2d_disable")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_collision_matrix_2d_disable_native(byte layer_a, byte layer_b);
-
-    internal static StatusCode acacia_collision_matrix_2d_disable(byte layer_a, byte layer_b)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_collision_matrix_2d_disable_native(layer_a, layer_b);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_collision_matrix_2d_disable_native(layer_a, layer_b);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collision_matrix_2d_disable", __ffiStart);
-        }
-    }
-
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Read the Light component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_light_get")]

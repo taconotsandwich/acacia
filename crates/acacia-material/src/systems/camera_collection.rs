@@ -386,8 +386,8 @@ pub(super) fn collect_draw_lists_for_camera(
                 continue;
             }
             let entity_layers = world
-                .get_component::<Layers>(entity)
-                .filter(|_| world.is_component_enabled::<Layers>(entity))
+                .get_component::<RenderLayers>(entity)
+                .filter(|_| world.is_component_enabled::<RenderLayers>(entity))
                 .map(|layers| *layers)
                 .unwrap_or_default();
             if !entity_layers.intersects(job.camera.culling_mask) {

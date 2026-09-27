@@ -15,8 +15,7 @@ use acacia_physics3d::ffi::rigidbody::{
     acacia_rigidbody3d_move_rotation, acacia_rigidbody3d_sleep, acacia_rigidbody3d_wake_up,
 };
 use acacia_physics3d::{
-    BodyType3D, Collider3D, ColliderProps3D, CollisionMatrix3D, PhysicsConfig3D, PhysicsWorld3D,
-    Rigidbody3D,
+    BodyType3D, Collider3D, ColliderProps3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D,
 };
 use acacia_physics3d_rapier::RapierBackend3D;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
@@ -54,7 +53,6 @@ fn sync_body(
     collider: Option<Collider3D>,
     props: Option<ColliderProps3D>,
 ) {
-    let matrix = CollisionMatrix3D::all();
     let config = PhysicsConfig3D::default();
     world.resource_mut::<PhysicsWorld3D>().sync_entity(
         e,
@@ -62,8 +60,6 @@ fn sync_body(
         &make_global(pos),
         collider.as_ref(),
         props.as_ref(),
-        None,
-        &matrix,
         &config,
     );
 }

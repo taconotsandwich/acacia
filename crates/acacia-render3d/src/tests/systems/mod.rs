@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_ecs::{GlobalTransform3D, Layers};
+use acacia_ecs::{GlobalTransform3D, RenderLayers};
 use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
 use glam::{Quat, Vec3};
@@ -209,7 +209,7 @@ fn culling_mask_rejects_non_intersecting_layers() {
     let mesh_handle = make_unit_mesh_handle();
     let mesh = mesh_handle.get().unwrap();
     let (center, radius) = bounding_sphere(&mesh.bounds, &entity_transform);
-    let layers = Layers(0b0100);
+    let layers = RenderLayers(0b0100);
 
     let mut vis = VisibilityBitset3D::new();
     if layers.intersects(camera.culling_mask) {

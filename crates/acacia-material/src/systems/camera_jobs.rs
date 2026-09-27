@@ -230,8 +230,8 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
             continue;
         };
         let entity_layers = world
-            .get_component::<Layers>(entity)
-            .filter(|_| world.is_component_enabled::<Layers>(entity))
+            .get_component::<RenderLayers>(entity)
+            .filter(|_| world.is_component_enabled::<RenderLayers>(entity))
             .map(|layers| *layers)
             .unwrap_or_default();
         if !entity_layers.intersects(job.camera.culling_mask) {

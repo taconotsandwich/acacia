@@ -9,8 +9,7 @@
 //! Slice B1 adds the interaction surface: `CollisionEvent2D` and
 //! `TriggerEvent2D` (Enter / Stay / Exit + contact points), queries
 //! (raycast / shapecast / overlap / point-inside) via `PhysicsQuery2D`, and
-//! layer filtering via the new `Layers2D` component plus the
-//! `CollisionMatrix2D` resource.
+//! collision filtering via `ColliderProps2D::filter`.
 
 pub mod app_ext;
 pub mod backend;
@@ -18,7 +17,6 @@ pub mod components;
 pub mod events;
 #[cfg(feature = "ffi")]
 pub mod ffi;
-pub mod layers;
 pub mod node_descriptors;
 pub mod queries;
 pub mod resources;
@@ -35,11 +33,9 @@ pub use events::{
     CollisionEvent2D, CollisionEventKind2D, ContactPoint2D, JointBreakEvent2D, TriggerEvent2D,
     TriggerEventKind2D,
 };
-pub use layers::{CollisionMatrix2D, Layers2D};
 pub use node_descriptors::{
     register_character_controller_descriptor_2d, register_collider_descriptor_2d,
-    register_collider_props_descriptor_2d, register_layers2d_descriptor_2d,
-    register_rigidbody_descriptor_2d,
+    register_collider_props_descriptor_2d, register_rigidbody_descriptor_2d,
 };
 pub use queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
 pub use resources::{

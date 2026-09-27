@@ -129,7 +129,7 @@ pub struct Camera3D {
     pub clear_color: [f32; 4],
     #[node_component(rename = "Viewport", group = CameraViewport)]
     pub viewport: CameraViewport,
-    #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "Flags")]
+    #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "RenderLayers")]
     pub culling_mask: u32,
     #[node_component(rename = "TargetTexture")]
     pub target_texture: u64,

@@ -7,7 +7,8 @@ use super::*;
 fn authoring_registry_resolves_authorable_component_names() {
     let registry = authoring_components().registry;
     for name in [
-        "Layers",
+        "RenderLayers",
+        "Tags",
         "Camera3D",
         "MeshRenderer3D",
         "Camera2D",
@@ -126,7 +127,7 @@ fn spot_check_descriptor_attributions() {
     assert_eq!(owner_of("ParticleSystem3D"), &["acacia-particles3d"][..]);
     assert_eq!(owner_of("NavMeshAgent2D"), &["acacia-navigation2d"][..]);
     assert_eq!(owner_of("NavMeshAgent3D"), &["acacia-navigation3d"][..]);
-    assert_eq!(owner_of("Layers"), &["acacia-core"][..]);
+    assert_eq!(owner_of("RenderLayers"), &["acacia-core"][..]);
 }
 
 #[test]

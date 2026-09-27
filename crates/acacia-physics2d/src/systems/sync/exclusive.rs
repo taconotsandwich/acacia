@@ -8,7 +8,6 @@ use crate::components::{
     BodyType2D, Collider2D, ColliderProps2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D,
     WorldId2D,
 };
-use crate::layers::{CollisionMatrix2D, Layers2D};
 use crate::resources::PhysicsWorlds2D;
 
 use super::{
@@ -17,10 +16,6 @@ use super::{
 };
 
 pub fn sync_2d_exclusive(world: &mut World) {
-    // Pull the authored matrix from the settings bridge before reading the
-    // runtime matrix below, so the manual Script-mode path filters with the
-    // same layers as the scheduled FixedUpdate path.
-    super::apply_collision_matrix_2d_exclusive(world);
     let mut scratch = world
         .remove_resource::<PhysicsSyncScratch2D>()
         .unwrap_or_default();
@@ -29,11 +24,10 @@ pub fn sync_2d_exclusive(world: &mut World) {
     collect_parent_map_into(world, &mut scratch.parent_map);
     scratch.rebuild_body_world_map();
     collect_interpolation_toggles_into(world, &mut scratch.interpolation_changes);
-    let matrix = world.resource::<CollisionMatrix2D>().clone();
     {
         let worlds = world.resource_mut::<PhysicsWorlds2D>();
         scratch.migrate_or_drop_stale_handles(worlds);
-        for (entity, rb, gt, collider, props, layers) in &scratch.routing {
+        for (entity, rb, gt, collider, props) in &scratch.routing {
             let w = worlds.get_or_default(rb.world);
             w.sync_entity(
                 *entity,
@@ -42,8 +36,6 @@ pub fn sync_2d_exclusive(world: &mut World) {
                 gt.rotation,
                 collider.as_ref(),
                 props.as_ref(),
-                layers.as_ref(),
-                Some(&matrix),
             );
         }
 
@@ -51,8 +43,7 @@ pub fn sync_2d_exclusive(world: &mut World) {
             body_type: BodyType2D::Static,
             ..Rigidbody2D::default()
         };
-        for (entity, collider, props, layers, immediate_parent, lt, gt) in &scratch.child_colliders
-        {
+        for (entity, collider, props, immediate_parent, lt, gt) in &scratch.child_colliders {
             let owning_body = immediate_parent.and_then(|parent| {
                 resolve_owning_body(parent, &scratch.parent_map, &scratch.body_world_map)
             });
@@ -81,10 +72,8 @@ pub fn sync_2d_exclusive(world: &mut World) {
                     body_entity,
                     collider,
                     props.as_ref(),
-                    layers.as_ref(),
                     lt.position,
                     lt.rotation,
-                    Some(&matrix),
                 );
             } else {
                 remove_entity_from_other_worlds(
@@ -100,8 +89,6 @@ pub fn sync_2d_exclusive(world: &mut World) {
                     gt.rotation,
                     Some(collider),
                     props.as_ref(),
-                    layers.as_ref(),
-                    Some(&matrix),
                 );
             }
         }
@@ -121,23 +108,19 @@ pub(crate) fn collect_child_collider_snapshots_into(
         Entity,
         &Collider2D,
         Option<&ColliderProps2D>,
-        Option<&Layers2D>,
         Option<&Parent>,
         Option<&LocalTransform2D>,
         Option<&GlobalTransform2D>,
-    ), Active, Without<Rigidbody2D>>(
-        |(entity, collider, props, layers, parent, lt, gt)| {
-            out.push((
-                entity,
-                collider.clone(),
-                props.copied(),
-                layers.copied(),
-                parent.map(|parent| parent.0),
-                lt.copied().unwrap_or_else(LocalTransform2D::identity),
-                gt.copied().unwrap_or_else(GlobalTransform2D::identity),
-            ));
-        },
-    );
+    ), Active, Without<Rigidbody2D>>(|(entity, collider, props, parent, lt, gt)| {
+        out.push((
+            entity,
+            collider.clone(),
+            props.copied(),
+            parent.map(|parent| parent.0),
+            lt.copied().unwrap_or_else(LocalTransform2D::identity),
+            gt.copied().unwrap_or_else(GlobalTransform2D::identity),
+        ));
+    });
 }
 
 pub(crate) fn collect_parent_map_into(world: &World, out: &mut HashMap<Entity, Entity>) {
@@ -155,15 +138,13 @@ pub(crate) fn collect_rigidbody_snapshots_into(world: &World, out: &mut Vec<Rigi
         Option<&GlobalTransform2D>,
         Option<&Collider2D>,
         Option<&ColliderProps2D>,
-        Option<&Layers2D>,
-    ), Active, ()>(|(entity, rb, gt, collider, props, layers)| {
+    ), Active, ()>(|(entity, rb, gt, collider, props)| {
         out.push((
             entity,
             *rb,
             gt.copied().unwrap_or_else(GlobalTransform2D::identity),
             collider.cloned(),
             props.copied(),
-            layers.copied(),
         ));
     });
 }
@@ -226,7 +207,7 @@ fn insert_prev_global_transforms(
     }
     // Ensure every Rigidbody2D entity has a PrevGlobalTransform2D shadow
     // regardless of interpolation mode (cheap, simplifies writeback).
-    for (entity, _rb, gt, _c, _p, _l) in snapshots {
+    for (entity, _rb, gt, _c, _p) in snapshots {
         if world
             .get_component::<PrevGlobalTransform2D>(*entity)
             .is_none()

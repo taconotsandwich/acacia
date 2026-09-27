@@ -6,4 +6,3 @@ params = [
     { name = "name_len", type = "i32" },
 ]
 doc = "Find an entity by name. Returns a null entity if not found."
-

@@ -559,14 +559,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_collider_props_get();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_collider_props_set();
-        #[cfg(feature = "acacia-physics2d")]
-        fn acacia_collision_matrix_2d_disable();
-        #[cfg(feature = "acacia-physics2d")]
-        fn acacia_collision_matrix_2d_enable();
-        #[cfg(feature = "acacia-physics2d")]
-        fn acacia_collision_matrix_2d_get();
-        #[cfg(feature = "acacia-physics2d")]
-        fn acacia_collision_matrix_2d_set();
+        fn acacia_collision_preset_get();
         fn acacia_component_at();
         fn acacia_component_count();
         fn acacia_component_exists();
@@ -675,9 +668,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_get_global_transform_3d_batch();
         fn acacia_entity_get_instance();
         fn acacia_entity_get_instance_count();
-        fn acacia_entity_get_layer();
-        #[cfg(feature = "acacia-physics2d")]
-        fn acacia_entity_get_layers_2d();
         fn acacia_entity_get_name();
         fn acacia_entity_get_parent();
         fn acacia_entity_get_parent_batch();
@@ -689,6 +679,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_get_position_3d();
         #[cfg(feature = "dimension-3d")]
         fn acacia_entity_get_position_3d_batch();
+        fn acacia_entity_get_render_layers();
         #[cfg(feature = "dimension-2d")]
         fn acacia_entity_get_rotation_2d();
         #[cfg(feature = "dimension-2d")]
@@ -706,9 +697,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_remove_parent_batch();
         fn acacia_entity_set_active();
         fn acacia_entity_set_active_batch();
-        fn acacia_entity_set_layer();
-        #[cfg(feature = "acacia-physics2d")]
-        fn acacia_entity_set_layers_2d();
         fn acacia_entity_set_name();
         fn acacia_entity_set_parent();
         fn acacia_entity_set_parent_batch();
@@ -720,6 +708,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_set_position_3d();
         #[cfg(feature = "dimension-3d")]
         fn acacia_entity_set_position_3d_batch();
+        fn acacia_entity_set_render_layers();
         #[cfg(feature = "dimension-2d")]
         fn acacia_entity_set_rotation_2d();
         #[cfg(feature = "dimension-2d")]
@@ -2437,14 +2426,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_collider_props_get as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_collider_props_set as *const () as usize);
-    #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_collision_matrix_2d_disable as *const () as usize);
-    #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_collision_matrix_2d_enable as *const () as usize);
-    #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_collision_matrix_2d_get as *const () as usize);
-    #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_collision_matrix_2d_set as *const () as usize);
+    black_box(acacia_collision_preset_get as *const () as usize);
     black_box(acacia_component_at as *const () as usize);
     black_box(acacia_component_count as *const () as usize);
     black_box(acacia_component_exists as *const () as usize);
@@ -2553,9 +2535,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_get_global_transform_3d_batch as *const () as usize);
     black_box(acacia_entity_get_instance as *const () as usize);
     black_box(acacia_entity_get_instance_count as *const () as usize);
-    black_box(acacia_entity_get_layer as *const () as usize);
-    #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_entity_get_layers_2d as *const () as usize);
     black_box(acacia_entity_get_name as *const () as usize);
     black_box(acacia_entity_get_parent as *const () as usize);
     black_box(acacia_entity_get_parent_batch as *const () as usize);
@@ -2567,6 +2546,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_get_position_3d as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_entity_get_position_3d_batch as *const () as usize);
+    black_box(acacia_entity_get_render_layers as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_entity_get_rotation_2d as *const () as usize);
     #[cfg(feature = "dimension-2d")]
@@ -2584,9 +2564,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_remove_parent_batch as *const () as usize);
     black_box(acacia_entity_set_active as *const () as usize);
     black_box(acacia_entity_set_active_batch as *const () as usize);
-    black_box(acacia_entity_set_layer as *const () as usize);
-    #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_entity_set_layers_2d as *const () as usize);
     black_box(acacia_entity_set_name as *const () as usize);
     black_box(acacia_entity_set_parent as *const () as usize);
     black_box(acacia_entity_set_parent_batch as *const () as usize);
@@ -2598,6 +2575,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_set_position_3d as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_entity_set_position_3d_batch as *const () as usize);
+    black_box(acacia_entity_set_render_layers as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_entity_set_rotation_2d as *const () as usize);
     #[cfg(feature = "dimension-2d")]

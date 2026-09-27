@@ -318,7 +318,7 @@ public sealed partial class Camera3D : Component3D
     }
 
     /// <summary>Bitmask controlling which layers this camera renders.</summary>
-    public uint CullingMask
+    public RenderLayerMask CullingMask
     {
         get { unsafe { return ReadNativeCamera().CullingMask; } }
         set

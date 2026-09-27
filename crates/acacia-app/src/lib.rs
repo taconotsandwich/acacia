@@ -39,7 +39,7 @@ pub use app::{
 #[cfg(feature = "console")]
 pub use console_plugin::ConsolePlugin;
 pub use frame_demand::{FrameDemand, FrameWork};
-pub use layer_settings::LayerSettings;
+pub use layer_settings::{CollisionSettings, RenderLayerSettings};
 pub use player_config::{
     ColorSpace, CursorLockMode, FrameRenderMode, FrameUpdateMode, FullscreenMode, PlayerConfig,
     WebCanvasResizePolicy, WebRenderScaleMode,
@@ -90,7 +90,8 @@ impl PluginGroup for MinimalPlugins {
         if app.world.get_resource::<Time>().is_none() {
             app.add_resource(Time::default());
         }
-        app.register_settings::<LayerSettings>();
+        app.register_settings::<RenderLayerSettings>();
+        app.register_settings::<CollisionSettings>();
         app.register_settings::<TagSettings>();
         app.register_settings::<PlayerConfig>();
         app.add_system(Phase::EarlyUpdate, update_time_system);

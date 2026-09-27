@@ -58,7 +58,7 @@ pub struct Camera2D {
     pub viewport: [f32; 4],
     #[node_component(rename = "TargetTexture")]
     pub target_texture: u64,
-    #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "Flags")]
+    #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "RenderLayers")]
     pub culling_mask: u32,
     #[node_component(rename = "Priority")]
     pub priority: i32,

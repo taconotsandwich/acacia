@@ -49,7 +49,6 @@ typedef struct acacia_intent_entry acacia_intent_entry;
 typedef struct acacia_control_value acacia_control_value;
 typedef struct acacia_joint acacia_joint;
 typedef struct acacia_joint2_d acacia_joint2_d;
-typedef struct acacia_layers2_d acacia_layers2_d;
 typedef struct acacia_light acacia_light;
 typedef struct acacia_audio_play_options acacia_audio_play_options;
 typedef struct acacia_light2_d acacia_light2_d;
@@ -329,10 +328,6 @@ struct acacia_spatial_handle {
 struct acacia_bvh_handle {
     uint32_t index;
     uint32_t generation;
-};
-
-struct acacia_layers2_d {
-    uint32_t bits;
 };
 
 struct acacia_nav_mesh_bake_settings_ffi {
@@ -716,6 +711,8 @@ struct acacia_vec2 {
 };
 
 struct acacia_collider_props2_d {
+    uint32_t collision_membership;
+    uint32_t collision_mask;
     acacia_vec2 offset;
     float density;
     float contact_skin;
@@ -757,6 +754,8 @@ struct acacia_nearest_result {
 };
 
 struct acacia_collider_props {
+    uint32_t collision_membership;
+    uint32_t collision_mask;
     acacia_vec3 offset;
     float friction;
     float restitution;
@@ -1448,8 +1447,8 @@ acacia_status_code acacia_entity_destroy(acacia_entity entity);
 acacia_status_code acacia_entity_destroy_batch(const acacia_entity* entities, acacia_status_code* statuses, size_t count);
 uint8_t acacia_entity_is_alive(acacia_entity entity);
 acacia_status_code acacia_entity_is_alive_batch(const acacia_entity* entities, uint8_t* out_values, size_t count);
-int32_t acacia_entity_get_layer(acacia_entity entity);
-acacia_status_code acacia_entity_set_layer(acacia_entity entity, int32_t layer);
+uint32_t acacia_entity_get_render_layers(acacia_entity entity);
+acacia_status_code acacia_entity_set_render_layers(acacia_entity entity, uint32_t mask);
 acacia_status_code acacia_entity_destroy_deferred(acacia_entity entity, float delay_seconds);
 int32_t acacia_get_last_error(uint8_t* buf, int32_t buf_len);
 void acacia_clear_error(void);
@@ -1540,14 +1539,9 @@ acacia_status_code acacia_joint_remove(acacia_entity entity);
 acacia_status_code acacia_joint_2d_get(acacia_entity entity, acacia_joint2_d* out);
 acacia_status_code acacia_joint_2d_set(acacia_entity entity, const acacia_joint2_d* data);
 acacia_status_code acacia_joint_2d_remove(acacia_entity entity);
-int32_t acacia_layer_get_by_name(const uint8_t* name_ptr, int32_t name_len);
-int32_t acacia_layer_get_name(int32_t layer, uint8_t* out_buf, int32_t buf_len);
-acacia_status_code acacia_entity_get_layers_2d(acacia_entity entity, acacia_layers2_d* out);
-acacia_status_code acacia_entity_set_layers_2d(acacia_entity entity, const acacia_layers2_d* data);
-acacia_status_code acacia_collision_matrix_2d_get(uint8_t layer_a, uint8_t layer_b, uint8_t* out);
-acacia_status_code acacia_collision_matrix_2d_set(uint8_t layer_a, uint8_t layer_b, uint8_t can_collide);
-acacia_status_code acacia_collision_matrix_2d_enable(uint8_t layer_a, uint8_t layer_b);
-acacia_status_code acacia_collision_matrix_2d_disable(uint8_t layer_a, uint8_t layer_b);
+int32_t acacia_layer_get_by_name(uint8_t domain, const uint8_t* name_ptr, int32_t name_len);
+int32_t acacia_layer_get_name(uint8_t domain, int32_t layer, uint8_t* out_buf, int32_t buf_len);
+acacia_status_code acacia_collision_preset_get(const uint8_t* ptr, int32_t len, uint32_t* membership, uint32_t* mask);
 acacia_status_code acacia_light_get(acacia_entity entity, acacia_light* out);
 acacia_status_code acacia_light_set(acacia_entity entity, const acacia_light* data);
 acacia_status_code acacia_line_renderer3d_set_point_count(acacia_entity entity, int32_t count);

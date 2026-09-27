@@ -1,12 +1,16 @@
 use crate::registry::NodeComponentDescriptor;
 use crate::{NodeComponentRegistry, NodeError};
 use acacia_api_desc as desc;
-use acacia_binary::{Table, Value};
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use acacia_binary::Table;
+use acacia_binary::Value;
 use acacia_core::ComponentTypeId;
-use acacia_ecs::{TagRegistry, Tags};
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use acacia_ecs::TagRegistry;
+use acacia_ecs::Tags;
 use alloc::{string::ToString, sync::Arc, vec::Vec};
 
-pub(super) fn register_tags_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_tags_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name("Tags").is_some() {
         return;
     }

@@ -7,12 +7,12 @@ use acacia_core::Entity;
 use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use acacia_ecs::disable::Disabled;
 use acacia_ecs::hierarchy::{Children, Parent};
-use acacia_ecs::tags::{Layers, Name, Tags};
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::{DynamicComponents, World};
+use acacia_ecs::{Name, RenderLayers, Tags};
 #[cfg(feature = "std")]
 use acacia_loader::AssetServer;
 use uuid::Uuid;
@@ -22,7 +22,7 @@ use crate::error::NodeError;
 use crate::instance::NodeAssetLoader;
 use crate::instance::{NodeInstance, NodeInstanceSource};
 use crate::plugin::descriptors::{
-    register_disabled_node_descriptor, register_layers_node_descriptor,
+    register_disabled_node_descriptor, register_render_layers_node_descriptor,
 };
 use crate::plugin::registry::{LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, NodeMarker};
 use crate::registry::NodeComponentRegistry;
@@ -40,7 +40,7 @@ pub fn register_node_runtime_components(world: &mut World) {
         world.register_clonable_component::<LocalTransform2D>("LocalTransform2D");
         world.register_clonable_component::<GlobalTransform2D>("GlobalTransform2D");
     }
-    world.register_clonable_component::<Layers>("Layers");
+    world.register_clonable_component::<RenderLayers>("RenderLayers");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     Name::register(world);
@@ -111,7 +111,7 @@ pub fn ensure_node_runtime(world: &mut World) {
     if registry.get_by_name("acacia.core.Disabled").is_none() {
         register_disabled_node_descriptor(&mut registry);
     }
-    register_layers_node_descriptor(&mut registry);
+    register_render_layers_node_descriptor(&mut registry);
     super::tags::register_tags_descriptor(&mut registry);
     world.insert_resource(registry);
 
@@ -163,7 +163,7 @@ pub fn create_node(world: &mut World, dimension: NodeDimension) -> Entity {
             panic!("3D nodes require the dimension-3d engine slice");
         }
     }
-    world.add_component(entity, Layers::default());
+    world.add_component(entity, RenderLayers::default());
     world.add_component(entity, Tags::default());
     entity
 }

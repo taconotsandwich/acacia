@@ -38,6 +38,8 @@ fn collider_props_round_trip() {
     let entity = acacia_entity_create();
 
     let props = FfiColliderProps {
+        collision_membership: 1,
+        collision_mask: u32::MAX,
         offset: FfiVec3 {
             x: 1.0,
             y: 2.0,
@@ -56,6 +58,8 @@ fn collider_props_round_trip() {
     assert_eq!(status, StatusCode::Ok);
 
     let mut out = FfiColliderProps {
+        collision_membership: 1,
+        collision_mask: u32::MAX,
         offset: FfiVec3 {
             x: 0.0,
             y: 0.0,
@@ -90,6 +94,8 @@ fn collider_props_reject_invalid_ffi_values() {
     clear_world_ptr();
     let entity = FfiEntity(1);
     let mut props = FfiColliderProps {
+        collision_membership: 1,
+        collision_mask: u32::MAX,
         offset: FfiVec3 {
             x: 0.0,
             y: 0.0,
@@ -273,6 +279,8 @@ fn collider_props_get_no_component_returns_not_found() {
 
     let entity = acacia_entity_create();
     let mut out = FfiColliderProps {
+        collision_membership: 1,
+        collision_mask: u32::MAX,
         offset: FfiVec3 {
             x: 0.0,
             y: 0.0,

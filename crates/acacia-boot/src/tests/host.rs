@@ -2,7 +2,7 @@ use alloc::string::ToString;
 use alloc::vec;
 use core::time::Duration;
 
-use acacia_app::{AppExit, LayerSettings};
+use acacia_app::{AppExit, RenderLayerSettings};
 use acacia_binary::{Table, Value};
 
 use crate::{run_headless_once, BootError, Host, TickError, TickStatus};
@@ -77,7 +77,7 @@ fn boot_fails_on_bad_image_magic() {
 #[test]
 fn boot_applies_project_settings() {
     let _scratch = tempfile::tempdir().expect("test scratch directory should be available");
-    let path = "settings/project/layers.acaciadata";
+    let path = "settings/project/render_layers.acaciadata";
     let mut layers = Table::new();
     layers.insert(
         "layer_names".to_string(),
@@ -91,7 +91,10 @@ fn boot_applies_project_settings() {
 
     let host = Host::boot(&image, SEED).expect("host should boot");
     assert_eq!(
-        host.app().world.resource::<LayerSettings>().layer_names,
+        host.app()
+            .world
+            .resource::<RenderLayerSettings>()
+            .layer_names,
         "Gameplay,UI,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"
     );
     host.shutdown().expect("host should shut down");

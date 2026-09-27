@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, GlobalTransform3D, Layers};
+use acacia_ecs::{Active, GlobalTransform3D, RenderLayers};
 use acacia_gpu::{
     BindGroupHandle, BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice, SamplerCache,
     Tex2DRegistry, TextureStore,

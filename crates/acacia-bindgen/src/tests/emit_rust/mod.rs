@@ -408,8 +408,6 @@ fn transform_2d_exports_require_the_core_2d_feature() {
 #[test]
 fn transform_2d_gate_does_not_capture_other_2d_entity_exports() {
     for name in [
-        "acacia_entity_get_layers_2d",
-        "acacia_entity_set_layers_2d",
         "acacia_entity_get_position_2d_debug",
         "acacia_entity_get_position_3d",
     ] {

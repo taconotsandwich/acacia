@@ -1,9 +1,16 @@
-use acacia_ecs::tags::LayerNames;
+use acacia_ecs::layers::{NamedLayers, PhysicsLayerNames, RenderLayerNames};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_or_default;
 
-fn with_layer_names<T>(f: impl FnOnce(&LayerNames) -> T) -> Option<T> {
-    read_resource_or_default(f)
+fn with_layer_names<T>(domain: u8, f: impl FnOnce(&NamedLayers) -> T) -> Option<T> {
+    match domain {
+        0 => read_resource_or_default(|names: &RenderLayerNames| f(names)),
+        1 => read_resource_or_default(|names: &PhysicsLayerNames| f(names)),
+        _ => {
+            set_last_error("invalid layer namespace");
+            None
+        }
+    }
 }
 
 /// Look up a layer index by name.
@@ -15,7 +22,11 @@ fn with_layer_names<T>(f: impl FnOnce(&LayerNames) -> T) -> Option<T> {
 ///
 /// `name_ptr` must point to `name_len` bytes of valid UTF-8.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_layer_get_by_name(name_ptr: *const u8, name_len: i32) -> i32 {
+pub unsafe extern "C" fn acacia_layer_get_by_name(
+    domain: u8,
+    name_ptr: *const u8,
+    name_len: i32,
+) -> i32 {
     if name_ptr.is_null() || name_len < 0 {
         return -1;
     }
@@ -24,12 +35,13 @@ pub unsafe extern "C" fn acacia_layer_get_by_name(name_ptr: *const u8, name_len:
     else {
         return -1;
     };
-    with_layer_names(|names| names.index_of(name).map(i32::from).unwrap_or(-1)).unwrap_or_else(
-        || {
-            set_last_error("no world pointer set");
-            -2
-        },
-    )
+    with_layer_names(domain, |names| {
+        names.index_of(name).map(i32::from).unwrap_or(-1)
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        -2
+    })
 }
 
 /// Get the name of a layer by index.
@@ -42,11 +54,16 @@ pub unsafe extern "C" fn acacia_layer_get_by_name(name_ptr: *const u8, name_len:
 ///
 /// `out_buf` must point to at least `buf_len` writable bytes, or be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_layer_get_name(layer: i32, out_buf: *mut u8, buf_len: i32) -> i32 {
+pub unsafe extern "C" fn acacia_layer_get_name(
+    domain: u8,
+    layer: i32,
+    out_buf: *mut u8,
+    buf_len: i32,
+) -> i32 {
     if !(0..32).contains(&layer) || buf_len < 0 {
         return 0;
     }
-    with_layer_names(|names| {
+    with_layer_names(domain, |names| {
         let Some(name) = names.get(layer as u8) else {
             return 0;
         };
@@ -68,3 +85,44 @@ pub unsafe extern "C" fn acacia_layer_get_name(layer: i32, out_buf: *mut u8, buf
 #[cfg(test)]
 #[path = "../tests/ffi/layer/mod.rs"]
 mod tests;
+
+/// Resolve a named collision preset into its concrete collider filter.
+/// # Safety
+/// The input must cover `len` bytes and both outputs must point to writable u32s.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_collision_preset_get(
+    ptr: *const u8,
+    len: i32,
+    membership: *mut u32,
+    mask: *mut u32,
+) -> acacia_scripting_core::StatusCode {
+    use acacia_scripting_core::StatusCode;
+    if ptr.is_null() || len < 0 || membership.is_null() || mask.is_null() {
+        set_last_error("invalid collision preset input");
+        return StatusCode::InvalidArgument;
+    }
+    let Ok(name) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(ptr, len as usize) })
+    else {
+        set_last_error("invalid preset UTF-8");
+        return StatusCode::InvalidArgument;
+    };
+    acacia_scripting_core::ffi::access::read_world(|world| {
+        let settings = world.get_resource::<acacia_app::CollisionSettings>();
+        let Some(filter) = settings
+            .as_ref()
+            .and_then(|settings| settings.presets.get(name))
+        else {
+            set_last_error("unknown collision preset");
+            return StatusCode::InvalidArgument;
+        };
+        unsafe {
+            *membership = filter.membership;
+            *mask = filter.mask;
+        }
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
+}

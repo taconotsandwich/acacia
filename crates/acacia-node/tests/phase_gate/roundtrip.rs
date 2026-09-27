@@ -11,11 +11,11 @@ use acacia_core::__private::collections::HashSet;
 
 use acacia_api_desc::FieldType;
 use acacia_ecs::hierarchy::{Children, Parent};
-use acacia_ecs::tags::Layers;
+use acacia_ecs::layers::RenderLayers;
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::World;
 use acacia_node::{
-    load_node, register_layers_node_descriptor, save_node, three_way_merge, to_toml_string,
+    load_node, register_render_layers_node_descriptor, save_node, three_way_merge, to_toml_string,
     MergeResult, NodeComponentRegistry, NodeData, NodeDimension, NodeFile, NodeHeader,
     NodeSettings, TransformData3D,
 };
@@ -51,7 +51,7 @@ fn setup_world() -> World {
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    world.register_component::<Layers>("Layers");
+    world.register_component::<RenderLayers>("RenderLayers");
     world.register_component::<Health>("Health");
     world.register_component::<Speed>("Speed");
     world.register_component::<Damage>("Damage");
@@ -78,7 +78,11 @@ fn setup_registry() -> NodeComponentRegistry {
     );
     r.register_with_fields::<Speed>(
         "Speed",
-        vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
+        vec![acacia_api_desc::field_descriptor!(
+            "value",
+            "Value",
+            FieldType::F32
+        )],
     );
     r.register_with_fields::<Damage>(
         "Damage",
@@ -87,7 +91,7 @@ fn setup_registry() -> NodeComponentRegistry {
             acacia_api_desc::field_descriptor!("kind", "Kind", FieldType::U32),
         ],
     );
-    register_layers_node_descriptor(&mut r);
+    register_render_layers_node_descriptor(&mut r);
     r
 }
 
@@ -103,10 +107,10 @@ fn phase_gate_10_entity_full_round_trip() {
     //  root_a (pos 1,0,0; Health + Speed)
     //    child_a1 (pos 0,1,0; Damage)
     //      grandchild_a1a (pos 0,0,1; Health)
-    //      grandchild_a1b (pos 0,0,2; Speed + Layers)
+    //      grandchild_a1b (pos 0,0,2; Speed + RenderLayers)
     //    child_a2 (pos 0,2,0; Health + Damage)
     //  root_b (pos 10,0,0; Speed)
-    //    child_b1 (pos 0,3,0; Layers)
+    //    child_b1 (pos 0,3,0; RenderLayers)
     //    child_b2 (pos 0,4,0)
     //      grandchild_b2a (pos 0,0,5; Health + Speed + Damage)
     //  root_c (pos 20,0,0)
@@ -169,7 +173,7 @@ fn phase_gate_10_entity_full_round_trip() {
         },
     );
     world.add_component(grandchild_a1b, Speed { value: 3.0 });
-    world.add_component(grandchild_a1b, Layers(0b101));
+    world.add_component(grandchild_a1b, RenderLayers(0b101));
     world.set_parent(grandchild_a1b, child_a1);
 
     let child_a2 = spawn_3d(&mut world);
@@ -218,7 +222,7 @@ fn phase_gate_10_entity_full_round_trip() {
             scale: Vec3::ONE,
         },
     );
-    world.add_component(child_b1, Layers(0b11));
+    world.add_component(child_b1, RenderLayers(0b11));
     world.set_parent(child_b1, root_b);
 
     let child_b2 = spawn_3d(&mut world);
@@ -410,18 +414,20 @@ fn phase_gate_10_entity_full_round_trip() {
             }
         }
 
-        // Layers (if present)
-        match world.get_component::<Layers>(orig_entity) {
+        // RenderLayers (if present)
+        match world.get_component::<RenderLayers>(orig_entity) {
             Some(orig) => {
                 let loaded = world2
-                    .get_component::<Layers>(loaded_entity)
-                    .unwrap_or_else(|| panic!("Missing Layers on loaded UUID {}", uuid));
-                assert_eq!(*orig, *loaded, "Layers mismatch for UUID {}", uuid);
+                    .get_component::<RenderLayers>(loaded_entity)
+                    .unwrap_or_else(|| panic!("Missing RenderLayers on loaded UUID {}", uuid));
+                assert_eq!(*orig, *loaded, "RenderLayers mismatch for UUID {}", uuid);
             }
             None => {
                 assert!(
-                    world2.get_component::<Layers>(loaded_entity).is_none(),
-                    "Unexpected Layers on loaded UUID {}",
+                    world2
+                        .get_component::<RenderLayers>(loaded_entity)
+                        .is_none(),
+                    "Unexpected RenderLayers on loaded UUID {}",
                     uuid
                 );
             }

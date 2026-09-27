@@ -36,7 +36,7 @@ pub use world_io::{load_node_file_into_world, load_node_file_into_world_with_sou
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use world_io::{load_node_into_world, save_world_node};
 
-pub use descriptors::register_layers_node_descriptor;
+pub use descriptors::register_render_layers_node_descriptor;
 
 // The disabled-descriptor helper is registered via `runtime::ensure_node_runtime`
 // through the direct `descriptors` path; this crate-internal re-export exists only
@@ -78,3 +78,5 @@ impl Plugin for NodePlugin {
 #[cfg(all(test, feature = "std"))]
 #[path = "tests/plugin/mod.rs"]
 mod tests;
+
+pub use tags::register_tags_descriptor;

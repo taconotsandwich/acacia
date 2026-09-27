@@ -256,6 +256,8 @@ pub struct FfiRayHit {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiColliderProps {
+    pub collision_membership: u32,
+    pub collision_mask: u32,
     pub offset: Vec3,
     pub friction: f32,
     pub restitution: f32,
@@ -302,6 +304,8 @@ pub struct FfiConeCollider {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiColliderProps2D {
+    pub collision_membership: u32,
+    pub collision_mask: u32,
     pub offset: Vec2,
     pub density: f32,
     pub contact_skin: f32,
@@ -491,12 +495,6 @@ pub struct FfiJoint2D {
     pub enable_collision: u8,
     pub has_limits: u8,
     pub has_motor: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiLayers2D {
-    pub bits: u32,
 }
 
 #[repr(C)]

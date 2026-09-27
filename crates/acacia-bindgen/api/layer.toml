@@ -2,6 +2,7 @@
 name = "acacia_layer_get_by_name"
 returns = "i32"
 params = [
+    { name = "domain", type = "u8" },
     { name = "name_ptr", type = "*const u8" },
     { name = "name_len", type = "i32" },
 ]
@@ -11,8 +12,19 @@ doc = "Get a layer index by name. Returns -1 if not found."
 name = "acacia_layer_get_name"
 returns = "i32"
 params = [
+    { name = "domain", type = "u8" },
     { name = "layer", type = "i32" },
     { name = "out_buf", type = "*mut u8" },
     { name = "buf_len", type = "i32" },
 ]
 doc = "Get the name of a layer by index. Returns bytes written, 0 if not found, or negative required length when the buffer is too small."
+
+[[functions]]
+name = "acacia_collision_preset_get"
+returns = "StatusCode"
+params = [
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "membership", type = "*mut u32" },
+    { name = "mask", type = "*mut u32" },
+]

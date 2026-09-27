@@ -9,7 +9,7 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
     .unwrap();
     write_settings_file(
         project_dir,
-        "settings/project/layers.acaciadata",
+        "settings/project/render_layers.acaciadata",
         "layer_names = \"Default\"\n",
     );
     write_settings_file(
@@ -29,7 +29,7 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
 
     assert!(ctx
         .build_dir
-        .join("data/settings/project/layers.acaciadata")
+        .join("data/settings/project/render_layers.acaciadata")
         .is_file());
     assert!(ctx
         .build_dir
@@ -39,7 +39,7 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
 
     let staged = std::fs::read(
         ctx.build_dir
-            .join("data/settings/project/layers.acaciadata"),
+            .join("data/settings/project/render_layers.acaciadata"),
     )
     .unwrap();
     assert!(
@@ -59,7 +59,7 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
     let manifest = decode_runtime_manifest(&ctx);
     assert!(manifest
         .project_settings
-        .contains(&"settings/project/layers.acaciadata".to_string()));
+        .contains(&"settings/project/render_layers.acaciadata".to_string()));
     assert!(manifest
         .project_settings
         .contains(&"settings/player/player.acaciadata".to_string()));
@@ -111,7 +111,10 @@ fn runtime_settings_skip_authoring_consumed_files() {
     let manifest = decode_runtime_manifest(&ctx);
     assert_eq!(
         manifest.project_settings,
-        vec!["settings/project/input.acaciadata".to_string(), "settings/project/tags.acaciadata".to_string()],
+        vec![
+            "settings/project/input.acaciadata".to_string(),
+            "settings/project/tags.acaciadata".to_string()
+        ],
         "the manifest must list only provider-owned settings"
     );
 }
@@ -145,7 +148,7 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
     );
     write_settings_file(
         project_dir,
-        "settings/project/layers.acaciadata",
+        "settings/project/render_layers.acaciadata",
         "layer_names = \"Default\"\n",
     );
     write_settings_file(
@@ -164,7 +167,11 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
     step_write_runtime_manifest(&ctx).unwrap();
 
     let staged_project = ctx.build_dir.join("data/settings/project");
-    for staged in ["audio_mixer.acaciadata", "layers.acaciadata", "custom_plugin.acaciadata"] {
+    for staged in [
+        "audio_mixer.acaciadata",
+        "render_layers.acaciadata",
+        "custom_plugin.acaciadata",
+    ] {
         assert!(
             staged_project.join(staged).is_file(),
             "'{staged}' must be staged"
@@ -184,7 +191,7 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
     let manifest = decode_runtime_manifest(&ctx);
     for listed in [
         "settings/project/audio_mixer.acaciadata",
-        "settings/project/layers.acaciadata",
+        "settings/project/render_layers.acaciadata",
         "settings/project/custom_plugin.acaciadata",
     ] {
         assert!(
@@ -260,7 +267,8 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
         "fixed_timestep = 0.016\n",
     );
 
-    let ctx = BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx =
+        BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_copy_project_settings(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 

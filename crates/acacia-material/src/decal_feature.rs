@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_ecs::{Active, GlobalTransform3D, Layers, World};
+use acacia_ecs::{Active, GlobalTransform3D, RenderLayers, World};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CurrentRenderCamera, RenderTargetSettings};
@@ -279,8 +279,8 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
             continue;
         }
         let entity_layers = world
-            .get_component::<Layers>(entity)
-            .filter(|_| world.is_component_enabled::<Layers>(entity))
+            .get_component::<RenderLayers>(entity)
+            .filter(|_| world.is_component_enabled::<RenderLayers>(entity))
             .map(|layers| *layers)
             .unwrap_or_default();
         if !entity_layers.intersects(decal.layer_mask)

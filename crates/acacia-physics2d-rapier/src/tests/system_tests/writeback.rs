@@ -9,7 +9,6 @@ use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
 use glam::Vec2;
 
 use acacia_physics2d::components::{PrevGlobalTransform2D, Rigidbody2D};
-use acacia_physics2d::layers::CollisionMatrix2D;
 use acacia_physics2d::systems::writeback::{
     collect_writeback_data_into, PhysicsWritebackScratch2D,
 };
@@ -38,16 +37,9 @@ fn writeback_scratch_reuses_snapshot_capacity() {
     world.add_component(entity, LocalTransform2D::identity());
 
     let worlds = world.resource_mut::<PhysicsWorlds2D>();
-    worlds.get_or_default(rb.world).sync_entity(
-        entity,
-        &rb,
-        Vec2::ZERO,
-        0.0,
-        None,
-        None,
-        None,
-        Some(&CollisionMatrix2D::default()),
-    );
+    worlds
+        .get_or_default(rb.world)
+        .sync_entity(entity, &rb, Vec2::ZERO, 0.0, None, None);
     worlds
         .get_mut(rb.world)
         .unwrap()

@@ -86,7 +86,9 @@ pub use schedule::{
 };
 pub use system::param::{ActiveQuery, AllQuery, EventReader, EventWriter, Query, Res, ResMut};
 pub use system::{FunctionSystem, IntoSystem, System, SystemParam};
-pub use tags::{Layers, Name, TagId, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags};
+pub mod layers;
+pub use layers::{CollisionFilter, RenderLayers};
+pub use tags::{Name, TagId, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags};
 #[cfg(feature = "dimension-2d")]
 pub use transform2d::{Affine2D, GlobalTransform2D, LocalTransform2D};
 #[cfg(feature = "dimension-3d")]

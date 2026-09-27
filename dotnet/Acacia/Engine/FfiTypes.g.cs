@@ -252,6 +252,8 @@ internal struct FfiRayHit
 [StructLayout(LayoutKind.Sequential)]
 internal struct ColliderProps
 {
+    public uint CollisionMembership;
+    public uint CollisionMask;
     public Vec3 Offset;
     public float Friction;
     public float Restitution;
@@ -310,6 +312,8 @@ internal struct FfiConeCollider
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiColliderProps2D
 {
+    public uint CollisionMembership;
+    public uint CollisionMask;
     public Vec2 Offset;
     public float Density;
     public float ContactSkin;
@@ -503,14 +507,6 @@ internal struct FfiJoint2D
     public byte EnableCollision;
     public byte HasLimits;
     public byte HasMotor;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiLayers2D
-{
-    public uint Bits;
 }
 
 #endif

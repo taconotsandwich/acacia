@@ -51,7 +51,6 @@ internal enum ManagedComponentKind : uint
     DirectionalLight2D = 38,
     AmbientLight2D = 39,
     ShadowCaster2D = 40,
-    Layers2D = 41,
     CharacterController2D = 42,
     CircleCollider2D = 43,
     BoxCollider2D = 44,
@@ -236,9 +235,6 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.ShadowCaster2D>(ManagedComponentKind.ShadowCaster2D);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<Layers2D>(ManagedComponentKind.Layers2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
         RegisterNativeKind<CharacterController2D>(ManagedComponentKind.CharacterController2D);
@@ -484,9 +480,6 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
             ManagedComponentKind.ShadowCaster2D => new global::Acacia.Engine.Lighting2D.ShadowCaster2D(entityRef),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.Layers2D => new Layers2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
             ManagedComponentKind.CharacterController2D => new CharacterController2D(entityRef),

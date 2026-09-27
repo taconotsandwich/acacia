@@ -157,12 +157,12 @@ fn collect_decal_render_items_skips_disabled_decals() {
 fn collect_decal_render_items_filters_layer_mask() {
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<Layers>("Layers");
+    world.register_component::<RenderLayers>("RenderLayers");
     world.register_component::<Decal>("Decal");
 
     let rejected = world.spawn();
     world.add_component(rejected, GlobalTransform3D::identity());
-    world.add_component(rejected, Layers(0b0010));
+    world.add_component(rejected, RenderLayers(0b0010));
     world.add_component(
         rejected,
         Decal {
@@ -175,7 +175,7 @@ fn collect_decal_render_items_filters_layer_mask() {
 
     let accepted = world.spawn();
     world.add_component(accepted, GlobalTransform3D::identity());
-    world.add_component(accepted, Layers(0b0100));
+    world.add_component(accepted, RenderLayers(0b0100));
     world.add_component(
         accepted,
         Decal {

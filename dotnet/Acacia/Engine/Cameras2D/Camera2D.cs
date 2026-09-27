@@ -114,7 +114,7 @@ public sealed partial class Camera2D : Component2D
     }
 
     /// <summary>Bitmask controlling which layers this camera renders.</summary>
-    public uint CullingMask
+    public RenderLayerMask CullingMask
     {
         get
         {

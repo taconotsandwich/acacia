@@ -193,21 +193,34 @@ fn trigger_enter_exit_cycle() {
 fn layer_filtering_end_to_end() {
     let mut app = new_app();
 
-    {
-        let matrix = app.world.resource_mut::<CollisionMatrix3D>();
-        *matrix = CollisionMatrix3D::none();
-    }
-
     let body_a = app.world.spawn();
     app.world.insert(body_a, make_dynamic(0.0));
     app.world.insert(body_a, Collider3D::sphere(0.5));
-    app.world.insert(body_a, Layers3D::single(0));
+    app.world.insert(
+        body_a,
+        ColliderProps3D {
+            filter: acacia_ecs::CollisionFilter {
+                membership: 1,
+                mask: 0,
+            },
+            ..Default::default()
+        },
+    );
     insert_transform(&mut app.world, body_a, Vec3::new(-0.4, 0.0, 0.0));
 
     let body_b = app.world.spawn();
     app.world.insert(body_b, make_dynamic(0.0));
     app.world.insert(body_b, Collider3D::sphere(0.5));
-    app.world.insert(body_b, Layers3D::single(1));
+    app.world.insert(
+        body_b,
+        ColliderProps3D {
+            filter: acacia_ecs::CollisionFilter {
+                membership: 2,
+                mask: 0,
+            },
+            ..Default::default()
+        },
+    );
     insert_transform(&mut app.world, body_b, Vec3::new(0.4, 0.0, 0.0));
 
     let mut collision_between_ab = false;

@@ -19,7 +19,7 @@ public enum QueryTriggerMode3D : byte
 /// <param name="HitBackfaces">For ray queries, include triangle backfaces.</param>
 /// <param name="Ignore">A node to exclude from the query.</param>
 public readonly record struct PhysicsQuery3D(
-    LayerMask? Layers = null,
+    PhysicsLayerMask? Layers = null,
     QueryTriggerMode3D Triggers = QueryTriggerMode3D.UseGlobal,
     bool HitBackfaces = false,
     Node? Ignore = null)

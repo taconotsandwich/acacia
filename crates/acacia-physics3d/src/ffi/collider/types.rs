@@ -13,6 +13,8 @@ pub const COLLIDER_TYPE_HEIGHTFIELD: u8 = 7;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiColliderProps {
+    pub collision_membership: u32,
+    pub collision_mask: u32,
     pub offset: FfiVec3,
     pub friction: f32,
     pub restitution: f32,

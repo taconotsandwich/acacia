@@ -7,11 +7,14 @@ impl PhysicsBackend3D for RapierBackend3D {
         global: &GlobalTransform3D,
         collider: Option<&EcsCollider>,
         props: Option<&ColliderProps3D>,
-        layers: Option<&Layers3D>,
-        matrix: &CollisionMatrix3D,
         config: &PhysicsConfig3D,
     ) {
         if let Some(body_handle) = self.lookup_body(entity) {
+            if let Some(handle) = self.lookup_collider(entity) {
+                if let Some(collider) = self.collider_set.get_mut(handle) {
+                    collider.set_collision_groups(collider_interaction_groups(props));
+                }
+            }
             if let Some(body) = self.rigid_body_set.get_mut(body_handle) {
                 let iso = isometry_to_rapier(global.position, global.rotation);
                 body.set_position(iso, true);
@@ -53,13 +56,8 @@ impl PhysicsBackend3D for RapierBackend3D {
                         entity
                     );
                 } else {
-                    let rapier_collider = build_rapier_collider_inner(
-                        collider_shape,
-                        props,
-                        layers,
-                        matrix,
-                        is_trimesh_on_dynamic,
-                    );
+                    let rapier_collider =
+                        build_rapier_collider_inner(collider_shape, props, is_trimesh_on_dynamic);
                     self.insert_collider(entity, rapier_collider, body_handle);
                 }
             }
@@ -73,8 +71,6 @@ impl PhysicsBackend3D for RapierBackend3D {
         entity: Entity,
         collider: &EcsCollider,
         props: Option<&ColliderProps3D>,
-        layers: Option<&Layers3D>,
-        matrix: &CollisionMatrix3D,
         enforce_heightfield_static: bool,
     ) -> bool {
         if self.lookup_collider(entity).is_none() {
@@ -107,8 +103,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         }
 
         self.remove_collider(entity);
-        let rapier_collider =
-            build_rapier_collider_inner(collider, props, layers, matrix, is_trimesh_on_dynamic);
+        let rapier_collider = build_rapier_collider_inner(collider, props, is_trimesh_on_dynamic);
         self.insert_collider(entity, rapier_collider, body_handle);
         true
     }
@@ -120,9 +115,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         parent_entity: Entity,
         collider: &EcsCollider,
         props: Option<&ColliderProps3D>,
-        layers: Option<&Layers3D>,
         local_position: Option<Vec3>,
-        matrix: &CollisionMatrix3D,
     ) {
         let Some(body_handle) = self.lookup_body(parent_entity) else {
             return;
@@ -163,6 +156,7 @@ impl PhysicsBackend3D for RapierBackend3D {
                 .and_then(|collider| collider.parent());
             if current_parent == Some(body_handle) {
                 if let Some(collider) = self.collider_set.get_mut(collider_handle) {
+                    collider.set_collision_groups(collider_interaction_groups(effective_props));
                     let position = effective_props.map_or(Vec3::ZERO, |props| props.offset);
                     collider.set_position_wrt_parent(isometry_to_rapier(position, Quat::IDENTITY));
                 }
@@ -171,13 +165,8 @@ impl PhysicsBackend3D for RapierBackend3D {
             self.remove_collider(child_entity);
         }
 
-        let rapier_collider = build_rapier_collider_inner(
-            collider,
-            effective_props,
-            layers,
-            matrix,
-            is_trimesh_on_dynamic,
-        );
+        let rapier_collider =
+            build_rapier_collider_inner(collider, effective_props, is_trimesh_on_dynamic);
         self.insert_collider(child_entity, rapier_collider, body_handle);
     }
 

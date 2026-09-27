@@ -198,7 +198,7 @@ public partial class SourceGeneratorTests
                 public sealed class LocalTransform3D : Component {}
                 public sealed class LocalTransform2D : Component {}
                 public sealed class GlobalTransform3D : Component {}
-                public sealed class Layers : Component {}
+                public sealed class RenderLayers : Component {}
                 public sealed class Parent : Component {}
                 public sealed class Children : Component {}
                 public sealed class Name : Component {}
@@ -214,7 +214,7 @@ public partial class SourceGeneratorTests
                 [RequireComponent(typeof(LocalTransform3D))]
                 [RequireComponent(typeof(LocalTransform2D))]
                 [RequireComponent(typeof(GlobalTransform3D))]
-                [RequireComponent(typeof(Layers))]
+                [RequireComponent(typeof(RenderLayers))]
                 [RequireComponent(typeof(Parent))]
                 [RequireComponent(typeof(Children))]
                 [RequireComponent(typeof(Name))]
@@ -257,7 +257,7 @@ public partial class SourceGeneratorTests
             "LocalTransform3D",
             "LocalTransform2D",
             "GlobalTransform3D",
-            "Layers",
+            "RenderLayers",
             "Parent",
             "Children",
             "Name",
@@ -277,7 +277,7 @@ public partial class SourceGeneratorTests
         string[] removedMappings =
         {
             "acacia.core.GlobalTransform3D",
-            "acacia.core.Layers",
+            "acacia.core.RenderLayers",
             "acacia.core.Parent",
             "acacia.core.Children",
             "acacia.core.Name",

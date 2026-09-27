@@ -61,6 +61,8 @@ fn u8_to_combine_mode(v: u8) -> Result<CombineMode3D, StatusCode> {
 impl From<ColliderProps3D> for FfiColliderProps {
     fn from(props: ColliderProps3D) -> Self {
         FfiColliderProps {
+            collision_membership: props.filter.membership,
+            collision_mask: props.filter.mask,
             offset: acacia_scripting_core::FfiVec3 {
                 x: props.offset.x,
                 y: props.offset.y,
@@ -81,6 +83,10 @@ pub(super) fn collider_props_from_ffi(
     ffi: FfiColliderProps,
 ) -> Result<ColliderProps3D, StatusCode> {
     Ok(ColliderProps3D {
+        filter: acacia_ecs::CollisionFilter {
+            membership: ffi.collision_membership,
+            mask: ffi.collision_mask,
+        },
         offset: glam::Vec3::new(
             require_finite(ffi.offset.x, "collider offset x")?,
             require_finite(ffi.offset.y, "collider offset y")?,

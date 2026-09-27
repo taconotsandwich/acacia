@@ -97,24 +97,11 @@ pub struct TerrainData {
     /// should not visibly bounce off a flat ground without
     /// explicit author opt-in).
     pub restitution: f32,
-    /// Membership bitmask written onto the [`acacia_physics3d::Layers3D`]
-    /// component when the collider is inserted. Each bit `i` flags
-    /// terrain as a member of collision layer `i`; the
-    /// project-wide [`acacia_physics3d::CollisionMatrix3D`] then
-    /// determines which other layers can interact with terrain.
-    /// Default `0xFFFFFFFF` (member of every layer — the spec's
-    /// "everything collides" fallback used until a project sets
-    /// up a `[physics.matrix]` block in `acacia.toml`).
+    /// Membership bits copied into each terrain collider's collision filter.
+    /// Default: every physics layer.
     pub collision_groups_membership: u32,
-    /// Filter bitmask companion to
-    /// [`collision_groups_membership`]. Conceptually the set of
-    /// layers terrain WILL collide with; persisted on the asset so
-    /// tooling can round-trip the spec's `[physics]` table even when
-    /// the runtime ultimately routes the filter through the
-    /// project-wide [`acacia_physics3d::CollisionMatrix3D`]. Default
-    /// `0xFFFFFFFF`.
-    ///
-    /// [`collision_groups_membership`]: TerrainData::collision_groups_membership
+    /// Accepted membership bits copied into each terrain collider's collision
+    /// filter. Both colliders must accept the other's membership.
     pub collision_groups_filter: u32,
     /// Catalog-key prefix used to resolve a tile's `.terrain-tile` blob.
     ///

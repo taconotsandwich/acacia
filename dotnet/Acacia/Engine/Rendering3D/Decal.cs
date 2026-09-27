@@ -49,7 +49,7 @@ public sealed partial class Decal : Component3D
     }
 
     /// <summary>Layer mask that controls which world layers this decal affects.</summary>
-    public uint LayerMask
+    public RenderLayerMask LayerMask
     {
         get => ReadData().LayerMask;
         set

@@ -13,11 +13,9 @@ use acacia_physics2d::components::{
     Rigidbody2D, WorldId2D,
 };
 use acacia_physics2d::events::{CollisionEvent2D, JointBreakEvent2D, TriggerEvent2D};
-use acacia_physics2d::layers::{CollisionMatrix2D, Layers2D};
 use acacia_physics2d::node_descriptors::{
     register_character_controller_descriptor_2d, register_collider_descriptor_2d,
-    register_collider_props_descriptor_2d, register_layers2d_descriptor_2d,
-    register_rigidbody_descriptor_2d,
+    register_collider_props_descriptor_2d, register_rigidbody_descriptor_2d,
 };
 use acacia_physics2d::resources::{
     ForceBuffer2D, PhysicsConfig2D, PhysicsParentTransformCache2D, PhysicsRoutingCache2D,
@@ -25,8 +23,8 @@ use acacia_physics2d::resources::{
 };
 use acacia_physics2d::systems::writeback::PhysicsWritebackScratch2D;
 use acacia_physics2d::systems::{
-    apply_collision_matrix_2d, cache_parent_transforms_2d, character_move_2d, joint_break_check_2d,
-    joint_sync_2d, physics_cleanup_2d, physics_publish_events_2d, physics_step_2d, physics_sync_2d,
+    cache_parent_transforms_2d, character_move_2d, joint_break_check_2d, joint_sync_2d,
+    physics_cleanup_2d, physics_publish_events_2d, physics_step_2d, physics_sync_2d,
     physics_writeback_2d, CharacterMotionBuffer2D, PhysicsSyncScratch2D,
 };
 use acacia_physics2d::PhysicsBackend2D;
@@ -64,7 +62,6 @@ impl PhysicsPlugin2D {
         register_rigidbody_descriptor_2d(registry);
         register_collider_descriptor_2d(registry);
         register_collider_props_descriptor_2d(registry);
-        register_layers2d_descriptor_2d(registry);
         register_character_controller_descriptor_2d(registry);
         Ok(())
     }
@@ -87,7 +84,7 @@ impl Plugin for PhysicsPlugin2D {
             .register_component::<ColliderProps2D>("ColliderProps2D");
         app.world
             .register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
-        app.world.register_component::<Layers2D>("Layers2D");
+
         app.world.register_component::<Joint2D>("Joint2D");
         app.world
             .register_component::<CharacterController2D>("CharacterController2D");
@@ -114,7 +111,7 @@ impl Plugin for PhysicsPlugin2D {
         app.add_resource(PhysicsRoutingCache2D::default());
         app.add_resource(PhysicsSyncScratch2D::default());
         app.add_resource(PhysicsWritebackScratch2D::default());
-        app.add_resource(CollisionMatrix2D::default());
+
         app.add_resource(CharacterMotionBuffer2D::new());
         app.add_event::<CollisionEvent2D>();
         app.add_event::<TriggerEvent2D>();
@@ -122,14 +119,6 @@ impl Plugin for PhysicsPlugin2D {
 
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsCleanup2D", physics_cleanup_2d);
-        // Apply the authored 2D collision matrix into the runtime resource
-        // before colliders are (re)built in PhysicsSync2D. PhysicsCleanup2D is
-        // ordered before PhysicsSync2D, so this runs first.
-        app.schedule.add_system_to_set(
-            Phase::FixedUpdate,
-            "PhysicsCleanup2D",
-            apply_collision_matrix_2d,
-        );
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsSync2D", physics_sync_2d);
         // JointSync2D shares the PhysicsSync2D set, matching the 3D ordering

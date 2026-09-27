@@ -62,7 +62,10 @@ impl Collider2D {
 /// rules — see `PhysicsMaterial2D`. When the field is at its `Default`, the
 /// rapier defaults for friction and restitution apply (0.5 / 0.0).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
+#[serde(default)]
 pub struct ColliderProps2D {
+    #[serde(default)]
+    pub filter: acacia_ecs::CollisionFilter,
     pub offset: Vec2,
     pub is_trigger: bool,
     pub material: PhysicsMaterial2D,
@@ -73,6 +76,7 @@ pub struct ColliderProps2D {
 impl Default for ColliderProps2D {
     fn default() -> Self {
         Self {
+            filter: acacia_ecs::CollisionFilter::default(),
             offset: Vec2::ZERO,
             is_trigger: false,
             material: PhysicsMaterial2D::default(),

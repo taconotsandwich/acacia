@@ -51,6 +51,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.add_component(
         entity,
         acacia_physics2d::components::ColliderProps2D {
+            filter: acacia_ecs::CollisionFilter::default(),
             offset: Vec2::new(1.0, 2.0),
             is_trigger: true,
             material: acacia_physics2d::components::PhysicsMaterial2D::default(),

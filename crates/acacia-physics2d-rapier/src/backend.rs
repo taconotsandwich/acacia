@@ -23,7 +23,6 @@ use acacia_physics2d::components::{
 use acacia_physics2d::events::{
     CollisionEvent2D, CollisionEventKind2D, ContactPoint2D, TriggerEvent2D, TriggerEventKind2D,
 };
-use acacia_physics2d::layers::{CollisionMatrix2D, Layers2D};
 use acacia_physics2d::queries::{
     OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D,
 };
@@ -355,7 +354,7 @@ impl RapierBackend2D {
     /// Resolve `PhysicsQuery2D` (Acacia-side) to a rapier `QueryFilter`.
     ///
     /// Layer mask semantics: `query.layers` is a STRICT filter — the query
-    /// only sees colliders whose `Layers2D.bits` overlap with the mask. We
+    /// only sees colliders whose `.bits` overlap with the mask. We
     /// achieve this by setting the query's `filter` to the layer mask (so
     /// the rapier `And` test `(box.membership & query.filter) != 0` rejects
     /// colliders on excluded layers).

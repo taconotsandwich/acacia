@@ -4,15 +4,15 @@ use acacia_node::NodeComponentRegistry;
 
 use crate::backend::RapierBackend3D;
 use acacia_physics3d::resources::PhysicsParentTransformCache3D;
-use acacia_physics3d::systems::{apply_collision_matrix, cache_parent_transforms};
+use acacia_physics3d::systems::cache_parent_transforms;
 use acacia_physics3d::{
     character_move, joint_break_check, joint_sync, physics_cleanup, physics_debug_draw,
     physics_publish_events_3d, physics_step, physics_sync, physics_writeback,
     register_character_controller_descriptor, register_collider_descriptor,
     register_collider_props_descriptor, register_rigidbody_descriptor, CharacterController3D,
-    CharacterMotionBuffer3D, Collider3D, ColliderProps3D, CollisionEvent3D, CollisionMatrix3D,
-    DebugDrawBuffer3D, ForceBuffer3D, JointBrokenEvent3D, PhysicsConfig3D, PhysicsDebugConfig3D,
-    PhysicsWorld3D, Rigidbody3D, TriggerEvent3D,
+    CharacterMotionBuffer3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer3D,
+    ForceBuffer3D, JointBrokenEvent3D, PhysicsConfig3D, PhysicsDebugConfig3D, PhysicsWorld3D,
+    Rigidbody3D, TriggerEvent3D,
 };
 
 pub struct PhysicsPlugin3D;
@@ -83,7 +83,7 @@ impl Plugin for PhysicsPlugin3D {
         app.add_resource(ForceBuffer3D::new());
         app.add_resource(PhysicsParentTransformCache3D::default());
         app.add_resource(CharacterMotionBuffer3D::new());
-        app.add_resource(CollisionMatrix3D::default());
+
         app.add_resource(DebugDrawBuffer3D::new());
         app.add_resource(PhysicsDebugConfig3D::default());
 
@@ -93,14 +93,6 @@ impl Plugin for PhysicsPlugin3D {
 
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsCleanup3D", physics_cleanup);
-        // Apply the authored collision matrix into the runtime resource before
-        // colliders are (re)built in PhysicsSync. PhysicsCleanup is ordered
-        // before PhysicsSync, so this runs first.
-        app.schedule.add_system_to_set(
-            Phase::FixedUpdate,
-            "PhysicsCleanup3D",
-            apply_collision_matrix,
-        );
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsSync3D", physics_sync);
         app.schedule

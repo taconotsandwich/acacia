@@ -13,7 +13,6 @@ use acacia_core::ComponentTypeId;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
 use crate::components::{CharacterController2D, Collider2D, ColliderProps2D, Rigidbody2D};
-use crate::layers::Layers2D;
 
 pub fn register_rigidbody_descriptor_2d(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<Rigidbody2D>(
@@ -42,24 +41,13 @@ pub fn register_rigidbody_descriptor_2d(registry: &mut NodeComponentRegistry) {
                 ),
                 field("ccd_enabled", "CCD Enabled", desc::FieldType::Bool),
                 field("mass_override", "Mass Override", desc::FieldType::F32),
-                layer_mask_field("world", "World"),
+                field("world", "World", desc::FieldType::U32),
                 field(
                     "interpolation",
                     "Interpolation",
                     desc::enum_field_type!(vec!["none".to_string(), "interpolate".to_string(),]),
                 ),
             ],
-        ),
-    );
-}
-
-pub fn register_layers2d_descriptor_2d(registry: &mut NodeComponentRegistry) {
-    registry.register_with_default_component_descriptor::<Layers2D>(
-        "Layers2D",
-        physics2d_descriptor(
-            "Layers2D",
-            "Layers 2D",
-            vec![layer_mask_field("bits", "Bits")],
         ),
     );
 }
@@ -87,6 +75,16 @@ pub fn register_collider_props_descriptor_2d(registry: &mut NodeComponentRegistr
                 ),
                 field("density", "Density", desc::FieldType::F32),
                 field("contact_skin", "Contact Skin", desc::FieldType::F32),
+                field(
+                    "filter",
+                    "Collision Filter",
+                    desc::FieldType::Table {
+                        fields: vec![
+                            layer_mask_field("membership", "Membership"),
+                            layer_mask_field("mask", "Mask"),
+                        ],
+                    },
+                ),
             ],
         ),
     );
@@ -235,7 +233,10 @@ fn layer_mask_field(name: &'static str, display_name: &'static str) -> desc::Fie
         let mut descriptor = descriptor;
         descriptor
             .attributes
-            .push(desc::FieldAttribute::marker("Flags"));
+            .push(desc::FieldAttribute::marker("PhysicsLayers"));
+        descriptor.default_value = Some(desc::DescriptorValue(
+            (if name == "membership" { 1u32 } else { u32::MAX }).into(),
+        ));
         descriptor
     };
     descriptor

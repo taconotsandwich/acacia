@@ -44,7 +44,6 @@ fn trigger_events(app: &App) -> Vec<TriggerEvent2D> {
 #[test]
 fn plugin_registers_new_resources_and_events() {
     let app = make_app();
-    assert!(app.world.get_resource::<CollisionMatrix2D>().is_some());
     // EventReader-backed read_events returns Some([]) when the event type
     // is registered but no events have been sent.
     assert!(app.world.read_events::<CollisionEvent2D>().is_some());
@@ -302,7 +301,6 @@ fn events_isolated_per_world() {
 fn trigger_on_disabled_pair_does_not_fire() {
     let mut app = make_app();
     // Disable collision between layer 1 and layer 2.
-    app.world.resource_mut::<CollisionMatrix2D>().disable(1, 2);
 
     // Sensor on layer 1.
     let sensor = app.world.spawn();
@@ -321,7 +319,7 @@ fn trigger_on_disabled_pair_does_not_fire() {
             ..Default::default()
         },
     );
-    app.world.insert(sensor, Layers2D::single(1));
+    set_filter_2d(&mut app, sensor, 1 << 1, !(1 << 2));
     app.world.insert(sensor, local(Vec2::ZERO));
     app.world.insert(sensor, global(Vec2::ZERO));
 
@@ -329,7 +327,7 @@ fn trigger_on_disabled_pair_does_not_fire() {
     let ball = app.world.spawn();
     app.world.insert(ball, Rigidbody2D::default());
     app.world.insert(ball, Collider2D::circle(0.2));
-    app.world.insert(ball, Layers2D::single(2));
+    set_filter_2d(&mut app, ball, 1 << 2, u32::MAX);
     app.world.insert(ball, local(Vec2::new(0.0, 1.5)));
     app.world.insert(ball, global(Vec2::new(0.0, 1.5)));
 

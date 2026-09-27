@@ -125,18 +125,18 @@ public partial class Node : IEquatable<Node>
         }
     }
 
-    /// <summary>Filtering layer for renderer/physics systems.</summary>
-    public int Layer
+    /// <summary>Render membership; multiple bits may be set.</summary>
+    public RenderLayerMask RenderLayers
     {
         get
         {
             EnsureAlive();
-            return NativeMethods.acacia_entity_get_layer(Inner);
+            return NativeMethods.acacia_entity_get_render_layers(Inner);
         }
         set
         {
             EnsureAlive();
-            var status = NativeMethods.acacia_entity_set_layer(Inner, value);
+            var status = NativeMethods.acacia_entity_set_render_layers(Inner, value);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Node layer change failed", status));
         }

@@ -85,7 +85,7 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<InvalidEntityException>(() => node.Name);
         Assert.Throws<InvalidEntityException>(() => node.Enabled);
         Assert.Throws<InvalidEntityException>(() => node.EnabledInTree);
-        Assert.Throws<InvalidEntityException>(() => node.Layer);
+        Assert.Throws<InvalidEntityException>(() => node.RenderLayers);
         Assert.Throws<InvalidEntityException>(() => node.Parent);
         Assert.Throws<InvalidEntityException>(() => node.ChildCount);
         Assert.Throws<ArgumentException>(() => World.Spawn(AssetRef<NodeAsset>.Empty));
@@ -148,14 +148,14 @@ public class RuntimeReferenceApiValidationTests
     [Fact]
     public void LayerMask_RejectsInvalidInputsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentNullException>(() => LayerMask.NameToLayer(null!));
-        Assert.Throws<ArgumentException>(() => LayerMask.NameToLayer(" "));
-        Assert.Throws<ArgumentOutOfRangeException>(() => LayerMask.LayerToName(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => LayerMask.LayerToName(32));
-        Assert.Throws<ArgumentOutOfRangeException>(() => LayerMask.GetMask(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => LayerMask.GetMask(32));
-        Assert.Throws<ArgumentNullException>(() => LayerMask.GetMask(null!));
-        Assert.Throws<ArgumentException>(() => LayerMask.GetMask(" "));
+        Assert.Throws<ArgumentNullException>(() => PhysicsLayerMask.NameToLayer(null!));
+        Assert.Throws<ArgumentException>(() => PhysicsLayerMask.NameToLayer(" "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PhysicsLayerMask.LayerToName(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PhysicsLayerMask.LayerToName(32));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PhysicsLayerMask.GetMask(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PhysicsLayerMask.GetMask(32));
+        Assert.Throws<ArgumentNullException>(() => PhysicsLayerMask.GetMask(null!));
+        Assert.Throws<ArgumentException>(() => PhysicsLayerMask.GetMask(" "));
     }
 
     [Fact]

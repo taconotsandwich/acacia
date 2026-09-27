@@ -6,10 +6,10 @@ public abstract partial class Renderer : Component
 
 
     /// <summary>Filtering layer used by camera culling and render systems.</summary>
-    public int RenderingLayer
+    public RenderLayerMask RenderLayers
     {
-        get => Node.Layer;
-        set => Node.Layer = value;
+        get => Node.RenderLayers;
+        set => Node.RenderLayers = value;
     }
 }
 

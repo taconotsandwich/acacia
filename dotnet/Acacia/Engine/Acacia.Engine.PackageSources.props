@@ -87,8 +87,12 @@
     <Compile Include="InspectorNameAttribute.cs" />
     <Compile Include="InspectorOrderAttribute.cs" />
     <Compile Include="InvalidEntityException.cs" />
-    <Compile Include="LayerMask.cs" />
-    <Compile Include="LayerSettings.cs" />
+    <Compile Include="LayerNameLookup.cs" />
+    <Compile Include="RenderLayerMask.cs" />
+    <Compile Include="PhysicsLayerMask.cs" />
+    <Compile Include="CollisionFilter.cs" />
+    <Compile Include="RenderLayerSettings.cs" />
+    <Compile Include="CollisionSettings.cs" />
     <Compile Include="ManagedAbi.cs" />
     <Compile Include="ManagedComponentKinds.g.cs" />
     <Compile Include="ManagedSha256.cs" />
@@ -435,7 +439,6 @@
     <Compile Include="DistanceJoint2D.cs" />
     <Compile Include="FixedJoint2D.cs" />
     <Compile Include="Joint2D.cs" />
-    <Compile Include="Layers2D.cs" />
     <Compile Include="Physics2D.cs" />
     <Compile Include="PhysicsSettings2D.cs" />
     <Compile Include="PrismaticJoint2D.cs" />

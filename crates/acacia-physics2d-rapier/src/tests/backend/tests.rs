@@ -36,7 +36,7 @@
         let mut w = RapierBackend2D::new();
         let e = Entity::new(1, 1);
         let rb = Rigidbody2D::default();
-        w.sync_entity(e, &rb, Vec2::new(0.0, 5.0), 0.0, None, None, None, None);
+        w.sync_entity(e, &rb, Vec2::new(0.0, 5.0), 0.0, None, None);
         assert_eq!(w.body_count(), 1);
         assert!(w.lookup_body(e).is_some());
     }
@@ -47,7 +47,7 @@
         let e = Entity::new(1, 1);
         let rb = Rigidbody2D::default();
         let c = Collider2D::circle(0.5);
-        w.sync_entity(e, &rb, Vec2::ZERO, 0.0, Some(&c), None, None, None);
+        w.sync_entity(e, &rb, Vec2::ZERO, 0.0, Some(&c), None);
         assert_eq!(w.body_count(), 1);
         assert_eq!(w.collider_count(), 1);
     }
@@ -58,9 +58,9 @@
         let e = Entity::new(1, 1);
         let rb = Rigidbody2D::default();
         let c = Collider2D::rect(Vec2::ONE);
-        w.sync_entity(e, &rb, Vec2::ZERO, 0.0, Some(&c), None, None, None);
+        w.sync_entity(e, &rb, Vec2::ZERO, 0.0, Some(&c), None);
 
-        w.rebuild_collider(e, &Collider2D::circle(2.0), None, None, None);
+        w.rebuild_collider(e, &Collider2D::circle(2.0), None);
         let ch = w.lookup_collider(e).unwrap();
         let col = w.collider_set.get(ch).unwrap();
         let ball = col.shape().as_ball().unwrap();
@@ -73,8 +73,8 @@
         let alive = Entity::new(1, 1);
         let dead = Entity::new(2, 1);
         let rb = Rigidbody2D::default();
-        w.sync_entity(alive, &rb, Vec2::ZERO, 0.0, None, None, None, None);
-        w.sync_entity(dead, &rb, Vec2::ZERO, 0.0, None, None, None, None);
+        w.sync_entity(alive, &rb, Vec2::ZERO, 0.0, None, None);
+        w.sync_entity(dead, &rb, Vec2::ZERO, 0.0, None, None);
         assert_eq!(w.body_count(), 2);
 
         let mut alive_set: HashSet<Entity> = HashSet::new();
@@ -92,7 +92,7 @@
         let mut alive_set: HashSet<Entity> = HashSet::new();
         for index in 0..32 {
             let entity = Entity::new(index, 1);
-            w.sync_entity(entity, &rb, Vec2::ZERO, 0.0, None, None, None, None);
+            w.sync_entity(entity, &rb, Vec2::ZERO, 0.0, None, None);
             alive_set.insert(entity);
         }
 
@@ -139,8 +139,6 @@
             0.0,
             Some(&box_collider),
             None,
-            None,
-            None,
         );
         w.sync_entity(
             dynamic_body,
@@ -148,8 +146,6 @@
             Vec2::ZERO,
             0.0,
             Some(&ball_collider),
-            None,
-            None,
             None,
         );
 
@@ -166,8 +162,6 @@
             0.0,
             Some(&box_collider),
             Some(&sensor_props),
-            None,
-            None,
         );
         w.sync_entity(
             sensor_ball,
@@ -175,8 +169,6 @@
             Vec2::new(10.0, 0.0),
             0.0,
             Some(&ball_collider),
-            None,
-            None,
             None,
         );
 

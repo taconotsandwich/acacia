@@ -1,204 +1,200 @@
 #[cfg(any(feature = "authoring", test))]
-use alloc::vec;
+use crate::settings::{
+    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection,
+};
+use crate::settings::{PreparedSettingsApply, SettingsError, SettingsProvider};
+use acacia_binary::{Table, Value};
+use acacia_ecs::layers::{PhysicsLayerNames, RenderLayerNames};
+use acacia_ecs::{CollisionFilter, Resource, World};
 use alloc::{
     boxed::Box,
+    collections::BTreeMap,
     format,
     string::{String, ToString},
     vec::Vec,
 };
 
-use acacia_binary::Table;
-#[cfg(any(feature = "authoring", test))]
-use acacia_binary::Value;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_ecs::tags::CollisionMatrices;
-use acacia_ecs::tags::LayerNames;
-use acacia_ecs::Resource;
+const DEFAULT_NAMES: &str = "Default,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,";
+fn invalid(field: &str, message: impl ToString) -> SettingsError {
+    SettingsError::InvalidValue {
+        field: field.to_string(),
+        message: message.to_string(),
+    }
+}
+fn layer_names(table: &Table) -> Result<String, SettingsError> {
+    let raw = match table.get("layer_names") {
+        None => DEFAULT_NAMES,
+        Some(value) => value
+            .as_str()
+            .ok_or_else(|| invalid("layer_names", "expected a string"))?,
+    };
+    let mut names: Vec<_> = raw.split(',').map(str::trim).collect();
+    if names.len() > 32 {
+        return Err(invalid("layer_names", "expected at most 32 names"));
+    }
+    if names.first().is_none_or(|name| name.is_empty()) {
+        return Err(invalid("layer_names", "layer 0 must have a name"));
+    }
+    let mut used = alloc::collections::BTreeSet::new();
+    for name in names.iter().filter(|name| !name.is_empty()) {
+        if !used.insert(*name) {
+            return Err(invalid(
+                "layer_names",
+                format!("duplicate layer name '{name}'"),
+            ));
+        }
+    }
+    names.resize(32, "");
+    Ok(names.join(","))
+}
 
-#[cfg(any(feature = "authoring", test))]
-use crate::settings::{
-    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection,
-};
-use crate::settings::{PreparedSettingsApply, SettingsError, SettingsProvider};
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct LayerSettings {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenderLayerSettings {
     pub layer_names: String,
-    #[cfg(feature = "dimension-3d")]
-    pub collision_matrix_3d: [u32; 32],
-    #[cfg(feature = "dimension-2d")]
-    pub collision_matrix_2d: [u32; 32],
 }
-
-impl LayerSettings {
-    pub const DEFAULT_LAYER_NAMES: &'static str = "Default,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,";
-
-    fn names_from_table(table: &Table) -> Result<String, SettingsError> {
-        let raw = match table.get("layer_names") {
-            None => Self::DEFAULT_LAYER_NAMES,
-            Some(value) => value.as_str().ok_or_else(|| SettingsError::InvalidValue {
-                field: "layer_names".to_string(),
-                message: "expected a string".to_string(),
-            })?,
-        };
-        let mut names = raw.split(',').map(str::trim).collect::<Vec<_>>();
-        if names.len() > 32 {
-            return Err(SettingsError::InvalidValue {
-                field: "layer_names".to_string(),
-                message: format!("expected at most 32 names, found {}", names.len()),
-            });
-        }
-        if names.first().is_none_or(|name| name.is_empty()) {
-            return Err(SettingsError::InvalidValue {
-                field: "layer_names".to_string(),
-                message: "layer 0 must have a name".to_string(),
-            });
-        }
-        names.resize(32, "");
-        Ok(names.join(","))
-    }
-
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn matrix_from_table(table: &Table, key: &str) -> Result<[u32; 32], SettingsError> {
-        let Some(value) = table.get(key) else {
-            return Ok([u32::MAX; 32]);
-        };
-        let values = value
-            .as_array()
-            .ok_or_else(|| SettingsError::InvalidValue {
-                field: key.to_string(),
-                message: "expected an array of 32 unsigned integers".to_string(),
-            })?;
-        if values.len() != 32 {
-            return Err(SettingsError::InvalidValue {
-                field: key.to_string(),
-                message: format!("expected 32 rows, found {}", values.len()),
-            });
-        }
-        let mut matrix = [0; 32];
-        for (index, value) in values.iter().enumerate() {
-            let raw = value
-                .as_integer()
-                .ok_or_else(|| SettingsError::InvalidValue {
-                    field: format!("{key}[{index}]"),
-                    message: "expected an unsigned integer".to_string(),
-                })?;
-            matrix[index] = u32::try_from(raw).map_err(|_| SettingsError::InvalidValue {
-                field: format!("{key}[{index}]"),
-                message: format!("{raw} is outside the u32 range"),
-            })?;
-        }
-        Ok(matrix)
-    }
-
-    #[cfg(all(
-        any(feature = "authoring", test),
-        any(feature = "dimension-2d", feature = "dimension-3d")
-    ))]
-    fn matrix_to_value(matrix: &[u32; 32]) -> Value {
-        Value::Array(
-            matrix
-                .iter()
-                .map(|&mask| Value::Integer(mask as i64))
-                .collect(),
-        )
-    }
-}
-
-impl Default for LayerSettings {
+impl Default for RenderLayerSettings {
     fn default() -> Self {
         Self {
-            layer_names: Self::DEFAULT_LAYER_NAMES.to_string(),
-            #[cfg(feature = "dimension-3d")]
-            collision_matrix_3d: [u32::MAX; 32],
-            #[cfg(feature = "dimension-2d")]
-            collision_matrix_2d: [u32::MAX; 32],
+            layer_names: DEFAULT_NAMES.to_string(),
         }
     }
 }
-
-impl Resource for LayerSettings {}
-
-impl SettingsProvider for LayerSettings {
-    const KEY: &'static str = "layers";
-
+impl Resource for RenderLayerSettings {}
+impl SettingsProvider for RenderLayerSettings {
+    const KEY: &'static str = "render_layers";
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         Ok(Self {
-            layer_names: Self::names_from_table(table)?,
-            #[cfg(feature = "dimension-3d")]
-            collision_matrix_3d: Self::matrix_from_table(table, "collision_matrix_3d")?,
-            #[cfg(feature = "dimension-2d")]
-            collision_matrix_2d: Self::matrix_from_table(table, "collision_matrix_2d")?,
+            layer_names: layer_names(table)?,
         })
     }
-
-    fn prepare_apply(
-        self,
-        _world: &acacia_ecs::World,
-    ) -> Result<PreparedSettingsApply, SettingsError> {
-        let names = LayerNames::from_csv(&self.layer_names);
-        #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-        let matrices = {
-            let mut matrices = CollisionMatrices::default();
-            #[cfg(feature = "dimension-3d")]
-            {
-                matrices.matrix_3d = self.collision_matrix_3d;
-            }
-            #[cfg(feature = "dimension-2d")]
-            {
-                matrices.matrix_2d = self.collision_matrix_2d;
-            }
-            matrices
-        };
+    fn prepare_apply(self, _: &World) -> Result<PreparedSettingsApply, SettingsError> {
+        let names = RenderLayerNames::from_csv(&self.layer_names);
         Ok(Box::new(move |world| {
             world.insert_resource(names);
-            #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-            world.insert_resource(matrices);
+            world.insert_resource(self);
+        }))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CollisionSettings {
+    pub layer_names: String,
+    pub presets: BTreeMap<String, CollisionFilter>,
+}
+impl Default for CollisionSettings {
+    fn default() -> Self {
+        Self {
+            layer_names: DEFAULT_NAMES.to_string(),
+            presets: BTreeMap::new(),
+        }
+    }
+}
+impl Resource for CollisionSettings {}
+impl SettingsProvider for CollisionSettings {
+    const KEY: &'static str = "collision";
+    fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
+        let mut presets = BTreeMap::new();
+        if let Some(value) = table.get("presets") {
+            for (name, value) in value
+                .as_table()
+                .ok_or_else(|| invalid("presets", "expected a table"))?
+            {
+                if name.trim().is_empty() || name != name.trim() || name == "Custom" {
+                    return Err(invalid(
+                        "presets",
+                        "preset name must be nonempty, trimmed, and different from Custom",
+                    ));
+                }
+                let fields = value
+                    .as_table()
+                    .ok_or_else(|| invalid("presets", "expected a filter table"))?;
+                let read = |key| {
+                    fields
+                        .get(key)
+                        .and_then(Value::as_integer)
+                        .and_then(|value| u32::try_from(value).ok())
+                        .ok_or_else(|| invalid("presets", format!("'{name}.{key}' must be a u32")))
+                };
+                presets.insert(
+                    name.clone(),
+                    CollisionFilter {
+                        membership: read("membership")?,
+                        mask: read("mask")?,
+                    },
+                );
+            }
+        }
+        Ok(Self {
+            layer_names: layer_names(table)?,
+            presets,
+        })
+    }
+    fn prepare_apply(self, _: &World) -> Result<PreparedSettingsApply, SettingsError> {
+        let names = PhysicsLayerNames::from_csv(&self.layer_names);
+        Ok(Box::new(move |world| {
+            world.insert_resource(names);
             world.insert_resource(self);
         }))
     }
 }
 
 #[cfg(any(feature = "authoring", test))]
-impl AuthoringSettingsProvider for LayerSettings {
-    const DISPLAY_NAME: &'static str = "Layers";
-
+fn names_schema(title: &str) -> SettingsSchema {
+    SettingsSchema {
+        sections: alloc::vec![SettingsSection {
+            title: title.to_string(),
+            fields: alloc::vec![SettingsFieldDef {
+                key: "layer_names".to_string(),
+                label: "Layer Names".to_string(),
+                field_type: SettingsFieldType::String,
+                tooltip: Some("Names for the 32 membership bits.".to_string()),
+                range: None,
+                variants: None,
+            }]
+        }],
+    }
+}
+#[cfg(any(feature = "authoring", test))]
+impl AuthoringSettingsProvider for RenderLayerSettings {
+    const DISPLAY_NAME: &'static str = "Render Layers";
+    fn schema() -> SettingsSchema {
+        names_schema(Self::DISPLAY_NAME)
+    }
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         let mut table = Table::new();
         table.insert(
             "layer_names".to_string(),
             Value::String(self.layer_names.clone()),
         );
-        #[cfg(feature = "dimension-3d")]
-        table.insert(
-            "collision_matrix_3d".to_string(),
-            Self::matrix_to_value(&self.collision_matrix_3d),
-        );
-        #[cfg(feature = "dimension-2d")]
-        table.insert(
-            "collision_matrix_2d".to_string(),
-            Self::matrix_to_value(&self.collision_matrix_2d),
-        );
         Ok(table)
     }
-
+}
+#[cfg(any(feature = "authoring", test))]
+impl AuthoringSettingsProvider for CollisionSettings {
+    const DISPLAY_NAME: &'static str = "Collision";
     fn schema() -> SettingsSchema {
-        SettingsSchema {
-            sections: vec![SettingsSection {
-                title: "Layers".to_string(),
-                fields: vec![SettingsFieldDef {
-                    key: "layer_names".to_string(),
-                    label: "Layer Names".to_string(),
-                    field_type: SettingsFieldType::String,
-                    tooltip: Some("Comma-separated list of up to 32 layer names.".to_string()),
-                    range: None,
-                    variants: None,
-                }],
-            }],
+        names_schema(Self::DISPLAY_NAME)
+    }
+    fn to_value_table(&self) -> Result<Table, SettingsError> {
+        let mut table = Table::new();
+        table.insert(
+            "layer_names".to_string(),
+            Value::String(self.layer_names.clone()),
+        );
+        let mut presets = Table::new();
+        for (name, filter) in &self.presets {
+            let mut fields = Table::new();
+            fields.insert(
+                "membership".to_string(),
+                Value::Integer(filter.membership.into()),
+            );
+            fields.insert("mask".to_string(), Value::Integer(filter.mask.into()));
+            presets.insert(name.clone(), Value::Table(fields));
         }
+        table.insert("presets".to_string(), Value::Table(presets));
+        Ok(table)
     }
 }
-
 #[cfg(test)]
 #[path = "tests/layer_settings/mod.rs"]
 mod tests;

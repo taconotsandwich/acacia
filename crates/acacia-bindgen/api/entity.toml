@@ -50,19 +50,19 @@ params = [
 doc = "Check whether each entity in a batch is still alive."
 
 [[functions]]
-name = "acacia_entity_get_layer"
-returns = "i32"
+name = "acacia_entity_get_render_layers"
+returns = "u32"
 params = [{ name = "entity", type = "Entity" }]
-doc = "Get the entity's physics/rendering layer index."
+doc = "Get the entity's render membership mask."
 
 [[functions]]
-name = "acacia_entity_set_layer"
+name = "acacia_entity_set_render_layers"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "layer", type = "i32" },
+    { name = "mask", type = "u32" },
 ]
-doc = "Set the entity's physics/rendering layer index."
+doc = "Set the entity's render membership mask."
 
 [[functions]]
 name = "acacia_entity_destroy_deferred"

@@ -12,16 +12,16 @@ use acacia_app::App;
 use acacia_console::{CommandRegistry, CommandResult};
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::hierarchy::{Children, Parent};
-use acacia_ecs::tags::Layers;
+use acacia_ecs::layers::RenderLayers;
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::World;
 use acacia_loader::{AssetLoaderPlugin, AssetServer};
+use alloc::sync::Arc;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
-use alloc::sync::Arc;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -42,7 +42,11 @@ fn node_plugin_full_round_trip() {
         let registry = app.world.resource_mut::<NodeComponentRegistry>();
         registry.register_with_fields::<CustomComponent>(
             "CustomComponent",
-            vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
+            vec![acacia_api_desc::field_descriptor!(
+                "value",
+                "Value",
+                FieldType::F32
+            )],
         );
     }
     app.world
@@ -87,7 +91,11 @@ fn node_plugin_full_round_trip() {
         let registry = app2.world.resource_mut::<NodeComponentRegistry>();
         registry.register_with_fields::<CustomComponent>(
             "CustomComponent",
-            vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
+            vec![acacia_api_desc::field_descriptor!(
+                "value",
+                "Value",
+                FieldType::F32
+            )],
         );
     }
     app2.world
@@ -164,7 +172,7 @@ fn create_node_3d_has_3d_transforms_and_marker() {
     assert!(world.get_component::<GlobalTransform3D>(entity).is_some());
     assert!(world.get_component::<LocalTransform2D>(entity).is_none());
     assert!(world.get_component::<GlobalTransform2D>(entity).is_none());
-    assert!(world.get_component::<Layers>(entity).is_some());
+    assert!(world.get_component::<RenderLayers>(entity).is_some());
 }
 
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -179,7 +187,7 @@ fn create_node_2d_has_2d_transforms_and_marker() {
     assert!(world.get_component::<GlobalTransform2D>(entity).is_some());
     assert!(world.get_component::<LocalTransform3D>(entity).is_none());
     assert!(world.get_component::<GlobalTransform3D>(entity).is_none());
-    assert!(world.get_component::<Layers>(entity).is_some());
+    assert!(world.get_component::<RenderLayers>(entity).is_some());
 }
 
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -195,7 +203,7 @@ fn create_node_general_has_no_transforms_and_marker() {
     assert!(world.get_component::<GlobalTransform3D>(entity).is_none());
     assert!(world.get_component::<LocalTransform2D>(entity).is_none());
     assert!(world.get_component::<GlobalTransform2D>(entity).is_none());
-    assert!(world.get_component::<Layers>(entity).is_some());
+    assert!(world.get_component::<RenderLayers>(entity).is_some());
 }
 
 #[test]
@@ -427,12 +435,11 @@ fn node_asset_refs_can_use_component_owned_collector() {
         .clone();
     descriptor.display_name = "CustomCollectorComponent".to_string();
 
-    let serialize_fn: crate::registry::SerializeFn =
-        Arc::new(|_world, _entity| {
-            Ok(Some(acacia_binary::Value::Table(
-                acacia_binary::Table::new(),
-            )))
-        });
+    let serialize_fn: crate::registry::SerializeFn = Arc::new(|_world, _entity| {
+        Ok(Some(acacia_binary::Value::Table(
+            acacia_binary::Table::new(),
+        )))
+    });
     let deserialize_fn: crate::registry::DeserializeFn = Arc::new(|_world, _entity, _value| Ok(()));
     let collected_asset = asset;
     let descriptor = NodeComponentDescriptor::with_component_descriptor(

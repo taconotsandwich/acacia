@@ -1,7 +1,7 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
+use acacia_ecs::layers::RenderLayerNames;
 use acacia_ecs::schedule::SchedulePanicCleanup;
-use acacia_ecs::tags::LayerNames;
 
 #[cfg(feature = "acacia-rendering2d")]
 #[path = "plugin/camera2d.rs"]
@@ -70,8 +70,8 @@ impl Plugin for ScriptingPlugin {
         // with neutralized handles, then stages fresh managed instances through
         // the normal pending-attach path.
         crate::systems::install_script_clone_observer(&mut app.world);
-        if app.world.get_resource::<LayerNames>().is_none() {
-            app.add_resource(LayerNames::default());
+        if app.world.get_resource::<RenderLayerNames>().is_none() {
+            app.add_resource(RenderLayerNames::default());
         }
         schedule::install_script_schedule(app);
         crate::reconcile_managed_lifecycle_graph(app);

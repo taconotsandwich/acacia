@@ -76,20 +76,13 @@ pub fn build_rapier_body(
     body
 }
 
-pub fn build_rapier_collider(
-    collider: &EcsCollider,
-    props: Option<&ColliderProps3D>,
-    layers: Option<&Layers3D>,
-    collision_matrix: &CollisionMatrix3D,
-) -> Collider {
-    build_rapier_collider_inner(collider, props, layers, collision_matrix, false)
+pub fn build_rapier_collider(collider: &EcsCollider, props: Option<&ColliderProps3D>) -> Collider {
+    build_rapier_collider_inner(collider, props, false)
 }
 
 fn build_rapier_collider_inner(
     collider: &EcsCollider,
     props: Option<&ColliderProps3D>,
-    layers: Option<&Layers3D>,
-    collision_matrix: &CollisionMatrix3D,
     force_convex_decomposition: bool,
 ) -> Collider {
     let builder = match collider {
@@ -149,18 +142,7 @@ fn build_rapier_collider_inner(
         builder
     };
 
-    let builder = if let Some(layers) = layers {
-        let membership = Group::from_bits_retain(layers.bits);
-        let filter_bits = collision_matrix.compute_filter_mask(layers.bits);
-        let filter = Group::from_bits_retain(filter_bits);
-        builder.collision_groups(InteractionGroups::new(
-            membership,
-            filter,
-            InteractionTestMode::And,
-        ))
-    } else {
-        builder
-    };
+    let builder = builder.collision_groups(collider_interaction_groups(props));
 
     builder.build()
 }
@@ -323,4 +305,13 @@ fn rapier_axes_from_mask(mask: JointAxesMask3D) -> JointAxesMask {
         result |= R::ANG_Z;
     }
     result
+}
+
+fn collider_interaction_groups(props: Option<&ColliderProps3D>) -> InteractionGroups {
+    let filter = props.map(|props| props.filter).unwrap_or_default();
+    InteractionGroups::new(
+        Group::from_bits_retain(filter.membership),
+        Group::from_bits_retain(filter.mask),
+        InteractionTestMode::And,
+    )
 }
