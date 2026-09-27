@@ -618,6 +618,66 @@ internal struct FfiAudioDspParam
     public byte BoolDefault;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioProcessorFormat
+{
+    public uint MaxFrames;
+    public uint Channels;
+    public uint SampleRate;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioProcessorValue
+{
+    public uint Kind;
+    public float FloatValue;
+    public int IntValue;
+    public byte BoolValue;
+    public IntPtr Data;
+    public uint DataLen;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioProcessorParameter
+{
+    public FfiAudioDspParam Info;
+    public IntPtr Name;
+    public uint NameLen;
+    public IntPtr DataDefault;
+    public uint DataDefaultLen;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioProcessorDescriptor
+{
+    public uint AbiVersion;
+    public uint StructSize;
+    public IntPtr Context;
+    public IntPtr Create;
+    public IntPtr Destroy;
+    public IntPtr Process;
+    public IntPtr Reset;
+    public IntPtr LatencyFrames;
+    public IntPtr TailFrames;
+    public IntPtr SetParam;
+    public IntPtr ReleaseContext;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioDspDescriptor
+{
+    public FfiAudioProcessorDescriptor Processor;
+    public IntPtr Parameters;
+    public uint ParameterCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioSpatializerDescriptor
+{
+    public FfiAudioProcessorDescriptor Processor;
+    public IntPtr SetDirection;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

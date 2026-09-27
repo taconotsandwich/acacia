@@ -1,0 +1,171 @@
+namespace = "Acacia.Engine"
+
+[[types]]
+name = "AudioProcessorFormat"
+kind = "struct"
+generate_ffi = true
+rust_owner = "acacia_audio_plugin_api"
+csharp_name = "FfiAudioProcessorFormat"
+fields = [
+    { name = "max_frames", type = "u32" },
+    { name = "channels", type = "u32" },
+    { name = "sample_rate", type = "u32" },
+]
+
+[[types]]
+name = "AudioProcessorValue"
+kind = "struct"
+generate_ffi = true
+rust_owner = "acacia_audio_plugin_api"
+csharp_name = "FfiAudioProcessorValue"
+fields = [
+    { name = "kind", type = "u32" },
+    { name = "float_value", type = "f32" },
+    { name = "int_value", type = "i32" },
+    { name = "bool_value", type = "u8" },
+    { name = "data", type = "*const u8" },
+    { name = "data_len", type = "u32" },
+]
+
+[[types]]
+name = "AudioProcessorParameter"
+kind = "struct"
+generate_ffi = true
+rust_owner = "acacia_audio_plugin_api"
+csharp_name = "FfiAudioProcessorParameter"
+fields = [
+    { name = "info", type = "AudioDspParam" },
+    { name = "name", type = "*const u8" },
+    { name = "name_len", type = "u32" },
+    { name = "data_default", type = "*const u8" },
+    { name = "data_default_len", type = "u32" },
+]
+
+[[types]]
+name = "AudioProcessorDescriptor"
+kind = "struct"
+generate_ffi = true
+rust_owner = "acacia_audio_plugin_api"
+csharp_name = "FfiAudioProcessorDescriptor"
+fields = [
+    { name = "abi_version", type = "u32" },
+    { name = "struct_size", type = "u32" },
+    { name = "context", type = "*mut u8" },
+    { name = "create", type = "AudioProcessorCreate" },
+    { name = "destroy", type = "AudioProcessorDestroy" },
+    { name = "process", type = "AudioProcessorProcess" },
+    { name = "reset", type = "AudioProcessorReset" },
+    { name = "latency_frames", type = "AudioProcessorFrames" },
+    { name = "tail_frames", type = "AudioProcessorFrames" },
+    { name = "set_param", type = "AudioProcessorSetParam" },
+    { name = "release_context", type = "AudioProcessorDestroy" },
+]
+
+[[types]]
+name = "AudioDspDescriptor"
+kind = "struct"
+generate_ffi = true
+rust_owner = "acacia_audio_plugin_api"
+csharp_name = "FfiAudioDspDescriptor"
+fields = [
+    { name = "processor", type = "AudioProcessorDescriptor" },
+    { name = "parameters", type = "*const AudioProcessorParameter" },
+    { name = "parameter_count", type = "u32" },
+]
+
+[[types]]
+name = "AudioSpatializerDescriptor"
+kind = "struct"
+generate_ffi = true
+rust_owner = "acacia_audio_plugin_api"
+csharp_name = "FfiAudioSpatializerDescriptor"
+fields = [
+    { name = "processor", type = "AudioProcessorDescriptor" },
+    { name = "set_direction", type = "AudioSpatializerDirection" },
+]
+
+[[types]]
+name = "AudioProcessorCreate"
+kind = "callback"
+generate_ffi = true
+rust_owner = "acacia_audio_plugin_api"
+csharp_name = "FfiAudioProcessorCreate"
+returns = "u8"
+fields = [
+    { name = "context", type = "*mut u8" },
+    { name = "format", type = "*const AudioProcessorFormat" },
+    { name = "instance", type = "*mut *mut u8" },
+]
+
+[[types]]
+name = "AudioProcessorDestroy"
+kind = "callback"
+generate_ffi = true
+rust_owner = "acacia_audio_plugin_api"
+csharp_name = "FfiAudioProcessorDestroy"
+returns = "void"
+fields = [
+    { name = "instance", type = "*mut u8" },
+]
+
+[[types]]
+name = "AudioProcessorProcess"
+kind = "callback"
+generate_ffi = true
+rust_owner = "acacia_audio_plugin_api"
+csharp_name = "FfiAudioProcessorProcess"
+returns = "u8"
+fields = [
+    { name = "instance", type = "*mut u8" },
+    { name = "samples", type = "*mut f32" },
+    { name = "frames", type = "u32" },
+]
+
+[[types]]
+name = "AudioProcessorReset"
+kind = "callback"
+generate_ffi = true
+rust_owner = "acacia_audio_plugin_api"
+csharp_name = "FfiAudioProcessorReset"
+returns = "u8"
+fields = [
+    { name = "instance", type = "*mut u8" },
+]
+
+[[types]]
+name = "AudioProcessorFrames"
+kind = "callback"
+generate_ffi = true
+rust_owner = "acacia_audio_plugin_api"
+csharp_name = "FfiAudioProcessorFrames"
+returns = "u64"
+fields = [
+    { name = "instance", type = "*mut u8" },
+]
+
+[[types]]
+name = "AudioProcessorSetParam"
+kind = "callback"
+generate_ffi = true
+rust_owner = "acacia_audio_plugin_api"
+csharp_name = "FfiAudioProcessorSetParam"
+returns = "u8"
+fields = [
+    { name = "instance", type = "*mut u8" },
+    { name = "index", type = "u32" },
+    { name = "value", type = "*const AudioProcessorValue" },
+]
+
+[[types]]
+name = "AudioSpatializerDirection"
+kind = "callback"
+generate_ffi = true
+rust_owner = "acacia_audio_plugin_api"
+csharp_name = "FfiAudioSpatializerDirection"
+returns = "u8"
+fields = [
+    { name = "instance", type = "*mut u8" },
+    { name = "azimuth", type = "f32" },
+    { name = "elevation", type = "f32" },
+]
+

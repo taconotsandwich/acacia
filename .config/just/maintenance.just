@@ -134,6 +134,7 @@ warnings-runtime:
         -p acacia-aseprite \
         -p acacia-asset \
         -p acacia-audio \
+        -p acacia-audio-plugin-api \
         -p acacia-behavior \
         -p acacia-benchmark-support \
         -p acacia-binary \

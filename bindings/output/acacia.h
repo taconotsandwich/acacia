@@ -68,6 +68,12 @@ typedef struct acacia_audio_clip_analysis_progress acacia_audio_clip_analysis_pr
 typedef struct acacia_audio_modulator acacia_audio_modulator;
 typedef struct acacia_audio_graph_clip acacia_audio_graph_clip;
 typedef struct acacia_audio_dsp_param acacia_audio_dsp_param;
+typedef struct acacia_audio_processor_format acacia_audio_processor_format;
+typedef struct acacia_audio_processor_value acacia_audio_processor_value;
+typedef struct acacia_audio_processor_parameter acacia_audio_processor_parameter;
+typedef struct acacia_audio_processor_descriptor acacia_audio_processor_descriptor;
+typedef struct acacia_audio_dsp_descriptor acacia_audio_dsp_descriptor;
+typedef struct acacia_audio_spatializer_descriptor acacia_audio_spatializer_descriptor;
 typedef struct acacia_behavior_yield acacia_behavior_yield;
 typedef struct acacia_behavior_state acacia_behavior_state;
 typedef struct acacia_camera3_d acacia_camera3_d;
@@ -174,6 +180,12 @@ typedef struct acacia_ffi_buoyancy acacia_ffi_buoyancy;
 typedef struct acacia_window_descriptor acacia_window_descriptor;
 typedef struct acacia_zone2_d acacia_zone2_d;
 typedef struct acacia_zone3_d acacia_zone3_d;
+
+#if defined(_WIN32)
+#define ACACIA_CALL __cdecl
+#else
+#define ACACIA_CALL
+#endif
 
 typedef uint8_t acacia_root_motion_mode;
 #define ACACIA_ROOT_MOTION_MODE_NONE 0
@@ -378,6 +390,14 @@ struct acacia_audio_input_processing_status {
     uint8_t noise_suppression;
     uint8_t automatic_gain_control;
 };
+
+typedef uint8_t (ACACIA_CALL *acacia_audio_processor_create)(uint8_t* context, const acacia_audio_processor_format* format, uint8_t** instance);
+
+typedef void (ACACIA_CALL *acacia_audio_processor_destroy)(uint8_t* instance);
+
+typedef uint8_t (ACACIA_CALL *acacia_audio_processor_reset)(uint8_t* instance);
+
+typedef uint8_t (ACACIA_CALL *acacia_audio_spatializer_direction)(uint8_t* instance, float azimuth, float elevation);
 
 struct acacia_b_vec3 {
     uint8_t x;
@@ -608,6 +628,16 @@ struct acacia_audio_clip_analysis_options {
     float onset_silence_db;
     uint32_t onset_event_capacity;
 };
+
+struct acacia_audio_processor_format {
+    uint32_t max_frames;
+    uint32_t channels;
+    uint32_t sample_rate;
+};
+
+typedef uint8_t (ACACIA_CALL *acacia_audio_processor_process)(uint8_t* instance, float* samples, uint32_t frames);
+
+typedef uint8_t (ACACIA_CALL *acacia_audio_processor_set_param)(uint8_t* instance, uint32_t index, const acacia_audio_processor_value* value);
 
 struct acacia_spatial_handle {
     uint32_t index;
@@ -980,6 +1010,33 @@ struct acacia_audio_graph_clip {
     uint64_t handle;
 };
 
+typedef uint64_t (ACACIA_CALL *acacia_audio_processor_frames)(uint8_t* instance);
+
+struct acacia_audio_processor_descriptor {
+    uint32_t abi_version;
+    uint32_t struct_size;
+    uint8_t* context;
+    acacia_audio_processor_create create;
+    acacia_audio_processor_destroy destroy;
+    acacia_audio_processor_process process;
+    acacia_audio_processor_reset reset;
+    acacia_audio_processor_frames latency_frames;
+    acacia_audio_processor_frames tail_frames;
+    acacia_audio_processor_set_param set_param;
+    acacia_audio_processor_destroy release_context;
+};
+
+struct acacia_audio_dsp_descriptor {
+    acacia_audio_processor_descriptor processor;
+    const acacia_audio_processor_parameter* parameters;
+    uint32_t parameter_count;
+};
+
+struct acacia_audio_spatializer_descriptor {
+    acacia_audio_processor_descriptor processor;
+    acacia_audio_spatializer_direction set_direction;
+};
+
 struct acacia_ray_hit {
     uint64_t value;
     float distance;
@@ -1186,6 +1243,23 @@ struct acacia_audio_dsp_param {
     int32_t int_default;
     uint32_t data_max_bytes;
     uint8_t bool_default;
+};
+
+struct acacia_audio_processor_value {
+    uint32_t kind;
+    float float_value;
+    int32_t int_value;
+    uint8_t bool_value;
+    const uint8_t* data;
+    uint32_t data_len;
+};
+
+struct acacia_audio_processor_parameter {
+    acacia_audio_dsp_param info;
+    const uint8_t* name;
+    uint32_t name_len;
+    const uint8_t* data_default;
+    uint32_t data_default_len;
 };
 
 struct acacia_behavior_yield {

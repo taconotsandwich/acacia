@@ -84,6 +84,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-app"
         | "acacia-asset"
         | "acacia-audio"
+        | "acacia-audio-plugin-api"
         | "acacia-behavior"
         | "acacia-binary"
         | "acacia-boot"

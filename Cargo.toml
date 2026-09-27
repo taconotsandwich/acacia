@@ -56,6 +56,7 @@ members = [
     "crates/acacia-input",
     "crates/acacia-input-macros",
     "crates/acacia-audio",
+    "crates/acacia-audio-plugin-api",
     "crates/acacia-script-cs",
     "crates/acacia-script-manifest",
     "crates/acacia-script-rs",

@@ -597,19 +597,33 @@ pub struct FfiAudioGraphClip {
     pub handle: u64,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioDspParam {
-    pub kind: u32,
-    pub float_min: f32,
-    pub float_max: f32,
-    pub float_default: f32,
-    pub int_min: i32,
-    pub int_max: i32,
-    pub int_default: i32,
-    pub data_max_bytes: u32,
-    pub bool_default: u8,
-}
+pub use acacia_audio_plugin_api::FfiAudioDspParam;
+
+pub use acacia_audio_plugin_api::FfiAudioProcessorFormat;
+
+pub use acacia_audio_plugin_api::FfiAudioProcessorValue;
+
+pub use acacia_audio_plugin_api::FfiAudioProcessorParameter;
+
+pub use acacia_audio_plugin_api::FfiAudioProcessorDescriptor;
+
+pub use acacia_audio_plugin_api::FfiAudioDspDescriptor;
+
+pub use acacia_audio_plugin_api::FfiAudioSpatializerDescriptor;
+
+pub use acacia_audio_plugin_api::FfiAudioProcessorCreate;
+
+pub use acacia_audio_plugin_api::FfiAudioProcessorDestroy;
+
+pub use acacia_audio_plugin_api::FfiAudioProcessorProcess;
+
+pub use acacia_audio_plugin_api::FfiAudioProcessorReset;
+
+pub use acacia_audio_plugin_api::FfiAudioProcessorFrames;
+
+pub use acacia_audio_plugin_api::FfiAudioProcessorSetParam;
+
+pub use acacia_audio_plugin_api::FfiAudioSpatializerDirection;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]

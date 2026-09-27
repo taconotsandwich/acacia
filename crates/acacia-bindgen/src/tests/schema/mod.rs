@@ -117,6 +117,7 @@ fn round_trip_serialize() {
             name: "Vec3".to_owned(),
             kind: TypeKind::Struct,
             returns: "void".into(),
+            rust_owner: String::new(),
             fields: vec![FieldDesc {
                 name: "x".to_owned(),
                 ty: "f32".to_owned(),

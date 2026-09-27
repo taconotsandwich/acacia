@@ -271,6 +271,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-audio-plugin-api",
  "acacia-binary",
  "acacia-browser-test-support",
  "acacia-core",
@@ -312,6 +313,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-plugin-api"
+version = "0.1.0"
+
+[[package]]
 name = "acacia-behavior"
 version = "0.1.0"
 dependencies = [
@@ -346,6 +351,7 @@ name = "acacia-bindgen"
 version = "0.1.0"
 dependencies = [
  "acacia-audio",
+ "acacia-audio-plugin-api",
  "acacia-editor-protocol",
  "acacia-ui-api",
  "acacia-ui-style",
@@ -2728,6 +2734,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-audio-plugin-api",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",

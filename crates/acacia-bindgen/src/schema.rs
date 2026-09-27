@@ -18,7 +18,7 @@ pub struct ApiFile {
     pub material_slots: Vec<MaterialSlot>,
 }
 
-/// A type definition (primitive, struct, or enum).
+/// A type definition (primitive, struct, enum, or callback).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TypeDef {
     pub name: String,
@@ -34,6 +34,10 @@ pub struct TypeDef {
     pub repr: String,
     #[serde(default)]
     pub generate_ffi: bool,
+    /// External Rust crate that includes the generated definition. The engine
+    /// reexports the identical type instead of defining a second ABI struct.
+    #[serde(default)]
+    pub rust_owner: String,
     #[serde(default)]
     pub layout_hash: bool,
     #[serde(default)]

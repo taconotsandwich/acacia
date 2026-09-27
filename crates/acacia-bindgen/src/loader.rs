@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use crate::schema::*;
+mod rust_owner;
 
 #[cfg(test)]
 #[path = "tests/loader/mod.rs"]
@@ -85,6 +86,8 @@ pub enum LoadError {
         parameter: String,
         ty: String,
     },
+    #[error("invalid Rust type owner for {ty}: {reason}")]
+    InvalidRustOwner { ty: String, reason: String },
     #[error("invalid web length multiplier {multiplier} for {function}.{parameter}")]
     InvalidWebLengthMultiplier {
         function: String,
@@ -183,6 +186,7 @@ impl ApiModel {
         }
         model.validate_type_references()?;
         model.validate_managed_component_enablement()?;
+        rust_owner::validate(&model)?;
         Ok(model)
     }
 

@@ -3584,6 +3584,7 @@ params = [
 name = "AudioDspParam"
 kind = "struct"
 generate_ffi = true
+rust_owner = "acacia_audio_plugin_api"
 csharp_name = "FfiAudioDspParam"
 fields = [
     { name = "kind", type = "u32" },
