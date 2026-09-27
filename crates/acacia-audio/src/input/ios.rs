@@ -6,6 +6,8 @@ use objc2_avf_audio::{
 
 use crate::AudioError;
 
+pub(super) mod processing;
+
 /// Switch the shared audio session to a category that permits recording.
 ///
 /// Every iOS app starts in `SoloAmbient`, a playback-only category under

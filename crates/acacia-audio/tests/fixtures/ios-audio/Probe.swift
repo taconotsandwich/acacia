@@ -90,6 +90,22 @@ func checks() throws {
         try require(audio_probe_alive(probe) == 1, "route recovery lost looping voice")
         Thread.sleep(forTimeInterval: 0.4)
     }
+    if #available(iOS 18.2, *) {
+        let initial = audio_probe_processing(probe, -1)
+        try require(initial & 256 != 0, "hardware AEC control unavailable on supported iOS")
+        try require(initial & 255 == (session.isEchoCancelledInputEnabled ? 2 : 1), "AEC status differs from AVAudioSession")
+        let preference = session.prefersEchoCancelledInput
+        let preferred = audio_probe_processing(probe, 1)
+        try require(preferred == 1 || preferred == 2, "preferred AEC prevented capture")
+        try require(session.prefersEchoCancelledInput == preference, "temporary preference leaked into existing capture")
+        if !session.isEchoCancelledInputAvailable {
+            try require(audio_probe_processing(probe, 2) == -1, "required AEC succeeded without hardware confirmation")
+            try require(session.prefersEchoCancelledInput == preference, "failed required request changed preference")
+        }
+        try require(audio_probe_processing(probe, 3) == 1, "required-disabled AEC did not confirm disabled state")
+        try waitFor("processing change lost original capture") { audio_probe_read(probe) > 0 }
+        try waitFor("processing change lost voice") { audio_probe_alive(probe) == 1 }
+    }
 }
 
 @main final class ProbeApp: UIResponder, UIApplicationDelegate {
@@ -102,7 +118,7 @@ func checks() throws {
         window?.makeKeyAndVisible()
         DispatchQueue.global().async {
             let code: Int32
-            do { try checks(); print("PASS iOS interruptions, consent, manual pause, and route invalidation preserve voice and capture"); code = 0 }
+            do { try checks(); print("PASS iOS lifecycle, route recovery, and hardware AEC capability/requirements"); code = 0 }
             catch { print("FAIL \(error)"); code = 1 }
             fflush(stdout)
             DispatchQueue.main.async { exit(code) }

@@ -84,7 +84,7 @@ impl AudioInputProcessingOptions {
         Ok(())
     }
 
-    #[cfg(any(target_arch = "wasm32", target_os = "android", test))]
+    #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios", test))]
     pub(super) fn verify(self, status: AudioInputProcessingStatus) -> Result<(), AudioError> {
         for (name, mode, actual) in [
             (
@@ -128,8 +128,37 @@ pub(super) fn capabilities() -> Result<AudioInputProcessingCapabilities, AudioEr
     {
         super::android::capabilities()
     }
-    #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
+    #[cfg(target_os = "ios")]
+    {
+        Ok(super::ios::processing::capabilities())
+    }
+    #[cfg(all(
+        not(target_arch = "wasm32"),
+        not(target_os = "ios"),
+        any(not(target_os = "android"), test)
+    ))]
     {
         Ok(AudioInputProcessingCapabilities::default())
     }
+}
+
+/// A session-wide control must satisfy every capture's hard requirements.
+#[cfg(any(target_os = "ios", test))]
+pub(super) fn shared_echo_preference(
+    modes: impl Iterator<Item = AudioInputProcessingMode>,
+) -> Result<bool, AudioError> {
+    use AudioInputProcessingMode::{Preferred, RequireDisabled, Required};
+    let (mut prefer, mut required, mut forbidden) = (false, false, false);
+    for mode in modes {
+        prefer |= matches!(mode, Preferred | Required);
+        required |= mode == Required;
+        forbidden |= mode == RequireDisabled;
+    }
+    if required && forbidden {
+        return Err(AudioError::InvalidParameter {
+            name: "echo_cancellation",
+            reason: "another input requires the opposite session-wide setting",
+        });
+    }
+    Ok(prefer && !forbidden)
 }

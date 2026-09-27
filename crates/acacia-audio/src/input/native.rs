@@ -30,12 +30,22 @@ struct NativeInput {
     config: cpal::StreamConfig,
     last_rebuild: Option<std::time::Instant>,
     consecutive_rebuilds: u8,
+    #[cfg(target_os = "ios")]
+    processing: super::ios::processing::Lease,
     _watch: crate::session::Watch,
 }
 
 impl NativeInput {
     fn service(&mut self) {
         if self.capture.shared.lost() {
+            return;
+        }
+        #[cfg(target_os = "ios")]
+        if !self.session.suspended()
+            && let Err(error) = self.processing.verify()
+        {
+            self.stream.take();
+            self.capture.shared.report_lost(error.to_string());
             return;
         }
         if self.capture.terminal() {
@@ -108,9 +118,15 @@ pub(super) fn open(
             if session.suspended() {
                 return Err("cannot open capture while the audio session is suspended".into());
             }
+            #[cfg(target_os = "ios")]
+            let processing =
+                super::ios::processing::Lease::open(options.processing, watch.sender())
+                    .map_err(|error| error.to_string())?;
             let (stream, reader, device, config, capture) =
                 open_stream(&options, clock, sample_rate, watch.sender())
                     .map_err(|error| error.to_string())?;
+            #[cfg(target_os = "ios")]
+            processing.verify().map_err(|error| error.to_string())?;
             let events = watch.events.clone();
             let mut input = NativeInput {
                 stream: Some(stream),
@@ -120,6 +136,8 @@ pub(super) fn open(
                 config,
                 last_rebuild: None,
                 consecutive_rebuilds: 0,
+                #[cfg(target_os = "ios")]
+                processing,
                 _watch: watch,
             };
             input.service();
@@ -168,8 +186,6 @@ fn open_stream(
     sample_rate: u32,
     wake: crossbeam_channel::Sender<()>,
 ) -> Result<StreamAndReader, AudioError> {
-    #[cfg(target_os = "ios")]
-    super::ios::prepare_session()?;
     let host = cpal::default_host();
     let device = find_device(&host, options.device.as_deref())?;
     let id = device.id().map(|id| id.to_string()).map_err(device_error)?;

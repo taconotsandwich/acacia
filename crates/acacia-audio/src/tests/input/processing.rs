@@ -1,6 +1,23 @@
 use super::*;
 
 #[test]
+fn shared_echo_processing_preserves_hard_requirements_across_captures() {
+    use AudioInputProcessingMode::{Disabled, Preferred, RequireDisabled, Required};
+    let decide = |modes: &[AudioInputProcessingMode]| {
+        super::super::processing::shared_echo_preference(modes.iter().copied())
+    };
+    assert!(!decide(&[]).unwrap());
+    assert!(!decide(&[Disabled, Disabled]).unwrap());
+    assert!(decide(&[Disabled, Preferred]).unwrap());
+    assert!(decide(&[Required, Disabled]).unwrap());
+    assert!(!decide(&[Preferred, RequireDisabled]).unwrap());
+    assert!(!decide(&[RequireDisabled, Disabled, Preferred]).unwrap());
+    assert!(decide(&[Required, RequireDisabled]).is_err());
+    assert!(decide(&[RequireDisabled, Preferred, Required]).is_err());
+    assert!(decide(&[Required, Required, Preferred]).unwrap());
+}
+
+#[test]
 fn required_processing_needs_both_a_control_and_confirmation() {
     use AudioInputProcessingMode::{Disabled, Preferred, RequireDisabled, Required};
     use AudioInputProcessingState::{Disabled as Off, Enabled, Unknown};
@@ -41,6 +58,7 @@ fn required_processing_needs_both_a_control_and_confirmation() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn unsupported_required_processing_fails_before_opening_a_device() {
     let mut input = AudioInput::new();
     let options = AudioInputOptions {
@@ -60,7 +78,7 @@ fn unsupported_required_processing_fails_before_opening_a_device() {
     assert!(input.sessions.is_empty());
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(all(feature = "ffi", not(target_os = "ios")))]
 #[test]
 fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
     use crate::ffi::{

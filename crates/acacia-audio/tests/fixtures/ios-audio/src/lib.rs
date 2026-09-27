@@ -12,6 +12,40 @@ pub struct Probe {
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn audio_probe_processing(probe: *mut Probe, mode: i32) -> i32 {
+    use acacia_audio::{AudioInputProcessingMode as Mode, AudioInputProcessingOptions};
+    let probe = unsafe { &mut *probe };
+    if mode < 0 {
+        let capabilities = AudioInput::processing_capabilities().unwrap();
+        return i32::from(capabilities.echo_cancellation) << 8
+            | probe.input.processing_status().unwrap().echo_cancellation as i32;
+    }
+    let clock = AudioClock(probe.app.world.resource::<AudioClock>().0.clone());
+    let mode = match mode {
+        1 => Mode::Preferred,
+        2 => Mode::Required,
+        3 => Mode::RequireDisabled,
+        _ => Mode::Disabled,
+    };
+    match probe.app.world.resource_mut::<AudioInput>().open(
+        &AudioInputOptions {
+            processing: AudioInputProcessingOptions {
+                echo_cancellation: mode,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        &clock,
+    ) {
+        Ok(input) => input.processing_status().unwrap().echo_cancellation as i32,
+        Err(error) => {
+            eprintln!("processing request: {error}");
+            -1
+        }
+    }
+}
+
+#[no_mangle]
 pub extern "C" fn audio_probe_create() -> *mut Probe {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
