@@ -7,6 +7,69 @@ public static unsafe partial class AudioMixer
     private const int MinSpectrumWindow = 128;
     private const int MaxSpectrumWindow = 16_384;
 
+    /// <summary>Start post-fader constant-Q analysis. Kernels are prepared before installation.</summary>
+    public static void StartConstantQ(AudioBusId bus, AudioConstantQOptions options)
+    {
+        if (!float.IsFinite(options.MinHz) || options.MinHz <= 0f
+            || options.Bands is < 1 or > 256 || options.BandsPerOctave is < 1 or > 96
+            || options.HopSize is < 1 or > 65536)
+            throw new ArgumentOutOfRangeException(nameof(options), "Invalid constant-Q frequencies, band count, or hop size.");
+        EnumGuards.ThrowIfUndefined(options.Window, nameof(options));
+        AudioInterop.Check(NativeMethods.acacia_audio_mixer_start_constant_q(bus.Value,
+            options.MinHz, (uint)options.Bands, (uint)options.BandsPerOctave, (uint)options.HopSize, (byte)options.Window),
+            "Audio constant-Q start failed");
+    }
+
+    public static void StopConstantQ(AudioBusId bus) =>
+        AudioInterop.Check(NativeMethods.acacia_audio_mixer_stop_constant_q(bus.Value), "Audio constant-Q stop failed");
+
+    public static bool IsConstantQRunning(AudioBusId bus) =>
+        AudioInterop.ReadBool(NativeMethods.acacia_audio_mixer_is_constant_q_running(bus.Value), "Audio constant-Q state read failed");
+
+    public static AudioConstantQSnapshot? ConstantQ(AudioBusId bus)
+    {
+        var snapshot = new AudioConstantQSnapshot();
+        return ReadConstantQ(bus, snapshot) ? snapshot : null;
+    }
+
+    /// <summary>Reuse snapshot buffers without allocation after the first read.</summary>
+    public static bool ReadConstantQ(AudioBusId bus, AudioConstantQSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        FfiAudioConstantQSnapshot header;
+        int bands = ReadConstantQInto(bus, snapshot, &header);
+        if (bands > snapshot.Magnitudes.Length || bands > snapshot.Phases.Length)
+        {
+            snapshot.Magnitudes = new float[bands];
+            snapshot.Phases = new float[bands];
+            bands = ReadConstantQInto(bus, snapshot, &header);
+            if (bands > snapshot.Magnitudes.Length)
+                throw new InvalidOperationException("Audio constant-Q tap changed while being read.");
+        }
+        if (bands == 0) return false;
+        if (bands < snapshot.Magnitudes.Length) snapshot.Magnitudes = snapshot.Magnitudes[..bands];
+        if (bands < snapshot.Phases.Length) snapshot.Phases = snapshot.Phases[..bands];
+        snapshot.MinHz = header.MinHz;
+        snapshot.BandsPerOctave = checked((int)header.BandsPerOctave);
+        snapshot.SampleRate = header.SampleRate;
+        snapshot.WindowSize = checked((int)header.WindowSize);
+        snapshot.DspSample = header.DspSample;
+        snapshot.Sequence = header.Sequence;
+        return true;
+    }
+
+    private static int ReadConstantQInto(AudioBusId bus, AudioConstantQSnapshot snapshot, FfiAudioConstantQSnapshot* header)
+    {
+        fixed (float* magnitudes = snapshot.Magnitudes)
+        fixed (float* phases = snapshot.Phases)
+        {
+            int bands = NativeMethods.acacia_audio_mixer_read_constant_q(bus.Value, (IntPtr)header,
+                (IntPtr)magnitudes, (IntPtr)phases, Math.Min(snapshot.Magnitudes.Length, snapshot.Phases.Length));
+            if (bands < 0) throw new InvalidOperationException(NativeErrors.Describe("Audio constant-Q read failed"));
+            return bands;
+        }
+    }
+
     /// <summary>
     /// Start analyzing the bus's post-fader output; a tap already running on the bus is replaced. The first snapshot
     /// arrives once a whole hop has been rendered. A build with the <c>audio_analysis</c> knob off throws.

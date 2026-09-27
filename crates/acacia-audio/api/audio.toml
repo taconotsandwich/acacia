@@ -312,6 +312,20 @@ fields = [
 ]
 
 [[types]]
+name = "AudioConstantQSnapshot"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioConstantQSnapshot"
+fields = [
+    { name = "min_hz", type = "f32" },
+    { name = "bands_per_octave", type = "u32" },
+    { name = "sample_rate", type = "u32" },
+    { name = "window_size", type = "u32" },
+    { name = "dsp_sample", type = "u64" },
+    { name = "sequence", type = "u64" },
+]
+
+[[types]]
 name = "AudioLoudnessSnapshot"
 kind = "struct"
 generate_ffi = true
@@ -2241,4 +2255,41 @@ params = [
     { name = "out_id", type = "*mut u8" },
     { name = "out_handle", type = "*mut u64" },
     { name = "out_status", type = "*mut AudioRecordingStatus" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_start_constant_q"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "min_hz", type = "f32" },
+    { name = "bands", type = "u32" },
+    { name = "bands_per_octave", type = "u32" },
+    { name = "hop_size", type = "u32" },
+    { name = "window", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_stop_constant_q"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "bus", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_mixer_is_constant_q_running"
+package = "acacia-audio"
+returns = "u8"
+params = [{ name = "bus", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_mixer_read_constant_q"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "out", type = "*mut AudioConstantQSnapshot", web_single_value = true },
+    { name = "magnitudes", type = "*mut f32", web_length = "capacity" },
+    { name = "phases", type = "*mut f32" },
+    { name = "capacity", type = "i32" },
 ]

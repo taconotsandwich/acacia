@@ -30,7 +30,7 @@ pub enum SpectrumWindow {
     #[default]
     Hann,
     Hamming,
-    /// The least leakage, with wider peaks.
+    /// Three-term Blackman window.
     Blackman,
     /// Periodic triangular window with nonzero endpoints.
     Triangle,
@@ -39,7 +39,7 @@ pub enum SpectrumWindow {
 }
 
 impl SpectrumWindow {
-    fn weight(self, index: usize, size: usize) -> f32 {
+    pub(super) fn weight(self, index: usize, size: usize) -> f32 {
         let phase = 2.0 * PI * index as f32 / size as f32;
         match self {
             Self::Rectangular => 1.0,

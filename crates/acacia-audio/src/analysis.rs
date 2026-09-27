@@ -5,9 +5,15 @@
 //! result at its own pace and the callback never waits. They are started
 //! and stopped through [`AudioMixer`](crate::AudioMixer).
 
+#[cfg(feature = "analysis")]
+mod constant_q;
 mod loudness;
 #[cfg(feature = "analysis")]
 mod spectrum;
+#[cfg(feature = "analysis")]
+pub(crate) use constant_q::{ConstantQAnalyzer, ConstantQShared};
+#[cfg(feature = "analysis")]
+pub use constant_q::{ConstantQOptions, ConstantQSnapshot};
 
 pub use loudness::LoudnessSnapshot;
 pub(crate) use loudness::{LoudnessAnalyzer, LoudnessShared};

@@ -59,6 +59,8 @@ pub use input_processing::*;
 pub use pcm::*;
 mod analysis;
 pub use analysis::*;
+mod constant_q;
+pub use constant_q::*;
 mod capture;
 pub use capture::*;
 mod transport;
@@ -216,6 +218,10 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_mixer_stop_spectrum,
         acacia_audio_mixer_is_spectrum_running,
         acacia_audio_mixer_read_spectrum,
+        acacia_audio_mixer_start_constant_q,
+        acacia_audio_mixer_stop_constant_q,
+        acacia_audio_mixer_is_constant_q_running,
+        acacia_audio_mixer_read_constant_q,
         acacia_audio_mixer_start_loudness,
         acacia_audio_mixer_stop_loudness,
         acacia_audio_mixer_is_loudness_running,

@@ -1,5 +1,39 @@
 namespace Acacia.Engine;
 
+public readonly record struct AudioConstantQOptions
+{
+    public AudioConstantQOptions() { }
+    public float MinHz { get; init; } = 55f;
+    public int Bands { get; init; } = 84;
+    public int BandsPerOctave { get; init; } = 12;
+    public int HopSize { get; init; } = 1024;
+    public AudioSpectrumWindow Window { get; init; } = AudioSpectrumWindow.Hann;
+}
+
+public sealed class AudioConstantQSnapshot
+{
+    public float[] Magnitudes { get; internal set; } = [];
+    /// <summary>Radians relative to the last sample analyzed (DspSample - 1).</summary>
+    public float[] Phases { get; internal set; } = [];
+    public float MinHz { get; internal set; }
+    public int BandsPerOctave { get; internal set; }
+    public uint SampleRate { get; internal set; }
+    /// <summary>Longest window; lower bands respond more slowly.</summary>
+    public int WindowSize { get; internal set; }
+    public ulong DspSample { get; internal set; }
+    public ulong Sequence { get; internal set; }
+
+    public float BandHz(int band) => BandsPerOctave == 0 ? 0f : MinHz * MathF.Pow(2f, (float)band / BandsPerOctave);
+    public (float Hz, float Magnitude)? Peak()
+    {
+        if (Magnitudes.Length == 0) return null;
+        int best = 0;
+        for (int band = 1; band < Magnitudes.Length; band++)
+            if (Magnitudes[band] > Magnitudes[best]) best = band;
+        return (BandHz(best), Magnitudes[best]);
+    }
+}
+
 /// <summary>
 /// The taper applied to a window before its transform. A taper trades the exact reading of a tone centered on a bin for
 /// less leakage from tones between bins.
@@ -11,7 +45,7 @@ public enum AudioSpectrumWindow : byte
     /// <summary>The usual choice for a live display.</summary>
     Hann = 1,
     Hamming = 2,
-    /// <summary>The least leakage, with wider peaks.</summary>
+    /// <summary>Three-term Blackman window.</summary>
     Blackman = 3,
     Triangle = 4,
     BlackmanHarris = 5,

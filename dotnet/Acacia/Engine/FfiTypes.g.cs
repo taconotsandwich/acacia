@@ -173,6 +173,17 @@ internal struct FfiAudioSpectrumSnapshot
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioConstantQSnapshot
+{
+    public float MinHz;
+    public uint BandsPerOctave;
+    public uint SampleRate;
+    public uint WindowSize;
+    public ulong DspSample;
+    public ulong Sequence;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioLoudnessSnapshot

@@ -85,6 +85,8 @@ pub struct BusInfo {
     pcm: [Option<Arc<crate::pcm::Shared>>; crate::pcm::MAX_SUBSCRIPTIONS],
     #[cfg(feature = "analysis")]
     spectrum: Option<Arc<crate::analysis::SpectrumShared>>,
+    #[cfg(feature = "analysis")]
+    constant_q: Option<Arc<crate::analysis::ConstantQShared>>,
     loudness: Option<Arc<crate::analysis::LoudnessShared>>,
     #[cfg(feature = "wav")]
     capture: Option<super::capture::CaptureHandle>,
@@ -191,6 +193,8 @@ impl AudioMixer {
                     pcm: std::array::from_fn(|_| None),
                     #[cfg(feature = "analysis")]
                     spectrum: None,
+                    #[cfg(feature = "analysis")]
+                    constant_q: None,
                     loudness: None,
                     #[cfg(feature = "wav")]
                     capture: None,
@@ -348,6 +352,8 @@ mod handles;
 mod loudness;
 pub(crate) mod pcm;
 pub use handles::{EffectHandle, EffectTarget};
+#[cfg(feature = "analysis")]
+mod constant_q;
 #[cfg(feature = "convolution")]
 pub(crate) mod impulse_response;
 mod snapshots;

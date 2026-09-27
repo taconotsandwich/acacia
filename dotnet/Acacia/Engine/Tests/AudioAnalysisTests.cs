@@ -9,6 +9,35 @@ public class AudioAnalysisTests
     private static int Offset<T>(string field) => Marshal.OffsetOf<T>(field).ToInt32();
 
     [Fact]
+    public void ConstantQ_DefaultsFrequenciesAndGuardsMatchTheNativeSurface()
+    {
+        var options = new AudioConstantQOptions();
+        Assert.Equal(55f, options.MinHz);
+        Assert.Equal(84, options.Bands);
+        Assert.Equal(12, options.BandsPerOctave);
+        Assert.Equal(1024, options.HopSize);
+        var snapshot = new AudioConstantQSnapshot { MinHz = 55f, BandsPerOctave = 12, Magnitudes = [0.25f, 0.5f] };
+        Assert.Equal(110f, snapshot.BandHz(12));
+        Assert.Equal((snapshot.BandHz(1), 0.5f), snapshot.Peak()!.Value);
+        Assert.Null(new AudioConstantQSnapshot().Peak());
+        Assert.Equal(32, Marshal.SizeOf<FfiAudioConstantQSnapshot>());
+        Assert.Equal(16, Offset<FfiAudioConstantQSnapshot>(nameof(FfiAudioConstantQSnapshot.DspSample)));
+        foreach (var invalid in new[] {
+            options with { MinHz = float.NaN }, options with { MinHz = 0f },
+            options with { Bands = 0 }, options with { Bands = 257 },
+            options with { BandsPerOctave = 0 }, options with { BandsPerOctave = 97 },
+            options with { HopSize = 0 }, options with { HopSize = 65537 },
+            options with { Window = (AudioSpectrumWindow)6 },
+        })
+            Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartConstantQ(AudioBusId.Master, invalid));
+        Assert.Throws<ArgumentNullException>(() => AudioMixer.ReadConstantQ(AudioBusId.Master, null!));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.StartConstantQ(AudioBusId.Master, options));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.StopConstantQ(AudioBusId.Master));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.IsConstantQRunning(AudioBusId.Master));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.ConstantQ(AudioBusId.Master));
+    }
+
+    [Fact]
     public void FfiAudioSpectrumSnapshot_MatchesNativeLayout()
     {
         Assert.Equal(40, Marshal.SizeOf<FfiAudioSpectrumSnapshot>());

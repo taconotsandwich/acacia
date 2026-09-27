@@ -184,6 +184,17 @@ pub struct FfiAudioSpectrumSnapshot {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioConstantQSnapshot {
+    pub min_hz: f32,
+    pub bands_per_octave: u32,
+    pub sample_rate: u32,
+    pub window_size: u32,
+    pub dsp_sample: u64,
+    pub sequence: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioLoudnessSnapshot {
     pub momentary_lufs: f32,
     pub short_term_lufs: f32,

@@ -20,6 +20,19 @@ thread_local! {
     static SCRATCH: RefCell<SpectrumSnapshot> = RefCell::new(SpectrumSnapshot::default());
 }
 
+#[cfg(feature = "analysis")]
+pub(super) fn window(value: u8) -> Result<SpectrumWindow, StatusCode> {
+    match value {
+        0 => Ok(SpectrumWindow::Rectangular),
+        1 => Ok(SpectrumWindow::Hann),
+        2 => Ok(SpectrumWindow::Hamming),
+        3 => Ok(SpectrumWindow::Blackman),
+        4 => Ok(SpectrumWindow::Triangle),
+        5 => Ok(SpectrumWindow::BlackmanHarris),
+        _ => Err(value::invalid("audio spectrum window must be in 0..=5")),
+    }
+}
+
 #[cfg(not(feature = "analysis"))]
 fn disabled() -> StatusCode {
     value::invalid("spectrum analysis requires the audio_analysis build feature")
@@ -40,14 +53,9 @@ pub extern "C" fn acacia_audio_mixer_start_spectrum(
 ) -> StatusCode {
     #[cfg(feature = "analysis")]
     {
-        let window = match window {
-            0 => SpectrumWindow::Rectangular,
-            1 => SpectrumWindow::Hann,
-            2 => SpectrumWindow::Hamming,
-            3 => SpectrumWindow::Blackman,
-            4 => SpectrumWindow::Triangle,
-            5 => SpectrumWindow::BlackmanHarris,
-            _ => return value::invalid("audio spectrum window must be in 0..=5"),
+        let window = match self::window(window) {
+            Ok(window) => window,
+            Err(error) => return error,
         };
         let options = SpectrumOptions {
             window_size: window_size as usize,
