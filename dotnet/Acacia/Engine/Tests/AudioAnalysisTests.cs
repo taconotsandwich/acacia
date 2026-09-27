@@ -9,6 +9,31 @@ public class AudioAnalysisTests
     private static int Offset<T>(string field) => Marshal.OffsetOf<T>(field).ToInt32();
 
     [Fact]
+    public void Envelope_OptionsLayoutAndNativeErrors()
+    {
+        var options = new AudioEnvelopeOptions();
+        Assert.Equal(10f, options.AttackMs);
+        Assert.Equal(100f, options.ReleaseMs);
+        Assert.Equal(256, options.HopSize);
+        Assert.Equal(AudioEnvelopeMode.Peak, options.Mode);
+        Assert.Equal(24, Marshal.SizeOf<FfiAudioEnvelopeSnapshot>());
+        Assert.Equal(8, Offset<FfiAudioEnvelopeSnapshot>(nameof(FfiAudioEnvelopeSnapshot.DspSample)));
+        Assert.Equal(16, Offset<FfiAudioEnvelopeSnapshot>(nameof(FfiAudioEnvelopeSnapshot.Sequence)));
+        foreach (var invalid in new[] {
+            options with { AttackMs = float.NaN }, options with { AttackMs = -1f },
+            options with { ReleaseMs = float.PositiveInfinity }, options with { ReleaseMs = 60001f },
+            options with { HopSize = 0 }, options with { HopSize = 65537 },
+            options with { Mode = (AudioEnvelopeMode)2 },
+        })
+            Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartEnvelope(AudioBusId.Master, invalid));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.StartEnvelope(AudioBusId.Master, options));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.StopEnvelope(AudioBusId.Master));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.ResetEnvelope(AudioBusId.Master));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.IsEnvelopeRunning(AudioBusId.Master));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.Envelope(AudioBusId.Master));
+    }
+
+    [Fact]
     public void ConstantQ_DefaultsFrequenciesAndGuardsMatchTheNativeSurface()
     {
         var options = new AudioConstantQOptions();

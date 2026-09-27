@@ -346,6 +346,18 @@ fields = [
 ]
 
 [[types]]
+name = "AudioEnvelopeSnapshot"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioEnvelopeSnapshot"
+fields = [
+    { name = "level", type = "f32" },
+    { name = "sample_rate", type = "u32" },
+    { name = "dsp_sample", type = "u64" },
+    { name = "sequence", type = "u64" },
+]
+
+[[types]]
 name = "AudioCaptureStatus"
 kind = "struct"
 generate_ffi = true
@@ -2306,4 +2318,49 @@ params = [
     { name = "out", type = "*mut AudioLoudnessSnapshot", web_single_value = true },
     { name = "counts", type = "*mut u64" },
     { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_start_envelope"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "attack_ms", type = "f32" },
+    { name = "release_ms", type = "f32" },
+    { name = "hop_size", type = "u32" },
+    { name = "mode", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_stop_envelope"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_reset_envelope"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_is_envelope_running"
+package = "acacia-audio"
+returns = "u8"
+params = [
+    { name = "bus", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_get_envelope"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "out", type = "*mut AudioEnvelopeSnapshot", web_single_value = true },
 ]

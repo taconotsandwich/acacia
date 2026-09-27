@@ -7,6 +7,34 @@ public static unsafe partial class AudioMixer
     private const int MinSpectrumWindow = 128;
     private const int MaxSpectrumWindow = 16_384;
 
+    public static void StartEnvelope(AudioBusId bus, AudioEnvelopeOptions options)
+    {
+        if (!float.IsFinite(options.AttackMs) || options.AttackMs is < 0f or > 60000f
+            || !float.IsFinite(options.ReleaseMs) || options.ReleaseMs is < 0f or > 60000f
+            || options.HopSize is < 1 or > 65536)
+            throw new ArgumentOutOfRangeException(nameof(options), "Envelope times must be in 0..60000 ms and hop size in 1..65536.");
+        EnumGuards.ThrowIfUndefined(options.Mode, nameof(options));
+        AudioInterop.Check(NativeMethods.acacia_audio_mixer_start_envelope(bus.Value,
+            options.AttackMs, options.ReleaseMs, (uint)options.HopSize, (byte)options.Mode), "Audio envelope start failed");
+    }
+
+    public static void StopEnvelope(AudioBusId bus) =>
+        AudioInterop.Check(NativeMethods.acacia_audio_mixer_stop_envelope(bus.Value), "Audio envelope stop failed");
+
+    public static void ResetEnvelope(AudioBusId bus) =>
+        AudioInterop.Check(NativeMethods.acacia_audio_mixer_reset_envelope(bus.Value), "Audio envelope reset failed");
+
+    public static bool IsEnvelopeRunning(AudioBusId bus) =>
+        AudioInterop.ReadBool(NativeMethods.acacia_audio_mixer_is_envelope_running(bus.Value), "Audio envelope state read failed");
+
+    public static AudioEnvelopeSnapshot? Envelope(AudioBusId bus)
+    {
+        FfiAudioEnvelopeSnapshot value;
+        int status = NativeMethods.acacia_audio_mixer_get_envelope(bus.Value, (IntPtr)(&value));
+        if (status < 0) throw new InvalidOperationException(NativeErrors.Describe("Audio envelope read failed"));
+        return status == 0 ? null : new AudioEnvelopeSnapshot(value.Level, value.SampleRate, value.DspSample, value.Sequence);
+    }
+
     /// <summary>Start post-fader constant-Q analysis. Kernels are prepared before installation.</summary>
     public static void StartConstantQ(AudioBusId bus, AudioConstantQOptions options)
     {

@@ -1,5 +1,25 @@
 namespace Acacia.Engine;
 
+public enum AudioEnvelopeMode : byte
+{
+    Peak = 0,
+    Rms = 1,
+}
+
+public readonly record struct AudioEnvelopeOptions
+{
+    public AudioEnvelopeOptions() { }
+    /// <summary>One-pole time constant in milliseconds; zero follows rising levels immediately.</summary>
+    public float AttackMs { get; init; } = 10f;
+    /// <summary>One-pole time constant in milliseconds; zero follows falling levels immediately.</summary>
+    public float ReleaseMs { get; init; } = 100f;
+    public int HopSize { get; init; } = 256;
+    public AudioEnvelopeMode Mode { get; init; } = AudioEnvelopeMode.Peak;
+}
+
+/// <summary>Linear amplitude after sample-rate smoothing; RMS mode smooths channel-averaged power.</summary>
+public readonly record struct AudioEnvelopeSnapshot(float Level, uint SampleRate, ulong DspSample, ulong Sequence);
+
 public readonly record struct AudioConstantQOptions
 {
     public AudioConstantQOptions() { }

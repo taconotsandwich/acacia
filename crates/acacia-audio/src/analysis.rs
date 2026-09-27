@@ -7,7 +7,10 @@
 
 #[cfg(feature = "analysis")]
 mod constant_q;
+mod envelope;
 mod loudness;
+pub(crate) use envelope::{EnvelopeAnalyzer, EnvelopeShared};
+pub use envelope::{EnvelopeMode, EnvelopeOptions, EnvelopeSnapshot};
 #[cfg(feature = "analysis")]
 mod spectrum;
 #[cfg(feature = "analysis")]

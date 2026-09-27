@@ -71,6 +71,7 @@ impl fmt::Display for BusId {
 pub use analysis::{
     ConstantQOptions, ConstantQSnapshot, SpectrumOptions, SpectrumSnapshot, SpectrumWindow,
 };
+pub use analysis::{EnvelopeMode, EnvelopeOptions, EnvelopeSnapshot};
 pub use analysis::{LoudnessHistogram, LoudnessSnapshot};
 pub use clip::{AudioClip, AudioClipData, AudioClipLoadType, AudioCodec, Waveform};
 pub use clock::{BeatClock, DspClock, Quantization};

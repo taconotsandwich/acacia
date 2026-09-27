@@ -102,6 +102,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioLoudnessSnapshot, sample_rate) == 36);
     assert!(std::mem::offset_of!(FfiAudioLoudnessSnapshot, dsp_sample) == 40);
     assert!(std::mem::offset_of!(FfiAudioLoudnessSnapshot, sequence) == 48);
+    assert!(std::mem::size_of::<FfiAudioEnvelopeSnapshot>() == 24);
+    assert!(std::mem::offset_of!(FfiAudioEnvelopeSnapshot, level) == 0);
+    assert!(std::mem::offset_of!(FfiAudioEnvelopeSnapshot, sample_rate) == 4);
+    assert!(std::mem::offset_of!(FfiAudioEnvelopeSnapshot, dsp_sample) == 8);
+    assert!(std::mem::offset_of!(FfiAudioEnvelopeSnapshot, sequence) == 16);
     assert!(std::mem::size_of::<FfiAudioCaptureStatus>() == 24);
     assert!(std::mem::offset_of!(FfiAudioCaptureStatus, frames) == 0);
     assert!(std::mem::offset_of!(FfiAudioCaptureStatus, dropped_frames) == 8);

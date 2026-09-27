@@ -212,6 +212,15 @@ pub struct FfiAudioLoudnessSnapshot {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioEnvelopeSnapshot {
+    pub level: f32,
+    pub sample_rate: u32,
+    pub dsp_sample: u64,
+    pub sequence: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioCaptureStatus {
     pub frames: u64,
     pub dropped_frames: u64,

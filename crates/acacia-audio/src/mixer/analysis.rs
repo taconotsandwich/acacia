@@ -9,8 +9,8 @@
 
 use std::fmt;
 
-/// Analyzer slots per bus: spectrum, loudness, file capture, PCM readers, and constant-Q.
-pub const MAX_BUS_ANALYZERS: usize = 4 + crate::pcm::MAX_SUBSCRIPTIONS;
+/// Analyzer slots per bus: spectrum, loudness, file capture, PCM readers, constant-Q, and envelope.
+pub const MAX_BUS_ANALYZERS: usize = 5 + crate::pcm::MAX_SUBSCRIPTIONS;
 
 /// An observer of rendered PCM. It runs on the render thread, so its
 /// methods must not allocate, lock, or block.

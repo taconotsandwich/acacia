@@ -203,6 +203,15 @@ internal struct FfiAudioLoudnessSnapshot
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioEnvelopeSnapshot
+{
+    public float Level;
+    public uint SampleRate;
+    public ulong DspSample;
+    public ulong Sequence;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioCaptureStatus

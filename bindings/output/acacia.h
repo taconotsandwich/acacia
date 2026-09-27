@@ -34,6 +34,7 @@ typedef struct acacia_audio_input_diagnostics acacia_audio_input_diagnostics;
 typedef struct acacia_audio_spectrum_snapshot acacia_audio_spectrum_snapshot;
 typedef struct acacia_audio_constant_q_snapshot acacia_audio_constant_q_snapshot;
 typedef struct acacia_audio_loudness_snapshot acacia_audio_loudness_snapshot;
+typedef struct acacia_audio_envelope_snapshot acacia_audio_envelope_snapshot;
 typedef struct acacia_audio_capture_status acacia_audio_capture_status;
 typedef struct acacia_audio_source acacia_audio_source;
 typedef struct acacia_audio_bus_info acacia_audio_bus_info;
@@ -712,6 +713,13 @@ struct acacia_audio_loudness_snapshot {
     float loudness_range_lu;
     float percentile_10_lufs;
     float percentile_95_lufs;
+    uint32_t sample_rate;
+    uint64_t dsp_sample;
+    uint64_t sequence;
+};
+
+struct acacia_audio_envelope_snapshot {
+    float level;
     uint32_t sample_rate;
     uint64_t dsp_sample;
     uint64_t sequence;
@@ -2034,6 +2042,11 @@ acacia_status_code acacia_audio_mixer_stop_constant_q(uint32_t bus);
 uint8_t acacia_audio_mixer_is_constant_q_running(uint32_t bus);
 int32_t acacia_audio_mixer_read_constant_q(uint32_t bus, acacia_audio_constant_q_snapshot* out, float* magnitudes, float* phases, int32_t capacity);
 int32_t acacia_audio_mixer_read_loudness_histogram(uint32_t bus, acacia_audio_loudness_snapshot* out, uint64_t* counts, int32_t capacity);
+acacia_status_code acacia_audio_mixer_start_envelope(uint32_t bus, float attack_ms, float release_ms, uint32_t hop_size, uint8_t mode);
+acacia_status_code acacia_audio_mixer_stop_envelope(uint32_t bus);
+acacia_status_code acacia_audio_mixer_reset_envelope(uint32_t bus);
+uint8_t acacia_audio_mixer_is_envelope_running(uint32_t bus);
+int32_t acacia_audio_mixer_get_envelope(uint32_t bus, acacia_audio_envelope_snapshot* out);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);
