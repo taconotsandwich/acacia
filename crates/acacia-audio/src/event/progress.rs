@@ -12,6 +12,9 @@ impl AudioEvents {
         rate: f64,
         count: u32,
     ) {
+        if let Some(start) = &instance.layer_start {
+            instance.start_sample = start.sample();
+        }
         let delta = if matches!(
             instance.definition.instrument,
             Instrument::Scatterer { .. } | Instrument::Layered { .. }

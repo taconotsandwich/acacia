@@ -93,7 +93,7 @@ pub(crate) fn streaming_voice_with_drift(
         underrun_frames: AtomicU64::new(0),
         consumer_claimed: AtomicBool::new(false),
         consumer_active: AtomicBool::new(false),
-        primed: AtomicBool::new(false),
+        primed: Arc::new(AtomicBool::new(false)),
     });
 
     Some((
@@ -140,7 +140,7 @@ struct StreamingVoiceRing {
     underrun_frames: AtomicU64,
     consumer_claimed: AtomicBool,
     consumer_active: AtomicBool,
-    primed: AtomicBool,
+    primed: Arc<AtomicBool>,
 }
 
 impl StreamingVoiceRing {
@@ -390,6 +390,10 @@ pub struct StreamingVoiceConsumer {
 }
 
 impl StreamingVoiceConsumer {
+    pub(crate) fn priming_signal(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.ring.primed)
+    }
+
     #[cfg(test)]
     pub(crate) fn allocated_sample_bytes(&self) -> usize {
         std::mem::size_of_val(&*self.decoded)

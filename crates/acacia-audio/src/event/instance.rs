@@ -35,6 +35,7 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
+    pub(super) layer_start: Option<Arc<crate::voice::group::GroupStart>>,
     pub(super) auto_release: bool,
     pub(super) snapshot: super::snapshot_runtime::SnapshotState,
     pub(super) nested: super::nested::NestedState,
@@ -78,6 +79,7 @@ pub struct EventInstance {
 impl EventInstance {
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
+            layer_start: None,
             auto_release: false,
             nested: Default::default(),
             snapshot: Default::default(),

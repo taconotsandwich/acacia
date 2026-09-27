@@ -40,7 +40,21 @@ impl MixerEngine {
         match command {
             AudioCommand::PlayGroup(mut group) => {
                 for slot in &mut group.commands {
-                    self.apply_prepared_command(slot.take().expect("validated group start"));
+                    let command = slot.take().expect("validated group start");
+                    let id = match &command {
+                        AudioCommand::PlayVoice { voice_id, .. }
+                        | AudioCommand::PlayStream { voice_id, .. }
+                        | AudioCommand::PlayOscillator { voice_id, .. } => *voice_id,
+                        _ => unreachable!("validated group contains only starts"),
+                    };
+                    self.apply_prepared_command(command);
+                    let sample = self.clock.current_samples();
+                    if let Some(voice) = self.voice_mut(&id) {
+                        voice.group_start = Some(Arc::clone(&group.start));
+                        voice.report(PlaybackState::Scheduled, sample);
+                    } else {
+                        group.start.cancel();
+                    }
                 }
                 self.reclaimer
                     .defer(Reclaim::Command(AudioCommand::PlayGroup(group)));

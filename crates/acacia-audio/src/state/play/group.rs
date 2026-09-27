@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 
 impl AudioState {
     /// Prepare every layer before submitting a single render command. Failed
@@ -7,7 +8,7 @@ impl AudioState {
         &mut self,
         layers: &[(&AudioClip, PlayOptions)],
         key_off: bool,
-    ) -> Result<Vec<VoiceId>, AudioError> {
+    ) -> Result<(Vec<VoiceId>, Arc<crate::voice::group::GroupStart>), AudioError> {
         if layers.is_empty() || layers.len() > crate::command::MAX_GROUP_VOICES {
             return Err(AudioError::InvalidEvent(
                 "a group needs one to sixteen voices".into(),
@@ -26,7 +27,16 @@ impl AudioState {
                 }
             }
         }
+        let signals = prepared
+            .iter()
+            .filter_map(|voice| match &voice.command {
+                Some(AudioCommand::PlayStream { stream, .. }) => Some(stream.priming_signal()),
+                _ => None,
+            })
+            .collect();
+        let start = Arc::new(crate::voice::group::GroupStart::new(signals));
         let group = crate::command::VoiceGroup {
+            start: Arc::clone(&start),
             commands: prepared
                 .iter_mut()
                 .map(|voice| voice.command.take())
@@ -38,10 +48,11 @@ impl AudioState {
             }
             return Err(AudioError::CommandQueueFull);
         }
-        Ok(prepared
+        let voices = prepared
             .into_iter()
             .zip(layers)
             .map(|(voice, (_, options))| self.accept_voice(voice, options))
-            .collect())
+            .collect();
+        Ok((voices, start))
     }
 }

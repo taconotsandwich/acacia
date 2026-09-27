@@ -86,6 +86,7 @@ pub(crate) const MAX_GROUP_VOICES: usize = 16;
 #[derive(Debug)]
 pub struct VoiceGroup {
     pub(crate) commands: Box<[Option<AudioCommand>]>,
+    pub(crate) start: Arc<crate::voice::group::GroupStart>,
 }
 
 impl AudioCommand {
@@ -117,6 +118,7 @@ impl AudioCommand {
     }
     pub(crate) fn report_retired(&self, state: crate::PlaybackState, sample: u64) {
         if let Self::PlayGroup(group) = self {
+            group.start.cancel();
             for command in group.commands.iter().flatten() {
                 command.report_retired(state, sample);
             }

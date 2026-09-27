@@ -13,6 +13,9 @@ pub(crate) struct PendingStop {
 impl ActiveVoice {
     /// Fade out from the current gain and finish once silent.
     fn begin_stop(&mut self, duration: u32, shape: FadeShape, sample: u64) {
+        if let Some(group) = &self.group_start {
+            group.cancel();
+        }
         self.pending_stop = None;
         self.fade = FadeState::new_transition(self.fade.current, 0.0, duration, shape);
         self.state = VoiceState::Stopping;

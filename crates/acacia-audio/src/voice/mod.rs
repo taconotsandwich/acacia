@@ -1,5 +1,6 @@
 pub(crate) mod effect_modulation;
 pub mod fade;
+pub(crate) mod group;
 pub mod modulation;
 pub mod monitor;
 pub mod oscillator;

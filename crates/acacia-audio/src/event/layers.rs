@@ -91,7 +91,7 @@ impl AudioEvents {
                 )
             })
             .collect();
-        let voices = audio.play_event_group(&prepared, instance.key_off)?;
+        let (voices, group_start) = audio.play_event_group(&prepared, instance.key_off)?;
         for ((id, (_, options)), layer) in voices.into_iter().zip(prepared).zip(layers) {
             instance.voices.push(EventVoice {
                 layer_volume: layer.volume,
@@ -113,7 +113,8 @@ impl AudioEvents {
             });
         }
         instance.spawned = 1;
-        instance.start_sample = Some(start);
+        instance.layer_start = Some(group_start);
+        instance.start_sample = None;
         instance.requested_start = None;
         instance.pending_layers.clear();
         Ok(())

@@ -12,6 +12,7 @@ impl MixerEngine {
         let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
         let volume = sanitize_volume(start.volume);
         let mut voice = ActiveVoice {
+            group_start: None,
             effect_modulation: Default::default(),
             effect_tail: 0,
             key_off: false,

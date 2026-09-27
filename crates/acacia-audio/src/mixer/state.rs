@@ -16,10 +16,12 @@ use crate::voice::fade::FadeState;
 use crate::voice::source::VoiceState;
 use crate::voice::stream::StreamingVoiceSource;
 use crate::{BusId, VoiceId};
+mod groups;
 
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub(crate) group_start: Option<Arc<crate::voice::group::GroupStart>>,
     pub(crate) effect_modulation: crate::voice::effect_modulation::EffectModulation,
     pub(crate) effect_tail: usize,
     pub(crate) key_off: bool,
@@ -67,6 +69,9 @@ pub struct ActiveVoice {
 impl ActiveVoice {
     pub(crate) fn report(&self, state: crate::PlaybackState, sample: u64) {
         if state.is_terminal() {
+            if let Some(group) = &self.group_start {
+                group.cancel();
+            }
             for tap in self.pcm.iter().flatten() {
                 tap.finish();
             }

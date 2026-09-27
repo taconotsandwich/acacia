@@ -388,6 +388,7 @@ impl AudioEvents {
         instance.state = EventState::Stopped;
         instance.pending_clip = None;
         instance.pending_layers.clear();
+        instance.layer_start = None;
         instance.nested.pending = None;
         instance.snapshot = Default::default();
         instance.seek = None;

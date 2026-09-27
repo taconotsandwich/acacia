@@ -55,6 +55,8 @@ pub enum Instrument {
     },
     /// Up to sixteen clips, loaded and submitted together. The event timeline
     /// measures output time; each layer keeps its own pitched clip playhead.
+    /// All layers wait for stream priming. The timeline begins at their actual
+    /// output start; rejecting a member before that start cancels the group.
     Layered {
         layers: Vec<EventLayer>,
     },

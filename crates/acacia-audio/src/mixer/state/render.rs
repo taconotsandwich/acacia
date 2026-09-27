@@ -96,6 +96,7 @@ impl MixerEngine {
         self.dispatch_scheduled_at(dispatch_sample);
         self.apply_transport_at(dispatch_sample);
         self.apply_stops_at(dispatch_sample);
+        self.prepare_groups(dispatch_sample);
         self.graph.solo =
             crate::mixer::solo::SoloRouting::prepare(&self.graph, &self.active_voices);
         let solo = self.graph.solo;
@@ -144,6 +145,21 @@ impl MixerEngine {
             let Some(voice) = slot.as_mut() else {
                 continue;
             };
+            if voice
+                .group_start
+                .as_ref()
+                .is_some_and(|group| group.sample().is_none())
+            {
+                voice.report(
+                    if voice.state == VoiceState::Paused {
+                        crate::PlaybackState::Paused
+                    } else {
+                        crate::PlaybackState::Scheduled
+                    },
+                    dispatch_sample,
+                );
+                continue;
+            }
             let voice_stopwatch = Stopwatch::start();
             let result = {
                 let bus_index = buses

@@ -168,10 +168,78 @@ fn loading_waits_for_all_layers_and_keeps_the_quantized_start() {
         2000.0 / 48_000.0,
     ));
     h.tick();
-    let start = h.events.instance(id).unwrap().start_sample.unwrap();
+    let start = h.beat.quantize(Quantization::NextBeat);
     assert!(start > 100);
     level(&h.render((start - 100) as usize), 0.0);
     level(&h.render(8), 0.75);
+}
+
+#[test]
+fn delayed_stream_priming_rebases_the_shared_timeline_and_marker_samples() {
+    let mut h = Harness::new(8);
+    h.clip("short", 1000);
+    h.clip("long", 2000);
+    let mut definition = layered();
+    definition.timeline.markers = vec![
+        Marker {
+            name: "start".into(),
+            position_seconds: 0.0,
+        },
+        Marker {
+            name: "cue".into(),
+            position_seconds: 0.0005,
+        },
+    ];
+    let id = start(&mut h, definition);
+    h.tick();
+    let AudioCommand::PlayGroup(mut group) = h.receiver.recv().unwrap() else {
+        panic!("layer group");
+    };
+    // Model a decoder that has opened its stream but has not primed it yet.
+    let (mut producer, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
+    let gate = Arc::new(crate::voice::group::GroupStart::new(vec![
+        stream.priming_signal(),
+    ]));
+    let AudioCommand::PlayVoice {
+        voice_id, start, ..
+    } = group.commands[1].take().unwrap()
+    else {
+        panic!("second layer");
+    };
+    group.commands[1] = Some(AudioCommand::PlayStream {
+        voice_id,
+        stream,
+        release: None,
+        start,
+    });
+    group.start = Arc::clone(&gate);
+    h.events.instance_mut(id).unwrap().layer_start = Some(gate);
+    h.engine
+        .apply_command(AudioCommand::PlayGroup(group))
+        .unwrap();
+    level(&h.render(480), 0.0);
+    h.tick();
+    assert_eq!(h.events.timeline_position(id), 0.0);
+    assert!(
+        !h.events
+            .drain_notices()
+            .any(|notice| matches!(notice, AudioNotice::Marker { .. }))
+    );
+    producer.write_interleaved(&[0.5; 1400]);
+    level(&h.render(48), 0.75);
+    h.tick();
+    assert!((h.events.timeline_position(id) - 0.001).abs() < 1e-8);
+    let markers: Vec<_> = h
+        .events
+        .drain_notices()
+        .filter_map(|notice| match notice {
+            AudioNotice::Marker {
+                marker, dsp_sample, ..
+            } => Some((marker, dsp_sample)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(markers, vec![(0, 480), (1, 504)]);
 }
 
 #[test]
