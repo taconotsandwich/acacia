@@ -7,7 +7,7 @@ use acacia_audio::ffi::{
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
-use super::support::mixer_world;
+use super::support::{kept, mixer_world};
 
 #[test]
 fn bus_volume_set_and_get() {
@@ -61,4 +61,64 @@ fn disconnected_queue_returns_pool_full() {
         assert_eq!(status, StatusCode::PoolFull);
     })
     .expect("no world is bound");
+}
+
+#[test]
+fn latency_compensation_round_trips_status_and_rejects_invalid_memory_requests() {
+    use acacia_audio::ffi::{
+        acacia_audio_mixer_get_latency_compensation, acacia_audio_mixer_set_latency_compensation,
+    };
+    use acacia_scripting_core::FfiAudioLatencyCompensationStatus;
+    use acacia_scripting_core::abi::Out;
+    let (mut world, rx) = mixer_world();
+    let untouched = FfiAudioLatencyCompensationStatus {
+        state: 99,
+        budget_frames: 99,
+        required_frames: 99,
+    };
+    let read = |before| {
+        kept(before, |out| {
+            acacia_audio_mixer_get_latency_compensation(out)
+        })
+    };
+    let status = enter_world(&mut world, |_| {
+        let (code, status) = read(untouched);
+        assert_eq!(code, StatusCode::Ok);
+        assert_eq!(
+            (status.state, status.budget_frames, status.required_frames),
+            (0, 0, 0)
+        );
+        assert_eq!(
+            acacia_audio_mixer_set_latency_compensation(1024),
+            StatusCode::Ok
+        );
+        let (code, status) = read(untouched);
+        assert_eq!(code, StatusCode::Ok);
+        assert_eq!(
+            (status.state, status.budget_frames, status.required_frames),
+            (1, 1024, 0)
+        );
+        assert!(matches!(
+            rx.recv().unwrap(),
+            acacia_audio::AudioCommand::SetLatencyCompensation {
+                compensation: Some(_)
+            }
+        ));
+        assert_eq!(
+            acacia_audio_mixer_set_latency_compensation(u32::MAX),
+            StatusCode::InvalidArgument
+        );
+        assert!(rx.is_empty());
+        assert_eq!(
+            acacia_audio_mixer_get_latency_compensation(Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_mixer_set_latency_compensation(0),
+            StatusCode::Ok
+        );
+        status
+    })
+    .expect("no world is bound");
+    assert_eq!(read(status), (StatusCode::InternalError, status));
 }

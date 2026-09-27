@@ -1,0 +1,259 @@
+use crate::mixer::RenderLimits;
+use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use crate::*;
+
+struct Harness {
+    audio: AudioState,
+    mixer: AudioMixer,
+    engine: MixerEngine,
+    receiver: crossbeam_channel::Receiver<AudioCommand>,
+}
+
+fn limiter(frames: f32) -> DspEffectConfig {
+    DspEffectConfig::Limiter {
+        ceiling_db: 0.0,
+        lookahead_ms: frames,
+        release_ms: 0.0,
+    }
+}
+
+impl Harness {
+    fn new() -> Self {
+        let config = AudioConfig {
+            sample_rate: 1_000,
+            buffer_size: 4,
+            physical_voices: 4,
+            buses: vec![
+                BusConfig {
+                    name: "Dry".into(),
+                    id: Some(11),
+                    ..Default::default()
+                },
+                BusConfig {
+                    name: "Wet".into(),
+                    id: Some(29),
+                    effects: vec![limiter(3.0)],
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let (sender, receiver) = crossbeam_channel::bounded(16);
+        let audio = AudioState::new(sender, &config);
+        let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+        mixer.resources.limits = RenderLimits::new(4, 1);
+        let mut engine = MixerEngine::new_from_config(&config);
+        engine.prepare_render(RenderLimits::new(4, 1), 1_000);
+        engine.clock = audio.clock_handle();
+        Self {
+            audio,
+            mixer,
+            engine,
+            receiver,
+        }
+    }
+
+    fn play(&mut self, samples: &[f32], bus: u32, looping: bool) -> VoiceId {
+        let clip = AudioClip::buffered(
+            std::sync::Arc::from(samples),
+            1_000,
+            1,
+            samples.len() as u64,
+            samples.len() as f64 / 1_000.0,
+        );
+        self.audio
+            .play(
+                &clip,
+                &PlayOptions {
+                    bus: BusId(bus),
+                    looping,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+    }
+
+    fn drain(&mut self) {
+        while let Ok(command) = self.receiver.try_recv() {
+            self.engine.apply_command(command).unwrap();
+        }
+    }
+
+    fn render<const N: usize>(&mut self) -> [f32; N] {
+        self.drain();
+        let mut output = [0.0; N];
+        self.engine.render(&mut output, N, 1, 1_000);
+        self.engine.advance_clock(N as u64);
+        output
+    }
+}
+
+#[test]
+fn compensation_aligns_voice_bus_and_send_paths_at_the_fixed_budget() {
+    for tap in [SendTap::PreFader, SendTap::PostFader] {
+        let mut h = Harness::new();
+        h.mixer.set_latency_compensation(8).unwrap();
+        h.mixer.add_effect(BusId(0), &limiter(1.0)).unwrap();
+        let voice = h.play(&[0.1], 11, false);
+        h.audio.add_effect(voice, &limiter(2.0)).unwrap();
+        h.audio.set_send(voice, BusId(29), 1.0, tap).unwrap();
+        h.mixer.set_send(BusId(11), BusId(29), 1.0, tap).unwrap();
+        h.play(&[0.1], 0, false);
+        let output = h.render::<16>();
+        assert_eq!(output[..8], [0.0; 8]);
+        assert!((output[8] - 0.4).abs() < 1e-5, "{output:?}");
+        assert!(output[9..].iter().all(|sample| sample.abs() < 1e-5));
+        assert_eq!(
+            h.mixer.latency_compensation(),
+            LatencyCompensationStatus {
+                state: LatencyCompensationState::Active,
+                budget_frames: 8,
+                required_frames: 4,
+            }
+        );
+    }
+}
+
+#[test]
+fn compensation_keeps_short_voice_alive_until_its_delay_drains() {
+    let mut h = Harness::new();
+    h.mixer.set_latency_compensation(8).unwrap();
+    let voice = h.play(&[0.25], 0, false);
+    let monitor = h.audio.voice_monitor(voice).unwrap();
+    assert_eq!(h.render::<8>(), [0.0; 8]);
+    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(h.render::<3>(), [0.25, 0.0, 0.0]);
+    assert_eq!(
+        monitor.read(),
+        VoiceStatus {
+            state: PlaybackState::Finished,
+            dsp_sample: 9
+        }
+    );
+}
+
+#[test]
+fn compensation_reports_budget_failures_and_recovers_after_effect_bypass() {
+    let mut h = Harness::new();
+    h.mixer.set_latency_compensation(4).unwrap();
+    let voice = h.play(&[0.25; 8], 29, true);
+    let effect = h.audio.add_effect(voice, &limiter(2.0)).unwrap();
+    h.render::<2>();
+    assert_eq!(
+        h.mixer.latency_compensation(),
+        LatencyCompensationStatus {
+            state: LatencyCompensationState::BudgetExceeded,
+            budget_frames: 4,
+            required_frames: 5,
+        }
+    );
+    h.audio.set_effect_bypass(effect, true).unwrap();
+    h.render::<8>();
+    assert_eq!(
+        h.mixer.latency_compensation().state,
+        LatencyCompensationState::Active
+    );
+    h.mixer.set_latency_compensation(0).unwrap();
+    assert_eq!(
+        h.mixer.latency_compensation(),
+        LatencyCompensationStatus::default()
+    );
+    assert_eq!(h.render::<8>(), [0.25; 8]);
+}
+
+#[test]
+fn compensation_freezes_voice_delay_on_pause_and_clears_it_on_seek_or_reuse() {
+    let mut h = Harness::new();
+    h.mixer.set_latency_compensation(8).unwrap();
+    let voice = h.play(&[0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0, true);
+    assert_eq!(h.render::<2>(), [0.0; 2]);
+    h.audio.pause(voice).unwrap();
+    assert_eq!(h.render::<12>(), [0.0; 12]);
+    h.audio.resume(voice).unwrap();
+    assert_eq!(h.render::<7>(), [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5]);
+    h.audio.seek(voice, 0.004).unwrap();
+    assert_eq!(h.render::<8>(), [0.0; 8]);
+    h.audio.stop(voice, Fade::NONE).unwrap();
+    h.play(&[0.0; 16], 0, false);
+    assert_eq!(h.render::<16>(), [0.0; 16]);
+}
+
+#[test]
+fn compensation_install_render_and_retirement_do_not_allocate() {
+    let mut h = Harness::new();
+    h.mixer.set_latency_compensation(8).unwrap();
+    h.play(&[0.25], 0, false);
+    let mut output = [0.0; 16];
+    let operations = measure_memory_operations(|| {
+        h.drain();
+        h.engine.render(&mut output, 16, 1, 1_000);
+        h.engine
+            .apply_command(AudioCommand::SetLatencyCompensation { compensation: None })
+            .unwrap();
+    });
+    assert_eq!(
+        operations,
+        MemoryOperations {
+            allocations: 0,
+            deallocations: 0
+        }
+    );
+    assert_eq!(output[8], 0.25);
+}
+
+#[test]
+fn compensation_rejects_unbounded_memory_and_preserves_status_on_queue_failure() {
+    let config = AudioConfig::default();
+    let (sender, receiver) = crossbeam_channel::bounded(1);
+    let audio = AudioState::new(sender, &config);
+    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    assert!(mixer.set_latency_compensation(u32::MAX).is_err());
+    assert!(receiver.is_empty());
+    mixer.set_latency_compensation(8).unwrap();
+    let status = mixer.latency_compensation();
+    assert_eq!(status.state, LatencyCompensationState::Pending);
+    assert!(matches!(
+        mixer.set_latency_compensation(0),
+        Err(AudioError::CommandQueueFull)
+    ));
+    assert_eq!(mixer.latency_compensation(), status);
+}
+
+#[test]
+fn compensation_disables_for_a_changed_output_format() {
+    let mut h = Harness::new();
+    h.mixer.set_latency_compensation(8).unwrap();
+    h.drain();
+    h.engine.prepare_render(RenderLimits::new(4, 2), 1_000);
+    let mut output = [0.0; 8];
+    h.engine.render(&mut output, 4, 2, 1_000);
+    assert_eq!(
+        h.mixer.latency_compensation().state,
+        LatencyCompensationState::FormatMismatch
+    );
+}
+
+#[test]
+fn runtime_restart_disables_compensation_and_discards_old_delay_history() {
+    let mut h = Harness::new();
+    h.mixer.set_latency_compensation(8).unwrap();
+    h.play(&[0.25], 0, false);
+    assert_eq!(h.render::<4>(), [0.0; 4]);
+    let operations = measure_memory_operations(|| h.engine.reset_runtime_generation());
+    assert_eq!(
+        operations,
+        MemoryOperations {
+            allocations: 0,
+            deallocations: 0
+        }
+    );
+    assert_eq!(
+        h.mixer.latency_compensation(),
+        LatencyCompensationStatus::default()
+    );
+    h.play(&[0.5], 0, false);
+    assert_eq!(
+        h.render::<12>(),
+        [0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    );
+}

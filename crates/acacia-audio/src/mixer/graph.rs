@@ -1,5 +1,6 @@
 use super::analysis::{BusAnalyzer, MAX_BUS_ANALYZERS};
 use super::bus::Bus;
+use super::compensation::{LatencyCompensation, MixBuffers};
 use super::limits::RenderLimits;
 use super::topology::GraphLayout;
 use crate::config::{AudioConfig, SendTap, db_to_linear};
@@ -140,7 +141,14 @@ impl BusGraph {
         }
     }
 
-    pub(crate) fn process(&mut self, frames: usize, channels: usize, rate: u32, start_sample: u64) {
+    pub(crate) fn process(
+        &mut self,
+        frames: usize,
+        channels: usize,
+        rate: u32,
+        start_sample: u64,
+        mut compensation: Option<&mut LatencyCompensation>,
+    ) {
         let samples = frames * channels;
         for vca in &mut self.vcas {
             for gain in &mut vca.gains[..frames] {
@@ -176,7 +184,12 @@ impl BusGraph {
                     Some(&bus.meter.effects),
                 );
             }
-            self.route_sends(index, samples, SendTap::PreFader);
+            self.route_sends(
+                index,
+                samples,
+                SendTap::PreFader,
+                compensation.as_deref_mut(),
+            );
             {
                 let bus = &mut self.buses[index];
                 let (duck_target, coefficient) = duck.map_or((1.0, 0.0), |(target, duck)| {
@@ -211,22 +224,52 @@ impl BusGraph {
                 }
                 bus.observe(samples, channels, rate, start_sample);
             }
-            self.route_sends(index, samples, SendTap::PostFader);
+            self.route_sends(
+                index,
+                samples,
+                SendTap::PostFader,
+                compensation.as_deref_mut(),
+            );
             if let Some(parent) = route.parent {
-                add_bus(&mut self.buses, index, parent as usize, samples, 1.0);
+                add_bus(
+                    &mut self.buses,
+                    BusMix {
+                        source: index,
+                        target: parent as usize,
+                        samples,
+                        gain: 1.0,
+                        route: index,
+                        tap: 0,
+                    },
+                    compensation.as_deref_mut(),
+                );
             }
         }
     }
 
-    fn route_sends(&mut self, source: usize, samples: usize, tap: SendTap) {
-        for send in self.layout.sends.iter().flatten() {
+    fn route_sends(
+        &mut self,
+        source: usize,
+        samples: usize,
+        tap: SendTap,
+        mut compensation: Option<&mut LatencyCompensation>,
+    ) {
+        for (slot, send) in self.layout.sends.iter().enumerate() {
+            let Some(send) = send else {
+                continue;
+            };
             if send.source as usize == source && send.tap == tap && send.level > 0.0 {
                 add_bus(
                     &mut self.buses,
-                    source,
-                    send.target as usize,
-                    samples,
-                    send.level,
+                    BusMix {
+                        source,
+                        target: send.target as usize,
+                        samples,
+                        gain: send.level,
+                        route: self.layout.routes.len() + slot,
+                        tap: if tap == SendTap::PreFader { 1 } else { 2 },
+                    },
+                    compensation.as_deref_mut(),
                 );
             }
         }
@@ -262,7 +305,23 @@ impl BusGraph {
     }
 }
 
-fn add_bus(buses: &mut [Bus], source: usize, target: usize, samples: usize, gain: f32) {
+struct BusMix {
+    source: usize,
+    target: usize,
+    samples: usize,
+    gain: f32,
+    route: usize,
+    tap: u8,
+}
+
+fn add_bus(buses: &mut [Bus], mix: BusMix, compensation: Option<&mut LatencyCompensation>) {
+    let BusMix {
+        source,
+        target,
+        samples,
+        gain,
+        ..
+    } = mix;
     let (source, target) = if source < target {
         let (left, right) = buses.split_at_mut(target);
         (&left[source].mix_buffer, &mut right[0].mix_buffer)
@@ -272,8 +331,22 @@ fn add_bus(buses: &mut [Bus], source: usize, target: usize, samples: usize, gain
     } else {
         return;
     };
-    for (target, source) in target[..samples].iter_mut().zip(&source[..samples]) {
-        *target += source * gain;
+    if let Some(compensation) = compensation {
+        compensation.mix_bus(
+            mix.route,
+            mix.source,
+            mix.target,
+            mix.tap,
+            MixBuffers {
+                input: &source[..samples],
+                output: &mut target[..samples],
+                gain,
+            },
+        );
+    } else {
+        for (target, source) in target[..samples].iter_mut().zip(&source[..samples]) {
+            *target += source * gain;
+        }
     }
 }
 

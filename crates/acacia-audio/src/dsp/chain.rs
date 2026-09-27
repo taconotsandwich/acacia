@@ -66,6 +66,18 @@ impl EffectChain {
         super::flush_non_finite(buffer);
     }
 
+    pub(crate) fn latency_frames(&self) -> usize {
+        self.slots
+            .iter()
+            .zip(self.bypass)
+            .filter_map(|(slot, bypass)| {
+                slot.as_ref()
+                    .filter(|_| !bypass)
+                    .map(|effect| effect.latency_frames())
+            })
+            .fold(0usize, usize::saturating_add)
+    }
+
     pub(crate) fn tail_frames(&self) -> usize {
         self.slots
             .iter()

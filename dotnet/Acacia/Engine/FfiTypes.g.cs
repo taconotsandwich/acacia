@@ -273,6 +273,14 @@ internal struct FfiAudioCone
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioLatencyCompensationStatus
+{
+    public uint BudgetFrames;
+    public uint RequiredFrames;
+    public byte State;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

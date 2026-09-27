@@ -268,6 +268,14 @@ pub struct FfiAudioCone {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioLatencyCompensationStatus {
+    pub budget_frames: u32,
+    pub required_frames: u32,
+    pub state: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
     pub leaf_index: u32,

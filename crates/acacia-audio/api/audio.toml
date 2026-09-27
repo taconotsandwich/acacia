@@ -1846,3 +1846,26 @@ params = [
     { name = "voice", type = "u32" },
     { name = "out", type = "*mut u64" },
 ]
+
+[[types]]
+name = "AudioLatencyCompensationStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioLatencyCompensationStatus"
+fields = [
+    { name = "budget_frames", type = "u32" },
+    { name = "required_frames", type = "u32" },
+    { name = "state", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_set_latency_compensation"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "frames", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_mixer_get_latency_compensation"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut AudioLatencyCompensationStatus" }]

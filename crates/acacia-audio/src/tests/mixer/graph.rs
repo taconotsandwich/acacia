@@ -41,7 +41,7 @@ fn nested_paths_route_children_before_parents_with_explicit_ids() {
     let mut graph = graph(&config);
     assert_eq!(graph.buses[2].parent, Some(BusId(42)));
     graph.buses[2].mix_buffer.fill(1.0);
-    graph.process(4, 1, 1000, 0);
+    graph.process(4, 1, 1000, 0, None);
     for sample in &graph.buses[0].mix_buffer {
         close(*sample, 0.5);
     }
@@ -108,7 +108,7 @@ fn sends_tap_after_effects_and_on_the_requested_side_of_fader() {
         });
         let mut graph = graph(&config);
         graph.buses[1].mix_buffer.fill(1.0);
-        graph.process(4, 1, 1000, 0);
+        graph.process(4, 1, 1000, 0, None);
         close(graph.buses[2].mix_buffer[0], expected);
         close(graph.buses[0].mix_buffer[0], 1.0 + expected);
     }
@@ -123,7 +123,7 @@ fn master_fader_and_effects_are_applied() {
     };
     let mut graph = graph(&config);
     graph.buses[1].mix_buffer.fill(1.0);
-    graph.process(4, 1, 1000, 0);
+    graph.process(4, 1, 1000, 0, None);
     close(graph.buses[0].mix_buffer[0], 0.25);
 }
 
@@ -147,7 +147,7 @@ fn vca_fade_advances_once_per_frame_across_all_member_buses() {
     graph.vcas[0].fade = crate::FadeState::new_transition(0.0, 1.0, 4, crate::FadeShape::EaseIn);
     graph.buses[1].mix_buffer.fill(1.0);
     graph.buses[2].mix_buffer.fill(1.0);
-    graph.process(4, 1, 1000, 0);
+    graph.process(4, 1, 1000, 0, None);
     assert_eq!(graph.buses[1].mix_buffer, graph.buses[2].mix_buffer);
     assert_eq!(graph.buses[0].mix_buffer, [0.125, 0.5, 1.125, 2.0]);
 }
@@ -198,7 +198,7 @@ fn sidechain_reads_key_post_fader_rms_before_processing_ducked_bus() {
     let mut graph = graph(&config);
     graph.buses[1].mix_buffer.fill(1.0);
     graph.buses[2].mix_buffer.fill(1.0);
-    graph.process(4, 1, 1000, 0);
+    graph.process(4, 1, 1000, 0, None);
     close(graph.buses[1].mix_buffer[0], 10.0_f32.powf(-0.5));
     let meter = graph.buses[1].meter.read();
     close(meter.rms[0], graph.buses[1].mix_buffer[0]);

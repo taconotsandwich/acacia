@@ -134,6 +134,10 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioCone, forward_x) == 12);
     assert!(std::mem::offset_of!(FfiAudioCone, forward_y) == 16);
     assert!(std::mem::offset_of!(FfiAudioCone, forward_z) == 20);
+    assert!(std::mem::size_of::<FfiAudioLatencyCompensationStatus>() == 12);
+    assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, budget_frames) == 0);
+    assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, required_frames) == 4);
+    assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, state) == 8);
     assert!(std::mem::size_of::<FfiBehaviorYield>() == 40);
     assert!(std::mem::offset_of!(FfiBehaviorYield, graph_revision) == 0);
     assert!(std::mem::offset_of!(FfiBehaviorYield, leaf_index) == 8);

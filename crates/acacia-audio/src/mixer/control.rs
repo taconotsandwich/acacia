@@ -113,6 +113,8 @@ pub struct AudioMixer {
     #[cfg(feature = "convolution")]
     pending_impulses: std::collections::BTreeMap<(u32, usize), impulse_response::PendingImpulse>,
     snapshots: super::snapshots::Snapshots,
+    physical_voices: usize,
+    compensation: Option<Arc<super::compensation::CompensationMeter>>,
     clock: Arc<crate::DspClock>,
     buses: Box<[BusInfo]>,
     vcas: Box<[VcaInfo]>,
@@ -208,6 +210,8 @@ impl AudioMixer {
             #[cfg(feature = "convolution")]
             pending_impulses: Default::default(),
             snapshots: Default::default(),
+            physical_voices: config.physical_voices as usize,
+            compensation: None,
             clock: state.clock_handle(),
             buses,
             vcas,
@@ -332,6 +336,7 @@ fn validate_fade(fade: Fade) -> Result<(), AudioError> {
     }
 }
 
+mod compensation;
 mod effects;
 mod routing;
 pub use routing::Sidechain;

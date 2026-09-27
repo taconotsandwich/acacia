@@ -23,6 +23,8 @@ pub struct ActiveVoice {
     pub(crate) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub(crate) effects: crate::dsp::chain::EffectChain,
     pub(crate) tail_remaining: Option<usize>,
+    pub(crate) routing_epoch: u64,
+    pub(crate) compensation_tail: usize,
     pub spatializer: Option<Box<dyn crate::spatial::hrtf::HrtfSpatializer>>,
     pub monitor: Option<crate::VoiceMonitor>,
     pub(crate) marker_writer: Option<crate::voice::monitor::MarkerWriter>,
@@ -71,6 +73,7 @@ pub enum VoiceSampleSource {
 #[derive(Debug)]
 pub struct MixerEngine {
     pub graph: Box<BusGraph>,
+    compensation: Option<Box<super::compensation::LatencyCompensation>>,
     pub master_id: BusId,
     pub listener: ListenerState,
     pub master_volume: f32,
@@ -173,6 +176,7 @@ impl MixerEngine {
         let physical_voices = config.physical_voices as usize;
         let mut state = Self {
             graph,
+            compensation: None,
             master_id,
             listener: ListenerState::default(),
             master_volume: 1.0,
@@ -306,6 +310,9 @@ impl MixerEngine {
         self.listener = ListenerState::default();
         self.clock.set_paused(false);
         self.graph.reset();
+        if let Some(compensation) = &mut self.compensation {
+            compensation.disable();
+        }
         for spatial in &mut self.spatial_voices {
             spatial.reset();
         }

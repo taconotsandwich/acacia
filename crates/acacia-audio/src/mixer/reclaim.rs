@@ -31,6 +31,7 @@ pub(crate) enum Reclaim {
     Effect(Box<dyn crate::dsp::DspEffect>),
     Analyzer(Box<dyn crate::mixer::analysis::BusAnalyzer>),
     Graph(Box<crate::mixer::graph::BusGraph>),
+    Compensation(Box<super::compensation::LatencyCompensation>),
     StreamSource(crate::voice::stream::StreamingVoiceSource),
     RuntimeUpdate(Box<crate::transport::RuntimeUpdate>),
 }
@@ -124,6 +125,7 @@ pub(crate) fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
             Reclaim::Effects(effects) => drop(effects),
             Reclaim::Analyzer(analyzer) => drop(analyzer),
             Reclaim::Graph(graph) => drop(graph),
+            Reclaim::Compensation(compensation) => drop(compensation),
             Reclaim::StreamSource(stream) => drop(stream),
             Reclaim::RuntimeUpdate(update) => drop(update),
         }

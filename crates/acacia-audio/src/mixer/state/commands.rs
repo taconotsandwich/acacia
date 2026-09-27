@@ -24,6 +24,11 @@ impl MixerEngine {
         }
 
         match command {
+            AudioCommand::SetLatencyCompensation { compensation } => {
+                if let Some(retired) = std::mem::replace(&mut self.compensation, compensation) {
+                    self.reclaimer.defer(Reclaim::Compensation(retired));
+                }
+            }
             AudioCommand::SetBusGraph { graph } => {
                 let retired = if graph.limits == self.render_limits
                     && graph.sample_rate == self.output_sample_rate
@@ -32,6 +37,9 @@ impl MixerEngine {
                     // effects.
                     for bus in graph.buses.iter() {
                         bus.meter.reset_effect_meters();
+                    }
+                    if let Some(compensation) = &mut self.compensation {
+                        compensation.disable();
                     }
                     std::mem::replace(&mut self.graph, graph)
                 } else {
@@ -438,6 +446,8 @@ impl MixerEngine {
             sends: start.sends,
             effects: start.effects,
             tail_remaining: None,
+            routing_epoch: 0,
+            compensation_tail: 0,
             spatializer: start.spatializer,
             marker_writer: start
                 .monitor

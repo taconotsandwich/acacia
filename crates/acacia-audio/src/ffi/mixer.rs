@@ -1,8 +1,9 @@
 use super::{FFI_ERROR_BOOL, status_from_audio_error};
 use crate::{AudioError, AudioMixer, BusId};
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
+use acacia_scripting_core::{FfiAudioLatencyCompensationStatus, StatusCode};
 
 pub(super) fn mutate(
     operation: impl FnOnce(&mut AudioMixer) -> Result<(), AudioError>,
@@ -95,4 +96,27 @@ pub extern "C" fn acacia_audio_mixer_set_bus_paused(bus_id: u32, paused: u8) -> 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_paused(bus_id: u32) -> u8 {
     read_bus(bus_id, |bus| u8::from(bus.paused)).unwrap_or(FFI_ERROR_BOOL)
+}
+
+/// Align audio routes to a fixed total DSP delay of `frames`; zero disables
+/// compensation.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_set_latency_compensation(frames: u32) -> StatusCode {
+    mutate(|mixer| mixer.set_latency_compensation(frames))
+}
+
+/// The latency compensation budget, what the routes require, and its state.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_get_latency_compensation(
+    out: Out<'_, FfiAudioLatencyCompensationStatus>,
+) -> StatusCode {
+    let result = read(|mixer| {
+        let status = mixer.latency_compensation();
+        Ok(FfiAudioLatencyCompensationStatus {
+            budget_frames: status.budget_frames,
+            required_frames: status.required_frames,
+            state: status.state as u8,
+        })
+    });
+    super::value::write(out, result)
 }

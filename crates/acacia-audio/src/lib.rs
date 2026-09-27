@@ -96,6 +96,7 @@ pub use input::{
 use mixer::MixerEngine;
 #[cfg(feature = "wav")]
 pub use mixer::capture::{AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus};
+pub use mixer::compensation::{LatencyCompensationState, LatencyCompensationStatus};
 pub use mixer::control::Sidechain;
 pub use mixer::control::{BusInfo, EffectHandle, EffectTarget, VcaInfo};
 pub use mixer::meter::BusMeterSnapshot;

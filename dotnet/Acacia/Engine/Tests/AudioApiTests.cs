@@ -175,6 +175,8 @@ public class AudioApiTests
         var voice = new AudioVoice(42);
 
         Assert.Throws<InvalidOperationException>(() => voice.Seek(0.5f));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.SetLatencyCompensation(1024));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.LatencyCompensation);
         Assert.Throws<InvalidOperationException>(() => voice.LoopRegion = new AudioLoopRegion(0, 10));
         Assert.Throws<InvalidOperationException>(() => voice.Looping);
         Assert.Throws<InvalidOperationException>(() => voice.StopAt(48_000, AudioFade.Linear(0.1f)));

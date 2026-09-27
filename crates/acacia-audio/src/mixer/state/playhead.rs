@@ -72,6 +72,7 @@ impl ActiveVoice {
         self.resample_history.clear();
         self.effects.reset();
         self.tail_remaining = None;
+        self.routing_epoch = self.routing_epoch.wrapping_add(1);
         if let Some(monitor) = &self.monitor {
             monitor.rebase(frame as f64 / f64::from(self.clip_sample_rate), 0.0);
         }
@@ -103,6 +104,7 @@ impl ActiveVoice {
         self.resample_history.clear();
         self.effects.reset();
         self.tail_remaining = None;
+        self.routing_epoch = self.routing_epoch.wrapping_add(1);
         self.looping = looping;
         self.loop_region = loop_region;
         if let Some(monitor) = &self.monitor {

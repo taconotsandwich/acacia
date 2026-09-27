@@ -108,6 +108,9 @@ impl AudioCommand {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum AudioCommand {
+    SetLatencyCompensation {
+        compensation: Option<Box<crate::mixer::compensation::LatencyCompensation>>,
+    },
     SetBusGraph {
         graph: Box<crate::mixer::graph::BusGraph>,
     },

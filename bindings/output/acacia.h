@@ -40,6 +40,7 @@ typedef struct acacia_audio_bus_meter acacia_audio_bus_meter;
 typedef struct acacia_audio_cpu_cost acacia_audio_cpu_cost;
 typedef struct acacia_audio_sidechain acacia_audio_sidechain;
 typedef struct acacia_audio_cone acacia_audio_cone;
+typedef struct acacia_audio_latency_compensation_status acacia_audio_latency_compensation_status;
 typedef struct acacia_behavior_yield acacia_behavior_yield;
 typedef struct acacia_behavior_state acacia_behavior_state;
 typedef struct acacia_camera3_d acacia_camera3_d;
@@ -465,6 +466,12 @@ struct acacia_audio_bus_meter {
     uint32_t channels;
     float peak[8];
     float rms[8];
+};
+
+struct acacia_audio_latency_compensation_status {
+    uint32_t budget_frames;
+    uint32_t required_frames;
+    uint8_t state;
 };
 
 struct acacia_spatial_handle {
@@ -1917,6 +1924,8 @@ acacia_status_code acacia_audio_voice_remove_send(uint32_t voice, uint32_t targe
 acacia_status_code acacia_audio_effect_get_latency_frames(acacia_audio_effect_handle effect, uint64_t* out);
 acacia_status_code acacia_audio_bus_get_effect_latency_frames(uint32_t bus, uint64_t* out);
 acacia_status_code acacia_audio_voice_get_effect_latency_frames(uint32_t voice, uint64_t* out);
+acacia_status_code acacia_audio_mixer_set_latency_compensation(uint32_t frames);
+acacia_status_code acacia_audio_mixer_get_latency_compensation(acacia_audio_latency_compensation_status* out);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

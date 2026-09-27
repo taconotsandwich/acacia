@@ -112,8 +112,9 @@ pub use listener::{acacia_audio_listener3d_get_volume, acacia_audio_listener3d_s
 mod mixer;
 pub use mixer::{
     acacia_audio_mixer_get_bus_muted, acacia_audio_mixer_get_bus_paused,
-    acacia_audio_mixer_get_bus_volume, acacia_audio_mixer_set_bus_muted,
-    acacia_audio_mixer_set_bus_paused, acacia_audio_mixer_set_bus_volume,
+    acacia_audio_mixer_get_bus_volume, acacia_audio_mixer_get_latency_compensation,
+    acacia_audio_mixer_set_bus_muted, acacia_audio_mixer_set_bus_paused,
+    acacia_audio_mixer_set_bus_volume, acacia_audio_mixer_set_latency_compensation,
 };
 
 mod voice;
@@ -303,6 +304,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_mixer_set_bus_muted,
         acacia_audio_mixer_set_bus_paused,
         acacia_audio_mixer_set_bus_volume,
+        acacia_audio_mixer_set_latency_compensation,
+        acacia_audio_mixer_get_latency_compensation,
         acacia_audio_play,
         #[cfg(feature = "dimension-3d")]
         acacia_audio_play_at,

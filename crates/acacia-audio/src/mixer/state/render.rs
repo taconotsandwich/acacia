@@ -5,6 +5,7 @@ use crate::spatial::doppler::doppler_pitch;
 use crate::spatial::panning::constant_power_pan;
 use crate::spatial::voice::SpatialVoiceState;
 mod gains;
+mod routing;
 mod stream;
 use crate::voice::stream::StreamingReadStatus;
 use gains::apply_voice_gains;
@@ -29,6 +30,7 @@ struct RenderCallbackShape {
     sample_count: usize,
     max_pitch: f32,
     dsp_sample: u64,
+    compensation_tail: usize,
 }
 
 impl MixerEngine {
@@ -97,9 +99,11 @@ impl MixerEngine {
             bus.mix_buffer[..sample_count].fill(0.0);
         }
 
+        if let Some(compensation) = &mut self.compensation {
+            compensation.prepare(&self.graph, &self.active_voices, channels, sample_rate);
+        }
         let listener = self.listener.clone();
         let speed_of_sound = self.speed_of_sound;
-        let master_id = self.master_id;
         let max_pitch = self.render_limits.max_pitch;
         let paused: [bool; 64] = std::array::from_fn(|i| {
             self.graph
@@ -119,13 +123,15 @@ impl MixerEngine {
             sample_count,
             max_pitch,
             dsp_sample: dispatch_sample,
+            compensation_tail: 0,
         };
 
         let mut finished_voices = 0;
-        for (slot, spatial_state) in active_voices
+        for (voice_slot, (slot, spatial_state)) in active_voices
             .slots_mut()
             .iter_mut()
             .zip(self.spatial_voices.iter_mut())
+            .enumerate()
         {
             let result = {
                 let Some(voice) = slot.as_mut() else {
@@ -146,9 +152,22 @@ impl MixerEngine {
                 };
                 voice.report(state, dispatch_sample);
                 spatial_state.bind(voice.id);
+                let compensation_tail = self
+                    .compensation
+                    .as_ref()
+                    .map_or(0, |c| c.voice_tail(voice, &self.graph.layout));
+                if let Some(remaining) = &mut voice.tail_remaining {
+                    *remaining = remaining
+                        .saturating_add(compensation_tail)
+                        .saturating_sub(voice.compensation_tail);
+                }
+                voice.compensation_tail = compensation_tail;
                 render_voice_to_scratch(
                     voice,
-                    shape,
+                    RenderCallbackShape {
+                        compensation_tail,
+                        ..shape
+                    },
                     &listener,
                     speed_of_sound,
                     scratch,
@@ -166,38 +185,16 @@ impl MixerEngine {
             };
             diagnostics.record_stream_underrun(underrun_frames);
 
-            if let Some(bus_id) = bus {
+            if bus.is_some() {
                 let rendered_samples = finished.map_or(sample_count, |frames| frames * channels);
-                let bus_index = buses
-                    .iter()
-                    .position(|bus| bus.id == bus_id)
-                    .or_else(|| buses.iter().position(|bus| bus.id == master_id));
-                if let Some(index) = bus_index {
-                    mix_add_to_len(
-                        &mut buses[index].mix_buffer,
-                        &scratch.processed,
-                        rendered_samples,
-                    );
-                }
-                for send in slot
-                    .as_ref()
-                    .expect("rendered voice")
-                    .sends
-                    .iter()
-                    .flatten()
-                {
-                    if let Some(bus) = buses.iter_mut().find(|bus| bus.id == send.bus) {
-                        let source = match send.tap {
-                            crate::SendTap::PreFader => &scratch.pre_fader,
-                            crate::SendTap::PostFader => &scratch.processed,
-                        };
-                        for (out, input) in
-                            bus.mix_buffer.iter_mut().zip(source).take(rendered_samples)
-                        {
-                            *out += input * send.level;
-                        }
-                    }
-                }
+                routing::mix_voice_routes(
+                    buses,
+                    scratch,
+                    slot.as_ref().expect("rendered voice"),
+                    voice_slot,
+                    rendered_samples,
+                    self.compensation.as_deref_mut(),
+                );
             }
 
             if let Some(frame) = finished {
@@ -216,8 +213,13 @@ impl MixerEngine {
         }
         active_voices.record_removed_slots(finished_voices);
 
-        self.graph
-            .process(frames, channels, sample_rate, dispatch_sample);
+        self.graph.process(
+            frames,
+            channels,
+            sample_rate,
+            dispatch_sample,
+            self.compensation.as_deref_mut(),
+        );
 
         let master_index = self
             .graph
@@ -441,6 +443,7 @@ fn process_voice(
                 (scratch.channel_matched.len() / shape.channels)
                     .saturating_add(voice.effects.tail_frames())
                     .saturating_add(spatial_tail)
+                    .saturating_add(shape.compensation_tail)
             });
             voice.tail_remaining = Some(remaining.saturating_sub(shape.frames));
             remaining
@@ -510,11 +513,4 @@ fn copy_buffer_frames(
 
 fn effective_source_rate(clip_sample_rate: u32, pitch: f32) -> u32 {
     (f64::from(clip_sample_rate) * f64::from(pitch)).max(1.0) as u32
-}
-
-fn mix_add_to_len(destination: &mut [f32], source: &[f32], max_len: usize) {
-    let len = destination.len().min(source.len()).min(max_len);
-    for (destination, source) in destination[..len].iter_mut().zip(&source[..len]) {
-        *destination += *source;
-    }
 }
