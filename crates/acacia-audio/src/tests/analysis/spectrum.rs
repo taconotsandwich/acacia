@@ -244,10 +244,13 @@ fn analyzing_resetting_and_reading_never_allocate() {
 #[test]
 fn readers_never_see_the_bins_of_two_analyses_mixed() {
     let shared = Arc::new(SpectrumShared::new(128, 0..65));
+    let gate = Arc::new(std::sync::Barrier::new(2));
     let writer = {
         let shared = Arc::clone(&shared);
+        let gate = Arc::clone(&gate);
         std::thread::spawn(move || {
             let mut bins = vec![0.0; 65];
+            gate.wait();
             for analysis in 1..=20_000_u64 {
                 bins.fill(analysis as f32);
                 shared.publish(&bins, &bins, RATE, analysis * 64, analysis as f32);
@@ -256,7 +259,11 @@ fn readers_never_see_the_bins_of_two_analyses_mixed() {
     };
     let mut snapshot = SpectrumSnapshot::default();
     let mut consistent = 0;
-    while !writer.is_finished() {
+    gate.wait();
+    loop {
+        // Always validate a final publication, even when the writer finishes
+        // within one reader timeslice or continually overtakes its reads.
+        let finished = writer.is_finished();
         if shared.read_into(&mut snapshot) {
             let expected = snapshot.sequence as f32;
             assert!(
@@ -268,6 +275,9 @@ fn readers_never_see_the_bins_of_two_analyses_mixed() {
             assert_eq!(snapshot.rms, expected);
             assert_eq!(snapshot.dsp_sample, snapshot.sequence * 64);
             consistent += 1;
+        }
+        if finished {
+            break;
         }
     }
     writer.join().unwrap();
