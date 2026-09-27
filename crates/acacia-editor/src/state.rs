@@ -1,3 +1,4 @@
+mod classification_fields;
 #[cfg(test)]
 pub(crate) use acacia_api_desc::FieldType;
 #[cfg(test)]

@@ -23,11 +23,78 @@ impl EditorState {
 
         for category in &self.settings_categories {
             let table = read_settings_table(project_dir, category.scope, &category.key);
+            if category.key == "collision" {
+                let presets = table
+                    .as_ref()
+                    .and_then(|table| table.get("presets"))
+                    .and_then(acacia_binary::Value::as_table);
+                for (index, (name, filter)) in presets.into_iter().flatten().enumerate() {
+                    let mut row = InspectorField::new("Collision Presets", "Name", name);
+                    row.field_key = format!("collision/presets[{index}].name");
+                    row.editor_kind = "text".to_string();
+                    row.editable = true;
+                    fields.push(row);
+                    for key in ["membership", "mask"] {
+                        let mut row = InspectorField::new(
+                            "Collision Presets",
+                            format!("{name} {key}"),
+                            filter
+                                .get(key)
+                                .map(format_settings_value)
+                                .unwrap_or_default(),
+                        );
+                        row.field_key = format!("collision/presets[{index}].{key}");
+                        row.editor_kind = "flags".to_string();
+                        row.editable = true;
+                        let mut descriptor = acacia_api_desc::field_descriptor!(
+                            "mask",
+                            "Mask",
+                            acacia_api_desc::FieldType::U32
+                        );
+                        descriptor
+                            .attributes
+                            .push(acacia_api_desc::FieldAttribute::marker("PhysicsLayers"));
+                        row.enum_variants = super::resolve_layer_names(project_dir, &descriptor);
+                        fields.push(row);
+                    }
+                }
+                let count = presets.map_or(0, |presets| presets.len());
+                let mut row = InspectorField::new("Collision Presets", "Add Preset", "");
+                row.field_key = format!("collision/presets[{count}].name");
+                row.editor_kind = "text".to_string();
+                row.editable = true;
+                fields.push(row);
+            }
             for section in &category.schema.sections {
                 for field in &section.fields {
                     let (editor_kind, enum_variants, _editable) =
                         editor_kind_for_settings_field(&field.field_type, &field.variants);
                     let asset_type = asset_type_for_settings_field(&field.field_type);
+
+                    if category.key == "tags" && field.key == "tags" {
+                        let values = table
+                            .as_ref()
+                            .and_then(|table| table.get("tags"))
+                            .and_then(acacia_binary::Value::as_array);
+                        for (index, value) in values
+                            .into_iter()
+                            .flatten()
+                            .map(|value| value.as_str().unwrap_or_default())
+                            .chain(std::iter::once(""))
+                            .enumerate()
+                        {
+                            let mut row = InspectorField::new(
+                                &category.label,
+                                if value.is_empty() { "Add Tag" } else { "Tag" },
+                                value,
+                            );
+                            row.field_key = format!("tags/tags[{index}]");
+                            row.editor_kind = "text".to_string();
+                            row.editable = true;
+                            fields.push(row);
+                        }
+                        continue;
+                    }
 
                     if let Some(len) = indexed_csv_len(&category.key, &field.key) {
                         let slots = settings_csv_slots(table.as_ref(), &field.key, len);

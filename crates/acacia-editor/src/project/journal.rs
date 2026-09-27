@@ -151,6 +151,7 @@ impl AssetFilesystemOperation {
 /// [`EditorState::record_settings_edit`], so labels remain display-only.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SettingsFileRewrite {
+    pub(super) related: Vec<acacia_project::classification::FileChange>,
     pub transaction_id: EditorTransactionId,
     pub label: String,
     /// Absolute path to the rewritten `.acaciadata` file.
@@ -162,28 +163,42 @@ pub struct SettingsFileRewrite {
 }
 
 impl SettingsFileRewrite {
+    fn changes(&self) -> Vec<acacia_project::classification::FileChange> {
+        let mut changes = vec![acacia_project::classification::FileChange {
+            path: self.file.clone(),
+            before: (!self.created).then(|| self.before_bytes.clone()),
+            after: Some(self.after_bytes.clone()),
+        }];
+        changes.extend(self.related.clone());
+        changes
+    }
     pub fn has_effect(&self) -> bool {
-        self.before_bytes != self.after_bytes
+        self.created
+            || self.before_bytes != self.after_bytes
+            || self
+                .related
+                .iter()
+                .any(|change| change.before != change.after)
     }
-
-    pub fn undo(&self) -> Result<EditorHistoryReplay, EditorProjectError> {
-        if self.created {
-            if self.file.exists() {
-                std::fs::remove_file(&self.file)?;
+    fn replay(&self, reverse: bool) -> Result<EditorHistoryReplay, EditorProjectError> {
+        let changes = self.changes();
+        acacia_project::classification::apply_changes(&changes, reverse).map_err(|message| {
+            EditorProjectError::InvalidSettingsFieldValue {
+                field: self.file.display().to_string(),
+                message,
             }
-        } else {
-            write_project_file_atomically(&self.file, &self.before_bytes)?;
-        }
+        })?;
         let mut replay = EditorHistoryReplay::command(self.transaction_id, self.label.clone());
-        replay.add_path(self.file.clone());
+        for change in changes {
+            replay.add_path(change.path);
+        }
         Ok(replay)
     }
-
+    pub fn undo(&self) -> Result<EditorHistoryReplay, EditorProjectError> {
+        self.replay(true)
+    }
     pub fn redo(&self) -> Result<EditorHistoryReplay, EditorProjectError> {
-        write_project_file_atomically(&self.file, &self.after_bytes)?;
-        let mut replay = EditorHistoryReplay::command(self.transaction_id, self.label.clone());
-        replay.add_path(self.file.clone());
-        Ok(replay)
+        self.replay(false)
     }
 }
 

@@ -29,7 +29,9 @@ pub fn project_settings_metadata() -> Vec<ProjectSettingsMetadata> {
             type_name: Some(acacia_render::RenderPipelineSettings::ASSET_TYPE),
             ..ProjectSettingsMetadata::provider::<acacia_render::RenderPipelineSettings>()
         },
-        ProjectSettingsMetadata::provider::<acacia_app::LayerSettings>(),
+        ProjectSettingsMetadata::provider::<acacia_app::RenderLayerSettings>(),
+        ProjectSettingsMetadata::provider::<acacia_app::CollisionSettings>(),
+        ProjectSettingsMetadata::provider::<acacia_app::TagSettings>(),
     ];
     #[cfg(feature = "editor-package-acacia-physics3d")]
     categories.push(ProjectSettingsMetadata::provider::<

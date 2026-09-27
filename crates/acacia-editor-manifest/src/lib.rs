@@ -67,7 +67,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     app.add_plugins(MinimalPlugins);
 
     // NodePlugin first: it creates the NodeComponentRegistry (and registers
-    // Layers / transforms). The render, physics, and audio plugins only add
+    // RenderLayers / transforms). The render, physics, and audio plugins only add
     // their descriptors when the registry already exists.
     app.add_plugin(NodePlugin);
     #[cfg(feature = "editor-package-acacia-rendering3d")]
@@ -119,7 +119,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // 2D sprite animation (Animator2D).
     #[cfg(feature = "editor-package-acacia-animation2d")]
     app.add_plugin(AnimationPlugin2D);
-    // 2D physics (Rigidbody2D / Collider2D / ColliderProps2D / Layers2D /
+    // 2D physics (Rigidbody2D / Collider2D / ColliderProps2D /
     // CharacterController2D).
     #[cfg(feature = "editor-package-acacia-physics2d")]
     app.add_plugin(PhysicsPlugin2D);
@@ -206,7 +206,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "LodIndex"
         | "LodCrossfade" => "acacia-rendering3d",
 
-        "Rigidbody2D" | "Collider2D" | "ColliderProps2D" | "Layers2D" | "CharacterController2D" => {
+        "Rigidbody2D" | "Collider2D" | "ColliderProps2D" | "CharacterController2D" => {
             "acacia-physics2d"
         }
 
@@ -257,12 +257,12 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 
         "UICanvas" | "TextRenderer" => "acacia-ui",
         "GraphViewer" => "acacia-graph",
-        // `Layers` (`acacia.core.Layers`) and `Disabled` (`acacia.core.Disabled`)
+        // `RenderLayers` (`acacia.core.RenderLayers`) and `Disabled` (`acacia.core.Disabled`)
         // are the authoring components owned by the always-enabled core package
         // (`NodePlugin` registers them). Naming them explicitly keeps them out of
         // the silent `_` fallback so the drift guard can treat core as a
         // deliberate attribution here and a bug everywhere else.
-        "Layers" | "Disabled" => REQUIRED_ENGINE_PACKAGE,
+        "RenderLayers" | "Tags" | "Disabled" => REQUIRED_ENGINE_PACKAGE,
 
         _ => REQUIRED_ENGINE_PACKAGE,
     }

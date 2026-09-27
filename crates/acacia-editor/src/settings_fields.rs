@@ -80,11 +80,18 @@ struct IndexedCsvField {
 
 /// The complete set of fixed-size CSV array fields. Hand-maintained: a new
 /// CSV-backed settings field must be added here to render as indexed rows.
-const INDEXED_CSV_FIELDS: &[IndexedCsvField] = &[IndexedCsvField {
-    category_key: "layers",
-    field_key: "layer_names",
-    len: 32,
-}];
+const INDEXED_CSV_FIELDS: &[IndexedCsvField] = &[
+    IndexedCsvField {
+        category_key: "render_layers",
+        field_key: "layer_names",
+        len: 32,
+    },
+    IndexedCsvField {
+        category_key: "collision",
+        field_key: "layer_names",
+        len: 32,
+    },
+];
 
 /// If `(category_key, field_key)` names a fixed-size CSV array field, return its
 /// slot count; otherwise `None`.

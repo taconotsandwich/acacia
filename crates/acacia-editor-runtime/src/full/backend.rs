@@ -142,10 +142,8 @@ impl RuntimePlayBackend {
             // a real `acacia run` does in `boot_project`: the authored-settings loader runs each
             // registered provider's `apply_to_world`, so pressing Play after editing
             // `settings/project/*.acaciadata` picks the edits up at play start. This
-            // publishes layer names and the per-dimension collision matrices (via
-            // `LayerSettings`), input action maps (via `InputSettings` in scripted
-            // PlayMode), plus `PhysicsConfig3D`; the physics plugins consume the
-            // matrices on the next fixed tick.
+            // publishes registered tags, separate render and physics layer names,
+            // collision presets, input action maps, and physics configuration.
             acacia_app::load_all_authored_settings(&mut app.world, project_root);
             // Play is the development host, so a `<video src="...">` naming a
             // file the project has not imported yet resolves -- inside the

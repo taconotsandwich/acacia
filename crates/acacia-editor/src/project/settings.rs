@@ -30,6 +30,10 @@ pub fn set_project_setting_journaled(
     let (category_key, field_part) = parse_qualified_field_key(field_key)
         .ok_or_else(|| EditorProjectError::InvalidSettingFieldKey(field_key.to_string()))?;
 
+    if category_key == "collision" && field_part.starts_with("presets[") {
+        return super::collision_settings::edit_preset(state, field_part, value);
+    }
+
     // Resolve the category schema from the injected list. Cloning the field def
     // releases the immutable borrow on `state` so the recorder can borrow it
     // mutably below.
@@ -58,6 +62,39 @@ pub fn set_project_setting_journaled(
             category: category_key.to_string(),
             field: base_field_key.clone(),
         })?;
+
+    if category_key == "tags" && base_field_key == "tags" {
+        let index = slot_index
+            .ok_or_else(|| EditorProjectError::InvalidSettingFieldKey(field_key.to_string()))?;
+        let (changes, old) = super::tag_settings::prepare_tag_edit(&project_dir, index, value)?;
+        if let Some(old) = &old {
+            if value.trim().is_empty() {
+                state.validate_tag_removal(old)?;
+            }
+        }
+        acacia_project::classification::apply_changes(&changes, false).map_err(|message| {
+            EditorProjectError::InvalidSettingsFieldValue {
+                field: field_key.to_string(),
+                message,
+            }
+        })?;
+        let transaction_id = crate::EditorTransactionId::new();
+        let label = "Edit registered tag".to_string();
+        if changes.iter().any(|change| change.before != change.after) {
+            state.record_tag_setting_edit(transaction_id, &label, old.as_deref(), value.trim());
+        }
+        let mut changes = changes.into_iter();
+        let setting = changes.next().expect("tag settings rewrite");
+        return Ok(SettingsFileRewrite {
+            transaction_id,
+            label,
+            created: setting.before.is_none(),
+            before_bytes: setting.before.unwrap_or_default(),
+            after_bytes: setting.after.unwrap_or_default(),
+            file: setting.path,
+            related: changes.collect(),
+        });
+    }
 
     let category_key = category_key.to_string();
     let indexed_len = slot_index.and_then(|_| indexed_csv_len(&category_key, &base_field_key));
@@ -126,6 +163,26 @@ pub fn set_project_setting_journaled(
         }
     }
 
+    if matches!(category_key.as_str(), "render_layers" | "collision") {
+        use acacia_app::SettingsProvider;
+        let table: acacia_binary::Table =
+            toml::from_str(&document.to_string()).map_err(|error| {
+                EditorProjectError::InvalidSettingsFieldValue {
+                    field: field_key.to_string(),
+                    message: error.to_string(),
+                }
+            })?;
+        let result = if category_key == "render_layers" {
+            acacia_app::RenderLayerSettings::from_value_table(&table).map(|_| ())
+        } else {
+            acacia_app::CollisionSettings::from_value_table(&table).map(|_| ())
+        };
+        result.map_err(|error| EditorProjectError::InvalidSettingsFieldValue {
+            field: field_key.to_string(),
+            message: error.to_string(),
+        })?;
+    }
+
     let after_bytes = document.to_string().into_bytes();
     let label = format!("Edit setting {category_key}/{field_part}");
 
@@ -133,6 +190,7 @@ pub fn set_project_setting_journaled(
         // No-op: the file already holds this value (and was not freshly created,
         // since a created file starts empty and differs from any written bytes).
         return Ok(SettingsFileRewrite {
+            related: Vec::new(),
             transaction_id: crate::EditorTransactionId::new(),
             label,
             file: settings_path,
@@ -150,6 +208,7 @@ pub fn set_project_setting_journaled(
     );
 
     Ok(SettingsFileRewrite {
+        related: Vec::new(),
         transaction_id,
         label,
         file: settings_path,

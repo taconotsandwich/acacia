@@ -138,7 +138,11 @@ fn project_settings_beside_the_mixer_graph_are_not_script_sources() {
     let project = temp.path();
     write_source(project, "assets/scripts/csharp/Player.cs", epoch(10));
     write_build_manifest(project, epoch(20));
-    write_source(project, "settings/project/layers.acaciadata", epoch(30));
+    write_source(
+        project,
+        "settings/project/render_layers.acaciadata",
+        epoch(30),
+    );
     write_source(project, "settings/user/editor.acaciadata", epoch(30));
 
     assert_eq!(script_build_state(project), ScriptBuildState::Fresh);

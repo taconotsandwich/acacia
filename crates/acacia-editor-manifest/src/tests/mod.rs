@@ -31,7 +31,7 @@ fn builtin_manifest_contains_core_authoring_components() {
         "Collider3D",
         "Rigidbody3D",
         "AudioListener3D",
-        "Layers",
+        "RenderLayers",
         "UICanvas",
     ] {
         assert!(
@@ -100,7 +100,6 @@ fn builtin_manifest_contains_2d_components() {
         ("Rigidbody2D", ComponentCategory::Physics),
         ("Collider2D", ComponentCategory::Physics),
         ("ColliderProps2D", ComponentCategory::Physics),
-        ("Layers2D", ComponentCategory::Physics),
         ("CharacterController2D", ComponentCategory::Physics),
         // 2D lighting (rendering).
         ("PointLight2D", ComponentCategory::Rendering),
@@ -264,9 +263,9 @@ fn builtin_manifest_carries_component_dimensions() {
         ("NavMeshSurface3D", ComponentDimension::Requires3D),
         ("AudioListener3D", ComponentDimension::Requires3D),
         // Dimension-agnostic components are `Any` and may attach to a general
-        // node. Layers is a bare mask; UICanvas consumes a transform only
+        // node. RenderLayers is a bare mask; UICanvas consumes a transform only
         // opportunistically (the spec precedent).
-        ("Layers", ComponentDimension::Any),
+        ("RenderLayers", ComponentDimension::Any),
     ];
 
     for (name, dimension) in expected {
@@ -417,7 +416,7 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
 
 /// Drift guard: walk every builtin descriptor and prove its package
 /// attribution is deliberate. A component may resolve to the always-enabled
-/// core package only if it is on the explicit core allowlist (`Layers` /
+/// core package only if it is on the explicit core allowlist (`RenderLayers` /
 /// `Disabled`); anything else that lands on `component_package_id`'s silent
 /// `_ => REQUIRED_ENGINE_PACKAGE` fallback turns this red. That keeps the
 /// editor's Add Component package filter aligned with the build-side authoring
@@ -426,10 +425,10 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
 #[test]
 fn every_builtin_component_has_a_deliberate_package_attribution() {
     // The authoring components genuinely owned by the always-enabled core
-    // package: `Layers` (`acacia.core.Layers`) and `Disabled`
+    // package: `RenderLayers` (`acacia.core.RenderLayers`) and `Disabled`
     // (`acacia.core.Disabled`), both registered by `NodePlugin`. Any other name
     // resolving to core means a component was misattributed to the fallback.
-    const CORE_ALLOWLIST: &[&str] = &["Layers", "Disabled"];
+    const CORE_ALLOWLIST: &[&str] = &["RenderLayers", "Tags", "Disabled"];
 
     let manifest = build_builtin_manifest();
     let drifted: Vec<&str> = manifest
@@ -478,7 +477,7 @@ fn every_resolvable_package_id_is_a_catalog_engine_package() {
 
 /// Spot-check the corrected attributions against the build-side authoring
 /// provenance: the 2D lights belong to `acacia-lighting2d` (not `acacia-rendering2d`),
-/// `GraphViewer` to `acacia-graph`, and `Layers` to the core package.
+/// `GraphViewer` to `acacia-graph`, and `RenderLayers` to the core package.
 #[test]
 fn spot_check_component_package_attributions() {
     for light in [
@@ -494,7 +493,10 @@ fn spot_check_component_package_attributions() {
         );
     }
     assert_eq!(component_package_id("GraphViewer"), "acacia-graph");
-    assert_eq!(component_package_id("Layers"), REQUIRED_ENGINE_PACKAGE);
+    assert_eq!(
+        component_package_id("RenderLayers"),
+        REQUIRED_ENGINE_PACKAGE
+    );
 }
 
 fn component<'a>(manifest: &'a DescriptorManifest, name: &str) -> &'a ComponentDescriptor {

@@ -1,7 +1,9 @@
 #[cfg(any(feature = "authoring", test))]
 use crate::settings::AuthoringSettingsProvider;
 use crate::settings::{PreparedSettingsApply, SettingsError, SettingsProvider};
-use acacia_binary::{Table, Value};
+use acacia_binary::Table;
+#[cfg(any(feature = "authoring", test))]
+use acacia_binary::Value;
 use acacia_ecs::{IncludeInactive, Resource, TagRegistry, Tags, World};
 use alloc::{
     boxed::Box,
@@ -70,6 +72,23 @@ impl SettingsProvider for TagSettings {
 #[cfg(any(feature = "authoring", test))]
 impl AuthoringSettingsProvider for TagSettings {
     const DISPLAY_NAME: &'static str = "Tags";
+    fn schema() -> crate::settings::SettingsSchema {
+        use crate::settings::*;
+        SettingsSchema {
+            sections: alloc::vec![SettingsSection {
+                title: "Tags".to_string(),
+                fields: alloc::vec![SettingsFieldDef {
+                    key: "tags".to_string(),
+                    label: "Tag".to_string(),
+                    field_type: SettingsFieldType::String,
+                    tooltip: Some("Register dot-separated gameplay tags.".to_string()),
+                    range: None,
+                    variants: None,
+                }]
+            }],
+        }
+    }
+
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         let mut table = Table::new();
         table.insert(

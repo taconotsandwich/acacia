@@ -645,6 +645,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",
+ "acacia-ecs",
  "acacia-editor-manifest",
  "acacia-editor-play",
  "acacia-editor-protocol",

@@ -6,7 +6,6 @@ use super::build_builtin_manifest;
 /// stays and the twin is owed.
 const DEFERRED_DIMENSION_TWIN_DEBTS: &[&str] = &[
     "AmbientLight2D",
-    "Layers2D",
     "MeshFilter3D",
     "MeshRenderer3D",
     // ShadowCaster3D exists at runtime but has no authoring descriptor.
@@ -20,7 +19,7 @@ const DEFERRED_DIMENSION_TWIN_DEBTS: &[&str] = &[
 
 /// A listed bare name shares a stem with a marked component of a different
 /// concept; they are not twins.
-const UNRELATED_MARKED_STEM_COLLISIONS: &[&str] = &["Layers"];
+const UNRELATED_MARKED_STEM_COLLISIONS: &[&str] = &[];
 
 fn is_dimensioned(name: &str) -> bool {
     name.ends_with("2D") || name.ends_with("3D")
