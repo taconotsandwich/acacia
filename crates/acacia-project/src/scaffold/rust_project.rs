@@ -14,9 +14,7 @@ const SCRIPT_DEPENDENCY: &str = "acacia-script-rs";
 /// The features a plugin must resolve exactly as the host does. A plugin is a
 /// separate image with its own feature resolution, so a dimension the host
 /// enabled and the plugin did not is not a link error: the transform types the
-/// dimension re-exports are simply absent, and
-/// `acacia_ecs::tags::CollisionMatrices` — a `Resource` a script reaches
-/// through the world — has a different layout on each side.
+/// dimension re-exports are simply absent from one side of the plugin boundary.
 const DIMENSION_FEATURES: [&str; 2] = ["dimension-2d", "dimension-3d"];
 
 /// Re-anchor the `path` dependencies of every native-plugin crate the scaffold

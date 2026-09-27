@@ -1,0 +1,6 @@
+type = "CollisionSettings"
+layer_names = "Default,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"
+
+[presets.Default]
+membership = 1
+mask = 4294967295

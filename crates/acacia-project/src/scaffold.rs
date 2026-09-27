@@ -485,8 +485,12 @@ fn create_project_package_driven(
         )?;
     }
     std::fs::write(
-        project_dir.join("settings/project/layers.acaciadata"),
-        DEFAULT_LAYERS,
+        project_dir.join("settings/project/render_layers.acaciadata"),
+        DEFAULT_RENDER_LAYERS,
+    )?;
+    std::fs::write(
+        project_dir.join("settings/project/collision.acaciadata"),
+        DEFAULT_COLLISION,
     )?;
     if has_input_settings {
         std::fs::write(

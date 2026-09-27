@@ -112,7 +112,6 @@ fn registry_paths_are_project_relative() {
             "registry path '{path}' must be project-relative"
         );
     }
-
 }
 
 #[test]
@@ -399,8 +398,9 @@ fn settings_files_have_type_field() {
     assert!(physics.starts_with("type = \"PhysicsSettings3D\""));
 
     let layers =
-        std::fs::read_to_string(project_path.join("settings/project/layers.acaciadata")).unwrap();
-    assert!(layers.starts_with("type = \"LayerSettings\""));
+        std::fs::read_to_string(project_path.join("settings/project/render_layers.acaciadata"))
+            .unwrap();
+    assert!(layers.starts_with("type = \"RenderLayerSettings\""));
 
     // Scaffolds author no renderer: the plugin-assembled default pipeline is
     // the default, and renderer authoring is a deliberate editor act.
@@ -432,7 +432,9 @@ fn explicit_csharp_package_creates_csharp_project() {
         "package selection must preserve the canonical 3D world"
     );
 
-    assert!(project_path.join("assets/scripts/csharp/MyGame.csproj").exists());
+    assert!(project_path
+        .join("assets/scripts/csharp/MyGame.csproj")
+        .exists());
     assert!(project_path
         .join("assets/scripts/csharp/SampleBehaviour.cs")
         .exists());
@@ -445,8 +447,8 @@ fn explicit_csharp_package_creates_csharp_project() {
         ".csproj should not reference engine.props"
     );
 
-    let cs =
-        std::fs::read_to_string(project_path.join("assets/scripts/csharp/SampleBehaviour.cs")).unwrap();
+    let cs = std::fs::read_to_string(project_path.join("assets/scripts/csharp/SampleBehaviour.cs"))
+        .unwrap();
     assert!(cs.contains("namespace MyGame.Scripts;"));
     assert!(cs.contains("class SampleBehaviour"));
 }

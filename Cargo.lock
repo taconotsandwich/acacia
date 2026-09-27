@@ -1861,6 +1861,7 @@ dependencies = [
 name = "acacia-project"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-asset",
  "acacia-core",
  "acacia-dylib",
