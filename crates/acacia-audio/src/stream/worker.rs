@@ -87,7 +87,7 @@ impl StreamDriver {
         &self,
         open: StreamOpen,
     ) -> Result<(StreamingVoiceConsumer, Option<StreamingVoiceConsumer>), AudioError> {
-        self.request(open, self.capacity)
+        self.request(open, self.capacity, None)
     }
 
     /// Open a replacement stream for a voice that seeks or changes its loop.
@@ -97,13 +97,22 @@ impl StreamDriver {
         &self,
         open: StreamOpen,
     ) -> Result<(StreamingVoiceConsumer, Option<StreamingVoiceConsumer>), AudioError> {
-        self.request(open, 2 * self.capacity)
+        self.request(open, 2 * self.capacity, None)
+    }
+
+    pub(crate) fn open_restartable(
+        &self,
+        open: StreamOpen,
+        restart: Arc<super::restart::RestartSignal>,
+    ) -> Result<(StreamingVoiceConsumer, Option<StreamingVoiceConsumer>), AudioError> {
+        self.request(open, self.capacity, Some(restart))
     }
 
     fn request(
         &self,
         open: StreamOpen,
         permit_cap: usize,
+        restart: Option<Arc<super::restart::RestartSignal>>,
     ) -> Result<(StreamingVoiceConsumer, Option<StreamingVoiceConsumer>), AudioError> {
         if self.stopped.load(Ordering::Acquire) {
             return Err(AudioError::CommandQueueFull);
@@ -120,7 +129,7 @@ impl StreamDriver {
             )));
         }
         let permit = StreamPermit::acquire(&self.count, permit_cap)?;
-        let ring_rate = if open.loop_region.is_some() {
+        let ring_rate = if restart.is_some() || open.loop_region.is_some() {
             open.source_rate
         } else {
             open.output_rate
@@ -142,6 +151,7 @@ impl StreamDriver {
         };
         self.sender
             .try_send(StreamRequest {
+                restart,
                 decode_frames: open.decode_frames as usize,
                 source: open.source,
                 codec: open.codec,

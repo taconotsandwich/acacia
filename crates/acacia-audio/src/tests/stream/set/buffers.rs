@@ -8,6 +8,7 @@ fn configured_stream(
 ) -> StreamingVoiceConsumer {
     let (producer, consumer) = streaming_voice_with_latency(48_000, 1, 1000).unwrap();
     set.open(StreamRequest {
+        restart: None,
         decode_frames,
         source: source(48_000, rate),
         codec: AudioCodec::Wav,

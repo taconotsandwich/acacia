@@ -34,9 +34,8 @@ pub struct SourceGraph(pub(crate) Arc<super::runtime::prepare::Program>);
 impl SourceGraphDefinition {
     /// Prepare a graph for a mixer sample rate. Playback requires an `audio`
     /// output and optionally a `finished` trigger output. Without completion
-    /// the graph plays until key-off or stop. Clip nodes currently require
-    /// buffered PCM; preparation rejects streamed assets rather than decoding
-    /// or allocating on the audio thread.
+    /// the graph plays until key-off or stop. Streamed clip voices cache a
+    /// bounded opening before playback; later frames decode on the stream worker.
     pub fn prepare(
         &self,
         sample_rate: u32,

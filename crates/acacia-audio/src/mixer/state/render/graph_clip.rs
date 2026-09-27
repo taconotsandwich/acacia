@@ -17,20 +17,33 @@ impl GraphClip {
         sample_rate: u32,
         looping: bool,
         autoplay: bool,
+        streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
     ) -> Result<Self, AudioError> {
         crate::state::validate_clip(clip, sample_rate)?;
-        let AudioClipData::Buffer(data) = &clip.data else {
-            return Err(AudioError::InvalidParameter {
-                name: "graph clip",
-                reason: "requires buffered PCM",
-            });
+        let source = match &clip.data {
+            AudioClipData::Buffer(data) => VoiceSampleSource::Buffer(Arc::clone(data)),
+            AudioClipData::Streaming { .. } => {
+                let streams = streams.ok_or(AudioError::InvalidParameter {
+                    name: "graph stream",
+                    reason: "missing stream worker",
+                })?;
+                match streams.open(clip, looping)? {
+                    crate::stream::restart::GraphStream::Buffered(data) => {
+                        VoiceSampleSource::Buffer(data)
+                    }
+                    crate::stream::restart::GraphStream::Streaming(stream) => {
+                        VoiceSampleSource::Stream(stream)
+                    }
+                }
+            }
         };
+        let looping = looping && matches!(source, VoiceSampleSource::Buffer(_));
         crate::resample::prepare_resampling();
         let mut scratch = RenderScratch::default();
         scratch.prepare(RenderLimits::new(1, usize::from(clip.channels)));
         let voice = ActiveVoice::new(
             VoiceId(0),
-            VoiceSampleSource::Buffer(Arc::clone(data)),
+            source,
             clip.sample_rate,
             clip.channels,
             VoiceStart {
@@ -49,7 +62,14 @@ impl GraphClip {
     }
 
     pub(crate) fn restart(&mut self) {
-        self.voice.seek_to(0);
+        if let VoiceSampleSource::Stream(stream) = &mut self.voice.sample_source {
+            stream.restart();
+            self.voice.resample_phase = 0.0;
+            self.voice.resample_history.clear();
+            self.voice.playback_position = 0;
+        } else {
+            self.voice.seek_to(0);
+        }
         self.playing = true;
     }
 
@@ -57,13 +77,13 @@ impl GraphClip {
         self.playing = false;
     }
 
-    pub(crate) fn sample(&mut self, dsp_sample: u64, rate: f32) -> ([f32; 2], bool) {
+    pub(crate) fn sample(&mut self, dsp_sample: u64, rate: f32) -> ([f32; 2], bool, u64) {
         if !self.playing || rate <= 0.0 || !rate.is_finite() {
-            return ([0.0; 2], false);
+            return ([0.0; 2], false, 0);
         }
         if matches!(&self.voice.sample_source, VoiceSampleSource::Buffer(data) if data.is_empty()) {
             self.playing = false;
-            return ([0.0; 2], true);
+            return ([0.0; 2], true, 0);
         }
         let channels = usize::from(self.voice.clip_channels);
         let rate = f64::from(self.voice.clip_sample_rate) * f64::from(rate.min(4.0));
@@ -83,16 +103,19 @@ impl GraphClip {
             &mut self.scratch,
             Some(&[rate]),
         );
-        let finished = match result {
-            source::SourceRenderResult::Finished => true,
-            source::SourceRenderResult::Rendered { finished, .. } => finished,
-            source::SourceRenderResult::Skipped => false,
+        let (finished, underruns) = match result {
+            source::SourceRenderResult::Finished => (true, 0),
+            source::SourceRenderResult::Rendered {
+                finished,
+                underrun_frames,
+            } => (finished, underrun_frames),
+            source::SourceRenderResult::Skipped => (false, 0),
         };
         self.playing &= !finished;
         let mut output = [0.0; 2];
         for (value, sample) in output.iter_mut().zip(&self.scratch.channel_matched) {
             *value = *sample;
         }
-        (output, finished)
+        (output, finished, underruns)
     }
 }

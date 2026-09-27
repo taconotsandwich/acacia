@@ -8,6 +8,7 @@ use crate::voice::stream::StreamingVoiceProducer;
 use crate::{AudioCodec, AudioError};
 
 pub(super) struct DecodedStream {
+    restart: Option<(std::sync::Arc<super::restart::RestartSignal>, u64, u64)>,
     decode_frames: usize,
     producer: StreamingVoiceProducer,
     decoder: Option<Box<dyn AudioDecoder>>,
@@ -53,6 +54,7 @@ impl DecodedStream {
             }
         };
         Self {
+            restart: None,
             decode_frames,
             producer,
             decoder,
@@ -80,12 +82,56 @@ impl DecodedStream {
     }
 
     pub(super) fn finish(&mut self) {
+        self.ended = true;
         self.producer.finish();
-        self.decoder = None;
+        if self.restart.is_none() {
+            self.decoder = None;
+        }
         self.input.clear();
     }
 
+    pub(super) fn set_restart(
+        &mut self,
+        signal: Option<std::sync::Arc<super::restart::RestartSignal>>,
+        frame: u64,
+    ) {
+        self.restart = signal.map(|signal| {
+            let request = signal.requested();
+            signal.publish(request, self.producer.generation());
+            (signal, request, frame)
+        });
+    }
+
+    fn service_restart(&mut self) -> Result<(), AudioError> {
+        let Some((signal, handled, frame)) = &mut self.restart else {
+            return Ok(());
+        };
+        let requested = signal.requested();
+        if *handled == requested {
+            return Ok(());
+        }
+        let generation = self.producer.flush();
+        self.input.clear();
+        self.output.clear();
+        self.history.clear();
+        self.phase_numerator = 0;
+        self.source_position = *frame;
+        self.ended = false;
+        let result = self
+            .decoder
+            .as_mut()
+            .ok_or(AudioError::InvalidClipMetadata)
+            .and_then(|decoder| decoder.seek(*frame));
+        *handled = requested;
+        signal.publish(requested, generation);
+        result.map(|_| ())
+    }
+
     pub(super) fn pump(&mut self, budget: usize) -> Result<usize, AudioError> {
+        self.service_restart()?;
+        if self.ended && self.input.is_empty() {
+            return Ok(0);
+        }
         let Some(decoder) = self.decoder.as_mut() else {
             return Ok(0);
         };

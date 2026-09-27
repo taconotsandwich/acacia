@@ -120,12 +120,13 @@ impl Program {
                 }
             }
             if let SourceGraphNodeKind::Clip { clip, .. } = &node.kind
-                && !matches!(clips[clip].data, crate::AudioClipData::Buffer(_))
+                && let crate::AudioClipData::Streaming { codec, .. } = clips[clip].data
+                && !crate::stream::decoder::codec_enabled(codec)
             {
                 return Err(GraphError::new(
                     Some(node.id),
                     Some("clip"),
-                    "graph clip playback currently requires buffered PCM",
+                    "streaming codec is disabled",
                 ));
             }
             let pins = &layout.nodes[index];
@@ -179,8 +180,16 @@ impl Program {
         })
     }
 
-    pub(crate) fn instantiate(&self) -> Result<GraphRenderer, GraphError> {
-        let mut input_values = self.input_values.clone();
+    pub(crate) fn has_streams(&self) -> bool {
+        self.clips
+            .values()
+            .any(|clip| matches!(clip.data, crate::AudioClipData::Streaming { .. }))
+    }
+    pub(crate) fn instantiate(
+        &self,
+        streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
+    ) -> Result<GraphRenderer, crate::AudioError> {
+        let input_values = self.input_values.clone();
         let nodes = self
             .nodes
             .iter()
@@ -194,11 +203,11 @@ impl Program {
                         self.rate,
                         &self.clips,
                         &self.input_names,
-                        &mut input_values,
+                        streams,
                     )?,
                 })
             })
-            .collect::<Result<Box<[_]>, GraphError>>()?;
+            .collect::<Result<Box<[_]>, crate::AudioError>>()?;
         let (pending, control) = controls::PendingControls::new(
             self.options.control_capacity as usize,
             &self.layout.inputs,
@@ -229,29 +238,13 @@ fn node_state(
     rate: u32,
     clips: &BTreeMap<String, Arc<AudioClip>>,
     inputs: &BTreeMap<String, usize>,
-    values: &mut [Sample],
-) -> Result<NodeState, GraphError> {
+    streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
+) -> Result<NodeState, crate::AudioError> {
     use SourceGraphNodeKind as Kind;
-    let fail = |message: String| GraphError::new(Some(id), None, message);
+    let fail =
+        |message: String| crate::AudioError::InvalidGraph(GraphError::new(Some(id), None, message));
     Ok(match kind {
-        Kind::Input {
-            name,
-            signal,
-            default,
-        } => {
-            if matches!(signal, GraphSignal::Audio { .. }) {
-                return Err(GraphError::new(
-                    Some(id),
-                    Some("out"),
-                    "root audio inputs require a subgraph connection",
-                ));
-            }
-            let index = inputs[name];
-            if let Some(default) = default {
-                values[index] = (*default).into();
-            }
-            NodeState::Input(index)
-        }
+        Kind::Input { name, .. } => NodeState::Input(inputs[name]),
         Kind::Constant { value } => NodeState::Constant((*value).into()),
         Kind::Oscillator { options } => NodeState::Oscillator {
             source: crate::voice::oscillator::Oscillator::new(*options),
@@ -263,8 +256,11 @@ fn node_state(
             autoplay,
             ..
         } => NodeState::Clip(Box::new(
-            crate::mixer::state::GraphClip::new(&clips[clip], rate, *looping, *autoplay)
-                .map_err(|error| fail(error.to_string()))?,
+            crate::mixer::state::GraphClip::new(&clips[clip], rate, *looping, *autoplay, streams)
+                .map_err(|error| match error {
+                crate::AudioError::NoVoiceSlot | crate::AudioError::CommandQueueFull => error,
+                _ => fail(error.to_string()),
+            })?,
         )),
         Kind::Granular {
             clip,

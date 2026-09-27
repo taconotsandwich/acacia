@@ -60,12 +60,14 @@ pub(super) fn render_source(
         VoiceSampleSource::Graph(graph) => {
             effective_src_rate = f64::from(shape.sample_rate);
             let mut finished = false;
+            let mut underruns = 0u64;
             for frame in 0..source_frames {
                 let pitch = rates.map_or(pitch, |rates| {
                     (rates[frame] / f64::from(voice.clip_sample_rate)) as f32
                 });
-                let (sample, ended) =
+                let (sample, ended, missing) =
                     graph.sample(shape.dsp_sample.saturating_add(frame as u64), pitch);
+                underruns = underruns.saturating_add(missing);
                 if graph.channels() == 1 {
                     scratch
                         .channel_matched
@@ -89,7 +91,7 @@ pub(super) fn render_source(
             voice.playback_position = voice
                 .playback_position
                 .saturating_add(frames * frame_channels);
-            (finished, 0)
+            (finished, underruns)
         }
         VoiceSampleSource::Granular(granular) => {
             effective_src_rate = f64::from(shape.sample_rate);

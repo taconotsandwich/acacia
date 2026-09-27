@@ -8,9 +8,9 @@ impl GraphRenderer {
         self.rate
     }
 
-    pub(crate) fn sample(&mut self, dsp_sample: u64, pitch: f32) -> ([f32; 2], bool) {
+    pub(crate) fn sample(&mut self, dsp_sample: u64, pitch: f32) -> ([f32; 2], bool, u64) {
         if self.tail_remaining == Some(0) {
-            return ([0.0; 2], true);
+            return ([0.0; 2], true, 0);
         }
         self.pending.apply(dsp_sample, &mut self.input_values);
         let draining = self.tail_remaining.is_some();
@@ -20,12 +20,13 @@ impl GraphRenderer {
                 self.values[node.outputs[0]] = history[*cursor];
             }
         }
+        let mut underruns = 0u64;
         for &index in &self.order {
             let node = &mut self.nodes[index];
             if matches!(node.state, NodeState::Delay { .. }) {
                 continue;
             }
-            let (value, finished) = execute(
+            let (value, finished, missing) = execute(
                 node,
                 &self.values,
                 &self.input_values,
@@ -34,6 +35,7 @@ impl GraphRenderer {
                 pitch,
                 draining,
             );
+            underruns = underruns.saturating_add(missing);
             self.values[node.outputs[0]] = value;
             if node.outputs.len() > 1 {
                 self.values[node.outputs[1]] = finished;
@@ -62,6 +64,7 @@ impl GraphRenderer {
         (
             self.values[self.output].audio(),
             self.tail_remaining == Some(0),
+            underruns,
         )
     }
 
@@ -88,7 +91,7 @@ fn execute(
     dsp_sample: u64,
     pitch: f32,
     draining: bool,
-) -> (Sample, Sample) {
+) -> (Sample, Sample, u64) {
     let read = |index: usize, default: Sample| {
         node.inputs
             .get(index)
@@ -100,6 +103,7 @@ fn execute(
     let trigger = |index| read(index, Sample::Trigger(false)).boolean();
     let audio = |index| read(index, Sample::Audio([0.0; 2])).audio();
     let mut finished = Sample::Trigger(false);
+    let mut underruns = 0;
     let value = match &mut node.state {
         NodeState::Input(index) => inputs[*index],
         NodeState::Constant(value) => *value,
@@ -121,7 +125,8 @@ fn execute(
             if trigger(1) {
                 clip.stop();
             }
-            let (value, ended) = clip.sample(dsp_sample, float(2, 1.0).max(0.0) * pitch);
+            let (value, ended, missing) = clip.sample(dsp_sample, float(2, 1.0).max(0.0) * pitch);
+            underruns = missing;
             finished = Sample::Trigger(ended);
             Sample::Audio(value)
         }
@@ -134,7 +139,7 @@ fn execute(
                 source.key_off();
             }
             if !*playing {
-                return (Sample::Audio([0.0; 2]), finished);
+                return (Sample::Audio([0.0; 2]), finished, 0);
             }
             if node.inputs[2].is_some() {
                 source.seek(
@@ -232,5 +237,5 @@ fn execute(
             *value
         }
     };
-    (value, finished)
+    (value, finished, underruns)
 }

@@ -423,6 +423,7 @@ impl StreamingVoiceConsumer {
             (0, 0)
         };
         StreamingVoiceSource {
+            restart: None,
             ring,
             delivery,
             read_position,
@@ -448,6 +449,7 @@ impl fmt::Debug for StreamingVoiceConsumer {
 }
 
 pub struct StreamingVoiceSource {
+    restart: Option<Box<restart::RestartReader>>,
     drift: Option<Box<DriftController>>,
     ring: Arc<StreamingVoiceRing>,
     delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
@@ -468,6 +470,7 @@ impl StreamingVoiceSource {
 mod monitor;
 pub(crate) mod playback;
 mod read;
+mod restart;
 
 pub use monitor::StreamingVoiceMonitor;
 

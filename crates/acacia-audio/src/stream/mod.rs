@@ -8,6 +8,7 @@ pub mod probe;
 #[cfg(feature = "qoa")]
 pub mod qoa;
 mod refill;
+pub(crate) mod restart;
 pub(crate) mod set;
 pub mod source;
 #[cfg(any(feature = "flac", feature = "mp3"))]

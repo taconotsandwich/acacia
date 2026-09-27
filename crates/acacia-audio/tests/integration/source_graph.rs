@@ -26,6 +26,120 @@ fn play(handle: u64, out: Out<'_, u32>) -> StatusCode {
 }
 
 #[test]
+fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files() {
+    use acacia_audio::{AudioClip, AudioCodec};
+    use acacia_core::AssetId;
+    use acacia_loader::{Handle, UntypedHandle};
+    use acacia_scripting_core::assets::alloc_asset_handle;
+    let (mut world, rx) = super::support::audio_world_with_queue_capacity(16);
+    rx.try_iter().for_each(drop);
+    let asset = Handle::<AudioClip>::new(AssetId::new());
+    asset.set_loading();
+    let mut encoded = super::support::generate_pcm16_wav_bytes(48_000, 1, 100_000);
+    for sample in encoded[44..].as_chunks_mut::<2>().0 {
+        sample.copy_from_slice(&8192i16.to_le_bytes());
+    }
+    asset.set_loaded(AudioClip::streaming_encoded(
+        "missing-graph-source.wav".into(),
+        AudioCodec::Wav,
+        encoded.into(),
+        48_000,
+        1,
+        100_000,
+        100_000.0 / 48_000.0,
+    ));
+    let handle = alloc_asset_handle(UntypedHandle::from_typed(&asset));
+    drop(asset);
+    let mut definition = SourceGraphDefinition::default();
+    definition
+        .node(
+            1,
+            SourceGraphNodeKind::Clip {
+                clip: "stream".into(),
+                channels: 1,
+                looping: false,
+                autoplay: false,
+            },
+        )
+        .node(
+            2,
+            SourceGraphNodeKind::Input {
+                name: "play".into(),
+                signal: GraphSignal::Trigger,
+                default: None,
+            },
+        )
+        .connect(GraphPin::new(2, "out"), GraphPin::new(1, "play"))
+        .output("audio", GraphPin::new(1, "audio"));
+    let bytes = definition.to_runtime_bytes().unwrap();
+    let binding = FfiAudioGraphClip {
+        key: b"stream".as_ptr(),
+        key_length: 6,
+        handle,
+    };
+    let (mut program, mut voice) = (0, 0);
+    let prepared = enter_world(&mut world, |_| {
+        // SAFETY: the graph bytes and the binding are live for the lengths
+        // passed with them, and the binding's key is a live 6-byte string.
+        let status = unsafe {
+            acacia_audio_source_graph_prepare(
+                bytes.as_ptr(),
+                bytes.len() as u32,
+                48_000,
+                0.0,
+                8,
+                &binding,
+                1,
+                Out::from(&mut program),
+            )
+        };
+        release_asset_handle(handle).unwrap();
+        if !cfg!(feature = "wav") {
+            assert_eq!(status, StatusCode::InvalidArgument);
+            assert_eq!(program, 0);
+            return false;
+        }
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(play(program, Out::from(&mut voice)), StatusCode::Ok);
+        assert_eq!(acacia_audio_source_graph_release(program), StatusCode::Ok);
+        // SAFETY: the input name is a live 4-byte string.
+        unsafe {
+            assert_eq!(
+                acacia_audio_graph_trigger(voice, b"play".as_ptr(), 4, 3),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_audio_graph_trigger(voice, b"play".as_ptr(), 4, 8),
+                StatusCode::Ok
+            );
+        }
+        true
+    })
+    .expect("no world is bound");
+    if !prepared {
+        return;
+    }
+    let command = rx.recv().unwrap();
+    #[cfg(feature = "test-support")]
+    {
+        let mut mixer = acacia_audio::testing::MixerEngine::new_from_config(
+            &acacia_audio::AudioConfig::default(),
+        );
+        mixer.apply_command(command).unwrap();
+        let mut output = [0.0; 32];
+        mixer.render(&mut output, 32, 1, 48_000);
+        assert_eq!(&output[..3], &[0.0; 3]);
+        assert!(
+            output[3..]
+                .iter()
+                .all(|sample| (*sample - 0.25).abs() < 1e-6)
+        );
+    }
+    #[cfg(not(feature = "test-support"))]
+    drop(command);
+}
+
+#[test]
 fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
     let mut definition = SourceGraphDefinition::default();
     definition

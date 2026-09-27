@@ -51,10 +51,14 @@ impl StreamingVoiceSource {
 
     /// Whether the producer has queued enough frames to start playback.
     pub(crate) fn is_primed(&self) -> bool {
-        self.ring.primed.load(Ordering::Acquire)
+        self.restart.is_some() || self.ring.primed.load(Ordering::Acquire)
     }
 
     pub(crate) fn synchronize_resample_generation(&mut self) -> Option<bool> {
+        if self.restart.is_some() {
+            self.synchronize_restart();
+            return Some(false);
+        }
         if !self.ring.primed.load(Ordering::Acquire) {
             return None;
         }
@@ -83,6 +87,9 @@ impl StreamingVoiceSource {
     }
 
     pub(crate) fn pull_resample_input(&mut self, requested_frames: usize) -> StreamingRead {
+        if self.restart.is_some() {
+            return self.pull_restart_input(requested_frames);
+        }
         let requested_frames = requested_frames.min(self.ring.capacity_frames);
         let missing_frames = requested_frames.saturating_sub(self.decoded_frames);
         let frames_to_pull = if self.input_ended { 0 } else { missing_frames };
@@ -149,7 +156,7 @@ impl StreamingVoiceSource {
         src_rate: f64,
         dst_rate: u32,
     ) {
-        if !self.ring.primed.load(Ordering::Acquire)
+        if !self.is_primed()
             || self.input_ended
             || missing_output_frames == 0
             || src_rate <= 0.0
@@ -185,7 +192,7 @@ impl StreamingVoiceSource {
         self.read_interleaved_inner(output, requested_frames, false, true, after_first_frame)
     }
 
-    fn read_interleaved_inner(
+    pub(super) fn read_interleaved_inner(
         &mut self,
         output: &mut [f32],
         requested_frames: usize,

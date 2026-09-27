@@ -1,0 +1,253 @@
+use super::*;
+use crate::{
+    AudioCodec,
+    mixer::{diagnostics::AudioDiagnostics, reclaim::reclaim_channel, state::GraphClip},
+};
+
+fn clip(frames: usize, rate: u32) -> (AudioClip, Vec<f32>) {
+    let samples: Vec<_> = (0..frames)
+        .map(|i| 0.2 + (i as f32 * 0.013).sin() * 0.1)
+        .collect();
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: rate,
+        bits_per_sample: 32,
+        sample_format: hound::SampleFormat::Float,
+    };
+    let mut writer = hound::WavWriter::new(&mut bytes, spec).unwrap();
+    for &sample in &samples {
+        writer.write_sample(sample).unwrap();
+    }
+    writer.finalize().unwrap();
+    (
+        AudioClip::streaming_encoded(
+            "graph.wav".into(),
+            AudioCodec::Wav,
+            bytes.into_inner().into(),
+            rate,
+            1,
+            frames as u64,
+            frames as f64 / f64::from(rate),
+        ),
+        samples,
+    )
+}
+
+#[test]
+fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof() {
+    let (_, reclaims) = reclaim_channel(4);
+    let diagnostics = AudioDiagnostics::default();
+    let driver = StreamDriver::new(4, diagnostics.clone(), reclaims).unwrap();
+    let context = GraphStreamContext {
+        driver: &driver,
+        buffers: StreamBufferOptions {
+            ring_ms: 100,
+            decode_frames: 128,
+        },
+    };
+    let (clip, expected) = clip(500, 1000);
+    let mut source = GraphClip::new(&clip, 1000, false, true, Some(context)).unwrap();
+    // Retrigger before the worker can acknowledge every request. Each opening
+    // must remain available even when several intermediate replies are stale.
+    for _ in 0..12 {
+        let mut actual = [0.0; 8];
+        let operations = crate::test_allocation::measure_memory_operations(|| {
+            source.restart();
+            for value in &mut actual {
+                let (frame, finished, missing) = source.sample(0, 1.0);
+                assert!(!finished);
+                assert_eq!(missing, 0);
+                *value = frame[0];
+            }
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        assert_eq!(actual, expected[..8]);
+    }
+    for _ in 0..2 {
+        source.restart();
+        let mut actual = Vec::new();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "stream worker did not make progress"
+            );
+            let (frame, finished, missing) = source.sample(actual.len() as u64, 1.0);
+            if missing != 0 {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+                continue;
+            }
+            actual.push(frame[0]);
+            if finished {
+                break;
+            }
+        }
+        assert_eq!(actual, expected);
+    }
+    drop(source);
+    driver.shutdown();
+}
+
+#[test]
+fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary() {
+    let (_, reclaims) = reclaim_channel(4);
+    let driver = StreamDriver::new(4, AudioDiagnostics::default(), reclaims).unwrap();
+    let context = GraphStreamContext {
+        driver: &driver,
+        buffers: StreamBufferOptions {
+            ring_ms: 100,
+            decode_frames: 128,
+        },
+    };
+    for frames in [0, 7, 100, 213] {
+        let (clip, expected) = clip(frames, 1000);
+        let mut source = GraphClip::new(&clip, 1000, true, true, Some(context)).unwrap();
+        let mut rendered = 0;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while rendered < frames * 3 {
+            assert!(std::time::Instant::now() < deadline);
+            let (value, finished, missing) = source.sample(rendered as u64, 1.0);
+            if missing != 0 {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+                continue;
+            }
+            assert!(!finished);
+            assert_eq!(value[0], expected[rendered % frames]);
+            rendered += 1;
+        }
+        if frames == 0 {
+            assert_eq!(source.sample(0, 1.0), ([0.0; 2], true, 0));
+        }
+    }
+    driver.shutdown();
+}
+
+#[test]
+fn graph_stream_nodes_share_the_global_stream_limit_and_drop_without_callback_destruction() {
+    use crate::*;
+    let (clip, expected) = clip(20_000, 48_000);
+    let mut definition = SourceGraphDefinition::default();
+    definition
+        .node(
+            1,
+            SourceGraphNodeKind::Clip {
+                clip: "long".into(),
+                channels: 1,
+                looping: false,
+                autoplay: true,
+            },
+        )
+        .output("audio", GraphPin::new(1, "audio"));
+    let graph = definition
+        .prepare(48_000, SourceGraphOptions::default(), |_| {
+            Some(Arc::new(clip.clone()))
+        })
+        .unwrap();
+    let config = AudioConfig {
+        max_stream_voices: 1,
+        stream_ring_ms: 100,
+        ..Default::default()
+    };
+    let (tx, rx) = crossbeam_channel::bounded(16);
+    let mut audio = AudioState::new(tx, &config);
+    let mut mixer = crate::mixer::MixerEngine::new_from_config(&config);
+    let voice = audio.play(&graph, &PlayOptions::default()).unwrap();
+    assert!(matches!(
+        audio.play(&graph, &PlayOptions::default()),
+        Err(AudioError::NoVoiceSlot)
+    ));
+    let mut output = [0.0; 32];
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        mixer.apply_command(rx.recv().unwrap()).unwrap();
+        mixer.render(&mut output, 32, 1, 48_000);
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(output, expected[..32]);
+    audio.stop(voice, Fade::NONE).unwrap();
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        mixer.apply_command(rx.recv().unwrap()).unwrap();
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+}
+
+#[test]
+fn stale_worker_replies_cannot_replace_a_new_prefix_or_clear_retained_samples() {
+    use crate::voice::stream::{StreamingReadStatus, streaming_voice_with_latency};
+    let (mut producer, consumer) = streaming_voice_with_latency(1000, 1, 100).unwrap();
+    let mut source = consumer.claim();
+    let signal = Arc::new(RestartSignal::default());
+    let first = signal.request();
+    source.set_restart_prefix(Arc::from([0.1, 0.2, 0.3, 0.4]), Arc::clone(&signal), first);
+    producer.write_interleaved(&[0.9; 30]);
+    signal.publish(first, producer.generation());
+    source.restart();
+    let current = signal.requested();
+    signal.publish(first, producer.generation());
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        assert_eq!(source.synchronize_resample_generation(), Some(false));
+        let read = source.pull_resample_input(8);
+        assert_eq!(read.frames_read, 4);
+        assert_eq!(read.status, StreamingReadStatus::Running);
+        assert_eq!(source.resample_input(), [0.1, 0.2, 0.3, 0.4]);
+        source.discard_resample_input(2);
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    let generation = producer.flush();
+    producer.write_interleaved(&[0.5, 0.6]);
+    producer.finish();
+    signal.publish(current, generation);
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        assert_eq!(source.synchronize_resample_generation(), Some(false));
+        let read = source.pull_resample_input(8);
+        assert_eq!(read.frames_read, 2);
+        assert_eq!(read.status, StreamingReadStatus::Ended);
+        assert_eq!(source.resample_input(), [0.3, 0.4, 0.5, 0.6]);
+        source.discard_resample_input(4);
+        assert!(source.resample_input_drained());
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+}
+
+#[test]
+fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
+    let (_, reclaims) = reclaim_channel(4);
+    let driver = StreamDriver::new(4, AudioDiagnostics::default(), reclaims).unwrap();
+    let context = GraphStreamContext {
+        driver: &driver,
+        buffers: StreamBufferOptions {
+            ring_ms: 20,
+            decode_frames: 128,
+        },
+    };
+    let (streamed, samples) = clip(2000, 44_100);
+    let buffered = AudioClip::buffered(samples.into(), 44_100, 1, 2000, 2000.0 / 44_100.0);
+    for pitch in [0.5, 1.0, 1.5, 4.0] {
+        let mut streamed = GraphClip::new(&streamed, 48_000, false, true, Some(context)).unwrap();
+        let mut buffered = GraphClip::new(&buffered, 48_000, false, true, None).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let mut rendered = 0;
+        loop {
+            assert!(std::time::Instant::now() < deadline);
+            let (actual, ended, missing) = streamed.sample(rendered, pitch);
+            // The offline loop may outrun the worker. This fixture is strictly
+            // positive, so silence identifies a missing output frame even when
+            // a sub-unity rate has not accumulated one whole missing source frame.
+            if missing != 0 || (actual == [0.0; 2] && !ended) {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+                continue;
+            }
+            let (expected, expected_end, _) = buffered.sample(rendered, pitch);
+            assert!(
+                (actual[0] - expected[0]).abs() < 1e-6,
+                "pitch {pitch}, frame {rendered}: {actual:?} vs {expected:?}"
+            );
+            assert_eq!(ended, expected_end);
+            rendered += 1;
+            if ended {
+                break;
+            }
+        }
+    }
+    driver.shutdown();
+}

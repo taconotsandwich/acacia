@@ -11,9 +11,24 @@ impl AudioState {
         replacement: bool,
     ) -> Result<AudioCommand, AudioError> {
         if let StartSource::Graph(graph) = source {
+            let driver = graph
+                .0
+                .has_streams()
+                .then(|| self.stream_driver())
+                .transpose()?;
+            let context =
+                driver
+                    .as_deref()
+                    .map(|driver| crate::stream::restart::GraphStreamContext {
+                        driver,
+                        buffers: crate::StreamBufferOptions {
+                            ring_ms: self.runtime_config.stream_ring_ms,
+                            decode_frames: self.runtime_config.stream_decode_frames,
+                        },
+                    });
             return Ok(AudioCommand::PlaySourceGraph {
                 voice_id,
-                graph: Box::new(graph.0.instantiate()?),
+                graph: Box::new(graph.0.instantiate(context)?),
                 start,
             });
         }
@@ -46,25 +61,8 @@ impl AudioState {
                 encoded,
             } => {
                 use crate::stream::source::StreamSource;
-                use crate::stream::worker::{StreamDriver, StreamOpen};
-                if self.streams.is_none() {
-                    let capacity = self.runtime_config.max_stream_voices as usize;
-                    #[cfg(not(target_arch = "wasm32"))]
-                    if let Some(control) = &self.runtime_control {
-                        self.streams = Some(control.stream_driver(
-                            capacity,
-                            self.diagnostics.clone(),
-                            self.reclaim_rx.clone(),
-                        )?);
-                    }
-                    if self.streams.is_none() {
-                        self.streams = Some(Arc::new(StreamDriver::new(
-                            capacity,
-                            self.diagnostics.clone(),
-                            self.reclaim_rx.clone(),
-                        )?));
-                    }
-                }
+                use crate::stream::worker::StreamOpen;
+                let driver = self.stream_driver()?;
                 let source = match encoded {
                     Some(bytes) => StreamSource::Bytes(Arc::clone(bytes)),
                     None => StreamSource::Path(path.clone()),
@@ -82,7 +80,6 @@ impl AudioState {
                     loop_region: start.loop_region.clone(),
                     total_frames: clip.frames,
                 };
-                let driver = self.streams.as_ref().expect("stream driver initialized");
                 let (stream, release) = if replacement {
                     driver.reopen(open)
                 } else {
@@ -100,5 +97,29 @@ impl AudioState {
                 })
             }
         }
+    }
+    fn stream_driver(&mut self) -> Result<Arc<crate::stream::worker::StreamDriver>, AudioError> {
+        use crate::stream::worker::StreamDriver;
+        if self.streams.is_none() {
+            let capacity = self.runtime_config.max_stream_voices as usize;
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(control) = &self.runtime_control {
+                self.streams = Some(control.stream_driver(
+                    capacity,
+                    self.diagnostics.clone(),
+                    self.reclaim_rx.clone(),
+                )?);
+            }
+            if self.streams.is_none() {
+                self.streams = Some(Arc::new(StreamDriver::new(
+                    capacity,
+                    self.diagnostics.clone(),
+                    self.reclaim_rx.clone(),
+                )?));
+            }
+        }
+        Ok(Arc::clone(
+            self.streams.as_ref().expect("stream driver initialized"),
+        ))
     }
 }
