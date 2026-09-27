@@ -80,6 +80,7 @@ impl AudioState {
                 .max()
                 .unwrap_or(self.clock.current_samples()),
             fade,
+            fade_at: None,
             rate,
             stopping: false,
         };

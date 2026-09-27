@@ -27,6 +27,8 @@ mod routing;
 mod snapshots;
 #[path = "runtime/timing.rs"]
 mod timing;
+#[path = "runtime/transition_schedule.rs"]
+mod transition_schedule;
 
 struct Harness {
     events: AudioEvents,

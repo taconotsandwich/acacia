@@ -5,6 +5,7 @@ use crate::{Fade, PlaybackState};
 impl MixerEngine {
     pub(super) fn install_transition(&mut self, mut group: Box<VoiceTransition>) {
         let now = self.clock.current_samples();
+        let mut restoring = false;
         // A newer seek supersedes a queued seek and inherits the original
         // sounding voices. Neither replacement group has rendered yet.
         for slot in &mut self.transitions {
@@ -13,6 +14,7 @@ impl MixerEngine {
                 .is_some_and(|previous| group.old.iter().any(|id| previous.contains(*id)))
             {
                 let mut previous = slot.take().expect("matched transition");
+                restoring = previous.fade_at.is_none();
                 std::mem::swap(&mut group.old, &mut previous.old);
                 previous.report(PlaybackState::Stopped, now);
                 self.reclaimer
@@ -47,23 +49,28 @@ impl MixerEngine {
             if let Some(scheduled) = self.scheduled_voices.get_mut(&id) {
                 group.at = group.at.max(scheduled.dsp_sample);
             }
-            if let Some(voice) = self.active_voices.get_mut(&id)
-                && voice
+            sounding |= self.active_voices.get_mut(&id).is_some_and(|voice| {
+                voice
                     .group_start
                     .as_ref()
                     .is_none_or(|gate| gate.sample().is_some())
-            {
-                sounding = true;
-                voice.seek_ramp = FadeState::new_transition(
-                    voice.seek_ramp.current,
-                    0.0,
-                    duration,
-                    group.fade.shape,
-                );
-            }
+            });
         }
         if sounding {
             group.at = group.at.max(now.saturating_add(u64::from(duration)));
+        }
+        group.fade_at = Some(group.at.saturating_sub(u64::from(duration)).max(now));
+        if restoring && group.fade_at.is_some_and(|at| at > now) {
+            for id in &group.old {
+                if let Some(voice) = self.active_voices.get_mut(id) {
+                    voice.seek_ramp = FadeState::new_transition(
+                        voice.seek_ramp.current,
+                        1.0,
+                        duration,
+                        group.fade.shape,
+                    );
+                }
+            }
         }
         group.report(PlaybackState::Scheduled, now);
         self.transitions[index] = Some(group);
@@ -75,7 +82,7 @@ impl MixerEngine {
             .flatten()
             .filter(|group| !group.stopping)
             .flat_map(|group| {
-                std::iter::once(group.at).chain(
+                std::iter::once(group.at).chain(group.fade_at).chain(
                     group
                         .voices
                         .iter()
@@ -89,11 +96,25 @@ impl MixerEngine {
 
     pub(super) fn apply_transitions_at(&mut self, sample: u64) {
         for index in 0..self.transitions.len() {
-            let Some(group) = self.transitions[index].as_ref() else {
+            let Some(group) = self.transitions[index].as_mut() else {
                 continue;
             };
             if group.stopping {
                 continue;
+            }
+            if group.fade_at.is_some_and(|at| at <= sample) {
+                group.fade_at = None;
+                let duration = group.fade.duration_samples(self.output_sample_rate);
+                for id in &group.old {
+                    if let Some(voice) = self.active_voices.get_mut(id) {
+                        voice.seek_ramp = FadeState::new_transition(
+                            voice.seek_ramp.current,
+                            0.0,
+                            duration,
+                            group.fade.shape,
+                        );
+                    }
+                }
             }
             if let Some((id, stop)) = group.voices.iter().flatten().find_map(|voice| {
                 voice

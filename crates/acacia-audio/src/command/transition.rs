@@ -8,6 +8,7 @@ pub struct VoiceTransition {
     pub(crate) old: Box<[VoiceId]>,
     pub(crate) start: Arc<crate::voice::group::GroupStart>,
     pub(crate) at: u64,
+    pub(crate) fade_at: Option<u64>,
     pub(crate) fade: Fade,
     pub(crate) rate: u32,
     pub(crate) stopping: bool,
