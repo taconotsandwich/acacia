@@ -1594,6 +1594,12 @@ params = [
 ]
 
 [[functions]]
+name = "acacia_audio_event_is_runtime_owned"
+package = "acacia-audio"
+returns = "u8"
+params = [{ name = "id", type = "u32" }]
+
+[[functions]]
 name = "acacia_audio_event_get_paused"
 package = "acacia-audio"
 returns = "u8"

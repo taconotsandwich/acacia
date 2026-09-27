@@ -4,6 +4,8 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::{collections::HashMap, sync::Arc};
 
+#[path = "runtime/commands.rs"]
+mod commands;
 #[path = "runtime/effects.rs"]
 mod effects;
 #[cfg(feature = "ffi")]

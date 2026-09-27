@@ -35,11 +35,10 @@ internal static class AudioEventDispatcher
         return instance;
     }
 
-    private static unsafe bool TryGetProgrammerInstance(uint id, out AudioEventInstance instance)
+    private static bool TryGetProgrammerInstance(uint id, out AudioEventInstance instance)
     {
         if (TryGetInstance(id, out instance)) return true;
-        uint parent;
-        if (NativeMethods.acacia_audio_event_get_parent(id, (IntPtr)(&parent)) != StatusCode.Ok || parent == 0)
+        if (NativeMethods.acacia_audio_event_is_runtime_owned(id) != 1)
             return false;
         instance = GetOrRegisterBorrowed(id);
         return true;

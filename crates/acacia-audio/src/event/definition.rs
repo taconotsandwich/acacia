@@ -67,6 +67,7 @@ impl AudioEventDefinition {
             Instrument::Single { clip } => vec![clip],
             Instrument::Nested { event, .. } => vec![event],
             Instrument::Snapshot { snapshot, .. } => vec![snapshot],
+            Instrument::Command { command } => command.event_mut().into_iter().collect(),
             Instrument::Multi { clips, .. } | Instrument::Scatterer { clips, .. } => {
                 clips.iter_mut().collect()
             }
@@ -112,14 +113,14 @@ impl AudioEventDefinition {
         nested_field("instrument", self.instrument.validate())?;
         if matches!(
             self.instrument,
-            Instrument::Nested { .. } | Instrument::Snapshot { .. }
+            Instrument::Nested { .. } | Instrument::Snapshot { .. } | Instrument::Command { .. }
         ) && (!self.effects.is_empty()
             || !self.sends.is_empty()
             || !self.modulators.is_empty()
             || self.timeline != Timeline::default())
         {
             return Err(AudioError::InvalidEvent(
-                "nested and snapshot instruments cannot hold voice presets or timeline markers/regions"
+                "nested, snapshot and command instruments cannot hold voice presets or timeline markers/regions"
                     .into(),
             ));
         }

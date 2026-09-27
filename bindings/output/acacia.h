@@ -2120,6 +2120,7 @@ acacia_status_code acacia_audio_event_resume(uint32_t id);
 acacia_status_code acacia_audio_event_release(uint32_t id);
 uint8_t acacia_audio_event_is_released(uint32_t id);
 uint8_t acacia_audio_event_get_state(uint32_t id);
+uint8_t acacia_audio_event_is_runtime_owned(uint32_t id);
 uint8_t acacia_audio_event_get_paused(uint32_t id);
 float acacia_audio_event_get_volume(uint32_t id);
 acacia_status_code acacia_audio_event_set_volume(uint32_t id, float volume);

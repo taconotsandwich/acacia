@@ -31,6 +31,12 @@ fn unity() -> f32 {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Instrument {
+    /// Execute one action and finish. Start actions pass quantization to the
+    /// launched event; control actions execute on the first update at or after
+    /// the requested DSP boundary. Pause defers execution.
+    Command {
+        command: super::EventCommand,
+    },
     /// Hold a shared snapshot until stopped, keyed off, or the optional duration
     /// elapses. Each event owns a claim; only the last release fades the mix out.
     /// Concurrent claims share the first activation's timing. Pause freezes the
@@ -73,6 +79,7 @@ pub enum Instrument {
 impl Instrument {
     pub fn validate(&self) -> Result<(), AudioError> {
         match self {
+            Self::Command { command } => command.validate(),
             Self::Snapshot {
                 snapshot,
                 duration_seconds,
@@ -87,16 +94,7 @@ impl Instrument {
             }
             Self::Nested { event, parameters } => {
                 non_empty("event", event)?;
-                if parameters.len() > 64
-                    || parameters
-                        .iter()
-                        .any(|(name, value)| name.is_empty() || !value.is_finite())
-                {
-                    return Err(AudioError::InvalidEvent(
-                        "nested parameters: at most 64 named finite values are supported".into(),
-                    ));
-                }
-                Ok(())
+                super::reference::validate_overrides(parameters)
             }
             Self::Layered { layers } => {
                 if layers.is_empty() || layers.len() > crate::command::MAX_GROUP_VOICES {

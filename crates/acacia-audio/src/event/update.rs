@@ -64,7 +64,9 @@ impl AudioEvents {
             };
             self.updating += 1;
             let first_new_id = self.next_id;
-            let result = if matches!(instance.definition.instrument, Instrument::Snapshot { .. }) {
+            let result = if matches!(instance.definition.instrument, Instrument::Command { .. }) {
+                self.update_command_instrument(id, &mut instance, beat, &mut resolve_event)
+            } else if matches!(instance.definition.instrument, Instrument::Snapshot { .. }) {
                 self.update_snapshot_instrument(
                     id,
                     &mut instance,
@@ -96,9 +98,7 @@ impl AudioEvents {
                     .range(AudioEventId(first_new_id)..)
                     .map(|(id, _)| *id),
             );
-            if !(instance.released && instance.state == EventState::Stopped) {
-                self.instances.insert(id, instance);
-            }
+            self.store_updated(id, instance);
         }
         let parents: Vec<_> = self
             .instances
@@ -112,9 +112,7 @@ impl AudioEvents {
                 continue;
             };
             self.refresh_nested(id, &mut instance);
-            if !(instance.released && instance.state == EventState::Stopped) {
-                self.instances.insert(id, instance);
-            }
+            self.store_updated(id, instance);
         }
         audio.reconcile_voices();
     }
@@ -368,6 +366,7 @@ impl AudioEvents {
                 Instrument::Programmer { .. }
                 | Instrument::Layered { .. }
                 | Instrument::Nested { .. }
+                | Instrument::Command { .. }
                 | Instrument::Snapshot { .. } => unreachable!(),
             };
             instance.pending_clip = Some(resolve(path)?);

@@ -182,6 +182,7 @@ public class AudioEventDispatcherTests : IDisposable
         Assert.Equal(1, hits);
         Assert.Throws<ObjectDisposedException>(() => child.Child);
         Assert.Throws<ObjectDisposedException>(() => child.Parent);
+        Assert.Throws<ObjectDisposedException>(() => child.IsRuntimeOwned);
         var nextView = new AudioEventInstance(19, "nested/voice", ownsInstance: false);
         AudioEventDispatcher.Register(nextView);
         using var nextCallback = nextView.OnMarker(_ => hits++);

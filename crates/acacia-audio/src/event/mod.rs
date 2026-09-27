@@ -4,6 +4,8 @@
 
 pub mod automation;
 mod automation_runtime;
+mod command;
+mod command_runtime;
 pub mod definition;
 mod effects;
 pub(crate) mod forward;
@@ -17,6 +19,7 @@ pub mod parameter;
 mod parameter_value;
 mod parameters;
 mod progress;
+mod reference;
 mod routing;
 pub mod runtime;
 mod selection;
@@ -30,6 +33,7 @@ pub use notices::AudioNotice;
 pub use runtime::AudioEvents;
 
 pub use automation::{Automation, AutomationTarget};
+pub use command::EventCommand;
 pub use definition::{AudioEventDefinition, AudioEventLoader, StealingMode};
 pub use instrument::{EventLayer, Instrument, SelectionMode};
 pub use parameter::{BuiltinParameter, ParameterDefinition, ParameterFlags, ParameterKind};

@@ -35,6 +35,7 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
+    pub(super) auto_release: bool,
     pub(super) snapshot: super::snapshot_runtime::SnapshotState,
     pub(super) nested: super::nested::NestedState,
     pub(super) inherited: super::nested::InheritedControls,
@@ -77,6 +78,7 @@ pub struct EventInstance {
 impl EventInstance {
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
+            auto_release: false,
             nested: Default::default(),
             snapshot: Default::default(),
             inherited: Default::default(),
@@ -136,7 +138,13 @@ impl EventInstance {
         self.nested.parent
     }
 
-    /// Asset reference used by a nested instrument, or an empty string for a root.
+    /// Runtime-owned events may be controlled but cannot be restarted or
+    /// released by a caller. They are retained until their playback finishes.
+    pub fn is_runtime_owned(&self) -> bool {
+        self.auto_release || self.nested.parent.is_some()
+    }
+
+    /// Asset reference used by a nested or command instrument; empty for a root.
     pub fn asset_reference(&self) -> &str {
         &self.nested.reference
     }

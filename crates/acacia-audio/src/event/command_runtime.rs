@@ -1,0 +1,135 @@
+use std::sync::Arc;
+
+use acacia_loader::{Handle, HandleState};
+
+use super::parameter_value::{ParameterValue, invalid};
+use super::{
+    AudioEventDefinition, AudioEventId, AudioEvents, EventCommand, EventInstance, EventState,
+    Instrument, ParameterFlags,
+};
+use crate::{AudioError, BeatClock, Quantization};
+
+impl AudioEvents {
+    pub(super) fn update_command_instrument(
+        &mut self,
+        id: AudioEventId,
+        instance: &mut EventInstance,
+        beat: &BeatClock,
+        resolve: &mut impl FnMut(&str) -> Result<Handle<AudioEventDefinition>, AudioError>,
+    ) -> Result<(), AudioError> {
+        if matches!(instance.state, EventState::Created | EventState::Stopped) {
+            return Ok(());
+        }
+        if instance.state == EventState::Stopping || instance.key_off {
+            self.finish_instance(id, instance);
+            return Ok(());
+        }
+        if instance.paused() {
+            return Ok(());
+        }
+        let source = Arc::clone(&instance.definition);
+        let Instrument::Command { command } = &source.instrument else {
+            unreachable!()
+        };
+        let definition = if let Some(path) = command.event() {
+            if instance.nested.pending.is_none() {
+                instance.nested.pending = Some(resolve(path)?);
+            }
+            let handle = instance
+                .nested
+                .pending
+                .as_ref()
+                .expect("command event handle");
+            if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+                return Err(AudioError::InvalidEvent(handle.error().map_or_else(
+                    || "command event asset is missing".into(),
+                    |error| error.to_string(),
+                )));
+            }
+            let Some(definition) = handle.get() else {
+                return Ok(());
+            };
+            Some(definition)
+        } else {
+            None
+        };
+        if let EventCommand::StartEvent { event, parameters } = command {
+            let launched = self.start_referenced(
+                instance,
+                definition.expect("resolved event"),
+                event,
+                parameters,
+            )?;
+            self.instances
+                .get_mut(&launched)
+                .expect("launched event")
+                .auto_release = true;
+        } else {
+            let start = *instance.start_sample.get_or_insert_with(|| {
+                beat.quantize(instance.requested_start.unwrap_or(Quantization::Immediate))
+            });
+            if start > beat.clock_sample() {
+                return Ok(());
+            }
+            match command {
+                EventCommand::StopEvent { fade, .. } => {
+                    let definition = definition.expect("resolved event");
+                    for target in self
+                        .instances
+                        .values_mut()
+                        .chain(std::iter::once(&mut *instance))
+                    {
+                        if Arc::ptr_eq(&target.definition, &definition)
+                            && target.state != EventState::Stopped
+                        {
+                            target.state = EventState::Stopping;
+                            target.stop_fade = *fade;
+                            target.reset_parameters();
+                        }
+                    }
+                }
+                EventCommand::SetParameter {
+                    parameter, value, ..
+                } => {
+                    let definition = definition.expect("resolved event");
+                    let (index, parameter) = definition
+                        .parameters
+                        .iter()
+                        .enumerate()
+                        .find(|(_, item)| &item.name == parameter)
+                        .ok_or_else(|| invalid("unknown command target parameter"))?;
+                    ParameterValue::new(parameter).set(parameter, *value)?;
+                    if parameter.flags.contains(ParameterFlags::GLOBAL) {
+                        self.set_global_parameter(&parameter.name, *value)?;
+                    } else {
+                        for target in self
+                            .instances
+                            .values_mut()
+                            .chain(std::iter::once(&mut *instance))
+                        {
+                            if Arc::ptr_eq(&target.definition, &definition) {
+                                target.parameters[index].set(parameter, *value)?;
+                            }
+                        }
+                    }
+                }
+                EventCommand::SetGlobalParameter { parameter, value } => {
+                    self.set_global_parameter(parameter, *value)?;
+                }
+                EventCommand::StartEvent { .. } => unreachable!(),
+            }
+        }
+        self.finish_instance(id, instance);
+        Ok(())
+    }
+
+    pub(super) fn store_updated(&mut self, id: AudioEventId, instance: EventInstance) {
+        if (instance.released || instance.auto_release) && instance.state == EventState::Stopped {
+            if instance.auto_release {
+                self.retired_definitions.insert(id, instance.definition);
+            }
+        } else {
+            self.instances.insert(id, instance);
+        }
+    }
+}

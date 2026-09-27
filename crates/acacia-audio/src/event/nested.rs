@@ -5,7 +5,6 @@ use acacia_loader::{Handle, HandleState};
 use super::parameter_value::invalid;
 use super::{
     AudioEventDefinition, AudioEventId, AudioEvents, EventInstance, EventState, Instrument,
-    ParameterFlags,
 };
 use crate::{AudioError, AudioMixer, Placement};
 
@@ -71,7 +70,7 @@ impl AudioEvents {
         let instance = self.instance_mut(id)?;
         if matches!(
             instance.definition.instrument,
-            Instrument::Nested { .. } | Instrument::Snapshot { .. }
+            Instrument::Nested { .. } | Instrument::Snapshot { .. } | Instrument::Command { .. }
         ) {
             return Err(invalid("this instrument has no voices to configure"));
         }
@@ -124,62 +123,9 @@ impl AudioEvents {
             let Some(definition) = handle.get() else {
                 return Ok(());
             };
-            if instance.nested.ancestors.len() >= 15
-                || Arc::ptr_eq(&definition, &instance.definition)
-                || instance
-                    .nested
-                    .ancestors
-                    .iter()
-                    .any(|ancestor| Arc::ptr_eq(ancestor, &definition))
-            {
-                return Err(invalid("nested event cycle or depth greater than sixteen"));
-            }
-            definition.validate()?;
-            for (name, value) in parameters {
-                let parameter = definition
-                    .parameters
-                    .iter()
-                    .find(|parameter| &parameter.name == name)
-                    .ok_or_else(|| invalid("unknown nested parameter override"))?;
-                if parameter.flags.contains(ParameterFlags::GLOBAL) {
-                    return Err(invalid("nested parameter overrides must be local"));
-                }
-                let mut current = super::parameter_value::ParameterValue::new(parameter);
-                current.set(parameter, *value)?;
-            }
-            let new_globals: Vec<_> = definition
-                .parameters
-                .iter()
-                .filter(|parameter| {
-                    parameter.flags.contains(ParameterFlags::GLOBAL)
-                        && !self.globals.contains_key(&parameter.name)
-                })
-                .map(|parameter| parameter.name.clone())
-                .collect();
-            let child = self.create(definition)?;
-            if let Err(error) = self.start(
-                child,
-                instance
-                    .requested_start
-                    .unwrap_or(crate::Quantization::Immediate),
-            ) {
-                self.instances.remove(&child);
-                for name in new_globals {
-                    self.globals.remove(&name);
-                }
-                return Err(error);
-            }
-            for (name, value) in parameters {
-                self.set_parameter(child, name, *value)?;
-            }
+            let child = self.start_referenced(instance, definition, event, parameters)?;
             let child_instance = self.instances.get_mut(&child).expect("created child");
             child_instance.nested.parent = Some(id);
-            child_instance.nested.reference.clone_from(event);
-            child_instance.nested.ancestors = instance.nested.ancestors.clone();
-            child_instance
-                .nested
-                .ancestors
-                .push(Arc::clone(&instance.definition));
             instance.nested.child = Some(child);
             instance.nested.pending = None;
             instance.spawned = 1;

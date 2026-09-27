@@ -131,6 +131,12 @@ pub extern "C" fn acacia_audio_event_get_state(id: u32) -> u8 {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_is_runtime_owned(id: u32) -> u8 {
+    read(|events| Ok(u8::from(instance(events, id)?.is_runtime_owned())))
+        .unwrap_or(super::FFI_ERROR_BOOL)
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_volume(id: u32) -> f32 {
     read(|events| Ok(instance(events, id)?.volume())).unwrap_or(f32::NAN)
 }

@@ -112,8 +112,8 @@ impl AudioEvents {
         quantization: Quantization,
     ) -> Result<(), AudioError> {
         let instance = self.instance_mut(id)?;
-        if instance.nested.parent.is_some() {
-            return Err(invalid("a nested event is started by its parent"));
+        if instance.is_runtime_owned() {
+            return Err(invalid("a runtime-owned event cannot be restarted"));
         }
         if !matches!(instance.state, EventState::Created | EventState::Stopped) {
             return Err(invalid("event already started"));
@@ -207,8 +207,8 @@ impl AudioEvents {
     }
     pub fn release(&mut self, id: AudioEventId) -> Result<(), AudioError> {
         let instance = self.instance_mut(id)?;
-        if instance.nested.parent.is_some() {
-            return Err(invalid("a nested event is owned by its parent"));
+        if instance.is_runtime_owned() {
+            return Err(invalid("a runtime-owned event cannot be released"));
         }
         instance.released = true;
         if matches!(instance.state, EventState::Created | EventState::Stopped) {
@@ -286,10 +286,13 @@ impl AudioEvents {
         let instance = self.instance_mut(id)?;
         if matches!(
             instance.definition.instrument,
-            Instrument::Scatterer { .. } | Instrument::Layered { .. } | Instrument::Snapshot { .. }
+            Instrument::Scatterer { .. }
+                | Instrument::Layered { .. }
+                | Instrument::Snapshot { .. }
+                | Instrument::Command { .. }
         ) {
             return Err(invalid(
-                "scatterer, layered and snapshot events have no seekable timeline",
+                "scatterer, layered, snapshot and command events have no seekable timeline",
             ));
         }
         let child = instance.nested.child;

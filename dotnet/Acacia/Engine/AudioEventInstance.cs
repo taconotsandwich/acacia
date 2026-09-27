@@ -63,6 +63,11 @@ public sealed class AudioEventInstance : IDisposable
 
     public bool IsReleased => _released || AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_released(Id), "Audio event ownership read failed");
 
+    public bool IsRuntimeOwned
+    {
+        get { ThrowIfReleased(); return AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_runtime_owned(Id), "Audio event ownership read failed"); }
+    }
+
     public EventState State
     {
         get

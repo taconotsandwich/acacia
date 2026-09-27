@@ -334,6 +334,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_event_resume,
         acacia_audio_event_release,
         acacia_audio_event_is_released,
+        acacia_audio_event_is_runtime_owned,
         acacia_audio_event_get_state,
         acacia_audio_event_get_child,
         acacia_audio_event_get_parent,
