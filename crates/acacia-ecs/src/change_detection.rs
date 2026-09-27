@@ -8,6 +8,7 @@ use crate::archetype::{ActivityBits, RowActivation};
 pub(crate) const CHANGE_CHUNK_ROWS: usize = 64;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct ChangeCursor(u64);
 
 impl ChangeCursor {

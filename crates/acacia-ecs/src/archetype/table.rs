@@ -574,10 +574,7 @@ impl ArchetypeTable {
             .get_mut(&component)
             .expect("component enable targets a column the table has")
             .activity_mut();
-        activity.set_inactive(row, !enabled);
-        if row_active {
-            activity.stamp(row, enabled, cursor);
-        }
+        activity.set_enabled(row, enabled, row_active, cursor);
     }
 
     /// Record that the row just became active or inactive, along with each of

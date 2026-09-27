@@ -78,6 +78,19 @@ impl ActivityBits {
         self.set_bit(row, inactive);
     }
 
+    pub(crate) fn set_enabled(
+        &mut self,
+        row: usize,
+        enabled: bool,
+        row_active: bool,
+        cursor: ChangeCursor,
+    ) {
+        self.set_inactive(row, !enabled);
+        if row_active {
+            self.stamp(row, enabled, cursor);
+        }
+    }
+
     pub(crate) fn activation(&self, row: usize) -> RowActivation {
         self.activation[row]
     }
@@ -150,3 +163,7 @@ impl ActivityBits {
 #[cfg(test)]
 #[path = "../tests/archetype/activity/mod.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "../proofs/activity.rs"]
+pub(crate) mod proofs;

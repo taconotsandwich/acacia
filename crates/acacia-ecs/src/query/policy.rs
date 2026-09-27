@@ -137,3 +137,7 @@ impl<'w> RowGate<'w> {
 pub(crate) fn policy_matches_table<P: ActivityPolicy>(table: &ArchetypeTable) -> bool {
     P::KIND == ActivityPolicyKind::IncludeInactive || !table.is_self_disabled()
 }
+
+#[cfg(kani)]
+#[path = "../proofs/policy.rs"]
+mod proofs;
