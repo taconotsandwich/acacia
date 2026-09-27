@@ -174,6 +174,40 @@ try {
   await granted.evaluate("globalThis.audioAcceptance.pauseMixer(false)");
   await granted.waitFor(`globalThis.audioAcceptance.read().clockSamples > ${number(outputSuspended.clockSamples)}`);
 
+  await granted.evaluate(`(async () => {
+    const media = navigator.mediaDevices;
+    const enumerate = media.enumerateDevices.bind(media);
+    globalThis.restoreEnumeration = () => { media.enumerateDevices = enumerate; };
+    globalThis.oldDevices = await enumerate();
+    globalThis.newDevices = await enumerate();
+    Object.defineProperty(globalThis.oldDevices[0], 'label', { value: 'Removed microphone' });
+    Object.defineProperty(globalThis.newDevices[0], 'label', { value: 'Current microphone' });
+    globalThis.enumerations = [];
+    media.enumerateDevices = () => new Promise(resolve => globalThis.enumerations.push(resolve));
+    globalThis.audioAcceptance.watchDevices(true);
+    media.dispatchEvent(new Event('devicechange'));
+  })()`);
+  assert.equal(await granted.evaluate("globalThis.enumerations.length"), 2);
+  await granted.evaluate("globalThis.enumerations[1](globalThis.newDevices)");
+  await granted.waitFor("globalThis.audioAcceptance.read().deviceNames.includes('Current microphone')");
+  const freshDevices = await granted.read();
+  await granted.evaluate("globalThis.enumerations[0](globalThis.oldDevices)");
+  assert.deepEqual((await granted.read()).deviceNames, freshDevices.deviceNames);
+  assert.equal((await granted.read()).deviceGeneration, freshDevices.deviceGeneration);
+  await granted.evaluate(`(() => {
+    navigator.mediaDevices.dispatchEvent(new Event('devicechange'));
+    globalThis.audioAcceptance.watchDevices(false);
+    globalThis.enumerations[2](globalThis.oldDevices);
+    navigator.mediaDevices.dispatchEvent(new Event('devicechange'));
+  })()`);
+  assert.equal(await granted.evaluate("globalThis.enumerations.length"), 3);
+  assert.deepEqual((await granted.read()).deviceNames, freshDevices.deviceNames);
+  await granted.evaluate("globalThis.audioAcceptance.refreshDevices()");
+  assert.equal(await granted.evaluate("globalThis.enumerations.length"), 4);
+  await granted.evaluate("globalThis.enumerations[3](globalThis.oldDevices)");
+  await granted.waitFor("globalThis.audioAcceptance.read().deviceNames.includes('Removed microphone')");
+  await granted.evaluate("globalThis.restoreEnumeration()");
+
   const gaps = number(capturing.discontinuities);
   await granted.evaluate("globalThis.captureContexts.at(-1).suspend()");
   await granted.run(["wait", "200"]);

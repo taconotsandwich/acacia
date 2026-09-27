@@ -37,6 +37,27 @@ fn entry(id: &str, kind: AudioDeviceKind, is_default: bool) -> AudioDeviceInfo {
 }
 
 #[test]
+fn stale_enumeration_cannot_restore_a_removed_device_or_emit_a_change() {
+    let cache = DeviceCache::default();
+    let old = cache.begin_refresh();
+    let current = cache.begin_refresh();
+    let latest = vec![entry("remaining", AudioDeviceKind::Input, true)];
+    assert!(cache.store_current(Some(current), latest.clone()));
+    let generation = cache.generation();
+    assert!(!cache.store_current(
+        Some(old),
+        vec![entry("removed", AudioDeviceKind::Input, true)]
+    ));
+    assert_eq!(cache.snapshot(), latest);
+    assert_eq!(cache.generation(), generation);
+    let pending = cache.begin_refresh();
+    assert!(!cache.store_current(Some(current), Vec::new()));
+    assert_eq!(cache.snapshot(), latest);
+    assert!(cache.store_current(Some(pending), Vec::new()));
+    assert_eq!(cache.generation(), generation + 1);
+}
+
+#[test]
 fn native_entries_split_duplex_devices_and_flag_defaults_by_id() {
     let list = native::entries(HostProbe {
         devices: vec![

@@ -58,13 +58,30 @@ pub struct AudioDeviceInfo {
 pub(crate) struct DeviceCache {
     devices: Mutex<Vec<AudioDeviceInfo>>,
     generation: AtomicU64,
+    requested: AtomicU64,
 }
 
 impl DeviceCache {
     /// Replace the list. Returns whether it differed from the stored one,
     /// in which case the generation moved.
+    #[cfg(any(test, not(target_arch = "wasm32")))]
     pub(crate) fn store(&self, devices: Vec<AudioDeviceInfo>) -> bool {
+        self.store_current(None, devices)
+    }
+
+    #[cfg(any(test, target_arch = "wasm32"))]
+    fn begin_refresh(&self) -> u64 {
+        let _stored = self.devices.lock().expect("audio device list");
+        self.requested
+            .fetch_add(1, Ordering::AcqRel)
+            .wrapping_add(1)
+    }
+
+    fn store_current(&self, request: Option<u64>, devices: Vec<AudioDeviceInfo>) -> bool {
         let mut stored = self.devices.lock().expect("audio device list");
+        if request.is_some_and(|request| request != self.requested.load(Ordering::Acquire)) {
+            return false;
+        }
         if *stored == devices {
             return false;
         }

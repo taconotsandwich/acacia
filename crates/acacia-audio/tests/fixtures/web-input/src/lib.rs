@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClock, AudioInput, AudioInputOptions, AudioInputProcessingMode,
+    AudioClock, AudioDevices, AudioInput, AudioInputOptions, AudioInputProcessingMode,
     AudioInputProcessingOptions, AudioInputSession, AudioNotice, AudioPlugin,
 };
 use acacia_loader::plugin::AssetLoaderPlugin;
@@ -155,6 +155,37 @@ pub fn pause_mixer(paused: bool) {
 }
 
 #[wasm_bindgen]
+pub fn watch_devices(enabled: bool) -> Result<(), JsValue> {
+    SESSION.with_borrow_mut(|slot| {
+        let session = slot
+            .as_mut()
+            .ok_or_else(|| JsValue::from_str("no session"))?;
+        let devices = session.app.world.resource_mut::<AudioDevices>();
+        if enabled {
+            devices
+                .watch(std::time::Duration::from_millis(100))
+                .map_err(|error| JsValue::from_str(&error.to_string()))
+        } else {
+            devices.unwatch();
+            Ok(())
+        }
+    })
+}
+
+#[wasm_bindgen]
+pub fn refresh_devices() -> Result<(), JsValue> {
+    SESSION.with_borrow(|slot| {
+        slot.as_ref()
+            .ok_or_else(|| JsValue::from_str("no session"))?
+            .app
+            .world
+            .resource::<AudioDevices>()
+            .refresh()
+            .map_err(|error| JsValue::from_str(&error.to_string()))
+    })
+}
+
+#[wasm_bindgen]
 pub fn stop_capture() {
     SESSION.with_borrow_mut(|slot| {
         if let Some(session) = slot {
@@ -240,6 +271,9 @@ pub fn status() -> String {
         let processing = input.and_then(AudioInputSession::processing_status).map_or_else(|| "null".to_string(), |value| format!("{{\"echo\":{},\"noise\":{},\"gain\":{}}}", value.echo_cancellation as u8, value.noise_suppression as u8, value.automatic_gain_control as u8));
         let permission = session.app.world.resource::<AudioInput>().permission() as u8;
         let permission_error = json_option(session.app.world.resource::<AudioInput>().error());
+        let devices = session.app.world.resource::<AudioDevices>();
+        let device_names = devices.list().iter().map(|device| json_string(&device.name)).collect::<Vec<_>>().join(",");
+        let device_generation = devices.generation();
         let position = input.map_or_else(Default::default, AudioInputSession::position);
         let diagnostics = input.map_or_else(Default::default, AudioInputSession::diagnostics);
         let rms = if session.samples_read == 0 {
@@ -248,7 +282,7 @@ pub fn status() -> String {
             (session.energy / session.samples_read as f64).sqrt()
         };
         format!(
-            "{{\"alive\":true,\"permission\":{permission},\"permissionError\":{permission_error},\"processing\":{processing},\"capturing\":{},\"format\":{format},\"captured\":{},\"consumed\":{},\"dspSample\":{},\"overflowFrames\":{},\"overflows\":{},\"framesRead\":{},\"discontinuities\":{},\"peak\":{},\"rms\":{},\"error\":{},\"readError\":{},\"lostNotices\":{},\"sessionState\":{},\"paused\":{},\"clockSamples\":{},\"clockRate\":{}}}",
+            "{{\"alive\":true,\"deviceNames\":[{device_names}],\"deviceGeneration\":{device_generation},\"permission\":{permission},\"permissionError\":{permission_error},\"processing\":{processing},\"capturing\":{},\"format\":{format},\"captured\":{},\"consumed\":{},\"dspSample\":{},\"overflowFrames\":{},\"overflows\":{},\"framesRead\":{},\"discontinuities\":{},\"peak\":{},\"rms\":{},\"error\":{},\"readError\":{},\"lostNotices\":{},\"sessionState\":{},\"paused\":{},\"clockSamples\":{},\"clockRate\":{}}}",
             input.is_some_and(AudioInputSession::is_capturing),
             position.captured,
             position.consumed,
