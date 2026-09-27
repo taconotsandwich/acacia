@@ -30,21 +30,16 @@ fn shape_extent_along(shape: &rapier3d::prelude::SharedShape, dir: glam::Vec3) -
 }
 
 impl RapierBackend3D {
-    fn make_layer_query_filter(layer_mask: u32) -> QueryFilter<'static> {
-        if layer_mask == u32::MAX {
-            QueryFilter::default()
-        } else {
-            let group = Group::from_bits_retain(layer_mask);
-            QueryFilter::default().groups(InteractionGroups::new(
-                Group::ALL,
-                group,
-                InteractionTestMode::And,
-            ))
-        }
+    fn query_membership_predicate(mask: u32) -> impl Fn(ColliderHandle, &Collider) -> bool {
+        move |_, collider| collider.collision_groups().memberships.bits() & mask != 0
     }
 
-    fn make_query_filter(&self, query: PhysicsQueryFilter3D) -> QueryFilter<'static> {
-        let mut filter = Self::make_layer_query_filter(query.layer_mask);
+    fn make_query_filter<'a>(
+        &self,
+        query: PhysicsQueryFilter3D,
+        membership: &'a impl Fn(ColliderHandle, &Collider) -> bool,
+    ) -> QueryFilter<'a> {
+        let mut filter = QueryFilter::default().predicate(membership);
 
         filter = match query.trigger_mode {
             QueryTriggerMode3D::Ignore => filter.exclude_sensors(),
@@ -142,7 +137,8 @@ impl RapierBackend3D {
         }
         let dir_normalized = direction / dir_length;
 
-        let filter = self.make_query_filter(query);
+        let membership = Self::query_membership_predicate(query.layer_mask);
+        let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
@@ -243,7 +239,8 @@ impl RapierBackend3D {
         }
         let dir_normalized = direction / dir_length;
 
-        let filter = self.make_query_filter(query);
+        let membership = Self::query_membership_predicate(query.layer_mask);
+        let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
@@ -302,7 +299,11 @@ impl RapierBackend3D {
     ) -> Vec3 {
         use rapier3d::parry::query::contact;
 
-        let filter = self.make_query_filter(PhysicsQueryFilter3D::from_layer_mask(layer_mask));
+        let membership = Self::query_membership_predicate(layer_mask);
+        let filter = self.make_query_filter(
+            PhysicsQueryFilter3D::from_layer_mask(layer_mask),
+            &membership,
+        );
         let query_pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
@@ -428,7 +429,8 @@ impl RapierBackend3D {
         radius: f32,
         query: PhysicsQueryFilter3D,
     ) -> Vec<OverlapHit3D> {
-        let filter = self.make_query_filter(query);
+        let membership = Self::query_membership_predicate(query.layer_mask);
+        let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
@@ -469,7 +471,8 @@ impl RapierBackend3D {
         rotation: Quat,
         query: PhysicsQueryFilter3D,
     ) -> Vec<OverlapHit3D> {
-        let filter = self.make_query_filter(query);
+        let membership = Self::query_membership_predicate(query.layer_mask);
+        let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
@@ -496,7 +499,8 @@ impl RapierBackend3D {
         rotation: Quat,
         query: PhysicsQueryFilter3D,
     ) -> Vec<OverlapHit3D> {
-        let filter = self.make_query_filter(query);
+        let membership = Self::query_membership_predicate(query.layer_mask);
+        let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
@@ -516,7 +520,8 @@ impl RapierBackend3D {
 
     /// Find all colliders containing a point.
     pub fn point_inside(&self, point: Vec3, layer_mask: u32) -> Vec<OverlapHit3D> {
-        let filter = Self::make_layer_query_filter(layer_mask);
+        let membership = Self::query_membership_predicate(layer_mask);
+        let filter = QueryFilter::default().predicate(&membership);
         let query_pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,

@@ -351,19 +351,19 @@ impl RapierBackend2D {
         self.event_trigger_pairs_scratch.clear();
     }
 
-    /// Resolve `PhysicsQuery2D` (Acacia-side) to a rapier `QueryFilter`.
-    ///
-    /// Layer mask semantics: `query.layers` is a STRICT filter — the query
-    /// only sees colliders whose `.bits` overlap with the mask. We
-    /// achieve this by setting the query's `filter` to the layer mask (so
-    /// the rapier `And` test `(box.membership & query.filter) != 0` rejects
-    /// colliders on excluded layers).
-    fn build_query_filter(&self, query: PhysicsQuery2D) -> QueryFilter<'_> {
-        let mut filter = QueryFilter::default().groups(InteractionGroups::new(
-            Group::ALL,
-            Group::from_bits_retain(query.layers.unwrap_or(u32::MAX)),
-            InteractionTestMode::And,
-        ));
+    fn query_membership_predicate(
+        query: PhysicsQuery2D,
+    ) -> impl Fn(ColliderHandle, &Collider) -> bool {
+        let mask = query.layers.unwrap_or(u32::MAX);
+        move |_, collider| collider.collision_groups().memberships.bits() & mask != 0
+    }
+
+    fn build_query_filter<'a>(
+        &self,
+        query: PhysicsQuery2D,
+        membership: &'a impl Fn(ColliderHandle, &Collider) -> bool,
+    ) -> QueryFilter<'a> {
+        let mut filter = QueryFilter::default().predicate(membership);
         if let Some(ignore) = query.ignore {
             if let Some(ch) = self.lookup_collider(ignore) {
                 filter = filter.exclude_collider(ch);

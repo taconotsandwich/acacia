@@ -7,7 +7,8 @@ macro_rules! physics_backend_queries {
         max_distance: f32,
         query: PhysicsQuery2D,
     ) -> Option<PhysicsHit2D> {
-        let filter = self.build_query_filter(query);
+        let membership = Self::query_membership_predicate(query);
+        let filter = self.build_query_filter(query, &membership);
         let pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
@@ -32,7 +33,8 @@ macro_rules! physics_backend_queries {
         max_distance: f32,
         query: PhysicsQuery2D,
     ) -> Vec<PhysicsHit2D> {
-        let filter = self.build_query_filter(query);
+        let membership = Self::query_membership_predicate(query);
+        let filter = self.build_query_filter(query, &membership);
         let pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
@@ -69,7 +71,8 @@ macro_rules! physics_backend_queries {
         max_distance: f32,
         query: PhysicsQuery2D,
     ) -> Option<PhysicsHit2D> {
-        let filter = self.build_query_filter(query);
+        let membership = Self::query_membership_predicate(query);
+        let filter = self.build_query_filter(query, &membership);
         let pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
@@ -118,7 +121,8 @@ macro_rules! physics_backend_queries {
     ) -> Vec2 {
         use rapier2d::parry::query::contact;
 
-        let filter = self.build_query_filter(query);
+        let membership = Self::query_membership_predicate(query);
+        let filter = self.build_query_filter(query, &membership);
         let pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
@@ -207,7 +211,8 @@ macro_rules! physics_backend_queries {
         radius: f32,
         query: PhysicsQuery2D,
     ) -> Vec<OverlapHit2D> {
-        let filter = self.build_query_filter(query);
+        let membership = Self::query_membership_predicate(query);
+        let filter = self.build_query_filter(query, &membership);
         let pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
@@ -232,7 +237,8 @@ macro_rules! physics_backend_queries {
         angle: f32,
         query: PhysicsQuery2D,
     ) -> Vec<OverlapHit2D> {
-        let filter = self.build_query_filter(query);
+        let membership = Self::query_membership_predicate(query);
+        let filter = self.build_query_filter(query, &membership);
         let pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
@@ -251,7 +257,8 @@ macro_rules! physics_backend_queries {
     }
 
     fn point_inside(&self, point: Vec2, query: PhysicsQuery2D) -> Vec<OverlapHit2D> {
-        let filter = self.build_query_filter(query);
+        let membership = Self::query_membership_predicate(query);
+        let filter = self.build_query_filter(query, &membership);
         let pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
