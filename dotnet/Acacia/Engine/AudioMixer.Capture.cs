@@ -2,6 +2,9 @@ namespace Acacia.Engine;
 
 public static unsafe partial class AudioMixer
 {
+    /// <summary>Pause or resume an open file. Paused blocks are omitted; resuming continues the same file without inserting silence.</summary>
+    public static void SetCapturePaused(AudioBusId bus, bool paused) =>
+        AudioInterop.Check(NativeMethods.acacia_audio_mixer_set_capture_paused(bus.Value, paused ? (byte)1 : (byte)0), "Audio capture pause failed");
     /// <summary>
     /// Write the bus's post-fader output to a WAV file at <paramref name="path"/>, at the output's rate and channel count,
     /// until <see cref="StopCapture"/>. The file is created here; a capture already running on the bus is closed first. A
@@ -32,7 +35,7 @@ public static unsafe partial class AudioMixer
             return null;
         // The mixer no longer holds the capture, so its error comes back through the last error.
         string? error = value.HasError != 0 ? NativeErrors.TakeLastError() ?? string.Empty : null;
-        return new AudioCaptureStatus(value.Frames, value.DroppedFrames, value.Finished != 0, error);
+        return new AudioCaptureStatus(value.Frames, value.DroppedFrames, value.Paused != 0, value.Finished != 0, error);
     }
 
     /// <summary>Whether a capture runs on the bus.</summary>
@@ -51,6 +54,6 @@ public static unsafe partial class AudioMixer
         string? error = value.HasError != 0
             ? AudioInterop.ReadText(bus.Value, NativeMethods.acacia_audio_mixer_get_capture_error)
             : null;
-        return new AudioCaptureStatus(value.Frames, value.DroppedFrames, value.Finished != 0, error);
+        return new AudioCaptureStatus(value.Frames, value.DroppedFrames, value.Paused != 0, value.Finished != 0, error);
     }
 }

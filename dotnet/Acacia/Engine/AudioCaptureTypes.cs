@@ -27,4 +27,4 @@ public readonly record struct AudioCaptureOptions
 /// <param name="DroppedFrames">Frames the ring had no room for.</param>
 /// <param name="Finished">Whether the file is closed.</param>
 /// <param name="Error">The error that ended the writing early, if one did.</param>
-public readonly record struct AudioCaptureStatus(ulong Frames, ulong DroppedFrames, bool Finished, string? Error);
+public readonly record struct AudioCaptureStatus(ulong Frames, ulong DroppedFrames, bool Paused, bool Finished, string? Error);

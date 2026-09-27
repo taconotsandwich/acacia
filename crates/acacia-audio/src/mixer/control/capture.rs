@@ -7,6 +7,19 @@ use crate::mixer::capture::{self, AudioCaptureOptions, AudioCaptureStatus, Captu
 const CAPTURE_SLOT: usize = 2;
 
 impl AudioMixer {
+    /// Pause or resume an open file. Blocks observed while paused are omitted;
+    /// the next resumed block follows the preceding audio without a silent gap.
+    pub fn set_capture_paused(&mut self, bus: BusId, paused: bool) -> Result<(), AudioError> {
+        let index = self.bus_index(bus)?;
+        self.buses[index]
+            .capture
+            .as_ref()
+            .ok_or(AudioError::InvalidParameter {
+                name: "capture",
+                reason: "no capture is running on the bus",
+            })?
+            .set_paused(paused)
+    }
     /// Write the bus's post-fader output to a WAV file at `path`, at the
     /// output's rate and channel count, until `stop_capture`. The file is
     /// created here; a capture already running on the bus is closed first.

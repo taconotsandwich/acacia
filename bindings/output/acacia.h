@@ -706,6 +706,7 @@ struct acacia_audio_capture_status {
     uint64_t dropped_frames;
     uint8_t finished;
     uint8_t has_error;
+    uint8_t paused;
 };
 
 struct acacia_audio_cpu_cost {
@@ -1806,6 +1807,7 @@ acacia_status_code acacia_audio_voice_attach(uint32_t voice_id, acacia_entity en
 acacia_status_code acacia_audio_set_default_spatializer(const uint8_t* name, int32_t length);
 acacia_status_code acacia_audio_get_diagnostics(acacia_audio_diagnostics* out);
 uint8_t acacia_audio_get_web_autoplay_resumed(void);
+acacia_status_code acacia_audio_mixer_set_capture_paused(uint32_t bus, uint8_t paused);
 int32_t acacia_audio_poll_notices(acacia_audio_notice* out, int32_t capacity);
 int32_t acacia_audio_event_get_marker_name(uint32_t id, uint32_t marker, uint8_t* out, int32_t capacity);
 float acacia_audio_get_master_volume(void);

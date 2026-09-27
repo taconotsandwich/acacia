@@ -336,6 +336,17 @@ fields = [
     { name = "dropped_frames", type = "u64" },
     { name = "finished", type = "u8" },
     { name = "has_error", type = "u8" },
+    { name = "paused", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_set_capture_paused"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "paused", type = "u8" },
 ]
 
 [[functions]]

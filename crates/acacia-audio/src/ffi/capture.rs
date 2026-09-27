@@ -19,6 +19,22 @@ fn disabled() -> StatusCode {
     value::invalid("bus capture requires the audio_wav build feature")
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_set_capture_paused(bus: u32, paused: u8) -> StatusCode {
+    #[cfg(feature = "wav")]
+    {
+        if paused > 1 {
+            return value::invalid("capture paused must be 0 or 1");
+        }
+        mixer::mutate(|mixer| mixer.set_capture_paused(BusId(bus), paused != 0))
+    }
+    #[cfg(not(feature = "wav"))]
+    {
+        let _ = (bus, paused);
+        disabled()
+    }
+}
+
 /// Write the bus's post-fader output to a WAV file at `path`, closing a
 /// capture already running there. `format` is Int16 0 or Float32 1.
 ///
@@ -165,6 +181,7 @@ fn ffi_status(status: &AudioCaptureStatus) -> FfiAudioCaptureStatus {
         dropped_frames: status.dropped_frames,
         finished: u8::from(status.finished),
         has_error: u8::from(status.error.is_some()),
+        paused: u8::from(status.paused),
     }
 }
 

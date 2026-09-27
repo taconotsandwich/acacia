@@ -16,8 +16,8 @@ use crossbeam_channel::Receiver;
 use crate::config::AudioConfig;
 use crate::ffi::{
     FFI_ERROR_BOOL, acacia_audio_mixer_get_capture_error, acacia_audio_mixer_get_capture_status,
-    acacia_audio_mixer_is_capture_running, acacia_audio_mixer_start_capture,
-    acacia_audio_mixer_stop_capture,
+    acacia_audio_mixer_is_capture_running, acacia_audio_mixer_set_capture_paused,
+    acacia_audio_mixer_start_capture, acacia_audio_mixer_stop_capture,
 };
 #[cfg(feature = "wav")]
 use crate::mixer::analysis::AudioAnalyzer;
@@ -89,6 +89,7 @@ const UNWRITTEN: FfiAudioCaptureStatus = FfiAudioCaptureStatus {
     dropped_frames: 7,
     finished: 7,
     has_error: 7,
+    paused: 7,
 };
 
 /// The status a stop or a status read wrote, `None` for 0; anything else
@@ -205,6 +206,20 @@ fn bad_capture_calls_fail_before_a_file_exists() {
     let (mut world, receiver) = mixer_world();
     let file = Scratch::new("refused");
     enter_world(&mut world, |_| {
+        assert_eq!(
+            acacia_audio_mixer_set_capture_paused(0, 1),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_mixer_set_capture_paused(99, 1),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_mixer_set_capture_paused(0, 2),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "capture paused must be 0 or 1");
+
         assert_eq!(start(0, file.path(), 2, 1000), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "audio capture format must be 0 or 1");
         assert_eq!(
@@ -284,6 +299,10 @@ fn a_failed_writer_reports_its_error_while_running_and_when_stopped() {
 #[test]
 fn every_capture_export_fails_without_the_mixer() {
     let file = Scratch::new("no-mixer");
+    assert_eq!(
+        acacia_audio_mixer_set_capture_paused(0, 1),
+        StatusCode::InternalError
+    );
 
     assert_eq!(
         start(0, file.path(), FLOAT32, 1000),
@@ -307,6 +326,12 @@ fn every_capture_call_names_the_build_knob_without_wav() {
     let knob = "bus capture requires the audio_wav build feature";
     enter_world(&mut world, |_| {
         assert_eq!(
+            acacia_audio_mixer_set_capture_paused(0, 1),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), knob);
+
+        assert_eq!(
             start(0, "take.wav", FLOAT32, 1000),
             StatusCode::InvalidArgument
         );
@@ -323,4 +348,47 @@ fn every_capture_call_names_the_build_knob_without_wav() {
         assert_eq!(peek_last_error(), knob);
     })
     .expect("no world is bound");
+}
+
+#[cfg(feature = "wav")]
+#[test]
+fn capture_pause_status_and_resume_cross_the_abi() {
+    let (mut world, receiver) = mixer_world();
+    let file = Scratch::new("pause");
+    enter_world(&mut world, |_| {
+        assert_eq!(start(0, file.path(), FLOAT32, 1000), StatusCode::Ok);
+        let mut tap = take_tap(&receiver).unwrap();
+        tap.analyze(&[0.25, -0.25], 2, RATE, 0);
+        assert_eq!(acacia_audio_mixer_set_capture_paused(0, 1), StatusCode::Ok);
+        assert_eq!(
+            written(acacia_audio_mixer_get_capture_status, 0)
+                .unwrap()
+                .unwrap()
+                .paused,
+            1
+        );
+        tap.analyze(&[0.5, -0.5], 2, RATE, 1);
+        assert_eq!(acacia_audio_mixer_set_capture_paused(0, 0), StatusCode::Ok);
+        tap.analyze(&[0.75, -0.75], 2, RATE, 2);
+        assert_eq!(acacia_audio_mixer_set_capture_paused(0, 1), StatusCode::Ok);
+        let status = written(acacia_audio_mixer_stop_capture, 0)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (
+                status.frames,
+                status.dropped_frames,
+                status.paused,
+                status.finished
+            ),
+            (2, 0, 0, 1)
+        );
+    })
+    .expect("no world is bound");
+    let saved: Vec<f32> = hound::WavReader::open(&file.0)
+        .unwrap()
+        .samples::<f32>()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(saved, [0.25, -0.25, 0.75, -0.75]);
 }

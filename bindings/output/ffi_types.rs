@@ -201,6 +201,7 @@ pub struct FfiAudioCaptureStatus {
     pub dropped_frames: u64,
     pub finished: u8,
     pub has_error: u8,
+    pub paused: u8,
 }
 
 #[repr(C)]

@@ -16,6 +16,7 @@ public class AudioCaptureTests
         Assert.Equal(8, Offset<FfiAudioCaptureStatus>(nameof(FfiAudioCaptureStatus.DroppedFrames)));
         Assert.Equal(16, Offset<FfiAudioCaptureStatus>(nameof(FfiAudioCaptureStatus.Finished)));
         Assert.Equal(17, Offset<FfiAudioCaptureStatus>(nameof(FfiAudioCaptureStatus.HasError)));
+        Assert.Equal(18, Offset<FfiAudioCaptureStatus>(nameof(FfiAudioCaptureStatus.Paused)));
     }
 
     [Fact]
@@ -41,6 +42,7 @@ public class AudioCaptureTests
     {
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StartCapture(AudioBusId.Master, "take.wav", new AudioCaptureOptions()));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StopCapture(AudioBusId.Master));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.SetCapturePaused(AudioBusId.Master, true));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.IsCaptureRunning(AudioBusId.Master));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.CaptureStatus(AudioBusId.Master));
     }

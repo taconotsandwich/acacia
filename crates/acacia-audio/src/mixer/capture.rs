@@ -56,6 +56,8 @@ pub struct AudioCaptureStatus {
     pub frames: u64,
     /// Frames the ring had no room for.
     pub dropped_frames: u64,
+    /// New blocks are omitted while the file stays open. Pauses do not insert silence.
+    pub paused: bool,
     /// Whether the file is closed.
     pub finished: bool,
     /// The error that ended the writing early, if one did.
@@ -67,6 +69,7 @@ pub struct AudioCaptureStatus {
 struct CaptureShared {
     frames: AtomicU64,
     dropped_frames: AtomicU64,
+    paused: AtomicBool,
     stop: AtomicBool,
     finished: AtomicBool,
     error: Mutex<Option<String>>,
@@ -74,10 +77,12 @@ struct CaptureShared {
 
 impl CaptureShared {
     fn status(&self) -> AudioCaptureStatus {
+        let finished = self.finished.load(Ordering::Acquire);
         AudioCaptureStatus {
             frames: self.frames.load(Ordering::Acquire),
             dropped_frames: self.dropped_frames.load(Ordering::Relaxed),
-            finished: self.finished.load(Ordering::Acquire),
+            paused: self.paused.load(Ordering::Acquire) && !finished,
+            finished,
             error: self
                 .error
                 .lock()
@@ -97,6 +102,12 @@ pub(crate) struct CaptureTap {
 
 impl AudioAnalyzer for CaptureTap {
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, _start_sample: u64) {
+        if self.shared.stop.load(Ordering::Acquire)
+            || self.shared.finished.load(Ordering::Acquire)
+            || self.shared.paused.load(Ordering::Acquire)
+        {
+            return;
+        }
         let frames = samples.len() / channels.max(1);
         let mut pushed = 0;
         if channels == self.channels && sample_rate == self.sample_rate {
@@ -116,6 +127,10 @@ impl AudioAnalyzer for CaptureTap {
     /// The file keeps what it has; a reset of the graph is not a cut.
     fn reset(&mut self) {}
 
+    fn finish(&self) {
+        self.shared.stop.store(true, Ordering::Release);
+    }
+
     fn name(&self) -> &'static str {
         "capture"
     }
@@ -129,6 +144,17 @@ pub(crate) struct CaptureHandle {
 }
 
 impl CaptureHandle {
+    pub(crate) fn set_paused(&self, paused: bool) -> Result<(), AudioError> {
+        if self.shared.stop.load(Ordering::Acquire) || self.shared.finished.load(Ordering::Acquire)
+        {
+            return Err(AudioError::InvalidParameter {
+                name: "capture",
+                reason: "capture has ended",
+            });
+        }
+        self.shared.paused.store(paused, Ordering::Release);
+        Ok(())
+    }
     pub(crate) fn status(&self) -> AudioCaptureStatus {
         self.shared.status()
     }

@@ -169,6 +169,7 @@ fn a_capture_writes_what_the_bus_played() {
         AudioCaptureStatus {
             frames: BLOCK as u64 * 4,
             dropped_frames: 0,
+            paused: false,
             finished: true,
             error: None,
         }
@@ -217,6 +218,77 @@ fn int16_rounds_to_the_nearest_step() {
             "{decoded} against {wanted}"
         );
     }
+}
+
+#[test]
+fn pausing_omits_blocks_without_silence_or_lost_frame_counts() {
+    let (mut mixer, receiver) = controls();
+    let bus = mixer.find_bus("Voice").unwrap();
+    let file = Scratch::new("pause-resume");
+    mixer.start_capture(bus, &file.0, &float_options()).unwrap();
+    let mut engine = MixerEngine::new_from_config(&config());
+    tapped(&receiver, bus, &mut engine);
+    play(&mut engine, bus, clip(BLOCK * 5));
+    let mut expected = render_block(&mut engine, bus);
+    mixer.set_capture_paused(bus, true).unwrap();
+    assert!(mixer.capture_status(bus).unwrap().paused);
+    assert!(mixer.capture_running(bus));
+    for _ in 0..3 {
+        render_block(&mut engine, bus);
+    }
+    mixer.set_capture_paused(bus, false).unwrap();
+    assert!(!mixer.capture_status(bus).unwrap().paused);
+    expected.extend(render_block(&mut engine, bus));
+    mixer.set_capture_paused(bus, true).unwrap();
+    let status = mixer.stop_capture(bus).unwrap().unwrap();
+    assert_eq!(status.frames, BLOCK as u64 * 2);
+    assert_eq!(status.dropped_frames, 0);
+    assert!(!status.paused);
+    assert!(status.finished && status.error.is_none());
+    assert_eq!(read_back(&file.0).1, expected);
+}
+
+#[test]
+fn paused_and_finished_taps_do_not_allocate_or_accept_more_audio() {
+    let file = Scratch::new("pause-callback");
+    let (mut tap, handle) = capture::start(&file.0, 2, RATE, &float_options()).unwrap();
+    let block = clip(BLOCK);
+    handle.set_paused(true).unwrap();
+    let operations = measure_memory_operations(|| {
+        tap.analyze(&block, 2, RATE, 0);
+        tap.reset();
+        tap.finish();
+        tap.analyze(&block, 2, RATE, BLOCK as u64);
+    });
+    assert_eq!(
+        operations,
+        MemoryOperations {
+            allocations: 0,
+            deallocations: 0
+        }
+    );
+    assert!(handle.set_paused(false).is_err());
+    let status = handle.finish();
+    assert_eq!((status.frames, status.dropped_frames), (0, 0));
+    assert!(status.finished && !status.paused && status.error.is_none());
+    assert!(read_back(&file.0).1.is_empty());
+}
+
+#[test]
+fn pausing_requires_an_active_capture_on_a_valid_bus() {
+    let (mut mixer, receiver) = controls();
+    assert!(matches!(
+        mixer.set_capture_paused(BusId(99), true),
+        Err(AudioError::InvalidBus(_))
+    ));
+    assert!(matches!(
+        mixer.set_capture_paused(BusId(0), true),
+        Err(AudioError::InvalidParameter {
+            name: "capture",
+            ..
+        })
+    ));
+    assert!(receiver.is_empty());
 }
 
 #[test]

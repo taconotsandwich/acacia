@@ -195,6 +195,7 @@ internal struct FfiAudioCaptureStatus
     public ulong DroppedFrames;
     public byte Finished;
     public byte HasError;
+    public byte Paused;
 }
 
 #endif

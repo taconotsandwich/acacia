@@ -95,6 +95,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioCaptureStatus, dropped_frames) == 8);
     assert!(std::mem::offset_of!(FfiAudioCaptureStatus, finished) == 16);
     assert!(std::mem::offset_of!(FfiAudioCaptureStatus, has_error) == 17);
+    assert!(std::mem::offset_of!(FfiAudioCaptureStatus, paused) == 18);
     assert!(std::mem::size_of::<FfiAudioSource>() == 48);
     assert!(std::mem::offset_of!(FfiAudioSource, bus_id) == 0);
     assert!(std::mem::offset_of!(FfiAudioSource, volume) == 4);

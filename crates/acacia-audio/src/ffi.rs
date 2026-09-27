@@ -207,6 +207,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_mixer_reset_loudness,
         acacia_audio_mixer_get_loudness,
         acacia_audio_mixer_start_capture,
+        acacia_audio_mixer_set_capture_paused,
         acacia_audio_mixer_stop_capture,
         acacia_audio_mixer_is_capture_running,
         acacia_audio_mixer_get_capture_status,
