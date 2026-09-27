@@ -140,6 +140,7 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
             } else {
                 let (stream, release) = driver
                     .open(StreamOpen {
+                        decode_frames: 1024,
                         source: encoded.clone(),
                         codec: crate::AudioCodec::Wav,
                         source_rate: 44_100,

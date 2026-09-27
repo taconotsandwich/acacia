@@ -19,6 +19,25 @@ pub(crate) struct StreamPlay {
 }
 
 impl AudioState {
+    pub fn stream_buffers(&self) -> crate::StreamBufferOptions {
+        crate::StreamBufferOptions {
+            ring_ms: self.runtime_config.stream_ring_ms,
+            decode_frames: self.runtime_config.stream_decode_frames,
+        }
+    }
+
+    /// Change the policy used by future clip stream opens, seeks, and loop edits.
+    /// Running decoders and external PCM writers retain their existing buffers.
+    pub fn set_stream_buffers(
+        &mut self,
+        options: crate::StreamBufferOptions,
+    ) -> Result<(), AudioError> {
+        options.validate()?;
+        self.runtime_config.stream_ring_ms = options.ring_ms;
+        self.runtime_config.stream_decode_frames = options.decode_frames;
+        Ok(())
+    }
+
     pub fn play_pcm_stream(
         &mut self,
         options: crate::AudioPcmStreamOptions,

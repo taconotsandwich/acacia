@@ -33,6 +33,8 @@ pub struct AudioConfig {
     pub virtual_voices: u32,
     pub command_queue_capacity: usize,
     pub stream_ring_ms: u32,
+    #[serde(default = "crate::stream::buffers::default_decode_frames")]
+    pub stream_decode_frames: u32,
     pub max_stream_voices: u32,
     pub speed_of_sound: f32,
     #[serde(default)]
@@ -59,6 +61,7 @@ impl Default for AudioConfig {
             virtual_voices: 512,
             command_queue_capacity: 4096,
             stream_ring_ms: 1500,
+            stream_decode_frames: crate::stream::buffers::default_decode_frames(),
             max_stream_voices: 16,
             speed_of_sound: 343.0,
             spatializer: Default::default(),
@@ -102,6 +105,7 @@ struct AudioConfigTable {
     virtual_voices: u32,
     command_queue_capacity: usize,
     stream_ring_ms: u32,
+    stream_decode_frames: u32,
     max_stream_voices: u32,
     #[serde(deserialize_with = "deserialize_finite_float")]
     speed_of_sound: f32,
@@ -124,6 +128,7 @@ impl Default for AudioConfigTable {
             virtual_voices: config.virtual_voices,
             command_queue_capacity: config.command_queue_capacity,
             stream_ring_ms: config.stream_ring_ms,
+            stream_decode_frames: config.stream_decode_frames,
             max_stream_voices: config.max_stream_voices,
             speed_of_sound: config.speed_of_sound,
             spatializer: config.spatializer,
@@ -145,6 +150,7 @@ impl From<AudioConfigTable> for AudioConfig {
             virtual_voices: table.virtual_voices,
             command_queue_capacity: table.command_queue_capacity,
             stream_ring_ms: table.stream_ring_ms,
+            stream_decode_frames: table.stream_decode_frames,
             max_stream_voices: table.max_stream_voices,
             speed_of_sound: table.speed_of_sound,
             spatializer: table.spatializer,
@@ -166,6 +172,7 @@ impl From<&AudioConfig> for AudioConfigTable {
             virtual_voices: config.virtual_voices,
             command_queue_capacity: config.command_queue_capacity,
             stream_ring_ms: config.stream_ring_ms,
+            stream_decode_frames: config.stream_decode_frames,
             max_stream_voices: config.max_stream_voices,
             speed_of_sound: config.speed_of_sound,
             spatializer: config.spatializer,
@@ -238,16 +245,20 @@ impl AudioConfig {
                 message: "must be greater than or equal to physical_voices".to_string(),
             });
         }
-        for (field, value, maximum) in [
-            ("stream_ring_ms", self.stream_ring_ms, 10_000),
-            ("max_stream_voices", self.max_stream_voices, 256),
-        ] {
-            if value == 0 || value > maximum {
-                return Err(SettingsError::InvalidValue {
-                    field: field.into(),
-                    message: format!("must be in the range 1..={maximum}"),
-                });
-            }
+        crate::StreamBufferOptions {
+            ring_ms: self.stream_ring_ms,
+            decode_frames: self.stream_decode_frames,
+        }
+        .validate()
+        .map_err(|error| SettingsError::InvalidValue {
+            field: "stream_buffers".into(),
+            message: error.to_string(),
+        })?;
+        if self.max_stream_voices == 0 || self.max_stream_voices > 256 {
+            return Err(SettingsError::InvalidValue {
+                field: "max_stream_voices".to_string(),
+                message: "must be in the range 1..=256".to_string(),
+            });
         }
         if self.command_queue_capacity == 0 {
             return Err(SettingsError::InvalidValue {

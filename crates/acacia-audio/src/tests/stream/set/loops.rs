@@ -17,6 +17,7 @@ fn paired_voice(
         (None, None)
     };
     set.open(StreamRequest {
+        decode_frames: 1024,
         source: source(32, rate),
         codec: AudioCodec::Wav,
         source_rate: rate,

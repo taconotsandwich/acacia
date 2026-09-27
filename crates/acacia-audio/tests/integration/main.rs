@@ -32,6 +32,7 @@ mod snapshots;
 mod source;
 mod spatial;
 mod spatializer;
+mod stream_buffers;
 mod support;
 mod transport;
 mod voice;

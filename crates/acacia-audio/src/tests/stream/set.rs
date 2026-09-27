@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "set/buffers.rs"]
+mod buffers;
 #[path = "set/loops.rs"]
 mod loops;
 #[path = "set/playhead.rs"]
@@ -37,6 +39,7 @@ fn enqueue(
     let (producer, consumer) = streaming_voice_with_latency(output_rate, 1, 100).unwrap();
     let permit = StreamPermit::acquire(count, 1).unwrap();
     set.open(StreamRequest {
+        decode_frames: 1024,
         source: source(frames, rate),
         codec: AudioCodec::Wav,
         source_rate: rate,

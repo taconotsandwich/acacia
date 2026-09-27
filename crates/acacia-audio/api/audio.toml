@@ -1,6 +1,30 @@
 # --- Static Audio functions ---
 
 [[types]]
+name = "AudioStreamBufferOptions"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioStreamBufferOptions"
+fields = [
+    { name = "ring_ms", type = "u32" },
+    { name = "decode_frames", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_get_stream_buffers"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut AudioStreamBufferOptions" }]
+doc = "Read the buffer policy for future encoded clip streams."
+
+[[functions]]
+name = "acacia_audio_set_stream_buffers"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "options", type = "*const AudioStreamBufferOptions" }]
+doc = "Set ring capacity (1..10000 ms) and decoder refill size (128..16384 frames) for future opens, seeks, and loop edits. Running decoders retain their buffers."
+
+[[types]]
 name = "AudioOscillatorOptions"
 kind = "struct"
 generate_ffi = true

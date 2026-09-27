@@ -1,7 +1,6 @@
 use std::ops::Range;
 
 use super::decoder::{AudioDecoder, open_decoder};
-use super::set::DECODE_FRAMES;
 use super::source::StreamSource;
 use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::resample::{ResampleSpec, convert_source_format_into};
@@ -9,6 +8,7 @@ use crate::voice::stream::StreamingVoiceProducer;
 use crate::{AudioCodec, AudioError};
 
 pub(super) struct DecodedStream {
+    decode_frames: usize,
     producer: StreamingVoiceProducer,
     decoder: Option<Box<dyn AudioDecoder>>,
     looping: bool,
@@ -32,6 +32,7 @@ impl DecodedStream {
         looping: bool,
         loop_region: Option<Range<u64>>,
         mut producer: StreamingVoiceProducer,
+        decode_frames: usize,
         diagnostics: &AudioDiagnostics,
     ) -> Self {
         crate::resample::prepare_resampling();
@@ -52,14 +53,17 @@ impl DecodedStream {
             }
         };
         Self {
+            decode_frames,
             producer,
             decoder,
             looping,
             loop_region,
             source_position: start_frame,
             ended: false,
-            input: Vec::with_capacity((DECODE_FRAMES + 2) * channels),
-            output: Vec::with_capacity(DECODE_FRAMES * channels),
+            input: Vec::with_capacity(
+                (decode_frames + crate::resample::MAX_FILTER_LOOKAHEAD) * channels,
+            ),
+            output: Vec::with_capacity(decode_frames * channels),
             phase_numerator: 0,
             history: Default::default(),
             resample: Default::default(),
@@ -92,7 +96,11 @@ impl DecodedStream {
         let source_rate = decoder.sample_rate();
         let output_rate = self.producer.sample_rate();
         let old_frames = self.input.len() / channels;
-        let requested = DECODE_FRAMES.saturating_sub(old_frames).min(budget);
+        // The filter's retained lookahead is separate from the decode quantum.
+        // A quantum shorter than that lookahead must still make forward progress.
+        let requested = (self.decode_frames + crate::resample::MAX_FILTER_LOOKAHEAD)
+            .saturating_sub(old_frames)
+            .min(budget);
         let mut decoded = 0;
         let mut restarted = false;
         self.input.resize((old_frames + requested) * channels, 0.0);
@@ -142,7 +150,7 @@ impl DecodedStream {
         let remaining =
             (usable as u64 * u64::from(output_rate)).saturating_sub(self.phase_numerator);
         let output_frames = (remaining.div_ceil(u64::from(source_rate)) as usize)
-            .min(DECODE_FRAMES)
+            .min(self.decode_frames)
             .min(self.producer.writable_frames());
         convert_source_format_into(
             &self.input,

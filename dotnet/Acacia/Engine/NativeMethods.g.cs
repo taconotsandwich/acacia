@@ -2368,6 +2368,54 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read the buffer policy for future encoded clip streams.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_stream_buffers")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_get_stream_buffers_native(IntPtr @out);
+
+    internal static StatusCode acacia_audio_get_stream_buffers(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_get_stream_buffers_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_get_stream_buffers_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_get_stream_buffers", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set ring capacity (1..10000 ms) and decoder refill size (128..16384 frames) for future opens, seeks, and loop edits. Running decoders retain their buffers.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_stream_buffers")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_set_stream_buffers_native(IntPtr options);
+
+    internal static StatusCode acacia_audio_set_stream_buffers(IntPtr options)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_set_stream_buffers_native(options);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_set_stream_buffers_native(options);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_set_stream_buffers", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Start a live oscillator with ordinary voice controls, scheduling, effects, and routing.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_oscillator")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

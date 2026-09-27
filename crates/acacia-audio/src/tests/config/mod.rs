@@ -48,6 +48,7 @@ fn serde_round_trip() {
         virtual_voices: 256,
         command_queue_capacity: 128,
         stream_ring_ms: 750,
+        stream_decode_frames: 2048,
         max_stream_voices: 8,
         speed_of_sound: 340.0,
         buses: vec![BusConfig {

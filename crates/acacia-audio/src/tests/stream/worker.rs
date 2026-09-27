@@ -102,6 +102,7 @@ fn wav_source() -> StreamSource {
 #[cfg(feature = "wav")]
 fn wav_open(source: StreamSource, looping: bool) -> StreamOpen {
     StreamOpen {
+        decode_frames: 1024,
         source,
         codec: AudioCodec::Wav,
         source_rate: 48_000,

@@ -9,7 +9,7 @@ use crate::voice::stream::{StreamingVoiceConsumer, streaming_voice_with_latency}
 use crate::{AudioCodec, AudioError};
 
 use super::decoder::codec_enabled;
-use super::set::{DECODE_FRAMES, StreamPermit, StreamRequest, StreamSet};
+use super::set::{StreamPermit, StreamRequest, StreamSet};
 use super::source::StreamSource;
 
 /// Everything a stream needs to start decoding a clip for one voice.
@@ -20,6 +20,7 @@ pub(crate) struct StreamOpen {
     pub(crate) output_rate: u32,
     pub(crate) channels: u16,
     pub(crate) latency_ms: u32,
+    pub(crate) decode_frames: u32,
     pub(crate) start_frame: u64,
     pub(crate) looping: bool,
     pub(crate) loop_region: Option<std::ops::Range<u64>>,
@@ -62,7 +63,7 @@ impl StreamDriver {
         let thread = std::thread::Builder::new()
             .name("acacia-audio-stream".into())
             .spawn(move || {
-                run(set, receiver, reclaim_rx, capacity, closing);
+                run(set, receiver, reclaim_rx, closing);
             })?;
         Ok(Self {
             sender,
@@ -107,6 +108,11 @@ impl StreamDriver {
         if self.stopped.load(Ordering::Acquire) {
             return Err(AudioError::CommandQueueFull);
         }
+        crate::StreamBufferOptions {
+            ring_ms: open.latency_ms,
+            decode_frames: open.decode_frames,
+        }
+        .validate()?;
         if !codec_enabled(open.codec) {
             return Err(AudioError::UnsupportedFormat(format!(
                 "{:?} decoder is disabled",
@@ -136,6 +142,7 @@ impl StreamDriver {
         };
         self.sender
             .try_send(StreamRequest {
+                decode_frames: open.decode_frames as usize,
                 source: open.source,
                 codec: open.codec,
                 source_rate: open.source_rate,
@@ -163,7 +170,7 @@ impl StreamDriver {
             web.set.open(request);
         }
         drain_reclaims(&web.reclaim_rx);
-        web.set.pump(self.capacity * DECODE_FRAMES);
+        web.set.pump_round();
     }
 
     pub(crate) fn shutdown(&self) {
@@ -202,7 +209,6 @@ fn run(
     mut set: StreamSet,
     receiver: Receiver<StreamRequest>,
     reclaim_rx: ReclaimReceiver,
-    capacity: usize,
     stopped: Arc<AtomicBool>,
 ) {
     use crossbeam_channel::{RecvTimeoutError, TryRecvError};
@@ -210,7 +216,7 @@ fn run(
     let mut refilled = false;
     while !stopped.load(Ordering::Acquire) {
         // Keep filling while decoders make progress. A fixed wait after
-        // every 1024-frame refill cannot sustain many high-pitch streams.
+        // every refill cannot sustain many high-pitch streams.
         let request = if refilled {
             receiver.try_recv().map_err(|error| match error {
                 TryRecvError::Empty => RecvTimeoutError::Timeout,
@@ -233,7 +239,7 @@ fn run(
             set.open(request);
         }
         drain_reclaims(&reclaim_rx);
-        refilled = set.pump(capacity * DECODE_FRAMES) > 0;
+        refilled = set.pump_round() > 0;
     }
     // Crossbeam retains buffered requests while the sender is alive, even
     // after its receiver disconnects. Release their permits before joining.

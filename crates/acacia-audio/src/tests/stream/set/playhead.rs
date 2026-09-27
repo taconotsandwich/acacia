@@ -29,6 +29,7 @@ fn open(
         _ => (None, None),
     };
     set.open(StreamRequest {
+        decode_frames: 1024,
         source: source(FRAMES, RATE),
         codec: AudioCodec::Wav,
         source_rate: RATE,

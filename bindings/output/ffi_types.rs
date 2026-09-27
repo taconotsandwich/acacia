@@ -38,6 +38,13 @@ impl FfiHandleState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioStreamBufferOptions {
+    pub ring_ms: u32,
+    pub decode_frames: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioOscillatorOptions {
     pub frequency: f64,
     pub noise_seed: u32,

@@ -1,3 +1,4 @@
+pub(crate) mod buffers;
 pub mod decoder;
 pub mod imported;
 mod mp3;

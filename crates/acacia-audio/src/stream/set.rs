@@ -8,8 +8,6 @@ use crate::{AudioCodec, AudioError};
 use super::refill::DecodedStream;
 use super::source::StreamSource;
 
-pub(crate) const DECODE_FRAMES: usize = 1024;
-
 pub(crate) struct StreamPermit(Arc<AtomicUsize>);
 
 impl StreamPermit {
@@ -30,6 +28,7 @@ impl Drop for StreamPermit {
 }
 
 pub(crate) struct StreamRequest {
+    pub(crate) decode_frames: usize,
     pub(crate) source: StreamSource,
     pub(crate) codec: AudioCodec,
     pub(crate) source_rate: u32,
@@ -42,6 +41,7 @@ pub(crate) struct StreamRequest {
 }
 
 struct OpenStream {
+    decode_frames: usize,
     body: DecodedStream,
     release: Option<DecodedStream>,
     _permit: StreamPermit,
@@ -62,10 +62,12 @@ impl OpenStream {
                 false,
                 None,
                 producer,
+                request.decode_frames,
                 diagnostics,
             )
         });
         Self {
+            decode_frames: request.decode_frames,
             body: DecodedStream::open(
                 request.source,
                 request.codec,
@@ -74,6 +76,7 @@ impl OpenStream {
                 request.looping,
                 request.loop_region,
                 request.producer,
+                request.decode_frames,
                 diagnostics,
             ),
             release,
@@ -152,7 +155,7 @@ impl StreamSet {
                 continue;
             }
             if budget_frames > 0 {
-                match stream.pump(budget_frames.min(DECODE_FRAMES)) {
+                match stream.pump(budget_frames.min(stream.decode_frames)) {
                     Ok(decoded) => budget_frames -= decoded,
                     Err(_) => {
                         self.diagnostics.reject_voice();
@@ -163,6 +166,18 @@ impl StreamSet {
         }
         self.next = (self.next + 1) % self.slots.len();
         initial_budget - budget_frames
+    }
+
+    /// Give each open stream one configured decode quantum, rotating the first
+    /// stream each round. Replacement streams also receive their own budget.
+    pub(crate) fn pump_round(&mut self) -> usize {
+        let budget = self
+            .slots
+            .iter()
+            .flatten()
+            .map(|stream| stream.decode_frames)
+            .sum();
+        self.pump(budget)
     }
 
     pub(crate) fn clear(&mut self) {

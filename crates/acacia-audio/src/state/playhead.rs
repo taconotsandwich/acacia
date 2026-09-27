@@ -182,6 +182,7 @@ impl AudioState {
             output_rate: self.clock.sample_rate(),
             channels: clip.channels,
             latency_ms: self.runtime_config.stream_ring_ms,
+            decode_frames: self.runtime_config.stream_decode_frames,
             start_frame: frame,
             looping,
             loop_region: region.clone(),

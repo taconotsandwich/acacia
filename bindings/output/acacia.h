@@ -17,6 +17,7 @@ extern "C" {
 
 typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_montage_handle acacia_montage_handle;
+typedef struct acacia_audio_stream_buffer_options acacia_audio_stream_buffer_options;
 typedef struct acacia_audio_oscillator_options acacia_audio_oscillator_options;
 typedef struct acacia_audio_pcm_stream_options acacia_audio_pcm_stream_options;
 typedef struct acacia_audio_pcm_stream_status acacia_audio_pcm_stream_status;
@@ -418,6 +419,11 @@ struct acacia_billboard_renderer {
     float size_y;
     uint16_t sort_order;
     uint8_t sort_layer;
+};
+
+struct acacia_audio_stream_buffer_options {
+    uint32_t ring_ms;
+    uint32_t decode_frames;
 };
 
 struct acacia_audio_oscillator_options {
@@ -1925,6 +1931,8 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_get_stream_buffers(acacia_audio_stream_buffer_options* out);
+acacia_status_code acacia_audio_set_stream_buffers(const acacia_audio_stream_buffer_options* options);
 acacia_status_code acacia_audio_play_oscillator(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, uint32_t* out);
 acacia_status_code acacia_audio_play_oscillator_at(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, uint8_t dimension, float x, float y, float z, uint32_t* out);
 acacia_status_code acacia_audio_play_oscillator_attached(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, acacia_entity entity, uint8_t dimension, uint32_t* out);

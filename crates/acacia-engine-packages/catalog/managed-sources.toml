@@ -319,6 +319,7 @@ files = [
   "AudioPcm.cs",
   "AudioPcmStream.cs",
   "AudioOscillator.cs",
+  "AudioStreamBuffers.cs",
   "AudioRecording.cs",
   "AudioInterop.cs",
   "AudioListener2D.cs",
