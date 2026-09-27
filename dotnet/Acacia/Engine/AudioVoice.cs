@@ -11,23 +11,20 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     public AudioVoiceId Id { get; }
 
     /// <summary>DSP-clock gain curve, multiplied with ordinary volume. Endpoint gains are held.</summary>
-    public AudioFadePoint[] FadePoints { get { ThrowIfInvalid(); return AudioFadePoints.Get(0, Id.NativeValue); } }
+    public AudioFadePoint[] FadePoints => AudioFadePoints.Get(0, Id.NativeValue);
 
     public void SetFadePoints(ReadOnlySpan<AudioFadePoint> points)
     {
-        ThrowIfInvalid();
         AudioFadePoints.Set(0, Id.NativeValue, points);
     }
 
     public void AddFadePoint(AudioFadePoint point)
     {
-        ThrowIfInvalid();
         AudioFadePoints.Add(0, Id.NativeValue, point);
     }
 
     public void RemoveFadePoints(ulong first, ulong last)
     {
-        ThrowIfInvalid();
         AudioFadePoints.Remove(0, Id.NativeValue, first, last);
     }
 
