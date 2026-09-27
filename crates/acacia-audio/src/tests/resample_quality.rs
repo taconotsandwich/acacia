@@ -26,7 +26,7 @@ fn rapidly_changing_rates_and_phases_match_fresh_filter_state() {
                     ResampleSpec {
                         history: &history,
                         input_channels: 1,
-                        source_rate: 48_000.0 * ratio,
+                        source_rate: (48_000.0 * ratio).into(),
                         output_rate: 48_000,
                         source_phase: phase,
                         output_channels: 1,
@@ -73,7 +73,7 @@ fn response_matches_analytic_bandlimited_signals_and_rejects_aliases() {
             ResampleSpec {
                 history: &[],
                 input_channels: 1,
-                source_rate: f64::from(source_rate),
+                source_rate: f64::from(source_rate).into(),
                 output_rate,
                 source_phase: 0.0,
                 output_channels: 1,
@@ -136,7 +136,7 @@ fn measure_sixty_four_stereo_conversions_per_callback() {
                         ResampleSpec {
                             history: &[],
                             input_channels: 2,
-                            source_rate: f64::from(source_rate),
+                            source_rate: f64::from(source_rate).into(),
                             output_rate: 48_000,
                             source_phase: 0.37,
                             output_channels: 2,
@@ -197,7 +197,7 @@ fn filter_history_preserves_signal_across_callback_sizes_and_pitch_changes() {
                 ResampleSpec {
                     history: &[],
                     input_channels: channels,
-                    source_rate: f64::from(source_rate),
+                    source_rate: f64::from(source_rate).into(),
                     output_rate: 48_000,
                     source_phase: consumed_total as f64 + phase,
                     output_channels: channels,
@@ -213,7 +213,7 @@ fn filter_history_preserves_signal_across_callback_sizes_and_pitch_changes() {
                 ResampleSpec {
                     history: history.samples(),
                     input_channels: channels,
-                    source_rate: f64::from(source_rate),
+                    source_rate: f64::from(source_rate).into(),
                     output_rate: 48_000,
                     source_phase: phase,
                     output_channels: channels,
@@ -234,6 +234,100 @@ fn filter_history_preserves_signal_across_callback_sizes_and_pitch_changes() {
             history.advance(chunk, consumed, channels);
             consumed_total += consumed;
             phase = next - consumed as f64;
+        }
+    }
+}
+
+#[test]
+fn per_frame_rates_match_single_sample_conversion_across_filter_boundaries() {
+    let rates: Vec<_> = [0.0625, 0.9, 1.0, 1.001, 3.99, 4.01, 7.99, 8.01, 16.0, 24.0]
+        .into_iter()
+        .cycle()
+        .take(257)
+        .map(|ratio| ratio * 44_100.0)
+        .collect();
+    for channels in [1, 2, 6, 8] {
+        let input: Vec<_> = (0..4096 * channels)
+            .map(|sample| (sample as f32 * 0.037).sin())
+            .collect();
+        let mut expected = Vec::new();
+        let mut history = ResampleHistory::default();
+        let mut scratch = ResampleScratch::default();
+        let mut sample = Vec::with_capacity(channels);
+        let mut consumed = 0;
+        let mut phase = 0.37;
+        for &rate in &rates {
+            let end = convert_source_format_into(
+                &input[consumed * channels..],
+                ResampleSpec {
+                    history: history.samples(),
+                    input_channels: channels,
+                    source_rate: rate.into(),
+                    output_rate: 48_000,
+                    source_phase: phase,
+                    output_channels: channels,
+                    max_output_frames: 1,
+                },
+                &mut sample,
+                &mut scratch,
+            );
+            expected.extend_from_slice(&sample);
+            let advance = end.floor() as usize;
+            history.advance(&input[consumed * channels..], advance, channels);
+            consumed += advance;
+            phase = end - advance as f64;
+        }
+        let mut actual = Vec::with_capacity(rates.len() * channels);
+        let end = convert_source_format_into(
+            &input,
+            ResampleSpec {
+                history: &[],
+                input_channels: channels,
+                source_rate: SourceRates::PerFrame(&rates),
+                output_rate: 48_000,
+                source_phase: 0.37,
+                output_channels: channels,
+                max_output_frames: rates.len(),
+            },
+            &mut actual,
+            &mut scratch,
+        );
+        assert_eq!(actual.len(), expected.len());
+        assert!((end - (consumed as f64 + phase)).abs() < 1e-9);
+        for (actual, expected) in actual.iter().zip(expected) {
+            assert!(
+                (actual - expected).abs() < 3e-6,
+                "channels={channels}: {actual} vs {expected}"
+            );
+        }
+    }
+}
+
+#[test]
+fn variable_rate_conversion_stops_at_source_end_and_handles_empty_rates() {
+    let mut scratch = ResampleScratch::default();
+    let mut output = Vec::with_capacity(8);
+    for rates in [&[][..], &[48_000.0, 96_000.0, 24_000.0, 48_000.0][..]] {
+        let end = convert_source_format_into(
+            &[0.25, 0.5],
+            ResampleSpec {
+                history: &[],
+                input_channels: 1,
+                source_rate: SourceRates::PerFrame(rates),
+                output_rate: 48_000,
+                source_phase: 0.0,
+                output_channels: 1,
+                max_output_frames: 8,
+            },
+            &mut output,
+            &mut scratch,
+        );
+        if rates.is_empty() {
+            assert!(output.is_empty());
+            assert_eq!(end, 0.0);
+        } else {
+            assert_eq!(output.len(), 2);
+            assert_eq!(end, 3.0);
         }
     }
 }

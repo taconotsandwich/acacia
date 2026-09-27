@@ -221,7 +221,7 @@ pub(crate) fn prepare_impulse_clip(
             crate::resample::ResampleSpec {
                 history: &[],
                 input_channels: channels,
-                source_rate: f64::from(clip.sample_rate),
+                source_rate: f64::from(clip.sample_rate).into(),
                 output_rate: rate,
                 source_phase: 0.0,
                 output_channels: channels,

@@ -153,7 +153,7 @@ impl FormatAdapter {
                     ResampleSpec {
                         history: history.samples(),
                         input_channels: count,
-                        source_rate: self.source.sample_rate as f64,
+                        source_rate: (self.source.sample_rate as f64).into(),
                         output_rate: self.destination.sample_rate,
                         source_phase: cursor.phase,
                         output_channels: count,

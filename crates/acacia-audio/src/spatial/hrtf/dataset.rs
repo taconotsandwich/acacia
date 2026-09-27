@@ -106,7 +106,7 @@ impl HrtfDataset {
                     ResampleSpec {
                         history: &[0.0; 2 * crate::resample::MAX_FILTER_LOOKAHEAD],
                         input_channels: 2,
-                        source_rate: f64::from(self.sample_rate),
+                        source_rate: f64::from(self.sample_rate).into(),
                         output_rate: sample_rate,
                         source_phase: 0.0,
                         output_channels: 2,

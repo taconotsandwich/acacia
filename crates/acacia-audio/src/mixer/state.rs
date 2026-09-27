@@ -113,6 +113,7 @@ struct RenderScratch {
     processed: Vec<f32>,
     pre_fader: Vec<f32>,
     pitch_source: Vec<f32>,
+    pitch_rates: Vec<f64>,
 }
 
 impl RenderScratch {
@@ -122,6 +123,8 @@ impl RenderScratch {
         reserve_vec_capacity(&mut self.processed, limits.sample_capacity());
         reserve_vec_capacity(&mut self.pre_fader, limits.sample_capacity());
         reserve_vec_capacity(&mut self.pitch_source, limits.sample_capacity());
+        reserve_vec_capacity(&mut self.pitch_rates, limits.max_frames);
+        self.pitch_rates.clear();
         self.pitch_source.clear();
         self.clear();
     }

@@ -14,6 +14,7 @@ pub(super) struct Filter<'a> {
     cached_phase: f32,
     cached_weights: [f32; TAPS],
     avx_fma: bool,
+    ratio: f64,
 }
 
 impl<'a> Filter<'a> {
@@ -37,7 +38,19 @@ impl<'a> Filter<'a> {
             cached_phase: f32::NAN,
             cached_weights: [0.0; TAPS],
             avx_fma,
+            ratio,
         }
+    }
+
+    pub(super) fn set_rate(&mut self, ratio: f64) {
+        if self.ratio == ratio {
+            return;
+        }
+        self.ratio = ratio;
+        self.scratch.prepare_rate(ratio);
+        self.half = self.scratch.half;
+        self.constant_phase = ratio.fract() == 0.0;
+        self.cached_phase = f32::NAN;
     }
 
     pub(super) fn frame(&mut self, position: f64) -> [f32; 8] {

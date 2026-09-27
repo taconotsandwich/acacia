@@ -157,7 +157,7 @@ impl DecodedStream {
             ResampleSpec {
                 history: self.history.samples(),
                 input_channels: channels,
-                source_rate: f64::from(source_rate),
+                source_rate: f64::from(source_rate).into(),
                 output_rate,
                 source_phase: self.phase_numerator as f64 / f64::from(output_rate),
                 output_channels: channels,

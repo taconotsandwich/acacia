@@ -301,7 +301,7 @@ fn render_voice_to_scratch(
     {
         source::render_pitch_source(voice, shape, listener, speed_of_sound, scratch)
     } else {
-        source::render_source(voice, shape, listener, speed_of_sound, scratch)
+        source::render_source(voice, shape, listener, speed_of_sound, scratch, None)
     };
     let (finished, underruns) = match result {
         source::SourceRenderResult::Finished => (true, 0),

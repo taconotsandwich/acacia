@@ -277,3 +277,97 @@ fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
     assert_eq!(actual_end, expected_end);
     assert!(actual[48..].iter().any(|sample| sample.abs() > 0.1));
 }
+
+#[test]
+#[ignore = "pitch callback cost measurement: run explicitly on the build host"]
+fn measure_pitch_modulation_callback_cost() {
+    for voices in [1, 16, 64] {
+        let config = AudioConfig {
+            physical_voices: voices,
+            buffer_size: 512,
+            ..Default::default()
+        };
+        let mut mixer = MixerEngine::new_from_config(&config);
+        let data: Arc<[f32]> = (0..48_000).map(|i| (i as f32 * 0.03).sin()).collect();
+        for id in 1..=voices {
+            let mut start = VoiceStart {
+                pitch: 1.1,
+                looping: true,
+                ..Default::default()
+            };
+            start.modulators[0] = Some(Modulator::pitch(ModulatorSource::Lfo {
+                waveform: LfoWaveform::Sine,
+                frequency_hz: 5.0,
+                phase: 0.0,
+                min: 0.8,
+                max: 1.2,
+            }));
+            mixer
+                .apply_command(AudioCommand::PlayVoice {
+                    voice_id: VoiceId(id),
+                    source: VoiceSource::Buffer,
+                    clip_data: data.clone(),
+                    clip_sample_rate: 48_000,
+                    clip_channels: 1,
+                    start,
+                })
+                .unwrap();
+        }
+        let mut output = [0.0; 512];
+        for _ in 0..8 {
+            mixer.render(&mut output, 512, 1, 48_000);
+        }
+        let mut times = [0.0_f64; 128];
+        let memory = crate::test_allocation::measure_memory_operations(|| {
+            for time in &mut times {
+                let start = std::time::Instant::now();
+                mixer.render(&mut output, 512, 1, 48_000);
+                mixer.advance_clock(512);
+                std::hint::black_box(&output);
+                *time = start.elapsed().as_secs_f64() * 1e6;
+            }
+        });
+        assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+        times.sort_by(f64::total_cmp);
+        println!(
+            "PITCH_CALLBACK voices={voices} channels=1 frames=512 rate=48000 median_us={:.1} p95_us={:.1}",
+            times[64], times[121]
+        );
+    }
+}
+
+#[test]
+fn maximum_rate_and_channel_pitch_blocks_keep_fixed_render_capacity() {
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    mixer.prepare_render(crate::mixer::RenderLimits::new(512, 8), 48_000);
+    let mut start = VoiceStart {
+        looping: true,
+        ..Default::default()
+    };
+    start.modulators[0] = Some(Modulator::pitch(ModulatorSource::Lfo {
+        waveform: LfoWaveform::Square,
+        frequency_hz: 1000.0,
+        phase: 0.0,
+        min: 1.0 / 16.0,
+        max: 4.0,
+    }));
+    mixer
+        .apply_command(AudioCommand::PlayVoice {
+            voice_id: VoiceId(1),
+            source: VoiceSource::Buffer,
+            clip_data: vec![0.25; 17 * 8].into(),
+            clip_sample_rate: 192_000,
+            clip_channels: 8,
+            start,
+        })
+        .unwrap();
+    let mut output = [0.0; 1024 * 8];
+    let memory = crate::test_allocation::measure_memory_operations(|| {
+        for _ in 0..4 {
+            mixer.render(&mut output, 1024, 8, 48_000);
+            mixer.advance_clock(1024);
+        }
+    });
+    assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+    assert!(output.iter().all(|sample| (*sample - 0.25).abs() < 1e-5));
+}

@@ -121,7 +121,7 @@ pub(super) fn render_stream(
         ResampleSpec {
             history: voice.resample_history.samples(),
             input_channels: channels,
-            source_rate,
+            source_rate: source_rate.into(),
             output_rate: shape.sample_rate,
             source_phase: voice.resample_phase,
             output_channels: shape.channels,

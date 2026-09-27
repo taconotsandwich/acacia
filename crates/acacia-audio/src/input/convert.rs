@@ -137,7 +137,7 @@ impl Converter {
             ResampleSpec {
                 history: self.history.samples(),
                 input_channels,
-                source_rate,
+                source_rate: source_rate.into(),
                 output_rate,
                 source_phase: self.phase,
                 output_channels,
