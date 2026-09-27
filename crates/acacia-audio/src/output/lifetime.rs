@@ -12,6 +12,7 @@ pub(crate) struct ThreadOwner {
 impl ThreadOwner {
     /// Run `initialize` on a new thread named `name` and keep its first
     /// result there; the second comes back to the caller.
+    #[cfg(test)]
     pub(crate) fn spawn<T: 'static, R: Send + 'static>(
         name: &str,
         initialize: impl FnOnce() -> Result<(T, R), String> + Send + 'static,
@@ -20,26 +21,55 @@ impl ThreadOwner {
             .map(|(owner, resources, _requests)| (owner, resources))
     }
 
+    #[cfg(test)]
     pub(crate) fn spawn_service<T: 'static, R: Send + 'static, Q: Send + 'static>(
         name: &str,
         initialize: impl FnOnce() -> Result<(T, R), String> + Send + 'static,
+        handle: impl FnMut(&mut T, Q) + Send + 'static,
+    ) -> Result<(Self, R, crossbeam_channel::Sender<Q>), String> {
+        Self::spawn_event_service(
+            name,
+            move || {
+                initialize()
+                    .map(|(value, resources)| (value, resources, crossbeam_channel::never::<()>()))
+            },
+            handle,
+            |_, ()| {},
+        )
+    }
+
+    pub(crate) fn spawn_event_service<
+        T: 'static,
+        R: Send + 'static,
+        Q: Send + 'static,
+        E: Send + 'static,
+    >(
+        name: &str,
+        initialize: impl FnOnce() -> Result<(T, R, crossbeam_channel::Receiver<E>), String>
+        + Send
+        + 'static,
         mut handle: impl FnMut(&mut T, Q) + Send + 'static,
+        mut event: impl FnMut(&mut T, E) + Send + 'static,
     ) -> Result<(Self, R, crossbeam_channel::Sender<Q>), String> {
         let (ready_tx, ready_rx) = sync_channel(1);
         let (stop, stopped) = crossbeam_channel::bounded(1);
-        let (requests, incoming) = crossbeam_channel::bounded(8);
+        let (requests, mut incoming) = crossbeam_channel::bounded(8);
         let thread = std::thread::Builder::new()
             .name(name.into())
             .spawn(move || match initialize() {
-                Ok((mut output, resources)) => {
+                Ok((mut output, resources, mut events)) => {
                     if ready_tx.send(Ok(resources)).is_ok() {
                         loop {
                             crossbeam_channel::select! {
                                 recv(stopped) -> _ => break,
                                 recv(incoming) -> request => match request {
                                     Ok(request) => handle(&mut output, request),
-                                    Err(_) => { let _ = stopped.recv(); break; }
-                                }
+                                    Err(_) => incoming = crossbeam_channel::never(),
+                                },
+                                recv(events) -> notification => match notification {
+                                    Ok(notification) => event(&mut output, notification),
+                                    Err(_) => events = crossbeam_channel::never(),
+                                },
                             }
                         }
                     }
@@ -65,7 +95,11 @@ impl Drop for ThreadOwner {
     fn drop(&mut self) {
         self.stop.take();
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            // A weak callback can release the last owner on its own thread.
+            // Disconnecting stop still drops the resource there after it returns.
+            if thread.thread().id() != std::thread::current().id() {
+                let _ = thread.join();
+            }
         }
     }
 }

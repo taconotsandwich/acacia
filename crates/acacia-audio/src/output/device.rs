@@ -119,6 +119,23 @@ pub(super) struct DeviceStream {
 }
 
 impl DeviceStream {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn set_suspended(&self, suspended: bool, consumer: &DeviceConsumer) {
+        if self.failed.load(Ordering::Acquire) {
+            return;
+        }
+        let result = if suspended {
+            self.stream.pause()
+        } else {
+            self.stream.play()
+        };
+        if let Err(error) = result {
+            eprintln!("audio stream lifecycle error: {error}");
+            self.failed.store(true, Ordering::Release);
+            consumer.report_error(self.port);
+        }
+    }
+
     pub(super) fn start(&self, consumer: &DeviceConsumer) -> Result<(), String> {
         #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         self.stream

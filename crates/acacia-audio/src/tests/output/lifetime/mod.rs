@@ -20,6 +20,32 @@ impl Drop for ThreadBound {
 }
 
 #[test]
+fn event_service_keeps_handling_notifications_after_its_request_sender_is_dropped() {
+    let (send_event, events) = crossbeam_channel::bounded(1);
+    let (report, observed) = crossbeam_channel::bounded(1);
+    let (owner, (), requests) = ThreadOwner::spawn_event_service(
+        "test-session-events",
+        move || Ok((std::thread::current().id(), (), events)),
+        |_, (): ()| {},
+        move |creator, event| {
+            assert_eq!(*creator, std::thread::current().id());
+            report.send(event).unwrap();
+        },
+    )
+    .unwrap();
+    drop(requests);
+    send_event.send(42u32).unwrap();
+    assert_eq!(
+        observed
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap(),
+        42
+    );
+    drop(owner);
+    assert!(send_event.send(0).is_err());
+}
+
+#[test]
 fn owner_releases_thread_bound_resource_before_shutdown_returns() {
     let dropped = Arc::new(AtomicBool::new(false));
     let observed = Arc::clone(&dropped);

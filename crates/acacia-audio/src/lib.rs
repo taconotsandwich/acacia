@@ -18,6 +18,7 @@ pub mod output;
 mod pcm;
 pub mod plugin;
 mod resample;
+mod session;
 pub mod spatial;
 pub mod state;
 pub mod stream;
@@ -125,6 +126,7 @@ pub use plugin::{
     AudioNoOutputSink, AudioPlugin, refresh_audio_mixer_state, stop_active_audio_voices,
     switch_audio_output_device,
 };
+pub use session::AudioSessionState;
 pub use spatial::{
     ListenerState,
     attenuation::{Attenuation, AttenuationModel},

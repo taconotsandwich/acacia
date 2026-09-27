@@ -296,6 +296,10 @@ impl AudioEvents {
     pub fn dropped_notices(&self) -> u64 {
         self.notices.dropped()
     }
+
+    pub(crate) fn record_dropped_notices(&mut self, count: u64) {
+        self.notices.record_dropped(count);
+    }
 }
 
 #[cfg(test)]

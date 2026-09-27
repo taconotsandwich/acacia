@@ -26,6 +26,9 @@ public class AudioOutputTests
     {
         Assert.Throws<InvalidOperationException>(() => Audio.OutputFormat);
         Assert.Throws<InvalidOperationException>(() => Audio.MixFormat);
+        Assert.Throws<InvalidOperationException>(() => Audio.SessionState);
+        Assert.Throws<InvalidOperationException>(() => Audio.SessionError);
+        Assert.Throws<InvalidOperationException>(() => Audio.ResumeSession());
         Assert.Throws<InvalidOperationException>(() => Audio.OutputError);
         Assert.Throws<InvalidOperationException>(() => Audio.SwitchOutputDevice(null));
         Assert.Throws<InvalidOperationException>(() => Audio.SwitchOutputDevice("core:speakers"));

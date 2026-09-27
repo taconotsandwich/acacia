@@ -137,12 +137,31 @@ public class AudioEventDispatcherTests : IDisposable
         }, NoMarker);
         Assert.Equal(new[] { "subdivision", "devices", "lost", "permission", "changed", "failed" }, seen);
         Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 8, Index = 4 } }, NoMarker));
-        Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 11 } }, NoMarker));
+        Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 12 } }, NoMarker));
         Assert.Throws<ArgumentNullException>(() => AudioDevices.OnListChanged(null!));
         Assert.Throws<ArgumentNullException>(() => AudioInput.OnPermissionChanged(null!));
         AudioEventDispatcher.ResetForPlayExit();
         AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 6 }, new() { Kind = 8, Index = 3 } }, NoMarker);
         Assert.Equal(6, seen.Count);
+    }
+
+    [Fact]
+    public void SessionTransitionsPreserveOrderAndPlayExitRemovesTheSubscription()
+    {
+        var states = new List<AudioSessionState>();
+        using var subscription = Audio.OnSessionStateChanged(states.Add);
+        var notices = new FfiAudioNotice[] {
+            new() { Kind = 11, Index = 1 }, new() { Kind = 11, Index = 2 },
+            new() { Kind = 11, Index = 3 }, new() { Kind = 11, Index = 0 },
+        };
+        AudioEventDispatcher.DispatchNative(notices, NoMarker);
+        Assert.Equal(new[] { AudioSessionState.Interrupted, AudioSessionState.ResumeRequired,
+            AudioSessionState.Resuming, AudioSessionState.Active }, states);
+        Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 11, Index = 256 } }, NoMarker));
+        Assert.Throws<ArgumentNullException>(() => Audio.OnSessionStateChanged(null!));
+        AudioEventDispatcher.ResetForPlayExit();
+        AudioEventDispatcher.DispatchNative(notices, NoMarker);
+        Assert.Equal(4, states.Count);
     }
 
     private static FfiAudioNotice Beat() => new() { Kind = 1, Beat = 1, Bar = 1, Index = 2, DspSample = 24_000, SampleRate = 48_000 };

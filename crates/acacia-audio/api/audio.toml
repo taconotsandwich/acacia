@@ -1477,6 +1477,24 @@ returns = "u8"
 params = []
 
 [[functions]]
+name = "acacia_audio_get_session_state"
+package = "acacia-audio"
+returns = "i32"
+params = []
+
+[[functions]]
+name = "acacia_audio_get_session_error"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
+
+[[functions]]
+name = "acacia_audio_resume_session"
+package = "acacia-audio"
+returns = "StatusCode"
+params = []
+
+[[functions]]
 name = "acacia_audio_get_output_format"
 package = "acacia-audio"
 returns = "i32"

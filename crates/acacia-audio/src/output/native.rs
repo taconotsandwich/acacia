@@ -22,6 +22,20 @@ pub(crate) struct OutputLifetime {
     consumer: Arc<device::DeviceConsumer>,
 }
 
+struct NativeOutput {
+    stream: AudioOutputStream,
+    session: Arc<crate::session::Session>,
+    _watch: crate::session::Watch,
+}
+
+impl NativeOutput {
+    fn apply_session(&self) {
+        self.stream
+            ._stream
+            .set_suspended(self.session.suspended(), &self.stream.consumer);
+    }
+}
+
 impl OutputLifetime {
     pub(super) fn open(
         config: AudioConfig,
@@ -29,22 +43,48 @@ impl OutputLifetime {
         control: AudioRuntimeControl,
         clock: Option<Arc<DspClock>>,
     ) -> Result<(Self, OutputResources), String> {
-        let (owner, (resources, consumer), requests) = ThreadOwner::spawn_service(
+        let (owner, (resources, consumer), requests) = ThreadOwner::spawn_event_service(
             "acacia-audio-output",
             move || {
                 let (output, resources) =
                     AudioOutputStream::open(&config, diagnostics, control, clock)?;
                 let consumer = output.consumer.clone();
-                Ok((output, (resources, consumer)))
+                let session = resources.clock.session.clone();
+                let watch = session.watch();
+                session
+                    .ensure_platform()
+                    .map_err(|error| error.to_string())?;
+                let events = watch.events.clone();
+                let output = NativeOutput {
+                    stream: output,
+                    session,
+                    _watch: watch,
+                };
+                output.apply_session();
+                Ok((output, (resources, consumer), events))
             },
-            |output: &mut AudioOutputStream, request: SwitchRequest| match request {
-                SwitchRequest::Switch { config, reply } => {
-                    let _ = reply.send(output.switch_device(&config));
+            |output: &mut NativeOutput, request: SwitchRequest| {
+                match request {
+                    SwitchRequest::Switch { config, reply } => {
+                        let result = if output.session.suspended() {
+                            Err("cannot switch output while the audio session is suspended".into())
+                        } else {
+                            output.stream.switch_device(&config)
+                        };
+                        let _ = reply.send(result);
+                    }
+                    SwitchRequest::Recover { config, reply } => {
+                        let result = if output.session.suspended() {
+                            Err("cannot recover output while the audio session is suspended".into())
+                        } else {
+                            recover(&config, |config| output.stream.switch_device(config))
+                        };
+                        let _ = reply.send(result);
+                    }
                 }
-                SwitchRequest::Recover { config, reply } => {
-                    let _ = reply.send(recover(&config, |config| output.switch_device(config)));
-                }
+                output.apply_session();
             },
+            |output, ()| output.apply_session(),
         )?;
         Ok((
             Self {

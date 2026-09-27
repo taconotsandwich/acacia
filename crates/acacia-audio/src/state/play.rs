@@ -421,7 +421,7 @@ impl AudioState {
     }
 
     pub fn paused(&self) -> bool {
-        self.clock.is_paused()
+        self.clock.manually_paused()
     }
 
     pub fn set_paused(&mut self, paused: bool) -> Result<(), AudioError> {

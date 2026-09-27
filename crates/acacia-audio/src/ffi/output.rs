@@ -11,6 +11,34 @@ use acacia_scripting_core::{FfiAudioOutputFormat, FfiAudioPcmFormat, StatusCode}
 use super::{status, status_from_audio_error, value};
 use crate::AudioState;
 
+/// AudioSessionState discriminant, or -1 when the state is unavailable.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_get_session_state() -> i32 {
+    status::read(|state| state.session_state() as i32).unwrap_or(-1)
+}
+
+/// The last session activation failure; empty when there is none.
+///
+/// # Safety
+/// `out` must be null or point to at least `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_get_session_error(out: *mut u8, capacity: i32) -> i32 {
+    // SAFETY: the caller passes `out` as null or writable for `capacity`
+    // bytes, as this export's contract states.
+    let out = unsafe { abi::query_out_slice(out, capacity) };
+    status::read(|state| value::copy_text(state.session_error().as_deref().unwrap_or(""), out))
+        .unwrap_or(-1)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_resume_session() -> StatusCode {
+    match status::read(AudioState::resume_session) {
+        Ok(Ok(())) => StatusCode::Ok,
+        Ok(Err(error)) => status_from_audio_error(error),
+        Err(status) => status,
+    }
+}
+
 /// Copy a text of the state out; -1 when the state cannot be read.
 fn copy_state_text(
     text: impl for<'a> FnOnce(&'a AudioState) -> &'a str,

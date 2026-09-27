@@ -23,6 +23,7 @@ pub(crate) fn audio_notice_forward(
                 | AudioNotice::InputPermission(_)
                 | AudioNotice::OutputDeviceChanged
                 | AudioNotice::OutputDeviceFailed
+                | AudioNotice::SessionStateChanged(_)
         ) {
             events.push_managed_notice(notice.clone());
         }

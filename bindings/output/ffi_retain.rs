@@ -255,6 +255,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_paused();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_session_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_session_state();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_speed_of_sound();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_web_autoplay_resumed();
@@ -406,6 +410,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_recording_set_paused();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_recording_stop();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_resume_session();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_default_spatializer();
         #[cfg(feature = "acacia-audio")]
@@ -2737,6 +2743,10 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_paused as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_session_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_session_state as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_speed_of_sound as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_web_autoplay_resumed as *const () as usize);
@@ -2888,6 +2898,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_recording_set_paused as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_recording_stop as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_resume_session as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_default_spatializer as *const () as usize);
     #[cfg(feature = "acacia-audio")]

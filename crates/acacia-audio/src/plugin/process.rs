@@ -172,6 +172,9 @@ pub(super) fn poll_output_recovery(
     let runtime = process
         .as_mut()
         .filter(|runtime| owns(runtime, control, generation))?;
+    if runtime.handles.clock.session.suspended() {
+        return None;
+    }
     let result = runtime.recovery.poll(
         std::time::Instant::now(),
         runtime.output.has_error(),

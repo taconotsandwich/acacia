@@ -1,0 +1,125 @@
+use acacia_app::App;
+use acacia_audio::{
+    AudioClip, AudioClock, AudioConfig, AudioInput, AudioInputOptions, AudioInputSession,
+    AudioPlugin, AudioState, PlayOptions, VoiceId,
+};
+use acacia_loader::AssetLoaderPlugin;
+
+pub struct Probe {
+    app: App,
+    voice: VoiceId,
+    input: AudioInputSession,
+}
+
+#[no_mangle]
+pub extern "C" fn audio_probe_create() -> *mut Probe {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_resource(AudioConfig::default());
+    app.add_plugin(AudioPlugin);
+    if app.world.resource::<AudioState>().output_format().is_none() {
+        eprintln!("FAIL no iOS audio output");
+        return std::ptr::null_mut();
+    }
+    let clip = AudioClip::buffered(vec![0.0; 48_000].into(), 48_000, 1, 48_000, 1.0);
+    let voice = app
+        .world
+        .resource_mut::<AudioState>()
+        .play(
+            &clip,
+            &PlayOptions {
+                looping: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
+    let input = match app
+        .world
+        .resource_mut::<AudioInput>()
+        .open(&AudioInputOptions::default(), &clock)
+    {
+        Ok(input) => input,
+        Err(error) => {
+            eprintln!("FAIL iOS capture: {error}");
+            return std::ptr::null_mut();
+        }
+    };
+    Box::into_raw(Box::new(Probe { app, voice, input }))
+}
+
+/// # Safety
+/// Every function below receives the live, exclusively held handle returned by create.
+#[no_mangle]
+pub unsafe extern "C" fn audio_probe_state(probe: *mut Probe) -> u32 {
+    unsafe { &*probe }
+        .app
+        .world
+        .resource::<AudioState>()
+        .session_state() as u32
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn audio_probe_samples(probe: *mut Probe) -> u64 {
+    unsafe { &*probe }
+        .app
+        .world
+        .resource::<AudioClock>()
+        .0
+        .current_samples()
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn audio_probe_paused(probe: *mut Probe, value: i32) -> i32 {
+    let state = unsafe { &mut *probe }
+        .app
+        .world
+        .resource_mut::<AudioState>();
+    if value >= 0 {
+        state.set_paused(value != 0).unwrap();
+    }
+    i32::from(state.paused())
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn audio_probe_resume(probe: *mut Probe) -> i32 {
+    let state = unsafe { &*probe }.app.world.resource::<AudioState>();
+    match state.resume_session() {
+        Ok(()) => 0,
+        Err(error) => {
+            eprintln!("session resume: {error}");
+            -1
+        }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn audio_probe_read(probe: *mut Probe) -> i32 {
+    let mut samples = [0.0; 512];
+    match unsafe { &mut *probe }.input.read(&mut samples) {
+        Ok(read) => read.frames as i32 | if read.discontinuous { 1 << 24 } else { 0 },
+        Err(error) => {
+            eprintln!("capture read: {error}");
+            -1
+        }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn audio_probe_alive(probe: *mut Probe) -> i32 {
+    let probe = unsafe { &mut *probe };
+    probe.app.update();
+    i32::from(
+        probe
+            .app
+            .world
+            .resource::<AudioState>()
+            .voice_state(probe.voice)
+            == acacia_audio::VoiceState::Playing,
+    )
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn audio_probe_destroy(probe: *mut Probe) {
+    drop(unsafe { Box::from_raw(probe) });
+}

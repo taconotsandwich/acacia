@@ -8,6 +8,7 @@ pub struct DspClock {
     samples: AtomicU64,
     sample_rate: u32,
     paused: Arc<AtomicBool>,
+    pub(crate) session: Arc<crate::session::Session>,
     /// Frames between a render and the speaker, as the output stream sees it.
     output_latency: AtomicU64,
 }
@@ -29,6 +30,7 @@ impl DspClock {
             samples: AtomicU64::new(0),
             sample_rate,
             paused: Arc::new(AtomicBool::new(false)),
+            session: Arc::default(),
             output_latency: AtomicU64::new(0),
         }
     }
@@ -42,6 +44,7 @@ impl DspClock {
             samples: AtomicU64::new(self.current_samples()),
             sample_rate: self.sample_rate,
             paused: Arc::clone(&self.paused),
+            session: Arc::clone(&self.session),
             output_latency: AtomicU64::new(0),
         }
     }
@@ -65,7 +68,7 @@ impl DspClock {
 
     /// Advance the clock by `frames` samples. No-op when paused.
     pub fn advance(&self, frames: u64) {
-        if !self.paused.load(Ordering::Acquire) {
+        if !self.is_paused() {
             self.samples.fetch_add(frames, Ordering::Release);
         }
     }
@@ -75,6 +78,10 @@ impl DspClock {
     }
 
     pub fn is_paused(&self) -> bool {
+        self.manually_paused() || self.session.suspended()
+    }
+
+    pub(crate) fn manually_paused(&self) -> bool {
         self.paused.load(Ordering::Acquire)
     }
 

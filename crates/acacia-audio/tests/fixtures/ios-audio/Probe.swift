@@ -1,0 +1,94 @@
+import UIKit
+import AVFAudio
+
+struct CheckFailure: Error { let message: String }
+
+func require(_ condition: Bool, _ message: String) throws {
+    if !condition { throw CheckFailure(message: message) }
+}
+
+func waitFor(_ message: String, _ condition: () -> Bool) throws {
+    let deadline = Date().addingTimeInterval(5)
+    while !condition() {
+        try require(Date() < deadline, message)
+        Thread.sleep(forTimeInterval: 0.01)
+    }
+}
+
+func interrupt(_ began: Bool, resume: Bool = false) {
+    NotificationCenter.default.post(name: AVAudioSession.interruptionNotification,
+        object: AVAudioSession.sharedInstance(), userInfo: [
+            AVAudioSessionInterruptionTypeKey: began ? AVAudioSession.InterruptionType.began.rawValue : AVAudioSession.InterruptionType.ended.rawValue,
+            AVAudioSessionInterruptionOptionKey: resume ? AVAudioSession.InterruptionOptions.shouldResume.rawValue : 0,
+        ])
+}
+
+func checks() throws {
+    let session = AVAudioSession.sharedInstance()
+    try session.setCategory(.playAndRecord, options: [.defaultToSpeaker, .allowBluetoothHFP])
+    try session.setActive(true)
+    guard let probe = audio_probe_create() else { throw CheckFailure(message: "native initialization failed") }
+    defer { audio_probe_destroy(probe) }
+    try waitFor("output never started") { audio_probe_samples(probe) > 2048 }
+    try waitFor("capture never started") {
+        let read = audio_probe_read(probe)
+        return read >= 0 && read & 0xffffff > 0
+    }
+    for cycle in 0..<6 {
+        let paused = cycle % 2 == 1
+        _ = audio_probe_paused(probe, paused ? 1 : 0)
+        interrupt(true)
+        try require(audio_probe_state(probe) == 1, "missing interruption state")
+        try require(audio_probe_resume(probe) < 0, "resumed while interrupted")
+        Thread.sleep(forTimeInterval: 0.1)
+        let frozen = audio_probe_samples(probe)
+        Thread.sleep(forTimeInterval: 0.05)
+        try require(audio_probe_samples(probe) == frozen, "interruption advanced DSP clock")
+        while true {
+            let read = audio_probe_read(probe)
+            try require(read >= 0, "interruption lost capture session")
+            if read & 0xffffff == 0 { break }
+        }
+        interrupt(false, resume: cycle % 3 != 0)
+        if cycle % 3 == 0 {
+            try require(audio_probe_state(probe) == 2, "missing resume-required state")
+            Thread.sleep(forTimeInterval: 0.05)
+            try require(audio_probe_samples(probe) == frozen, "resumed without consent")
+            try require(audio_probe_resume(probe) == 0, "explicit resume rejected")
+        }
+        try waitFor("session failed to activate") { audio_probe_state(probe) == 0 }
+        try require(audio_probe_paused(probe, -1) == (paused ? 1 : 0), "resume overwrote manual pause")
+        if paused {
+            Thread.sleep(forTimeInterval: 0.05)
+            try require(audio_probe_samples(probe) == frozen, "manually paused output advanced")
+        }
+        _ = audio_probe_paused(probe, 0)
+        try waitFor("output did not restart") { audio_probe_samples(probe) > frozen + 1024 }
+        var first = Int32(0)
+        try waitFor("capture did not restart") {
+            first = audio_probe_read(probe)
+            return first != 0
+        }
+        try require(first >= 0 && first & (1 << 24) != 0, "resumed capture lacks discontinuity")
+        try require(audio_probe_alive(probe) == 1, "interruption lost looping voice")
+    }
+}
+
+@main final class ProbeApp: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        window = UIWindow(frame: UIScreen.main.bounds)
+        let controller = UIViewController()
+        controller.view.backgroundColor = .white
+        window?.rootViewController = controller
+        window?.makeKeyAndVisible()
+        DispatchQueue.global().async {
+            let code: Int32
+            do { try checks(); print("PASS iOS interruption notifications, explicit resume, manual pause, voice and capture continuity"); code = 0 }
+            catch { print("FAIL \(error)"); code = 1 }
+            fflush(stdout)
+            DispatchQueue.main.async { exit(code) }
+        }
+        return true
+    }
+}

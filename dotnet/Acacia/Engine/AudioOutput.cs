@@ -1,11 +1,47 @@
 namespace Acacia.Engine;
 
+/// <summary>Operating-system ownership of audio, independent of the application's mixer pause.</summary>
+public enum AudioSessionState : byte
+{
+    Active = 0,
+    Interrupted = 1,
+    ResumeRequired = 2,
+    Resuming = 3,
+}
+
 /// <summary>The device an open output runs on and the format it delivers; <see cref="DeviceId"/> is empty when the host reports none.</summary>
 public readonly record struct AudioOutputFormat(string DeviceId, string DeviceName, uint SampleRate, ushort Channels);
 
 public static unsafe partial class Audio
 {
     private delegate int OutputTextReader(IntPtr buffer, int capacity);
+
+    /// <summary>System interruption state. Device availability and the application's mixer pause have separate queries.</summary>
+    public static AudioSessionState SessionState
+    {
+        get
+        {
+            int state = NativeMethods.acacia_audio_get_session_state();
+            if (state < 0 || state > (int)AudioSessionState.Resuming)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio session state read failed"));
+            return (AudioSessionState)state;
+        }
+    }
+
+    /// <summary>Last activation failure; cleared by another resume attempt.</summary>
+    public static string? SessionError
+    {
+        get
+        {
+            string error = ReadOutputText(NativeMethods.acacia_audio_get_session_error);
+            return error.Length == 0 ? null : error;
+        }
+    }
+
+    /// <summary>Request activation after an interruption requiring application consent. Completion raises OnSessionStateChanged. Preserves Paused; refused while the OS interruption is active.</summary>
+    public static void ResumeSession() => AudioInterop.Check(NativeMethods.acacia_audio_resume_session(), "Audio session resume failed");
+
+    public static IDisposable OnSessionStateChanged(Action<AudioSessionState> callback) => AudioEventDispatcher.OnSessionStateChanged(callback);
 
     public static IDisposable OnOutputDeviceChanged(Action callback) => AudioEventDispatcher.OnOutputDeviceChanged(callback);
     public static IDisposable OnOutputDeviceFailed(Action callback) => AudioEventDispatcher.OnOutputDeviceFailed(callback);

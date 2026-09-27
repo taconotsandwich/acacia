@@ -51,6 +51,9 @@ pub enum AudioNotice {
     /// message. The output is back on the previous device when that
     /// reopened, otherwise there is none.
     OutputDeviceFailed,
+    /// Operating-system audio ownership changed; session activation failures
+    /// leave `ResumeRequired` and a message in `AudioState::session_error`.
+    SessionStateChanged(crate::AudioSessionState),
 }
 
 impl acacia_ecs::Event for AudioNotice {}

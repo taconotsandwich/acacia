@@ -124,6 +124,10 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                 }
                 AudioNotice::OutputDeviceChanged => value.kind = 9,
                 AudioNotice::OutputDeviceFailed => value.kind = 10,
+                AudioNotice::SessionStateChanged(state) => {
+                    value.kind = 11;
+                    value.index = state as u32;
+                }
             }
             out[count].write(value);
             count += 1;
