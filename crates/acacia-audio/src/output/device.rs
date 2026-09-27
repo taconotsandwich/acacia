@@ -200,13 +200,6 @@ pub(super) fn build_stream(
     })
 }
 
-fn requires_rebuild(kind: cpal::ErrorKind) -> bool {
-    !matches!(
-        kind,
-        cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied | cpal::ErrorKind::DeviceChanged
-    )
-}
-
 pub(super) struct DeviceSpec {
     pub(super) device: cpal::Device,
     pub(super) selected: cpal::SupportedStreamConfig,

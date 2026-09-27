@@ -201,6 +201,13 @@ pub(crate) fn should_retry_with_default(err: &cpal::Error) -> bool {
     err.kind() == cpal::ErrorKind::UnsupportedConfig
 }
 
+pub(crate) fn requires_rebuild(kind: cpal::ErrorKind) -> bool {
+    !matches!(
+        kind,
+        cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied | cpal::ErrorKind::DeviceChanged
+    )
+}
+
 /// The device `requested` names by its `AudioDeviceInfo::id`, or the host
 /// default when it names none.
 #[cfg(not(target_arch = "wasm32"))]

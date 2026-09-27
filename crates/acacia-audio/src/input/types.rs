@@ -93,7 +93,8 @@ pub struct AudioInputPosition {
 pub struct AudioInputDiagnostics {
     /// Frames dropped because the ring was full.
     pub overflow_frames: u64,
-    /// Device blocks that dropped at least one frame.
+    /// Ring overflow blocks plus host overrun notifications. The host may
+    /// report an overrun without a frame count; those do not add overflow_frames.
     pub overflows: u64,
     /// Frames the monitor voice had no room to queue.
     pub monitor_overflow_frames: u64,

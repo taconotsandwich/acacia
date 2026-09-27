@@ -138,9 +138,24 @@ fn build_stream(
                 },
             );
         },
-        move |error| shared.report_lost(error.to_string()),
+        move |error| handle_stream_error(&shared, error),
         None,
     )?;
     stream.play()?;
     Ok((stream, reader))
 }
+
+fn handle_stream_error(shared: &super::ring::CaptureShared, error: cpal::Error) {
+    if crate::output::requires_rebuild(error.kind()) {
+        shared.report_lost(error.to_string());
+    } else if matches!(
+        error.kind(),
+        cpal::ErrorKind::Xrun | cpal::ErrorKind::DeviceChanged
+    ) {
+        shared.report_discontinuity(error.kind() == cpal::ErrorKind::Xrun);
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/input/native_errors.rs"]
+mod tests;

@@ -38,6 +38,7 @@ public readonly record struct AudioInputFormat(
 /// <summary>Frames captured and consumed at the device rate, and the output clock sample of the last capture.</summary>
 public readonly record struct AudioInputPosition(ulong Captured, ulong Consumed, ulong DspSample);
 
+/// <summary>Overflows counts ring overflow blocks and host overrun notifications; OverflowFrames counts known ring drops.</summary>
 public readonly record struct AudioInputDiagnostics(
     ulong OverflowFrames,
     ulong Overflows,

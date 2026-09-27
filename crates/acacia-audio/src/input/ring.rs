@@ -58,6 +58,7 @@ pub(crate) struct CaptureShared {
     overflow_frames: AtomicU64,
     overflows: AtomicU64,
     lost: AtomicBool,
+    discontinuous: AtomicBool,
     error: Mutex<Option<String>>,
     /// The voice that plays the microphone while one is monitoring. The
     /// game locks it to install and take a producer; the callback only tries
@@ -71,6 +72,15 @@ pub(crate) struct CaptureShared {
 }
 
 impl CaptureShared {
+    #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
+    pub(crate) fn report_discontinuity(&self, overrun: bool) {
+        if overrun {
+            // The host reports an overrun without a lost-frame count.
+            self.overflows.fetch_add(1, Ordering::Relaxed);
+        }
+        self.discontinuous.store(true, Ordering::Release);
+    }
+
     pub(crate) fn attach_pcm<T>(
         &self,
         create: impl FnOnce(
@@ -217,8 +227,12 @@ impl CaptureWriter {
         );
     }
 
-    pub(crate) fn write_stamped(&mut self, block: &[f32], timestamp: AudioPcmRead) {
+    pub(crate) fn write_stamped(&mut self, block: &[f32], mut timestamp: AudioPcmRead) {
         let frames = block.len() / self.channels;
+        if frames == 0 {
+            return;
+        }
+        timestamp.discontinuous |= self.shared.discontinuous.swap(false, Ordering::AcqRel);
         let block = &block[..frames * self.channels];
         let room = if self.blocks.slots() == 0 {
             0
