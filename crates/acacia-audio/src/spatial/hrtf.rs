@@ -13,6 +13,12 @@ pub trait HrtfSpatializer: Send + 'static {
     fn process(&mut self, input: [f32; 2]) -> [f32; 2];
     fn reset(&mut self);
     fn tail_frames(&self) -> usize;
+    /// Processing delay in output frames, excluding intentional propagation
+    /// or ear arrival differences encoded in an impulse response.
+    /// It must remain constant across direction changes for this instance.
+    fn latency_frames(&self) -> usize {
+        0
+    }
 }
 
 impl std::fmt::Debug for dyn HrtfSpatializer {

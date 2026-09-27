@@ -1,5 +1,7 @@
 mod native;
 mod parameters;
+mod spatializer;
+pub use spatializer::NativeSpatializerFactory;
 
 #[cfg(test)]
 #[path = "../tests/processor/mod.rs"]

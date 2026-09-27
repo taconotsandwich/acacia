@@ -27,8 +27,9 @@
 //! queries write sample frames at the format's sample rate; a missing query
 //! means zero. Tail queries must cover the full allowed parameter ranges so
 //! automation cannot truncate a tail. DSPs use the host's channel count;
-//! spatializers use stereo frames
-//! and radians for azimuth/elevation. Callbacks are native addresses, or indices
+//! spatializers use stereo frames and radians for azimuth/elevation. Their
+//! processing latency must remain constant across direction changes. Callbacks
+//! are native addresses, or indices
 //! into the engine's own Wasm function table, never another runtime's table.
 
 include!("../../../bindings/output/ffi_acacia_audio_plugin_api.rs");

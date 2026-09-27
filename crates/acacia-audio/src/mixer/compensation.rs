@@ -225,7 +225,7 @@ impl LatencyCompensation {
             .max()
             .unwrap_or(0);
         for voice in voices.slots().iter().flatten() {
-            let latency = voice.effects.latency_frames();
+            let latency = self.voice_latency(voice);
             let bus = graph.layout.index(voice.bus).unwrap_or(0);
             required = required.max(latency.saturating_add(self.path[bus]));
             for send in voice.sends.iter().flatten() {
@@ -249,11 +249,23 @@ impl LatencyCompensation {
         );
     }
 
+    fn voice_latency(&self, voice: &ActiveVoice) -> usize {
+        let spatial = if self.channels == 2 && voice.spatial.is_some() {
+            voice
+                .spatializer
+                .as_ref()
+                .map_or(0, |renderer| renderer.latency_frames())
+        } else {
+            0
+        };
+        voice.effects.latency_frames().saturating_add(spatial)
+    }
+
     pub(crate) fn voice_tail(&self, voice: &ActiveVoice, layout: &GraphLayout) -> usize {
         if !self.active {
             return 0;
         }
-        let latency = voice.effects.latency_frames();
+        let latency = self.voice_latency(voice);
         let delay = |bus: BusId| {
             let index = layout.index(bus).unwrap_or(0);
             (self.meter.budget as usize).saturating_sub(latency.saturating_add(self.path[index]))
@@ -274,12 +286,8 @@ impl LatencyCompensation {
         bus: usize,
         buffers: MixBuffers<'_>,
     ) {
-        let delay = (self.meter.budget as usize).saturating_sub(
-            voice
-                .effects
-                .latency_frames()
-                .saturating_add(self.path[bus]),
-        );
+        let delay = (self.meter.budget as usize)
+            .saturating_sub(self.voice_latency(voice).saturating_add(self.path[bus]));
         let tap = voice
             .sends
             .get(route.wrapping_sub(1))

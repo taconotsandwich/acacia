@@ -1,4 +1,4 @@
-use crate::processor::{NativeDspFactory, sdk};
+use crate::processor::{NativeDspFactory, NativeSpatializerFactory, sdk};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -14,6 +14,8 @@ pub struct Counters {
     pub reset_fails: AtomicBool,
     pub create_fails: AtomicBool,
     pub query_fails: AtomicBool,
+    pub direction_fails: AtomicBool,
+    pub latency_changes: AtomicBool,
 }
 
 struct Context(Arc<Counters>);
@@ -25,6 +27,9 @@ struct Processor {
     enabled: bool,
     data: [u8; 8],
     data_len: usize,
+    spatial: bool,
+    delay: [[f32; 2]; 3],
+    cursor: usize,
 }
 
 unsafe extern "C" fn create(
@@ -45,6 +50,9 @@ unsafe extern "C" fn create(
         enabled: false,
         data: [0; 8],
         data_len: 0,
+        spatial: false,
+        delay: [[0.0; 2]; 3],
+        cursor: 0,
     });
     // SAFETY: the host passes a writable instance slot.
     unsafe { *out = Box::into_raw(processor).cast() };
@@ -72,6 +80,16 @@ unsafe extern "C" fn process(instance: *mut u8, samples: *mut f32, frames: u32) 
     // SAFETY: the host passes `frames * channels` writable samples.
     let samples =
         unsafe { std::slice::from_raw_parts_mut(samples, frames as usize * processor.channels) };
+    if processor.spatial {
+        for frame in samples.as_chunks_mut::<2>().0 {
+            let output = processor.delay[processor.cursor];
+            processor.delay[processor.cursor] =
+                [frame[0] * processor.gain, frame[1] * processor.gain];
+            frame.copy_from_slice(&output);
+            processor.cursor = (processor.cursor + 1) % 3;
+        }
+        return 1;
+    }
     let value = processor.gain
         * processor.steps as f32
         * u8::from(processor.enabled) as f32
@@ -89,6 +107,8 @@ unsafe extern "C" fn reset(instance: *mut u8) -> u8 {
     // SAFETY: the host passes a live instance, accessed serially.
     let processor = unsafe { &mut *instance.cast::<Processor>() };
     processor.gain = 0.0;
+    processor.delay.fill([0.0; 2]);
+    processor.cursor = 0;
     if processor.counters.reset_fails.load(Ordering::Relaxed) {
         0
     } else {
@@ -141,10 +161,16 @@ unsafe extern "C" fn tail(instance: *mut u8, frames: *mut u64) -> u8 {
     }
     1
 }
-unsafe extern "C" fn latency(_: *mut u8, frames: *mut u64) -> u8 {
+unsafe extern "C" fn latency(instance: *mut u8, frames: *mut u64) -> u8 {
+    // SAFETY: the host passes a live instance.
+    let processor = unsafe { &*instance.cast::<Processor>() };
     // SAFETY: the host passes a writable frame count.
     unsafe {
-        *frames = 3;
+        *frames = if processor.counters.latency_changes.load(Ordering::Relaxed) {
+            4
+        } else {
+            3
+        };
     }
     1
 }
@@ -201,4 +227,33 @@ pub fn factory(counters: &Arc<Counters>) -> NativeDspFactory {
     // callbacks above follow the SDK contract.
     unsafe { NativeDspFactory::from_descriptor("test", &descriptor(counters, &parameters)) }
         .unwrap()
+}
+
+unsafe extern "C" fn direction(instance: *mut u8, azimuth: f32, elevation: f32) -> u8 {
+    // SAFETY: the host passes a live instance, accessed serially.
+    let processor = unsafe { &mut *instance.cast::<Processor>() };
+    if processor.counters.direction_fails.load(Ordering::Relaxed) {
+        return 0;
+    }
+    processor.spatial = true;
+    processor.gain = 1.0 + azimuth + elevation;
+    1
+}
+
+pub fn spatial_descriptor(counters: &Arc<Counters>) -> sdk::FfiAudioSpatializerDescriptor {
+    let mut processor = descriptor(counters, &[]).processor;
+    processor.set_param = None;
+    sdk::FfiAudioSpatializerDescriptor {
+        processor,
+        set_direction: Some(direction),
+    }
+}
+
+pub fn spatial_factory(counters: &Arc<Counters>) -> NativeSpatializerFactory {
+    // SAFETY: the descriptor outlives the call, and the callbacks above follow
+    // the SDK contract.
+    unsafe {
+        NativeSpatializerFactory::from_descriptor("native spatial", &spatial_descriptor(counters))
+    }
+    .unwrap()
 }

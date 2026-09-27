@@ -1,0 +1,127 @@
+use super::{
+    invalid,
+    native::{Instance, Registration},
+    sdk, validate_name,
+};
+use crate::{AudioError, spatial::hrtf::HrtfSpatializer};
+use std::sync::{Arc, atomic::Ordering};
+
+struct Definition {
+    name: String,
+    native: Arc<Registration>,
+    set_direction: sdk::FfiAudioSpatializerDirection,
+}
+
+#[derive(Clone)]
+pub struct NativeSpatializerFactory(Arc<Definition>);
+
+impl NativeSpatializerFactory {
+    /// Copy the descriptor and take context ownership on success only.
+    ///
+    /// # Safety
+    /// Callbacks and context must obey the SDK contract, remain callable while
+    /// any factory or instance exists, and never unwind. Every non-null instance
+    /// returned by `create`, including on failure, must be destroyable.
+    pub unsafe fn from_descriptor(
+        name: &str,
+        descriptor: &sdk::FfiAudioSpatializerDescriptor,
+    ) -> Result<Self, AudioError> {
+        validate_name(name)?;
+        Registration::validate(&descriptor.processor)?;
+        if descriptor.set_direction.is_none() {
+            return Err(invalid("spatializer direction callback is required"));
+        }
+        if descriptor.processor.set_param.is_some() {
+            return Err(invalid(
+                "spatializers use direction controls, not DSP parameters",
+            ));
+        }
+        Ok(Self(Arc::new(Definition {
+            name: name.into(),
+            native: Registration::new(descriptor.processor),
+            set_direction: descriptor.set_direction,
+        })))
+    }
+
+    pub fn name(&self) -> &str {
+        &self.0.name
+    }
+    pub fn fault_count(&self) -> u64 {
+        self.0.native.failures.load(Ordering::Relaxed)
+    }
+    pub fn live_instances(&self) -> usize {
+        self.0.native.instances.load(Ordering::Relaxed)
+    }
+
+    /// Prepare a renderer for the current per-frame stereo spatialization path.
+    pub fn create(&self, sample_rate: u32) -> Result<Box<dyn HrtfSpatializer>, AudioError> {
+        let instance = Instance::create(self.0.native.clone(), 1, 2, sample_rate)?;
+        let latency = instance.frames(instance.registration.callbacks.latency_frames);
+        instance.frames(instance.registration.callbacks.tail_frames);
+        let mut renderer = NativeSpatializer {
+            definition: self.0.clone(),
+            instance,
+            direction: [0.0; 2],
+            latency,
+        };
+        renderer.set_direction(0.0, 0.0);
+        if renderer.instance.faulted.get() {
+            return Err(invalid("spatializer initialization callback failed"));
+        }
+        Ok(Box::new(renderer))
+    }
+}
+
+struct NativeSpatializer {
+    definition: Arc<Definition>,
+    instance: Instance,
+    direction: [f32; 2],
+    latency: usize,
+}
+
+impl HrtfSpatializer for NativeSpatializer {
+    fn set_direction(&mut self, azimuth: f32, elevation: f32) {
+        if self.instance.faulted.get() {
+            return;
+        }
+        if !azimuth.is_finite() || !elevation.is_finite() {
+            self.instance.fail();
+            return;
+        }
+        // SAFETY: `set_direction` was checked non-null at registration and
+        // `state` is a live instance, accessed serially.
+        let success = unsafe {
+            self.definition.set_direction.unwrap()(self.instance.state.as_ptr(), azimuth, elevation)
+        };
+        if success == 1
+            && self
+                .instance
+                .frames(self.instance.registration.callbacks.latency_frames)
+                == self.latency
+        {
+            self.direction = [azimuth, elevation];
+        } else {
+            self.instance.fail();
+        }
+    }
+    fn process(&mut self, mut input: [f32; 2]) -> [f32; 2] {
+        self.instance
+            .process(&mut input, 1, 2, self.instance.format.sample_rate);
+        input
+    }
+    fn reset(&mut self) {
+        self.instance.reset();
+        self.set_direction(self.direction[0], self.direction[1]);
+    }
+    fn tail_frames(&self) -> usize {
+        self.instance
+            .frames(self.instance.registration.callbacks.tail_frames)
+    }
+    fn latency_frames(&self) -> usize {
+        if self.instance.faulted.get() {
+            0
+        } else {
+            self.latency
+        }
+    }
+}

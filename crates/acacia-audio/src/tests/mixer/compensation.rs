@@ -291,3 +291,77 @@ fn compensation_delays_the_send_envelope_together_with_its_samples() {
     }
     assert!(output[24..].iter().all(|sample| sample.abs() < 1e-6));
 }
+
+#[test]
+#[cfg(feature = "dimension-3d")]
+fn compensation_aligns_native_spatializer_and_source_effect_delays() {
+    use crate::processor::test_fixture::{Counters, spatial_factory};
+    use std::sync::Arc;
+    let mut h = Harness::new();
+    h.mixer.resources.limits = RenderLimits::new(4, 2);
+    h.engine.prepare_render(RenderLimits::new(4, 2), 1_000);
+    h.mixer.set_latency_compensation(8).unwrap();
+    let counts = Arc::new(Counters::default());
+    let factory = spatial_factory(&counts);
+    h.audio
+        .register_spatializer("native delay", move |rate| factory.create(rate))
+        .unwrap();
+    let clip = AudioClip::buffered(Arc::from([0.25]), 1_000, 1, 1, 0.001);
+    for name in ["native delay", "panning"] {
+        let voice = h
+            .audio
+            .play(
+                &clip,
+                &PlayOptions {
+                    bus: BusId(11),
+                    spatializer: Some(name.into()),
+                    placement: Some(Placement::At3D(glam::Vec3::Z)),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        if name == "native delay" {
+            h.audio.add_effect(voice, &limiter(2.0)).unwrap();
+        }
+    }
+    let mut output = [0.0; 32];
+    let operations = measure_memory_operations(|| {
+        h.drain();
+        h.engine.render(&mut output, 16, 2, 1_000);
+    });
+    assert_eq!(
+        operations,
+        MemoryOperations {
+            allocations: 0,
+            deallocations: 0
+        }
+    );
+    assert!(output[..16].iter().all(|sample| sample.abs() < 1e-6));
+    assert!(output[16] > 0.3 && output[17] > 0.3, "{output:?}");
+    assert!(
+        output[18..].iter().all(|sample| sample.abs() < 1e-6),
+        "{output:?}"
+    );
+    assert_eq!(h.mixer.latency_compensation().required_frames, 5);
+    h.engine.advance_clock(16);
+    let mut silence = [0.0; 64];
+    let operations = measure_memory_operations(|| {
+        h.engine.render(&mut silence, 32, 2, 1_000);
+    });
+    assert_eq!(
+        operations,
+        MemoryOperations {
+            allocations: 0,
+            deallocations: 0
+        }
+    );
+    assert_eq!(
+        counts.destroyed.load(std::sync::atomic::Ordering::Relaxed),
+        0
+    );
+    h.engine.drain_reclaims();
+    assert_eq!(
+        counts.destroyed.load(std::sync::atomic::Ordering::Relaxed),
+        1
+    );
+}

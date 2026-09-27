@@ -1,0 +1,57 @@
+use super::*;
+
+#[test]
+fn spatial_callbacks_keep_direction_across_reset_and_retain_context() {
+    let counts = Arc::new(Counters::default());
+    let factory = spatial_factory(&counts);
+    let mut renderer = factory.create(48_000).unwrap();
+    assert_eq!(renderer.latency_frames(), 3);
+    assert_eq!(renderer.tail_frames(), 16);
+    assert_eq!(factory.live_instances(), 1);
+    let operations = measure_memory_operations(|| {
+        renderer.set_direction(0.5, 0.25);
+        assert_eq!(renderer.process([2.0, 4.0]), [0.0; 2]);
+        renderer.process([0.0; 2]);
+        renderer.process([0.0; 2]);
+        assert_eq!(renderer.process([0.0; 2]), [3.5, 7.0]);
+        renderer.reset();
+        renderer.process([2.0, 4.0]);
+        renderer.process([0.0; 2]);
+        renderer.process([0.0; 2]);
+        assert_eq!(renderer.process([0.0; 2]), [3.5, 7.0]);
+    });
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
+    counts.direction_fails.store(true, Ordering::Relaxed);
+    renderer.set_direction(0.0, 0.0);
+    assert_eq!(renderer.process([1.0; 2]), [0.0; 2]);
+    assert_eq!(factory.fault_count(), 1);
+    counts.direction_fails.store(false, Ordering::Relaxed);
+    renderer.reset();
+    renderer.set_direction(f32::NAN, 0.0);
+    assert_eq!(factory.fault_count(), 2);
+    renderer.reset();
+    counts.latency_changes.store(true, Ordering::Relaxed);
+    renderer.set_direction(0.0, 0.0);
+    assert_eq!(renderer.process([1.0; 2]), [0.0; 2]);
+    assert_eq!(factory.fault_count(), 3);
+    drop(factory);
+    assert_eq!(counts.released.load(Ordering::Relaxed), 0);
+    drop(renderer);
+    assert_eq!(counts.destroyed.load(Ordering::Relaxed), 1);
+    assert_eq!(counts.released.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn spatial_initialization_failure_destroys_the_instance_but_keeps_the_factory() {
+    let counts = Arc::new(Counters::default());
+    let factory = spatial_factory(&counts);
+    counts.direction_fails.store(true, Ordering::Relaxed);
+    assert!(factory.create(48_000).is_err());
+    assert_eq!(factory.live_instances(), 0);
+    assert_eq!(factory.fault_count(), 1);
+    assert_eq!(counts.destroyed.load(Ordering::Relaxed), 1);
+    assert_eq!(counts.released.load(Ordering::Relaxed), 0);
+    drop(factory);
+    assert_eq!(counts.released.load(Ordering::Relaxed), 1);
+}
