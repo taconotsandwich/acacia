@@ -51,104 +51,129 @@ pub(super) fn validate_tags(
     Ok(())
 }
 
-fn rewrite_tags(components: &mut acacia_binary::Table, old: &str, new: &str) {
+fn rewrite_tag_value(
+    value: &mut Value,
+    old: &str,
+    new: &str,
+) -> Result<(), super::EditorStateError> {
+    match value {
+        Value::Table(table) => rewrite_tags(table, old, new)?,
+        Value::Array(values) => {
+            for value in values {
+                rewrite_tag_value(value, old, new)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn rewrite_tags(
+    components: &mut acacia_binary::Table,
+    old: &str,
+    new: &str,
+) -> Result<(), super::EditorStateError> {
     let key = acacia_api_desc::DescriptorKey::new("acacia.core.Tags").unwrap();
     let id = key.descriptor_id().to_string();
     let field_id = acacia_api_desc::FieldId::from_component_field(&key, "names").to_string();
     for (component, value) in components.iter_mut() {
-        if let Some(table) = value.as_table_mut() {
-            let field = if component == &id {
-                table
-                    .get_mut("fields")
-                    .and_then(Value::as_table_mut)
-                    .and_then(|fields| fields.get_mut(&field_id))
-            } else if matches!(component.as_str(), "Tags" | "acacia.core.Tags") {
-                table.get_mut("names")
-            } else {
-                None
-            };
-            if let Some(names) = field.and_then(Value::as_array_mut) {
-                for value in names {
-                    if let Some(name) = value.as_str().and_then(|name| {
-                        acacia_project::classification::renamed_tag(name, old, new)
-                    }) {
-                        *value = Value::String(name);
-                    }
+        let field = if component == &id {
+            value
+                .as_table_mut()
+                .and_then(|table| table.get_mut("fields"))
+                .and_then(Value::as_table_mut)
+                .and_then(|fields| fields.get_mut(&field_id))
+        } else if matches!(component.as_str(), "Tags" | "acacia.core.Tags") {
+            value
+                .as_table_mut()
+                .and_then(|table| table.get_mut("names"))
+        } else {
+            None
+        };
+        if let Some(names) = field.and_then(Value::as_array_mut) {
+            let mut used = std::collections::BTreeSet::new();
+            for value in names {
+                let invalid = |message| {
+                    super::field_values::invalid_component_input(component, "names", old, message)
+                };
+                let name = value
+                    .as_str()
+                    .ok_or_else(|| invalid("tag names must be strings"))?;
+                let renamed = acacia_project::classification::renamed_tag(name, old, new);
+                if renamed.is_some() && new.is_empty() {
+                    return Err(invalid(
+                        "tag is used in the open world or a cached instance",
+                    ));
                 }
-            } else {
-                rewrite_tags(table, old, new);
+                let name = renamed.unwrap_or_else(|| name.to_string());
+                if !used.insert(name.clone()) {
+                    return Err(invalid("rename would duplicate a tag membership"));
+                }
+                *value = Value::String(name);
             }
+        } else {
+            rewrite_tag_value(value, old, new)?;
         }
     }
+    Ok(())
 }
-fn rewrite_source(file: &mut acacia_node::NodeFile, old: &str, new: &str) {
+
+fn rewrite_source(
+    file: &mut acacia_node::NodeFile,
+    old: &str,
+    new: &str,
+) -> Result<(), super::EditorStateError> {
     for node in &mut file.nodes {
-        rewrite_tags(&mut node.components, old, new);
+        rewrite_tags(&mut node.components, old, new)?;
         if let Some(overrides) = &mut node.overrides {
-            rewrite_tags(overrides, old, new);
+            rewrite_tags(overrides, old, new)?;
         }
     }
+    Ok(())
 }
+
 impl super::EditorState {
-    pub fn validate_tag_removal(&self, old: &str) -> Result<(), super::EditorStateError> {
-        for node in self.nodes.iter().chain(&self.expanded_nodes) {
-            for key in ["Tags", "acacia.core.Tags"] {
-                for value in node
-                    .components
-                    .get(key)
-                    .and_then(|value| value.get("names"))
-                    .and_then(Value::as_array)
-                    .into_iter()
-                    .flatten()
-                {
-                    if value.as_str().is_some_and(|name| {
-                        acacia_project::classification::renamed_tag(name, old, old).is_some()
-                    }) {
-                        return Err(super::field_values::invalid_component_input(
-                            key,
-                            "names",
-                            old,
-                            "tag is used in the open world",
-                        ));
-                    }
-                }
-            }
-        }
-        Ok(())
-    }
-    pub fn record_tag_setting_edit(
-        &mut self,
+    pub(crate) fn prepare_tag_setting_edit(
+        &self,
         transaction_id: crate::EditorTransactionId,
         label: &str,
         old: Option<&str>,
         new: &str,
-    ) {
-        if let Some(old) = old.filter(|old| *old != new && !new.is_empty()) {
+    ) -> Result<impl FnOnce(&mut Self), super::EditorStateError> {
+        let mut command = super::command_state::EditorCommand::Settings {
+            transaction_id,
+            label: label.to_string(),
+        };
+        if let Some(old) = old.filter(|old| *old != new) {
             let before = self.current_world_state();
             let mut after = before.clone();
             for node in &mut after.nodes {
-                rewrite_tags(&mut node.components, old, new);
+                rewrite_tags(&mut node.components, old, new)?;
                 if let Some(overrides) = &mut node.overrides {
-                    rewrite_tags(overrides, old, new);
+                    rewrite_tags(overrides, old, new)?;
                 }
                 node.refresh_inspector_fields();
+            }
+            for node in &self.expanded_nodes {
+                rewrite_tags(&mut node.components.clone(), old, new)?;
             }
             let sources_before = self.node_asset_sources.clone();
             let mut sources_after = sources_before.clone();
             for source in sources_after.values_mut() {
-                rewrite_source(source, old, new);
+                rewrite_source(source, old, new)?;
             }
-            self.execute_command(super::command_state::EditorCommand::TagRename {
-                transaction_id,
-                label: label.to_string(),
-                before,
-                after,
-                sources_before,
-                sources_after,
-            });
-        } else {
-            self.record_settings_edit_in_transaction(transaction_id, label);
+            if !new.is_empty() {
+                command = super::command_state::EditorCommand::TagRename {
+                    transaction_id,
+                    label: label.to_string(),
+                    before,
+                    after,
+                    sources_before,
+                    sources_after,
+                };
+            }
         }
+        Ok(move |state: &mut Self| state.execute_command(command))
     }
 }
 

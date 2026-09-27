@@ -67,21 +67,18 @@ pub fn set_project_setting_journaled(
         let index = slot_index
             .ok_or_else(|| EditorProjectError::InvalidSettingFieldKey(field_key.to_string()))?;
         let (changes, old) = super::tag_settings::prepare_tag_edit(&project_dir, index, value)?;
-        if let Some(old) = &old {
-            if value.trim().is_empty() {
-                state.validate_tag_removal(old)?;
-            }
-        }
+        let transaction_id = crate::EditorTransactionId::new();
+        let label = "Edit registered tag".to_string();
+        let record =
+            state.prepare_tag_setting_edit(transaction_id, &label, old.as_deref(), value.trim())?;
         acacia_project::classification::apply_changes(&changes, false).map_err(|message| {
             EditorProjectError::InvalidSettingsFieldValue {
                 field: field_key.to_string(),
                 message,
             }
         })?;
-        let transaction_id = crate::EditorTransactionId::new();
-        let label = "Edit registered tag".to_string();
         if changes.iter().any(|change| change.before != change.after) {
-            state.record_tag_setting_edit(transaction_id, &label, old.as_deref(), value.trim());
+            record(state);
         }
         let mut changes = changes.into_iter();
         let setting = changes.next().expect("tag settings rewrite");

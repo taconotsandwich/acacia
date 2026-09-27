@@ -34,7 +34,7 @@ pub(super) fn edit_preset(
         doc["presets"] = toml_edit::Item::Table(toml_edit::Table::new());
     }
     let presets = doc["presets"]
-        .as_table_mut()
+        .as_table_like_mut()
         .ok_or_else(|| invalid("presets must be a table".into()))?;
     let names: Vec<_> = presets
         .iter()
@@ -77,7 +77,11 @@ pub(super) fn edit_preset(
         let bits = input
             .parse::<u32>()
             .map_err(|error| invalid(error.to_string()))?;
-        presets[name][key] = toml_edit::value(i64::from(bits));
+        presets
+            .get_mut(name)
+            .and_then(toml_edit::Item::as_table_like_mut)
+            .ok_or_else(|| invalid("preset must be a filter table".into()))?
+            .insert(key, toml_edit::value(i64::from(bits)));
     } else {
         return Err(invalid("unknown preset field".into()));
     }
