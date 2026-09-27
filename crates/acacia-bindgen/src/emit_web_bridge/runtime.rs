@@ -22,6 +22,9 @@ class AcaciaWebBridge {
     if (!spec) {
       throw new Error(`Acacia web bridge has no ABI descriptor for ${name}`);
     }
+    if (spec.unsupportedCallback) {
+      throw new Error(`Acacia web bridge cannot transfer callbacks between Wasm instances: ${name}`);
+    }
     if (spec.releaseBuffer) {
       dotFree(Number(args[0]));
       return toCResult(spec.result, 0);

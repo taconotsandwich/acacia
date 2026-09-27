@@ -169,3 +169,144 @@ fields = [
     { name = "azimuth", type = "f32" },
     { name = "elevation", type = "f32" },
 ]
+
+
+[[types]]
+name = "AudioProcessorInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioProcessorInfo"
+fields = [
+    { name = "id", type = "u64" },
+    { name = "faults", type = "u64" },
+    { name = "live_instances", type = "u64" },
+    { name = "kind", type = "u32" },
+    { name = "parameter_count", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_processor_register_dsp"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "name", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "descriptor", type = "*const AudioDspDescriptor", web_single_value = true },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_processor_register_spatializer"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "name", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "descriptor", type = "*const AudioSpatializerDescriptor", web_single_value = true },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_processor_unregister"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_processor_get_count"
+package = "acacia-audio"
+returns = "i32"
+params = [
+]
+
+[[functions]]
+name = "acacia_audio_processor_get_info"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioProcessorInfo", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_processor_get_at"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut AudioProcessorInfo", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_processor_find"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "name", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_processor_get_name"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_bus_add_processor"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioEffectHandle", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_voice_add_processor"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioEffectHandle", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_processor_get_param_info"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut AudioDspParam", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_processor_get_param_name"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_processor_get_param_data_default"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]

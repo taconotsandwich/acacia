@@ -627,6 +627,16 @@ pub use acacia_audio_plugin_api::FfiAudioSpatializerDirection;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioProcessorInfo {
+    pub id: u64,
+    pub faults: u64,
+    pub live_instances: u64,
+    pub kind: u32,
+    pub parameter_count: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
     pub leaf_index: u32,

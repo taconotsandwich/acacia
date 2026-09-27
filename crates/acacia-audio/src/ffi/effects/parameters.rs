@@ -35,40 +35,7 @@ pub extern "C" fn acacia_audio_effect_get_param_info(
             .parameters
             .get(index as usize)
             .ok_or_else(invalid_parameter)?;
-        let mut info = FfiAudioDspParam {
-            kind: 0,
-            float_min: 0.0,
-            float_max: 0.0,
-            float_default: 0.0,
-            int_min: 0,
-            int_max: 0,
-            int_default: 0,
-            data_max_bytes: 0,
-            bool_default: 0,
-        };
-        match &parameter.kind {
-            DspParamKind::Float { min, max, default } => {
-                info.kind = 0;
-                info.float_min = *min;
-                info.float_max = *max;
-                info.float_default = *default;
-            }
-            DspParamKind::Integer { min, max, default } => {
-                info.kind = 1;
-                info.int_min = *min;
-                info.int_max = *max;
-                info.int_default = *default;
-            }
-            DspParamKind::Boolean { default } => {
-                info.kind = 2;
-                info.bool_default = u8::from(*default);
-            }
-            DspParamKind::Data { max_bytes, .. } => {
-                info.kind = 3;
-                info.data_max_bytes = *max_bytes as u32;
-            }
-        }
-        Ok(info)
+        Ok(encode_parameter(parameter))
     });
     value::write(out, result)
 }
@@ -226,4 +193,41 @@ pub unsafe extern "C" fn acacia_audio_effect_get_param_data(
         Ok(abi::copy_exact(out, &data).required as i32)
     })
     .unwrap_or(-1)
+}
+
+pub(crate) fn encode_parameter(parameter: &crate::DspParam) -> FfiAudioDspParam {
+    let mut info = FfiAudioDspParam {
+        kind: 0,
+        float_min: 0.0,
+        float_max: 0.0,
+        float_default: 0.0,
+        int_min: 0,
+        int_max: 0,
+        int_default: 0,
+        data_max_bytes: 0,
+        bool_default: 0,
+    };
+    match &parameter.kind {
+        DspParamKind::Float { min, max, default } => {
+            info.kind = 0;
+            info.float_min = *min;
+            info.float_max = *max;
+            info.float_default = *default;
+        }
+        DspParamKind::Integer { min, max, default } => {
+            info.kind = 1;
+            info.int_min = *min;
+            info.int_max = *max;
+            info.int_default = *default;
+        }
+        DspParamKind::Boolean { default } => {
+            info.kind = 2;
+            info.bool_default = u8::from(*default);
+        }
+        DspParamKind::Data { max_bytes, .. } => {
+            info.kind = 3;
+            info.data_max_bytes = *max_bytes as u32;
+        }
+    }
+    info
 }

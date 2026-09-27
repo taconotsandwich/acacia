@@ -1,0 +1,142 @@
+use super::{NativeDspFactory, NativeSpatializerFactory, invalid, sdk, validate_name};
+use crate::{AudioError, AudioState};
+use std::{
+    collections::BTreeMap,
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct AudioProcessorId(pub u64);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AudioProcessorKind {
+    Dsp,
+    Spatializer,
+}
+
+#[derive(Clone)]
+pub enum AudioProcessor {
+    Dsp(NativeDspFactory),
+    Spatializer(NativeSpatializerFactory),
+}
+
+impl AudioProcessor {
+    pub fn kind(&self) -> AudioProcessorKind {
+        match self {
+            Self::Dsp(_) => AudioProcessorKind::Dsp,
+            Self::Spatializer(_) => AudioProcessorKind::Spatializer,
+        }
+    }
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Dsp(factory) => factory.name(),
+            Self::Spatializer(factory) => factory.name(),
+        }
+    }
+    pub fn fault_count(&self) -> u64 {
+        match self {
+            Self::Dsp(factory) => factory.fault_count(),
+            Self::Spatializer(factory) => factory.fault_count(),
+        }
+    }
+    pub fn live_instances(&self) -> usize {
+        match self {
+            Self::Dsp(factory) => factory.live_instances(),
+            Self::Spatializer(factory) => factory.live_instances(),
+        }
+    }
+    pub fn dsp(&self) -> Result<&NativeDspFactory, AudioError> {
+        match self {
+            Self::Dsp(factory) => Ok(factory),
+            Self::Spatializer(_) => Err(invalid("processor is not a DSP factory")),
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct AudioProcessors {
+    entries: BTreeMap<AudioProcessorId, AudioProcessor>,
+}
+impl acacia_ecs::Resource for AudioProcessors {}
+
+impl AudioProcessors {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (AudioProcessorId, &AudioProcessor)> {
+        self.entries.iter().map(|(id, processor)| (*id, processor))
+    }
+    pub fn get(&self, id: AudioProcessorId) -> Result<&AudioProcessor, AudioError> {
+        self.entries
+            .get(&id)
+            .ok_or_else(|| invalid("unknown or unregistered processor"))
+    }
+    pub fn find(&self, name: &str) -> Option<AudioProcessorId> {
+        self.iter()
+            .find_map(|(id, processor)| (processor.name() == name).then_some(id))
+    }
+
+    /// Own the callback context on success only. Metadata is copied immediately.
+    ///
+    /// # Safety
+    /// The descriptor must satisfy `NativeDspFactory::from_descriptor`'s contract.
+    pub unsafe fn register_dsp(
+        &mut self,
+        name: &str,
+        descriptor: &sdk::FfiAudioDspDescriptor,
+    ) -> Result<AudioProcessorId, AudioError> {
+        let id = self.reserve_id(name)?;
+        // SAFETY: the caller upholds `NativeDspFactory::from_descriptor`'s contract.
+        let factory = unsafe { NativeDspFactory::from_descriptor(name, descriptor)? };
+        self.entries.insert(id, AudioProcessor::Dsp(factory));
+        Ok(id)
+    }
+
+    /// Register a factory selectable by name when playing spatial voices.
+    ///
+    /// # Safety
+    /// The descriptor must satisfy `NativeSpatializerFactory::from_descriptor`'s
+    /// contract. Rejection retains no context and invokes no release callback.
+    pub unsafe fn register_spatializer(
+        &mut self,
+        audio: &mut AudioState,
+        name: &str,
+        descriptor: &sdk::FfiAudioSpatializerDescriptor,
+    ) -> Result<AudioProcessorId, AudioError> {
+        audio.validate_native_spatializer_name(name)?;
+        let id = self.reserve_id(name)?;
+        // SAFETY: the caller upholds the factory constructor's contract.
+        let factory = unsafe { NativeSpatializerFactory::from_descriptor(name, descriptor)? };
+        audio.insert_native_spatializer(id, factory.clone());
+        self.entries
+            .insert(id, AudioProcessor::Spatializer(factory));
+        Ok(id)
+    }
+
+    /// Remove the registration for future uses and return its owned lease.
+    /// Existing instances retain their own leases until render reclamation.
+    pub fn unregister(
+        &mut self,
+        audio: &mut AudioState,
+        id: AudioProcessorId,
+    ) -> Result<AudioProcessor, AudioError> {
+        let processor = self
+            .entries
+            .remove(&id)
+            .ok_or_else(|| invalid("unknown or unregistered processor"))?;
+        if let AudioProcessor::Spatializer(factory) = &processor {
+            audio.remove_native_spatializer(id, factory.name());
+        }
+        Ok(processor)
+    }
+
+    fn reserve_id(&self, name: &str) -> Result<AudioProcessorId, AudioError> {
+        validate_name(name)?;
+        if self.find(name).is_some() {
+            return Err(invalid("processor name is already registered"));
+        }
+        // Never reuse ids across registries/worlds: stale managed handles must
+        // not address a registration created after a runtime or world restart.
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+            .map(AudioProcessorId)
+            .map_err(|_| invalid("processor id space exhausted"))
+    }
+}

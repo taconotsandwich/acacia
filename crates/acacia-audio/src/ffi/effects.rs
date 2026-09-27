@@ -21,6 +21,7 @@ macro_rules! with_effect {
 }
 
 mod parameters;
+pub(super) use parameters::encode_parameter;
 pub use parameters::*;
 
 impl From<EffectHandle> for FfiAudioEffectHandle {

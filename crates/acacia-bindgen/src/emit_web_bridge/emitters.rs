@@ -213,6 +213,14 @@ fn c_function_signature(model: &ApiModel, func: &FunctionDesc) -> String {
 fn emit_function_spec_js(model: &ApiModel, func: &FunctionDesc, out: &mut String) {
     let lowered = lowered_params(model, func);
     let _ = writeln!(out, "  {}: {{", js_string(&func.name));
+    // Managed and engine Wasm instances have separate function tables. Copying
+    // a callback index between them can invoke an unrelated engine function.
+    let mut visited = HashSet::new();
+    if contains_callback(model, &func.returns, &mut visited)
+        || func.params.iter().any(|param| contains_callback(model, &param.ty, &mut visited))
+    {
+        out.push_str("    unsupportedCallback: true,\n");
+    }
     let _ = writeln!(
         out,
         "    result: {},",

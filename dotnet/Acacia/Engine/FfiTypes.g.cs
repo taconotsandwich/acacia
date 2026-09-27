@@ -678,6 +678,16 @@ internal struct FfiAudioSpatializerDescriptor
     public IntPtr SetDirection;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioProcessorInfo
+{
+    public ulong Id;
+    public ulong Faults;
+    public ulong LiveInstances;
+    public uint Kind;
+    public uint ParameterCount;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

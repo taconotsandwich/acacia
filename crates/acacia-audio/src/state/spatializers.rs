@@ -5,7 +5,14 @@ use crate::{
 };
 use std::collections::HashMap;
 
-type Factory = Box<dyn Fn(u32) -> Result<Box<dyn HrtfSpatializer>, AudioError> + Send + Sync>;
+type RustFactory = Box<dyn Fn(u32) -> Result<Box<dyn HrtfSpatializer>, AudioError> + Send + Sync>;
+enum Factory {
+    Rust(RustFactory),
+    Native(
+        crate::processor::AudioProcessorId,
+        crate::processor::NativeSpatializerFactory,
+    ),
+}
 
 #[derive(Default)]
 pub(super) struct Spatializers {
@@ -34,7 +41,10 @@ impl Spatializers {
             "hrtf" => Ok(Some(Box::new(hrtf::MeasuredHrtf::new(
                 hrtf::HrtfDataset::kemar(sample_rate)?,
             )))),
-            _ => self.factories.get(name).ok_or_else(|| unknown(name))?(sample_rate).map(Some),
+            _ => match self.factories.get(name).ok_or_else(|| unknown(name))? {
+                Factory::Rust(factory) => factory(sample_rate).map(Some),
+                Factory::Native(_, factory) => factory.create(sample_rate).map(Some),
+            },
         }
     }
 }
@@ -55,14 +65,55 @@ impl AudioState {
         factory: impl Fn(u32) -> Result<Box<dyn HrtfSpatializer>, AudioError> + Send + Sync + 'static,
     ) -> Result<(), AudioError> {
         let name = name.into();
-        if name.trim().is_empty() || name == "panning" || name == "hrtf" {
+        validate_name(&name)?;
+        if matches!(
+            self.spatializers.factories.get(&name),
+            Some(Factory::Native(..))
+        ) {
             return Err(AudioError::InvalidParameter {
                 name: "spatializer",
-                reason: "name must be non-empty and cannot replace a built-in",
+                reason: "unregister the native processor before replacing its spatializer",
             });
         }
-        self.spatializers.factories.insert(name, Box::new(factory));
+        self.spatializers
+            .factories
+            .insert(name, Factory::Rust(Box::new(factory)));
         Ok(())
+    }
+
+    pub(crate) fn validate_native_spatializer_name(&self, name: &str) -> Result<(), AudioError> {
+        validate_name(name)?;
+        if self.spatializers.factories.contains_key(name) {
+            return Err(AudioError::InvalidParameter {
+                name: "spatializer",
+                reason: "spatializer name is already registered",
+            });
+        }
+        Ok(())
+    }
+
+    pub(crate) fn insert_native_spatializer(
+        &mut self,
+        id: crate::processor::AudioProcessorId,
+        factory: crate::processor::NativeSpatializerFactory,
+    ) {
+        self.spatializers
+            .factories
+            .insert(factory.name().into(), Factory::Native(id, factory));
+    }
+
+    pub(crate) fn remove_native_spatializer(
+        &mut self,
+        id: crate::processor::AudioProcessorId,
+        name: &str,
+    ) {
+        if matches!(self.spatializers.factories.get(name), Some(Factory::Native(current, _)) if *current == id)
+        {
+            self.spatializers.factories.remove(name);
+            if self.spatializers.default.as_deref() == Some(name) {
+                self.spatializers.default = None;
+            }
+        }
     }
 
     /// Select the default for subsequent spatial voices. None uses AudioConfig.
@@ -73,6 +124,22 @@ impl AudioState {
             return Err(unknown(name));
         }
         self.spatializers.default = name.map(str::to_owned);
+        Ok(())
+    }
+}
+
+fn validate_name(name: &str) -> Result<(), AudioError> {
+    if name.trim().is_empty()
+        || name.len() > 256
+        || name.contains('\0')
+        || name == "panning"
+        || name == "hrtf"
+    {
+        Err(AudioError::InvalidParameter {
+            name: "spatializer",
+            reason: "name must contain 1..256 bytes without NUL and cannot replace a built-in",
+        })
+    } else {
         Ok(())
     }
 }

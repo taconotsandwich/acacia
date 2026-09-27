@@ -185,6 +185,13 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
     }
 
     let config = app.world.resource::<AudioConfig>().clone();
+    if app
+        .world
+        .get_resource::<crate::processor::AudioProcessors>()
+        .is_none()
+    {
+        app.add_resource(crate::processor::AudioProcessors::default());
+    }
     let mut effective_config = match app.world.get_resource::<AudioState>() {
         Some(state) if state.runtime_config_is_frozen() => state.runtime_config().clone(),
         _ => config.clone(),

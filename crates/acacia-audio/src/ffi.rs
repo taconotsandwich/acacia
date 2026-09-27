@@ -96,6 +96,8 @@ mod transport;
 pub use transport::*;
 mod monitor;
 pub use monitor::*;
+mod processors;
+pub use processors::*;
 mod effects;
 pub use effects::*;
 mod clock;
@@ -184,6 +186,19 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_processor_register_dsp,
+        acacia_audio_processor_register_spatializer,
+        acacia_audio_processor_unregister,
+        acacia_audio_processor_get_count,
+        acacia_audio_processor_get_info,
+        acacia_audio_processor_get_at,
+        acacia_audio_processor_find,
+        acacia_audio_processor_get_name,
+        acacia_audio_bus_add_processor,
+        acacia_audio_voice_add_processor,
+        acacia_audio_processor_get_param_info,
+        acacia_audio_processor_get_param_name,
+        acacia_audio_processor_get_param_data_default,
         acacia_audio_source_graph_prepare,
         acacia_audio_source_graph_release,
         acacia_audio_graph_replace,

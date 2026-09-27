@@ -42,6 +42,23 @@ struct BorrowSpec {
     borrows: Vec<BorrowSpec>,
 }
 
+fn contains_callback(model: &ApiModel, ty: &str, visited: &mut HashSet<String>) -> bool {
+    let base = base_type(ty);
+    if let Some((inner, _)) = parse_fixed_array(base) {
+        return contains_callback(model, inner, visited);
+    }
+    let Some(def) = model.types.iter().find(|def| def.name == base) else {
+        return false;
+    };
+    if def.kind == TypeKind::Callback {
+        return true;
+    }
+    if !visited.insert(base.to_owned()) {
+        return false;
+    }
+    def.fields.iter().any(|field| contains_callback(model, &field.ty, visited))
+}
+
 fn borrowed_fields_js(fields: &[BorrowSpec]) -> String {
     let values = fields.iter().map(|field| {
         let length = field.length_offset.map_or_else(|| "null".into(), |offset| offset.to_string());
