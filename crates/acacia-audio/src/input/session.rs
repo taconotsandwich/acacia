@@ -1,0 +1,222 @@
+use super::*;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct AudioInputSessionId(pub u64);
+
+pub(super) type RetiredMonitors = Arc<Mutex<Vec<StreamingVoiceProducer>>>;
+
+pub struct AudioInputSession {
+    id: AudioInputSessionId,
+    pub(super) state: Arc<Mutex<SessionState>>,
+    pub(super) retired: RetiredMonitors,
+}
+
+impl std::fmt::Debug for AudioInputSession {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AudioInputSession")
+            .field("id", &self.id)
+            .finish_non_exhaustive()
+    }
+}
+
+impl AudioInputSession {
+    pub(super) fn new(state: SessionState, retired: RetiredMonitors) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let id = NEXT
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+            .expect("audio input session identity space exhausted");
+        Self {
+            id: AudioInputSessionId(id),
+            state: Arc::new(Mutex::new(state)),
+            retired,
+        }
+    }
+
+    pub fn id(&self) -> AudioInputSessionId {
+        self.id
+    }
+    pub(super) fn lock(&self) -> MutexGuard<'_, SessionState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    pub fn stop(&mut self) {
+        self.lock().stop();
+    }
+    pub fn is_capturing(&self) -> bool {
+        self.lock().is_capturing()
+    }
+    pub fn format(&self) -> Option<AudioInputFormat> {
+        self.lock().format().cloned()
+    }
+    pub fn available_frames(&self) -> usize {
+        self.lock().available_frames()
+    }
+    pub fn read(&mut self, out: &mut [f32]) -> Result<usize, AudioError> {
+        self.lock().read(out)
+    }
+    pub fn position(&self) -> AudioInputPosition {
+        self.lock().position()
+    }
+    pub fn diagnostics(&self) -> AudioInputDiagnostics {
+        self.lock().diagnostics()
+    }
+    pub fn error(&self) -> Option<String> {
+        self.lock().error().map(str::to_owned)
+    }
+    pub fn monitor(
+        &mut self,
+        audio: &mut crate::AudioState,
+        options: &AudioInputMonitorOptions,
+    ) -> Result<crate::VoiceId, AudioError> {
+        self.lock().monitor(audio, options)
+    }
+    pub fn stop_monitor(
+        &mut self,
+        audio: &mut crate::AudioState,
+        fade: crate::Fade,
+    ) -> Result<(), AudioError> {
+        self.lock().stop_monitor(audio, fade)
+    }
+    pub fn monitor_voice(&self) -> Option<crate::VoiceId> {
+        self.lock().monitor_voice()
+    }
+
+    #[cfg(test)]
+    pub(super) fn with_capture(
+        reader: CaptureReader,
+        format: AudioInputFormat,
+    ) -> Result<Self, AudioError> {
+        Ok(Self::new(
+            SessionState::from_capture(None, reader, format)?,
+            Arc::default(),
+        ))
+    }
+}
+
+impl Drop for AudioInputSession {
+    fn drop(&mut self) {
+        let mut state = self.lock();
+        state.stop();
+        self.retired
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .append(&mut state.retired);
+    }
+}
+
+pub(super) struct SessionState {
+    pub(super) capture: Option<Capture>,
+    pub(super) retired: Vec<StreamingVoiceProducer>,
+    error: Option<String>,
+    lost_pending: bool,
+}
+
+impl SessionState {
+    pub(super) fn from_capture(
+        owner: Option<backend::Owner>,
+        reader: CaptureReader,
+        format: AudioInputFormat,
+    ) -> Result<Self, AudioError> {
+        let converter = Converter::between(&format)?;
+        let shared = Arc::clone(reader.shared());
+        Ok(Self {
+            capture: Some(Capture {
+                _owner: owner,
+                reader,
+                shared,
+                converter,
+                format,
+                monitor: None,
+            }),
+            retired: Vec::new(),
+            error: None,
+            lost_pending: false,
+        })
+    }
+    /// Close the device. Frames still in the ring are gone; a monitor voice
+    /// plays out what it has queued and ends.
+    pub fn stop(&mut self) {
+        self.retire_monitor();
+        self.capture = None;
+    }
+
+    pub fn is_capturing(&self) -> bool {
+        self.capture.is_some()
+    }
+
+    pub fn format(&self) -> Option<&AudioInputFormat> {
+        self.capture.as_ref().map(|capture| &capture.format)
+    }
+
+    /// Frames waiting in the ring, at the device rate.
+    pub fn available_frames(&self) -> usize {
+        self.capture
+            .as_ref()
+            .map_or(0, |capture| capture.reader().available_frames())
+    }
+
+    /// Read whole frames into `out`, interleaved at the delivered channel
+    /// count, and return how many were written. An idle input reads nothing.
+    /// The read that finds the device gone closes the capture and returns
+    /// `AudioError::DeviceLost` once.
+    pub fn read(&mut self, out: &mut [f32]) -> Result<usize, AudioError> {
+        if self.capture.as_ref().is_some_and(Capture::lost) {
+            return Err(AudioError::DeviceLost(self.close_lost()));
+        }
+        Ok(self.capture.as_mut().map_or(0, |capture| capture.read(out)))
+    }
+
+    pub fn position(&self) -> AudioInputPosition {
+        self.capture
+            .as_ref()
+            .map_or_else(AudioInputPosition::default, |capture| {
+                capture.reader().position()
+            })
+    }
+
+    pub fn diagnostics(&self) -> AudioInputDiagnostics {
+        self.capture
+            .as_ref()
+            .map_or_else(AudioInputDiagnostics::default, |capture| {
+                capture.reader().diagnostics()
+            })
+    }
+
+    /// The host's message from the last lost device or failed permission
+    /// poll, until the next start.
+    pub fn error(&self) -> Option<&str> {
+        self.error.as_deref()
+    }
+
+    pub(super) fn close_lost(&mut self) -> String {
+        self.retire_monitor();
+        let message = self
+            .capture
+            .take()
+            .and_then(|capture| capture.error())
+            .unwrap_or_else(|| "input stream stopped".to_string());
+        self.error = Some(message.clone());
+        self.lost_pending = true;
+        message
+    }
+
+    /// Fill in what the browser reports about the device once its stream
+    /// opens.
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn refresh_format(&mut self) {
+        if let Some(capture) = &mut self.capture
+            && let Some(identity) = capture._owner.as_ref().and_then(web::Owner::take_identity)
+        {
+            capture.format.device_id = identity.device_id;
+            capture.format.device_name = identity.label;
+        }
+    }
+
+    /// Whether a capture closed on a lost device since the last call.
+    pub(super) fn take_lost(&mut self) -> bool {
+        if self.capture.as_ref().is_some_and(Capture::lost) {
+            self.close_lost();
+        }
+        std::mem::take(&mut self.lost_pending)
+    }
+}

@@ -5687,24 +5687,24 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_start")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_open")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_input_start_native(IntPtr device, int device_len, ushort channels, uint sample_rate, uint latency_ms, uint buffer_size);
+    private static partial StatusCode acacia_audio_input_open_native(IntPtr device, int device_len, ushort channels, uint sample_rate, uint latency_ms, uint buffer_size, IntPtr @out);
 
-    internal static StatusCode acacia_audio_input_start(IntPtr device, int device_len, ushort channels, uint sample_rate, uint latency_ms, uint buffer_size)
+    internal static StatusCode acacia_audio_input_open(IntPtr device, int device_len, ushort channels, uint sample_rate, uint latency_ms, uint buffer_size, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_start_native(device, device_len, channels, sample_rate, latency_ms, buffer_size);
+            return acacia_audio_input_open_native(device, device_len, channels, sample_rate, latency_ms, buffer_size, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_start_native(device, device_len, channels, sample_rate, latency_ms, buffer_size);
+            return acacia_audio_input_open_native(device, device_len, channels, sample_rate, latency_ms, buffer_size, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_input_start", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_input_open", __ffiStart);
         }
     }
 
@@ -5712,18 +5712,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_stop")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_input_stop_native();
+    private static partial StatusCode acacia_audio_input_stop_native(ulong session);
 
-    internal static StatusCode acacia_audio_input_stop()
+    internal static StatusCode acacia_audio_input_stop(ulong session)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_stop_native();
+            return acacia_audio_input_stop_native(session);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_stop_native();
+            return acacia_audio_input_stop_native(session);
         }
         finally
         {
@@ -5735,18 +5735,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_is_capturing")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_audio_input_is_capturing_native();
+    private static partial byte acacia_audio_input_is_capturing_native(ulong session);
 
-    internal static byte acacia_audio_input_is_capturing()
+    internal static byte acacia_audio_input_is_capturing(ulong session)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_is_capturing_native();
+            return acacia_audio_input_is_capturing_native(session);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_is_capturing_native();
+            return acacia_audio_input_is_capturing_native(session);
         }
         finally
         {
@@ -5758,18 +5758,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_get_format")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_input_get_format_native(IntPtr @out);
+    private static partial int acacia_audio_input_get_format_native(ulong session, IntPtr @out);
 
-    internal static int acacia_audio_input_get_format(IntPtr @out)
+    internal static int acacia_audio_input_get_format(ulong session, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_get_format_native(@out);
+            return acacia_audio_input_get_format_native(session, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_get_format_native(@out);
+            return acacia_audio_input_get_format_native(session, @out);
         }
         finally
         {
@@ -5781,18 +5781,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_get_device_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_input_get_device_id_native(IntPtr @out, int capacity);
+    private static partial int acacia_audio_input_get_device_id_native(ulong session, IntPtr @out, int capacity);
 
-    internal static int acacia_audio_input_get_device_id(IntPtr @out, int capacity)
+    internal static int acacia_audio_input_get_device_id(ulong session, IntPtr @out, int capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_get_device_id_native(@out, capacity);
+            return acacia_audio_input_get_device_id_native(session, @out, capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_get_device_id_native(@out, capacity);
+            return acacia_audio_input_get_device_id_native(session, @out, capacity);
         }
         finally
         {
@@ -5804,18 +5804,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_get_device_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_input_get_device_name_native(IntPtr @out, int capacity);
+    private static partial int acacia_audio_input_get_device_name_native(ulong session, IntPtr @out, int capacity);
 
-    internal static int acacia_audio_input_get_device_name(IntPtr @out, int capacity)
+    internal static int acacia_audio_input_get_device_name(ulong session, IntPtr @out, int capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_get_device_name_native(@out, capacity);
+            return acacia_audio_input_get_device_name_native(session, @out, capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_get_device_name_native(@out, capacity);
+            return acacia_audio_input_get_device_name_native(session, @out, capacity);
         }
         finally
         {
@@ -5827,18 +5827,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_available_frames")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_input_available_frames_native();
+    private static partial int acacia_audio_input_available_frames_native(ulong session);
 
-    internal static int acacia_audio_input_available_frames()
+    internal static int acacia_audio_input_available_frames(ulong session)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_available_frames_native();
+            return acacia_audio_input_available_frames_native(session);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_available_frames_native();
+            return acacia_audio_input_available_frames_native(session);
         }
         finally
         {
@@ -5850,18 +5850,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_read")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_input_read_native(IntPtr @out, int len);
+    private static partial int acacia_audio_input_read_native(ulong session, IntPtr @out, int len);
 
-    internal static int acacia_audio_input_read(IntPtr @out, int len)
+    internal static int acacia_audio_input_read(ulong session, IntPtr @out, int len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_read_native(@out, len);
+            return acacia_audio_input_read_native(session, @out, len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_read_native(@out, len);
+            return acacia_audio_input_read_native(session, @out, len);
         }
         finally
         {
@@ -5873,18 +5873,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_get_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_input_get_position_native(IntPtr @out);
+    private static partial StatusCode acacia_audio_input_get_position_native(ulong session, IntPtr @out);
 
-    internal static StatusCode acacia_audio_input_get_position(IntPtr @out)
+    internal static StatusCode acacia_audio_input_get_position(ulong session, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_get_position_native(@out);
+            return acacia_audio_input_get_position_native(session, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_get_position_native(@out);
+            return acacia_audio_input_get_position_native(session, @out);
         }
         finally
         {
@@ -5896,18 +5896,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_get_diagnostics")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_input_get_diagnostics_native(IntPtr @out);
+    private static partial StatusCode acacia_audio_input_get_diagnostics_native(ulong session, IntPtr @out);
 
-    internal static StatusCode acacia_audio_input_get_diagnostics(IntPtr @out)
+    internal static StatusCode acacia_audio_input_get_diagnostics(ulong session, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_get_diagnostics_native(@out);
+            return acacia_audio_input_get_diagnostics_native(session, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_get_diagnostics_native(@out);
+            return acacia_audio_input_get_diagnostics_native(session, @out);
         }
         finally
         {
@@ -5919,18 +5919,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_get_error")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_input_get_error_native(IntPtr @out, int capacity);
+    private static partial int acacia_audio_input_get_error_native(ulong session, IntPtr @out, int capacity);
 
-    internal static int acacia_audio_input_get_error(IntPtr @out, int capacity)
+    internal static int acacia_audio_input_get_error(ulong session, IntPtr @out, int capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_get_error_native(@out, capacity);
+            return acacia_audio_input_get_error_native(session, @out, capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_get_error_native(@out, capacity);
+            return acacia_audio_input_get_error_native(session, @out, capacity);
         }
         finally
         {
@@ -5942,18 +5942,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_monitor")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_input_monitor_native(uint bus, float volume, byte priority, uint fade_ms, byte fade_shape, uint latency_ms, IntPtr @out);
+    private static partial StatusCode acacia_audio_input_monitor_native(ulong session, uint bus, float volume, byte priority, uint fade_ms, byte fade_shape, uint latency_ms, IntPtr @out);
 
-    internal static StatusCode acacia_audio_input_monitor(uint bus, float volume, byte priority, uint fade_ms, byte fade_shape, uint latency_ms, IntPtr @out)
+    internal static StatusCode acacia_audio_input_monitor(ulong session, uint bus, float volume, byte priority, uint fade_ms, byte fade_shape, uint latency_ms, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_monitor_native(bus, volume, priority, fade_ms, fade_shape, latency_ms, @out);
+            return acacia_audio_input_monitor_native(session, bus, volume, priority, fade_ms, fade_shape, latency_ms, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_monitor_native(bus, volume, priority, fade_ms, fade_shape, latency_ms, @out);
+            return acacia_audio_input_monitor_native(session, bus, volume, priority, fade_ms, fade_shape, latency_ms, @out);
         }
         finally
         {
@@ -5965,18 +5965,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_stop_monitor")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_input_stop_monitor_native(uint fade_ms, byte fade_shape);
+    private static partial StatusCode acacia_audio_input_stop_monitor_native(ulong session, uint fade_ms, byte fade_shape);
 
-    internal static StatusCode acacia_audio_input_stop_monitor(uint fade_ms, byte fade_shape)
+    internal static StatusCode acacia_audio_input_stop_monitor(ulong session, uint fade_ms, byte fade_shape)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_stop_monitor_native(fade_ms, fade_shape);
+            return acacia_audio_input_stop_monitor_native(session, fade_ms, fade_shape);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_stop_monitor_native(fade_ms, fade_shape);
+            return acacia_audio_input_stop_monitor_native(session, fade_ms, fade_shape);
         }
         finally
         {
@@ -5988,18 +5988,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_get_monitor_voice")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_input_get_monitor_voice_native(IntPtr @out);
+    private static partial int acacia_audio_input_get_monitor_voice_native(ulong session, IntPtr @out);
 
-    internal static int acacia_audio_input_get_monitor_voice(IntPtr @out)
+    internal static int acacia_audio_input_get_monitor_voice(ulong session, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_get_monitor_voice_native(@out);
+            return acacia_audio_input_get_monitor_voice_native(session, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_get_monitor_voice_native(@out);
+            return acacia_audio_input_get_monitor_voice_native(session, @out);
         }
         finally
         {
@@ -6579,6 +6579,75 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_mixer_get_latency_compensation", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_input_release_native(ulong session);
+
+    internal static StatusCode acacia_audio_input_release(ulong session)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_input_release_native(session);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_input_release_native(session);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_audio_input_release", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_close_all")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_input_close_all_native();
+
+    internal static StatusCode acacia_audio_input_close_all()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_input_close_all_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_input_close_all_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_audio_input_close_all", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_get_permission_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_input_get_permission_error_native(IntPtr @out, int capacity);
+
+    internal static int acacia_audio_input_get_permission_error(IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_input_get_permission_error_native(@out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_input_get_permission_error_native(@out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_audio_input_get_permission_error", __ffiStart);
         }
     }
 

@@ -103,6 +103,7 @@ internal struct FfiAudioNotice
     public ulong DspSample;
     public uint SampleRate;
     public float Position;
+    public ulong InputSession;
 }
 
 #endif

@@ -7,7 +7,7 @@ internal static class AudioEventDispatcher
     private static readonly List<AudioCallback<AudioBarEvent>> Bars = new();
     private static readonly List<AudioCallback<AudioSubdivisionEvent>> Subdivisions = new();
     private static readonly List<AudioCallback<ValueTuple>> DeviceListChanges = new();
-    private static readonly List<AudioCallback<ValueTuple>> InputDeviceLosses = new();
+    private static readonly List<AudioCallback<AudioInputSessionId>> InputDeviceLosses = new();
     private static readonly List<AudioCallback<AudioInputPermission>> InputPermissions = new();
     private static readonly List<AudioCallback<ValueTuple>> OutputDeviceChanges = new();
     private static readonly List<AudioCallback<ValueTuple>> OutputDeviceFailures = new();
@@ -27,7 +27,7 @@ internal static class AudioEventDispatcher
     internal static IDisposable OnBar(Action<AudioBarEvent> callback) => new AudioCallback<AudioBarEvent>(Bars, callback);
     internal static IDisposable OnSubdivision(Action<AudioSubdivisionEvent> callback) => new AudioCallback<AudioSubdivisionEvent>(Subdivisions, callback);
     internal static IDisposable OnDeviceListChanged(Action callback) => Parameterless(DeviceListChanges, callback);
-    internal static IDisposable OnInputDeviceLost(Action callback) => Parameterless(InputDeviceLosses, callback);
+    internal static IDisposable OnInputDeviceLost(Action<AudioInputSessionId> callback) => new AudioCallback<AudioInputSessionId>(InputDeviceLosses, callback);
     internal static IDisposable OnInputPermissionChanged(Action<AudioInputPermission> callback) => new AudioCallback<AudioInputPermission>(InputPermissions, callback);
     internal static IDisposable OnOutputDeviceChanged(Action callback) => Parameterless(OutputDeviceChanges, callback);
     internal static IDisposable OnOutputDeviceFailed(Action callback) => Parameterless(OutputDeviceFailures, callback);
@@ -122,7 +122,8 @@ internal static class AudioEventDispatcher
                     Invoke(DeviceListChanges);
                     break;
                 case 7:
-                    Invoke(InputDeviceLosses);
+                    foreach (var callback in InputDeviceLosses.ToArray())
+                        callback.Invoke(new AudioInputSessionId(notice.InputSession));
                     break;
                 case 8:
                     var permission = (AudioInputPermission)checked((byte)notice.Index);

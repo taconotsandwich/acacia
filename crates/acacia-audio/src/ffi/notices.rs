@@ -32,6 +32,7 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
             };
             let mut value = FfiAudioNotice {
                 kind: 0,
+                input_session: 0,
                 instance: 0,
                 index: 0,
                 bar: 0,
@@ -113,7 +114,10 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                     value.dsp_sample = dsp_sample;
                 }
                 AudioNotice::DeviceListChanged => value.kind = 6,
-                AudioNotice::InputDeviceLost => value.kind = 7,
+                AudioNotice::InputDeviceLost { session } => {
+                    value.kind = 7;
+                    value.input_session = session.0;
+                }
                 AudioNotice::InputPermission(state) => {
                     value.kind = 8;
                     value.index = u32::from(permission_code(state));

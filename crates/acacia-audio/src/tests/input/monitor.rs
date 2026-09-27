@@ -20,7 +20,7 @@ const RING_FRAMES: usize = 4_800;
 
 /// The game side, the device callback, and the mixer of one capture.
 struct Rig {
-    input: AudioInput,
+    input: AudioInputSession,
     writer: CaptureWriter,
     audio: AudioState,
     commands: Receiver<AudioCommand>,
@@ -31,9 +31,11 @@ fn rig(device_sample_rate: u32, device_channels: u16) -> Rig {
     let config = AudioConfig::default();
     let (sender, commands) = crossbeam_channel::bounded(8);
     let (writer, reader) = ring(RING_FRAMES, usize::from(device_channels), &clock(RATE));
-    let input =
-        AudioInput::with_capture(reader, format(device_sample_rate, device_channels, RATE, 1))
-            .unwrap();
+    let input = AudioInputSession::with_capture(
+        reader,
+        format(device_sample_rate, device_channels, RATE, 1),
+    )
+    .unwrap();
     Rig {
         input,
         writer,
@@ -110,11 +112,15 @@ fn stopping_the_monitor_ends_the_voice_and_frees_the_ring() {
     assert!(!rig.mixer.active_voices.contains_key(&voice));
     rig.audio.reconcile_voices();
     assert_eq!(rig.audio.voice_state(voice), VoiceState::Inactive);
-    rig.input.reap_monitor();
-    assert_eq!(rig.input.retired.len(), 1, "the mixer still holds the ring");
+    rig.input.lock().reap_monitor();
+    assert_eq!(
+        rig.input.lock().retired.len(),
+        1,
+        "the mixer still holds the ring"
+    );
     assert_eq!(rig.mixer.drain_reclaims(), 1);
-    rig.input.reap_monitor();
-    assert!(rig.input.retired.is_empty());
+    rig.input.lock().reap_monitor();
+    assert!(rig.input.lock().retired.is_empty());
     rig.writer.write(&[0.5; BLOCK]);
     assert_eq!(rig.input.diagnostics().monitor_overflow_frames, 0);
 }
@@ -134,10 +140,10 @@ fn stopping_the_capture_lets_the_voice_play_out_its_queue() {
     assert_eq!(output[..LATENCY_FRAMES], signal[..]);
     assert!(output[LATENCY_FRAMES..].iter().all(|sample| *sample == 0.0));
     assert!(!rig.mixer.active_voices.contains_key(&voice));
-    assert_eq!(rig.input.retired.len(), 1);
+    assert_eq!(rig.input.lock().retired.len(), 1);
     assert_eq!(rig.mixer.drain_reclaims(), 1);
-    rig.input.reap_monitor();
-    assert!(rig.input.retired.is_empty());
+    rig.input.lock().reap_monitor();
+    assert!(rig.input.lock().retired.is_empty());
 }
 
 #[test]
@@ -146,15 +152,15 @@ fn a_lost_device_ends_the_monitor_with_the_capture() {
     let voice = rig.monitor(LATENCY_MS);
     rig.writer.shared().report_lost("unplugged".to_string());
 
-    assert!(rig.input.take_lost());
+    assert!(rig.input.lock().take_lost());
     assert!(!rig.input.is_capturing());
     assert_eq!(rig.input.monitor_voice(), None);
-    assert_eq!(rig.input.retired.len(), 1);
+    assert_eq!(rig.input.lock().retired.len(), 1);
     rig.render(BLOCK, 1);
     assert!(!rig.mixer.active_voices.contains_key(&voice));
     assert_eq!(rig.mixer.drain_reclaims(), 1);
-    rig.input.reap_monitor();
-    assert!(rig.input.retired.is_empty());
+    rig.input.lock().reap_monitor();
+    assert!(rig.input.lock().retired.is_empty());
 }
 
 #[test]
@@ -168,12 +174,11 @@ fn the_watch_system_lets_go_of_a_voice_the_mixer_ended() {
     assert_eq!(rig.input.monitor_voice(), Some(voice));
 
     let Rig { input, .. } = rig;
-    let mut app = watched(input);
+    let mut app = watched_session(&input);
     app.update();
 
-    let input = app.world.get_resource::<AudioInput>().unwrap();
     assert_eq!(input.monitor_voice(), None);
-    assert!(input.retired.is_empty());
+    assert!(input.lock().retired.is_empty());
     assert!(input.is_capturing());
 }
 
@@ -184,7 +189,7 @@ fn a_monitor_needs_a_capture_that_the_mixer_can_play() {
     let mut audio = AudioState::new(sender, &config);
     let options = AudioInputMonitorOptions::default();
 
-    let mut idle = AudioInput::new();
+    let mut idle = idle_session();
     assert!(matches!(
         idle.monitor(&mut audio, &options),
         Err(AudioError::InvalidParameter { name: "input", .. })
@@ -193,7 +198,7 @@ fn a_monitor_needs_a_capture_that_the_mixer_can_play() {
     idle.stop_monitor(&mut audio, Fade::NONE).unwrap();
 
     let (_writer, reader) = ring(RING_FRAMES, 1, &clock(RATE));
-    let mut input = AudioInput::with_capture(reader, format(RATE, 1, RATE, 1)).unwrap();
+    let mut input = AudioInputSession::with_capture(reader, format(RATE, 1, RATE, 1)).unwrap();
     assert!(matches!(
         input.monitor(
             &mut audio,
@@ -209,7 +214,7 @@ fn a_monitor_needs_a_capture_that_the_mixer_can_play() {
     ));
 
     let (_writer, reader) = ring(RING_FRAMES, 9, &clock(RATE));
-    let mut wide = AudioInput::with_capture(reader, format(RATE, 9, RATE, 9)).unwrap();
+    let mut wide = AudioInputSession::with_capture(reader, format(RATE, 9, RATE, 9)).unwrap();
     assert!(matches!(
         wide.monitor(&mut audio, &options),
         Err(AudioError::TooManyChannels {

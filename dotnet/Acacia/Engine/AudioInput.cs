@@ -4,9 +4,7 @@ public static unsafe partial class AudioInput
 {
     private const ushort MaxChannels = 8;
 
-    private delegate int InputTextReader(IntPtr buffer, int capacity);
-
-    public static IDisposable OnDeviceLost(Action callback) => AudioEventDispatcher.OnInputDeviceLost(callback);
+    public static IDisposable OnDeviceLost(Action<AudioInputSessionId> callback) => AudioEventDispatcher.OnInputDeviceLost(callback);
     public static IDisposable OnPermissionChanged(Action<AudioInputPermission> callback) => AudioEventDispatcher.OnInputPermissionChanged(callback);
 
     /// <summary>Whether the app may open the microphone, as of this frame. Linux and Windows always grant it.</summary>
@@ -29,8 +27,8 @@ public static unsafe partial class AudioInput
     public static void RequestPermission() =>
         AudioInterop.Check(NativeMethods.acacia_audio_input_request_permission(), "Audio input permission request failed");
 
-    /// <summary>Open the device and start capturing; a running capture stops first. Anything but a granted permission throws.</summary>
-    public static void Start(AudioInputOptions options)
+    /// <summary>Open an independently owned capture session. Anything but a granted permission throws.</summary>
+    public static AudioInputSession Open(AudioInputOptions options)
     {
         if (options.Channels > MaxChannels)
             throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputOptions.Channels)}", options.Channels, "Channels must be at most 8.");
@@ -40,35 +38,85 @@ public static unsafe partial class AudioInput
             throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputOptions.LatencyMs)}", options.LatencyMs, "LatencyMs must be longer than zero.");
 
         uint sampleRate = options.SampleRate ?? 0;
+        ulong session;
         if (options.Device is null)
         {
             AudioInterop.Check(
-                NativeMethods.acacia_audio_input_start(IntPtr.Zero, 0, options.Channels, sampleRate, options.LatencyMs, options.BufferSize),
-                "Audio input start failed");
-            return;
+                NativeMethods.acacia_audio_input_open(IntPtr.Zero, 0, options.Channels, sampleRate, options.LatencyMs, options.BufferSize, (IntPtr)(&session)),
+                "Audio input open failed");
+            return new AudioInputSession(session);
         }
         byte[] device = RuntimeReferenceGuards.GetUtf8Bytes(options.Device, $"{nameof(options)}.{nameof(AudioInputOptions.Device)}");
         fixed (byte* data = device)
         {
             AudioInterop.Check(
-                NativeMethods.acacia_audio_input_start((IntPtr)data, device.Length, options.Channels, sampleRate, options.LatencyMs, options.BufferSize),
-                "Audio input start failed");
+                NativeMethods.acacia_audio_input_open((IntPtr)data, device.Length, options.Channels, sampleRate, options.LatencyMs, options.BufferSize, (IntPtr)(&session)),
+                "Audio input open failed");
         }
+        return new AudioInputSession(session);
+    }
+
+    public static void CloseAll() =>
+        AudioInterop.Check(NativeMethods.acacia_audio_input_close_all(), "Audio input close failed");
+
+    public static string? PermissionError
+    {
+        get
+        {
+            string error = AudioInterop.ReadText(0, (_, buffer, capacity) => NativeMethods.acacia_audio_input_get_permission_error(buffer, capacity));
+            return error.Length == 0 ? null : error;
+        }
+    }
+}
+
+public readonly record struct AudioInputSessionId(ulong Value);
+
+public sealed unsafe class AudioInputSession : IDisposable
+{
+    private readonly ulong _handle;
+    private int _disposed;
+    private delegate int InputTextReader(ulong session, IntPtr buffer, int capacity);
+
+    internal AudioInputSession(ulong handle)
+    {
+        if (handle == 0) throw new ArgumentException("Audio input session must not be zero.", nameof(handle));
+        _handle = handle;
+    }
+
+    public AudioInputSessionId Id => new(_handle);
+
+    public IDisposable OnDeviceLost(Action callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        RequireSession();
+        return AudioInput.OnDeviceLost(id => { if (id == Id && Volatile.Read(ref _disposed) == 0) callback(); });
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            AudioInterop.Check(NativeMethods.acacia_audio_input_release(_handle), "Audio input release failed");
+    }
+
+    private ulong RequireSession()
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        return _handle;
     }
 
     /// <summary>Close the device. Frames still in the ring are gone; a monitor voice plays out what it has queued and ends.</summary>
-    public static void Stop() => AudioInterop.Check(NativeMethods.acacia_audio_input_stop(), "Audio input stop failed");
+    public void Stop() => AudioInterop.Check(NativeMethods.acacia_audio_input_stop(RequireSession()), "Audio input stop failed");
 
-    public static bool IsCapturing =>
-        AudioInterop.ReadBool(NativeMethods.acacia_audio_input_is_capturing(), "Audio input state read failed");
+    public bool IsCapturing =>
+        AudioInterop.ReadBool(NativeMethods.acacia_audio_input_is_capturing(RequireSession()), "Audio input state read failed");
 
     /// <summary>The format of the running capture; null when idle.</summary>
-    public static AudioInputFormat? Format
+    public AudioInputFormat? Format
     {
         get
         {
             FfiAudioInputFormat value;
-            int status = NativeMethods.acacia_audio_input_get_format((IntPtr)(&value));
+            int status = NativeMethods.acacia_audio_input_get_format(RequireSession(), (IntPtr)(&value));
             if (status < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio input format read failed"));
             if (status == 0)
@@ -84,11 +132,11 @@ public static unsafe partial class AudioInput
     }
 
     /// <summary>Frames waiting in the ring, at the device rate.</summary>
-    public static int AvailableFrames
+    public int AvailableFrames
     {
         get
         {
-            int frames = NativeMethods.acacia_audio_input_available_frames();
+            int frames = NativeMethods.acacia_audio_input_available_frames(RequireSession());
             if (frames < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio input frame count read failed"));
             return frames;
@@ -99,39 +147,39 @@ public static unsafe partial class AudioInput
     /// Read whole frames into <paramref name="destination"/>, interleaved at the delivered channel count, and return how
     /// many were written. An idle input reads nothing. The read that finds the device gone closes the capture and throws once.
     /// </summary>
-    public static int Read(Span<float> destination)
+    public int Read(Span<float> destination)
     {
         fixed (float* data = destination)
         {
-            int frames = NativeMethods.acacia_audio_input_read((IntPtr)data, destination.Length);
+            int frames = NativeMethods.acacia_audio_input_read(RequireSession(), (IntPtr)data, destination.Length);
             if (frames < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio input read failed"));
             return frames;
         }
     }
 
-    public static AudioInputPosition Position
+    public AudioInputPosition Position
     {
         get
         {
             FfiAudioInputPosition value;
-            AudioInterop.Check(NativeMethods.acacia_audio_input_get_position((IntPtr)(&value)), "Audio input position read failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_input_get_position(RequireSession(), (IntPtr)(&value)), "Audio input position read failed");
             return new AudioInputPosition(value.Captured, value.Consumed, value.DspSample);
         }
     }
 
-    public static AudioInputDiagnostics Diagnostics
+    public AudioInputDiagnostics Diagnostics
     {
         get
         {
             FfiAudioInputDiagnostics value;
-            AudioInterop.Check(NativeMethods.acacia_audio_input_get_diagnostics((IntPtr)(&value)), "Audio input diagnostics read failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_input_get_diagnostics(RequireSession(), (IntPtr)(&value)), "Audio input diagnostics read failed");
             return new AudioInputDiagnostics(value.OverflowFrames, value.Overflows, value.MonitorOverflowFrames, value.MonitorUnderrunFrames);
         }
     }
 
     /// <summary>The host's message from the last lost device or failed permission poll, until the next start; null when there is none.</summary>
-    public static string? Error
+    public string? Error
     {
         get
         {
@@ -144,7 +192,7 @@ public static unsafe partial class AudioInput
     /// Play the microphone on a bus and return the voice, which plays like any other: volume, pan, pause, stop. A running
     /// monitor is replaced. The voice ends on its own when the capture stops or the device is lost.
     /// </summary>
-    public static AudioVoice Monitor(AudioInputMonitorOptions options)
+    public AudioVoice Monitor(AudioInputMonitorOptions options)
     {
         AudioGuards.RequireNonNegative(options.Volume, $"{nameof(options)}.{nameof(AudioInputMonitorOptions.Volume)}");
         AudioGuards.RequireFade(options.FadeIn, $"{nameof(options)}.{nameof(AudioInputMonitorOptions.FadeIn)}");
@@ -154,32 +202,32 @@ public static unsafe partial class AudioInput
         uint fadeMs = AudioGuards.SecondsToMilliseconds(options.FadeIn.Seconds, $"{nameof(options)}.{nameof(AudioInputMonitorOptions.FadeIn)}");
         uint voice;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_input_monitor(options.Bus.Value, options.Volume, options.Priority, fadeMs, (byte)options.FadeIn.Shape, options.LatencyMs, (IntPtr)(&voice)),
+            NativeMethods.acacia_audio_input_monitor(RequireSession(), options.Bus.Value, options.Volume, options.Priority, fadeMs, (byte)options.FadeIn.Shape, options.LatencyMs, (IntPtr)(&voice)),
             "Audio input monitor failed");
         return new AudioVoice(voice);
     }
 
     /// <summary>Stop the monitor voice behind <paramref name="fade"/>. The capture keeps running.</summary>
-    public static void StopMonitor(AudioFade fade = default)
+    public void StopMonitor(AudioFade fade = default)
     {
         AudioGuards.RequireFade(fade, nameof(fade));
         uint fadeMs = AudioGuards.SecondsToMilliseconds(fade.Seconds, nameof(fade));
-        AudioInterop.Check(NativeMethods.acacia_audio_input_stop_monitor(fadeMs, (byte)fade.Shape), "Audio input monitor stop failed");
+        AudioInterop.Check(NativeMethods.acacia_audio_input_stop_monitor(RequireSession(), fadeMs, (byte)fade.Shape), "Audio input monitor stop failed");
     }
 
     /// <summary>The voice playing the microphone, while one is.</summary>
-    public static AudioVoice? MonitorVoice
+    public AudioVoice? MonitorVoice
     {
         get
         {
             uint voice;
-            int status = NativeMethods.acacia_audio_input_get_monitor_voice((IntPtr)(&voice));
+            int status = NativeMethods.acacia_audio_input_get_monitor_voice(RequireSession(), (IntPtr)(&voice));
             if (status < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio input monitor voice read failed"));
             return status == 0 ? null : new AudioVoice(voice);
         }
     }
 
-    private static string ReadInputText(InputTextReader reader) =>
-        AudioInterop.ReadText(0, (_, buffer, capacity) => reader(buffer, capacity));
+    private string ReadInputText(InputTextReader reader) =>
+        AudioInterop.ReadText(0, (_, buffer, capacity) => reader(RequireSession(), buffer, capacity));
 }

@@ -125,6 +125,7 @@ pub struct FfiAudioNotice {
     pub dsp_sample: u64,
     pub sample_rate: u32,
     pub position: f32,
+    pub input_session: u64,
 }
 
 #[repr(C)]

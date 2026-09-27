@@ -7,14 +7,14 @@ fn lost_notices(app: &mut App) -> usize {
     app.world.read_events::<AudioNotice>().map_or(0, |events| {
         events
             .iter()
-            .filter(|notice| **notice == AudioNotice::InputDeviceLost)
+            .filter(|notice| matches!(notice, AudioNotice::InputDeviceLost { .. }))
             .count()
     })
 }
 
 #[test]
 fn an_idle_input_reads_nothing() {
-    let mut input = AudioInput::new();
+    let mut input = idle_session();
     let mut out = [1.0; 4];
 
     assert!(!input.is_capturing());
@@ -26,7 +26,7 @@ fn an_idle_input_reads_nothing() {
     assert_eq!(input.diagnostics(), AudioInputDiagnostics::default());
     assert_eq!(input.error(), None);
     input.stop();
-    assert!(!input.take_lost());
+    assert!(!input.lock().take_lost());
 }
 
 #[test]
@@ -64,11 +64,11 @@ fn options_are_checked_before_the_host_is_touched() {
         ),
     ];
     for (options, expected) in cases {
-        match input.start(&options, &clock) {
+        match input.open(&options, &clock) {
             Err(AudioError::InvalidParameter { name, .. }) => assert_eq!(name, expected),
             other => panic!("{expected}: expected an invalid parameter, got {other:?}"),
         }
-        assert!(!input.is_capturing());
+        assert!(input.sessions.is_empty());
     }
 }
 
@@ -83,17 +83,17 @@ fn an_unknown_device_is_a_device_error() {
     };
 
     assert!(matches!(
-        input.start(&options, &clock),
+        input.open(&options, &clock),
         Err(AudioError::Device(_))
     ));
-    assert!(!input.is_capturing());
+    assert!(input.sessions.is_empty());
 }
 
 #[test]
 fn reads_pass_straight_through_a_matching_capture() {
     let clock = clock(48_000);
     let (mut writer, reader) = ring(16, 1, &clock);
-    let mut input = AudioInput::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
+    let mut input = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     assert!(input.is_capturing());
     assert_eq!(input.format().unwrap().channels, 1);
 
@@ -125,7 +125,7 @@ fn reads_pass_straight_through_a_matching_capture() {
 fn a_capture_converts_to_the_delivered_format() {
     let clock = clock(48_000);
     let (mut writer, reader) = ring(8_192, 2, &clock);
-    let mut input = AudioInput::with_capture(reader, format(44_100, 2, 48_000, 1)).unwrap();
+    let mut input = AudioInputSession::with_capture(reader, format(44_100, 2, 48_000, 1)).unwrap();
     assert_eq!(input.format().unwrap().device_channels, 2);
     assert_eq!(input.format().unwrap().channels, 1);
 
@@ -149,7 +149,7 @@ fn a_capture_converts_to_the_delivered_format() {
 fn the_read_that_finds_the_device_gone_closes_the_capture() {
     let clock = clock(48_000);
     let (writer, reader) = ring(16, 1, &clock);
-    let mut input = AudioInput::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
+    let mut input = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     writer.shared().report_lost("unplugged".to_string());
 
     let mut out = [0.0; 4];
@@ -158,11 +158,11 @@ fn the_read_that_finds_the_device_gone_closes_the_capture() {
         other => panic!("expected a lost device, got {other:?}"),
     }
     assert!(!input.is_capturing());
-    assert_eq!(input.error(), Some("unplugged"));
+    assert_eq!(input.error().as_deref(), Some("unplugged"));
     assert_eq!(input.read(&mut out).unwrap(), 0);
 
     // The notice still goes out once, from the frame after the read.
-    let mut app = watched(input);
+    let mut app = watched_session(&input);
     app.update();
     assert_eq!(lost_notices(&mut app), 1);
     app.update();
@@ -173,25 +173,18 @@ fn the_read_that_finds_the_device_gone_closes_the_capture() {
 fn the_watch_system_reports_a_lost_device_once() {
     let clock = clock(48_000);
     let (writer, reader) = ring(16, 1, &clock);
-    let input = AudioInput::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
-    let mut app = watched(input);
+    let input = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
+    let mut app = watched_session(&input);
 
     app.update();
     assert_eq!(lost_notices(&mut app), 0);
-    assert!(
-        app.world
-            .get_resource::<AudioInput>()
-            .unwrap()
-            .is_capturing()
-    );
+    assert!(input.is_capturing());
 
     writer.shared().report_lost("unplugged".to_string());
     app.update();
     assert_eq!(lost_notices(&mut app), 1);
-    let input = app.world.get_resource::<AudioInput>().unwrap();
     assert!(!input.is_capturing());
-    assert_eq!(input.error(), Some("unplugged"));
-    drop(input);
+    assert_eq!(input.error().as_deref(), Some("unplugged"));
 
     app.update();
     assert_eq!(lost_notices(&mut app), 0);
@@ -210,10 +203,13 @@ fn the_watch_system_reports_a_lost_device_once() {
 fn captures_from_the_default_device() {
     let clock = AudioClock(clock(48_000));
     let mut input = AudioInput::new();
-    if let Err(error) = input.start(&AudioInputOptions::default(), &clock) {
-        eprintln!("no capture device: {error}");
-        return;
-    }
+    let mut input = match input.open(&AudioInputOptions::default(), &clock) {
+        Ok(session) => session,
+        Err(error) => {
+            eprintln!("no capture device: {error}");
+            return;
+        }
+    };
     let format = input.format().unwrap().clone();
     assert_eq!(format.sample_rate, 48_000);
     assert_eq!(format.channels, 1);

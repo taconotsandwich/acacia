@@ -42,7 +42,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioDiagnostics, stream_starvations) == 64);
     assert!(std::mem::offset_of!(FfiAudioDiagnostics, stream_underrun_frames) == 72);
     assert!(std::mem::offset_of!(FfiAudioDiagnostics, reclaim_overflow) == 80);
-    assert!(std::mem::size_of::<FfiAudioNotice>() == 40);
+    assert!(std::mem::size_of::<FfiAudioNotice>() == 48);
     assert!(std::mem::offset_of!(FfiAudioNotice, kind) == 0);
     assert!(std::mem::offset_of!(FfiAudioNotice, instance) == 4);
     assert!(std::mem::offset_of!(FfiAudioNotice, index) == 8);
@@ -51,6 +51,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioNotice, dsp_sample) == 24);
     assert!(std::mem::offset_of!(FfiAudioNotice, sample_rate) == 32);
     assert!(std::mem::offset_of!(FfiAudioNotice, position) == 36);
+    assert!(std::mem::offset_of!(FfiAudioNotice, input_session) == 40);
     assert!(std::mem::size_of::<FfiAudioDeviceInfo>() == 8);
     assert!(std::mem::offset_of!(FfiAudioDeviceInfo, kind) == 0);
     assert!(std::mem::offset_of!(FfiAudioDeviceInfo, is_default) == 1);

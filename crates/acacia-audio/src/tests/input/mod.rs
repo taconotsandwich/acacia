@@ -15,6 +15,7 @@ mod exports;
 mod monitor;
 mod permission;
 mod resource;
+mod sessions;
 
 fn clock(sample_rate: u32) -> Arc<DspClock> {
     Arc::new(DspClock::new(sample_rate))
@@ -59,4 +60,19 @@ fn watched(input: AudioInput) -> App {
     app.add_resource(input);
     app.add_system(Phase::EarlyUpdate, audio_input_watch);
     app
+}
+
+fn watched_session(session: &AudioInputSession) -> App {
+    let mut input = AudioInput::new();
+    input.track(session);
+    input.retired = Arc::clone(&session.retired);
+    watched(input)
+}
+
+fn idle_session() -> AudioInputSession {
+    let (_writer, reader) = ring(16, 1, &clock(48_000));
+    let mut session =
+        AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
+    session.stop();
+    session
 }

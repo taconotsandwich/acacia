@@ -39,6 +39,7 @@ fn finished_world(release: bool) -> (World, AudioEventId) {
 
 fn empty() -> FfiAudioNotice {
     FfiAudioNotice {
+        input_session: 0,
         kind: 0,
         instance: 0,
         index: 0,
@@ -54,7 +55,7 @@ fn empty() -> FfiAudioNotice {
 fn ffi_notice_batches_preserve_order_stamps_and_marker_text_without_draining_rust_events() {
     let (mut world, id) = finished_world(false);
     let all = enter_world(&mut world, |_| {
-        assert_eq!(std::mem::size_of::<FfiAudioNotice>(), 40);
+        assert_eq!(std::mem::size_of::<FfiAudioNotice>(), 48);
         assert_eq!(std::mem::offset_of!(FfiAudioNotice, dsp_sample), 24);
         let mut all = Vec::new();
         // SAFETY: a null buffer is rejected or, at capacity 0, never touched.
@@ -207,7 +208,9 @@ fn device_permission_output_and_subdivision_notices_cross_with_their_kinds_and_f
     {
         let events = world.resource_mut::<AudioEvents>();
         events.push_managed_notice(AudioNotice::DeviceListChanged);
-        events.push_managed_notice(AudioNotice::InputDeviceLost);
+        events.push_managed_notice(AudioNotice::InputDeviceLost {
+            session: crate::AudioInputSessionId(42),
+        });
         for state in [Undetermined, Pending, Granted, Denied] {
             events.push_managed_notice(AudioNotice::InputPermission(state));
         }

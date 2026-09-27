@@ -41,17 +41,20 @@ fn main() {
     ));
 
     let options = AudioInputOptions::default();
-    let format = {
+    let mut input = {
         let input = app
             .world
             .get_resource_mut::<AudioInput>()
             .expect("the audio plugin registers the input");
-        if let Err(error) = input.start(&options, &clock) {
-            println!("cannot start capture: {error}");
-            return;
+        match input.open(&options, &clock) {
+            Ok(session) => session,
+            Err(error) => {
+                println!("cannot open capture: {error}");
+                return;
+            }
         }
-        input.format().expect("format of the open capture").clone()
     };
+    let format = input.format().expect("format of the open capture");
     // From here on the output clock and the device run side by side.
     let start_sample = clock.0.current_samples();
     println!(
@@ -71,10 +74,6 @@ fn main() {
     let started = Instant::now();
     while started.elapsed() < Duration::from_secs(2) {
         app.update();
-        let input = app
-            .world
-            .get_resource_mut::<AudioInput>()
-            .expect("audio input");
         loop {
             match input.read(&mut block) {
                 Ok(0) => break,
@@ -94,10 +93,6 @@ fn main() {
         std::thread::sleep(Duration::from_millis(10));
     }
 
-    let input = app
-        .world
-        .get_resource_mut::<AudioInput>()
-        .expect("audio input");
     let position = input.position();
     let diagnostics = input.diagnostics();
     input.stop();

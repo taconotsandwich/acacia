@@ -1,0 +1,100 @@
+use super::MAX_CHANNELS;
+use crate::AudioError;
+
+/// How to open the input device.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioInputOptions {
+    /// The `AudioDeviceInfo::id` of an input device; `None` takes the host
+    /// default.
+    pub device: Option<String>,
+    /// Channels that `read` delivers; 0 keeps the device's own count (mono
+    /// on the web, where the browser mixes the track to the count asked for).
+    pub channels: u16,
+    /// Sample rate that `read` delivers; `None` follows the output clock,
+    /// which needs no resampling when the device runs at the same rate.
+    pub sample_rate: Option<u32>,
+    /// How much audio the ring holds, at the device rate, before frames drop.
+    pub latency_ms: u32,
+    /// Frames per device callback (per block the browser posts on the web);
+    /// 0 leaves the choice to the host.
+    pub buffer_size: u32,
+}
+
+impl Default for AudioInputOptions {
+    fn default() -> Self {
+        Self {
+            device: None,
+            channels: 1,
+            sample_rate: None,
+            latency_ms: 500,
+            buffer_size: 0,
+        }
+    }
+}
+
+impl AudioInputOptions {
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        if self.device.as_deref() == Some("") {
+            return Err(AudioError::InvalidParameter {
+                name: "device",
+                reason: "must name a device or be None",
+            });
+        }
+        if self.channels > MAX_CHANNELS {
+            return Err(AudioError::InvalidParameter {
+                name: "channels",
+                reason: "must be at most 8",
+            });
+        }
+        if self.sample_rate == Some(0) {
+            return Err(AudioError::InvalidParameter {
+                name: "sample_rate",
+                reason: "must be above zero",
+            });
+        }
+        if self.latency_ms == 0 {
+            return Err(AudioError::InvalidParameter {
+                name: "latency_ms",
+                reason: "must be longer than zero",
+            });
+        }
+        Ok(())
+    }
+}
+
+/// The format of an open capture on both sides of the conversion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioInputFormat {
+    pub device_id: String,
+    pub device_name: String,
+    pub device_sample_rate: u32,
+    pub device_channels: u16,
+    /// The rate `read` delivers.
+    pub sample_rate: u32,
+    /// The channels `read` delivers.
+    pub channels: u16,
+}
+
+/// Where the capture stands, in device frames.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AudioInputPosition {
+    /// Frames that entered the ring since the capture started.
+    pub captured: u64,
+    /// Frames the game has read out.
+    pub consumed: u64,
+    /// The output DSP clock when the newest block arrived.
+    pub dsp_sample: u64,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AudioInputDiagnostics {
+    /// Frames dropped because the ring was full.
+    pub overflow_frames: u64,
+    /// Device blocks that dropped at least one frame.
+    pub overflows: u64,
+    /// Frames the monitor voice had no room to queue.
+    pub monitor_overflow_frames: u64,
+    /// Frames the mixer needed for the monitor voice before the microphone
+    /// delivered them.
+    pub monitor_underrun_frames: u64,
+}

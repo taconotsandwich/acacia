@@ -52,6 +52,7 @@ fn switch(device: &str) -> StatusCode {
 /// The kinds of the managed notices queued so far.
 fn managed_kinds() -> Vec<u32> {
     let mut batch = [FfiAudioNotice {
+        input_session: 0,
         kind: 0,
         instance: 0,
         index: 0,

@@ -15,7 +15,7 @@ use crate::voice::source::VoiceState;
 use crate::voice::stream::{StreamingVoiceProducer, streaming_voice_with_latency};
 use crate::{AudioError, BusId, VoiceId, VoiceMonitor};
 
-use super::{AudioInput, Capture};
+use super::{Capture, SessionState};
 
 /// The voice ring holds four times the latency: one part fills before the
 /// voice starts, the rest takes callback jitter.
@@ -53,7 +53,7 @@ pub(super) struct Monitor {
     status: VoiceMonitor,
 }
 
-impl AudioInput {
+impl SessionState {
     /// Play the microphone on a bus and return the voice, which `AudioState`
     /// controls like any other: volume, pan, pause, stop. A running monitor
     /// is replaced. The voice ends on its own when the capture stops or the

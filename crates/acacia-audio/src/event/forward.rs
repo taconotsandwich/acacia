@@ -19,7 +19,7 @@ pub(crate) fn audio_notice_forward(
         if matches!(
             notice,
             AudioNotice::DeviceListChanged
-                | AudioNotice::InputDeviceLost
+                | AudioNotice::InputDeviceLost { .. }
                 | AudioNotice::InputPermission(_)
                 | AudioNotice::OutputDeviceChanged
                 | AudioNotice::OutputDeviceFailed

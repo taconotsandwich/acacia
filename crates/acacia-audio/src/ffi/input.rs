@@ -16,8 +16,8 @@ use super::notices::permission_code;
 use super::options::resolve_fade;
 use super::{FFI_ERROR_BOOL, status_from_audio_error, value};
 use crate::{
-    AudioClock, AudioError, AudioInput, AudioInputMonitorOptions, AudioInputOptions, AudioState,
-    BusId,
+    AudioClock, AudioError, AudioInput, AudioInputMonitorOptions, AudioInputOptions,
+    AudioInputSession, AudioInputSessionId, AudioState, BusId,
 };
 
 const WITH_STATE: &str = "AudioInput or AudioState resource or world not found";
@@ -27,19 +27,35 @@ fn missing(message: &str) -> StatusCode {
     StatusCode::InternalError
 }
 
-fn read<T>(operation: impl FnOnce(&AudioInput) -> T) -> Result<T, StatusCode> {
+fn read_manager<T>(operation: impl FnOnce(&AudioInput) -> T) -> Result<T, StatusCode> {
     read_resource_optional::<AudioInput, _>(operation)
         .flatten()
         .ok_or_else(|| missing("AudioInput resource or world not found"))
 }
 
-fn change<T>(
+fn change_manager<T>(
     operation: impl FnOnce(&mut AudioInput) -> Result<T, AudioError>,
 ) -> Result<T, StatusCode> {
     write_resource_optional::<AudioInput, _>(operation)
         .flatten()
         .ok_or_else(|| missing("AudioInput resource or world not found"))?
         .map_err(status_from_audio_error)
+}
+
+fn read<T>(session: u64, operation: impl FnOnce(&AudioInputSession) -> T) -> Result<T, StatusCode> {
+    read_manager(|input| {
+        input
+            .managed_session(AudioInputSessionId(session))
+            .map(operation)
+    })?
+    .map_err(status_from_audio_error)
+}
+
+fn change<T>(
+    session: u64,
+    operation: impl FnOnce(&mut AudioInputSession) -> Result<T, AudioError>,
+) -> Result<T, StatusCode> {
+    change_manager(|input| operation(input.managed_session_mut(AudioInputSessionId(session))?))
 }
 
 /// Run `operation` on the input and the resource it works with, borrowed
@@ -63,41 +79,47 @@ fn command(result: Result<(), StatusCode>) -> StatusCode {
     result.err().unwrap_or(StatusCode::Ok)
 }
 
-/// Copy a text of the input out; -1 when the input cannot be read.
+/// Copy a text of the session out; -1 when the session cannot be read.
 fn copy_input_text(
-    text: impl for<'a> FnOnce(&'a AudioInput) -> &'a str,
+    session: u64,
+    text: impl FnOnce(&AudioInputSession) -> String,
     out: Result<&mut [MaybeUninit<u8>], ArgError>,
 ) -> i32 {
-    read(|input| value::copy_text(text(input), out)).unwrap_or(-1)
+    read(session, |input| value::copy_text(&text(input), out)).unwrap_or(-1)
 }
 
 /// Undetermined 0, Pending 1, Granted 2, Denied 3, as of this frame; 255
 /// when the input cannot be read.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_permission() -> u8 {
-    read(|input| permission_code(input.permission())).unwrap_or(FFI_ERROR_BOOL)
+    read_manager(|input| permission_code(input.permission())).unwrap_or(FFI_ERROR_BOOL)
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_request_permission() -> StatusCode {
-    command(change(AudioInput::request_permission))
+    command(change_manager(AudioInput::request_permission))
 }
 
-/// Open `device`, or the host default when `device_len` is 0, and start
-/// capturing. A `sample_rate` of 0 follows the
-/// output clock.
+/// Open `device`, or the host default when `device_len` is 0, start
+/// capturing, and write the new session to `out`. A `sample_rate` of 0
+/// follows the output clock.
 ///
 /// # Safety
 /// `device` must be null or point to `device_len` readable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_input_start(
+pub unsafe extern "C" fn acacia_audio_input_open(
     device: *const u8,
     device_len: i32,
     channels: u16,
     sample_rate: u32,
     latency_ms: u32,
     buffer_size: u32,
+    out: Out<'_, u64>,
 ) -> StatusCode {
+    let out = match value::output(out) {
+        Ok(out) => out,
+        Err(status) => return status,
+    };
     // SAFETY: the caller passes `device` as null or readable for `device_len`
     // bytes, as this export's contract states.
     let device = match value::optional_name("device", unsafe { abi::utf8(device, device_len) }) {
@@ -111,30 +133,37 @@ pub unsafe extern "C" fn acacia_audio_input_start(
         latency_ms,
         buffer_size,
     };
-    command(change_with::<AudioClock, _>(
+    let result = change_with::<AudioClock, _>(
         "AudioInput or AudioClock resource or world not found",
-        |input, clock| input.start(&options, clock),
-    ))
+        |input, clock| {
+            let session = input.open(&options, clock)?;
+            Ok(input.retain_managed(session).0)
+        },
+    );
+    value::write(out, result)
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_input_stop() -> StatusCode {
-    command(change(|input| {
+pub extern "C" fn acacia_audio_input_stop(session: u64) -> StatusCode {
+    command(change(session, |input| {
         input.stop();
         Ok(())
     }))
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_input_is_capturing() -> u8 {
-    read(|input| u8::from(input.is_capturing())).unwrap_or(FFI_ERROR_BOOL)
+pub extern "C" fn acacia_audio_input_is_capturing(session: u64) -> u8 {
+    read(session, |input| u8::from(input.is_capturing())).unwrap_or(FFI_ERROR_BOOL)
 }
 
 /// Returns 1 with `out` written while capturing, 0 when idle, and -1 when
-/// the input cannot be read.
+/// the session cannot be read.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_input_get_format(out: Out<'_, FfiAudioInputFormat>) -> i32 {
-    let format = read(|input| {
+pub extern "C" fn acacia_audio_input_get_format(
+    session: u64,
+    out: Out<'_, FfiAudioInputFormat>,
+) -> i32 {
+    let format = read(session, |input| {
         input.format().map(|format| FfiAudioInputFormat {
             device_sample_rate: format.device_sample_rate,
             device_channels: format.device_channels,
@@ -150,12 +179,21 @@ pub extern "C" fn acacia_audio_input_get_format(out: Out<'_, FfiAudioInputFormat
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_input_get_device_id(out: *mut u8, capacity: i32) -> i32 {
+pub unsafe extern "C" fn acacia_audio_input_get_device_id(
+    session: u64,
+    out: *mut u8,
+    capacity: i32,
+) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
     // bytes, as this export's contract states.
     let out = unsafe { abi::query_out_slice(out, capacity) };
     copy_input_text(
-        |input| input.format().map_or("", |format| &format.device_id),
+        session,
+        |input| {
+            input
+                .format()
+                .map_or_else(String::new, |format| format.device_id)
+        },
         out,
     )
 }
@@ -165,21 +203,33 @@ pub unsafe extern "C" fn acacia_audio_input_get_device_id(out: *mut u8, capacity
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_input_get_device_name(out: *mut u8, capacity: i32) -> i32 {
+pub unsafe extern "C" fn acacia_audio_input_get_device_name(
+    session: u64,
+    out: *mut u8,
+    capacity: i32,
+) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
     // bytes, as this export's contract states.
     let out = unsafe { abi::query_out_slice(out, capacity) };
     copy_input_text(
-        |input| input.format().map_or("", |format| &format.device_name),
+        session,
+        |input| {
+            input
+                .format()
+                .map_or_else(String::new, |format| format.device_name)
+        },
         out,
     )
 }
 
 /// Frames waiting in the ring at the device rate, saturating at `i32::MAX`;
-/// -1 when the input cannot be read.
+/// -1 when the session cannot be read.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_input_available_frames() -> i32 {
-    read(|input| i32::try_from(input.available_frames()).unwrap_or(i32::MAX)).unwrap_or(-1)
+pub extern "C" fn acacia_audio_input_available_frames(session: u64) -> i32 {
+    read(session, |input| {
+        i32::try_from(input.available_frames()).unwrap_or(i32::MAX)
+    })
+    .unwrap_or(-1)
 }
 
 /// Read whole frames into the `len` interleaved samples at `out` and
@@ -189,7 +239,7 @@ pub extern "C" fn acacia_audio_input_available_frames() -> i32 {
 /// # Safety
 /// `out` must be null or point to `len` writable `f32` values.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_input_read(out: *mut f32, len: i32) -> i32 {
+pub unsafe extern "C" fn acacia_audio_input_read(session: u64, out: *mut f32, len: i32) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `len` floats,
     // as this export's contract states.
     let buffer = match unsafe { abi::slice_mut(out, len) } {
@@ -199,15 +249,16 @@ pub unsafe extern "C" fn acacia_audio_input_read(out: *mut f32, len: i32) -> i32
             return -1;
         }
     };
-    change(|input| input.read(buffer))
+    change(session, |input| input.read(buffer))
         .map_or(-1, |frames| i32::try_from(frames).unwrap_or(i32::MAX))
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_position(
+    session: u64,
     out: Out<'_, FfiAudioInputPosition>,
 ) -> StatusCode {
-    let position = read(|input| {
+    let position = read(session, |input| {
         let position = input.position();
         FfiAudioInputPosition {
             captured: position.captured,
@@ -220,9 +271,10 @@ pub extern "C" fn acacia_audio_input_get_position(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_diagnostics(
+    session: u64,
     out: Out<'_, FfiAudioInputDiagnostics>,
 ) -> StatusCode {
-    let diagnostics = read(|input| {
+    let diagnostics = read(session, |input| {
         let diagnostics = input.diagnostics();
         FfiAudioInputDiagnostics {
             overflow_frames: diagnostics.overflow_frames,
@@ -234,23 +286,28 @@ pub extern "C" fn acacia_audio_input_get_diagnostics(
     value::write(out, diagnostics)
 }
 
-/// The host's message from the last lost device or failed permission poll;
-/// 0 when there is none.
+/// The host's message from the session's last lost device; 0 when there is
+/// none.
 ///
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_input_get_error(out: *mut u8, capacity: i32) -> i32 {
+pub unsafe extern "C" fn acacia_audio_input_get_error(
+    session: u64,
+    out: *mut u8,
+    capacity: i32,
+) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
     // bytes, as this export's contract states.
     let out = unsafe { abi::query_out_slice(out, capacity) };
-    copy_input_text(|input| input.error().unwrap_or(""), out)
+    copy_input_text(session, |input| input.error().unwrap_or_default(), out)
 }
 
-/// Play the microphone on `bus` and write the voice to `out`. A null `out`
-/// is rejected before the monitor starts.
+/// Play the session's microphone on `bus` and write the voice to `out`. A
+/// null `out` is rejected before the monitor starts.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_monitor(
+    session: u64,
     bus: u32,
     volume: f32,
     priority: u8,
@@ -274,27 +331,67 @@ pub extern "C" fn acacia_audio_input_monitor(
         fade_in,
         latency_ms,
     };
-    let voice =
-        change_with::<AudioState, _>(WITH_STATE, |input, audio| input.monitor(audio, &options));
+    let voice = change_with::<AudioState, _>(WITH_STATE, |input, audio| {
+        input
+            .managed_session_mut(AudioInputSessionId(session))?
+            .monitor(audio, &options)
+    });
     value::write(out, voice.map(|voice| voice.0))
 }
 
 /// Stop the monitor voice behind the fade; the capture keeps running.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_input_stop_monitor(fade_ms: u32, fade_shape: u8) -> StatusCode {
+pub extern "C" fn acacia_audio_input_stop_monitor(
+    session: u64,
+    fade_ms: u32,
+    fade_shape: u8,
+) -> StatusCode {
     let fade = match resolve_fade(fade_ms as f32 / 1_000.0, fade_shape) {
         Ok(fade) => fade,
         Err(error) => return status_from_audio_error(error),
     };
     command(change_with::<AudioState, _>(WITH_STATE, |input, audio| {
-        input.stop_monitor(audio, fade)
+        input
+            .managed_session_mut(AudioInputSessionId(session))?
+            .stop_monitor(audio, fade)
     }))
 }
 
 /// Returns 1 with the monitor voice in `out` while one plays, 0 when none
-/// does, and -1 when the input cannot be read.
+/// does, and -1 when the session cannot be read.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_input_get_monitor_voice(out: Out<'_, u32>) -> i32 {
-    let voice = read(|input| input.monitor_voice().map(|voice| voice.0));
+pub extern "C" fn acacia_audio_input_get_monitor_voice(session: u64, out: Out<'_, u32>) -> i32 {
+    let voice = read(session, |input| input.monitor_voice().map(|voice| voice.0));
     value::write_optional(out, voice)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_release(session: u64) -> StatusCode {
+    command(change_manager(|input| {
+        input.release_managed(AudioInputSessionId(session))
+    }))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_close_all() -> StatusCode {
+    command(change_manager(|input| {
+        input.close_all();
+        Ok(())
+    }))
+}
+
+/// The host's message from the last failed permission poll; 0 when there is
+/// none.
+///
+/// # Safety
+/// `out` must be null or point to at least `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_input_get_permission_error(
+    out: *mut u8,
+    capacity: i32,
+) -> i32 {
+    // SAFETY: the caller passes `out` as null or writable for `capacity`
+    // bytes, as this export's contract states.
+    let out = unsafe { abi::query_out_slice(out, capacity) };
+    read_manager(|input| value::copy_text(input.error().unwrap_or(""), out)).unwrap_or(-1)
 }

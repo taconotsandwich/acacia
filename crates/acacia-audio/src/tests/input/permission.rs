@@ -132,12 +132,12 @@ fn starting_needs_the_permission() {
         AudioInputPermission::Denied,
     ] {
         input.permission_host().answer(state);
-        match input.start(&AudioInputOptions::default(), &clock) {
+        match input.open(&AudioInputOptions::default(), &clock) {
             Err(AudioError::InputPermission(refused)) => assert_eq!(refused, state),
             other => panic!("start with a {state} permission gave {other:?}"),
         }
         assert_eq!(input.permission(), state);
-        assert!(!input.is_capturing());
+        assert!(input.sessions.is_empty());
     }
     // Bad options are refused before the permission is looked at.
     let bad = AudioInputOptions {
@@ -145,7 +145,7 @@ fn starting_needs_the_permission() {
         ..AudioInputOptions::default()
     };
     assert!(matches!(
-        input.start(&bad, &clock),
+        input.open(&bad, &clock),
         Err(AudioError::InvalidParameter {
             name: "channels",
             ..

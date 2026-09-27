@@ -42,8 +42,7 @@ impl Update for AudioProbe {
         assert!(cx.resource::<AudioDevices>().is_some());
         {
             let mut input = cx.resource_mut::<AudioInput>().expect("host audio input");
-            assert!(!input.is_capturing());
-            input.stop();
+            input.close_all();
         }
         {
             let mut audio = cx.resource_mut::<AudioState>().expect("host audio state");

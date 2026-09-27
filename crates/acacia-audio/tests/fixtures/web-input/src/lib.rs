@@ -4,13 +4,16 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioInput, AudioInputOptions, AudioNotice, AudioPlugin};
+use acacia_audio::{
+    AudioClock, AudioInput, AudioInputOptions, AudioInputSession, AudioNotice, AudioPlugin,
+};
 use acacia_loader::plugin::AssetLoaderPlugin;
 use wasm_bindgen::prelude::*;
 
 /// One page session: the app and what the page has read from the microphone.
 struct Session {
     app: App,
+    input: Option<AudioInputSession>,
     scratch: Vec<f32>,
     frames_read: u64,
     samples_read: u64,
@@ -38,6 +41,7 @@ pub fn boot() -> Result<(), JsValue> {
         app.add_plugin(AssetLoaderPlugin).add_plugin(AudioPlugin);
         *slot = Some(Session {
             app,
+            input: None,
             scratch: vec![0.0; 16_384],
             frames_read: 0,
             samples_read: 0,
@@ -75,12 +79,15 @@ pub fn start_capture(
         session.peak = 0.0;
         session.energy = 0.0;
         session.read_error = None;
-        session
-            .app
-            .world
-            .resource_mut::<AudioInput>()
-            .start(&options, &clock)
-            .map_err(|error| JsValue::from_str(&error.to_string()))
+        session.input = Some(
+            session
+                .app
+                .world
+                .resource_mut::<AudioInput>()
+                .open(&options, &clock)
+                .map_err(|error| JsValue::from_str(&error.to_string()))?,
+        );
+        Ok(())
     })
 }
 
@@ -88,7 +95,7 @@ pub fn start_capture(
 pub fn stop_capture() {
     SESSION.with_borrow_mut(|slot| {
         if let Some(session) = slot {
-            session.app.world.resource_mut::<AudioInput>().stop();
+            session.input = None;
         }
     });
 }
@@ -101,18 +108,14 @@ pub fn tick() {
             return;
         };
         session.app.run_once();
-        let channels = session
-            .app
-            .world
-            .resource::<AudioInput>()
+        let Some(input) = session.input.as_mut() else {
+            return;
+        };
+        let channels = input
             .format()
             .map_or(1, |format| usize::from(format.channels));
         loop {
-            let read = session
-                .app
-                .world
-                .resource_mut::<AudioInput>()
-                .read(&mut session.scratch);
+            let read = input.read(&mut session.scratch);
             match read {
                 Ok(0) => break,
                 Ok(frames) => {
@@ -133,7 +136,7 @@ pub fn tick() {
         if let Some(events) = session.app.world.read_events::<AudioNotice>() {
             session.lost_notices += events
                 .iter()
-                .filter(|notice| **notice == AudioNotice::InputDeviceLost)
+                .filter(|notice| matches!(notice, AudioNotice::InputDeviceLost { .. }))
                 .count() as u64;
         }
     });
@@ -153,9 +156,9 @@ pub fn status() -> String {
         let Some(session) = slot else {
             return "{\"alive\":false}".to_string();
         };
-        let input = session.app.world.resource::<AudioInput>();
+        let input = session.input.as_ref();
         let clock = &session.app.world.resource::<AudioClock>().0;
-        let format = input.format().map_or_else(
+        let format = input.and_then(AudioInputSession::format).map_or_else(
             || "null".to_string(),
             |format| {
                 format!(
@@ -169,8 +172,8 @@ pub fn status() -> String {
                 )
             },
         );
-        let position = input.position();
-        let diagnostics = input.diagnostics();
+        let position = input.map_or_else(Default::default, AudioInputSession::position);
+        let diagnostics = input.map_or_else(Default::default, AudioInputSession::diagnostics);
         let rms = if session.samples_read == 0 {
             0.0
         } else {
@@ -178,7 +181,7 @@ pub fn status() -> String {
         };
         format!(
             "{{\"alive\":true,\"capturing\":{},\"format\":{format},\"captured\":{},\"consumed\":{},\"dspSample\":{},\"overflowFrames\":{},\"overflows\":{},\"framesRead\":{},\"peak\":{},\"rms\":{},\"error\":{},\"readError\":{},\"lostNotices\":{},\"clockSamples\":{},\"clockRate\":{}}}",
-            input.is_capturing(),
+            input.is_some_and(AudioInputSession::is_capturing),
             position.captured,
             position.consumed,
             position.dsp_sample,
@@ -187,7 +190,7 @@ pub fn status() -> String {
             session.frames_read,
             session.peak,
             rms,
-            json_option(input.error()),
+            json_option(input.and_then(AudioInputSession::error).as_deref()),
             json_option(session.read_error.as_deref()),
             session.lost_notices,
             clock.current_samples(),

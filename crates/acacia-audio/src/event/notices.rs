@@ -38,8 +38,10 @@ pub enum AudioNotice {
     /// The device list in `AudioDevices` changed; read it again.
     DeviceListChanged,
     /// The device behind `AudioInput` stopped delivering and the capture
-    /// closed; `AudioInput::error` has the host's message.
-    InputDeviceLost,
+    /// closed; `AudioInputSession::error` has the host's message.
+    InputDeviceLost {
+        session: crate::AudioInputSessionId,
+    },
     /// `AudioInput::permission` changed, to this.
     InputPermission(AudioInputPermission),
     /// An output device request completed; `AudioState::output_format`

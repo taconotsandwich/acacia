@@ -15,9 +15,9 @@ public readonly record struct AudioInputOptions
 
     /// <summary>The <see cref="AudioDeviceInfo.Id"/> of an input device; null takes the host default.</summary>
     public string? Device { get; init; } = null;
-    /// <summary>Channels that <see cref="AudioInput.Read"/> delivers; 0 keeps the device's own count.</summary>
+    /// <summary>Channels that <see cref="AudioInputSession.Read"/> delivers; 0 keeps the device's own count.</summary>
     public ushort Channels { get; init; } = 1;
-    /// <summary>Sample rate that <see cref="AudioInput.Read"/> delivers; null follows the output clock.</summary>
+    /// <summary>Sample rate that <see cref="AudioInputSession.Read"/> delivers; null follows the output clock.</summary>
     public uint? SampleRate { get; init; } = null;
     /// <summary>How much audio the ring holds, at the device rate, before frames drop.</summary>
     public uint LatencyMs { get; init; } = 500;
