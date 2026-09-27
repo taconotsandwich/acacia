@@ -400,3 +400,7 @@ impl PhysicsBackend2D for RapierBackend2D {
 #[cfg(test)]
 #[path = "tests/backend/mod.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "proofs/query.rs"]
+mod proofs;

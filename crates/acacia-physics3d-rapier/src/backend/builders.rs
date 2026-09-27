@@ -315,3 +315,7 @@ fn collider_interaction_groups(props: Option<&ColliderProps3D>) -> InteractionGr
         InteractionTestMode::And,
     )
 }
+
+#[cfg(kani)]
+#[path = "../proofs/groups.rs"]
+mod group_proofs;

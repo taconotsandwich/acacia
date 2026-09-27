@@ -196,3 +196,7 @@ pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
         }
     }
 }
+
+#[cfg(kani)]
+#[path = "../proofs/groups.rs"]
+mod group_proofs;

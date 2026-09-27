@@ -538,3 +538,7 @@ impl RapierBackend3D {
             .collect()
     }
 }
+
+#[cfg(kani)]
+#[path = "../proofs/query.rs"]
+mod proofs;
