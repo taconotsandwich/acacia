@@ -5201,6 +5201,124 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Configure a named event concurrency group. Active groups cannot be changed.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_configure_concurrency")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_configure_concurrency_native(IntPtr name, int len, IntPtr settings);
+
+    internal static StatusCode acacia_audio_configure_concurrency(IntPtr name, int len, IntPtr settings)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_configure_concurrency_native(name, len, settings);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_configure_concurrency_native(name, len, settings);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_configure_concurrency", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Returns 1 with configured settings, 0 when absent, or -1 on failure.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_concurrency")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_get_concurrency_native(IntPtr name, int len, IntPtr @out);
+
+    internal static int acacia_audio_get_concurrency(IntPtr name, int len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_get_concurrency_native(name, len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_get_concurrency_native(name, len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_get_concurrency", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_remove_concurrency")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_remove_concurrency_native(IntPtr name, int len);
+
+    internal static StatusCode acacia_audio_remove_concurrency(IntPtr name, int len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_remove_concurrency_native(name, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_remove_concurrency_native(name, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_remove_concurrency", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_concurrency_owner")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_get_concurrency_owner_native(uint id, IntPtr @out);
+
+    internal static StatusCode acacia_audio_event_get_concurrency_owner(uint id, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_concurrency_owner_native(id, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_concurrency_owner_native(id, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_concurrency_owner", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set owner identity before starting or after stopping. Zero groups unowned events together.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_concurrency_owner")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_set_concurrency_owner_native(uint id, ulong owner);
+
+    internal static StatusCode acacia_audio_event_set_concurrency_owner(uint id, ulong owner)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_set_concurrency_owner_native(id, owner);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_set_concurrency_owner_native(id, owner);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_concurrency_owner", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_start")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_event_start_native(uint id, byte quantization, byte beat_multiple);

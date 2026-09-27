@@ -16,6 +16,7 @@ impl AudioEvents {
         mut resolve_event: impl FnMut(&str) -> Result<Handle<super::AudioEventDefinition>, AudioError>,
         mut resolve_snapshot: impl FnMut(&str) -> Result<Handle<super::SnapshotData>, AudioError>,
     ) {
+        self.bind_clock(audio.clock_handle());
         let pending: std::collections::HashSet<_> = self.notices.pending_marker_events().collect();
         self.retired_definitions
             .retain(|id, _| pending.contains(id));
@@ -367,6 +368,8 @@ impl AudioEvents {
     }
 
     pub(super) fn finish_instance(&mut self, id: AudioEventId, instance: &mut EventInstance) {
+        self.concurrency.members.remove(&id);
+        self.forced_stops.remove(&id);
         instance.state = EventState::Stopped;
         instance.transition = None;
         instance.transition_matches.fill(false);

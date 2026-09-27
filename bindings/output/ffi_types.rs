@@ -380,6 +380,18 @@ pub struct FfiAudioCone {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioConcurrencySettings {
+    pub max_count: u32,
+    pub retrigger_seconds: f32,
+    pub steal_fade_seconds: f32,
+    pub rule: u8,
+    pub limit_to_owner: u8,
+    pub steal_fade_shape: u8,
+    pub reserved: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioLatencyCompensationStatus {
     pub budget_frames: u32,
     pub required_frames: u32,

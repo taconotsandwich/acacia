@@ -107,6 +107,23 @@ public sealed class AudioEventInstance : IDisposable
         get { ThrowIfReleased(); return AudioInterop.ReadBool(NativeMethods.acacia_audio_event_get_paused(Id), "Audio event pause state read failed"); }
     }
 
+    /// <summary>Owner identity for owner-scoped concurrency. Change before Start or after stopping. Referenced events inherit it.</summary>
+    public unsafe ulong ConcurrencyOwner
+    {
+        get
+        {
+            ThrowIfReleased();
+            ulong owner;
+            AudioInterop.Check(NativeMethods.acacia_audio_event_get_concurrency_owner(Id, (IntPtr)(&owner)), "Concurrency owner read failed");
+            return owner;
+        }
+        set
+        {
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_concurrency_owner(Id, value), "Concurrency owner change failed");
+        }
+    }
+
     public double TimelinePosition
     {
         get

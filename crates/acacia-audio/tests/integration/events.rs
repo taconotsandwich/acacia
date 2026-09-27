@@ -11,6 +11,8 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiAudioModulator, FfiVec2, FfiVec3, StatusCode};
 
+#[path = "event_concurrency.rs"]
+mod concurrency;
 #[path = "event_effects.rs"]
 mod effects;
 #[path = "event_layers.rs"]
@@ -24,6 +26,7 @@ fn asset() -> u64 {
 
 fn asset_with_effects(effects: Vec<EffectPreset>) -> u64 {
     let definition = AudioEventDefinition {
+        concurrency: Vec::new(),
         effects,
         sends: Vec::new(),
         modulators: Vec::new(),

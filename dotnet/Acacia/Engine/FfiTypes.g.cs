@@ -386,6 +386,18 @@ internal struct FfiAudioCone
 
 #endif
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioConcurrencySettings
+{
+    public uint MaxCount;
+    public float RetriggerSeconds;
+    public float StealFadeSeconds;
+    public byte Rule;
+    public byte LimitToOwner;
+    public byte StealFadeShape;
+    public byte Reserved;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioLatencyCompensationStatus
 {
     public uint BudgetFrames;

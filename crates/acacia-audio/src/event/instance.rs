@@ -35,6 +35,7 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
+    pub(super) concurrency_owner: u64,
     pub(super) transition: Option<super::transition_runtime::PendingTransition>,
     pub(super) transition_matches: Vec<bool>,
     pub(super) layer_start: Option<Arc<crate::voice::group::GroupStart>>,
@@ -81,6 +82,7 @@ pub struct EventInstance {
 impl EventInstance {
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
+            concurrency_owner: 0,
             transition: None,
             transition_matches: vec![false; definition.timeline.transitions.len()],
             layer_start: None,
@@ -160,6 +162,9 @@ impl EventInstance {
     }
     pub fn state(&self) -> EventState {
         self.state
+    }
+    pub fn concurrency_owner(&self) -> u64 {
+        self.concurrency_owner
     }
     pub fn is_released(&self) -> bool {
         self.released

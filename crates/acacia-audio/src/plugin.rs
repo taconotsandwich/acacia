@@ -272,10 +272,14 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     spatial_systems::ensure_resources(app);
 
+    if app.world.get_resource::<crate::AudioEvents>().is_none() {
+        app.add_resource(crate::AudioEvents::default());
+    }
+    let clock = app.world.resource::<AudioState>().clock_handle();
+    app.world
+        .resource_mut::<crate::AudioEvents>()
+        .bind_clock(clock);
     if app.schedule.insert_marker::<AudioSystemsRegistered>() {
-        if app.world.get_resource::<crate::AudioEvents>().is_none() {
-            app.add_resource(crate::AudioEvents::default());
-        }
         app.add_event::<crate::AudioNotice>();
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,

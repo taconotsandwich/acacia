@@ -204,6 +204,14 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioCone, forward_x) == 12);
     assert!(std::mem::offset_of!(FfiAudioCone, forward_y) == 16);
     assert!(std::mem::offset_of!(FfiAudioCone, forward_z) == 20);
+    assert!(std::mem::size_of::<FfiAudioConcurrencySettings>() == 16);
+    assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, max_count) == 0);
+    assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, retrigger_seconds) == 4);
+    assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, steal_fade_seconds) == 8);
+    assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, rule) == 12);
+    assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, limit_to_owner) == 13);
+    assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, steal_fade_shape) == 14);
+    assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, reserved) == 15);
     assert!(std::mem::size_of::<FfiAudioLatencyCompensationStatus>() == 12);
     assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, budget_frames) == 0);
     assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, required_frames) == 4);

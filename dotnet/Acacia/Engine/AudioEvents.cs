@@ -6,6 +6,7 @@ public readonly record struct AudioEventPlayOptions
 {
     public float? Volume { get; init; }
     public float? Pitch { get; init; }
+    public ulong ConcurrencyOwner { get; init; }
     public Quantization Quantize { get; init; }
     public byte? QuantizeBeatMultiple { get; init; }
 
@@ -82,6 +83,7 @@ public static partial class Audio
                 instance.Volume = volume;
             if (options.Pitch is { } pitch)
                 instance.Pitch = pitch;
+            instance.ConcurrencyOwner = options.ConcurrencyOwner;
             place?.Invoke(instance);
             instance.Start(options.Quantize, options.QuantizeBeatMultiple ?? 1);
             return instance;

@@ -123,7 +123,8 @@ impl AudioEvents {
         Ok(())
     }
 
-    pub(super) fn store_updated(&mut self, id: AudioEventId, instance: EventInstance) {
+    pub(super) fn store_updated(&mut self, id: AudioEventId, mut instance: EventInstance) {
+        self.update_concurrency_member(id, &mut instance);
         if (instance.released || instance.auto_release) && instance.state == EventState::Stopped {
             if instance.auto_release {
                 self.retired_definitions.insert(id, instance.definition);

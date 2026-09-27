@@ -2,7 +2,7 @@ use super::instance::{AudioEventId, EventInstance, EventState};
 use super::notices::{AudioNotice, Notices};
 use super::parameter_value::{ParameterValue, invalid};
 use super::selection::{Random, SelectionState};
-use super::{AudioEventDefinition, Instrument, ParameterDefinition, ParameterFlags, StealingMode};
+use super::{AudioEventDefinition, Instrument, ParameterDefinition, ParameterFlags};
 use crate::clock::BeatTracker;
 use crate::{AudioClip, AudioError, Fade, Placement, Quantization};
 use std::{
@@ -16,6 +16,10 @@ pub(super) struct GlobalParameter {
 }
 
 pub struct AudioEvents {
+    pub(super) concurrency: super::concurrency::Concurrency,
+    pub(super) forced_stops: HashMap<AudioEventId, Fade>,
+    pub(super) clock: Option<Arc<crate::DspClock>>,
+    pub(super) listener_position: glam::Vec3,
     pub(super) instances: BTreeMap<AudioEventId, EventInstance>,
     pub(super) retired_definitions: BTreeMap<AudioEventId, Arc<AudioEventDefinition>>,
     pub(super) globals: HashMap<String, GlobalParameter>,
@@ -40,6 +44,10 @@ impl Default for AudioEvents {
 impl AudioEvents {
     pub fn new(capacity: usize, seed: u64) -> Self {
         Self {
+            concurrency: Default::default(),
+            forced_stops: HashMap::new(),
+            clock: None,
+            listener_position: glam::Vec3::ZERO,
             instances: BTreeMap::new(),
             retired_definitions: BTreeMap::new(),
             globals: HashMap::new(),
@@ -118,38 +126,7 @@ impl AudioEvents {
         if !matches!(instance.state, EventState::Created | EventState::Stopped) {
             return Err(invalid("event already started"));
         }
-        let definition = Arc::clone(&instance.definition);
-        let mut playing: Vec<_> = self
-            .instances
-            .iter()
-            .filter(|(_, instance)| {
-                instance.definition.name == definition.name
-                    && matches!(instance.state, EventState::Playing | EventState::Sustaining)
-            })
-            .map(|(id, instance)| {
-                (
-                    *id,
-                    instance.start_sample.unwrap_or(u64::MAX),
-                    instance.volume,
-                )
-            })
-            .collect();
-        if playing.len() >= usize::from(definition.max_instances) {
-            match definition.stealing {
-                StealingMode::None => return Err(invalid("event instance limit reached")),
-                StealingMode::Oldest => playing.sort_by_key(|(id, sample, _)| (*sample, *id)),
-                StealingMode::Quietest => {
-                    playing.sort_by(|a, b| a.2.total_cmp(&b.2).then_with(|| a.0.cmp(&b.0)))
-                }
-            }
-            let victim = self
-                .instances
-                .get_mut(&playing[0].0)
-                .expect("selected playing event");
-            victim.state = EventState::Stopping;
-            victim.stop_fade = definition.fade_out;
-            victim.reset_parameters();
-        }
+        self.admit_event(id)?;
         let instance = self.instance_mut(id)?;
         instance.state = EventState::Playing;
         instance.requested_start = Some(quantization);
@@ -180,6 +157,7 @@ impl AudioEvents {
             instance.stop_fade = fade;
             instance.reset_parameters();
         }
+        self.concurrency.members.remove(&id);
         Ok(())
     }
     pub fn stop_all(&mut self, fade: Fade) -> Result<(), AudioError> {
@@ -191,6 +169,7 @@ impl AudioEvents {
                 instance.reset_parameters();
             }
         }
+        self.concurrency.members.clear();
         Ok(())
     }
     pub fn key_off(&mut self, id: AudioEventId) -> Result<(), AudioError> {

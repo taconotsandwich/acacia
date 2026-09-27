@@ -23,6 +23,8 @@ pub enum StealingMode {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioEventDefinition {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub concurrency: Vec<String>,
     #[serde(default)]
     pub spatializer: Option<String>,
     pub name: String,
@@ -93,6 +95,19 @@ impl AudioEventDefinition {
     }
 
     pub fn validate(&self) -> Result<(), AudioError> {
+        if self.concurrency.len() > 8 {
+            return Err(AudioError::InvalidEvent(
+                "an event can join at most eight concurrency groups".into(),
+            ));
+        }
+        for (index, name) in self.concurrency.iter().enumerate() {
+            super::concurrency::validate_name(name)?;
+            if self.concurrency[..index].contains(name) {
+                return Err(AudioError::InvalidEvent(
+                    "duplicate concurrency group".into(),
+                ));
+            }
+        }
         if self.name.is_empty() {
             return Err(AudioError::InvalidEvent(
                 "name: must not be empty".to_string(),

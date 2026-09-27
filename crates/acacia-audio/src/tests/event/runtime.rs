@@ -6,6 +6,8 @@ use std::{collections::HashMap, sync::Arc};
 
 #[path = "runtime/commands.rs"]
 mod commands;
+#[path = "runtime/concurrency.rs"]
+mod concurrency;
 #[path = "runtime/effects.rs"]
 mod effects;
 #[cfg(feature = "ffi")]
@@ -55,8 +57,10 @@ impl Harness {
         let mut engine = MixerEngine::new_from_config(&config);
         engine.clock = audio.clock_handle();
         let beat = BeatClock::new(engine.clock_handle());
+        let mut events = AudioEvents::default();
+        events.bind_clock(audio.clock_handle());
         Self {
-            events: AudioEvents::default(),
+            events,
             audio,
             mixer,
             engine,
@@ -118,6 +122,7 @@ impl Harness {
 
 fn definition(instrument: Instrument) -> AudioEventDefinition {
     AudioEventDefinition {
+        concurrency: Vec::new(),
         effects: Vec::new(),
         sends: Vec::new(),
         modulators: Vec::new(),

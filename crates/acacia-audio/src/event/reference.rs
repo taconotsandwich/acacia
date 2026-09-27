@@ -59,6 +59,25 @@ impl AudioEvents {
             .map(|parameter| parameter.name.clone())
             .collect();
         let child = self.create(definition)?;
+        self.set_concurrency_owner(child, source.concurrency_owner)?;
+        for (name, value) in parameters {
+            self.set_parameter(child, name, *value)?;
+        }
+        if matches!(
+            source.definition.instrument,
+            super::Instrument::Nested { .. }
+        ) {
+            let child = self.instances.get_mut(&child).expect("created child");
+            child.inherited = super::nested::InheritedControls {
+                volume: (f64::from(source.volume) * f64::from(source.inherited.volume))
+                    .min(f64::from(f32::MAX)) as f32,
+                pitch: (source.pitch * source.inherited.pitch).clamp(1.0 / 16.0, 4.0),
+                paused: source.paused(),
+                placement: source.inherited.placement.or(source.placement),
+            };
+            child.position = source.position;
+            child.builtins = source.builtins;
+        }
         if let Err(error) = self.start(
             child,
             source.requested_start.unwrap_or(Quantization::Immediate),
@@ -68,9 +87,6 @@ impl AudioEvents {
                 self.globals.remove(&name);
             }
             return Err(error);
-        }
-        for (name, value) in parameters {
-            self.set_parameter(child, name, *value)?;
         }
         let child_instance = self
             .instances

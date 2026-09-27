@@ -50,6 +50,7 @@ typedef struct acacia_audio_bus_meter acacia_audio_bus_meter;
 typedef struct acacia_audio_cpu_cost acacia_audio_cpu_cost;
 typedef struct acacia_audio_sidechain acacia_audio_sidechain;
 typedef struct acacia_audio_cone acacia_audio_cone;
+typedef struct acacia_audio_concurrency_settings acacia_audio_concurrency_settings;
 typedef struct acacia_audio_latency_compensation_status acacia_audio_latency_compensation_status;
 typedef struct acacia_audio_pcm_read acacia_audio_pcm_read_t;
 typedef struct acacia_audio_input_drift_status acacia_audio_input_drift_status;
@@ -524,6 +525,16 @@ struct acacia_audio_bus_meter {
     uint32_t channels;
     float peak[8];
     float rms[8];
+};
+
+struct acacia_audio_concurrency_settings {
+    uint32_t max_count;
+    float retrigger_seconds;
+    float steal_fade_seconds;
+    uint8_t rule;
+    uint8_t limit_to_owner;
+    uint8_t steal_fade_shape;
+    uint8_t reserved;
 };
 
 struct acacia_audio_latency_compensation_status {
@@ -2112,6 +2123,11 @@ int32_t acacia_audio_clock_get_subdivisions(uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_clock_get_output_latency_frames(uint64_t* out);
 double acacia_audio_clock_get_output_latency_seconds(void);
 acacia_status_code acacia_audio_event_create(uint64_t asset, uint32_t* out);
+acacia_status_code acacia_audio_configure_concurrency(const uint8_t* name, int32_t len, const acacia_audio_concurrency_settings* settings);
+int32_t acacia_audio_get_concurrency(const uint8_t* name, int32_t len, acacia_audio_concurrency_settings* out);
+acacia_status_code acacia_audio_remove_concurrency(const uint8_t* name, int32_t len);
+acacia_status_code acacia_audio_event_get_concurrency_owner(uint32_t id, uint64_t* out);
+acacia_status_code acacia_audio_event_set_concurrency_owner(uint32_t id, uint64_t owner);
 acacia_status_code acacia_audio_event_start(uint32_t id, uint8_t quantization, uint8_t beat_multiple);
 acacia_status_code acacia_audio_event_trigger_transition(uint32_t id, const uint8_t* name, int32_t len);
 acacia_status_code acacia_audio_event_stop(uint32_t id, uint32_t fade_ms, uint8_t shape);

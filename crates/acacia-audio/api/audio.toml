@@ -1525,6 +1525,54 @@ params = [
     { name = "out", type = "*mut u32" },
 ]
 
+[[types]]
+name = "AudioConcurrencySettings"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioConcurrencySettings"
+fields = [
+    { name = "max_count", type = "u32" },
+    { name = "retrigger_seconds", type = "f32" },
+    { name = "steal_fade_seconds", type = "f32" },
+    { name = "rule", type = "u8" },
+    { name = "limit_to_owner", type = "u8" },
+    { name = "steal_fade_shape", type = "u8" },
+    { name = "reserved", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_configure_concurrency"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "name", type = "*const u8" }, { name = "len", type = "i32" }, { name = "settings", type = "*const AudioConcurrencySettings" }]
+doc = "Configure a named event concurrency group. Active groups cannot be changed."
+
+[[functions]]
+name = "acacia_audio_get_concurrency"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "name", type = "*const u8" }, { name = "len", type = "i32" }, { name = "out", type = "*mut AudioConcurrencySettings" }]
+doc = "Returns 1 with configured settings, 0 when absent, or -1 on failure."
+
+[[functions]]
+name = "acacia_audio_remove_concurrency"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "name", type = "*const u8" }, { name = "len", type = "i32" }]
+
+[[functions]]
+name = "acacia_audio_event_get_concurrency_owner"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u32" }, { name = "out", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_event_set_concurrency_owner"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u32" }, { name = "owner", type = "u64" }]
+doc = "Set owner identity before starting or after stopping. Zero groups unowned events together."
+
 [[functions]]
 name = "acacia_audio_event_start"
 package = "acacia-audio"
