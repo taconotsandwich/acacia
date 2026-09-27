@@ -8467,7 +8467,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3 are LFO/AHDSR/random. Target 0 is volume and 1 is pitch. Replacement restarts phase.</summary>
+    /// <summary>Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3 are LFO/AHDSR/random. Target 0 is volume, 1 is pitch, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Replacement restarts phase.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_modulator")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_voice_set_modulator_native(uint voice, uint slot, IntPtr modulator);

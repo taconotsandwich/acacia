@@ -1,9 +1,25 @@
 namespace Acacia.Engine;
 
 public enum AudioLfoWaveform : byte { Sine, Triangle, Saw, Square }
-public enum AudioModulationTarget : byte { Volume, Pitch }
+public readonly record struct AudioModulationTarget
+{
+    private AudioModulationTarget(byte kind, AudioBusId bus = default, bool preFader = false)
+        => (Kind, Bus, PreFader) = (kind, bus, preFader);
+    internal byte Kind { get; }
+    public AudioBusId Bus { get; }
+    public bool PreFader { get; }
+    public static AudioModulationTarget Volume => default;
+    public static AudioModulationTarget Pitch => new(1);
+    public static AudioModulationTarget SendLevel(AudioBusId bus, bool preFader = false) => new(2, bus, preFader);
+    internal static AudioModulationTarget FromNative(FfiAudioModulator value) => value.Target switch {
+        0 => Volume,
+        1 => Pitch,
+        2 when value.TargetPreFader <= 1 => SendLevel(new AudioBusId(value.TargetBus), value.TargetPreFader == 1),
+        _ => throw new InvalidOperationException("Invalid native audio modulation target."),
+    };
+}
 
-/// <summary>A volume or pitch multiplier evaluated once per output sample. Voice and bus pause freeze its phase; seeking does not reset it. Pitch is clamped to the supported playback ratio after modulation.</summary>
+/// <summary>A volume, pitch, or send-level multiplier evaluated once per output sample. Voice and bus pause freeze its phase; seeking does not reset it. Pitch is clamped to the supported playback ratio after modulation.</summary>
 public abstract record AudioModulator
 {
     private protected AudioModulator() { }
@@ -11,9 +27,10 @@ public abstract record AudioModulator
 
     internal FfiAudioModulator ToNative()
     {
-        if (!Enum.IsDefined(Target)) throw new ArgumentOutOfRangeException(nameof(Target));
         var value = SourceToNative();
-        value.Target = (byte)Target;
+        value.Target = Target.Kind;
+        value.TargetBus = Target.Bus.Value;
+        value.TargetPreFader = Target.Kind == 2 && Target.PreFader ? (byte)1 : (byte)0;
         return value;
     }
 
@@ -57,7 +74,7 @@ public abstract record AudioModulator
             3 => new AudioRandomModulator(value.Min, value.Max, value.RateHz, value.Seed),
             _ => throw new InvalidOperationException("Invalid native audio modulator."),
         };
-        if (result is not null) result = result with { Target = (AudioModulationTarget)value.Target };
+        if (result is not null) result = result with { Target = AudioModulationTarget.FromNative(value) };
         _ = result?.ToNative();
         return result;
     }

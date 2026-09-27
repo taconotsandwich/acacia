@@ -216,7 +216,10 @@ impl MixerEngine {
                     scratch,
                     slot.as_ref().expect("rendered voice"),
                     voice_slot,
-                    rendered_samples,
+                    RenderCallbackShape {
+                        sample_count: rendered_samples,
+                        ..shape
+                    },
                     self.compensation.as_deref_mut(),
                 );
                 profile.voice(
@@ -368,6 +371,7 @@ fn process_voice(
         .then_some(voice.fade.remaining_samples() as usize)
         .filter(|frame| *frame <= shape.frames);
     apply_voice_gains(voice, shape, listener, scratch, spatial_state);
+    routing::prepare_send_modulation(voice, shape, scratch);
     let finished = match (source_end, fade_end) {
         (Some(source), Some(fade)) => Some(source.min(fade)),
         (source, fade) => source.or(fade),

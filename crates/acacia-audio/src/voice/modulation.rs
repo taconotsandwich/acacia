@@ -20,6 +20,12 @@ pub enum LfoWaveform {
 pub enum ModulationTarget {
     Volume,
     Pitch,
+    /// Multiply an existing route's base level. The phase continues while the
+    /// route is absent or solo-muted; adding it later uses the current phase.
+    SendLevel {
+        bus: crate::BusId,
+        tap: crate::SendTap,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -39,6 +45,13 @@ impl Modulator {
     pub fn pitch(source: ModulatorSource) -> Self {
         Self {
             target: ModulationTarget::Pitch,
+            source,
+        }
+    }
+
+    pub fn send(bus: crate::BusId, tap: crate::SendTap, source: ModulatorSource) -> Self {
+        Self {
+            target: ModulationTarget::SendLevel { bus, tap },
             source,
         }
     }
@@ -119,7 +132,7 @@ impl ModulatorSource {
         } else {
             Err(crate::AudioError::InvalidParameter {
                 name: "modulator",
-                reason: "invalid gain bounds, frequency, phase or envelope duration/level",
+                reason: "invalid modulation bounds, frequency, phase or envelope duration/level",
             })
         }
     }

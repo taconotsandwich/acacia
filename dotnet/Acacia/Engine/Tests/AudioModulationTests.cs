@@ -27,13 +27,17 @@ public class AudioModulationTests
     {
         AudioModulator[] values = [
             new AudioLfoModulator(AudioLfoWaveform.Triangle, 2, 0.25f, 0.75f, 0.5f) { Target = AudioModulationTarget.Pitch },
+            new AudioRandomModulator(0.1f, 0.9f) { Target = AudioModulationTarget.SendLevel(new AudioBusId(42), true) },
+            new AudioRandomModulator(0.1f, 0.9f) { Target = AudioModulationTarget.SendLevel(new AudioBusId(42)) },
             new AudioAhdsrModulator(0.01f, 0.02f, 0.03f, 0.5f, 0.04f),
             new AudioRandomModulator(0.5f, 2f, 3, 0x123456789abcdef0),
         ];
         foreach (AudioModulator value in values)
             Assert.Equal(value, AudioModulator.FromNative(value.ToNative()));
         Assert.Null(AudioModulator.FromNative(default));
-        Assert.Equal(48, Marshal.SizeOf<FfiAudioModulator>());
+        Assert.Throws<InvalidOperationException>(() => AudioModulator.FromNative(new FfiAudioModulator { Kind = 3, Target = 255 }));
+        Assert.Throws<InvalidOperationException>(() => AudioModulator.FromNative(new FfiAudioModulator { Kind = 3, Target = 2, TargetPreFader = 2 }));
+        Assert.Equal(56, Marshal.SizeOf<FfiAudioModulator>());
         Assert.Equal(12, Marshal.OffsetOf<FfiAudioModulator>(nameof(FfiAudioModulator.Min)).ToInt32());
         Assert.Equal(44, Marshal.OffsetOf<FfiAudioModulator>(nameof(FfiAudioModulator.Release)).ToInt32());
     }
@@ -42,7 +46,6 @@ public class AudioModulationTests
     public void InvalidModulatorsAndSlotsFailBeforeCallingNativeCode()
     {
         AudioModulator[] invalid = [
-            new AudioRandomModulator(0, 1) { Target = (AudioModulationTarget)2 },
             new AudioLfoModulator((AudioLfoWaveform)4, 1),
             new AudioLfoModulator(AudioLfoWaveform.Sine, 0),
             new AudioLfoModulator(AudioLfoWaveform.Sine, 1001),

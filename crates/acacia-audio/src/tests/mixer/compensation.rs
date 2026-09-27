@@ -257,3 +257,37 @@ fn runtime_restart_disables_compensation_and_discards_old_delay_history() {
         [0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     );
 }
+
+#[test]
+fn compensation_delays_the_send_envelope_together_with_its_samples() {
+    let mut h = Harness::new();
+    h.mixer.set_latency_compensation(8).unwrap();
+    h.mixer.set_bus_volume(BusId(11), 0.0, Fade::NONE).unwrap();
+    let voice = h.play(&[0.25; 16], 11, false);
+    h.audio
+        .set_send(voice, BusId(29), 1.0, SendTap::PostFader)
+        .unwrap();
+    h.audio
+        .set_modulator(
+            voice,
+            0,
+            Some(Modulator::send(
+                BusId(29),
+                SendTap::PostFader,
+                ModulatorSource::Lfo {
+                    waveform: LfoWaveform::Saw,
+                    frequency_hz: 250.0,
+                    phase: 0.0,
+                    min: 0.0,
+                    max: 1.0,
+                },
+            )),
+        )
+        .unwrap();
+    let output = h.render::<32>();
+    assert_eq!(output[..8], [0.0; 8]);
+    for (frame, sample) in output[8..24].iter().enumerate() {
+        assert!((sample - 0.25 * (frame % 4) as f32 / 4.0).abs() < 1e-6);
+    }
+    assert!(output[24..].iter().all(|sample| sample.abs() < 1e-6));
+}

@@ -291,12 +291,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisProgress, total_known) == 23);
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisProgress, peak) == 24);
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisProgress, rms) == 28);
-    assert!(std::mem::size_of::<FfiAudioModulator>() == 48);
+    assert!(std::mem::size_of::<FfiAudioModulator>() == 56);
     assert!(std::mem::offset_of!(FfiAudioModulator, seed) == 0);
     assert!(std::mem::offset_of!(FfiAudioModulator, kind) == 8);
     assert!(std::mem::offset_of!(FfiAudioModulator, waveform) == 9);
     assert!(std::mem::offset_of!(FfiAudioModulator, target) == 10);
-    assert!(std::mem::offset_of!(FfiAudioModulator, reserved) == 11);
+    assert!(std::mem::offset_of!(FfiAudioModulator, target_pre_fader) == 11);
     assert!(std::mem::offset_of!(FfiAudioModulator, min) == 12);
     assert!(std::mem::offset_of!(FfiAudioModulator, max) == 16);
     assert!(std::mem::offset_of!(FfiAudioModulator, rate_hz) == 20);
@@ -306,6 +306,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioModulator, decay) == 36);
     assert!(std::mem::offset_of!(FfiAudioModulator, sustain) == 40);
     assert!(std::mem::offset_of!(FfiAudioModulator, release) == 44);
+    assert!(std::mem::offset_of!(FfiAudioModulator, target_bus) == 48);
     assert!(std::mem::size_of::<FfiBehaviorYield>() == 40);
     assert!(std::mem::offset_of!(FfiBehaviorYield, graph_revision) == 0);
     assert!(std::mem::offset_of!(FfiBehaviorYield, leaf_index) == 8);

@@ -4,7 +4,7 @@ use acacia_scripting_core::abi::{In, required};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioSidechain, StatusCode};
 
-fn tap(value: u8) -> Result<SendTap, AudioError> {
+pub(super) fn tap(value: u8) -> Result<SendTap, AudioError> {
     match value {
         0 => Ok(SendTap::PostFader),
         1 => Ok(SendTap::PreFader),

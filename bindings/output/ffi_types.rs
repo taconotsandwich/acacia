@@ -520,7 +520,7 @@ pub struct FfiAudioModulator {
     pub kind: u8,
     pub waveform: u8,
     pub target: u8,
-    pub reserved: u8,
+    pub target_pre_fader: u8,
     pub min: f32,
     pub max: f32,
     pub rate_hz: f32,
@@ -530,6 +530,7 @@ pub struct FfiAudioModulator {
     pub decay: f32,
     pub sustain: f32,
     pub release: f32,
+    pub target_bus: u32,
 }
 
 #[repr(C)]

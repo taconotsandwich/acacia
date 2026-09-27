@@ -39,6 +39,11 @@ fn assert_level(output: &[f32], gain: f32) {
 fn event_modulators_roundtrip_and_reject_invalid_definitions() {
     let definition = event(vec![
         gain(0.5),
+        Modulator::send(
+            crate::BusId(42),
+            crate::SendTap::PreFader,
+            gain(0.25).source,
+        ),
         Modulator::pitch(envelope(0.01, 0.2).source),
     ]);
     let decoded: AudioEventDefinition =

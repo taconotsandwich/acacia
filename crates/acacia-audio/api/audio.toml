@@ -3000,7 +3000,7 @@ fields = [
     { name = "kind", type = "u8" },
     { name = "waveform", type = "u8" },
     { name = "target", type = "u8" },
-    { name = "reserved", type = "u8" },
+    { name = "target_pre_fader", type = "u8" },
     { name = "min", type = "f32" },
     { name = "max", type = "f32" },
     { name = "rate_hz", type = "f32" },
@@ -3010,6 +3010,7 @@ fields = [
     { name = "decay", type = "f32" },
     { name = "sustain", type = "f32" },
     { name = "release", type = "f32" },
+    { name = "target_bus", type = "u32" },
 ]
 
 [[functions]]
@@ -3017,7 +3018,7 @@ name = "acacia_audio_voice_set_modulator"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioModulator" }]
-doc = "Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3 are LFO/AHDSR/random. Target 0 is volume and 1 is pitch. Replacement restarts phase."
+doc = "Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3 are LFO/AHDSR/random. Target 0 is volume, 1 is pitch, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Replacement restarts phase."
 
 [[functions]]
 name = "acacia_audio_voice_get_modulator"

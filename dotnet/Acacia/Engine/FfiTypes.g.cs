@@ -527,7 +527,7 @@ internal struct FfiAudioModulator
     public byte Kind;
     public byte Waveform;
     public byte Target;
-    public byte Reserved;
+    public byte TargetPreFader;
     public float Min;
     public float Max;
     public float RateHz;
@@ -537,6 +537,7 @@ internal struct FfiAudioModulator
     public float Decay;
     public float Sustain;
     public float Release;
+    public uint TargetBus;
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR

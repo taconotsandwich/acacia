@@ -114,6 +114,9 @@ struct RenderScratch {
     pre_fader: Vec<f32>,
     pitch_source: Vec<f32>,
     pitch_rates: Vec<f64>,
+    send_gains: Vec<[f32; crate::voice::routing::MAX_VOICE_SENDS]>,
+    send_modulated: [bool; crate::voice::routing::MAX_VOICE_SENDS],
+    send_buffer: Vec<f32>,
 }
 
 impl RenderScratch {
@@ -125,6 +128,8 @@ impl RenderScratch {
         reserve_vec_capacity(&mut self.pitch_source, limits.sample_capacity());
         reserve_vec_capacity(&mut self.pitch_rates, limits.max_frames);
         self.pitch_rates.clear();
+        reserve_vec_capacity(&mut self.send_gains, limits.max_frames);
+        reserve_vec_capacity(&mut self.send_buffer, limits.sample_capacity());
         self.pitch_source.clear();
         self.clear();
     }
@@ -134,6 +139,9 @@ impl RenderScratch {
         self.channel_matched.clear();
         self.processed.clear();
         self.pre_fader.clear();
+        self.send_gains.clear();
+        self.send_modulated.fill(false);
+        self.send_buffer.clear();
     }
 }
 

@@ -906,7 +906,7 @@ struct acacia_audio_modulator {
     uint8_t kind;
     uint8_t waveform;
     uint8_t target;
-    uint8_t reserved;
+    uint8_t target_pre_fader;
     float min;
     float max;
     float rate_hz;
@@ -916,6 +916,7 @@ struct acacia_audio_modulator {
     float decay;
     float sustain;
     float release;
+    uint32_t target_bus;
 };
 
 struct acacia_ray_hit {

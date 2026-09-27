@@ -11,6 +11,10 @@ pub(super) fn resolve(value: FfiAudioModulator) -> Result<Option<Modulator>, Sta
     let target = match value.target {
         0 => ModulationTarget::Volume,
         1 => ModulationTarget::Pitch,
+        2 => ModulationTarget::SendLevel {
+            bus: crate::BusId(value.target_bus),
+            tap: super::routing::tap(value.target_pre_fader).map_err(status_from_audio_error)?,
+        },
         _ => return Err(value::invalid("invalid modulator target")),
     };
     Ok(Some(Modulator {
@@ -51,7 +55,13 @@ pub(super) fn encode(value: Option<Modulator>) -> FfiAudioModulator {
     let Some(value) = value else {
         return empty();
     };
-    let target = value.target as u8;
+    let (target, target_bus, target_pre_fader) = match value.target {
+        ModulationTarget::Volume => (0, 0, 0),
+        ModulationTarget::Pitch => (1, 0, 0),
+        ModulationTarget::SendLevel { bus, tap } => {
+            (2, bus.0, u8::from(tap == crate::SendTap::PreFader))
+        }
+    };
     let encoded = match value.source {
         ModulatorSource::Lfo {
             waveform,
@@ -97,7 +107,12 @@ pub(super) fn encode(value: Option<Modulator>) -> FfiAudioModulator {
             ..empty()
         },
     };
-    FfiAudioModulator { target, ..encoded }
+    FfiAudioModulator {
+        target,
+        target_bus,
+        target_pre_fader,
+        ..encoded
+    }
 }
 
 /// Replaces the modulator in `slot`; a null `modulator` clears it.
@@ -145,7 +160,8 @@ fn empty() -> FfiAudioModulator {
         kind: 0,
         waveform: 0,
         target: 0,
-        reserved: 0,
+        target_bus: 0,
+        target_pre_fader: 0,
         min: 0.0,
         max: 0.0,
         rate_hz: 0.0,

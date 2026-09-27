@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 #[path = "pitch_modulation.rs"]
 mod pitch;
+#[path = "send_modulation.rs"]
+mod sends;
 
 #[test]
 fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {

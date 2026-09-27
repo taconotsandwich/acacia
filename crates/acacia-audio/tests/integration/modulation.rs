@@ -15,7 +15,8 @@ fn modulator(kind: u8) -> FfiAudioModulator {
         kind,
         waveform: 0,
         target: 0,
-        reserved: 0,
+        target_pre_fader: 0,
+        target_bus: 0,
         min: 0.0,
         max: 0.0,
         rate_hz: 0.0,
@@ -48,6 +49,14 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
     enter_world(&mut world, |_| {
         assert_eq!(read(voice.0).unwrap().kind, 0);
         for input in [
+            FfiAudioModulator {
+                target: 2,
+                target_bus: 42,
+                target_pre_fader: 1,
+                min: 0.5,
+                max: 1.0,
+                ..modulator(3)
+            },
             FfiAudioModulator {
                 target: 1,
                 waveform: 2,
@@ -82,7 +91,12 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
         }
         for input in [
             FfiAudioModulator {
+                target: 255,
+                ..modulator(3)
+            },
+            FfiAudioModulator {
                 target: 2,
+                target_pre_fader: 2,
                 ..modulator(3)
             },
             modulator(255),
@@ -138,5 +152,5 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
         )),
         (StatusCode::InternalError, modulator(7))
     );
-    assert_eq!(std::mem::size_of::<FfiAudioModulator>(), 48);
+    assert_eq!(std::mem::size_of::<FfiAudioModulator>(), 56);
 }
