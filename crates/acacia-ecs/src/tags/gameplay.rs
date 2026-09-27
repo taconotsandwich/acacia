@@ -11,6 +11,18 @@ use crate::{ActivityPolicy, ActivityPolicyKind, Resource, World};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TagId(u32);
 
+impl TagId {
+    fn for_index(index: usize) -> Result<Self, &'static str> {
+        u32::try_from(index).map(Self).map_err(|_| "too many tags")
+    }
+}
+
+fn ancestor_names(name: &str) -> impl Iterator<Item = &str> {
+    name.bytes()
+        .enumerate()
+        .filter_map(move |(index, byte)| (byte == b'.').then(|| &name[..index]))
+}
+
 #[derive(Debug, Clone)]
 struct Entry {
     name: String,
@@ -44,8 +56,8 @@ impl TagRegistry {
                 return Err(format!("duplicate tag '{name}'"));
             }
             all.insert(name.to_string());
-            for (index, _) in name.match_indices('.') {
-                all.insert(name[..index].to_string());
+            for ancestor in ancestor_names(name) {
+                all.insert(ancestor.to_string());
             }
         }
         let mut registry = self.clone();
@@ -59,37 +71,46 @@ impl TagRegistry {
         });
         for name in &all {
             if !registry.names.contains_key(name) {
-                let id = TagId(u32::try_from(registry.entries.len()).map_err(|_| "too many tags")?);
+                let id = registry.push_entry(name.clone())?;
                 registry.names.insert(name.clone(), id);
-                registry.entries.push(Some(Entry {
-                    name: name.clone(),
-                    ancestors: Vec::new(),
-                }));
             }
         }
         for name in &all {
             let id = registry.names[name];
-            let ancestors = name
-                .match_indices('.')
-                .map(|(index, _)| registry.names[&name[..index]])
+            let ancestors = ancestor_names(name)
+                .map(|ancestor| registry.names[ancestor])
                 .collect();
             registry.entries[id.0 as usize].as_mut().unwrap().ancestors = ancestors;
         }
         Ok(registry)
     }
 
+    fn push_entry(&mut self, name: String) -> Result<TagId, &'static str> {
+        let id = TagId::for_index(self.entries.len())?;
+        self.entries.push(Some(Entry {
+            name,
+            ancestors: Vec::new(),
+        }));
+        Ok(id)
+    }
+
     pub fn validate_name(name: &str) -> Result<(), String> {
-        if name.split('.').any(|part| {
-            part.is_empty()
-                || !part
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
-        }) {
+        if !Self::valid_name(name.as_bytes()) {
             return Err(format!(
                 "invalid tag '{name}': use nonempty dot-separated letters, digits, '_' or '-'"
             ));
         }
         Ok(())
+    }
+
+    fn valid_name(bytes: &[u8]) -> bool {
+        !bytes.is_empty()
+            && bytes.first() != Some(&b'.')
+            && bytes.last() != Some(&b'.')
+            && bytes
+                .iter()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(*byte, b'_' | b'-' | b'.'))
+            && bytes.windows(2).all(|pair| pair != b"..")
     }
 
     pub fn resolve(&self, name: &str) -> Result<TagId, String> {
@@ -261,3 +282,7 @@ impl World {
 #[cfg(test)]
 #[path = "../tests/tags/gameplay.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "../proofs/tags.rs"]
+mod proofs;
