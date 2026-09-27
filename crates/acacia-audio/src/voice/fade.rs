@@ -80,6 +80,8 @@ impl Fade {
     }
 }
 
+mod points;
+pub use points::{FadeCurve, FadePoint};
 mod state;
 pub(crate) use state::FadeState;
 

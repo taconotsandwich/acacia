@@ -203,7 +203,7 @@ impl AudioState {
         })
     }
 
-    fn tracked(&self, voice_id: VoiceId) -> Result<&TrackedVoice, AudioError> {
+    pub(super) fn tracked(&self, voice_id: VoiceId) -> Result<&TrackedVoice, AudioError> {
         self.tracked_voices
             .get(&voice_id)
             .ok_or(AudioError::InvalidParameter {

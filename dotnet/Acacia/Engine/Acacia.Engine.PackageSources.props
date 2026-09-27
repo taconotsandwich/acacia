@@ -273,6 +273,7 @@
     <Compile Include="AudioCaptureTypes.cs" />
     <Compile Include="AudioClipAsset.cs" />
     <Compile Include="AudioClipAnalysis.cs" />
+    <Compile Include="AudioFadePoints.cs" />
     <Compile Include="AudioClock.cs" />
     <Compile Include="AudioCone.cs" />
     <Compile Include="AudioDevices.cs" />

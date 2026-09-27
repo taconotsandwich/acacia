@@ -102,8 +102,15 @@ fn pan_balance_gains(pan: f32) -> (f32, f32) {
 
 fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mut RenderScratch) {
     scratch.pre_fader.extend_from_slice(&scratch.processed);
-    for frame in scratch.processed.chunks_exact_mut(shape.channels) {
-        let volume = voice.volume_fade.advance();
+    for (index, frame) in scratch
+        .processed
+        .chunks_exact_mut(shape.channels)
+        .enumerate()
+    {
+        let volume = voice.volume_fade.advance()
+            * voice
+                .fade_points
+                .gain_at(shape.dsp_sample.saturating_add(index as u64));
         for sample in frame {
             *sample *= volume;
         }

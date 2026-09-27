@@ -17,6 +17,7 @@ mod clock;
 mod discovery;
 mod effects;
 mod events;
+mod fade_points;
 mod global;
 mod listener;
 mod mixer;

@@ -40,5 +40,7 @@ include!("playhead.rs");
 include!("stream_playhead.rs");
 include!("stop_at.rs");
 
+mod fade_points;
+
 #[cfg(all(feature = "wav", not(target_arch = "wasm32")))]
 mod realtime;

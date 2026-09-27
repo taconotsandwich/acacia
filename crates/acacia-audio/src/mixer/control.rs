@@ -73,6 +73,7 @@ pub enum EffectLoadState {
 
 #[derive(Debug)]
 pub struct BusInfo {
+    fade_points: crate::FadeCurve,
     pub id: BusId,
     pub path: String,
     pub parent: Option<BusId>,
@@ -172,6 +173,7 @@ impl AudioMixer {
                     (bus.name.as_str(), bus.volume_db, &bus.effects)
                 };
                 BusInfo {
+                    fade_points: Default::default(),
                     id: route.id,
                     path: path.into(),
                     parent: route.parent.map(|p| layout.routes[p as usize].id),
@@ -350,6 +352,7 @@ fn validate_fade(fade: Fade) -> Result<(), AudioError> {
 
 mod compensation;
 mod effects;
+mod fade_points;
 mod routing;
 pub use routing::Sidechain;
 #[cfg(feature = "wav")]

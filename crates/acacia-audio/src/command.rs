@@ -154,6 +154,14 @@ pub enum AudioCommand {
         volume: f32,
         fade: Fade,
     },
+    SetVoiceFadePoints {
+        voice_id: VoiceId,
+        curve: crate::FadeCurve,
+    },
+    SetBusFadePoints {
+        bus: BusId,
+        curve: crate::FadeCurve,
+    },
     SetVoicePitch {
         voice_id: VoiceId,
         pitch: f32,

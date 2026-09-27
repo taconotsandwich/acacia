@@ -1,6 +1,62 @@
 # --- Static Audio functions ---
 
 [[types]]
+name = "AudioFadePoint"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioFadePoint"
+fields = [
+    { name = "dsp_sample", type = "u64" },
+    { name = "volume", type = "f32" },
+    { name = "shape", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_set_fade_points"
+returns = "StatusCode"
+params = [
+    { name = "target", type = "u8" },
+    { name = "id", type = "u32" },
+    { name = "points", type = "*const AudioFadePoint" },
+    { name = "count", type = "i32" },
+]
+doc = "Replace a voice (target 0) or bus (target 1) DSP-clock gain curve. Zero points clears it."
+
+[[functions]]
+name = "acacia_audio_get_fade_points"
+returns = "i32"
+params = [
+    { name = "target", type = "u8" },
+    { name = "id", type = "u32" },
+    { name = "out", type = "*mut AudioFadePoint" },
+    { name = "capacity", type = "i32" },
+]
+doc = "Return fade point count or -1 on error; a null or short output buffer is left untouched."
+
+[[functions]]
+name = "acacia_audio_add_fade_point"
+returns = "StatusCode"
+params = [
+    { name = "target", type = "u8" },
+    { name = "id", type = "u32" },
+    { name = "dsp_sample", type = "u64" },
+    { name = "volume", type = "f32" },
+    { name = "shape", type = "u8" },
+]
+doc = "Insert or replace a point at a DSP sample. Shape describes the outgoing transition."
+
+[[functions]]
+name = "acacia_audio_remove_fade_points"
+returns = "StatusCode"
+params = [
+    { name = "target", type = "u8" },
+    { name = "id", type = "u32" },
+    { name = "first", type = "u64" },
+    { name = "last", type = "u64" },
+]
+doc = "Remove fade points in the inclusive DSP sample range."
+
+[[types]]
 name = "AudioEffectParameter"
 kind = "struct"
 generate_ffi = true

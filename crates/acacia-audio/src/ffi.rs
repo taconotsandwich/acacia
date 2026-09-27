@@ -40,7 +40,9 @@ pub(crate) fn status_from_audio_error(
     status
 }
 
+mod fade_points;
 mod preset;
+pub use fade_points::*;
 pub use preset::acacia_audio_voice_apply_preset;
 mod routing;
 pub use routing::*;
@@ -160,6 +162,10 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_set_fade_points,
+        acacia_audio_get_fade_points,
+        acacia_audio_add_fade_point,
+        acacia_audio_remove_fade_points,
         acacia_audio_clip_generated,
         acacia_audio_get_diagnostics,
         acacia_audio_get_web_autoplay_resumed,

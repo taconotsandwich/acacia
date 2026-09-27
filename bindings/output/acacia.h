@@ -17,6 +17,7 @@ extern "C" {
 
 typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_montage_handle acacia_montage_handle;
+typedef struct acacia_audio_fade_point acacia_audio_fade_point;
 typedef struct acacia_audio_effect_parameter acacia_audio_effect_parameter;
 typedef struct acacia_audio_effect_preset acacia_audio_effect_preset;
 typedef struct acacia_audio_voice_send acacia_audio_voice_send;
@@ -651,6 +652,12 @@ struct acacia_terrain_settings {
 
 struct acacia_montage_handle {
     uint64_t id;
+};
+
+struct acacia_audio_fade_point {
+    uint64_t dsp_sample;
+    float volume;
+    uint8_t shape;
 };
 
 struct acacia_audio_effect_handle {
@@ -1885,6 +1892,10 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_set_fade_points(uint8_t target, uint32_t id, const acacia_audio_fade_point* points, int32_t count);
+int32_t acacia_audio_get_fade_points(uint8_t target, uint32_t id, acacia_audio_fade_point* out, int32_t capacity);
+acacia_status_code acacia_audio_add_fade_point(uint8_t target, uint32_t id, uint64_t dsp_sample, float volume, uint8_t shape);
+acacia_status_code acacia_audio_remove_fade_points(uint8_t target, uint32_t id, uint64_t first, uint64_t last);
 acacia_status_code acacia_audio_voice_apply_preset(uint32_t voice, const acacia_audio_voice_preset* preset);
 acacia_status_code acacia_audio_bus_get_effect(uint32_t bus, uint32_t slot, acacia_audio_effect_handle* out);
 acacia_status_code acacia_audio_clip_generated(uint8_t waveform, double hz, double seconds, uint32_t sample_rate, uint8_t* out_id, uint64_t* out_handle);

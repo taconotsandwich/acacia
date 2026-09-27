@@ -129,6 +129,7 @@ impl AudioState {
             offset,
         );
         let tracked = TrackedVoice {
+            fade_points: Default::default(),
             pcm: std::array::from_fn(|_| None),
             sends: preset.sends,
             effects: preset.controls,

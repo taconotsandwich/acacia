@@ -148,7 +148,7 @@ pub use state::{
 };
 pub use stream::decoder::AudioDecoder;
 pub use voice::{
-    fade::{Fade, FadeShape},
+    fade::{Fade, FadeCurve, FadePoint, FadeShape},
     pool::VoicePool,
     scoring::{VirtualVoice, compute_voice_score},
     source::{VoiceSource, VoiceState},

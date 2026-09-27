@@ -8,6 +8,13 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// <summary>Stable generated bus identifier.</summary>
     public AudioBusId Id { get; }
 
+    /// <summary>DSP-clock gain curve, multiplied with ordinary volume. Endpoint gains are held.</summary>
+    public AudioFadePoint[] FadePoints => AudioFadePoints.Get(1, Id.Value);
+
+    public void SetFadePoints(ReadOnlySpan<AudioFadePoint> points) => AudioFadePoints.Set(1, Id.Value, points);
+    public void AddFadePoint(AudioFadePoint point) => AudioFadePoints.Add(1, Id.Value, point);
+    public void RemoveFadePoints(ulong first, ulong last) => AudioFadePoints.Remove(1, Id.Value, first, last);
+
     public unsafe ulong EffectLatencyFrames
     {
         get

@@ -150,6 +150,21 @@ impl MixerEngine {
                     voice.pitch = clamp_pitch(pitch, max_pitch);
                 }
             }
+            AudioCommand::SetVoiceFadePoints {
+                voice_id,
+                mut curve,
+            } => {
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    std::mem::swap(&mut voice.fade_points, &mut curve);
+                }
+                self.reclaimer.defer(Reclaim::FadeCurve(curve));
+            }
+            AudioCommand::SetBusFadePoints { bus, mut curve } => {
+                if let Some(bus) = self.find_bus_mut(bus) {
+                    std::mem::swap(&mut bus.fade_points, &mut curve);
+                }
+                self.reclaimer.defer(Reclaim::FadeCurve(curve));
+            }
             AudioCommand::SetVoicePan { voice_id, pan } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {
                     voice.pan = sanitize_pan(pan);
@@ -485,6 +500,7 @@ impl MixerEngine {
             priority: start.priority,
             volume,
             volume_fade: FadeState::new_instant(volume),
+            fade_points: Default::default(),
             pitch,
             pan: sanitize_pan(start.pan),
             looping: start.looping,

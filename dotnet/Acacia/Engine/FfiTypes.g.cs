@@ -14,6 +14,14 @@ public enum HandleState : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioFadePoint
+{
+    public ulong DspSample;
+    public float Volume;
+    public byte Shape;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioEffectParameter
 {
     public uint Index;
