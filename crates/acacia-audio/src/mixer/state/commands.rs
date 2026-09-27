@@ -31,7 +31,7 @@ impl MixerEngine {
                     // The replacement shares the bus meters but brings new
                     // effects.
                     for bus in graph.buses.iter() {
-                        bus.meter.reset_effect_costs();
+                        bus.meter.reset_effect_meters();
                     }
                     std::mem::replace(&mut self.graph, graph)
                 } else {

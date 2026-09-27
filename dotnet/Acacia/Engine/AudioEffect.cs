@@ -12,6 +12,17 @@ public readonly record struct AudioEffect
     }
 
     public AudioEffectTargetKind TargetKind => (AudioEffectTargetKind)RequireHandle().TargetKind;
+    public unsafe ulong LatencyFrames
+    {
+        get
+        {
+            ulong frames;
+            AudioInterop.Check(NativeMethods.acacia_audio_effect_get_latency_frames(RequireHandle(), (IntPtr)(&frames)),
+                "Audio effect latency read failed");
+            return frames;
+        }
+    }
+
     public ulong Generation => RequireHandle().Generation;
     public int Slot => (int)RequireHandle().Slot;
     public AudioBus Bus => TargetKind == AudioEffectTargetKind.Bus

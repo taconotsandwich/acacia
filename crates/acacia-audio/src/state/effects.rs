@@ -69,7 +69,50 @@ impl AudioState {
 
     pub fn effect_cost(&self, handle: EffectHandle) -> Option<CpuCost> {
         let voice = self.validate_effect(handle).ok()?;
-        Some(self.tracked_voices.get(&voice)?.monitor.effect_costs()[handle.slot].read())
+        Some(
+            self.tracked_voices.get(&voice)?.monitor.effect_meters()[handle.slot]
+                .cost
+                .read(),
+        )
+    }
+
+    pub fn effect_latency_frames(&self, handle: EffectHandle) -> Option<usize> {
+        let effect = self.effect(handle)?;
+        let EffectTarget::Voice(voice) = handle.target else {
+            return None;
+        };
+        let tracked = self.tracked_voices.get(&voice)?;
+        Some(
+            tracked.monitor.effect_meters()[handle.slot]
+                .latency_frames()
+                .unwrap_or(if effect.bypass {
+                    0
+                } else {
+                    effect.latency_frames
+                }),
+        )
+    }
+
+    pub fn voice_effect_latency_frames(&self, voice: VoiceId) -> Option<usize> {
+        let tracked = self.effect_voice(voice)?;
+        Some(
+            tracked
+                .effects
+                .iter()
+                .enumerate()
+                .filter_map(|(slot, effect)| {
+                    effect.as_ref().map(|effect| {
+                        tracked.monitor.effect_meters()[slot]
+                            .latency_frames()
+                            .unwrap_or(if effect.bypass {
+                                0
+                            } else {
+                                effect.latency_frames
+                            })
+                    })
+                })
+                .fold(0usize, usize::saturating_add),
+        )
     }
 
     fn free_effect_slot(&self, voice: VoiceId) -> Result<usize, AudioError> {

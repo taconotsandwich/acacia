@@ -270,6 +270,9 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_effect_get_load_state,
         acacia_audio_effect_get_error,
         acacia_audio_effect_get_cost,
+        acacia_audio_effect_get_latency_frames,
+        acacia_audio_bus_get_effect_latency_frames,
+        acacia_audio_voice_get_effect_latency_frames,
 
         acacia_audio_mixer_get_bus_count,
         acacia_audio_mixer_get_bus_at,

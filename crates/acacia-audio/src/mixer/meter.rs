@@ -1,4 +1,4 @@
-use super::cost::CostMeter;
+use super::effect_meter::EffectMeter;
 use crate::dsp::chain::MAX_EFFECTS;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -33,7 +33,7 @@ pub struct BusMeter {
     peak: [AtomicU32; 8],
     rms: [AtomicU32; 8],
     /// What each effect slot of the bus costs, written where the chain runs.
-    pub(crate) effects: [CostMeter; MAX_EFFECTS],
+    pub(crate) effects: [EffectMeter; MAX_EFFECTS],
 }
 
 impl BusMeter {
@@ -75,7 +75,7 @@ impl BusMeter {
     }
 
     /// Start every slot's cost again, for a bus whose effects were rebuilt.
-    pub(crate) fn reset_effect_costs(&self) {
+    pub(crate) fn reset_effect_meters(&self) {
         for cost in &self.effects {
             cost.reset();
         }

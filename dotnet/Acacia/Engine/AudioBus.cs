@@ -8,6 +8,17 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// <summary>Stable generated bus identifier.</summary>
     public AudioBusId Id { get; }
 
+    public unsafe ulong EffectLatencyFrames
+    {
+        get
+        {
+            ulong frames;
+            AudioInterop.Check(NativeMethods.acacia_audio_bus_get_effect_latency_frames(Id.Value, (IntPtr)(&frames)),
+                "Audio effect latency read failed");
+            return frames;
+        }
+    }
+
     public unsafe string Path => AudioInterop.ReadText(Id.Value, NativeMethods.acacia_audio_mixer_get_bus_path);
 
     private unsafe FfiAudioBusInfo Info

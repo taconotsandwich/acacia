@@ -38,7 +38,7 @@ fn unity_pitch_preserves_the_waveform_after_its_declared_latency() {
         .collect();
     let mut actual = input.clone();
     effect.process(&mut actual, 8_000, 1, 48_000);
-    let latency = effect.latency_samples();
+    let latency = effect.latency_frames();
     for (actual, expected) in actual[latency..].iter().zip(&input) {
         assert!((actual - expected).abs() < 1e-4);
     }

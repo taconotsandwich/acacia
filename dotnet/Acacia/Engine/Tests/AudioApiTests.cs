@@ -355,6 +355,7 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => empty.LoadState);
         Assert.Throws<InvalidOperationException>(() => empty.LoadError);
         Assert.Throws<InvalidOperationException>(() => empty.Cost);
+        Assert.Throws<InvalidOperationException>(() => empty.LatencyFrames);
         Assert.Throws<InvalidOperationException>(() => empty.Remove());
         Assert.Throws<InvalidOperationException>(() => empty.Bypass = true);
         Assert.Throws<InvalidOperationException>(() => empty.SetImpulseResponse(new TestAudioAsset()));
@@ -382,6 +383,7 @@ public class AudioApiTests
     {
         var voice = default(AudioVoice);
         Assert.Throws<InvalidOperationException>(() => voice.EffectCount);
+        Assert.Throws<InvalidOperationException>(() => voice.EffectLatencyFrames);
         Assert.Throws<InvalidOperationException>(() => voice.AddEffect(AudioEffectType.Gain));
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.AddEffect((AudioEffectType)255));
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.GetEffect(-1));

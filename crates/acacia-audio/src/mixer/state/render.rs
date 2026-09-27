@@ -455,7 +455,7 @@ fn process_voice(
         voice
             .monitor
             .as_ref()
-            .map(crate::VoiceMonitor::effect_costs),
+            .map(crate::VoiceMonitor::effect_meters),
     );
     scratch.processed.resize(shape.sample_count, 0.0);
     let fade_end = (voice.state == VoiceState::Stopping)

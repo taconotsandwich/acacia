@@ -360,7 +360,7 @@ fn every_block_times_the_mix_and_each_effect() {
     h.drain();
     let meter = &h.mixer.bus(MASTER).unwrap().meter;
     assert_eq!(
-        meter.effects[slot.slot].read(),
+        meter.effects[slot.slot].cost.read(),
         CpuCost::default(),
         "the next effect in the slot starts from zero"
     );
@@ -375,7 +375,7 @@ fn an_installed_graph_starts_every_effect_cost_again() {
         .unwrap();
     h.render();
     let meter = Arc::clone(&h.mixer.bus(MASTER).unwrap().meter);
-    assert!(meter.effects[slot.slot].read().max_micros >= 2_000);
+    assert!(meter.effects[slot.slot].cost.read().max_micros >= 2_000);
 
     // What re-entering the process runtime installs: the configured
     // effects, on the meters the control side already reads.
@@ -383,5 +383,5 @@ fn an_installed_graph_starts_every_effect_cost_again() {
     h.engine
         .apply_command(AudioCommand::SetBusGraph { graph })
         .unwrap();
-    assert_eq!(meter.effects[slot.slot].read(), CpuCost::default());
+    assert_eq!(meter.effects[slot.slot].cost.read(), CpuCost::default());
 }

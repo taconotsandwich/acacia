@@ -12,7 +12,7 @@ impl MixerEngine {
                 let retired = if let Some(voice) = self.voice_mut(&voice_id) {
                     voice.sends = sends;
                     if let Some(monitor) = &voice.monitor {
-                        for cost in monitor.effect_costs() {
+                        for cost in monitor.effect_meters() {
                             cost.reset();
                         }
                     }
@@ -55,7 +55,7 @@ impl MixerEngine {
                 {
                     voice.effects.bypass[slot] = bypass;
                     if let Some(monitor) = &voice.monitor {
-                        monitor.effect_costs()[slot].reset();
+                        monitor.effect_meters()[slot].reset();
                     }
                     std::mem::replace(&mut voice.effects.slots[slot], effect)
                 } else {

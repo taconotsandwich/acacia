@@ -20,6 +20,7 @@ pub(crate) struct RenderResources {
 #[derive(Debug, Clone)]
 pub struct EffectControl {
     pub generation: u64,
+    pub latency_frames: usize,
     pub load_state: EffectLoadState,
     pub kind: DspEffectKind,
     pub bypass: bool,
@@ -31,6 +32,7 @@ impl EffectControl {
     pub(crate) fn from_effect(effect: &dyn DspEffect) -> Self {
         Self {
             generation: next_effect_generation(),
+            latency_frames: effect.latency_frames(),
             load_state: EffectLoadState::Ready,
             kind: effect.kind(),
             bypass: false,
@@ -96,7 +98,7 @@ impl BusInfo {
     /// empty slot.
     pub fn effect_cost(&self, slot: usize) -> Option<CpuCost> {
         self.effects.get(slot)?.as_ref()?;
-        Some(self.meter.effects[slot].read())
+        Some(self.meter.effects[slot].cost.read())
     }
 }
 

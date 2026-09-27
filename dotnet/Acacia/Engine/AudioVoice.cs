@@ -10,6 +10,18 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Runtime voice identifier.</summary>
     public AudioVoiceId Id { get; }
 
+    public unsafe ulong EffectLatencyFrames
+    {
+        get
+        {
+            ThrowIfInvalid();
+            ulong frames;
+            AudioInterop.Check(NativeMethods.acacia_audio_voice_get_effect_latency_frames(Id.NativeValue, (IntPtr)(&frames)),
+                "Audio effect latency read failed");
+            return frames;
+        }
+    }
+
     /// <summary>Whether this handle still points at a voice known to the audio runtime.</summary>
     public bool IsValid => State != AudioPlaybackState.Invalid;
 

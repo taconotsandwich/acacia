@@ -1,6 +1,7 @@
 use super::{DspEffect, DspEffectConfig};
 use crate::mixer::RenderLimits;
-use crate::mixer::cost::{CostMeter, Stopwatch};
+use crate::mixer::cost::Stopwatch;
+use crate::mixer::effect_meter::EffectMeter;
 use std::fmt;
 
 pub const MAX_EFFECTS: usize = 8;
@@ -48,7 +49,7 @@ impl EffectChain {
         frames: usize,
         channels: usize,
         rate: u32,
-        costs: Option<&[CostMeter; MAX_EFFECTS]>,
+        meters: Option<&[EffectMeter; MAX_EFFECTS]>,
     ) {
         for (index, (slot, bypass)) in self.slots.iter_mut().zip(self.bypass).enumerate() {
             if let Some(effect) = slot {
@@ -56,8 +57,9 @@ impl EffectChain {
                 if !bypass {
                     effect.process(buffer, frames, channels, rate);
                 }
-                if let Some(costs) = costs {
-                    costs[index].record(stopwatch.elapsed());
+                if let Some(meters) = meters {
+                    meters[index].cost.record(stopwatch.elapsed());
+                    meters[index].report_latency(if bypass { 0 } else { effect.latency_frames() });
                 }
             }
         }

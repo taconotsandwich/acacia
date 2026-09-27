@@ -57,6 +57,19 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
             DspEffectKind::Gain as i32
         );
         assert_eq!(acacia_audio_effect_get_load_state(effect), 0);
+        assert_eq!(
+            kept(u64::MAX, |out| acacia_audio_effect_get_latency_frames(
+                effect, out
+            )),
+            (StatusCode::Ok, 0)
+        );
+        assert_eq!(
+            kept(
+                u64::MAX,
+                |out| acacia_audio_voice_get_effect_latency_frames(voice.0, out)
+            ),
+            (StatusCode::Ok, 0)
+        );
         assert_eq!(acacia_audio_effect_set_bypass(effect, 1), StatusCode::Ok);
         assert_eq!(acacia_audio_effect_get_bypass(effect), 1);
         assert_eq!(acacia_audio_effect_set_bypass(effect, 0), StatusCode::Ok);
@@ -336,6 +349,50 @@ fn effect_cost_reads_an_occupied_slot_and_refuses_the_rest_without_writing() {
         kept(untouched, |out| acacia_audio_effect_get_cost(slot, out)),
         (StatusCode::InternalError, untouched)
     );
+}
+
+#[test]
+fn bus_latency_reports_intrinsic_frames_and_preserves_output_on_error() {
+    let config = AudioConfig::default();
+    let (tx, _rx) = crossbeam_channel::bounded(8);
+    let audio = AudioState::new(tx, &config);
+    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let handle = mixer
+        .add_effect(
+            BusId(0),
+            &acacia_audio::DspEffectConfig::Limiter {
+                ceiling_db: 0.0,
+                lookahead_ms: 5.0,
+                release_ms: 0.0,
+            },
+        )
+        .unwrap();
+    let mut world = World::new();
+    world.insert_resource(mixer);
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            kept(99, |out| acacia_audio_effect_get_latency_frames(
+                handle.into(),
+                out
+            )),
+            (StatusCode::Ok, 240)
+        );
+        assert_eq!(
+            kept(99, |out| acacia_audio_bus_get_effect_latency_frames(0, out)),
+            (StatusCode::Ok, 240)
+        );
+        assert_eq!(
+            kept(240, |out| acacia_audio_bus_get_effect_latency_frames(
+                999, out
+            )),
+            (StatusCode::InvalidArgument, 240)
+        );
+        assert_eq!(
+            acacia_audio_effect_get_latency_frames(handle.into(), Out::null()),
+            StatusCode::InvalidArgument
+        );
+    })
+    .expect("no world is bound");
 }
 
 /// A game's own effect: one `gain` parameter that multiplies the signal.

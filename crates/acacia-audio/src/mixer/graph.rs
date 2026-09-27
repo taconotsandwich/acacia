@@ -93,7 +93,7 @@ impl BusGraph {
         if limits != self.limits || sample_rate != self.sample_rate {
             for (bus, config) in self.buses.iter_mut().zip(&self.effect_configs) {
                 bus.effects = EffectChain::from_config(config, limits, sample_rate);
-                bus.meter.reset_effect_costs();
+                bus.meter.reset_effect_meters();
             }
             self.limits = limits;
             self.sample_rate = sample_rate;

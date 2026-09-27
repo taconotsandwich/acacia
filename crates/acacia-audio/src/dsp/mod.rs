@@ -212,6 +212,11 @@ pub trait DspEffect: Send + 'static {
     fn reset(&mut self);
     /// Samples the effect keeps producing after its input goes silent.
     fn tail_samples(&self) -> usize;
+    /// Processing delay in output frames, excluding intentional echoes and
+    /// reverberation. A zero-latency effect can use the default.
+    fn latency_frames(&self) -> usize {
+        0
+    }
     /// Clamps `value` into the table range; false for an index outside the
     /// table.
     fn set_param(&mut self, index: usize, value: f32) -> bool;

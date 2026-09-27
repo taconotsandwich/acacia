@@ -231,3 +231,46 @@ pub extern "C" fn acacia_audio_effect_get_cost(
     });
     value::write(out, result)
 }
+
+/// The effect's intrinsic processing delay in output frames.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_effect_get_latency_frames(
+    effect: FfiAudioEffectHandle,
+    out: Out<'_, u64>,
+) -> StatusCode {
+    let result = with_effect!(effect, read, |owner| owner
+        .effect_latency_frames(effect.try_into()?)
+        .map(|frames| frames as u64)
+        .ok_or_else(missing_effect));
+    value::write(out, result)
+}
+
+/// The summed intrinsic delay of every effect on `bus`, in output frames.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_bus_get_effect_latency_frames(
+    bus: u32,
+    out: Out<'_, u64>,
+) -> StatusCode {
+    let result = mixer::read(|mixer| {
+        mixer
+            .bus_effect_latency_frames(BusId(bus))
+            .map(|frames| frames as u64)
+            .ok_or_else(|| AudioError::InvalidBus(bus.to_string()))
+    });
+    value::write(out, result)
+}
+
+/// The summed intrinsic delay of every effect on `voice`, in output frames.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_get_effect_latency_frames(
+    voice: u32,
+    out: Out<'_, u64>,
+) -> StatusCode {
+    let result = voice::read(|state| {
+        state
+            .voice_effect_latency_frames(VoiceId(voice))
+            .map(|frames| frames as u64)
+            .ok_or_else(missing_effect)
+    });
+    value::write(out, result)
+}

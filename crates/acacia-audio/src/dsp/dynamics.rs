@@ -240,6 +240,10 @@ impl DspEffect for Limiter {
         self.gain = 1.0;
     }
 
+    fn latency_frames(&self) -> usize {
+        self.lookahead_frames
+    }
+
     fn tail_samples(&self) -> usize {
         self.lookahead_frames
     }

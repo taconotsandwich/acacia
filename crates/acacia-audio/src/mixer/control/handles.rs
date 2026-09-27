@@ -65,6 +65,43 @@ impl AudioMixer {
         self.bus(bus)?.effect_cost(slot)
     }
 
+    /// Intrinsic processing delay in output frames, as reported by the
+    /// latest rendered block, or the prepared effect before its first block.
+    pub fn effect_latency_frames(&self, handle: EffectHandle) -> Option<usize> {
+        let (bus, slot) = self.validate_effect_handle(handle).ok()?;
+        let effect = self.effect(handle)?;
+        Some(
+            self.bus(bus)?.meter.effects[slot]
+                .latency_frames()
+                .unwrap_or(if effect.bypass {
+                    0
+                } else {
+                    effect.latency_frames
+                }),
+        )
+    }
+
+    pub fn bus_effect_latency_frames(&self, bus: BusId) -> Option<usize> {
+        let bus = self.bus(bus)?;
+        Some(
+            bus.effects
+                .iter()
+                .enumerate()
+                .filter_map(|(slot, effect)| {
+                    effect.as_ref().map(|effect| {
+                        bus.meter.effects[slot]
+                            .latency_frames()
+                            .unwrap_or(if effect.bypass {
+                                0
+                            } else {
+                                effect.latency_frames
+                            })
+                    })
+                })
+                .fold(0usize, usize::saturating_add),
+        )
+    }
+
     pub fn add_effect(
         &mut self,
         bus: BusId,
@@ -136,3 +173,7 @@ mod tests;
 #[cfg(test)]
 #[path = "../../tests/mixer/effect_handles.rs"]
 mod handle_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mixer/latency.rs"]
+mod latency_tests;

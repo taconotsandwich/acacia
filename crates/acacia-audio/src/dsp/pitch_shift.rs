@@ -48,7 +48,7 @@ impl PitchShift {
         }
     }
 
-    pub const fn latency_samples(&self) -> usize {
+    pub const fn latency_frames(&self) -> usize {
         PRIMING - 1
     }
 
@@ -177,6 +177,9 @@ impl DspEffect for PitchShift {
         self.analysis_position = 0.0;
         self.read_position = 0.0;
         self.initialized = false;
+    }
+    fn latency_frames(&self) -> usize {
+        PitchShift::latency_frames(self)
     }
     fn tail_samples(&self) -> usize {
         WINDOW * 2 + SEARCH

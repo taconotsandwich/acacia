@@ -45,7 +45,7 @@ pub struct VoiceMonitor(Arc<MonitorData>, Option<Arc<delivery::DeliveryRoute>>);
 struct MonitorData {
     status: AtomicU64,
     timeline: PlaybackTimeline,
-    effect_costs: [crate::mixer::cost::CostMeter; crate::dsp::chain::MAX_EFFECTS],
+    effect_meters: [crate::mixer::effect_meter::EffectMeter; crate::dsp::chain::MAX_EFFECTS],
 }
 
 impl Default for VoiceMonitor {
@@ -71,17 +71,17 @@ impl VoiceMonitor {
         Self(
             Arc::new(MonitorData {
                 status: AtomicU64::new(0),
-                effect_costs: std::array::from_fn(|_| Default::default()),
+                effect_meters: std::array::from_fn(|_| Default::default()),
                 timeline: PlaybackTimeline::new(markers, rate, start, offset),
             }),
             None,
         )
     }
 
-    pub(crate) fn effect_costs(
+    pub(crate) fn effect_meters(
         &self,
-    ) -> &[crate::mixer::cost::CostMeter; crate::dsp::chain::MAX_EFFECTS] {
-        &self.0.effect_costs
+    ) -> &[crate::mixer::effect_meter::EffectMeter; crate::dsp::chain::MAX_EFFECTS] {
+        &self.0.effect_meters
     }
 
     pub fn position_seconds(&self) -> f64 {
