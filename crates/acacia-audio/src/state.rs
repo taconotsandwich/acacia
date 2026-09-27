@@ -40,6 +40,7 @@ pub struct AudioSourceKey {
 pub(crate) struct TrackedVoice {
     pub(crate) modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub(crate) oscillator: Option<crate::OscillatorOptions>,
+    pub(crate) granular: Option<granular::TrackedGranular>,
     pub(crate) fade_points: crate::FadeCurve,
     pub(crate) pcm: [Option<Arc<crate::pcm::Shared>>; crate::pcm::MAX_SUBSCRIPTIONS],
     pub(crate) monitor: crate::VoiceMonitor,
@@ -393,6 +394,7 @@ pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
 
 mod effects;
 mod fade_points;
+mod granular;
 mod modulation;
 mod options;
 mod oscillator;

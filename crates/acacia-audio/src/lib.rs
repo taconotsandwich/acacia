@@ -156,6 +156,7 @@ pub use stream::buffers::StreamBufferOptions;
 pub use stream::decoder::AudioDecoder;
 pub use voice::{
     fade::{Fade, FadeCurve, FadePoint, FadeShape},
+    granular::{GrainEnvelope, GranularMonitor, GranularOptions, GranularStatus},
     modulation::{LfoWaveform, MAX_MODULATORS, ModulationTarget, Modulator, ModulatorSource},
     oscillator::OscillatorOptions,
     pool::VoicePool,

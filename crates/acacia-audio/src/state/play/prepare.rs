@@ -12,6 +12,7 @@ impl PreparedVoice {
         match self.command.as_mut().expect("prepared start") {
             AudioCommand::PlayVoice { start, .. }
             | AudioCommand::PlayStream { start, .. }
+            | AudioCommand::PlayGranular { start, .. }
             | AudioCommand::PlayOscillator { start, .. } => start.ducking = ducking,
             _ => unreachable!("prepared source command"),
         }
@@ -167,7 +168,8 @@ impl AudioState {
                 offset,
             ),
         };
-        let tracked = TrackedVoice {
+        let mut tracked = TrackedVoice {
+            granular: None,
             modulators: preset.modulators,
             oscillator: source.oscillator(),
             fade_points: Default::default(),
@@ -206,6 +208,13 @@ impl AudioState {
                 return Err(error);
             }
         };
+        if let AudioCommand::PlayGranular { granular, .. } = &command {
+            tracked.granular = Some(super::super::granular::TrackedGranular {
+                options: granular.options(),
+                monitor: granular.monitor(),
+                duration: granular.duration(),
+            });
+        }
         Ok(PreparedVoice {
             allocation,
             tracked,

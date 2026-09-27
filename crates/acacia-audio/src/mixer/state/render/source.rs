@@ -182,6 +182,33 @@ pub(super) fn render_source(
     scratch.clear();
 
     let (source_finished, underrun_frames) = match &mut voice.sample_source {
+        VoiceSampleSource::Granular(granular) => {
+            effective_src_rate = f64::from(shape.sample_rate);
+            for frame in 0..source_frames {
+                if granular.finished() {
+                    break;
+                }
+                let pitch = rates.map_or(pitch, |rates| {
+                    (rates[frame] / f64::from(voice.clip_sample_rate)) as f32
+                });
+                let stereo = granular.sample(shape.sample_rate, pitch);
+                if shape.channels == 1 {
+                    scratch
+                        .channel_matched
+                        .push((stereo[0] + stereo[1]) * std::f32::consts::FRAC_1_SQRT_2);
+                } else {
+                    scratch.channel_matched.extend_from_slice(&stereo);
+                    scratch
+                        .channel_matched
+                        .extend(std::iter::repeat_n(0.0, shape.channels - 2));
+                }
+            }
+            voice.playback_position = voice
+                .playback_position
+                .saturating_add((scratch.channel_matched.len() / shape.channels) as u64);
+            granular.publish();
+            (granular.finished(), 0)
+        }
         VoiceSampleSource::Oscillator(oscillator) => {
             // Oscillators run directly at the output rate; pitch changes their
             // frequency without changing elapsed playback time or resampling.

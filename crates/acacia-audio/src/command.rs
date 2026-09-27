@@ -137,6 +137,7 @@ impl AudioCommand {
         }
         if let Self::PlayVoice { start, .. }
         | Self::PlayStream { start, .. }
+        | Self::PlayGranular { start, .. }
         | Self::PlayOscillator { start, .. } = self
             && let Some(monitor) = &mut start.monitor
         {
@@ -155,6 +156,7 @@ impl AudioCommand {
         }
         if let Self::PlayVoice { start, .. }
         | Self::PlayStream { start, .. }
+        | Self::PlayGranular { start, .. }
         | Self::PlayOscillator { start, .. } = self
             && let Some(monitor) = &start.monitor
         {
@@ -168,6 +170,20 @@ impl AudioCommand {
 pub enum AudioCommand {
     TransitionGroup(Box<VoiceTransition>),
     PlayGroup(VoiceGroup),
+    PlayGranular {
+        voice_id: VoiceId,
+        granular: Box<crate::voice::granular::Granulator>,
+        start: VoiceStart,
+    },
+    SetGranular {
+        voice_id: VoiceId,
+        options: crate::GranularOptions,
+    },
+    SeekGranular {
+        voice_id: VoiceId,
+        seconds: f64,
+        interpolation_seconds: f32,
+    },
     PlayOscillator {
         voice_id: VoiceId,
         oscillator: crate::OscillatorOptions,

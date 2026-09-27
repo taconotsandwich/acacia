@@ -10,6 +10,13 @@ impl AudioState {
         mut start: VoiceStart,
         replacement: bool,
     ) -> Result<AudioCommand, AudioError> {
+        if let StartSource::Granular(clip, options) = source {
+            return Ok(AudioCommand::PlayGranular {
+                voice_id,
+                granular: Box::new(crate::voice::granular::Granulator::new(clip, options)?),
+                start,
+            });
+        }
         let StartSource::Clip(clip) = source else {
             return Ok(AudioCommand::PlayOscillator {
                 voice_id,

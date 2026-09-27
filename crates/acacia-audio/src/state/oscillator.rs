@@ -7,6 +7,7 @@ use crate::{
 pub(super) enum StartSource<'a> {
     Clip(&'a AudioClip),
     Oscillator(OscillatorOptions),
+    Granular(&'a AudioClip, crate::GranularOptions),
 }
 
 impl<'a> StartSource<'a> {
@@ -17,6 +18,18 @@ impl<'a> StartSource<'a> {
     ) -> Result<(), AudioError> {
         match self {
             Self::Clip(clip) => super::play::validate_clip(clip, output_rate),
+            Self::Granular(clip, granular) => {
+                crate::voice::granular::validate_clip(clip)?;
+                granular.validate()?;
+                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()
+                {
+                    return Err(crate::voice::granular::invalid(
+                        "granular",
+                        "use granular looping and seek controls",
+                    ));
+                }
+                Ok(())
+            }
             Self::Oscillator(oscillator) => {
                 oscillator.validate(output_rate)?;
                 if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()
@@ -39,7 +52,7 @@ impl<'a> StartSource<'a> {
                     AudioClipData::Streaming { .. } => clip.frames,
                 },
             ),
-            Self::Oscillator(_) => (output_rate, 0),
+            Self::Oscillator(_) | Self::Granular(..) => (output_rate, 0),
         }
     }
     pub(super) fn clip(self) -> Option<&'a AudioClip> {

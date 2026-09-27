@@ -73,6 +73,36 @@ pub struct FfiAudioStreamBufferOptions {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioGranularOptions {
+    pub grains_per_second: f32,
+    pub grain_seconds: f32,
+    pub duration_spread: f32,
+    pub position_spread_seconds: f32,
+    pub grain_pitch: f32,
+    pub pitch_spread_semitones: f32,
+    pub pan: f32,
+    pub pan_spread: f32,
+    pub volume: f32,
+    pub volume_spread: f32,
+    pub probability: f32,
+    pub playback_rate: f32,
+    pub seed: u32,
+    pub max_grains: u16,
+    pub envelope: u8,
+    pub looping: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioGranularStatus {
+    pub playhead_seconds: f64,
+    pub dropped_grains: u64,
+    pub active_grains: u32,
+    pub reserved: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioOscillatorOptions {
     pub frequency: f64,
     pub noise_seed: u32,

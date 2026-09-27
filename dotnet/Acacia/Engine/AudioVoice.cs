@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Acacia.Engine;
 
 /// <summary>Lightweight handle to one runtime audio voice.</summary>
-public readonly struct AudioVoice : IEquatable<AudioVoice>
+public readonly partial struct AudioVoice : IEquatable<AudioVoice>
 {
     internal AudioVoice(uint voiceId) => Id = AudioVoiceId.FromNative(voiceId);
 

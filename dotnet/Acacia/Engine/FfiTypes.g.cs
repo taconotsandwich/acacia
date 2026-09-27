@@ -49,6 +49,36 @@ internal struct FfiAudioStreamBufferOptions
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioGranularOptions
+{
+    public float GrainsPerSecond;
+    public float GrainSeconds;
+    public float DurationSpread;
+    public float PositionSpreadSeconds;
+    public float GrainPitch;
+    public float PitchSpreadSemitones;
+    public float Pan;
+    public float PanSpread;
+    public float Volume;
+    public float VolumeSpread;
+    public float Probability;
+    public float PlaybackRate;
+    public uint Seed;
+    public ushort MaxGrains;
+    public byte Envelope;
+    public byte Looping;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioGranularStatus
+{
+    public double PlayheadSeconds;
+    public ulong DroppedGrains;
+    public uint ActiveGrains;
+    public uint Reserved;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioOscillatorOptions
 {
     public double Frequency;

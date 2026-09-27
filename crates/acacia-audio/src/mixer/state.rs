@@ -88,6 +88,7 @@ impl ActiveVoice {
 #[derive(Debug)]
 pub enum VoiceSampleSource {
     Oscillator(crate::voice::oscillator::Oscillator),
+    Granular(Box<crate::voice::granular::Granulator>),
     Buffer(Arc<[f32]>),
     Stream(StreamingVoiceSource),
 }

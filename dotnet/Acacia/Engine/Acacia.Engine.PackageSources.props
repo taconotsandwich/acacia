@@ -291,6 +291,7 @@
     <Compile Include="AudioPcm.cs" />
     <Compile Include="AudioPcmStream.cs" />
     <Compile Include="AudioOscillator.cs" />
+    <Compile Include="AudioGranular.cs" />
     <Compile Include="AudioStreamBuffers.cs" />
     <Compile Include="AudioRecording.cs" />
     <Compile Include="AudioInterop.cs" />

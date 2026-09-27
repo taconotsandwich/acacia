@@ -19,6 +19,7 @@ mod effects;
 mod events;
 mod fade_points;
 mod global;
+mod granular;
 mod listener;
 mod mixer;
 mod modulation;

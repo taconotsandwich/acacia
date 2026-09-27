@@ -6,6 +6,7 @@ enum Source {
     Buffer,
     Stream,
     Oscillator,
+    Granular,
 }
 
 fn fixed(value: f32) -> Modulator {
@@ -64,6 +65,22 @@ fn engine(
                 start,
             }
         }
+        Source::Granular => AudioCommand::PlayGranular {
+            voice_id,
+            granular: Box::new(
+                crate::voice::granular::Granulator::new(
+                    &AudioClip::buffered(data, 48_000, 1, 8192, 8192.0 / 48_000.0),
+                    GranularOptions {
+                        grain_seconds: 0.02,
+                        grains_per_second: 200.0,
+                        position_spread_seconds: 0.01,
+                        ..Default::default()
+                    },
+                )
+                .unwrap(),
+            ),
+            start,
+        },
         Source::Oscillator => AudioCommand::PlayOscillator {
             voice_id,
             oscillator: OscillatorOptions::default(),
@@ -91,7 +108,12 @@ fn rendered(source: Source, pitch: f32, modulator: Option<Modulator>, chunk: usi
 
 #[test]
 fn constant_pitch_modulation_matches_base_pitch_for_all_sources_and_obeys_limits() {
-    for source in [Source::Buffer, Source::Stream, Source::Oscillator] {
+    for source in [
+        Source::Buffer,
+        Source::Stream,
+        Source::Oscillator,
+        Source::Granular,
+    ] {
         for (base, multiplier, expected_pitch) in
             [(1.0, 1.5, 1.5), (2.0, 16.0, 4.0), (1.0, 0.0, 1.0 / 16.0)]
         {
@@ -109,7 +131,12 @@ fn constant_pitch_modulation_matches_base_pitch_for_all_sources_and_obeys_limits
 
 #[test]
 fn sample_rate_pitch_is_callback_independent_without_render_allocations() {
-    for source in [Source::Buffer, Source::Stream, Source::Oscillator] {
+    for source in [
+        Source::Buffer,
+        Source::Stream,
+        Source::Oscillator,
+        Source::Granular,
+    ] {
         let expected = rendered(source, 1.0, Some(ramp()), 1);
         for chunk in [3, 48, 64, 512, 1200] {
             assert_eq!(rendered(source, 1.0, Some(ramp()), chunk), expected);

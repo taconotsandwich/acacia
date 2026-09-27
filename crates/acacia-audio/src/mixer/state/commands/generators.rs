@@ -1,0 +1,74 @@
+use super::*;
+
+impl MixerEngine {
+    pub(super) fn apply_generator_command(&mut self, command: AudioCommand) {
+        match command {
+            AudioCommand::PlayOscillator {
+                voice_id,
+                oscillator,
+                start,
+            } => {
+                let start_at = start.start_at;
+                let voice = self.new_active_voice(
+                    voice_id,
+                    VoiceSampleSource::Oscillator(crate::voice::oscillator::Oscillator::new(
+                        oscillator,
+                    )),
+                    self.output_sample_rate,
+                    1,
+                    start,
+                );
+                self.start_voice_at(voice, start_at);
+            }
+            AudioCommand::SetOscillator {
+                voice_id,
+                oscillator,
+            } => {
+                if let Some(voice) = self.voice_mut(&voice_id)
+                    && let VoiceSampleSource::Oscillator(source) = &mut voice.sample_source
+                {
+                    source.set_options(oscillator);
+                }
+            }
+            AudioCommand::PlayGranular {
+                voice_id,
+                mut granular,
+                start,
+            } => {
+                if start.key_off {
+                    granular.key_off();
+                }
+                let at = start.start_at;
+                let voice = self.new_active_voice(
+                    voice_id,
+                    VoiceSampleSource::Granular(granular),
+                    self.output_sample_rate,
+                    1,
+                    start,
+                );
+                self.start_voice_at(voice, at);
+            }
+            AudioCommand::SetGranular { voice_id, options } => {
+                if let Some(voice) = self.voice_mut(&voice_id)
+                    && let VoiceSampleSource::Granular(source) = &mut voice.sample_source
+                {
+                    source.set_options(options);
+                }
+            }
+            AudioCommand::SeekGranular {
+                voice_id,
+                seconds,
+                interpolation_seconds,
+            } => {
+                let rate = self.output_sample_rate;
+                if let Some(voice) = self.voice_mut(&voice_id)
+                    && let VoiceSampleSource::Granular(source) = &mut voice.sample_source
+                    && seconds <= source.duration()
+                {
+                    source.seek(seconds, interpolation_seconds, rate);
+                }
+            }
+            _ => unreachable!("generator command"),
+        }
+    }
+}

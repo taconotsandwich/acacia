@@ -133,6 +133,133 @@ params = [{ name = "options", type = "*const AudioStreamBufferOptions" }]
 doc = "Set ring capacity (1..10000 ms) and decoder refill size (128..16384 frames) for future opens, seeks, and loop edits. Running decoders retain their buffers."
 
 [[types]]
+name = "AudioGranularOptions"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioGranularOptions"
+fields = [
+    { name = "grains_per_second", type = "f32" },
+    { name = "grain_seconds", type = "f32" },
+    { name = "duration_spread", type = "f32" },
+    { name = "position_spread_seconds", type = "f32" },
+    { name = "grain_pitch", type = "f32" },
+    { name = "pitch_spread_semitones", type = "f32" },
+    { name = "pan", type = "f32" },
+    { name = "pan_spread", type = "f32" },
+    { name = "volume", type = "f32" },
+    { name = "volume_spread", type = "f32" },
+    { name = "probability", type = "f32" },
+    { name = "playback_rate", type = "f32" },
+    { name = "seed", type = "u32" },
+    { name = "max_grains", type = "u16" },
+    { name = "envelope", type = "u8" },
+    { name = "looping", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_play_granular"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "granular", type = "*const AudioGranularOptions", web_single_value = true },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
+    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_play_granular_at"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "granular", type = "*const AudioGranularOptions", web_single_value = true },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
+    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
+    { name = "dimension", type = "u8" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_play_granular_attached"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "granular", type = "*const AudioGranularOptions", web_single_value = true },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
+    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_set_granular"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "options", type = "*const AudioGranularOptions" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_get_granular"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "out", type = "*mut AudioGranularOptions" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_seek_granular"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "seconds", type = "f64" },
+    { name = "interpolation_seconds", type = "f32" },
+]
+
+[[types]]
+name = "AudioGranularStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioGranularStatus"
+fields = [
+    { name = "playhead_seconds", type = "f64" },
+    { name = "dropped_grains", type = "u64" },
+    { name = "active_grains", type = "u32" },
+    { name = "reserved", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_get_granular_status"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "out", type = "*mut AudioGranularStatus" },
+]
+
+[[types]]
 name = "AudioOscillatorOptions"
 kind = "struct"
 generate_ffi = true

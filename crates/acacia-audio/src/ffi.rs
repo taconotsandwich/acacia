@@ -58,6 +58,7 @@ mod devices;
 pub use devices::*;
 mod output;
 pub use output::*;
+mod granular;
 mod input;
 mod input_processing;
 mod oscillator;
@@ -65,6 +66,7 @@ mod stream_buffers;
 pub use stream_buffers::*;
 mod pcm;
 mod pcm_stream;
+pub use granular::*;
 pub use oscillator::*;
 pub use pcm_stream::*;
 mod recording;
@@ -175,6 +177,13 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_play_granular,
+        acacia_audio_play_granular_at,
+        acacia_audio_play_granular_attached,
+        acacia_audio_voice_set_granular,
+        acacia_audio_voice_get_granular,
+        acacia_audio_voice_seek_granular,
+        acacia_audio_voice_get_granular_status,
         acacia_audio_play_oscillator,
         acacia_audio_get_stream_buffers,
         acacia_audio_mixer_get_bus_soloed,

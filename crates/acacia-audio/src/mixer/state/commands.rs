@@ -5,6 +5,7 @@ use crate::mixer::reclaim::Reclaim;
 use crate::mixer::voice_table::{ScheduledVoice, TableInsert};
 use crate::voice::fade::FadeState;
 
+mod generators;
 mod limits;
 mod start;
 
@@ -56,6 +57,7 @@ impl MixerEngine {
                     let id = match &command {
                         AudioCommand::PlayVoice { voice_id, .. }
                         | AudioCommand::PlayStream { voice_id, .. }
+                        | AudioCommand::PlayGranular { voice_id, .. }
                         | AudioCommand::PlayOscillator { voice_id, .. } => *voice_id,
                         _ => unreachable!("validated group contains only starts"),
                     };
@@ -71,33 +73,11 @@ impl MixerEngine {
                 self.reclaimer
                     .defer(Reclaim::Command(AudioCommand::PlayGroup(group)));
             }
-            AudioCommand::PlayOscillator {
-                voice_id,
-                oscillator,
-                start,
-            } => {
-                let start_at = start.start_at;
-                let voice = self.new_active_voice(
-                    voice_id,
-                    VoiceSampleSource::Oscillator(crate::voice::oscillator::Oscillator::new(
-                        oscillator,
-                    )),
-                    self.output_sample_rate,
-                    1,
-                    start,
-                );
-                self.start_voice_at(voice, start_at);
-            }
-            AudioCommand::SetOscillator {
-                voice_id,
-                oscillator,
-            } => {
-                if let Some(voice) = self.voice_mut(&voice_id)
-                    && let VoiceSampleSource::Oscillator(source) = &mut voice.sample_source
-                {
-                    source.set_options(oscillator);
-                }
-            }
+            command @ (AudioCommand::PlayOscillator { .. }
+            | AudioCommand::SetOscillator { .. }
+            | AudioCommand::PlayGranular { .. }
+            | AudioCommand::SetGranular { .. }
+            | AudioCommand::SeekGranular { .. }) => self.apply_generator_command(command),
             AudioCommand::SetLatencyCompensation { compensation } => {
                 if let Some(retired) = std::mem::replace(&mut self.compensation, compensation) {
                     self.reclaimer.defer(Reclaim::Compensation(retired));

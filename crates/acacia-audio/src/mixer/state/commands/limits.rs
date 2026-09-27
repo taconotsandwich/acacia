@@ -25,6 +25,7 @@ impl MixerEngine {
                     Some(
                         command @ (AudioCommand::PlayVoice { .. }
                         | AudioCommand::PlayStream { .. }
+                        | AudioCommand::PlayGranular { .. }
                         | AudioCommand::PlayOscillator { .. }),
                     ) => self.command_exceeds_render_limits(command),
                     _ => true,
@@ -33,12 +34,27 @@ impl MixerEngine {
         let modulators = match command {
             AudioCommand::PlayVoice { start, .. }
             | AudioCommand::PlayStream { start, .. }
+            | AudioCommand::PlayGranular { start, .. }
             | AudioCommand::PlayOscillator { start, .. } => Some(&start.modulators),
             AudioCommand::SetVoicePreset { modulators, .. } => Some(modulators),
             _ => None,
         };
         if modulators.is_some_and(|values| values.iter().flatten().any(|m| m.validate().is_err())) {
             return true;
+        }
+        if let AudioCommand::SetGranular { options, .. } = command {
+            return options.validate().is_err();
+        }
+        if let AudioCommand::SeekGranular {
+            seconds,
+            interpolation_seconds,
+            ..
+        } = command
+        {
+            return !seconds.is_finite()
+                || *seconds < 0.0
+                || !interpolation_seconds.is_finite()
+                || !(0.0..=600.0).contains(interpolation_seconds);
         }
         if let AudioCommand::PlayOscillator { oscillator, .. }
         | AudioCommand::SetOscillator { oscillator, .. } = command

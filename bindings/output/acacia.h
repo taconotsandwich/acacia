@@ -21,6 +21,8 @@ typedef struct acacia_audio_cue acacia_audio_cue;
 typedef struct acacia_audio_sample_loop acacia_audio_sample_loop;
 typedef struct acacia_audio_bus_cpu_cost acacia_audio_bus_cpu_cost;
 typedef struct acacia_audio_stream_buffer_options acacia_audio_stream_buffer_options;
+typedef struct acacia_audio_granular_options acacia_audio_granular_options;
+typedef struct acacia_audio_granular_status acacia_audio_granular_status;
 typedef struct acacia_audio_oscillator_options acacia_audio_oscillator_options;
 typedef struct acacia_audio_pcm_stream_options acacia_audio_pcm_stream_options;
 typedef struct acacia_audio_pcm_stream_status acacia_audio_pcm_stream_status;
@@ -431,6 +433,25 @@ struct acacia_audio_stream_buffer_options {
     uint32_t decode_frames;
 };
 
+struct acacia_audio_granular_options {
+    float grains_per_second;
+    float grain_seconds;
+    float duration_spread;
+    float position_spread_seconds;
+    float grain_pitch;
+    float pitch_spread_semitones;
+    float pan;
+    float pan_spread;
+    float volume;
+    float volume_spread;
+    float probability;
+    float playback_rate;
+    uint32_t seed;
+    uint16_t max_grains;
+    uint8_t envelope;
+    uint8_t looping;
+};
+
 struct acacia_audio_oscillator_options {
     double frequency;
     uint32_t noise_seed;
@@ -723,6 +744,13 @@ struct acacia_audio_bus_cpu_cost {
     uint64_t exclusive_max_micros;
     uint64_t inclusive_avg_micros;
     uint64_t inclusive_max_micros;
+};
+
+struct acacia_audio_granular_status {
+    double playhead_seconds;
+    uint64_t dropped_grains;
+    uint32_t active_grains;
+    uint32_t reserved;
 };
 
 struct acacia_audio_pcm_stream_status {
@@ -2018,6 +2046,13 @@ acacia_status_code acacia_audio_mixer_set_bus_soloed(uint32_t bus_id, uint8_t so
 uint8_t acacia_audio_mixer_get_bus_soloed(uint32_t bus_id);
 acacia_status_code acacia_audio_get_stream_buffers(acacia_audio_stream_buffer_options* out);
 acacia_status_code acacia_audio_set_stream_buffers(const acacia_audio_stream_buffer_options* options);
+acacia_status_code acacia_audio_play_granular(uint64_t handle, const acacia_audio_granular_options* granular, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, uint32_t* out);
+acacia_status_code acacia_audio_play_granular_at(uint64_t handle, const acacia_audio_granular_options* granular, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, uint8_t dimension, float x, float y, float z, uint32_t* out);
+acacia_status_code acacia_audio_play_granular_attached(uint64_t handle, const acacia_audio_granular_options* granular, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, acacia_entity entity, uint8_t dimension, uint32_t* out);
+acacia_status_code acacia_audio_voice_set_granular(uint32_t voice, const acacia_audio_granular_options* options);
+acacia_status_code acacia_audio_voice_get_granular(uint32_t voice, acacia_audio_granular_options* out);
+acacia_status_code acacia_audio_voice_seek_granular(uint32_t voice, double seconds, float interpolation_seconds);
+acacia_status_code acacia_audio_voice_get_granular_status(uint32_t voice, acacia_audio_granular_status* out);
 acacia_status_code acacia_audio_play_oscillator(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, uint32_t* out);
 acacia_status_code acacia_audio_play_oscillator_at(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, uint8_t dimension, float x, float y, float z, uint32_t* out);
 acacia_status_code acacia_audio_play_oscillator_attached(const acacia_audio_oscillator_options* oscillator, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, acacia_entity entity, uint8_t dimension, uint32_t* out);
