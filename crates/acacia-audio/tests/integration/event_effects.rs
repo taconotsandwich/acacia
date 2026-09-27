@@ -1,5 +1,4 @@
 use super::*;
-use acacia_audio::testing::MixerEngine;
 
 #[test]
 fn event_effect_ffi_validates_ownership_and_updates_the_initial_voice_preset() {
@@ -54,15 +53,21 @@ fn event_effect_ffi_validates_ownership_and_updates_the_initial_voice_preset() {
         );
         assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
         scope.with_mut(tick);
-        let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-        engine.apply_command(receiver.recv().unwrap()).unwrap();
-        let mut output = [0.0; 8];
-        engine.render(&mut output, 4, 2, 48_000);
-        assert!(
-            output
-                .iter()
-                .all(|sample| (*sample - 0.5 * std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6)
-        );
+        let command = receiver.recv().unwrap();
+        assert!(matches!(&command, AudioCommand::PlayVoice { .. }));
+        #[cfg(feature = "test-support")]
+        {
+            let mut engine =
+                acacia_audio::testing::MixerEngine::new_from_config(&AudioConfig::default());
+            engine.apply_command(command).unwrap();
+            let mut output = [0.0; 8];
+            engine.render(&mut output, 4, 2, 48_000);
+            assert!(
+                output
+                    .iter()
+                    .all(|sample| (*sample - 0.5 * std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6)
+            );
+        }
 
         assert_eq!(acacia_audio_event_release(id), StatusCode::Ok);
         assert_eq!(acacia_audio_event_get_effect_count(id), -1);
