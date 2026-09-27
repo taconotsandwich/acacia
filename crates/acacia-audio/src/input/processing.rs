@@ -84,7 +84,7 @@ impl AudioInputProcessingOptions {
         Ok(())
     }
 
-    #[cfg(any(target_arch = "wasm32", test))]
+    #[cfg(any(target_arch = "wasm32", target_os = "android", test))]
     pub(super) fn verify(self, status: AudioInputProcessingStatus) -> Result<(), AudioError> {
         for (name, mode, actual) in [
             (
@@ -124,7 +124,11 @@ pub(super) fn capabilities() -> Result<AudioInputProcessingCapabilities, AudioEr
     {
         super::web::processing::capabilities()
     }
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(target_os = "android", not(test)))]
+    {
+        super::android::capabilities()
+    }
+    #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
     {
         Ok(AudioInputProcessingCapabilities::default())
     }

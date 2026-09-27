@@ -18,13 +18,15 @@ pub use permission::set_android_activity;
 pub use session::{AudioInputSession, AudioInputSessionId};
 pub use types::{AudioInputDiagnostics, AudioInputFormat, AudioInputOptions, AudioInputPosition};
 
+#[cfg(all(target_os = "android", not(test)))]
+mod android;
 mod convert;
 pub(crate) mod drift;
 pub use drift::{AudioInputDriftOptions, AudioInputDriftStatus};
 #[cfg(target_os = "ios")]
 mod ios;
 mod monitor;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
 mod native;
 mod permission;
 mod processing;
@@ -39,7 +41,9 @@ mod types;
 pub use timestamp::{AudioInputRead, AudioInputTimestampSource};
 #[cfg(target_arch = "wasm32")]
 mod web;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(target_os = "android", not(test)))]
+use android as backend;
+#[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
 use native as backend;
 #[cfg(target_arch = "wasm32")]
 use web as backend;

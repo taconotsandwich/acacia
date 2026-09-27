@@ -8,14 +8,15 @@ pub struct AudioInputOptions {
     /// default.
     pub device: Option<String>,
     /// Channels that `read` delivers; 0 keeps the device's own count (mono
-    /// on the web, where the browser mixes the track to the count asked for).
+    /// on Android and on the web, where the browser mixes the track to the
+    /// count asked for).
     pub channels: u16,
     /// Sample rate that `read` delivers; `None` follows the output clock,
     /// which needs no resampling when the device runs at the same rate.
     pub sample_rate: Option<u32>,
     /// How much audio the ring holds, at the device rate, before frames drop.
     pub latency_ms: u32,
-    /// Frames per device callback (per block the browser posts on the web);
+    /// Frames per device callback or Android read (per browser block on web);
     /// 0 leaves the choice to the host.
     pub buffer_size: u32,
     pub processing: super::AudioInputProcessingOptions,

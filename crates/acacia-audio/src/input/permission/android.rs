@@ -108,6 +108,8 @@ impl Rules {
 pub(in crate::input) use jni_calls::Permission;
 #[cfg(all(not(test), target_os = "android"))]
 pub use jni_calls::set_android_activity;
+#[cfg(all(not(test), target_os = "android"))]
+pub(in crate::input) use jni_calls::with_activity;
 
 #[cfg(all(not(test), target_os = "android"))]
 mod jni_calls {
@@ -185,13 +187,13 @@ mod jni_calls {
 
     /// Run `call` on this thread, attached to the VM, with the activity the
     /// runtime registered.
-    fn with_activity<T>(
+    pub(in crate::input) fn with_activity<T>(
         call: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> jni::errors::Result<T>,
     ) -> Result<T, String> {
         let raw_vm = VM.load(Ordering::Acquire);
         let raw_activity = ACTIVITY.load(Ordering::Acquire);
         if raw_vm.is_null() || raw_activity.is_null() {
-            return Err("microphone permission: no Android activity".to_string());
+            return Err("Android audio: no activity".to_string());
         }
         // SAFETY: `set_android_activity` promised the process's JavaVM.
         let vm = unsafe { JavaVM::from_raw(raw_vm.cast()) };
@@ -202,7 +204,7 @@ mod jni_calls {
             let activity = unsafe { JObject::from_raw(env, raw_activity.cast()) };
             call(env, &activity)
         })
-        .map_err(|error: jni::errors::Error| format!("microphone permission: {error}"))
+        .map_err(|error: jni::errors::Error| format!("Android audio: {error}"))
     }
 
     fn check_self_permission(

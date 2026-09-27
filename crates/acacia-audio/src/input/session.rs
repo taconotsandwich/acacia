@@ -73,7 +73,14 @@ impl AudioInputSession {
                 web::Owner::processing_status,
             ))
         }
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(target_os = "android", not(test)))]
+        {
+            Some(capture._owner.as_ref().map_or_else(
+                AudioInputProcessingStatus::default,
+                android::Owner::processing_status,
+            ))
+        }
+        #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
         {
             let _ = capture;
             Some(AudioInputProcessingStatus::default())
