@@ -189,6 +189,14 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         return new AudioEffect(handle);
     }
 
+    public unsafe AudioEffect AddEffect(AudioProcessor processor)
+    {
+        ThrowIfInvalid();
+        FfiAudioEffectHandle handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_add_processor(Id.NativeValue, processor.Id, (IntPtr)(&handle)), "Audio voice processor creation failed");
+        return new AudioEffect(handle);
+    }
+
     public unsafe AudioEffect GetEffect(int slot)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(slot);

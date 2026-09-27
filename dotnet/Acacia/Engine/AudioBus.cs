@@ -206,6 +206,13 @@ public sealed class AudioBus : IEquatable<AudioBus>
         return new AudioEffect(handle);
     }
 
+    public unsafe AudioEffect AddEffect(AudioProcessor processor)
+    {
+        FfiAudioEffectHandle handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_add_processor(Id.Value, processor.Id, (IntPtr)(&handle)), "Audio processor effect creation failed");
+        return new AudioEffect(handle);
+    }
+
     public void SetSend(AudioBus target, float level, bool preFader = false)
     {
         ArgumentNullException.ThrowIfNull(target);

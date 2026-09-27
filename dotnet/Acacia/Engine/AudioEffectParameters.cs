@@ -6,6 +6,15 @@ public abstract record AudioEffectParameterInfo(string Name)
     public sealed record Integer(string Name, int Min, int Max, int Default) : AudioEffectParameterInfo(Name);
     public sealed record Boolean(string Name, bool Default) : AudioEffectParameterInfo(Name);
     public sealed record Data(string Name, int MaxBytes, ReadOnlyMemory<byte> Default) : AudioEffectParameterInfo(Name);
+
+    internal static AudioEffectParameterInfo FromNative(string name, in FfiAudioDspParam info, ReadOnlyMemory<byte> data) => info.Kind switch
+    {
+        0 => new Float(name, info.FloatMin, info.FloatMax, info.FloatDefault),
+        1 => new Integer(name, info.IntMin, info.IntMax, info.IntDefault),
+        2 => new Boolean(name, info.BoolDefault != 0),
+        3 => new Data(name, checked((int)info.DataMaxBytes), data),
+        _ => throw new InvalidOperationException("Unknown audio parameter type."),
+    };
 }
 
 public readonly partial record struct AudioEffect
@@ -30,14 +39,7 @@ public readonly partial record struct AudioEffect
             "Audio parameter description read failed");
         string name = AudioInterop.ReadText(handle.TargetId, (_, buffer, capacity) =>
             NativeMethods.acacia_audio_effect_get_param_name(handle, (uint)index, buffer, capacity));
-        return info.Kind switch
-        {
-            0 => new AudioEffectParameterInfo.Float(name, info.FloatMin, info.FloatMax, info.FloatDefault),
-            1 => new AudioEffectParameterInfo.Integer(name, info.IntMin, info.IntMax, info.IntDefault),
-            2 => new AudioEffectParameterInfo.Boolean(name, info.BoolDefault != 0),
-            3 => new AudioEffectParameterInfo.Data(name, checked((int)info.DataMaxBytes), GetDataParameter(index, true)),
-            _ => throw new InvalidOperationException("Unknown audio parameter type."),
-        };
+        return AudioEffectParameterInfo.FromNative(name, in info, info.Kind == 3 ? GetDataParameter(index, true) : default);
     }
 
     public void SetIntegerParameter(int index, int value)
