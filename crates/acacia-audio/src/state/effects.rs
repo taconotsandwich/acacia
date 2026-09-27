@@ -169,9 +169,29 @@ impl AudioState {
         voice: VoiceId,
         build: impl FnOnce(usize, usize, u32) -> Box<dyn DspEffect>,
     ) -> Result<EffectHandle, AudioError> {
+        self.build_custom_effect(voice, |frames, channels, rate| {
+            Ok(build(frames, channels, rate))
+        })
+    }
+
+    pub fn add_native_effect(
+        &mut self,
+        voice: VoiceId,
+        factory: &crate::processor::NativeDspFactory,
+    ) -> Result<EffectHandle, AudioError> {
+        self.build_custom_effect(voice, |frames, channels, rate| {
+            factory.create(frames, channels, rate)
+        })
+    }
+
+    fn build_custom_effect(
+        &mut self,
+        voice: VoiceId,
+        build: impl FnOnce(usize, usize, u32) -> Result<Box<dyn DspEffect>, AudioError>,
+    ) -> Result<EffectHandle, AudioError> {
         let slot = self.free_effect_slot(voice)?;
         let (limits, rate) = self.effect_format();
-        let effect = build(limits.max_frames, limits.out_channels, rate);
+        let effect = build(limits.max_frames, limits.out_channels, rate)?;
         crate::dsp::parameter::validate_effect(effect.as_ref())?;
         if effect.kind() != DspEffectKind::Custom {
             return Err(invalid(

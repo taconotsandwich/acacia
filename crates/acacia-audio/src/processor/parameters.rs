@@ -1,0 +1,144 @@
+use super::{invalid, sdk};
+use crate::{
+    AudioError, DspParam, DspParamKind, DspValue,
+    dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS},
+};
+use std::borrow::Cow;
+
+/// Copies and validates the parameter descriptors.
+///
+/// # Safety
+/// `parameters` must be readable for `parameter_count` entries, and each
+/// entry's name and data default for their lengths.
+pub(super) unsafe fn descriptors(
+    descriptor: &sdk::FfiAudioDspDescriptor,
+) -> Result<Box<[DspParam]>, AudioError> {
+    if descriptor.parameter_count as usize > MAX_DSP_PARAMETERS {
+        return Err(invalid("too many processor parameters"));
+    }
+    if descriptor.parameter_count == 0 {
+        return Ok(Box::new([]));
+    }
+    if descriptor.parameters.is_null() || descriptor.processor.set_param.is_none() {
+        return Err(invalid("parameter descriptors and setter are required"));
+    }
+    // SAFETY: the pointer is non-null and the caller keeps it readable for
+    // `parameter_count` entries.
+    let input = unsafe {
+        std::slice::from_raw_parts(descriptor.parameters, descriptor.parameter_count as usize)
+    };
+    let mut parameters: Vec<DspParam> = Vec::with_capacity(input.len());
+    for parameter in input {
+        // SAFETY: the caller keeps each name readable for its length.
+        let name = unsafe { bytes(parameter.name, parameter.name_len, 256)? };
+        let name = std::str::from_utf8(name).map_err(|_| invalid("parameter name is not UTF-8"))?;
+        if parameters.iter().any(|existing| existing.name == name) {
+            return Err(invalid("duplicate parameter name"));
+        }
+        let info = &parameter.info;
+        let kind = match info.kind {
+            0 => DspParamKind::Float {
+                min: info.float_min,
+                max: info.float_max,
+                default: info.float_default,
+            },
+            1 => DspParamKind::Integer {
+                min: info.int_min,
+                max: info.int_max,
+                default: info.int_default,
+            },
+            2 if info.bool_default <= 1 => DspParamKind::Boolean {
+                default: info.bool_default == 1,
+            },
+            3 if info.data_max_bytes as usize <= MAX_DSP_DATA_BYTES => {
+                // SAFETY: the caller keeps each data default readable for its length.
+                let data = unsafe {
+                    bytes(
+                        parameter.data_default,
+                        parameter.data_default_len,
+                        info.data_max_bytes as usize,
+                    )?
+                };
+                DspParamKind::Data {
+                    max_bytes: info.data_max_bytes as usize,
+                    default: Cow::Owned(data.to_vec()),
+                }
+            }
+            _ => return Err(invalid("invalid processor parameter kind or default")),
+        };
+        let parameter = DspParam {
+            name: Cow::Owned(name.into()),
+            kind,
+        };
+        parameter.validate()?;
+        parameters.push(parameter);
+    }
+    Ok(parameters.into_boxed_slice())
+}
+
+/// # Safety
+/// A non-null `pointer` must be readable for `length` bytes for `'a`.
+unsafe fn bytes<'a>(pointer: *const u8, length: u32, max: usize) -> Result<&'a [u8], AudioError> {
+    if length as usize > max || (length != 0 && pointer.is_null()) {
+        return Err(invalid("invalid processor metadata buffer"));
+    }
+    Ok(if length == 0 {
+        &[]
+    } else {
+        // SAFETY: `pointer` is non-null and readable for `length` bytes, as
+        // this function's contract states.
+        unsafe { std::slice::from_raw_parts(pointer, length as usize) }
+    })
+}
+
+pub(super) fn initial_values(parameters: &[DspParam]) -> Vec<DspValue<'static>> {
+    parameters
+        .iter()
+        .map(|parameter| match &parameter.kind {
+            DspParamKind::Data { max_bytes, default } => {
+                let mut data = Vec::with_capacity(*max_bytes);
+                data.extend_from_slice(default);
+                DspValue::Data(Cow::Owned(data))
+            }
+            _ => parameter.default_value().into_owned(),
+        })
+        .collect()
+}
+
+pub(super) fn copy_value(destination: &mut DspValue<'static>, value: DspValue<'_>) {
+    match (destination, value) {
+        (DspValue::Data(Cow::Owned(storage)), DspValue::Data(bytes)) => {
+            storage.clear();
+            storage.extend_from_slice(&bytes);
+        }
+        (destination, value) => *destination = value.into_owned(),
+    }
+}
+
+pub(super) fn to_ffi(value: &DspValue<'_>) -> sdk::FfiAudioProcessorValue {
+    let mut result = sdk::FfiAudioProcessorValue {
+        kind: 0,
+        float_value: 0.0,
+        int_value: 0,
+        bool_value: 0,
+        data: std::ptr::null(),
+        data_len: 0,
+    };
+    match value {
+        DspValue::Float(value) => result.float_value = *value,
+        DspValue::Integer(value) => {
+            result.kind = 1;
+            result.int_value = *value;
+        }
+        DspValue::Boolean(value) => {
+            result.kind = 2;
+            result.bool_value = u8::from(*value);
+        }
+        DspValue::Data(value) => {
+            result.kind = 3;
+            result.data = value.as_ptr();
+            result.data_len = value.len() as u32;
+        }
+    }
+    result
+}

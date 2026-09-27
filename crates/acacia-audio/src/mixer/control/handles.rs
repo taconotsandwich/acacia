@@ -131,12 +131,32 @@ impl AudioMixer {
         bus: BusId,
         build: impl FnOnce(usize, usize, u32) -> Box<dyn DspEffect>,
     ) -> Result<EffectHandle, AudioError> {
+        self.build_custom_effect(bus, |frames, channels, rate| {
+            Ok(build(frames, channels, rate))
+        })
+    }
+
+    pub fn add_native_effect(
+        &mut self,
+        bus: BusId,
+        factory: &crate::processor::NativeDspFactory,
+    ) -> Result<EffectHandle, AudioError> {
+        self.build_custom_effect(bus, |frames, channels, rate| {
+            factory.create(frames, channels, rate)
+        })
+    }
+
+    fn build_custom_effect(
+        &mut self,
+        bus: BusId,
+        build: impl FnOnce(usize, usize, u32) -> Result<Box<dyn DspEffect>, AudioError>,
+    ) -> Result<EffectHandle, AudioError> {
         let slot = self.free_slot(bus)?;
         let effect = build(
             self.resources.limits.max_frames,
             self.resources.limits.out_channels,
             self.resources.sample_rate,
-        );
+        )?;
         crate::dsp::parameter::validate_effect(effect.as_ref())?;
         if effect.kind() != DspEffectKind::Custom {
             return Err(invalid(

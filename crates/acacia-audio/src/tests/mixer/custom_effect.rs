@@ -8,6 +8,7 @@ use std::time::Duration;
 use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 use crate::*;
 
+mod native_processors;
 mod typed_parameters;
 
 /// Multiplies the signal by its one parameter.

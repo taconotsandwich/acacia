@@ -138,9 +138,10 @@ kind = "callback"
 generate_ffi = true
 rust_owner = "acacia_audio_plugin_api"
 csharp_name = "FfiAudioProcessorFrames"
-returns = "u64"
+returns = "u8"
 fields = [
     { name = "instance", type = "*mut u8" },
+    { name = "frames", type = "*mut u64" },
 ]
 
 [[types]]
@@ -168,4 +169,3 @@ fields = [
     { name = "azimuth", type = "f32" },
     { name = "elevation", type = "f32" },
 ]
-

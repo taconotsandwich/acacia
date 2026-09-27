@@ -82,7 +82,7 @@ pub type FfiAudioProcessorProcess = Option<unsafe extern "C" fn(*mut u8, *mut f3
 
 pub type FfiAudioProcessorReset = Option<unsafe extern "C" fn(*mut u8) -> u8>;
 
-pub type FfiAudioProcessorFrames = Option<unsafe extern "C" fn(*mut u8) -> u64>;
+pub type FfiAudioProcessorFrames = Option<unsafe extern "C" fn(*mut u8, *mut u64) -> u8>;
 
 pub type FfiAudioProcessorSetParam = Option<unsafe extern "C" fn(*mut u8, u32, *const FfiAudioProcessorValue) -> u8>;
 

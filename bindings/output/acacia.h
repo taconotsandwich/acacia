@@ -1010,7 +1010,7 @@ struct acacia_audio_graph_clip {
     uint64_t handle;
 };
 
-typedef uint64_t (ACACIA_CALL *acacia_audio_processor_frames)(uint8_t* instance);
+typedef uint8_t (ACACIA_CALL *acacia_audio_processor_frames)(uint8_t* instance, uint64_t* frames);
 
 struct acacia_audio_processor_descriptor {
     uint32_t abi_version;

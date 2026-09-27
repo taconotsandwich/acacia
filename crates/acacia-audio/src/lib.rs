@@ -19,6 +19,7 @@ pub mod node_descriptors;
 pub mod output;
 mod pcm;
 pub mod plugin;
+pub mod processor;
 mod resample;
 mod session;
 pub mod source_graph;

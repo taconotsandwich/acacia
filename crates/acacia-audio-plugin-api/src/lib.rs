@@ -24,9 +24,10 @@
 //! the setter call; processors must copy it into storage reserved at creation.
 //! The host owns parameter values; plugins cannot independently mutate them.
 //! Names and parameter defaults are copied while registering. Latency and tail
-//! queries return sample frames at the format's sample rate; a missing query
+//! queries write sample frames at the format's sample rate; a missing query
 //! means zero. Tail queries must cover the full allowed parameter ranges so
-//! automation cannot truncate a tail. DSPs use the host's channel count; spatializers use stereo frames
+//! automation cannot truncate a tail. DSPs use the host's channel count;
+//! spatializers use stereo frames
 //! and radians for azimuth/elevation. Callbacks are native addresses, or indices
 //! into the engine's own Wasm function table, never another runtime's table.
 
