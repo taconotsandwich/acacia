@@ -6,7 +6,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use crate::clock::DspClock;
 use crate::voice::stream::StreamingVoiceProducer;
 
-use super::{AudioInputDiagnostics, AudioInputPosition};
+#[cfg(test)]
+use super::AudioInputTimestampSource;
+use super::timestamp::{CaptureBlock, CaptureTimestamp};
+use super::{AudioInputDiagnostics, AudioInputPosition, AudioInputRead};
 
 /// The pair (frames captured, DSP sample at that moment) written by the
 /// device callback and read by the game. A sequence lock keeps the two
@@ -124,6 +127,10 @@ impl CaptureShared {
 /// The device callback's end of the ring.
 pub(crate) struct CaptureWriter {
     producer: rtrb::Producer<f32>,
+    blocks: rtrb::Producer<CaptureBlock>,
+    device_frames: u64,
+    #[cfg(test)]
+    sample_rate: u32,
     channels: usize,
     captured: u64,
     shared: Arc<CaptureShared>,
@@ -136,15 +143,53 @@ impl CaptureWriter {
     /// find no room are dropped and counted. Nothing here allocates or
     /// blocks: a monitor being installed or taken at this moment misses the
     /// block, which counts as monitor overflow.
+    #[cfg(test)]
     pub(crate) fn write(&mut self, block: &[f32]) {
+        self.write_at(
+            block,
+            CaptureTimestamp {
+                host_time_nanos: (u128::from(self.device_frames) * 1_000_000_000
+                    / u128::from(self.sample_rate)) as u64,
+                callback_delay_nanos: 0,
+                source: AudioInputTimestampSource::Estimated,
+            },
+        );
+    }
+
+    pub(super) fn write_at(&mut self, block: &[f32], time: CaptureTimestamp) {
         let frames = block.len() / self.channels;
         let block = &block[..frames * self.channels];
-        let room = self.producer.slots() / self.channels;
+        let room = if self.blocks.slots() == 0 {
+            0
+        } else {
+            self.producer.slots() / self.channels
+        };
         let pushed = frames.min(room);
         let (_, remainder) = self
             .producer
             .push_partial_slice(&block[..pushed * self.channels]);
         debug_assert!(remainder.is_empty());
+        if pushed > 0 {
+            let dsp_sample_rate = self.clock.sample_rate();
+            let delay = (u128::from(time.callback_delay_nanos) * u128::from(dsp_sample_rate)
+                / 1_000_000_000)
+                .min(u128::from(u64::MAX)) as u64;
+            let packet = CaptureBlock {
+                frames: pushed,
+                timestamp: AudioInputRead {
+                    device_frame: self.device_frames,
+                    host_time_nanos: time.host_time_nanos,
+                    dsp_sample: self.clock.current_samples().saturating_sub(delay),
+                    dsp_sample_rate,
+                    timestamp_source: time.source,
+                    ..Default::default()
+                },
+            };
+            self.blocks
+                .push(packet)
+                .expect("the sole producer reserved a metadata slot");
+        }
+        self.device_frames = self.device_frames.saturating_add(frames as u64);
         if pushed < frames {
             let dropped = (frames - pushed) as u64;
             self.shared
@@ -179,6 +224,11 @@ impl CaptureWriter {
 /// The game's end of the ring.
 pub(crate) struct CaptureReader {
     consumer: rtrb::Consumer<f32>,
+    blocks: rtrb::Consumer<CaptureBlock>,
+    pending: Option<CaptureBlock>,
+    offset: usize,
+    next_device_frame: u64,
+    sample_rate: u32,
     channels: usize,
     consumed: u64,
     shared: Arc<CaptureShared>,
@@ -189,15 +239,44 @@ impl CaptureReader {
         self.consumer.slots() / self.channels
     }
 
-    /// Pop up to `out.len() / channels` whole frames into `out` and return
-    /// how many came out.
-    pub(crate) fn pop_frames(&mut self, out: &mut [f32]) -> usize {
-        let frames = (out.len() / self.channels).min(self.available_frames());
+    pub(super) fn peek(&mut self) -> Option<AudioInputRead> {
+        if self.pending.is_none() {
+            self.pending = self.blocks.pop().ok();
+            self.offset = 0;
+        }
+        let packet = self.pending?;
+        let mut timestamp = packet
+            .timestamp
+            .advance(self.offset as f64, self.sample_rate);
+        timestamp.dropped_frames = timestamp
+            .device_frame
+            .saturating_sub(self.next_device_frame);
+        timestamp.discontinuous = timestamp.device_frame != self.next_device_frame;
+        Some(timestamp)
+    }
+
+    /// Read at most one stamped device block so gaps cannot be hidden
+    /// inside a returned span.
+    pub(crate) fn pop_frames(&mut self, out: &mut [f32]) -> AudioInputRead {
+        if out.len() < self.channels {
+            return AudioInputRead::default();
+        }
+        let Some(mut timestamp) = self.peek() else {
+            return AudioInputRead::default();
+        };
+        let packet = self.pending.expect("peek claimed a block");
+        let frames = (out.len() / self.channels).min(packet.frames - self.offset);
         let samples = frames * self.channels;
         let (popped, _) = self.consumer.pop_partial_slice(&mut out[..samples]);
         debug_assert_eq!(popped.len(), samples);
-        self.consumed += frames as u64;
-        frames
+        self.consumed = self.consumed.saturating_add(frames as u64);
+        self.offset += frames;
+        self.next_device_frame = timestamp.device_frame.saturating_add(frames as u64);
+        if self.offset == packet.frames {
+            self.pending = None;
+        }
+        timestamp.frames = frames;
+        timestamp
     }
 
     pub(crate) fn position(&self) -> AudioInputPosition {
@@ -228,13 +307,19 @@ impl CaptureReader {
 pub(crate) fn capture_ring(
     capacity_frames: usize,
     channels: usize,
+    sample_rate: u32,
     clock: Arc<DspClock>,
 ) -> (CaptureWriter, CaptureReader) {
     let channels = channels.max(1);
     let (producer, consumer) = rtrb::RingBuffer::new(capacity_frames.max(1) * channels);
+    let (block_tx, block_rx) = rtrb::RingBuffer::new(capacity_frames.max(1));
     let shared = Arc::new(CaptureShared::default());
     let writer = CaptureWriter {
         producer,
+        blocks: block_tx,
+        device_frames: 0,
+        #[cfg(test)]
+        sample_rate: sample_rate.max(1),
         channels,
         captured: 0,
         shared: Arc::clone(&shared),
@@ -242,6 +327,11 @@ pub(crate) fn capture_ring(
     };
     let reader = CaptureReader {
         consumer,
+        blocks: block_rx,
+        pending: None,
+        offset: 0,
+        next_device_frame: 0,
+        sample_rate: sample_rate.max(1),
         channels,
         consumed: 0,
         shared,

@@ -27,7 +27,9 @@ mod native;
 mod permission;
 mod ring;
 mod session;
+mod timestamp;
 mod types;
+pub use timestamp::{AudioInputRead, AudioInputTimestampSource};
 #[cfg(target_arch = "wasm32")]
 mod web;
 #[cfg(not(target_arch = "wasm32"))]
@@ -75,7 +77,7 @@ impl Capture {
         self.shared.error()
     }
 
-    fn read(&mut self, out: &mut [f32]) -> usize {
+    fn read(&mut self, out: &mut [f32]) -> AudioInputRead {
         let reader = &mut self.reader;
         match &mut self.converter {
             Some(converter) => converter.read(reader, out),

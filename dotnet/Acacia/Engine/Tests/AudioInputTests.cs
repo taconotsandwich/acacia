@@ -6,6 +6,18 @@ namespace Acacia.Engine.Tests;
 
 public class AudioInputTests
 {
+    [Fact]
+    public void InputReadMetadataPreservesNativeClockPrecision()
+    {
+        Assert.Equal(48, Marshal.SizeOf<FfiAudioInputRead>());
+        Assert.Equal(8, Offset<FfiAudioInputRead>(nameof(FfiAudioInputRead.HostTimeNanos)));
+        Assert.Equal(16, Offset<FfiAudioInputRead>(nameof(FfiAudioInputRead.DspSample)));
+        Assert.Equal(24, Offset<FfiAudioInputRead>(nameof(FfiAudioInputRead.DroppedFrames)));
+        Assert.Equal(32, Offset<FfiAudioInputRead>(nameof(FfiAudioInputRead.Frames)));
+        Assert.Equal(40, Offset<FfiAudioInputRead>(nameof(FfiAudioInputRead.Discontinuous)));
+        Assert.Equal(41, Offset<FfiAudioInputRead>(nameof(FfiAudioInputRead.TimestampSource)));
+    }
+
     private static int Offset<T>(string field) => Marshal.OffsetOf<T>(field).ToInt32();
 
     [Fact]

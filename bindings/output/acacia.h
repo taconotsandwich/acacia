@@ -41,6 +41,7 @@ typedef struct acacia_audio_cpu_cost acacia_audio_cpu_cost;
 typedef struct acacia_audio_sidechain acacia_audio_sidechain;
 typedef struct acacia_audio_cone acacia_audio_cone;
 typedef struct acacia_audio_latency_compensation_status acacia_audio_latency_compensation_status;
+typedef struct acacia_audio_input_read acacia_audio_input_read_t;
 typedef struct acacia_behavior_yield acacia_behavior_yield;
 typedef struct acacia_behavior_state acacia_behavior_state;
 typedef struct acacia_camera3_d acacia_camera3_d;
@@ -681,6 +682,17 @@ struct acacia_audio_capture_status {
 struct acacia_audio_cpu_cost {
     uint64_t avg_micros;
     uint64_t max_micros;
+};
+
+struct acacia_audio_input_read {
+    uint64_t device_frame;
+    uint64_t host_time_nanos;
+    uint64_t dsp_sample;
+    uint64_t dropped_frames;
+    uint32_t frames;
+    uint32_t dsp_sample_rate;
+    uint8_t discontinuous;
+    uint8_t timestamp_source;
 };
 
 struct acacia_ray_hit {
@@ -1895,7 +1907,7 @@ int32_t acacia_audio_input_get_format(uint64_t session, acacia_audio_input_forma
 int32_t acacia_audio_input_get_device_id(uint64_t session, uint8_t* out, int32_t capacity);
 int32_t acacia_audio_input_get_device_name(uint64_t session, uint8_t* out, int32_t capacity);
 int32_t acacia_audio_input_available_frames(uint64_t session);
-int32_t acacia_audio_input_read(uint64_t session, float* out, int32_t len);
+acacia_status_code acacia_audio_input_read(uint64_t session, float* out, int32_t len, acacia_audio_input_read_t* info);
 acacia_status_code acacia_audio_input_get_position(uint64_t session, acacia_audio_input_position* out);
 acacia_status_code acacia_audio_input_get_diagnostics(uint64_t session, acacia_audio_input_diagnostics* out);
 int32_t acacia_audio_input_get_error(uint64_t session, uint8_t* out, int32_t capacity);

@@ -31,15 +31,17 @@ fn whole_frames_go_in_and_the_rest_counts_as_overflow() {
     );
 
     let mut out = [0.0; 5];
-    assert_eq!(reader.pop_frames(&mut out), 2);
+    assert_eq!(reader.pop_frames(&mut out).frames, 2);
     assert_eq!(out, [1.0, 2.0, 3.0, 4.0, 0.0]);
     assert_eq!(reader.position().consumed, 2);
     assert_eq!(reader.available_frames(), 2);
 
     let mut rest = [0.0; 8];
-    assert_eq!(reader.pop_frames(&mut rest), 2);
-    assert_eq!(&rest[..4], &[5.0, 6.0, 8.0, 8.0]);
-    assert_eq!(reader.pop_frames(&mut rest), 0);
+    assert_eq!(reader.pop_frames(&mut rest).frames, 1);
+    assert_eq!(&rest[..2], &[5.0, 6.0]);
+    assert_eq!(reader.pop_frames(&mut rest).frames, 1);
+    assert_eq!(&rest[..2], &[8.0, 8.0]);
+    assert_eq!(reader.pop_frames(&mut rest).frames, 0);
     assert_eq!(reader.position().consumed, 4);
 }
 

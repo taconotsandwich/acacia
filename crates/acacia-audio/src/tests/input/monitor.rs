@@ -90,7 +90,12 @@ fn the_monitor_voice_plays_the_microphone_one_latency_behind() {
     assert!(output[..delay].iter().all(|sample| *sample == 0.0));
     assert_eq!(output[delay..], signal[..signal.len() - delay]);
     let mut read = vec![0.0; signal.len()];
-    assert_eq!(rig.input.read(&mut read).unwrap(), signal.len());
+    let mut offset = 0;
+    while offset < read.len() {
+        let result = rig.input.read(&mut read[offset..]).unwrap();
+        assert!(result.frames > 0);
+        offset += result.frames;
+    }
     assert_eq!(read, signal);
     assert_eq!(rig.input.diagnostics(), AudioInputDiagnostics::default());
 }

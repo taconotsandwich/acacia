@@ -20,7 +20,7 @@ fn an_idle_input_reads_nothing() {
     assert!(!input.is_capturing());
     assert_eq!(input.format(), None);
     assert_eq!(input.available_frames(), 0);
-    assert_eq!(input.read(&mut out).unwrap(), 0);
+    assert_eq!(input.read(&mut out).unwrap().frames, 0);
     assert_eq!(out, [1.0; 4]);
     assert_eq!(input.position(), AudioInputPosition::default());
     assert_eq!(input.diagnostics(), AudioInputDiagnostics::default());
@@ -110,7 +110,7 @@ fn reads_pass_straight_through_a_matching_capture() {
     );
 
     let mut out = [0.0; 2];
-    assert_eq!(input.read(&mut out).unwrap(), 2);
+    assert_eq!(input.read(&mut out).unwrap().frames, 2);
     assert_eq!(out, [0.1, 0.2]);
     assert_eq!(input.position().consumed, 2);
     assert_eq!(input.diagnostics(), AudioInputDiagnostics::default());
@@ -118,7 +118,7 @@ fn reads_pass_straight_through_a_matching_capture() {
     input.stop();
     assert!(!input.is_capturing());
     assert_eq!(input.format(), None);
-    assert_eq!(input.read(&mut out).unwrap(), 0);
+    assert_eq!(input.read(&mut out).unwrap().frames, 0);
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn a_capture_converts_to_the_delivered_format() {
 
     writer.write(&sine(4_410, 440.0, 44_100, 2));
     let mut out = vec![0.0; 8_192];
-    let frames = input.read(&mut out).unwrap();
+    let frames = input.read(&mut out).unwrap().frames;
     let expected = crate::resample::available_output_frames(
         4_410 - crate::resample::MAX_FILTER_LOOKAHEAD,
         0.0,
@@ -159,7 +159,7 @@ fn the_read_that_finds_the_device_gone_closes_the_capture() {
     }
     assert!(!input.is_capturing());
     assert_eq!(input.error().as_deref(), Some("unplugged"));
-    assert_eq!(input.read(&mut out).unwrap(), 0);
+    assert_eq!(input.read(&mut out).unwrap().frames, 0);
 
     // The notice still goes out once, from the frame after the read.
     let mut app = watched_session(&input);
@@ -216,7 +216,7 @@ fn captures_from_the_default_device() {
 
     std::thread::sleep(std::time::Duration::from_millis(300));
     let mut out = vec![0.0; 48_000];
-    let frames = input.read(&mut out).unwrap();
+    let frames = input.read(&mut out).unwrap().frames;
     assert!(
         frames > 0,
         "no frames in 300 ms from {}",

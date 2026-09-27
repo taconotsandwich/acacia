@@ -11,7 +11,9 @@ use crate::output::{
     ThreadOwner, requested_stream_buffer_size, select_f32_stream_config, should_retry_with_default,
 };
 
+use super::AudioInputTimestampSource;
 use super::ring::{CaptureReader, capture_ring};
+use super::timestamp::CaptureTimestamp;
 use super::{AudioInputOptions, DeviceFormat, Opened};
 
 /// The thread that keeps the stream.
@@ -116,11 +118,26 @@ fn build_stream(
     clock: Arc<DspClock>,
 ) -> Result<(cpal::Stream, CaptureReader), cpal::Error> {
     let channels = usize::from(stream_config.channels);
-    let (mut writer, reader) = capture_ring(capacity_frames, channels, clock);
+    let (mut writer, reader) =
+        capture_ring(capacity_frames, channels, stream_config.sample_rate, clock);
     let shared = writer.shared();
     let stream = device.build_input_stream(
         stream_config,
-        move |block: &[f32], _info: &cpal::InputCallbackInfo| writer.write(block),
+        move |block: &[f32], info: &cpal::InputCallbackInfo| {
+            let time = info.timestamp();
+            writer.write_at(
+                block,
+                CaptureTimestamp {
+                    host_time_nanos: time.capture.as_nanos().min(u128::from(u64::MAX)) as u64,
+                    callback_delay_nanos: time
+                        .callback
+                        .duration_since(time.capture)
+                        .as_nanos()
+                        .min(u128::from(u64::MAX)) as u64,
+                    source: AudioInputTimestampSource::Host,
+                },
+            );
+        },
         move |error| shared.report_lost(error.to_string()),
         None,
     )?;

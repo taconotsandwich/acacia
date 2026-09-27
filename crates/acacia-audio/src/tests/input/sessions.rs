@@ -20,11 +20,11 @@ fn independent_sessions_keep_reads_positions_and_lost_notices_separate() {
     left_writer.write(&[0.25, 0.5]);
     right_writer.write(&[-0.25]);
     let mut frame = [0.0];
-    assert_eq!(left.read(&mut frame).unwrap(), 1);
+    assert_eq!(left.read(&mut frame).unwrap().frames, 1);
     assert_eq!(frame, [0.25]);
     assert_eq!(left.position().consumed, 1);
     assert_eq!(right.position().consumed, 0);
-    assert_eq!(right.read(&mut frame).unwrap(), 1);
+    assert_eq!(right.read(&mut frame).unwrap().frames, 1);
     assert_eq!(frame, [-0.25]);
 
     left_writer.shared().report_lost("left removed".into());

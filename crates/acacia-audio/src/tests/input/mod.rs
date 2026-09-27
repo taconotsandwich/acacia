@@ -13,9 +13,12 @@ mod conversion;
 #[cfg(feature = "ffi")]
 mod exports;
 mod monitor;
+#[cfg(feature = "ffi")]
+mod monitor_exports;
 mod permission;
 mod resource;
 mod sessions;
+mod timestamps;
 
 fn clock(sample_rate: u32) -> Arc<DspClock> {
     Arc::new(DspClock::new(sample_rate))
@@ -26,7 +29,12 @@ fn ring(
     channels: usize,
     clock: &Arc<DspClock>,
 ) -> (CaptureWriter, CaptureReader) {
-    capture_ring(capacity_frames, channels, Arc::clone(clock))
+    capture_ring(
+        capacity_frames,
+        channels,
+        clock.sample_rate(),
+        Arc::clone(clock),
+    )
 }
 
 fn format(

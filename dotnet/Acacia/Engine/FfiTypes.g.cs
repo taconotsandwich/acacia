@@ -282,6 +282,19 @@ internal struct FfiAudioLatencyCompensationStatus
     public byte State;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioInputRead
+{
+    public ulong DeviceFrame;
+    public ulong HostTimeNanos;
+    public ulong DspSample;
+    public ulong DroppedFrames;
+    public uint Frames;
+    public uint DspSampleRate;
+    public byte Discontinuous;
+    public byte TimestampSource;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

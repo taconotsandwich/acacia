@@ -117,8 +117,9 @@ pub fn tick() {
         loop {
             let read = input.read(&mut session.scratch);
             match read {
-                Ok(0) => break,
-                Ok(frames) => {
+                Ok(read) if read.frames == 0 => break,
+                Ok(read) => {
+                    let frames = read.frames;
                     let samples = frames * channels;
                     for &value in &session.scratch[..samples] {
                         session.peak = session.peak.max(value.abs());

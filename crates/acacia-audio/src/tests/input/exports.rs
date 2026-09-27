@@ -9,13 +9,11 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
-    FfiAudioInputDiagnostics, FfiAudioInputFormat, FfiAudioInputPosition, StatusCode,
+    FfiAudioInputDiagnostics, FfiAudioInputFormat, FfiAudioInputPosition, FfiAudioInputRead,
+    StatusCode,
 };
-use crossbeam_channel::Receiver;
 
 use super::*;
-use crate::command::AudioCommand;
-use crate::config::AudioConfig;
 use crate::ffi::{
     FFI_ERROR_BOOL, acacia_audio_input_available_frames, acacia_audio_input_get_device_id,
     acacia_audio_input_get_device_name, acacia_audio_input_get_diagnostics,
@@ -25,11 +23,22 @@ use crate::ffi::{
     acacia_audio_input_open, acacia_audio_input_read, acacia_audio_input_request_permission,
     acacia_audio_input_stop, acacia_audio_input_stop_monitor,
 };
-use crate::state::AudioState;
-use crate::{BusId, Fade, FadeShape, VoiceId};
 
 const RATE: u32 = 48_000;
 const RING_FRAMES: usize = 4_800;
+
+fn read_sentinel() -> FfiAudioInputRead {
+    FfiAudioInputRead {
+        device_frame: 7,
+        host_time_nanos: 7,
+        dsp_sample: 7,
+        dropped_frames: 7,
+        frames: 7,
+        dsp_sample_rate: 7,
+        discontinuous: 7,
+        timestamp_source: 7,
+    }
+}
 
 fn text(session: u64, read: unsafe extern "C" fn(u64, *mut u8, i32) -> i32) -> String {
     // SAFETY: a null buffer with capacity 0 only asks for the length.
@@ -90,13 +99,22 @@ fn open_device(device: &[u8], device_len: i32) -> StatusCode {
     }
 }
 
-/// Reads frames into `samples` through the export.
-fn read_into(session: u64, samples: &mut [f32]) -> i32 {
+/// Reads frames into `samples` through the export, over a sentinel record.
+fn read_into(session: u64, samples: &mut [f32]) -> (StatusCode, FfiAudioInputRead) {
+    let mut read = read_sentinel();
     // SAFETY: `samples` is writable for the length passed with it.
-    unsafe { acacia_audio_input_read(session, samples.as_mut_ptr(), samples.len() as i32) }
+    let status = unsafe {
+        acacia_audio_input_read(
+            session,
+            samples.as_mut_ptr(),
+            samples.len() as i32,
+            Out::from(&mut read),
+        )
+    };
+    (status, read)
 }
 
-fn monitor_with(
+pub(super) fn monitor_with(
     session: u64,
     volume: f32,
     fade_shape: u8,
@@ -124,17 +142,8 @@ fn idle_format() -> FfiAudioInputFormat {
     }
 }
 
-fn monitor_voice(session: u64) -> Option<u32> {
-    let mut voice = 0;
-    match acacia_audio_input_get_monitor_voice(session, Out::from(&mut voice)) {
-        1 => Some(voice),
-        0 => None,
-        other => panic!("the monitor voice read gave {other}"),
-    }
-}
-
 /// A world capturing from the test ring at the clock rate.
-fn capturing_world(channels: u16) -> (World, CaptureWriter, u64) {
+pub(super) fn capturing_world(channels: u16) -> (World, CaptureWriter, u64) {
     let (writer, reader) = ring(RING_FRAMES, usize::from(channels), &clock(RATE));
     let session =
         AudioInputSession::with_capture(reader, format(RATE, channels, RATE, channels)).unwrap();
@@ -144,14 +153,6 @@ fn capturing_world(channels: u16) -> (World, CaptureWriter, u64) {
     let mut world = World::new();
     world.insert_resource(input);
     (world, writer, session)
-}
-
-/// A mono capture next to a state whose commands land on the receiver.
-fn monitored_world() -> (World, CaptureWriter, Receiver<AudioCommand>, u64) {
-    let (mut world, writer, session) = capturing_world(1);
-    let (sender, commands) = crossbeam_channel::bounded(8);
-    world.insert_resource(AudioState::new(sender, &AudioConfig::default()));
-    (world, writer, commands, session)
 }
 
 /// What the managed session behind `session` reports, read in the world.
@@ -274,13 +275,20 @@ fn a_capture_crosses_with_its_format_text_frames_and_counters() {
         writer.write(&signal);
         assert_eq!(acacia_audio_input_available_frames(session), 256);
         let mut samples = vec![0.0_f32; 256];
-        assert_eq!(read_into(session, &mut samples), 128);
-        assert_eq!(samples, signal[..256]);
-        // SAFETY: a null buffer with length 0 is never written.
+        let (status, read) = read_into(session, &mut samples);
+        assert_eq!(status, StatusCode::Ok);
         assert_eq!(
-            unsafe { acacia_audio_input_read(session, null_mut(), 0) },
-            0
+            (read.frames, read.device_frame, read.dsp_sample_rate),
+            (128, 0, RATE)
         );
+        assert_eq!(samples, signal[..256]);
+        let mut read = read_sentinel();
+        assert_eq!(
+            // SAFETY: a null buffer with length 0 is never written.
+            unsafe { acacia_audio_input_read(session, null_mut(), 0, Out::from(&mut read)) },
+            StatusCode::Ok
+        );
+        assert_eq!(read.frames, 0);
         assert_eq!(acacia_audio_input_available_frames(session), 128);
 
         let mut position = FfiAudioInputPosition {
@@ -334,20 +342,32 @@ fn bad_buffers_fail_without_reading_the_ring() {
     let (mut world, mut writer, session) = capturing_world(1);
     writer.write(&sine(64, 440.0, RATE, 1));
     enter_world(&mut world, |_| {
+        let mut read = read_sentinel();
         assert_eq!(
             // SAFETY: the export refuses the null buffer before any write.
-            unsafe { acacia_audio_input_read(session, null_mut(), 2) },
-            -1
+            unsafe { acacia_audio_input_read(session, null_mut(), 2, Out::from(&mut read)) },
+            StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: null pointer with length 2");
+        assert_eq!(read, read_sentinel());
         let mut samples = [0.0_f32; 4];
         assert_eq!(
+            // SAFETY: the export refuses the null record before reading the ring.
+            unsafe { acacia_audio_input_read(session, samples.as_mut_ptr(), 4, Out::null()) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "info: null pointer");
+        assert_eq!(samples, [0.0; 4]);
+        assert_eq!(
             // SAFETY: the export refuses the negative length before any write.
-            unsafe { acacia_audio_input_read(session, samples.as_mut_ptr(), -1) },
-            -1
+            unsafe {
+                acacia_audio_input_read(session, samples.as_mut_ptr(), -1, Out::from(&mut read))
+            },
+            StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: negative length -1");
         assert_eq!(acacia_audio_input_available_frames(session), 64);
+        assert_eq!(read, read_sentinel());
 
         assert_eq!(acacia_audio_input_get_format(session, Out::null()), -1);
         assert_eq!(peek_last_error(), "out: null pointer");
@@ -393,7 +413,7 @@ fn a_stopped_capture_reports_nothing() {
         assert_eq!(text(session, acacia_audio_input_get_device_name), "");
         assert_eq!(acacia_audio_input_available_frames(session), 0);
         let mut samples = [1.0_f32; 4];
-        assert_eq!(read_into(session, &mut samples), 0);
+        assert_eq!(read_into(session, &mut samples).0, StatusCode::Ok);
         assert_eq!(samples, [1.0; 4]);
         assert_eq!(
             acacia_audio_input_stop(session),
@@ -410,134 +430,18 @@ fn a_lost_device_fails_one_read_and_leaves_its_message() {
     writer.shared().report_lost("unplugged".to_string());
     enter_world(&mut world, |_| {
         let mut samples = [0.0_f32; 16];
-        assert_eq!(read_into(session, &mut samples), -1);
+        assert_eq!(
+            read_into(session, &mut samples).0,
+            StatusCode::InvalidArgument
+        );
         assert_eq!(peek_last_error(), "audio device lost: unplugged");
         assert_eq!(acacia_audio_input_is_capturing(session), 0);
         assert_eq!(text(session, acacia_audio_input_get_error), "unplugged");
         assert_eq!(
-            read_into(session, &mut samples),
-            0,
+            read_into(session, &mut samples).0,
+            StatusCode::Ok,
             "the loss fails one read"
         );
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn a_monitor_plays_the_capture_and_stops_behind_its_fade() {
-    let (mut world, _writer, commands, session) = monitored_world();
-    enter_world(&mut world, |_| {
-        assert_eq!(monitor_voice(session), None);
-
-        let mut voice = 0;
-        assert_eq!(
-            acacia_audio_input_monitor(session, 0, 0.5, 200, 100, 2, 20, Out::from(&mut voice)),
-            StatusCode::Ok
-        );
-        let Ok(AudioCommand::PlayStream {
-            voice_id, start, ..
-        }) = commands.try_recv()
-        else {
-            panic!("the monitor did not play a stream");
-        };
-        assert_eq!(voice_id, VoiceId(voice));
-        assert_eq!(
-            (start.bus, start.volume, start.priority),
-            (BusId(0), 0.5, 200)
-        );
-        assert_eq!(
-            start.fade_in,
-            Fade {
-                seconds: 0.1,
-                shape: FadeShape::EaseOut,
-            }
-        );
-        assert_eq!(monitor_voice(session), Some(voice));
-
-        assert_eq!(
-            acacia_audio_input_stop_monitor(session, 250, 0),
-            StatusCode::Ok
-        );
-        let Ok(AudioCommand::StopVoice { voice_id, fade }) = commands.try_recv() else {
-            panic!("the monitor voice did not stop");
-        };
-        assert_eq!(voice_id, VoiceId(voice));
-        assert_eq!(
-            fade,
-            Fade {
-                seconds: 0.25,
-                shape: FadeShape::Linear,
-            }
-        );
-        assert_eq!(monitor_voice(session), None);
-        assert_eq!(
-            acacia_audio_input_is_capturing(session),
-            1,
-            "the capture keeps running"
-        );
-        assert_eq!(
-            acacia_audio_input_stop_monitor(session, 0, 0),
-            StatusCode::Ok
-        );
-        assert!(commands.try_recv().is_err(), "no monitor stops nothing");
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn a_monitor_is_refused_before_anything_reaches_the_mixer() {
-    let (mut world, _writer, commands, session) = monitored_world();
-    enter_world(&mut world, |_| {
-        let mut voice = u32::MAX;
-
-        assert_eq!(
-            acacia_audio_input_monitor(session, 0, 1.0, 128, 0, 0, 20, Out::null()),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(peek_last_error(), "out: null pointer");
-        for (volume, fade_shape, latency_ms, error) in [
-            (
-                1.0,
-                9,
-                20,
-                "invalid audio parameter fade shape: must be in 0..=3",
-            ),
-            (
-                1.0,
-                0,
-                0,
-                "invalid audio parameter latency_ms: must be longer than zero",
-            ),
-            (
-                f32::NAN,
-                0,
-                20,
-                "invalid audio parameter volume: must be non-negative and finite",
-            ),
-        ] {
-            assert_eq!(
-                monitor_with(session, volume, fade_shape, latency_ms, &mut voice),
-                StatusCode::InvalidArgument
-            );
-            assert_eq!(peek_last_error(), error);
-        }
-        assert_eq!(
-            acacia_audio_input_stop_monitor(session, 0, 9),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(voice, u32::MAX, "no voice was written");
-        assert_eq!(monitor_voice(session), None);
-
-        assert_eq!(acacia_audio_input_stop(session), StatusCode::Ok);
-        assert_eq!(
-            monitor_with(session, 1.0, 0, 20, &mut voice),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            peek_last_error(),
-            "invalid audio parameter input: is not capturing"
-        );
-        assert!(commands.try_recv().is_err(), "nothing reached the mixer");
     })
     .expect("no world is bound");
 }
@@ -587,7 +491,10 @@ fn every_export_fails_without_the_input() {
     }
     assert_eq!(acacia_audio_input_available_frames(session), -1);
     let mut samples = [1.0_f32; 4];
-    assert_eq!(read_into(session, &mut samples), -1);
+    assert_eq!(
+        read_into(session, &mut samples).0,
+        StatusCode::InternalError
+    );
     assert_eq!(samples, [1.0; 4]);
     let mut position = FfiAudioInputPosition {
         captured: 7,

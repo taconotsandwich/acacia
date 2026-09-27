@@ -1593,11 +1593,12 @@ params = [{ name = "session", type = "u64" }]
 name = "acacia_audio_input_read"
 package = "acacia-audio"
 ffi_group = "Audio"
-returns = "i32"
+returns = "StatusCode"
 params = [
     { name = "session", type = "u64" },
     { name = "out", type = "*mut f32" },
     { name = "len", type = "i32" },
+    { name = "info", type = "*mut AudioInputRead" },
 ]
 
 [[functions]]
@@ -1907,3 +1908,19 @@ name = "acacia_audio_input_get_permission_error"
 package = "acacia-audio"
 returns = "i32"
 params = [{ name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
+
+[[types]]
+name = "AudioInputRead"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioInputRead"
+fields = [
+    { name = "device_frame", type = "u64" },
+    { name = "host_time_nanos", type = "u64" },
+    { name = "dsp_sample", type = "u64" },
+    { name = "dropped_frames", type = "u64" },
+    { name = "frames", type = "u32" },
+    { name = "dsp_sample_rate", type = "u32" },
+    { name = "discontinuous", type = "u8" },
+    { name = "timestamp_source", type = "u8" },
+]

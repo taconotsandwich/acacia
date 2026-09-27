@@ -56,3 +56,14 @@ public readonly record struct AudioInputMonitorOptions
     /// <summary>Microphone audio queued before the voice starts; the voice plays that far behind the microphone.</summary>
     public uint LatencyMs { get; init; } = 20;
 }
+
+public enum AudioInputTimestampSource : byte
+{
+    Estimated,
+    Host,
+    AudioContext,
+}
+
+public readonly record struct AudioInputRead(
+    int Frames, ulong DeviceFrame, ulong HostTimeNanos, ulong DspSample, uint DspSampleRate,
+    ulong DroppedFrames, bool Discontinuous, AudioInputTimestampSource TimestampSource);

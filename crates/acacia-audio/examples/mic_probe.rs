@@ -76,8 +76,9 @@ fn main() {
         app.update();
         loop {
             match input.read(&mut block) {
-                Ok(0) => break,
-                Ok(frames) => {
+                Ok(read) if read.frames == 0 => break,
+                Ok(read) => {
+                    let frames = read.frames;
                     for sample in &block[..frames * channels] {
                         peak = peak.max(sample.abs());
                         sum_squares += f64::from(*sample) * f64::from(*sample);

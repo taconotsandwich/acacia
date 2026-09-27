@@ -23,7 +23,8 @@ use crate::AudioError;
 use crate::clock::DspClock;
 
 use super::ring::{CaptureShared, CaptureWriter, capture_ring};
-use super::{AudioInputOptions, DeviceFormat, Opened};
+use super::timestamp::CaptureTimestamp;
+use super::{AudioInputOptions, AudioInputTimestampSource, DeviceFormat, Opened};
 
 /// Frames per posted block when `buffer_size` leaves the choice here: four
 /// render quanta, about ten milliseconds at 48 kHz.
@@ -54,12 +55,13 @@ class AcaciaCapture extends AudioWorkletProcessor {
     const channels = this.channels;
     const frames = input[0].length;
     for (let frame = 0; frame < frames; frame++) {
+      if (this.filled === 0) this.startFrame = currentFrame + frame;
       const base = this.filled * channels;
       for (let channel = 0; channel < channels; channel++) {
         this.block[base + channel] = input[Math.min(channel, input.length - 1)][frame];
       }
       if (++this.filled === this.chunkFrames) {
-        this.port.postMessage(this.block, [this.block.buffer]);
+        this.port.postMessage({ block: this.block, time: this.startFrame / sampleRate }, [this.block.buffer]);
         this.block = this.free.pop() ?? new Float32Array(this.chunkFrames * channels);
         this.filled = 0;
       }
@@ -145,7 +147,7 @@ pub(super) fn open(
         options.buffer_size
     }
     .clamp(1, u32::try_from(capacity_frames).unwrap_or(u32::MAX));
-    let (writer, reader) = capture_ring(capacity_frames, usize::from(channels), clock);
+    let (writer, reader) = capture_ring(capacity_frames, usize::from(channels), device_rate, clock);
     let mut capture = WebCapture {
         context: context.clone(),
         window: window.clone(),
@@ -408,7 +410,7 @@ fn build_graph(
     let port = node
         .port()
         .map_err(|error| format!("capture port: {}", describe(&error)))?;
-    let on_block = block_writer(port.clone(), writer, request);
+    let on_block = block_writer(port.clone(), writer, request, context.clone());
     port.set_onmessage(Some(on_block.as_ref().unchecked_ref()));
     let on_error = lost_reporter(&shared, "capture processor failed");
     node.set_onprocessorerror(Some(on_error.as_ref().unchecked_ref()));
@@ -445,10 +447,21 @@ fn block_writer(
     port: web_sys::MessagePort,
     mut writer: CaptureWriter,
     request: &StreamRequest,
+    context: web_sys::AudioContext,
 ) -> Closure<dyn FnMut(web_sys::MessageEvent)> {
     let mut scratch = vec![0.0f32; request.chunk_frames as usize * usize::from(request.channels)];
     Closure::<dyn FnMut(web_sys::MessageEvent)>::new(move |event: web_sys::MessageEvent| {
-        let Ok(block) = event.data().dyn_into::<js_sys::Float32Array>() else {
+        let data = event.data();
+        let Ok(block) = js_sys::Reflect::get(&data, &"block".into())
+            .and_then(|value| value.dyn_into::<js_sys::Float32Array>())
+        else {
+            return;
+        };
+        let Some(time) = js_sys::Reflect::get(&data, &"time".into())
+            .ok()
+            .and_then(|value| value.as_f64())
+            .filter(|value| value.is_finite() && *value >= 0.0)
+        else {
             return;
         };
         let samples = block.length() as usize;
@@ -456,7 +469,15 @@ fn block_writer(
             scratch.resize(samples, 0.0);
         }
         block.copy_to(&mut scratch[..samples]);
-        writer.write(&scratch[..samples]);
+        writer.write_at(
+            &scratch[..samples],
+            CaptureTimestamp {
+                host_time_nanos: (time * 1_000_000_000.0) as u64,
+                callback_delay_nanos: ((context.current_time() - time).max(0.0) * 1_000_000_000.0)
+                    as u64,
+                source: AudioInputTimestampSource::AudioContext,
+            },
+        );
         let _ = port.post_message_with_transferable(&block, &js_sys::Array::of1(&block.buffer()));
     })
 }

@@ -144,17 +144,18 @@ public sealed unsafe class AudioInputSession : IDisposable
     }
 
     /// <summary>
-    /// Read whole frames into <paramref name="destination"/>, interleaved at the delivered channel count, and return how
-    /// many were written. An idle input reads nothing. The read that finds the device gone closes the capture and throws once.
+    /// Read whole frames into <paramref name="destination"/>, interleaved at the delivered channel count, and return metadata
+    /// for the frames written. An idle input reads nothing. The read that finds the device gone closes the capture and throws once.
     /// </summary>
-    public int Read(Span<float> destination)
+    public AudioInputRead Read(Span<float> destination)
     {
         fixed (float* data = destination)
         {
-            int frames = NativeMethods.acacia_audio_input_read(RequireSession(), (IntPtr)data, destination.Length);
-            if (frames < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio input read failed"));
-            return frames;
+            FfiAudioInputRead read;
+            AudioInterop.Check(NativeMethods.acacia_audio_input_read(RequireSession(), (IntPtr)data, destination.Length, (IntPtr)(&read)),
+                "Audio input read failed");
+            return new(checked((int)read.Frames), read.DeviceFrame, read.HostTimeNanos, read.DspSample,
+                read.DspSampleRate, read.DroppedFrames, read.Discontinuous != 0, (AudioInputTimestampSource)read.TimestampSource);
         }
     }
 

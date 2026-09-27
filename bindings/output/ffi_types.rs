@@ -277,6 +277,19 @@ pub struct FfiAudioLatencyCompensationStatus {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioInputRead {
+    pub device_frame: u64,
+    pub host_time_nanos: u64,
+    pub dsp_sample: u64,
+    pub dropped_frames: u64,
+    pub frames: u32,
+    pub dsp_sample_rate: u32,
+    pub discontinuous: u8,
+    pub timestamp_source: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
     pub leaf_index: u32,

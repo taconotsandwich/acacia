@@ -9,7 +9,8 @@ use acacia_scripting_core::ffi::access::{
     read_resource_optional, write_resource_optional, write_world,
 };
 use acacia_scripting_core::{
-    FfiAudioInputDiagnostics, FfiAudioInputFormat, FfiAudioInputPosition, StatusCode,
+    FfiAudioInputDiagnostics, FfiAudioInputFormat, FfiAudioInputPosition, FfiAudioInputRead,
+    StatusCode,
 };
 
 use super::notices::permission_code;
@@ -233,24 +234,38 @@ pub extern "C" fn acacia_audio_input_available_frames(session: u64) -> i32 {
 }
 
 /// Read whole frames into the `len` interleaved samples at `out` and
-/// return how many frames were written. The read that finds the device
-/// gone closes the capture and fails once with the host's message.
+/// write metadata for the frames written to `info`. The read that finds the
+/// device gone closes the capture and fails once with the host's message.
 ///
 /// # Safety
 /// `out` must be null or point to `len` writable `f32` values.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_input_read(session: u64, out: *mut f32, len: i32) -> i32 {
+pub unsafe extern "C" fn acacia_audio_input_read(
+    session: u64,
+    out: *mut f32,
+    len: i32,
+    info: Out<'_, FfiAudioInputRead>,
+) -> StatusCode {
+    if info.is_null() {
+        return report("info", ArgError::Null { len: None });
+    }
     // SAFETY: the caller passes `out` as null or writable for `len` floats,
     // as this export's contract states.
     let buffer = match unsafe { abi::slice_mut(out, len) } {
         Ok(buffer) => buffer,
-        Err(err) => {
-            report("out", err);
-            return -1;
-        }
+        Err(err) => return report("out", err),
     };
-    change(session, |input| input.read(buffer))
-        .map_or(-1, |frames| i32::try_from(frames).unwrap_or(i32::MAX))
+    let result = change(session, |input| input.read(buffer)).map(|read| FfiAudioInputRead {
+        device_frame: read.device_frame,
+        host_time_nanos: read.host_time_nanos,
+        dsp_sample: read.dsp_sample,
+        dropped_frames: read.dropped_frames,
+        frames: read.frames as u32,
+        dsp_sample_rate: read.dsp_sample_rate,
+        discontinuous: u8::from(read.discontinuous),
+        timestamp_source: read.timestamp_source as u8,
+    });
+    value::write(info, result)
 }
 
 #[unsafe(no_mangle)]

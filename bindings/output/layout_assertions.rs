@@ -139,6 +139,15 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, budget_frames) == 0);
     assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, required_frames) == 4);
     assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, state) == 8);
+    assert!(std::mem::size_of::<FfiAudioInputRead>() == 48);
+    assert!(std::mem::offset_of!(FfiAudioInputRead, device_frame) == 0);
+    assert!(std::mem::offset_of!(FfiAudioInputRead, host_time_nanos) == 8);
+    assert!(std::mem::offset_of!(FfiAudioInputRead, dsp_sample) == 16);
+    assert!(std::mem::offset_of!(FfiAudioInputRead, dropped_frames) == 24);
+    assert!(std::mem::offset_of!(FfiAudioInputRead, frames) == 32);
+    assert!(std::mem::offset_of!(FfiAudioInputRead, dsp_sample_rate) == 36);
+    assert!(std::mem::offset_of!(FfiAudioInputRead, discontinuous) == 40);
+    assert!(std::mem::offset_of!(FfiAudioInputRead, timestamp_source) == 41);
     assert!(std::mem::size_of::<FfiBehaviorYield>() == 40);
     assert!(std::mem::offset_of!(FfiBehaviorYield, graph_revision) == 0);
     assert!(std::mem::offset_of!(FfiBehaviorYield, leaf_index) == 8);

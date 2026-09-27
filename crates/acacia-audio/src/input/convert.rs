@@ -7,7 +7,9 @@ use crate::resample::{
 };
 
 use super::ring::CaptureReader;
-use super::{AudioInputFormat, MAX_CHANNELS};
+use super::timestamp::CaptureBlock;
+use super::{AudioInputFormat, AudioInputRead, MAX_CHANNELS};
+use std::collections::VecDeque;
 
 pub(crate) struct Converter {
     source_rate: u32,
@@ -20,6 +22,8 @@ pub(crate) struct Converter {
     /// Device frames pulled from the ring and not yet consumed by the filter.
     staged: Vec<f32>,
     converted: Vec<f32>,
+    stamps: VecDeque<CaptureBlock>,
+    stamp_offset: usize,
 }
 
 impl Converter {
@@ -40,6 +44,8 @@ impl Converter {
             phase: 0.0,
             staged: Vec::new(),
             converted: Vec::new(),
+            stamps: VecDeque::new(),
+            stamp_offset: 0,
         }
     }
 
@@ -65,45 +71,66 @@ impl Converter {
         )))
     }
 
-    /// Convert what the ring holds into `out` and return the frames written.
-    /// Frames still inside the filter's lookahead wait for the next block.
-    pub(crate) fn read(&mut self, reader: &mut CaptureReader, out: &mut [f32]) -> usize {
-        let want = out.len() / self.output_channels;
-        let mut written = 0;
-        while written < want {
-            let start = written * self.output_channels;
-            let end = want * self.output_channels;
-            let produced = self.step(reader, &mut out[start..end]);
-            if produced == 0 {
-                break;
-            }
-            written += produced;
-        }
-        written
-    }
-
-    fn step(&mut self, reader: &mut CaptureReader, out: &mut [f32]) -> usize {
+    /// Convert one continuous span, preserving the timestamp of its first
+    /// frame. A gap flushes the old filter tail before starting a new span.
+    pub(crate) fn read(&mut self, reader: &mut CaptureReader, out: &mut [f32]) -> AudioInputRead {
         let (source_rate, output_rate) = (self.source_rate, self.output_rate);
         let (input_channels, output_channels) = (self.input_channels, self.output_channels);
         let want = out.len() / output_channels;
         let need = resample::streaming_input_frames(want, self.phase, source_rate, output_rate);
-        if self.staged.len() / input_channels < need {
+        if want == 0 {
+            return AudioInputRead::default();
+        }
+        let mut boundary = false;
+        while self.staged.len() / input_channels < need {
+            let Some(next) = reader.peek() else {
+                break;
+            };
+            if next.discontinuous {
+                if !self.staged.is_empty() {
+                    boundary = true;
+                    break;
+                }
+                self.history.clear();
+                self.phase = 0.0;
+            }
             let start = self.staged.len();
             self.staged.resize(need * input_channels, 0.0);
             let got = reader.pop_frames(&mut self.staged[start..]);
-            self.staged.truncate(start + got * input_channels);
+            self.staged.truncate(start + got.frames * input_channels);
+            if got.frames == 0 {
+                break;
+            }
+            self.stamps.push_back(CaptureBlock {
+                timestamp: got,
+                frames: got.frames,
+            });
         }
         let staged = self.staged.len() / input_channels;
-        let usable = staged.saturating_sub(resample::filter_lookahead(
-            source_rate,
-            output_rate,
-            self.phase,
-        ));
+        let lookahead = if boundary {
+            0
+        } else {
+            resample::filter_lookahead(source_rate, output_rate, self.phase)
+        };
+        let usable = staged.saturating_sub(lookahead);
         let available =
             resample::available_output_frames(usable, self.phase, source_rate, output_rate);
         let max_output_frames = want.min(available);
         if max_output_frames == 0 {
-            return 0;
+            return AudioInputRead::default();
+        }
+        let stamp = self
+            .stamps
+            .front_mut()
+            .expect("staged frames carry timestamps");
+        let mut result = stamp
+            .timestamp
+            .advance(self.stamp_offset as f64 + self.phase, source_rate);
+        if self.stamp_offset == 0 {
+            result.dropped_frames = stamp.timestamp.dropped_frames;
+            result.discontinuous = stamp.timestamp.discontinuous;
+            stamp.timestamp.dropped_frames = 0;
+            stamp.timestamp.discontinuous = false;
         }
         convert_source_format_into(
             &self.staged,
@@ -128,6 +155,22 @@ impl Converter {
         self.history.advance(&self.staged, consumed, input_channels);
         self.phase = next_source - consumed as f64;
         self.staged.drain(..consumed * input_channels);
-        rendered
+        let mut advance = consumed;
+        while advance > 0 {
+            let front = self
+                .stamps
+                .front()
+                .expect("consumed frames carry timestamps");
+            let remaining = front.frames - self.stamp_offset;
+            if advance < remaining {
+                self.stamp_offset += advance;
+                break;
+            }
+            advance -= remaining;
+            self.stamps.pop_front();
+            self.stamp_offset = 0;
+        }
+        result.frames = rendered;
+        result
     }
 }
