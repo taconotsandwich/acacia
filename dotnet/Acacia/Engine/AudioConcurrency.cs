@@ -29,22 +29,22 @@ public readonly record struct AudioConcurrencySettings
         AudioGuards.RequireFade(StealFade, nameof(StealFade));
         return new FfiAudioConcurrencySettings
         {
-            max_count = MaxCount,
-            rule = (byte)Rule,
-            limit_to_owner = LimitToOwner ? (byte)1 : (byte)0,
-            retrigger_seconds = RetriggerSeconds,
-            steal_fade_seconds = StealFade.Seconds,
-            steal_fade_shape = (byte)StealFade.Shape,
+            MaxCount = MaxCount,
+            Rule = (byte)Rule,
+            LimitToOwner = LimitToOwner ? (byte)1 : (byte)0,
+            RetriggerSeconds = RetriggerSeconds,
+            StealFadeSeconds = StealFade.Seconds,
+            StealFadeShape = (byte)StealFade.Shape,
         };
     }
 
     internal static AudioConcurrencySettings FromNative(FfiAudioConcurrencySettings value) => new()
     {
-        MaxCount = value.max_count,
-        Rule = (AudioConcurrencyRule)value.rule,
-        LimitToOwner = value.limit_to_owner != 0,
-        RetriggerSeconds = value.retrigger_seconds,
-        StealFade = new AudioFade { Seconds = value.steal_fade_seconds, Shape = (FadeShape)value.steal_fade_shape },
+        MaxCount = value.MaxCount,
+        Rule = (AudioConcurrencyRule)value.Rule,
+        LimitToOwner = value.LimitToOwner != 0,
+        RetriggerSeconds = value.RetriggerSeconds,
+        StealFade = new AudioFade { Seconds = value.StealFadeSeconds, Shape = (FadeShape)value.StealFadeShape },
     };
 }
 

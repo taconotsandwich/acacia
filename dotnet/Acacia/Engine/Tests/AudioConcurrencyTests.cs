@@ -17,9 +17,9 @@ public class AudioConcurrencyTests
             StealFade = AudioFade.SCurve(0.000125f),
         };
         Assert.Equal(16, Marshal.SizeOf<FfiAudioConcurrencySettings>());
-        Assert.Equal(12, Marshal.OffsetOf<FfiAudioConcurrencySettings>(nameof(FfiAudioConcurrencySettings.rule)).ToInt32());
+        Assert.Equal(12, Marshal.OffsetOf<FfiAudioConcurrencySettings>(nameof(FfiAudioConcurrencySettings.Rule)).ToInt32());
         Assert.Equal(value, AudioConcurrencySettings.FromNative(value.ToNative()));
-        Assert.Equal(1u, new AudioConcurrencySettings().ToNative().max_count);
+        Assert.Equal(1u, new AudioConcurrencySettings().ToNative().MaxCount);
     }
 
     [Fact]
