@@ -151,7 +151,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// <summary>Include this bus, its descendants, incoming audio paths, and returns in the solo set. Other voices keep advancing; mute and pause still apply.</summary>
     public bool Soloed
     {
-        get => AudioGuards.ReadBoolByte(NativeMethods.acacia_audio_mixer_get_bus_soloed(Id.Value), nameof(Soloed));
+        get => AudioInterop.ReadBool(NativeMethods.acacia_audio_mixer_get_bus_soloed(Id.Value), "Audio bus solo read failed");
         set => AudioInterop.Check(NativeMethods.acacia_audio_mixer_set_bus_soloed(Id.Value, value ? (byte)1 : (byte)0), "Audio bus solo change failed");
     }
 
