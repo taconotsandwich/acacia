@@ -50,6 +50,7 @@ pitch = 2.0
                 Ok(clip.clone())
             },
             |_| panic!("clip layers have no event references"),
+            |_| panic!("no snapshot instrument"),
         );
         world.insert_resource(events);
         world.insert_resource(audio);

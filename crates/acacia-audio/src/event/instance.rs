@@ -35,6 +35,7 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
+    pub(super) snapshot: super::snapshot_runtime::SnapshotState,
     pub(super) nested: super::nested::NestedState,
     pub(super) inherited: super::nested::InheritedControls,
     pub(super) effects: Vec<crate::EffectPreset>,
@@ -77,6 +78,7 @@ impl EventInstance {
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
             nested: Default::default(),
+            snapshot: Default::default(),
             inherited: Default::default(),
             effects: definition
                 .effects

@@ -17,6 +17,8 @@ mod modulation;
 mod nested;
 #[path = "runtime/routing.rs"]
 mod routing;
+#[path = "runtime/snapshots.rs"]
+mod snapshots;
 #[path = "runtime/timing.rs"]
 mod timing;
 
@@ -29,6 +31,7 @@ struct Harness {
     receiver: crossbeam_channel::Receiver<AudioCommand>,
     clips: HashMap<String, Handle<AudioClip>>,
     definitions: HashMap<String, Handle<AudioEventDefinition>>,
+    snapshots: HashMap<String, Handle<SnapshotData>>,
 }
 
 impl Harness {
@@ -39,7 +42,8 @@ impl Harness {
         let (sender, receiver) = crossbeam_channel::bounded(queue_capacity);
         let audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(&audio, &config).unwrap();
-        let engine = MixerEngine::new_from_config(&config);
+        let mut engine = MixerEngine::new_from_config(&config);
+        engine.clock = audio.clock_handle();
         let beat = BeatClock::new(engine.clock_handle());
         Self {
             events: AudioEvents::default(),
@@ -50,6 +54,7 @@ impl Harness {
             receiver,
             clips: HashMap::new(),
             definitions: HashMap::new(),
+            snapshots: HashMap::new(),
         }
     }
     fn clip(&mut self, path: &str, frames: usize) {
@@ -77,6 +82,12 @@ impl Harness {
             },
             |path| {
                 self.definitions
+                    .get(path)
+                    .cloned()
+                    .ok_or_else(|| AudioError::InvalidEvent(path.into()))
+            },
+            |path| {
+                self.snapshots
                     .get(path)
                     .cloned()
                     .ok_or_else(|| AudioError::InvalidEvent(path.into()))

@@ -31,6 +31,15 @@ fn unity() -> f32 {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Instrument {
+    /// Hold a shared snapshot until stopped, keyed off, or the optional duration
+    /// elapses. Each event owns a claim; only the last release fades the mix out.
+    /// Concurrent claims share the first activation's timing. Pause freezes the
+    /// event duration; the shared mix continues to follow the DSP clock.
+    Snapshot {
+        snapshot: String,
+        #[serde(default)]
+        duration_seconds: Option<f32>,
+    },
     /// Own one instance of another event asset. The child keeps its own bus,
     /// effects and timeline; parent gain, pitch, pause and placement are inherited.
     Nested {
@@ -64,6 +73,18 @@ pub enum Instrument {
 impl Instrument {
     pub fn validate(&self) -> Result<(), AudioError> {
         match self {
+            Self::Snapshot {
+                snapshot,
+                duration_seconds,
+            } => {
+                non_empty("snapshot", snapshot)?;
+                if duration_seconds.is_some_and(|seconds| !seconds.is_finite() || seconds <= 0.0) {
+                    return Err(AudioError::InvalidEvent(
+                        "snapshot duration must be finite and positive".into(),
+                    ));
+                }
+                Ok(())
+            }
             Self::Nested { event, parameters } => {
                 non_empty("event", event)?;
                 if parameters.len() > 64

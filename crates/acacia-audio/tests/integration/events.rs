@@ -15,6 +15,8 @@ use acacia_scripting_core::{FfiAudioModulator, FfiVec2, FfiVec3, StatusCode};
 mod effects;
 #[path = "event_layers.rs"]
 mod layers;
+#[path = "event_snapshots.rs"]
+mod snapshots;
 
 fn asset() -> u64 {
     asset_with_effects(Vec::new())
@@ -198,6 +200,7 @@ fn tick(world: &mut World) {
         &beat,
         |_| panic!("programmer clip must not require a catalog lookup"),
         |_| panic!("programmer event has no child"),
+        |_| panic!("no snapshot instrument"),
     );
     world.insert_resource(events);
     world.insert_resource(audio);

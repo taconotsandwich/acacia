@@ -50,26 +50,24 @@ pub(crate) fn audio_event_update(
             },
         );
     }
+    fn resolve<T: acacia_core::Asset>(
+        assets: &AssetServer,
+        path: &str,
+    ) -> Result<acacia_loader::Handle<T>, AudioError> {
+        if let Ok(id) = path.parse::<acacia_core::AssetId>() {
+            return Ok(assets.load(id));
+        }
+        assets
+            .load_key(path)
+            .map_err(|error| AudioError::InvalidEvent(error.to_string()))
+    }
     events.update(
         &mut state,
         &mut mixer,
         &beat,
-        |path| {
-            if let Ok(id) = path.parse::<acacia_core::AssetId>() {
-                return Ok(assets.load(id));
-            }
-            assets
-                .load_key(path)
-                .map_err(|error| AudioError::InvalidEvent(error.to_string()))
-        },
-        |path| {
-            if let Ok(id) = path.parse::<acacia_core::AssetId>() {
-                return Ok(assets.load(id));
-            }
-            assets
-                .load_key(path)
-                .map_err(|error| AudioError::InvalidEvent(error.to_string()))
-        },
+        |path| resolve(&assets, path),
+        |path| resolve(&assets, path),
+        |path| resolve(&assets, path),
     );
     for notice in events.drain_notices() {
         notices.send(notice);

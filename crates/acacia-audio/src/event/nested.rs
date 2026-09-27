@@ -69,10 +69,11 @@ impl AudioEvents {
         id: AudioEventId,
     ) -> Result<&mut EventInstance, AudioError> {
         let instance = self.instance_mut(id)?;
-        if matches!(instance.definition.instrument, Instrument::Nested { .. }) {
-            return Err(invalid(
-                "configure voice effects, sends and modulators on the nested child",
-            ));
+        if matches!(
+            instance.definition.instrument,
+            Instrument::Nested { .. } | Instrument::Snapshot { .. }
+        ) {
+            return Err(invalid("this instrument has no voices to configure"));
         }
         Ok(instance)
     }

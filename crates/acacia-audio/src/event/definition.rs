@@ -66,6 +66,7 @@ impl AudioEventDefinition {
             }
             Instrument::Single { clip } => vec![clip],
             Instrument::Nested { event, .. } => vec![event],
+            Instrument::Snapshot { snapshot, .. } => vec![snapshot],
             Instrument::Multi { clips, .. } | Instrument::Scatterer { clips, .. } => {
                 clips.iter_mut().collect()
             }
@@ -109,14 +110,16 @@ impl AudioEventDefinition {
         nested_field("fade_in", self.fade_in.validate())?;
         nested_field("fade_out", self.fade_out.validate())?;
         nested_field("instrument", self.instrument.validate())?;
-        if matches!(self.instrument, Instrument::Nested { .. })
-            && (!self.effects.is_empty()
-                || !self.sends.is_empty()
-                || !self.modulators.is_empty()
-                || self.timeline != Timeline::default())
+        if matches!(
+            self.instrument,
+            Instrument::Nested { .. } | Instrument::Snapshot { .. }
+        ) && (!self.effects.is_empty()
+            || !self.sends.is_empty()
+            || !self.modulators.is_empty()
+            || self.timeline != Timeline::default())
         {
             return Err(AudioError::InvalidEvent(
-                "nested instruments keep voice presets and timeline markers/regions on their child event"
+                "nested and snapshot instruments cannot hold voice presets or timeline markers/regions"
                     .into(),
             ));
         }

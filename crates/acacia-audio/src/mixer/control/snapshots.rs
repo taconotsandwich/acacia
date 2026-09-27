@@ -3,6 +3,31 @@ use crate::event::{EffectParamMix, SnapshotData};
 use std::collections::BTreeMap;
 
 impl AudioMixer {
+    pub(crate) fn acquire_snapshot_event(
+        &mut self,
+        owner: crate::AudioEventId,
+        data: std::sync::Arc<SnapshotData>,
+        sample: u64,
+        fade: Fade,
+    ) -> Result<(), AudioError> {
+        fade.validate()?;
+        self.validate_snapshot(&data)?;
+        self.snapshots
+            .acquire(data, owner, sample, self.sample_rate(), fade)
+    }
+
+    pub(crate) fn release_snapshot_event(
+        &mut self,
+        owner: crate::AudioEventId,
+        name: &str,
+        sample: u64,
+        fade: Fade,
+    ) -> Result<u64, AudioError> {
+        fade.validate()?;
+        self.snapshots
+            .release(name, owner, sample, self.sample_rate(), fade)
+    }
+
     pub fn register_snapshot(&mut self, snapshot: &SnapshotData) -> Result<(), AudioError> {
         self.validate_snapshot(snapshot)?;
         self.snapshots.register(snapshot);

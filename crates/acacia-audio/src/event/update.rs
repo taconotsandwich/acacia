@@ -14,6 +14,7 @@ impl AudioEvents {
         beat: &BeatClock,
         mut resolve_clip: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
         mut resolve_event: impl FnMut(&str) -> Result<Handle<super::AudioEventDefinition>, AudioError>,
+        mut resolve_snapshot: impl FnMut(&str) -> Result<Handle<super::SnapshotData>, AudioError>,
     ) {
         let pending: std::collections::HashSet<_> = self.notices.pending_marker_events().collect();
         self.retired_definitions
@@ -63,7 +64,15 @@ impl AudioEvents {
             };
             self.updating += 1;
             let first_new_id = self.next_id;
-            let result = if matches!(instance.definition.instrument, Instrument::Nested { .. }) {
+            let result = if matches!(instance.definition.instrument, Instrument::Snapshot { .. }) {
+                self.update_snapshot_instrument(
+                    id,
+                    &mut instance,
+                    mixer,
+                    beat,
+                    &mut resolve_snapshot,
+                )
+            } else if matches!(instance.definition.instrument, Instrument::Nested { .. }) {
                 self.update_nested(id, &mut instance, mixer, &mut resolve_event)
             } else {
                 self.update_instance(id, &mut instance, audio, mixer, beat, &mut resolve_clip)
@@ -358,7 +367,8 @@ impl AudioEvents {
                 }
                 Instrument::Programmer { .. }
                 | Instrument::Layered { .. }
-                | Instrument::Nested { .. } => unreachable!(),
+                | Instrument::Nested { .. }
+                | Instrument::Snapshot { .. } => unreachable!(),
             };
             instance.pending_clip = Some(resolve(path)?);
         }
@@ -380,6 +390,7 @@ impl AudioEvents {
         instance.pending_clip = None;
         instance.pending_layers.clear();
         instance.nested.pending = None;
+        instance.snapshot = Default::default();
         instance.seek = None;
         instance.programmer_clip = None;
         instance.reset_parameters();

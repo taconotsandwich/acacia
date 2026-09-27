@@ -1,11 +1,13 @@
 use super::snapshot_ramp::SnapshotRamp;
 use crate::event::{ActiveSnapshot, BlendedMix, SnapshotData, blend};
 use crate::{AudioError, Fade, FadeShape};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 struct SnapshotActivation {
     data: Arc<SnapshotData>,
+    manual: bool,
+    owners: BTreeSet<crate::AudioEventId>,
     from: f32,
     target: f32,
     started: u64,
@@ -16,6 +18,9 @@ struct SnapshotActivation {
 
 impl SnapshotActivation {
     fn weight(&self, sample: u64) -> f32 {
+        if sample < self.started {
+            return self.from;
+        }
         let weight = if self.duration == 0 {
             1.0
         } else {
@@ -62,15 +67,63 @@ impl Snapshots {
             .get(name)
             .cloned()
             .ok_or_else(|| AudioError::InvalidEvent(format!("unknown snapshot '{name}'")))?;
+        self.activate_data(data, None, sample, rate, fade)
+    }
+
+    pub fn acquire(
+        &mut self,
+        data: Arc<SnapshotData>,
+        owner: crate::AudioEventId,
+        sample: u64,
+        rate: u32,
+        fade: Fade,
+    ) -> Result<(), AudioError> {
+        self.activate_data(data, Some(owner), sample, rate, fade)
+    }
+
+    fn activate_data(
+        &mut self,
+        data: Arc<SnapshotData>,
+        owner: Option<crate::AudioEventId>,
+        sample: u64,
+        rate: u32,
+        fade: Fade,
+    ) -> Result<(), AudioError> {
+        if let Some(active) = self.active.get_mut(&data.name) {
+            if !active.owners.is_empty() && active.data != data {
+                return Err(AudioError::InvalidEvent(
+                    "active snapshot owners use a different definition".into(),
+                ));
+            }
+            if let Some(owner) = owner.filter(|_| active.target != 0.0) {
+                if active.data != data {
+                    return Err(AudioError::InvalidEvent(
+                        "snapshot definition differs from the active mix".into(),
+                    ));
+                }
+                active.owners.insert(owner);
+                return Ok(());
+            }
+        }
         self.next_order = self.next_order.saturating_add(1);
         let from = self
             .active
             .get(&data.name)
             .map_or(0.0, |active| active.weight(sample));
+        let previous = self.active.remove(&data.name);
+        let mut owners = previous
+            .as_ref()
+            .map_or_else(BTreeSet::new, |active| active.owners.clone());
+        if let Some(owner) = owner {
+            owners.insert(owner);
+        }
+        let manual = owner.is_none() || previous.is_some_and(|active| active.manual);
         self.active.insert(
             data.name.clone(),
             SnapshotActivation {
                 data,
+                manual,
+                owners,
                 from,
                 target: 1.0,
                 started: sample,
@@ -93,12 +146,46 @@ impl Snapshots {
             .active
             .get_mut(name)
             .ok_or_else(|| AudioError::InvalidEvent(format!("unknown active snapshot '{name}'")))?;
+        active.manual = false;
+        if !active.owners.is_empty() {
+            return Ok(());
+        }
+        Self::fade_out(active, sample, rate, fade);
+        Ok(())
+    }
+
+    pub fn release(
+        &mut self,
+        name: &str,
+        owner: crate::AudioEventId,
+        sample: u64,
+        rate: u32,
+        fade: Fade,
+    ) -> Result<u64, AudioError> {
+        let active = self
+            .active
+            .get_mut(name)
+            .ok_or_else(|| AudioError::InvalidEvent("snapshot owner is missing".into()))?;
+        if !active.owners.remove(&owner) {
+            return Err(AudioError::InvalidEvent("snapshot owner is missing".into()));
+        }
+        if active.manual || !active.owners.is_empty() {
+            return Ok(sample);
+        }
+        Self::fade_out(active, sample, rate, fade);
+        Ok(if active.from == 0.0 {
+            sample
+        } else {
+            sample.saturating_add(active.duration)
+        })
+    }
+
+    fn fade_out(active: &mut SnapshotActivation, sample: u64, rate: u32, fade: Fade) {
         active.from = active.weight(sample);
         active.target = 0.0;
         active.started = sample;
         active.duration = (f64::from(fade.seconds) * f64::from(rate)).round() as u64;
         active.shape = fade.shape;
-        Ok(())
     }
 
     pub fn mix(&self, sample: u64) -> BlendedMix {
