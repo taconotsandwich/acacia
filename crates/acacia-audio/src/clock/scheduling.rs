@@ -7,6 +7,26 @@ pub enum Quantization {
     NextHalfBeat,
     NextBar,
     NextBeatMultiple(u8),
+    NextWholeNote,
+    NextHalfNote,
+    NextQuarterNote,
+    NextEighthNote,
+    NextSixteenthNote,
+    NextThirtySecondNote,
+    NextDottedWholeNote,
+    NextDottedHalfNote,
+    NextDottedQuarterNote,
+    NextDottedEighthNote,
+    NextDottedSixteenthNote,
+    NextDottedThirtySecondNote,
+    NextWholeNoteTriplet,
+    NextHalfNoteTriplet,
+    NextQuarterNoteTriplet,
+    NextEighthNoteTriplet,
+    NextSixteenthNoteTriplet,
+    NextThirtySecondNoteTriplet,
+    /// The smallest named note grid: a thirty-second note.
+    NextTick,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -136,21 +156,48 @@ impl Default for BeatTracker {
 }
 
 impl BeatClock {
+    /// The first grid sample at or after the clock, anchored at its origin.
+    /// Note values use the time-signature denominator; beat and bar grids use
+    /// its pulse and numerator. Dotted values last 3/2 of a note, triplets 2/3.
+    /// Tempo-map changes preserve the grid in musical time.
     pub fn quantize(&self, quantization: Quantization) -> u64 {
         let current_sample = self.clock_sample();
-        let beat_step = match quantization {
+        let beat_unit = u32::from(self.signature().1);
+        let (numerator, denominator) = match quantization {
             Quantization::Immediate => return current_sample,
-            Quantization::NextBeat => 1.0,
-            Quantization::NextHalfBeat => 0.5,
-            Quantization::NextBar => f64::from(self.signature().0),
-            Quantization::NextBeatMultiple(multiple) => f64::from(multiple.max(1)),
+            Quantization::NextBeat => (1, 1),
+            Quantization::NextHalfBeat => (1, 2),
+            Quantization::NextBar => (u32::from(self.signature().0), 1),
+            Quantization::NextBeatMultiple(multiple) => (u32::from(multiple.max(1)), 1),
+            Quantization::NextWholeNote => (beat_unit, 1),
+            Quantization::NextHalfNote => (beat_unit, 2),
+            Quantization::NextQuarterNote => (beat_unit, 4),
+            Quantization::NextEighthNote => (beat_unit, 8),
+            Quantization::NextSixteenthNote => (beat_unit, 16),
+            Quantization::NextThirtySecondNote | Quantization::NextTick => (beat_unit, 32),
+            Quantization::NextDottedWholeNote => (beat_unit * 3, 2),
+            Quantization::NextDottedHalfNote => (beat_unit * 3, 4),
+            Quantization::NextDottedQuarterNote => (beat_unit * 3, 8),
+            Quantization::NextDottedEighthNote => (beat_unit * 3, 16),
+            Quantization::NextDottedSixteenthNote => (beat_unit * 3, 32),
+            Quantization::NextDottedThirtySecondNote => (beat_unit * 3, 64),
+            Quantization::NextWholeNoteTriplet => (beat_unit * 2, 3),
+            Quantization::NextHalfNoteTriplet => (beat_unit * 2, 6),
+            Quantization::NextQuarterNoteTriplet => (beat_unit * 2, 12),
+            Quantization::NextEighthNoteTriplet => (beat_unit * 2, 24),
+            Quantization::NextSixteenthNoteTriplet => (beat_unit * 2, 48),
+            Quantization::NextThirtySecondNoteTriplet => (beat_unit * 2, 96),
         };
+        let numerator = f64::from(numerator);
+        let denominator = f64::from(denominator);
         let current_beat = self.beat_for_sample(current_sample);
-        let mut grid_beat = (current_beat / beat_step).floor() * beat_step;
-        let mut grid_sample = self.sample_for_beat(grid_beat);
+        let mut line = (current_beat * denominator / numerator).floor();
+        let mut grid_sample = self.sample_for_beat(line * numerator / denominator);
         while grid_sample < current_sample {
-            grid_beat += beat_step;
-            grid_sample = self.sample_for_beat(grid_beat);
+            // Derive each point from its integer grid index, avoiding repeated
+            // fractional additions. next_up also makes progress beyond 2^53.
+            line = (line + 1.0).max(line.next_up());
+            grid_sample = self.sample_for_beat(line * numerator / denominator);
         }
         grid_sample
     }

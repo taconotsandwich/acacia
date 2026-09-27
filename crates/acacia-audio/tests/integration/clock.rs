@@ -23,6 +23,35 @@ fn quantize(kind: u8, multiple: u8) -> Result<(u64, f64), StatusCode> {
 }
 
 #[test]
+fn note_grids_cross_ffi_at_exact_sample_boundaries() {
+    let (mut world, _rx) = audio_world();
+    let dsp = world.resource::<AudioClock>().0.clone();
+    world.insert_resource(BeatClock::new(dsp.clone()));
+    enter_world(&mut world, |_| {
+        dsp.advance(1);
+        let periods = [
+            96_000, 48_000, 24_000, 12_000, 6_000, 3_000, 144_000, 72_000, 36_000, 18_000, 9_000,
+            4_500, 64_000, 32_000, 16_000, 8_000, 4_000, 2_000, 3_000,
+        ];
+        for (kind, expected) in (5..=23).zip(periods) {
+            assert_eq!(
+                quantize(kind, 1),
+                Ok((expected, expected as f64 / 48_000.0)),
+                "kind {kind}"
+            );
+        }
+        dsp.advance(7_999);
+        assert_eq!(quantize(20, 1).map(|(sample, _)| sample), Ok(8_000));
+        dsp.advance(1);
+        assert_eq!(quantize(20, 1).map(|(sample, _)| sample), Ok(16_000));
+        assert_eq!(acacia_audio_clock_set_signature(7, 8), StatusCode::Ok);
+        assert_eq!(quantize(7, 1).map(|(sample, _)| sample), Ok(48_000));
+        assert_eq!(quantize(24, 1), Err(StatusCode::InvalidArgument));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn managed_clock_controls_preserve_tempo_continuity_and_quantize_to_exact_samples() {
     let (mut world, _rx) = audio_world();
     let dsp = world.resource::<AudioClock>().0.clone();
