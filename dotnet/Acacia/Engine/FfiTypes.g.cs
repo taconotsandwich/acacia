@@ -14,6 +14,15 @@ public enum HandleState : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioEffectHandle
+{
+    public ulong Generation;
+    public uint TargetId;
+    public uint Slot;
+    public byte TargetKind;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioVoiceStatus
 {
     public ulong DspSample;

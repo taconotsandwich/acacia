@@ -38,6 +38,15 @@ impl FfiHandleState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioEffectHandle {
+    pub generation: u64,
+    pub target_id: u32,
+    pub slot: u32,
+    pub target_kind: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioVoiceStatus {
     pub dsp_sample: u64,
     pub position_seconds: f64,

@@ -113,14 +113,7 @@ fn missing_impulse_surfaces_an_effect_error_and_replacing_it_cancels_pending_wor
 fn prepared_impulse_survives_queue_backpressure_and_keeps_parameter_edits() {
     let (mut mixer, receiver) = controls(1);
     mixer
-        .set_effect_param(
-            crate::EffectSlot {
-                bus: BusId(0),
-                slot: 0,
-            },
-            0,
-            0.5,
-        )
+        .set_effect_param(mixer.effect_handle(BusId(0), 0).unwrap(), 0, 0.5)
         .unwrap();
     let handle = loaded(&[1.0], 48_000);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
@@ -142,13 +135,7 @@ fn prepared_impulse_survives_queue_backpressure_and_keeps_parameter_edits() {
 fn completing_an_impulse_load_preserves_live_bypass() {
     let (mut mixer, receiver) = controls(8);
     mixer
-        .set_effect_bypass(
-            crate::EffectSlot {
-                bus: BusId(0),
-                slot: 0,
-            },
-            true,
-        )
+        .set_effect_bypass(mixer.effect_handle(BusId(0), 0).unwrap(), true)
         .unwrap();
     let handle = loaded(&[0.25], 48_000);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
@@ -175,10 +162,7 @@ fn completing_an_impulse_load_preserves_live_bypass() {
 #[test]
 fn direct_impulse_assignment_respects_backpressure_and_cancels_pending_asset_load() {
     let (mut mixer, receiver) = controls(1);
-    let slot = EffectSlot {
-        bus: BusId(0),
-        slot: 0,
-    };
+    let slot = mixer.effect_handle(BusId(0), 0).unwrap();
     mixer.set_effect_param(slot, 0, 1.0).unwrap();
     let clip = loaded(&[0.5, 0.25], 48_000).get().unwrap();
     assert!(matches!(
@@ -210,10 +194,7 @@ fn direct_impulse_assignment_respects_backpressure_and_cancels_pending_asset_loa
 #[test]
 fn direct_impulse_assignment_preserves_parameters_bypass_and_rejects_other_effects() {
     let (mut mixer, receiver) = controls(8);
-    let slot = EffectSlot {
-        bus: BusId(0),
-        slot: 0,
-    };
+    let slot = mixer.effect_handle(BusId(0), 0).unwrap();
     mixer.set_effect_param(slot, 0, 0.25).unwrap();
     mixer.set_effect_bypass(slot, true).unwrap();
     let clip = loaded(&[1.0], 48_000).get().unwrap();

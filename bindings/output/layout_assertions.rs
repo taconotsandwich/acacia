@@ -8,6 +8,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiRootMotionDelta, rotation) == 12);
     assert!(std::mem::size_of::<FfiMontageHandle>() == 8);
     assert!(std::mem::offset_of!(FfiMontageHandle, id) == 0);
+    assert!(std::mem::size_of::<FfiAudioEffectHandle>() == 24);
+    assert!(std::mem::offset_of!(FfiAudioEffectHandle, generation) == 0);
+    assert!(std::mem::offset_of!(FfiAudioEffectHandle, target_id) == 8);
+    assert!(std::mem::offset_of!(FfiAudioEffectHandle, slot) == 12);
+    assert!(std::mem::offset_of!(FfiAudioEffectHandle, target_kind) == 16);
     assert!(std::mem::size_of::<FfiAudioVoiceStatus>() == 40);
     assert!(std::mem::offset_of!(FfiAudioVoiceStatus, dsp_sample) == 0);
     assert!(std::mem::offset_of!(FfiAudioVoiceStatus, position_seconds) == 8);

@@ -97,7 +97,7 @@ use mixer::MixerEngine;
 #[cfg(feature = "wav")]
 pub use mixer::capture::{AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus};
 pub use mixer::control::Sidechain;
-pub use mixer::control::{BusInfo, EffectSlot, VcaInfo};
+pub use mixer::control::{BusInfo, EffectHandle, EffectTarget, VcaInfo};
 pub use mixer::meter::BusMeterSnapshot;
 pub use mixer::{AudioDiagnosticsSnapshot, AudioMixer, CpuCost, RenderLimits};
 #[cfg(feature = "dimension-2d")]

@@ -118,14 +118,7 @@ fn snapshot_effect_overrides_restore_the_latest_base_parameter() {
     h.drain();
     assert_eq!(effect_value(&h), -12.0);
     h.mixer
-        .set_effect_param(
-            crate::EffectSlot {
-                bus: BusId(0),
-                slot: 0,
-            },
-            0,
-            -3.0,
-        )
+        .set_effect_param(h.mixer.effect_handle(BusId(0), 0).unwrap(), 0, -3.0)
         .unwrap();
     h.drain();
     assert_eq!(effect_value(&h), -12.0);
@@ -152,7 +145,10 @@ fn an_effect_replaced_under_a_snapshot_gets_its_base_back_when_the_snapshot_ends
     h.activate(snapshot);
     h.mixer.update_snapshots().unwrap();
     h.mixer.remove_effect(slot).unwrap();
-    assert_eq!(h.mixer.add_effect(BusId(0), &gain).unwrap(), slot);
+    let replacement = h.mixer.add_effect(BusId(0), &gain).unwrap();
+    assert_eq!(replacement.slot, slot.slot);
+    assert_ne!(replacement.generation, slot.generation);
+    assert!(h.mixer.effect(slot).is_none());
     h.drain();
     assert_eq!(
         effect_value(&h),

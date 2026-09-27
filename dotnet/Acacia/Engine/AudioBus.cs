@@ -157,17 +157,18 @@ public sealed class AudioBus : IEquatable<AudioBus>
     {
         if (!Enum.IsDefined(type))
             throw new ArgumentOutOfRangeException(nameof(type));
-        uint slot;
-        AudioInterop.Check(NativeMethods.acacia_audio_bus_add_effect(Id.Value, (byte)type, (IntPtr)(&slot)), "Audio effect creation failed");
-        return new AudioEffect(Id, checked((int)slot));
+        FfiAudioEffectHandle handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_add_effect(Id.Value, (byte)type, (IntPtr)(&handle)), "Audio effect creation failed");
+        return new AudioEffect(handle);
     }
 
-    public AudioEffect GetEffect(int slot)
+    public unsafe AudioEffect GetEffect(int slot)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(slot);
-        var effect = new AudioEffect(Id, slot);
-        _ = effect.Type;
-        return effect;
+        FfiAudioEffectHandle handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_get_effect(Id.Value, (uint)slot, (IntPtr)(&handle)),
+            "Audio effect lookup failed");
+        return new AudioEffect(handle);
     }
 
     public void SetSend(AudioBus target, float level, bool preFader = false)

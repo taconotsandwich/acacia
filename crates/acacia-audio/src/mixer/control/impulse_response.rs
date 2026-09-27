@@ -124,7 +124,10 @@ impl AudioMixer {
             .expect("prepared impulse response")
             .into_inner()
             .expect("game-thread owned impulse response");
-        match self.submit_impulse(EffectSlot { bus, slot }, effect) {
+        let handle = self
+            .effect_handle(bus, slot)
+            .expect("pending convolution effect");
+        match self.submit_impulse(handle, effect) {
             Ok(()) => Ok(true),
             Err(effect) => {
                 pending.prepared = Some(std::sync::Mutex::new(effect));
@@ -135,9 +138,10 @@ impl AudioMixer {
 
     pub fn set_impulse_response(
         &mut self,
-        handle: EffectSlot,
+        handle: EffectHandle,
         clip: &AudioClip,
     ) -> Result<(), AudioError> {
+        let (bus, slot) = self.validate_effect_handle(handle)?;
         if self.effect_kind(handle) != Some(DspEffectKind::ConvolutionReverb) {
             return Err(invalid(
                 "effect",
@@ -148,8 +152,8 @@ impl AudioMixer {
         let effect = self.prepare_impulse_clip(&config, clip)?;
         self.submit_impulse(handle, effect)
             .map_err(|_| AudioError::CommandQueueFull)?;
-        self.pending_impulses.remove(&(handle.bus.0, handle.slot));
-        self.set_effect_load_state(handle.bus, handle.slot, EffectLoadState::Ready);
+        self.pending_impulses.remove(&(bus.0, slot));
+        self.set_effect_load_state(bus, slot, EffectLoadState::Ready);
         Ok(())
     }
 
@@ -209,10 +213,12 @@ impl AudioMixer {
 
     fn submit_impulse(
         &self,
-        handle: EffectSlot,
+        handle: EffectHandle,
         mut effect: Box<dyn DspEffect>,
     ) -> Result<(), Box<dyn DspEffect>> {
-        let EffectSlot { bus, slot } = handle;
+        let (bus, slot) = self
+            .validate_effect_handle(handle)
+            .expect("validated convolution effect");
         let control = self
             .effect(handle)
             .expect("validated pending convolution slot");

@@ -19,6 +19,7 @@ pub(crate) struct RenderResources {
 
 #[derive(Debug, Clone)]
 pub struct EffectControl {
+    pub generation: u64,
     pub load_state: EffectLoadState,
     pub kind: DspEffectKind,
     pub bypass: bool,
@@ -29,6 +30,7 @@ pub struct EffectControl {
 impl EffectControl {
     fn from_effect(effect: &dyn DspEffect) -> Self {
         Self {
+            generation: next_effect_generation(),
             load_state: EffectLoadState::Ready,
             kind: effect.kind(),
             bypass: false,
@@ -38,6 +40,15 @@ impl EffectControl {
                 .collect(),
         }
     }
+}
+
+fn next_effect_generation() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+        value.checked_add(1)
+    })
+    .expect("audio effect generation space exhausted")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -316,7 +327,7 @@ pub use routing::Sidechain;
 mod capture;
 mod handles;
 mod loudness;
-pub use handles::EffectSlot;
+pub use handles::{EffectHandle, EffectTarget};
 #[cfg(feature = "convolution")]
 mod impulse_response;
 mod snapshots;

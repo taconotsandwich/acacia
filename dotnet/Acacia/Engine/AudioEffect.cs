@@ -2,30 +2,37 @@ namespace Acacia.Engine;
 
 public readonly record struct AudioEffect
 {
-    private readonly AudioBusId _bus;
-    private readonly int _encodedSlot;
+    private readonly FfiAudioEffectHandle _handle;
 
-    internal AudioEffect(AudioBusId bus, int slot)
+    internal AudioEffect(FfiAudioEffectHandle handle)
     {
-        _bus = bus;
-        _encodedSlot = checked(slot + 1);
+        if (handle.Generation == 0 || handle.Slot > int.MaxValue || handle.TargetKind > 1)
+            throw new ArgumentException("Audio effect handle is malformed.", nameof(handle));
+        _handle = handle;
     }
 
-    public AudioBus Bus { get { _ = RequireSlot(); return AudioMixer.GetBus(_bus); } }
-    public int Slot => RequireSlot();
+    public AudioEffectTargetKind TargetKind => (AudioEffectTargetKind)RequireHandle().TargetKind;
+    public ulong Generation => RequireHandle().Generation;
+    public int Slot => (int)RequireHandle().Slot;
+    public AudioBus Bus => TargetKind == AudioEffectTargetKind.Bus
+        ? AudioMixer.GetBus(new AudioBusId(_handle.TargetId))
+        : throw new InvalidOperationException("This effect belongs to a voice.");
+    public AudioVoice Voice => TargetKind == AudioEffectTargetKind.Voice
+        ? new AudioVoice(_handle.TargetId)
+        : throw new InvalidOperationException("This effect belongs to a bus.");
 
-    private int RequireSlot()
+    private FfiAudioEffectHandle RequireHandle()
     {
-        if (_encodedSlot == 0)
+        if (_handle.Generation == 0)
             throw new InvalidOperationException("Audio effect handle is empty.");
-        return _encodedSlot - 1;
+        return _handle;
     }
 
     public AudioEffectType Type
     {
         get
         {
-            int kind = NativeMethods.acacia_audio_bus_get_effect_type(_bus.Value, (uint)RequireSlot());
+            int kind = NativeMethods.acacia_audio_effect_get_type(RequireHandle());
             if (kind < 0 || kind > (int)AudioEffectType.Custom)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio effect type read failed"));
             return (AudioEffectType)kind;
@@ -36,14 +43,14 @@ public readonly record struct AudioEffect
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-        AudioInterop.Check(NativeMethods.acacia_audio_bus_set_effect_param(_bus.Value,
-            (uint)RequireSlot(), (uint)index, value), "Audio effect parameter change failed");
+        AudioInterop.Check(NativeMethods.acacia_audio_effect_set_param(RequireHandle(), (uint)index, value),
+            "Audio effect parameter change failed");
     }
 
     public float GetParameter(int index)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
-        float value = NativeMethods.acacia_audio_bus_get_effect_param(_bus.Value, (uint)RequireSlot(), (uint)index);
+        float value = NativeMethods.acacia_audio_effect_get_param(RequireHandle(), (uint)index);
         if (!float.IsFinite(value))
             throw new InvalidOperationException(NativeErrors.Describe("Audio effect parameter read failed"));
         return value;
@@ -53,20 +60,19 @@ public readonly record struct AudioEffect
     {
         get
         {
-            byte value = NativeMethods.acacia_audio_bus_get_effect_bypass(_bus.Value, (uint)RequireSlot());
+            byte value = NativeMethods.acacia_audio_effect_get_bypass(RequireHandle());
             if (value > 1)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio effect bypass read failed"));
             return value != 0;
         }
-        set => AudioInterop.Check(NativeMethods.acacia_audio_bus_set_effect_bypass(_bus.Value,
-            (uint)RequireSlot(), value ? (byte)1 : (byte)0), "Audio effect bypass change failed");
+        set => AudioInterop.Check(NativeMethods.acacia_audio_effect_set_bypass(RequireHandle(), value ? (byte)1 : (byte)0), "Audio effect bypass change failed");
     }
 
     public AudioEffectLoadState LoadState
     {
         get
         {
-            int state = NativeMethods.acacia_audio_bus_get_effect_load_state(_bus.Value, (uint)RequireSlot());
+            int state = NativeMethods.acacia_audio_effect_get_load_state(RequireHandle());
             if (state < 0 || state > (int)AudioEffectLoadState.Failed)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio effect load state read failed"));
             return (AudioEffectLoadState)state;
@@ -77,10 +83,9 @@ public readonly record struct AudioEffect
     {
         get
         {
-            uint bus = _bus.Value;
-            uint slot = (uint)RequireSlot();
-            return AudioInterop.ReadText(bus, (id, buffer, capacity) =>
-                NativeMethods.acacia_audio_bus_get_effect_error(id, slot, buffer, capacity));
+            var handle = RequireHandle();
+            return AudioInterop.ReadText(handle.TargetId, (_, buffer, capacity) =>
+                NativeMethods.acacia_audio_effect_get_error(handle, buffer, capacity));
         }
     }
 
@@ -89,8 +94,7 @@ public readonly record struct AudioEffect
         get
         {
             FfiAudioCpuCost value;
-            AudioInterop.Check(NativeMethods.acacia_audio_bus_get_effect_cost(_bus.Value,
-                (uint)RequireSlot(), (IntPtr)(&value)), "Audio effect cost read failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_effect_get_cost(RequireHandle(), (IntPtr)(&value)), "Audio effect cost read failed");
             return new AudioCpuCost(value.AvgMicros, value.MaxMicros);
         }
     }
@@ -98,12 +102,11 @@ public readonly record struct AudioEffect
     public void SetImpulseResponse(AudioAsset clip)
     {
         ArgumentNullException.ThrowIfNull(clip);
-        AudioInterop.Check(NativeMethods.acacia_audio_bus_set_impulse_response(_bus.Value,
-            (uint)RequireSlot(), clip.Handle), "Audio impulse response change failed");
+        AudioInterop.Check(NativeMethods.acacia_audio_effect_set_impulse_response(RequireHandle(), clip.Handle), "Audio impulse response change failed");
     }
 
-    public void Remove() => AudioInterop.Check(NativeMethods.acacia_audio_bus_remove_effect(
-        _bus.Value, (uint)RequireSlot()), "Audio effect removal failed");
+    public void Remove() => AudioInterop.Check(NativeMethods.acacia_audio_effect_remove(
+        RequireHandle()), "Audio effect removal failed");
 }
 
 
@@ -113,4 +116,10 @@ public enum AudioEffectLoadState
     NeedsImpulse = 1,
     Loading = 2,
     Failed = 3,
+}
+
+public enum AudioEffectTargetKind : byte
+{
+    Bus,
+    Voice,
 }

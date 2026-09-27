@@ -1,14 +1,50 @@
 use super::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct EffectSlot {
-    pub bus: BusId,
+pub enum EffectTarget {
+    Bus(BusId),
+    Voice(crate::VoiceId),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct EffectHandle {
+    pub target: EffectTarget,
     pub slot: usize,
+    pub generation: u64,
 }
 
 impl AudioMixer {
-    pub fn effect(&self, handle: EffectSlot) -> Option<&EffectControl> {
-        self.bus(handle.bus)?.effects.get(handle.slot)?.as_ref()
+    pub fn effect(&self, handle: EffectHandle) -> Option<&EffectControl> {
+        let EffectTarget::Bus(bus) = handle.target else {
+            return None;
+        };
+        let effect = self.bus(bus)?.effects.get(handle.slot)?.as_ref()?;
+        (effect.generation == handle.generation).then_some(effect)
+    }
+
+    pub fn effect_handle(&self, bus: BusId, slot: usize) -> Option<EffectHandle> {
+        let effect = self.bus(bus)?.effects.get(slot)?.as_ref()?;
+        Some(EffectHandle {
+            target: EffectTarget::Bus(bus),
+            slot,
+            generation: effect.generation,
+        })
+    }
+
+    pub(super) fn validate_effect_handle(
+        &self,
+        handle: EffectHandle,
+    ) -> Result<(BusId, usize), AudioError> {
+        if self.effect(handle).is_none() {
+            return Err(invalid(
+                "effect",
+                "effect handle is stale or belongs to another target",
+            ));
+        }
+        match handle.target {
+            EffectTarget::Bus(bus) => Ok((bus, handle.slot)),
+            EffectTarget::Voice(_) => unreachable!("validated bus effect"),
+        }
     }
 
     pub fn effect_count(&self, bus: BusId) -> Result<usize, AudioError> {
@@ -16,26 +52,27 @@ impl AudioMixer {
         Ok(self.buses[index].effects.iter().flatten().count())
     }
 
-    pub fn effect_kind(&self, handle: EffectSlot) -> Option<DspEffectKind> {
+    pub fn effect_kind(&self, handle: EffectHandle) -> Option<DspEffectKind> {
         self.effect(handle).map(|effect| effect.kind)
     }
 
-    pub fn effect_param(&self, handle: EffectSlot, index: usize) -> Option<f32> {
+    pub fn effect_param(&self, handle: EffectHandle, index: usize) -> Option<f32> {
         self.effect(handle)?.values.get(index).copied()
     }
 
-    pub fn effect_cost(&self, handle: EffectSlot) -> Option<CpuCost> {
-        self.bus(handle.bus)?.effect_cost(handle.slot)
+    pub fn effect_cost(&self, handle: EffectHandle) -> Option<CpuCost> {
+        let (bus, slot) = self.validate_effect_handle(handle).ok()?;
+        self.bus(bus)?.effect_cost(slot)
     }
 
     pub fn add_effect(
         &mut self,
         bus: BusId,
         config: &crate::DspEffectConfig,
-    ) -> Result<EffectSlot, AudioError> {
+    ) -> Result<EffectHandle, AudioError> {
         let slot = self.free_slot(bus)?;
         self.set_effect(bus, slot, Some(config))?;
-        Ok(EffectSlot { bus, slot })
+        Ok(self.effect_handle(bus, slot).expect("installed effect"))
     }
 
     /// Insert an effect of the game's own in the first free slot of the bus.
@@ -49,7 +86,7 @@ impl AudioMixer {
         &mut self,
         bus: BusId,
         build: impl FnOnce(usize, usize, u32) -> Box<dyn DspEffect>,
-    ) -> Result<EffectSlot, AudioError> {
+    ) -> Result<EffectHandle, AudioError> {
         let slot = self.free_slot(bus)?;
         let effect = build(
             self.resources.limits.max_frames,
@@ -63,7 +100,7 @@ impl AudioMixer {
             ));
         }
         self.install_effect(bus, slot, Some(effect), None)?;
-        Ok(EffectSlot { bus, slot })
+        Ok(self.effect_handle(bus, slot).expect("installed effect"))
     }
 
     fn free_slot(&self, bus: BusId) -> Result<usize, AudioError> {
@@ -75,17 +112,15 @@ impl AudioMixer {
             .ok_or_else(|| invalid("effect", "bus has no free effect slots"))
     }
 
-    pub fn remove_effect(&mut self, handle: EffectSlot) -> Result<(), AudioError> {
-        if self.effect(handle).is_none() {
-            return Err(invalid("effect", "no effect in slot"));
-        }
-        self.set_effect(handle.bus, handle.slot, None)
+    pub fn remove_effect(&mut self, handle: EffectHandle) -> Result<(), AudioError> {
+        let (bus, slot) = self.validate_effect_handle(handle)?;
+        self.set_effect(bus, slot, None)
     }
 
     #[cfg(not(feature = "convolution"))]
     pub fn set_impulse_response(
         &mut self,
-        _handle: EffectSlot,
+        _handle: EffectHandle,
         _clip: &crate::AudioClip,
     ) -> Result<(), AudioError> {
         Err(AudioError::UnsupportedFormat(
@@ -97,3 +132,7 @@ impl AudioMixer {
 #[cfg(test)]
 #[path = "../../tests/mixer/custom_effect.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../../tests/mixer/effect_handles.rs"]
+mod handle_tests;

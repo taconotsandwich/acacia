@@ -1,12 +1,42 @@
 use super::{mixer, value};
-use crate::{AudioError, BusId, DspEffectConfig, DspEffectKind, EffectSlot};
+use crate::{
+    AudioError, BusId, DspEffectConfig, DspEffectKind, EffectHandle, EffectTarget, VoiceId,
+};
 use acacia_scripting_core::abi::{self, Out};
-use acacia_scripting_core::{FfiAudioCpuCost, StatusCode};
+use acacia_scripting_core::{FfiAudioCpuCost, FfiAudioEffectHandle, StatusCode};
 
-fn handle(bus: u32, slot: u32) -> EffectSlot {
-    EffectSlot {
-        bus: BusId(bus),
-        slot: slot as usize,
+impl From<EffectHandle> for FfiAudioEffectHandle {
+    fn from(handle: EffectHandle) -> Self {
+        let (target_kind, target_id) = match handle.target {
+            EffectTarget::Bus(bus) => (0, bus.0),
+            EffectTarget::Voice(voice) => (1, voice.0),
+        };
+        Self {
+            generation: handle.generation,
+            target_id,
+            slot: handle.slot as u32,
+            target_kind,
+        }
+    }
+}
+
+impl TryFrom<FfiAudioEffectHandle> for EffectHandle {
+    type Error = AudioError;
+
+    fn try_from(handle: FfiAudioEffectHandle) -> Result<Self, Self::Error> {
+        let target = match handle.target_kind {
+            0 => EffectTarget::Bus(BusId(handle.target_id)),
+            1 => EffectTarget::Voice(VoiceId(handle.target_id)),
+            _ => return Err(missing_effect()),
+        };
+        if handle.generation == 0 {
+            return Err(missing_effect());
+        }
+        Ok(Self {
+            target,
+            slot: handle.slot as usize,
+            generation: handle.generation,
+        })
     }
 }
 fn missing_effect() -> AudioError {
@@ -17,62 +47,77 @@ fn missing_effect() -> AudioError {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_bus_add_effect(bus: u32, kind: u8, out: Out<'_, u32>) -> StatusCode {
+pub extern "C" fn acacia_audio_bus_add_effect(
+    bus: u32,
+    kind: u8,
+    out: Out<'_, FfiAudioEffectHandle>,
+) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
     };
     let result = mixer::change(|mixer| {
         let config = DspEffectConfig::for_kind(DspEffectKind::try_from(kind)?)?;
-        mixer
-            .add_effect(BusId(bus), &config)
-            .map(|handle| handle.slot as u32)
+        mixer.add_effect(BusId(bus), &config).map(Into::into)
     });
     value::write(out, result)
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_bus_remove_effect(bus: u32, slot: u32) -> StatusCode {
-    mixer::mutate(|mixer| mixer.remove_effect(handle(bus, slot)))
+pub extern "C" fn acacia_audio_bus_get_effect(
+    bus: u32,
+    slot: u32,
+    out: Out<'_, FfiAudioEffectHandle>,
+) -> StatusCode {
+    let result = mixer::read(|mixer| {
+        mixer
+            .effect_handle(BusId(bus), slot as usize)
+            .map(Into::into)
+            .ok_or_else(missing_effect)
+    });
+    value::write(out, result)
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_bus_set_effect_param(
-    bus: u32,
-    slot: u32,
+pub extern "C" fn acacia_audio_effect_remove(effect: FfiAudioEffectHandle) -> StatusCode {
+    mixer::mutate(|mixer| mixer.remove_effect(effect.try_into()?))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_effect_set_param(
+    effect: FfiAudioEffectHandle,
     index: u32,
     value: f32,
 ) -> StatusCode {
-    mixer::mutate(|mixer| mixer.set_effect_param(handle(bus, slot), index as usize, value))
+    mixer::mutate(|mixer| mixer.set_effect_param(effect.try_into()?, index as usize, value))
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_bus_get_effect_param(bus: u32, slot: u32, index: u32) -> f32 {
+pub extern "C" fn acacia_audio_effect_get_param(effect: FfiAudioEffectHandle, index: u32) -> f32 {
     mixer::read(|mixer| {
         mixer
-            .effect_param(handle(bus, slot), index as usize)
+            .effect_param(effect.try_into()?, index as usize)
             .ok_or_else(missing_effect)
     })
     .unwrap_or(f32::NAN)
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_bus_set_effect_bypass(
-    bus: u32,
-    slot: u32,
+pub extern "C" fn acacia_audio_effect_set_bypass(
+    effect: FfiAudioEffectHandle,
     bypass: u8,
 ) -> StatusCode {
     if bypass > 1 {
         return value::invalid("effect bypass must be 0 or 1");
     }
-    mixer::mutate(|mixer| mixer.set_effect_bypass(handle(bus, slot), bypass != 0))
+    mixer::mutate(|mixer| mixer.set_effect_bypass(effect.try_into()?, bypass != 0))
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_bus_get_effect_bypass(bus: u32, slot: u32) -> u8 {
+pub extern "C" fn acacia_audio_effect_get_bypass(effect: FfiAudioEffectHandle) -> u8 {
     mixer::read(|mixer| {
         mixer
-            .effect(handle(bus, slot))
+            .effect(effect.try_into()?)
             .map(|effect| u8::from(effect.bypass))
             .ok_or_else(missing_effect)
     })
@@ -85,10 +130,10 @@ pub extern "C" fn acacia_audio_bus_get_effect_count(bus: u32) -> i32 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_bus_get_effect_type(bus: u32, slot: u32) -> i32 {
+pub extern "C" fn acacia_audio_effect_get_type(effect: FfiAudioEffectHandle) -> i32 {
     mixer::read(|mixer| {
         mixer
-            .effect_kind(handle(bus, slot))
+            .effect_kind(effect.try_into()?)
             .map(|kind| i32::from(kind as u8))
             .ok_or_else(missing_effect)
     })
@@ -96,22 +141,23 @@ pub extern "C" fn acacia_audio_bus_get_effect_type(bus: u32, slot: u32) -> i32 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_bus_set_impulse_response(
-    bus: u32,
-    slot: u32,
+pub extern "C" fn acacia_audio_effect_set_impulse_response(
+    effect: FfiAudioEffectHandle,
     clip_handle: u64,
 ) -> StatusCode {
     let clip = match super::resolve_audio_clip_handle(clip_handle) {
         Ok(clip) => clip,
         Err(status) => return status,
     };
-    mixer::mutate(|mixer| mixer.set_impulse_response(handle(bus, slot), &clip))
+    mixer::mutate(|mixer| mixer.set_impulse_response(effect.try_into()?, &clip))
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_bus_get_effect_load_state(bus: u32, slot: u32) -> i32 {
+pub extern "C" fn acacia_audio_effect_get_load_state(effect: FfiAudioEffectHandle) -> i32 {
     mixer::read(|mixer| {
-        let effect = mixer.effect(handle(bus, slot)).ok_or_else(missing_effect)?;
+        let effect = mixer
+            .effect(effect.try_into()?)
+            .ok_or_else(missing_effect)?;
         Ok(match effect.load_state {
             crate::mixer::control::EffectLoadState::Ready => 0,
             crate::mixer::control::EffectLoadState::NeedsImpulse => 1,
@@ -125,14 +171,15 @@ pub extern "C" fn acacia_audio_bus_get_effect_load_state(bus: u32, slot: u32) ->
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_bus_get_effect_error(
-    bus: u32,
-    slot: u32,
+pub unsafe extern "C" fn acacia_audio_effect_get_error(
+    effect: FfiAudioEffectHandle,
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
     mixer::read(|mixer| {
-        let effect = mixer.effect(handle(bus, slot)).ok_or_else(missing_effect)?;
+        let effect = mixer
+            .effect(effect.try_into()?)
+            .ok_or_else(missing_effect)?;
         let message = match &effect.load_state {
             crate::mixer::control::EffectLoadState::Failed(message) => message.as_str(),
             _ => "",
@@ -145,16 +192,15 @@ pub unsafe extern "C" fn acacia_audio_bus_get_effect_error(
     .unwrap_or(-1)
 }
 
-/// What the effect in the slot costs the render thread per block.
+/// What the effect costs the render thread per block.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_bus_get_effect_cost(
-    bus: u32,
-    slot: u32,
+pub extern "C" fn acacia_audio_effect_get_cost(
+    effect: FfiAudioEffectHandle,
     out: Out<'_, FfiAudioCpuCost>,
 ) -> StatusCode {
     let result = mixer::read(|mixer| {
         let cost = mixer
-            .effect_cost(handle(bus, slot))
+            .effect_cost(effect.try_into()?)
             .ok_or_else(missing_effect)?;
         Ok(FfiAudioCpuCost {
             avg_micros: cost.avg_micros,

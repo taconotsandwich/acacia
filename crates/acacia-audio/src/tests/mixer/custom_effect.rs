@@ -152,7 +152,7 @@ impl Harness {
         output[0]
     }
 
-    fn add_scale(&mut self) -> EffectSlot {
+    fn add_scale(&mut self) -> EffectHandle {
         self.mixer
             .add_custom_effect(MASTER, |_, _, _| Scale::boxed())
             .unwrap()
@@ -181,13 +181,7 @@ fn a_custom_effect_is_built_for_the_live_output_and_tuned_like_a_built_in() {
             Scale::boxed()
         })
         .unwrap();
-    assert_eq!(
-        slot,
-        EffectSlot {
-            bus: MASTER,
-            slot: 0
-        }
-    );
+    assert_eq!(slot, h.mixer.effect_handle(MASTER, 0).unwrap());
     assert_eq!(built_for, Some((512, 2, 1_000)));
     assert_eq!(h.mixer.effect_kind(slot), Some(DspEffectKind::Custom));
     assert_eq!(h.mixer.effect_count(MASTER).unwrap(), 1);
@@ -227,7 +221,9 @@ fn a_removed_custom_effect_retires_through_the_reclaim_channel() {
     assert_eq!(h.mixer.effect_count(MASTER).unwrap(), 0);
     assert_eq!(h.engine.drain_reclaims(), 1);
     assert!(h.mixer.remove_effect(slot).is_err());
-    assert_eq!(h.add_scale(), slot, "the slot is free again");
+    let replacement = h.add_scale();
+    assert_eq!(replacement.slot, slot.slot, "the slot is free again");
+    assert_ne!(replacement.generation, slot.generation);
 }
 
 #[test]
@@ -244,8 +240,11 @@ fn snapshots_override_a_custom_parameter_from_the_moment_it_is_installed() {
 
     // A replacement starts at the override before any snapshot update.
     h.mixer.remove_effect(slot).unwrap();
-    assert_eq!(h.add_scale(), slot);
-    assert_eq!(h.mixer.effect_param(slot, 0), Some(1.0));
+    let replacement = h.add_scale();
+    assert_eq!(replacement.slot, slot.slot);
+    assert_ne!(replacement.generation, slot.generation);
+    assert_eq!(h.mixer.effect_param(slot, 0), None);
+    assert_eq!(h.mixer.effect_param(replacement, 0), Some(1.0));
     assert_eq!(h.render(), 0.25);
 
     h.mixer.deactivate_snapshot("override", Fade::NONE).unwrap();
@@ -332,10 +331,7 @@ fn every_block_times_the_mix_and_each_effect() {
         .add_custom_effect(MASTER, |_, _, _| Box::new(Sleep))
         .unwrap();
     assert_eq!(h.mixer.effect_cost(slot), Some(CpuCost::default()));
-    let empty = EffectSlot {
-        bus: MASTER,
-        slot: 1,
-    };
+    let empty = EffectHandle { slot: 1, ..slot };
     assert_eq!(h.mixer.effect_cost(empty), None);
 
     h.render();

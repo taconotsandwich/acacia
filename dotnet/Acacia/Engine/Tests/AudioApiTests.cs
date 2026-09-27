@@ -358,9 +358,15 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => empty.Remove());
         Assert.Throws<InvalidOperationException>(() => empty.Bypass = true);
         Assert.Throws<InvalidOperationException>(() => empty.SetImpulseResponse(new TestAudioAsset()));
-        var effect = new AudioEffect(AudioBusId.Master, 0);
+        var effect = new AudioEffect(new FfiAudioEffectHandle { Generation = 1, TargetId = AudioBusId.Master.Value });
         Assert.Equal(0, effect.Slot);
         Assert.Equal(AudioMixer.MasterBus, effect.Bus);
+        Assert.Equal(AudioEffectTargetKind.Bus, effect.TargetKind);
+        Assert.Equal(1UL, effect.Generation);
+        Assert.Throws<InvalidOperationException>(() => effect.Voice);
+        Assert.Throws<ArgumentException>(() => new AudioEffect(default));
+        Assert.Throws<ArgumentException>(() => new AudioEffect(new FfiAudioEffectHandle { Generation = 1, TargetKind = 255 }));
+        Assert.NotEqual(effect, new AudioEffect(new FfiAudioEffectHandle { Generation = 2, TargetId = AudioBusId.Master.Value }));
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.SetParameter(-1, 0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.SetParameter(0, float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.GetParameter(-1));

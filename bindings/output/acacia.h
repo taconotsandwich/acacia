@@ -17,6 +17,7 @@ extern "C" {
 
 typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_montage_handle acacia_montage_handle;
+typedef struct acacia_audio_effect_handle acacia_audio_effect_handle;
 typedef struct acacia_audio_voice_status acacia_audio_voice_status;
 typedef struct acacia_audio_voice_marker acacia_audio_voice_marker;
 typedef struct acacia_audio_diagnostics acacia_audio_diagnostics;
@@ -550,6 +551,13 @@ struct acacia_terrain_settings {
 
 struct acacia_montage_handle {
     uint64_t id;
+};
+
+struct acacia_audio_effect_handle {
+    uint64_t generation;
+    uint32_t target_id;
+    uint32_t slot;
+    uint8_t target_kind;
 };
 
 struct acacia_audio_voice_status {
@@ -1698,6 +1706,7 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_bus_get_effect(uint32_t bus, uint32_t slot, acacia_audio_effect_handle* out);
 acacia_status_code acacia_audio_clip_generated(uint8_t waveform, double hz, double seconds, uint32_t sample_rate, uint8_t* out_id, uint64_t* out_handle);
 acacia_status_code acacia_audio_voice_monitor_acquire(uint32_t voice_id, uint64_t* out);
 acacia_status_code acacia_audio_voice_monitor_release(uint64_t handle);
@@ -1759,18 +1768,18 @@ acacia_status_code acacia_audio_vca_find(const uint8_t* name, int32_t len, uint3
 int32_t acacia_audio_vca_get_name(uint32_t vca, uint8_t* out, int32_t capacity);
 float acacia_audio_vca_get_volume(uint32_t vca);
 acacia_status_code acacia_audio_vca_set_volume(uint32_t vca, float volume, uint32_t fade_ms, uint8_t shape);
-acacia_status_code acacia_audio_bus_add_effect(uint32_t bus, uint8_t kind, uint32_t* out);
-acacia_status_code acacia_audio_bus_remove_effect(uint32_t bus, uint32_t slot);
-acacia_status_code acacia_audio_bus_set_effect_param(uint32_t bus, uint32_t slot, uint32_t index, float value);
-float acacia_audio_bus_get_effect_param(uint32_t bus, uint32_t slot, uint32_t index);
-acacia_status_code acacia_audio_bus_set_effect_bypass(uint32_t bus, uint32_t slot, uint8_t bypass);
-uint8_t acacia_audio_bus_get_effect_bypass(uint32_t bus, uint32_t slot);
+acacia_status_code acacia_audio_bus_add_effect(uint32_t bus, uint8_t kind, acacia_audio_effect_handle* out);
+acacia_status_code acacia_audio_effect_remove(acacia_audio_effect_handle effect);
+acacia_status_code acacia_audio_effect_set_param(acacia_audio_effect_handle effect, uint32_t index, float value);
+float acacia_audio_effect_get_param(acacia_audio_effect_handle effect, uint32_t index);
+acacia_status_code acacia_audio_effect_set_bypass(acacia_audio_effect_handle effect, uint8_t bypass);
+uint8_t acacia_audio_effect_get_bypass(acacia_audio_effect_handle effect);
 int32_t acacia_audio_bus_get_effect_count(uint32_t bus);
-int32_t acacia_audio_bus_get_effect_type(uint32_t bus, uint32_t slot);
-acacia_status_code acacia_audio_bus_set_impulse_response(uint32_t bus, uint32_t slot, uint64_t clip_handle);
-int32_t acacia_audio_bus_get_effect_load_state(uint32_t bus, uint32_t slot);
-int32_t acacia_audio_bus_get_effect_error(uint32_t bus, uint32_t slot, uint8_t* out, int32_t capacity);
-acacia_status_code acacia_audio_bus_get_effect_cost(uint32_t bus, uint32_t slot, acacia_audio_cpu_cost* out);
+int32_t acacia_audio_effect_get_type(acacia_audio_effect_handle effect);
+acacia_status_code acacia_audio_effect_set_impulse_response(acacia_audio_effect_handle effect, uint64_t clip_handle);
+int32_t acacia_audio_effect_get_load_state(acacia_audio_effect_handle effect);
+int32_t acacia_audio_effect_get_error(acacia_audio_effect_handle effect, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_effect_get_cost(acacia_audio_effect_handle effect, acacia_audio_cpu_cost* out);
 acacia_status_code acacia_audio_bus_set_send(uint32_t source, uint32_t target, float level, uint8_t pre_fader);
 float acacia_audio_bus_get_send(uint32_t source, uint32_t target, uint8_t pre_fader);
 acacia_status_code acacia_audio_bus_remove_send(uint32_t source, uint32_t target, uint8_t pre_fader);

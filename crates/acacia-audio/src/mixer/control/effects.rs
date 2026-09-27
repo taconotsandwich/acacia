@@ -73,11 +73,11 @@ impl AudioMixer {
 
     pub fn set_effect_param(
         &mut self,
-        handle: EffectSlot,
+        handle: EffectHandle,
         index: usize,
         value: f32,
     ) -> Result<(), AudioError> {
-        let EffectSlot { bus, slot } = handle;
+        let (bus, slot) = self.validate_effect_handle(handle)?;
         let bus_index = self.bus_index(bus)?;
         let value = self.clamp_effect_value(bus, slot, index, value)?;
         let effective = self.clamp_effect_value(
@@ -110,10 +110,10 @@ impl AudioMixer {
 
     pub fn set_effect_bypass(
         &mut self,
-        handle: EffectSlot,
+        handle: EffectHandle,
         bypass: bool,
     ) -> Result<(), AudioError> {
-        let EffectSlot { bus, slot } = handle;
+        let (bus, slot) = self.validate_effect_handle(handle)?;
         let bus_index = self.bus_index(bus)?;
         let effect = self.buses[bus_index]
             .effects
