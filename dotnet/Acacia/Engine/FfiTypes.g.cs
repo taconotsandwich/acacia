@@ -14,6 +14,34 @@ public enum HandleState : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPcmStreamOptions
+{
+    public uint SampleRate;
+    public uint LatencyMs;
+    public uint Bus;
+    public float Volume;
+    public float FadeInSeconds;
+    public ushort Channels;
+    public byte Priority;
+    public byte FadeShape;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPcmStreamStatus
+{
+    public ulong CapacityFrames;
+    public ulong BufferedFrames;
+    public ulong WritableFrames;
+    public ulong UnderrunFrames;
+    public ulong Generation;
+    public ulong CursorGeneration;
+    public ulong ConsumedFrames;
+    public uint SampleRate;
+    public ushort Channels;
+    public byte Flags;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioFadePoint
 {
     public ulong DspSample;

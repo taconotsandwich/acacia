@@ -1,6 +1,97 @@
 # --- Static Audio functions ---
 
 [[types]]
+name = "AudioPcmStreamOptions"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioPcmStreamOptions"
+fields = [
+    { name = "sample_rate", type = "u32" },
+    { name = "latency_ms", type = "u32" },
+    { name = "bus", type = "u32" },
+    { name = "volume", type = "f32" },
+    { name = "fade_in_seconds", type = "f32" },
+    { name = "channels", type = "u16" },
+    { name = "priority", type = "u8" },
+    { name = "fade_shape", type = "u8" },
+]
+
+[[types]]
+name = "AudioPcmStreamStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioPcmStreamStatus"
+fields = [
+    { name = "capacity_frames", type = "u64" },
+    { name = "buffered_frames", type = "u64" },
+    { name = "writable_frames", type = "u64" },
+    { name = "underrun_frames", type = "u64" },
+    { name = "generation", type = "u64" },
+    { name = "cursor_generation", type = "u64" },
+    { name = "consumed_frames", type = "u64" },
+    { name = "sample_rate", type = "u32" },
+    { name = "channels", type = "u16" },
+    { name = "flags", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_pcm_stream_open"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "options", type = "*const AudioPcmStreamOptions" },
+    { name = "out", type = "*mut u64" },
+    { name = "voice", type = "*mut u32" },
+]
+doc = "Create a bounded PCM producer and normal mixer voice."
+
+[[functions]]
+name = "acacia_audio_pcm_stream_write"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "samples", type = "*const f32" },
+    { name = "len", type = "i32" },
+    { name = "written", type = "*mut u32" },
+]
+doc = "Write complete interleaved frames that fit; return accepted frames, ignoring any partial trailing frame."
+
+[[functions]]
+name = "acacia_audio_pcm_stream_get_status"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut AudioPcmStreamStatus" },
+]
+doc = "Read PCM stream format, buffer usage, underruns, generation, and playback cursor."
+
+[[functions]]
+name = "acacia_audio_pcm_stream_flush"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "generation", type = "*mut u64" },
+]
+doc = "Discard queued frames and return a fresh generation. Finished streams cannot be flushed."
+
+[[functions]]
+name = "acacia_audio_pcm_stream_finish"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+doc = "Mark end of input; the voice drains buffered audio and then finishes."
+
+[[functions]]
+name = "acacia_audio_pcm_stream_release"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+doc = "Finish and release the producer handle. Its voice drains queued audio."
+
+[[types]]
 name = "AudioFadePoint"
 kind = "struct"
 generate_ffi = true
@@ -13,6 +104,7 @@ fields = [
 
 [[functions]]
 name = "acacia_audio_set_fade_points"
+package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "target", type = "u8" },
@@ -24,6 +116,7 @@ doc = "Replace a voice (target 0) or bus (target 1) DSP-clock gain curve. Zero p
 
 [[functions]]
 name = "acacia_audio_get_fade_points"
+package = "acacia-audio"
 returns = "i32"
 params = [
     { name = "target", type = "u8" },
@@ -35,6 +128,7 @@ doc = "Return fade point count or -1 on error; a null or short output buffer is 
 
 [[functions]]
 name = "acacia_audio_add_fade_point"
+package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "target", type = "u8" },
@@ -47,6 +141,7 @@ doc = "Insert or replace a point at a DSP sample. Shape describes the outgoing t
 
 [[functions]]
 name = "acacia_audio_remove_fade_points"
+package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "target", type = "u8" },

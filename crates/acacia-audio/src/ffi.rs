@@ -55,6 +55,8 @@ pub use output::*;
 mod input;
 mod input_processing;
 mod pcm;
+mod pcm_stream;
+pub use pcm_stream::*;
 mod recording;
 pub use input::*;
 pub use input_processing::*;
@@ -162,6 +164,12 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_pcm_stream_open,
+        acacia_audio_pcm_stream_write,
+        acacia_audio_pcm_stream_get_status,
+        acacia_audio_pcm_stream_flush,
+        acacia_audio_pcm_stream_finish,
+        acacia_audio_pcm_stream_release,
         acacia_audio_set_fade_points,
         acacia_audio_get_fade_points,
         acacia_audio_add_fade_point,

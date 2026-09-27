@@ -2368,6 +2368,150 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Create a bounded PCM producer and normal mixer voice.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_pcm_stream_open")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_pcm_stream_open_native(IntPtr options, IntPtr @out, IntPtr voice);
+
+    internal static StatusCode acacia_audio_pcm_stream_open(IntPtr options, IntPtr @out, IntPtr voice)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_pcm_stream_open_native(options, @out, voice);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_pcm_stream_open_native(options, @out, voice);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_pcm_stream_open", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Write complete interleaved frames that fit; return accepted frames, ignoring any partial trailing frame.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_pcm_stream_write")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_pcm_stream_write_native(ulong id, IntPtr samples, int len, IntPtr written);
+
+    internal static StatusCode acacia_audio_pcm_stream_write(ulong id, IntPtr samples, int len, IntPtr written)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_pcm_stream_write_native(id, samples, len, written);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_pcm_stream_write_native(id, samples, len, written);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_pcm_stream_write", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read PCM stream format, buffer usage, underruns, generation, and playback cursor.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_pcm_stream_get_status")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_pcm_stream_get_status_native(ulong id, IntPtr @out);
+
+    internal static StatusCode acacia_audio_pcm_stream_get_status(ulong id, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_pcm_stream_get_status_native(id, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_pcm_stream_get_status_native(id, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_pcm_stream_get_status", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Discard queued frames and return a fresh generation. Finished streams cannot be flushed.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_pcm_stream_flush")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_pcm_stream_flush_native(ulong id, IntPtr generation);
+
+    internal static StatusCode acacia_audio_pcm_stream_flush(ulong id, IntPtr generation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_pcm_stream_flush_native(id, generation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_pcm_stream_flush_native(id, generation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_pcm_stream_flush", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Mark end of input; the voice drains buffered audio and then finishes.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_pcm_stream_finish")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_pcm_stream_finish_native(ulong id);
+
+    internal static StatusCode acacia_audio_pcm_stream_finish(ulong id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_pcm_stream_finish_native(id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_pcm_stream_finish_native(id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_pcm_stream_finish", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Finish and release the producer handle. Its voice drains queued audio.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_pcm_stream_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_pcm_stream_release_native(ulong id);
+
+    internal static StatusCode acacia_audio_pcm_stream_release(ulong id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_pcm_stream_release_native(id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_pcm_stream_release_native(id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_pcm_stream_release", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Replace a voice (target 0) or bus (target 1) DSP-clock gain curve. Zero points clears it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_fade_points")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2415,6 +2559,7 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Insert or replace a point at a DSP sample. Shape describes the outgoing transition.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_add_fade_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2437,6 +2582,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Remove fade points in the inclusive DSP sample range.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_remove_fade_points")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2459,6 +2606,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_apply_preset")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

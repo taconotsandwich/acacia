@@ -7,6 +7,7 @@ use crate::{AudioError, AudioPcmRead, AudioTimestampSource, DspClock};
 
 pub(crate) const MAX_SUBSCRIPTIONS: usize = 8;
 pub(crate) mod input;
+pub(crate) mod push;
 pub(crate) mod recording;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -222,6 +223,7 @@ pub(crate) fn validate_format(format: AudioPcmFormat) -> Result<(), AudioError> 
 #[cfg(feature = "ffi")]
 #[derive(Default)]
 pub(crate) struct ManagedSubscriptions {
+    pub(crate) streams: std::collections::BTreeMap<u64, std::sync::Mutex<push::AudioPcmStream>>,
     pub(crate) entries: std::collections::BTreeMap<u64, std::sync::Mutex<AudioPcmSubscription>>,
     pub(crate) recordings:
         std::collections::BTreeMap<u64, std::sync::Mutex<recording::AudioRecording>>,
@@ -231,6 +233,11 @@ impl acacia_ecs::Resource for ManagedSubscriptions {}
 
 #[cfg(feature = "ffi")]
 impl ManagedSubscriptions {
+    pub(crate) fn insert_stream(&mut self, stream: push::AudioPcmStream) -> u64 {
+        let id = Self::next_id();
+        self.streams.insert(id, std::sync::Mutex::new(stream));
+        id
+    }
     pub(crate) fn insert(&mut self, subscription: AudioPcmSubscription) -> u64 {
         let id = Self::next_id();
         self.entries.insert(id, std::sync::Mutex::new(subscription));

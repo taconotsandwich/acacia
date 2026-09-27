@@ -17,6 +17,8 @@ extern "C" {
 
 typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_montage_handle acacia_montage_handle;
+typedef struct acacia_audio_pcm_stream_options acacia_audio_pcm_stream_options;
+typedef struct acacia_audio_pcm_stream_status acacia_audio_pcm_stream_status;
 typedef struct acacia_audio_fade_point acacia_audio_fade_point;
 typedef struct acacia_audio_effect_parameter acacia_audio_effect_parameter;
 typedef struct acacia_audio_effect_preset acacia_audio_effect_preset;
@@ -417,6 +419,17 @@ struct acacia_billboard_renderer {
     uint8_t sort_layer;
 };
 
+struct acacia_audio_pcm_stream_options {
+    uint32_t sample_rate;
+    uint32_t latency_ms;
+    uint32_t bus;
+    float volume;
+    float fade_in_seconds;
+    uint16_t channels;
+    uint8_t priority;
+    uint8_t fade_shape;
+};
+
 struct acacia_audio_effect_parameter {
     uint32_t index;
     float value;
@@ -652,6 +665,19 @@ struct acacia_terrain_settings {
 
 struct acacia_montage_handle {
     uint64_t id;
+};
+
+struct acacia_audio_pcm_stream_status {
+    uint64_t capacity_frames;
+    uint64_t buffered_frames;
+    uint64_t writable_frames;
+    uint64_t underrun_frames;
+    uint64_t generation;
+    uint64_t cursor_generation;
+    uint64_t consumed_frames;
+    uint32_t sample_rate;
+    uint16_t channels;
+    uint8_t flags;
 };
 
 struct acacia_audio_fade_point {
@@ -1892,6 +1918,12 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_pcm_stream_open(const acacia_audio_pcm_stream_options* options, uint64_t* out, uint32_t* voice);
+acacia_status_code acacia_audio_pcm_stream_write(uint64_t id, const float* samples, int32_t len, uint32_t* written);
+acacia_status_code acacia_audio_pcm_stream_get_status(uint64_t id, acacia_audio_pcm_stream_status* out);
+acacia_status_code acacia_audio_pcm_stream_flush(uint64_t id, uint64_t* generation);
+acacia_status_code acacia_audio_pcm_stream_finish(uint64_t id);
+acacia_status_code acacia_audio_pcm_stream_release(uint64_t id);
 acacia_status_code acacia_audio_set_fade_points(uint8_t target, uint32_t id, const acacia_audio_fade_point* points, int32_t count);
 int32_t acacia_audio_get_fade_points(uint8_t target, uint32_t id, acacia_audio_fade_point* out, int32_t capacity);
 acacia_status_code acacia_audio_add_fade_point(uint8_t target, uint32_t id, uint64_t dsp_sample, float volume, uint8_t shape);

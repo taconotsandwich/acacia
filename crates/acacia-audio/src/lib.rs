@@ -128,6 +128,7 @@ pub use output::{
     AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioOutputFormat, AudioOutputStream, audio_has_error,
     probe_default_audio_output_device,
 };
+pub use pcm::push::{AudioPcmStream, AudioPcmStreamOptions, AudioPcmStreamStatus};
 pub use pcm::recording::{
     AudioRecordedClip, AudioRecording, AudioRecordingOptions, AudioRecordingStatus,
 };

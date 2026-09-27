@@ -38,6 +38,34 @@ impl FfiHandleState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioPcmStreamOptions {
+    pub sample_rate: u32,
+    pub latency_ms: u32,
+    pub bus: u32,
+    pub volume: f32,
+    pub fade_in_seconds: f32,
+    pub channels: u16,
+    pub priority: u8,
+    pub fade_shape: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioPcmStreamStatus {
+    pub capacity_frames: u64,
+    pub buffered_frames: u64,
+    pub writable_frames: u64,
+    pub underrun_frames: u64,
+    pub generation: u64,
+    pub cursor_generation: u64,
+    pub consumed_frames: u64,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub flags: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioFadePoint {
     pub dsp_sample: u64,
     pub volume: f32,

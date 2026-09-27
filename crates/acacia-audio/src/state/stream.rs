@@ -19,6 +19,45 @@ pub(crate) struct StreamPlay {
 }
 
 impl AudioState {
+    pub fn play_pcm_stream(
+        &mut self,
+        options: crate::AudioPcmStreamOptions,
+    ) -> Result<crate::AudioPcmStream, AudioError> {
+        options.validate()?;
+        validate_render_format(
+            options.sample_rate,
+            options.channels,
+            self.clock.sample_rate(),
+        )?;
+        if options.bus.0 as usize > self.runtime_config.buses.len() {
+            return Err(AudioError::InvalidBus(options.bus.0.to_string()));
+        }
+        let (producer, consumer) = crate::streaming_voice_with_latency(
+            options.sample_rate,
+            options.channels,
+            options.latency_ms,
+        )
+        .ok_or(AudioError::InvalidParameter {
+            name: "stream",
+            reason: "PCM buffer allocation failed",
+        })?;
+        let (voice, monitor) = self.play_stream(
+            consumer,
+            StreamPlay {
+                bus: options.bus,
+                volume: options.volume,
+                priority: options.priority,
+                fade_in: options.fade_in,
+            },
+        )?;
+        Ok(crate::AudioPcmStream {
+            producer,
+            voice,
+            monitor,
+            finished: false,
+        })
+    }
+
     /// Play a live stream at its own rate and width; the mixer converts it
     /// for the bus. The voice is tracked like a clip's, so its state, volume,
     /// pan, and stop work the same. It ends when the producer finishes and
