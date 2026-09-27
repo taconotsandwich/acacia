@@ -23,6 +23,8 @@ pub(crate) use lifetime::ThreadOwner;
 mod native;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use native::OutputLifetime;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use native::RecoveredOutput;
 
 use crate::clock::DspClock;
 use crate::config::AudioConfig;

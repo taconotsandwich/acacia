@@ -40,7 +40,7 @@ public static unsafe partial class Audio
         }
     }
 
-    /// <summary>Why the last output device request failed, until the next request; null when it did not.</summary>
+    /// <summary>The last device-switch or automatic-recovery failure; cleared by a new request or successful recovery. Native output loss retries the selected device, then the host default.</summary>
     public static string? OutputError
     {
         get

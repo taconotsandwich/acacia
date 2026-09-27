@@ -6,6 +6,25 @@ use crate::{
     VoiceSource, VoiceStart,
 };
 
+#[test]
+fn recoverable_notifications_do_not_kill_a_running_output() {
+    for kind in [
+        cpal::ErrorKind::Xrun,
+        cpal::ErrorKind::RealtimeDenied,
+        cpal::ErrorKind::DeviceChanged,
+    ] {
+        assert!(!requires_rebuild(kind));
+    }
+    for kind in [
+        cpal::ErrorKind::DeviceNotAvailable,
+        cpal::ErrorKind::StreamInvalidated,
+        cpal::ErrorKind::HostUnavailable,
+        cpal::ErrorKind::BackendError,
+    ] {
+        assert!(requires_rebuild(kind));
+    }
+}
+
 fn bridge() -> (
     prepared::RenderProducer,
     Arc<DeviceConsumer>,

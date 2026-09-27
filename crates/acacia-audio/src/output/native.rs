@@ -1,13 +1,25 @@
 use super::*;
 
-struct SwitchRequest {
-    config: AudioConfig,
-    reply: std::sync::mpsc::SyncSender<Result<AudioOutputFormat, String>>,
+enum SwitchRequest {
+    Switch {
+        config: AudioConfig,
+        reply: std::sync::mpsc::SyncSender<Result<AudioOutputFormat, String>>,
+    },
+    Recover {
+        config: AudioConfig,
+        reply: std::sync::mpsc::SyncSender<Result<RecoveredOutput, String>>,
+    },
+}
+
+pub(crate) struct RecoveredOutput {
+    pub(crate) format: AudioOutputFormat,
+    pub(crate) device: Option<String>,
 }
 
 pub(crate) struct OutputLifetime {
     _owner: ThreadOwner,
     requests: crossbeam_channel::Sender<SwitchRequest>,
+    consumer: Arc<device::DeviceConsumer>,
 }
 
 impl OutputLifetime {
@@ -17,17 +29,28 @@ impl OutputLifetime {
         control: AudioRuntimeControl,
         clock: Option<Arc<DspClock>>,
     ) -> Result<(Self, OutputResources), String> {
-        let (owner, resources, requests) = ThreadOwner::spawn_service(
+        let (owner, (resources, consumer), requests) = ThreadOwner::spawn_service(
             "acacia-audio-output",
-            move || AudioOutputStream::open(&config, diagnostics, control, clock),
-            |output: &mut AudioOutputStream, request: SwitchRequest| {
-                let _ = request.reply.send(output.switch_device(&request.config));
+            move || {
+                let (output, resources) =
+                    AudioOutputStream::open(&config, diagnostics, control, clock)?;
+                let consumer = output.consumer.clone();
+                Ok((output, (resources, consumer)))
+            },
+            |output: &mut AudioOutputStream, request: SwitchRequest| match request {
+                SwitchRequest::Switch { config, reply } => {
+                    let _ = reply.send(output.switch_device(&config));
+                }
+                SwitchRequest::Recover { config, reply } => {
+                    let _ = reply.send(recover(&config, |config| output.switch_device(config)));
+                }
             },
         )?;
         Ok((
             Self {
                 _owner: owner,
                 requests,
+                consumer,
             },
             resources,
         ))
@@ -36,7 +59,7 @@ impl OutputLifetime {
     pub(crate) fn switch_device(&self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
         let (reply, response) = std::sync::mpsc::sync_channel(1);
         self.requests
-            .send(SwitchRequest {
+            .send(SwitchRequest::Switch {
                 config: config.clone(),
                 reply,
             })
@@ -45,4 +68,51 @@ impl OutputLifetime {
             .recv()
             .map_err(|_| "audio output owner stopped during device switch".to_owned())?
     }
+
+    pub(crate) fn has_error(&self) -> bool {
+        self.consumer.has_error()
+    }
+
+    pub(crate) fn begin_recovery(
+        &self,
+        config: &AudioConfig,
+    ) -> Result<std::sync::mpsc::Receiver<Result<RecoveredOutput, String>>, String> {
+        let (reply, response) = std::sync::mpsc::sync_channel(1);
+        self.requests
+            .try_send(SwitchRequest::Recover {
+                config: config.clone(),
+                reply,
+            })
+            .map_err(|error| format!("could not queue output recovery: {error}"))?;
+        Ok(response)
+    }
 }
+
+fn recover(
+    config: &AudioConfig,
+    mut open: impl FnMut(&AudioConfig) -> Result<AudioOutputFormat, String>,
+) -> Result<RecoveredOutput, String> {
+    match open(config) {
+        Ok(format) => Ok(RecoveredOutput {
+            format,
+            device: config.output_device.clone(),
+        }),
+        Err(error) if config.output_device.is_some() => {
+            let fallback = AudioConfig {
+                output_device: None,
+                ..config.clone()
+            };
+            open(&fallback)
+                .map(|format| RecoveredOutput {
+                    format,
+                    device: None,
+                })
+                .map_err(|fallback| format!("{error}; default output also failed: {fallback}"))
+        }
+        Err(error) => Err(error),
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/output/recovery.rs"]
+mod tests;

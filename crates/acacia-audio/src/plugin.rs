@@ -56,6 +56,8 @@ use spatial_systems::{
 
 pub(crate) mod output;
 mod process;
+#[cfg(not(target_arch = "wasm32"))]
+mod recovery;
 mod runtime;
 pub use output::switch_audio_output_device;
 use process::process_lifetime_audio_runtime;

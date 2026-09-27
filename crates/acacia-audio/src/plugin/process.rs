@@ -5,6 +5,8 @@ static PROCESS_AUDIO_RUNTIME: Mutex<Option<ProcessRuntime>> = Mutex::new(None);
 struct ProcessRuntime {
     handles: AudioRuntimeHandles,
     output: OutputLifetime,
+    #[cfg(not(target_arch = "wasm32"))]
+    recovery: super::recovery::Recovery,
 }
 
 pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRuntimeHandles {
@@ -59,6 +61,8 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
             *process = Some(ProcessRuntime {
                 handles: runtime.clone(),
                 output: stream,
+                #[cfg(not(target_arch = "wasm32"))]
+                recovery: Default::default(),
             });
             runtime
         }
@@ -116,7 +120,20 @@ pub(super) fn reopen_output(
         if !owns(runtime, control, generation) {
             return Err("the audio output belongs to another runtime".to_string());
         }
-        let format = runtime.output.switch_device(config)?;
+        let opened = runtime.output.switch_device(config);
+        // The owner processes requests in order. A queued recovery may have
+        // succeeded before a manual request that then failed; retain that
+        // actual output instead of discarding its completion and stale metadata.
+        if let Some(super::recovery::RecoveryEvent::Restored(output)) =
+            runtime.recovery.poll(std::time::Instant::now(), false, || {
+                unreachable!("a healthy poll cannot start recovery")
+            })
+        {
+            runtime.handles.output = Some(output.format);
+            runtime.handles.effective_config.output_device = output.device;
+        }
+        runtime.recovery.reset();
+        let format = opened?;
         runtime.handles.output = Some(format);
         runtime.handles.effective_config.output_device = config.output_device.clone();
         return Ok(runtime.handles.clone());
@@ -141,8 +158,34 @@ pub(super) fn reopen_output(
     *process = Some(ProcessRuntime {
         handles: handles.clone(),
         output: stream,
+        recovery: Default::default(),
     });
     Ok(handles)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn poll_output_recovery(
+    control: &AudioRuntimeControl,
+    generation: u64,
+) -> Option<super::recovery::RecoveryEvent> {
+    let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
+    let runtime = process
+        .as_mut()
+        .filter(|runtime| owns(runtime, control, generation))?;
+    let result = runtime.recovery.poll(
+        std::time::Instant::now(),
+        runtime.output.has_error(),
+        || {
+            runtime
+                .output
+                .begin_recovery(&runtime.handles.effective_config)
+        },
+    );
+    if let Some(super::recovery::RecoveryEvent::Restored(output)) = &result {
+        runtime.handles.output = Some(output.format.clone());
+        runtime.handles.effective_config.output_device = output.device.clone();
+    }
+    result
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -152,6 +195,21 @@ pub(super) fn has_runtime(control: &AudioRuntimeControl, generation: u64) -> boo
         .expect("process audio runtime")
         .as_ref()
         .is_some_and(|runtime| owns(runtime, control, generation))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn current_output(
+    control: &AudioRuntimeControl,
+    generation: u64,
+) -> Option<crate::output::RecoveredOutput> {
+    let process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
+    let runtime = process
+        .as_ref()
+        .filter(|runtime| owns(runtime, control, generation) && !runtime.output.has_error())?;
+    Some(crate::output::RecoveredOutput {
+        format: runtime.handles.output.clone()?,
+        device: runtime.handles.effective_config.output_device.clone(),
+    })
 }
 
 // Compare the installed owner's generation: request_stop_all may already

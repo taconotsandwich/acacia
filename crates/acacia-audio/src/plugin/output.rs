@@ -63,6 +63,15 @@ fn switch_output(world: &mut World, device: Option<&str>) -> Result<(), AudioErr
         Ok(handles) => (handles, None),
         Err(error) => {
             if existing {
+                let current = process::current_output(&control, generation);
+                if let Some(state) = world.get_resource_mut::<AudioState>() {
+                    if let Some(current) = current {
+                        state.set_output_format(Some(current.format));
+                        state.set_output_device(current.device);
+                    } else {
+                        state.set_output_format(None);
+                    }
+                }
                 return Err(AudioError::Device(error));
             }
             let fallback = previous
@@ -151,10 +160,13 @@ pub(crate) fn audio_output_switch(
     state: Option<ResMut<'_, AudioState>>,
     mut commands: Commands<'_>,
 ) {
-    if let Some(mut state) = state
-        && let Some(device) = state.take_output_request()
-    {
-        commands.add(SwitchOutputDevice { device });
+    if let Some(mut state) = state {
+        if let Some(device) = state.take_output_request() {
+            commands.add(SwitchOutputDevice { device });
+        } else {
+            #[cfg(not(target_arch = "wasm32"))]
+            commands.add(super::recovery::PollOutputRecovery);
+        }
     }
 }
 

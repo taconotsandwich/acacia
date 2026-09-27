@@ -31,6 +31,16 @@ struct Playback {
 }
 
 impl DeviceConsumer {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn has_error(&self) -> bool {
+        self.active.load(Ordering::Acquire) & 1 != 0
+    }
+
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(super) fn fail_active_device(&self) {
+        self.report_error(self.active.load(Ordering::Acquire) >> 1);
+    }
+
     pub(super) fn new(
         consumer: prepared::PreparedConsumer,
         format: crate::AudioPcmFormat,
@@ -121,6 +131,7 @@ impl DeviceStream {
         ACTIVE_OUTPUT.store(self.port << 1, Ordering::Release);
         if self.failed.load(Ordering::Acquire) {
             consumer.report_error(self.port);
+            return Err("audio stream failed during activation".into());
         }
         Ok(())
     }
@@ -169,6 +180,12 @@ pub(super) fn build_stream(
             consumer.diagnostics.record_output_underrun(missing as u64);
         },
         move |error| {
+            if !requires_rebuild(error.kind()) {
+                if error.kind() == cpal::ErrorKind::Xrun {
+                    error_consumer.diagnostics.record_host_xrun();
+                }
+                return;
+            }
             eprintln!("audio stream error: {error}");
             error_flag.store(true, Ordering::Release);
             error_consumer.report_error(port);
@@ -181,6 +198,13 @@ pub(super) fn build_stream(
         #[cfg(not(target_arch = "wasm32"))]
         source_frames,
     })
+}
+
+fn requires_rebuild(kind: cpal::ErrorKind) -> bool {
+    !matches!(
+        kind,
+        cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied | cpal::ErrorKind::DeviceChanged
+    )
 }
 
 pub(super) struct DeviceSpec {
@@ -285,10 +309,9 @@ impl AudioOutputStream {
                 .consumer
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            self.consumer.active.store(
-                previous | u64::from(self._stream.failed.load(Ordering::Acquire)),
-                Ordering::Release,
-            );
+            let previous = previous | u64::from(self._stream.failed.load(Ordering::Acquire));
+            self.consumer.active.store(previous, Ordering::Release);
+            ACTIVE_OUTPUT.store(previous, Ordering::Release);
             return Err(error);
         }
         self._stream = stream;

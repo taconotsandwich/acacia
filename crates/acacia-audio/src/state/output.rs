@@ -52,7 +52,9 @@ impl AudioState {
         Ok(())
     }
 
-    /// Why the last output request failed, until the next request.
+    /// The last device-switch or automatic-recovery failure. Cleared by a new
+    /// explicit request or successful recovery. Native output loss retries the
+    /// selected device, then the host default, without resetting the mixer.
     pub fn output_error(&self) -> Option<&str> {
         self.output_error.as_deref()
     }

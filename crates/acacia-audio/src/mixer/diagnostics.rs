@@ -83,6 +83,13 @@ impl AudioDiagnostics {
         self.inner.render.record(elapsed);
     }
 
+    pub(crate) fn record_host_xrun(&self) {
+        // CPAL reports the event without a missing-frame count.
+        self.inner
+            .output_starvations
+            .fetch_add(1, Ordering::Relaxed);
+    }
+
     pub(crate) fn record_output_underrun(&self, frames: u64) {
         if frames != 0 {
             self.inner
