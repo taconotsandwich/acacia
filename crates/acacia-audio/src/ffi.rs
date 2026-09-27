@@ -41,6 +41,8 @@ pub(crate) fn status_from_audio_error(
 }
 
 mod bus_cost;
+mod clip_metadata;
+pub use clip_metadata::*;
 mod fade_points;
 pub use bus_cost::*;
 mod preset;
@@ -175,6 +177,11 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_get_stream_buffers,
         acacia_audio_mixer_get_bus_soloed,
         acacia_audio_mixer_get_bus_cost,
+        acacia_audio_clip_get_cue_count,
+        acacia_audio_clip_get_loop_count,
+        acacia_audio_clip_get_cue,
+        acacia_audio_clip_get_cue_text,
+        acacia_audio_clip_get_loop,
         acacia_audio_mixer_set_bus_soloed,
         acacia_audio_set_stream_buffers,
         acacia_audio_play_oscillator_at,

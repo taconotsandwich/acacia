@@ -100,6 +100,7 @@ fn play_rejects_clip_with_mismatched_load_type() {
         let handle = Handle::<AudioClip>::new(AssetId::new());
         handle.set_loading();
         assert!(handle.set_loaded(AudioClip {
+            metadata: Default::default(),
             load_type: AudioClipLoadType::Streaming,
             data: AudioClipData::Buffer(Arc::from([0.0f32, 0.0].as_slice())),
             sample_rate: 48_000,

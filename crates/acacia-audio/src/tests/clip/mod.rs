@@ -4,6 +4,7 @@ use std::sync::Arc;
 #[test]
 fn audio_clip_is_asset() {
     let clip = AudioClip {
+        metadata: Default::default(),
         load_type: AudioClipLoadType::Buffer,
         data: AudioClipData::Buffer(Arc::from(vec![0.0f32; 44100].as_slice())),
         sample_rate: 44100,

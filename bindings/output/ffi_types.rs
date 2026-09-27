@@ -38,6 +38,25 @@ impl FfiHandleState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioCue {
+    pub frame: u64,
+    pub id: u32,
+    pub reserved: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioSampleLoop {
+    pub start: u64,
+    pub end: u64,
+    pub id: u32,
+    pub kind: u32,
+    pub fraction: u32,
+    pub play_count: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioBusCpuCost {
     pub exclusive_avg_micros: u64,
     pub exclusive_max_micros: u64,

@@ -14,6 +14,25 @@ public enum HandleState : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioCue
+{
+    public ulong Frame;
+    public uint Id;
+    public uint Reserved;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioSampleLoop
+{
+    public ulong Start;
+    public ulong End;
+    public uint Id;
+    public uint Kind;
+    public uint Fraction;
+    public uint PlayCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioBusCpuCost
 {
     public ulong ExclusiveAvgMicros;

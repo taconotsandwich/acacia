@@ -1,0 +1,148 @@
+use crate::{AudioClipLoadType, AudioClipMetadata, AudioCodec};
+use acacia_loader::{AssetLoader, LoadContext};
+
+fn chunk(id: &[u8; 4], data: &[u8]) -> Vec<u8> {
+    let mut bytes = id.to_vec();
+    bytes.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(data);
+    if !data.len().is_multiple_of(2) {
+        bytes.push(0);
+    }
+    bytes
+}
+
+fn words(values: &[u32]) -> Vec<u8> {
+    values
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect()
+}
+
+fn wav(extra: &[u8]) -> Vec<u8> {
+    let mut payload = b"WAVE".to_vec();
+    payload.extend(chunk(b"JUNK", &[1, 2, 3]));
+    let mut format = Vec::new();
+    format.extend(1u16.to_le_bytes());
+    format.extend(2u16.to_le_bytes());
+    format.extend(1000u32.to_le_bytes());
+    format.extend(4000u32.to_le_bytes());
+    format.extend(4u16.to_le_bytes());
+    format.extend(16u16.to_le_bytes());
+    payload.extend(chunk(b"fmt ", &format));
+    payload.extend(chunk(b"data", &[0; 400]));
+    payload.extend(extra);
+    chunk(b"RIFF", &payload)
+}
+
+fn metadata() -> Vec<u8> {
+    let mut list = b"adtl".to_vec();
+    let mut label = words(&[7]);
+    label.extend(b"Chorus\0");
+    list.extend(chunk(b"labl", &label));
+    let mut note = words(&[7]);
+    note.extend(b"Sing\0");
+    list.extend(chunk(b"note", &note));
+    let mut result = chunk(b"LIST", &list);
+    let data = u32::from_le_bytes(*b"data");
+    result.extend(chunk(
+        b"cue ",
+        &words(&[2, 7, 999, data, 0, 0, 40, 3, 0, data, 0, 0, 10]),
+    ));
+    result.extend(chunk(
+        b"smpl",
+        &words(&[
+            0, 0, 0, 60, 0, 0, 0, 2, 0, 7, 0, 40, 79, 0, 0, 8, 1, 20, 29, 0x80000000, 3,
+        ]),
+    ));
+    result
+}
+
+#[test]
+fn cues_labels_and_sample_loops_survive_raw_buffered_and_streamed_imports() {
+    let source = wav(&metadata());
+    let parsed = AudioClipMetadata::from_wav(&source, 100).unwrap();
+    assert_eq!(
+        parsed
+            .cues
+            .iter()
+            .map(|cue| (cue.id, cue.frame))
+            .collect::<Vec<_>>(),
+        [(3, 10), (7, 40)]
+    );
+    assert_eq!(parsed.cues[1].label, "Chorus");
+    assert_eq!(parsed.cues[1].note, "Sing");
+    assert_eq!((parsed.loops[0].start, parsed.loops[0].end), (40, 80));
+    assert_eq!(
+        (
+            parsed.loops[1].kind,
+            parsed.loops[1].fraction,
+            parsed.loops[1].play_count
+        ),
+        (1, 0x80000000, 3)
+    );
+    let mut ctx = LoadContext::new(acacia_core::AssetId::new());
+    let raw = crate::stream::wav::WavLoader
+        .load(&source, &mut ctx)
+        .unwrap();
+    assert_eq!(*raw.metadata, parsed);
+    for load_type in [AudioClipLoadType::Buffer, AudioClipLoadType::Streaming] {
+        let mut imported = Vec::new();
+        crate::stream::imported::write_imported_audio_header(
+            AudioCodec::Wav,
+            load_type,
+            1000,
+            2,
+            100,
+            source.len(),
+            &mut imported,
+        )
+        .unwrap();
+        imported.extend(&source);
+        let clip = crate::stream::wav::WavLoader
+            .load(&imported, &mut ctx)
+            .unwrap();
+        assert_eq!(*clip.metadata, parsed);
+        assert_eq!(clip.load_type, load_type);
+    }
+}
+
+#[test]
+fn malformed_lengths_counts_positions_and_duplicate_ids_are_rejected() {
+    let source = wav(&metadata());
+    for end in 0..source.len() {
+        assert!(
+            AudioClipMetadata::from_wav(&source[..end], 100).is_err(),
+            "truncation {end}"
+        );
+    }
+    let data = u32::from_le_bytes(*b"data");
+    for extra in [
+        chunk(b"cue ", &words(&[u32::MAX])),
+        chunk(b"cue ", &words(&[1, 1, 0, data, 0, 0, 100])),
+        chunk(b"cue ", &words(&[1, 1, 0, data, 1, 0, 0])),
+        chunk(
+            b"cue ",
+            &words(&[2, 1, 0, data, 0, 0, 10, 1, 0, data, 0, 0, 20]),
+        ),
+        chunk(
+            b"smpl",
+            &words(&[0, 0, 0, 60, 0, 0, 0, 1, 0, 1, 0, 40, 100, 0, 0]),
+        ),
+        chunk(b"smpl", &words(&[0, 0, 0, 60, 0, 0, 0, 0, 1])),
+    ] {
+        assert!(AudioClipMetadata::from_wav(&wav(&extra), 100).is_err());
+    }
+}
+
+#[test]
+fn unrelated_chunks_and_bytes_outside_riff_do_not_create_metadata() {
+    let mut bytes = wav(&chunk(b"LIST", b"INFO"));
+    bytes.extend(metadata());
+    assert_eq!(
+        AudioClipMetadata::from_wav(&bytes, 100).unwrap(),
+        AudioClipMetadata::default()
+    );
+    let mut no_pad = chunk(b"JUNK", &[1]);
+    no_pad.pop();
+    assert!(AudioClipMetadata::from_wav(&wav(&no_pad), 100).is_err());
+}

@@ -24,14 +24,20 @@ public sealed class AudioClipAssetTests
         Assert.Equal(1, clip.Channels);
         Assert.Equal(48_000, clip.SampleRate);
         Assert.Equal(AudioClipLoadType.Buffer, clip.LoadType);
+        Assert.Empty(clip.Cues);
+        Assert.Empty(clip.SampleLoops);
         handle.Dispose();
         Assert.Throws<ObjectDisposedException>(() => handle.Asset);
         Assert.Throws<InvalidOperationException>(() => clip.Duration);
+        Assert.Throws<InvalidOperationException>(() => clip.Cues);
+        Assert.Throws<InvalidOperationException>(() => clip.SampleLoops);
     }
 
     [Fact]
     public void InvalidGenerationParametersAreRejected()
     {
+        Assert.Equal(16, System.Runtime.InteropServices.Marshal.SizeOf<FfiAudioCue>());
+        Assert.Equal(32, System.Runtime.InteropServices.Marshal.SizeOf<FfiAudioSampleLoop>());
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Generated((AudioWaveform)255, 440, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Generated(AudioWaveform.Sine, double.NaN, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Generated(AudioWaveform.Sine, -1, 1));

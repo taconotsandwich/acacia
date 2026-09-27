@@ -8,6 +8,101 @@ use acacia_scripting_core::{
     ffi::world_ptr::enter_world,
 };
 
+/// Copy cue `index`'s text of `kind` into `out`, or query its length when
+/// `out` is `None`.
+fn cue_text(handle: u64, kind: u8, out: Option<&mut [u8]>, capacity: i32) -> i32 {
+    let out = out.map_or(std::ptr::null_mut(), <[u8]>::as_mut_ptr);
+    // SAFETY: `out` is null or a live buffer of at least `capacity` bytes.
+    unsafe { acacia_audio::ffi::acacia_audio_clip_get_cue_text(handle, 0, kind, out, capacity) }
+}
+
+#[test]
+fn clip_metadata_roundtrips_and_rejects_invalid_reads_without_overwriting_outputs() {
+    use acacia_audio::ffi::*;
+    use acacia_audio::{AudioClipMetadata, AudioCue, AudioSampleLoop};
+    use acacia_loader::handle::{Handle, UntypedHandle};
+    use acacia_scripting_core::assets::alloc_asset_handle;
+    use acacia_scripting_core::{FfiAudioCue, FfiAudioSampleLoop};
+
+    use super::support::kept;
+    let mut clip = AudioClip::generated(Waveform::Sine, 440.0, 1.0, 48000);
+    clip.metadata = std::sync::Arc::new(AudioClipMetadata {
+        cues: vec![AudioCue {
+            id: 17,
+            frame: 123,
+            label: "入口".into(),
+            note: "Sing".into(),
+        }],
+        loops: vec![AudioSampleLoop {
+            id: 17,
+            kind: 1,
+            start: 123,
+            end: 456,
+            fraction: 99,
+            play_count: 3,
+        }],
+    });
+    let handle = Handle::<AudioClip>::new(acacia_core::AssetId::new());
+    handle.set_loading();
+    assert!(handle.set_loaded(clip));
+    let handle = alloc_asset_handle(UntypedHandle::from_typed(&handle));
+    assert_eq!(acacia_audio_clip_get_cue_count(handle), 1);
+    assert_eq!(acacia_audio_clip_get_loop_count(handle), 1);
+    let blank_cue = FfiAudioCue {
+        frame: 0,
+        id: 0,
+        reserved: 7,
+    };
+    let (status, cue) = kept(blank_cue, |out| acacia_audio_clip_get_cue(handle, 0, out));
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!((cue.id, cue.frame, cue.reserved), (17, 123, 0));
+    assert_eq!(
+        kept(cue, |out| acacia_audio_clip_get_cue(handle, 1, out)),
+        (StatusCode::InvalidArgument, cue)
+    );
+    assert_eq!(
+        acacia_audio_clip_get_cue(handle, 0, Out::null()),
+        StatusCode::InvalidArgument
+    );
+    let blank_loop = FfiAudioSampleLoop {
+        start: 0,
+        end: 0,
+        id: 0,
+        kind: 0,
+        fraction: 0,
+        play_count: 0,
+    };
+    let (status, sample_loop) = kept(blank_loop, |out| acacia_audio_clip_get_loop(handle, 0, out));
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(
+        (
+            sample_loop.start,
+            sample_loop.end,
+            sample_loop.fraction,
+            sample_loop.play_count
+        ),
+        (123, 456, 99, 3)
+    );
+    let mut text = [99u8; 6];
+    assert_eq!(cue_text(handle, 0, None, 0), 6);
+    assert_eq!(cue_text(handle, 0, Some(&mut text), 5), 6);
+    assert_eq!(text, [99; 6]);
+    assert_eq!(cue_text(handle, 0, Some(&mut text), 6), 6);
+    assert_eq!(&text, "入口".as_bytes());
+    assert_eq!(cue_text(handle, 1, Some(&mut text), 6), 4);
+    assert_eq!(&text[..4], b"Sing");
+    assert_eq!(cue_text(handle, 2, None, 0), -1);
+    release_asset_handle(handle).unwrap();
+    assert_eq!(acacia_audio_clip_get_cue_count(handle), -1);
+    assert_eq!(acacia_audio_clip_get_loop_count(handle), -1);
+    assert_eq!(
+        kept(sample_loop, |out| acacia_audio_clip_get_loop(
+            handle, 0, out
+        )),
+        (StatusCode::InvalidArgument, sample_loop)
+    );
+}
+
 #[test]
 fn generated_clips_use_owned_asset_handles_and_remain_playable_after_release() {
     let (mut world, rx) = super::support::audio_world();

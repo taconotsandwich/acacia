@@ -1,6 +1,75 @@
 # --- Static Audio functions ---
 
 [[types]]
+name = "AudioCue"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioCue"
+fields = [
+    { name = "frame", type = "u64" },
+    { name = "id", type = "u32" },
+    { name = "reserved", type = "u32" },
+]
+
+[[types]]
+name = "AudioSampleLoop"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioSampleLoop"
+fields = [
+    { name = "start", type = "u64" },
+    { name = "end", type = "u64" },
+    { name = "id", type = "u32" },
+    { name = "kind", type = "u32" },
+    { name = "fraction", type = "u32" },
+    { name = "play_count", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_clip_get_cue_count"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "handle", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_clip_get_loop_count"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "handle", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_clip_get_cue"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut AudioCue" },
+]
+
+[[functions]]
+name = "acacia_audio_clip_get_cue_text"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "kind", type = "u8" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_clip_get_loop"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut AudioSampleLoop" },
+]
+
+[[types]]
 name = "AudioBusCpuCost"
 kind = "struct"
 generate_ffi = true

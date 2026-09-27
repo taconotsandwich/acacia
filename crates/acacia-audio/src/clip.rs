@@ -4,7 +4,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 mod generated;
+mod metadata;
 pub use generated::Waveform;
+pub use metadata::{AudioClipMetadata, AudioCue, AudioSampleLoop};
 
 /// The format tag an imported clip carries. The discriminants are persisted by
 /// `stream::imported`, so existing values never move.
@@ -45,6 +47,7 @@ impl AudioClipData {
 
 #[derive(Debug, Clone)]
 pub struct AudioClip {
+    pub metadata: Arc<AudioClipMetadata>,
     pub load_type: AudioClipLoadType,
     pub data: AudioClipData,
     pub sample_rate: u32,
@@ -62,6 +65,7 @@ impl AudioClip {
         duration: f64,
     ) -> Self {
         Self {
+            metadata: Default::default(),
             load_type: AudioClipLoadType::Buffer,
             data: AudioClipData::Buffer(data),
             sample_rate,
@@ -80,6 +84,7 @@ impl AudioClip {
         duration: f64,
     ) -> Self {
         Self {
+            metadata: Default::default(),
             load_type: AudioClipLoadType::Streaming,
             data: AudioClipData::Streaming {
                 path,
@@ -103,6 +108,7 @@ impl AudioClip {
         duration: f64,
     ) -> Self {
         Self {
+            metadata: Default::default(),
             load_type: AudioClipLoadType::Streaming,
             data: AudioClipData::Streaming {
                 path,

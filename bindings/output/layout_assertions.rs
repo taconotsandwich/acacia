@@ -8,6 +8,17 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiRootMotionDelta, rotation) == 12);
     assert!(std::mem::size_of::<FfiMontageHandle>() == 8);
     assert!(std::mem::offset_of!(FfiMontageHandle, id) == 0);
+    assert!(std::mem::size_of::<FfiAudioCue>() == 16);
+    assert!(std::mem::offset_of!(FfiAudioCue, frame) == 0);
+    assert!(std::mem::offset_of!(FfiAudioCue, id) == 8);
+    assert!(std::mem::offset_of!(FfiAudioCue, reserved) == 12);
+    assert!(std::mem::size_of::<FfiAudioSampleLoop>() == 32);
+    assert!(std::mem::offset_of!(FfiAudioSampleLoop, start) == 0);
+    assert!(std::mem::offset_of!(FfiAudioSampleLoop, end) == 8);
+    assert!(std::mem::offset_of!(FfiAudioSampleLoop, id) == 16);
+    assert!(std::mem::offset_of!(FfiAudioSampleLoop, kind) == 20);
+    assert!(std::mem::offset_of!(FfiAudioSampleLoop, fraction) == 24);
+    assert!(std::mem::offset_of!(FfiAudioSampleLoop, play_count) == 28);
     assert!(std::mem::size_of::<FfiAudioBusCpuCost>() == 32);
     assert!(std::mem::offset_of!(FfiAudioBusCpuCost, exclusive_avg_micros) == 0);
     assert!(std::mem::offset_of!(FfiAudioBusCpuCost, exclusive_max_micros) == 8);

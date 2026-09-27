@@ -143,6 +143,16 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_generated();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_get_cue();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_get_cue_count();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_get_cue_text();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_get_loop();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_get_loop_count();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_load_type();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_sample_rate();
@@ -2726,6 +2736,16 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_clip_duration as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_generated as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_get_cue as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_get_cue_count as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_get_cue_text as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_get_loop as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_get_loop_count as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_load_type as *const () as usize);
     #[cfg(feature = "acacia-audio")]

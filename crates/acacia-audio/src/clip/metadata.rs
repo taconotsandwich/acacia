@@ -1,0 +1,35 @@
+use serde::{Deserialize, Serialize};
+
+/// A source-frame cue. WAV labels and notes are decoded as UTF-8 with replacement
+/// for invalid bytes; arbitrary legacy code pages are not inferred.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AudioCue {
+    pub id: u32,
+    pub frame: u64,
+    pub label: String,
+    pub note: String,
+}
+
+/// Sampler metadata. Importing a loop does not enable looping during playback.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AudioSampleLoop {
+    pub id: u32,
+    /// WAV loop type: 0 forward, 1 alternating, 2 backward; other values are
+    /// preserved for applications that understand the originating sampler.
+    pub kind: u32,
+    pub start: u64,
+    /// Exclusive source-frame endpoint, converted from WAV's inclusive endpoint.
+    pub end: u64,
+    /// Fractional sample offset in units of 1 / 2^32.
+    pub fraction: u32,
+    /// Zero denotes infinite sustain; otherwise the requested repetition count.
+    pub play_count: u32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AudioClipMetadata {
+    /// Ordered by source frame, then identifier.
+    pub cues: Vec<AudioCue>,
+    /// Stored in the sampler's original loop order.
+    pub loops: Vec<AudioSampleLoop>,
+}

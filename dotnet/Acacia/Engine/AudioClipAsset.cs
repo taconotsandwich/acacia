@@ -11,8 +11,50 @@ public enum AudioWaveform : byte
     Noise,
 }
 
+public readonly record struct AudioCue(uint Id, ulong Frame, string Label, string Note);
+
+/// <summary>Source-frame sampler loop; End is exclusive. Kind preserves the WAV
+/// type (0 forward, 1 alternating, 2 backward). Import alone does not enable looping.</summary>
+public readonly record struct AudioSampleLoop(uint Id, uint Kind, ulong Start, ulong End, uint Fraction, uint PlayCount);
+
 public sealed partial class AudioClipAsset
 {
+    public unsafe AudioCue[] Cues
+    {
+        get
+        {
+            int count = NativeMethods.acacia_audio_clip_get_cue_count(Handle);
+            if (count < 0) throw new InvalidOperationException(NativeErrors.Describe("Audio cue count read failed"));
+            var cues = new AudioCue[count];
+            for (uint index = 0; index < count; index++)
+            {
+                FfiAudioCue cue;
+                AudioInterop.Check(NativeMethods.acacia_audio_clip_get_cue(Handle, index, (IntPtr)(&cue)), "Audio cue read failed");
+                string label = AudioInterop.ReadText(index, (i, buffer, length) => NativeMethods.acacia_audio_clip_get_cue_text(Handle, i, 0, buffer, length));
+                string note = AudioInterop.ReadText(index, (i, buffer, length) => NativeMethods.acacia_audio_clip_get_cue_text(Handle, i, 1, buffer, length));
+                cues[index] = new(cue.Id, cue.Frame, label, note);
+            }
+            return cues;
+        }
+    }
+
+    public unsafe AudioSampleLoop[] SampleLoops
+    {
+        get
+        {
+            int count = NativeMethods.acacia_audio_clip_get_loop_count(Handle);
+            if (count < 0) throw new InvalidOperationException(NativeErrors.Describe("Audio sample loop count read failed"));
+            var loops = new AudioSampleLoop[count];
+            for (uint index = 0; index < count; index++)
+            {
+                FfiAudioSampleLoop loop;
+                AudioInterop.Check(NativeMethods.acacia_audio_clip_get_loop(Handle, index, (IntPtr)(&loop)), "Audio sample loop read failed");
+                loops[index] = new(loop.Id, loop.Kind, loop.Start, loop.End, loop.Fraction, loop.PlayCount);
+            }
+            return loops;
+        }
+    }
+
     public static unsafe AssetHandle<AudioClipAsset> Generated(
         AudioWaveform waveform, double hz, double seconds, int sampleRate = 48_000)
     {

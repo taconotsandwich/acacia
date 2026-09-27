@@ -16,6 +16,9 @@ pub mod symphonia;
 pub mod vorbis;
 #[cfg(feature = "wav")]
 pub mod wav;
+mod wav_format;
+#[cfg(feature = "wav")]
+mod wav_metadata;
 pub(crate) mod worker;
 
 pub(crate) fn decode_error(message: &str) -> crate::error::AudioError {
@@ -55,34 +58,51 @@ mod clip_loader {
         extension: &str,
         open: impl Fn(&[u8]) -> Result<D, AudioError>,
     ) -> Result<AudioClip, AssetError> {
-        let Some(imported) = parse_imported_audio(bytes) else {
-            return decode_clip(bytes, 0, 0, name, open);
-        };
-        let imported = imported.map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        if imported.codec != codec {
+        let imported = parse_imported_audio(bytes)
+            .transpose()
+            .map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        if imported
+            .as_ref()
+            .is_some_and(|imported| imported.codec != codec)
+        {
             return Err(AssetError::Deserialize(format!(
                 "imported audio codec does not match {name} loader"
             )));
         }
-        let duration = imported.frames as f64 / f64::from(imported.sample_rate);
-        match imported.load_type {
-            AudioClipLoadType::Buffer => decode_clip(
+        let clip = match imported.as_ref() {
+            None => decode_clip(bytes, 0, 0, name, open),
+            Some(imported) if imported.load_type == AudioClipLoadType::Buffer => decode_clip(
                 &imported.encoded,
                 imported.sample_rate,
                 imported.channels,
                 name,
                 open,
             ),
-            AudioClipLoadType::Streaming => Ok(AudioClip::streaming_encoded(
+            Some(imported) => Ok(AudioClip::streaming_encoded(
                 imported_audio_path(ctx, extension),
                 codec,
-                imported.encoded,
+                Arc::clone(&imported.encoded),
                 imported.sample_rate,
                 imported.channels,
                 imported.frames,
-                duration,
+                imported.frames as f64 / f64::from(imported.sample_rate),
             )),
-        }
+        }?;
+        #[cfg(feature = "wav")]
+        let clip = {
+            let mut clip = clip;
+            if codec == AudioCodec::Wav {
+                let payload = imported
+                    .as_ref()
+                    .map_or(bytes, |imported| &imported.encoded);
+                clip.metadata = Arc::new(
+                    crate::AudioClipMetadata::from_wav(payload, clip.frames)
+                        .map_err(|e| AssetError::Deserialize(e.to_string()))?,
+                );
+            }
+            clip
+        };
+        Ok(clip)
     }
 
     fn decode_clip<D: AudioDecoder>(

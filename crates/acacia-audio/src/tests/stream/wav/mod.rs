@@ -3,6 +3,9 @@ use crate::AudioClipLoadType;
 use crate::stream::decoder::AudioDecoder;
 use crate::stream::imported::write_imported_audio_header;
 
+#[path = "format.rs"]
+mod format;
+
 fn generate_wav_bytes(sample_rate: u32, channels: u16, frames: usize) -> Vec<u8> {
     let spec = hound::WavSpec {
         channels,
