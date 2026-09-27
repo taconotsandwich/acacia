@@ -87,19 +87,16 @@ impl DspEffect for Delay {
 
     /// Frames until the repeats fall 60 dB below the first echo.
     fn tail_samples(&self) -> usize {
-        if self.values[Self::MIX] <= 0.0 {
+        self.tail_samples_with_params(&[])
+    }
+
+    fn tail_samples_with_params(&self, ranges: &[super::DspParamRange]) -> usize {
+        let upper = |index| super::tail::bounds(Self::PARAMS, ranges, index, self.values[index]).1;
+        if upper(Self::MIX) <= 0.0 {
             return 0;
         }
-        if self.delay_frames == 0 {
-            return 0;
-        }
-        let feedback = self.values[Self::FEEDBACK];
-        let echoes = if feedback <= 0.0 {
-            1.0
-        } else {
-            (-3.0 / feedback.log10()).ceil()
-        };
-        self.delay_frames * echoes as usize
+        let frames = frames_for_ms(upper(Self::TIME_MS), self.sample_rate).min(self.capacity - 1);
+        frames.saturating_mul(super::tail::decay_repeats(upper(Self::FEEDBACK)))
     }
 
     fn set_param(&mut self, index: usize, value: f32) -> bool {

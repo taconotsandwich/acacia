@@ -112,16 +112,16 @@ impl<M: DelayMode> DspEffect for ModulatedDelay<M> {
         self.phase = 0.0;
     }
     fn tail_samples(&self) -> usize {
-        if self.values[Self::MIX] == 0.0 {
+        self.tail_samples_with_params(&[])
+    }
+    fn tail_samples_with_params(&self, ranges: &[super::DspParamRange]) -> usize {
+        let range = |index| super::tail::bounds(M::PARAMS, ranges, index, self.values[index]);
+        if range(Self::MIX).1 == 0.0 {
             return 0;
         }
-        let feedback = self.values[Self::FEEDBACK].abs();
-        let repeats = if feedback == 0.0 {
-            1.0
-        } else {
-            (-3.0 / feedback.log10()).ceil()
-        };
-        self.capacity.saturating_mul(repeats as usize)
+        let (low, high) = range(Self::FEEDBACK);
+        self.capacity
+            .saturating_mul(super::tail::decay_repeats(low.abs().max(high.abs())))
     }
     fn set_param(&mut self, index: usize, value: f32) -> bool {
         let Some(value) = clamp_param(M::PARAMS, index, value) else {

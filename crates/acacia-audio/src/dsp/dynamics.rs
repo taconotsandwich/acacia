@@ -245,7 +245,18 @@ impl DspEffect for Limiter {
     }
 
     fn tail_samples(&self) -> usize {
-        self.lookahead_frames
+        self.tail_samples_with_params(&[])
+    }
+
+    fn tail_samples_with_params(&self, ranges: &[super::DspParamRange]) -> usize {
+        let lookahead = super::tail::bounds(
+            Self::PARAMS,
+            ranges,
+            Self::LOOKAHEAD_MS,
+            self.values[Self::LOOKAHEAD_MS],
+        )
+        .1;
+        frames_for_ms(lookahead, self.sample_rate).min(self.capacity - 1)
     }
 
     fn set_param(&mut self, index: usize, value: f32) -> bool {

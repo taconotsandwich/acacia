@@ -85,7 +85,10 @@ impl DspEffect for Phaser {
         self.phase = 0.0;
     }
     fn tail_samples(&self) -> usize {
-        if self.values[Self::MIX] == 0.0 {
+        self.tail_samples_with_params(&[])
+    }
+    fn tail_samples_with_params(&self, ranges: &[super::DspParamRange]) -> usize {
+        if super::tail::bounds(Self::PARAMS, ranges, Self::MIX, self.values[Self::MIX]).1 == 0.0 {
             0
         } else {
             self.sample_rate as usize * 2

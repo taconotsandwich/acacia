@@ -19,7 +19,9 @@ pub mod normalize;
 pub mod phaser;
 pub mod pitch_shift;
 pub mod reverb;
+mod tail;
 pub mod tremolo;
+pub use tail::DspParamRange;
 
 pub use biquad::{BandPass, HighPass, HighShelf, LowPass, LowShelf, Notch, Peaking};
 pub use bitcrusher::Bitcrusher;
@@ -218,6 +220,12 @@ pub trait DspEffect: Send + 'static {
     fn reset(&mut self);
     /// Samples the effect keeps producing after its input goes silent.
     fn tail_samples(&self) -> usize;
+    /// Conservative tail over the current values and the supplied parameter
+    /// ranges, without changing processor state. Effects whose tail depends
+    /// on a modulated parameter must override this method.
+    fn tail_samples_with_params(&self, _ranges: &[DspParamRange]) -> usize {
+        self.tail_samples()
+    }
     /// Processing delay in output frames, excluding intentional echoes and
     /// reverberation. A zero-latency effect can use the default.
     fn latency_frames(&self) -> usize {

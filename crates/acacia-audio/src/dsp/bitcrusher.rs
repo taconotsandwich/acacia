@@ -59,7 +59,17 @@ impl DspEffect for Bitcrusher {
         self.countdown = 0;
     }
     fn tail_samples(&self) -> usize {
-        self.values[Self::DOWNSAMPLE].round() as usize
+        self.tail_samples_with_params(&[])
+    }
+    fn tail_samples_with_params(&self, ranges: &[super::DspParamRange]) -> usize {
+        super::tail::bounds(
+            Self::PARAMS,
+            ranges,
+            Self::DOWNSAMPLE,
+            self.values[Self::DOWNSAMPLE],
+        )
+        .1
+        .round() as usize
     }
     fn set_param(&mut self, index: usize, value: f32) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {

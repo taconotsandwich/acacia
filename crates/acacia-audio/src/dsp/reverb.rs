@@ -74,12 +74,7 @@ impl Reverb {
         let room_scale = MIN_ROOM_SCALE + self.values[Self::ROOM_SIZE] * (1.0 - MIN_ROOM_SCALE);
         let decay_seconds = self.values[Self::DECAY_SECONDS];
         for (index, base_frames) in BASE_LINE_FRAMES.iter().copied().enumerate() {
-            let scaled = base_frames as f32 * (rate / REFERENCE_SAMPLE_RATE) * room_scale;
-            let mut length = (scaled.round() as usize).max(1);
-            if length.is_multiple_of(2) {
-                length += 1;
-            }
-            length = length.min(self.line_capacity - 1);
+            let length = line_length(base_frames, room_scale, rate, self.line_capacity);
             self.line_lengths[index] = length;
             let delay_seconds = length as f32 / rate;
             self.feedback_gains[index] = 10.0f32.powf(-3.0 * delay_seconds / decay_seconds);
@@ -182,17 +177,29 @@ impl DspEffect for Reverb {
     }
 
     fn tail_samples(&self) -> usize {
-        if self.values[Self::MIX] <= 0.0 {
+        self.tail_samples_with_params(&[])
+    }
+    fn tail_samples_with_params(&self, ranges: &[super::DspParamRange]) -> usize {
+        let upper = |index| super::tail::bounds(Self::PARAMS, ranges, index, self.values[index]).1;
+        if upper(Self::MIX) <= 0.0 {
             return 0;
         }
-        let damping_tail = if self.damping_coefficient <= 0.0 {
+        let damping = upper(Self::DAMPING) * 0.8;
+        let damping_tail = if damping <= 0.0 {
             0
         } else {
-            (0.001f32.ln() / self.damping_coefficient.ln()).ceil() as usize
+            (0.001f32.ln() / damping.ln()).ceil() as usize
         };
-        self.pre_delay_frames
-            + self.line_lengths.iter().copied().max().unwrap_or(0)
-            + (self.values[Self::DECAY_SECONDS] * self.sample_rate as f32).ceil() as usize
+        let room_scale = MIN_ROOM_SCALE + upper(Self::ROOM_SIZE) * (1.0 - MIN_ROOM_SCALE);
+        let line = line_length(
+            BASE_LINE_FRAMES[LINE_COUNT - 1],
+            room_scale,
+            self.sample_rate.max(1) as f32,
+            self.line_capacity,
+        );
+        frames_for_ms(upper(Self::PRE_DELAY_MS), self.sample_rate).min(self.pre_delay_capacity - 1)
+            + line
+            + (upper(Self::DECAY_SECONDS) * self.sample_rate as f32).ceil() as usize
             + damping_tail
     }
 
@@ -254,3 +261,12 @@ fn hadamard8(input: [f32; LINE_COUNT]) -> [f32; LINE_COUNT] {
 #[cfg(test)]
 #[path = "../tests/dsp/reverb/mod.rs"]
 mod tests;
+
+fn line_length(base: usize, room_scale: f32, rate: f32, capacity: usize) -> usize {
+    let scaled = base as f32 * (rate / REFERENCE_SAMPLE_RATE) * room_scale;
+    let mut length = (scaled.round() as usize).max(1);
+    if length.is_multiple_of(2) {
+        length += 1;
+    }
+    length.min(capacity - 1)
+}
