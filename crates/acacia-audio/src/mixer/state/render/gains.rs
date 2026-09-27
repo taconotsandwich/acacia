@@ -120,16 +120,12 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
                 )
             })
             .product();
-        let ducking = if shape.clock_paused {
-            voice.ducking_fade.current
-        } else {
-            voice.advance_ducking(
-                shape
-                    .dsp_sample
-                    .saturating_add(index as u64)
-                    .saturating_add(1),
-            )
-        };
+        let ducking = voice.advance_ducking(
+            shape
+                .dsp_sample
+                .saturating_add(index as u64)
+                .saturating_add(1),
+        );
         let volume = modulation
             * ducking
             * voice.volume_fade.advance()

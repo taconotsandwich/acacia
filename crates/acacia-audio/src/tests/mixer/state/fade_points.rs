@@ -136,11 +136,64 @@ fn paused_voice_uses_current_clock_curve_on_resume() {
         .unwrap();
     assert_close(render_mono(&mut mixer, 1)[0], 0.125);
     mixer.clock.set_paused(true);
-    // Output drivers skip rendering while the DSP clock is paused.
+    let position = mixer
+        .active_voices
+        .get(&VoiceId(1))
+        .unwrap()
+        .playback_position;
+    assert!(
+        render_mono(&mut mixer, 32)
+            .iter()
+            .all(|sample| *sample == 0.0)
+    );
+    assert_eq!(
+        mixer
+            .active_voices
+            .get(&VoiceId(1))
+            .unwrap()
+            .playback_position,
+        position
+    );
     mixer.advance_clock(5);
     assert_eq!(mixer.clock.current_samples(), 11);
     mixer.clock.set_paused(false);
     assert_close(render_mono(&mut mixer, 1)[0], 0.25 * 11.0 / 20.0);
+}
+
+#[test]
+fn clock_pause_keeps_scheduled_starts_and_stops_pending_across_large_callbacks() {
+    let mut mixer = constant_voice(Some(8));
+    mixer.clock.set_paused(true);
+    assert!(
+        render_mono(&mut mixer, 64)
+            .iter()
+            .all(|sample| *sample == 0.0)
+    );
+    assert_eq!(mixer.clock.current_samples(), 0);
+    assert!(mixer.active_voices.get(&VoiceId(1)).is_none());
+    mixer.clock.set_paused(false);
+    let output = render_mono(&mut mixer, 12);
+    assert!(output[..8].iter().all(|sample| *sample == 0.0));
+    assert!(output[8..].iter().all(|sample| *sample > 0.0));
+    mixer
+        .apply_command(AudioCommand::StopVoiceAt {
+            voice_id: VoiceId(1),
+            dsp_sample: 16,
+            fade: Fade::NONE,
+        })
+        .unwrap();
+    mixer.clock.set_paused(true);
+    assert!(
+        render_mono(&mut mixer, 64)
+            .iter()
+            .all(|sample| *sample == 0.0)
+    );
+    assert!(mixer.active_voices.get(&VoiceId(1)).is_some());
+    assert_eq!(mixer.clock.current_samples(), 12);
+    mixer.clock.set_paused(false);
+    let output = render_mono(&mut mixer, 8);
+    assert!(output[..4].iter().all(|sample| *sample > 0.0));
+    assert!(output[4..].iter().all(|sample| *sample == 0.0));
 }
 
 #[test]
