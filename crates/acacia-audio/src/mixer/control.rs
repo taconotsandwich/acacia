@@ -98,6 +98,13 @@ pub struct BusInfo {
 }
 
 impl BusInfo {
+    pub fn cost(&self) -> super::BusCpuCost {
+        super::BusCpuCost {
+            exclusive: self.meter.exclusive_cost.read(),
+            inclusive: self.meter.inclusive_cost.read(),
+        }
+    }
+
     pub fn meter(&self) -> BusMeterSnapshot {
         self.meter.read()
     }

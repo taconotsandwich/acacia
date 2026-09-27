@@ -40,7 +40,9 @@ pub(crate) fn status_from_audio_error(
     status
 }
 
+mod bus_cost;
 mod fade_points;
+pub use bus_cost::*;
 mod preset;
 pub use fade_points::*;
 pub use preset::acacia_audio_voice_apply_preset;
@@ -172,6 +174,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_play_oscillator,
         acacia_audio_get_stream_buffers,
         acacia_audio_mixer_get_bus_soloed,
+        acacia_audio_mixer_get_bus_cost,
         acacia_audio_mixer_set_bus_soloed,
         acacia_audio_set_stream_buffers,
         acacia_audio_play_oscillator_at,

@@ -2368,6 +2368,30 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read bus wall time per processing block. Inclusive cost includes upstream voices, buses, sends and sidechain dependencies, counting shared work once.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_get_bus_cost")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_mixer_get_bus_cost_native(uint bus, IntPtr @out);
+
+    internal static StatusCode acacia_audio_mixer_get_bus_cost(uint bus, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_mixer_get_bus_cost_native(bus, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_mixer_get_bus_cost_native(bus, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_mixer_get_bus_cost", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Add or remove a bus from the solo set; 0 or 1. Solo includes descendants, incoming audio paths, and returns without pausing other voices.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_set_bus_soloed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

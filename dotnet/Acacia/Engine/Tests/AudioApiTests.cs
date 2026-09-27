@@ -207,6 +207,7 @@ public class AudioApiTests
     public void AudioBusSoloRequiresAnAudioWorld()
     {
         Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.Soloed);
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.Cost);
         Assert.Throws<InvalidOperationException>(() => AudioMixer.MusicBus.Soloed = true);
     }
 
@@ -354,6 +355,7 @@ public class AudioApiTests
         Assert.Equal(88, Marshal.OffsetOf<FfiAudioDiagnostics>(nameof(FfiAudioDiagnostics.RenderAvgPercent)).ToInt32());
         Assert.Equal(112, Marshal.OffsetOf<FfiAudioDiagnostics>(nameof(FfiAudioDiagnostics.StreamMaxMicros)).ToInt32());
         Assert.Equal(16, Marshal.SizeOf<FfiAudioCpuCost>());
+        Assert.Equal(32, Marshal.SizeOf<FfiAudioBusCpuCost>());
         Assert.Equal(8, Marshal.OffsetOf<FfiAudioCpuCost>(nameof(FfiAudioCpuCost.MaxMicros)).ToInt32());
     }
 

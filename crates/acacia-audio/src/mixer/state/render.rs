@@ -98,6 +98,7 @@ impl MixerEngine {
         self.graph.solo =
             crate::mixer::solo::SoloRouting::prepare(&self.graph, &self.active_voices);
         let solo = self.graph.solo;
+        self.graph.profile.begin(&self.graph.layout);
         let sample_count = frames * channels;
         for bus in &mut self.graph.buses {
             bus.mix_buffer[..sample_count].fill(0.0);
@@ -116,6 +117,8 @@ impl MixerEngine {
                 .is_some_and(|bus| self.graph.paused(bus.id))
         });
         let buses = &mut self.graph.buses;
+        let profile = &mut self.graph.profile;
+        let layout = &self.graph.layout;
         let active_voices = &mut self.active_voices;
         let scratch = &mut self.render_scratch;
         let diagnostics = &self.diagnostics;
@@ -137,10 +140,11 @@ impl MixerEngine {
             .zip(self.spatial_voices.iter_mut())
             .enumerate()
         {
+            let Some(voice) = slot.as_mut() else {
+                continue;
+            };
+            let voice_stopwatch = Stopwatch::start();
             let result = {
-                let Some(voice) = slot.as_mut() else {
-                    continue;
-                };
                 let bus_index = buses
                     .iter()
                     .position(|bus| bus.id == voice.bus)
@@ -213,6 +217,11 @@ impl MixerEngine {
                     voice_slot,
                     rendered_samples,
                     self.compensation.as_deref_mut(),
+                );
+                profile.voice(
+                    slot.as_ref().expect("rendered voice"),
+                    layout,
+                    voice_stopwatch.elapsed(),
                 );
             }
 

@@ -29,6 +29,8 @@ impl BusMeterSnapshot {
 
 #[derive(Debug, Default)]
 pub struct BusMeter {
+    pub(crate) exclusive_cost: super::cost::CostMeter,
+    pub(crate) inclusive_cost: super::cost::CostMeter,
     channels: AtomicU32,
     peak: [AtomicU32; 8],
     rms: [AtomicU32; 8],
@@ -69,6 +71,8 @@ impl BusMeter {
     }
 
     pub(crate) fn reset(&self) {
+        self.exclusive_cost.reset();
+        self.inclusive_cost.reset();
         for value in self.peak.iter().chain(&self.rms) {
             value.store(0, Ordering::Relaxed);
         }
@@ -76,6 +80,8 @@ impl BusMeter {
 
     /// Start every slot's cost again, for a bus whose effects were rebuilt.
     pub(crate) fn reset_effect_meters(&self) {
+        self.exclusive_cost.reset();
+        self.inclusive_cost.reset();
         for cost in &self.effects {
             cost.reset();
         }

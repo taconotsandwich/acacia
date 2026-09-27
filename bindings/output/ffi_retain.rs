@@ -353,6 +353,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_get_bus_at();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_get_bus_cost();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_get_bus_count();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_get_bus_info();
@@ -2934,6 +2936,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_mixer_find_bus as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_get_bus_at as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_get_bus_cost as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_get_bus_count as *const () as usize);
     #[cfg(feature = "acacia-audio")]

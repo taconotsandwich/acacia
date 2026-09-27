@@ -1,5 +1,27 @@
 # --- Static Audio functions ---
 
+[[types]]
+name = "AudioBusCpuCost"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioBusCpuCost"
+fields = [
+    { name = "exclusive_avg_micros", type = "u64" },
+    { name = "exclusive_max_micros", type = "u64" },
+    { name = "inclusive_avg_micros", type = "u64" },
+    { name = "inclusive_max_micros", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_get_bus_cost"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "out", type = "*mut AudioBusCpuCost" },
+]
+doc = "Read bus wall time per processing block. Inclusive cost includes upstream voices, buses, sends and sidechain dependencies, counting shared work once."
+
 [[functions]]
 name = "acacia_audio_mixer_set_bus_soloed"
 package = "acacia-audio"

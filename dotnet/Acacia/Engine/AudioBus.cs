@@ -8,6 +8,16 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// <summary>Stable generated bus identifier.</summary>
     public AudioBusId Id { get; }
 
+    public unsafe AudioBusCpuCost Cost
+    {
+        get
+        {
+            FfiAudioBusCpuCost value;
+            AudioInterop.Check(NativeMethods.acacia_audio_mixer_get_bus_cost(Id.Value, (IntPtr)(&value)), "Audio bus cost read failed");
+            return new AudioBusCpuCost(new(value.ExclusiveAvgMicros, value.ExclusiveMaxMicros), new(value.InclusiveAvgMicros, value.InclusiveMaxMicros));
+        }
+    }
+
     /// <summary>DSP-clock gain curve, multiplied with ordinary volume. Endpoint gains are held.</summary>
     public AudioFadePoint[] FadePoints => AudioFadePoints.Get(1, Id.Value);
 

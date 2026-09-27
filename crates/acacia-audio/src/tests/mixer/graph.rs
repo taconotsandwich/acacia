@@ -10,6 +10,9 @@ use std::sync::Arc;
 #[path = "solo.rs"]
 mod solo;
 
+#[path = "profile.rs"]
+mod profile;
+
 fn config(buses: Vec<BusConfig>) -> AudioConfig {
     AudioConfig {
         sample_rate: 1000,

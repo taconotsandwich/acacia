@@ -8,6 +8,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiRootMotionDelta, rotation) == 12);
     assert!(std::mem::size_of::<FfiMontageHandle>() == 8);
     assert!(std::mem::offset_of!(FfiMontageHandle, id) == 0);
+    assert!(std::mem::size_of::<FfiAudioBusCpuCost>() == 32);
+    assert!(std::mem::offset_of!(FfiAudioBusCpuCost, exclusive_avg_micros) == 0);
+    assert!(std::mem::offset_of!(FfiAudioBusCpuCost, exclusive_max_micros) == 8);
+    assert!(std::mem::offset_of!(FfiAudioBusCpuCost, inclusive_avg_micros) == 16);
+    assert!(std::mem::offset_of!(FfiAudioBusCpuCost, inclusive_max_micros) == 24);
     assert!(std::mem::size_of::<FfiAudioStreamBufferOptions>() == 8);
     assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, ring_ms) == 0);
     assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, decode_frames) == 4);

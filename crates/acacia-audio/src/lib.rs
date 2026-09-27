@@ -115,7 +115,7 @@ pub use mixer::compensation::{LatencyCompensationState, LatencyCompensationStatu
 pub use mixer::control::Sidechain;
 pub use mixer::control::{BusInfo, EffectHandle, EffectTarget, VcaInfo};
 pub use mixer::meter::BusMeterSnapshot;
-pub use mixer::{AudioDiagnosticsSnapshot, AudioMixer, CpuCost, RenderLimits};
+pub use mixer::{AudioDiagnosticsSnapshot, AudioMixer, BusCpuCost, CpuCost, RenderLimits};
 #[cfg(feature = "dimension-2d")]
 pub use node_descriptors::{
     register_audio_listener2d_descriptor, register_audio_source2d_descriptor,

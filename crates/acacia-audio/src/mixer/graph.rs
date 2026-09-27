@@ -22,6 +22,7 @@ pub struct BusGraph {
     pub vcas: Box<[Vca]>,
     pub(crate) layout: GraphLayout,
     pub(crate) solo: super::solo::SoloRouting,
+    pub(crate) profile: super::profile::RenderProfile,
     default_layout: GraphLayout,
     defaults: Box<[f32]>,
     vca_defaults: Box<[f32]>,
@@ -78,6 +79,7 @@ impl BusGraph {
             .collect();
         Ok(Self {
             solo: Default::default(),
+            profile: Default::default(),
             effect_configs: std::iter::once(config.master.effects.clone())
                 .chain(config.buses.iter().map(|bus| bus.effects.clone()))
                 .collect(),
@@ -151,6 +153,7 @@ impl BusGraph {
         start_sample: u64,
         mut compensation: Option<&mut LatencyCompensation>,
     ) {
+        self.profile.begin_if_needed(&self.layout);
         let samples = frames * channels;
         for vca in &mut self.vcas {
             for gain in &mut vca.gains[..frames] {
@@ -158,12 +161,14 @@ impl BusGraph {
             }
         }
         for position in 0..self.buses.len() {
+            let stopwatch = super::cost::Stopwatch::start();
             let index = self.layout.order[position] as usize;
             let route = self.layout.routes[index];
             let paused = self.paused(route.id);
             if paused {
                 self.buses[index].mix_buffer[..samples].fill(0.0);
                 self.buses[index].observe(samples, channels, rate, start_sample);
+                self.profile.bus(index, stopwatch.elapsed());
                 continue;
             }
             let duck = route.sidechain.map(|duck| {
@@ -240,6 +245,7 @@ impl BusGraph {
                     if let Some(compensation) = compensation.as_deref_mut() {
                         compensation.skip_bus(index);
                     }
+                    self.profile.bus(index, stopwatch.elapsed());
                     continue;
                 }
                 add_bus(
@@ -255,7 +261,9 @@ impl BusGraph {
                     compensation.as_deref_mut(),
                 );
             }
+            self.profile.bus(index, stopwatch.elapsed());
         }
+        self.profile.publish(&self.buses);
     }
 
     fn route_sends(

@@ -10,6 +10,43 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use super::support::{kept, mixer_world};
 
 #[test]
+fn bus_cost_reads_valid_buses_without_writing_on_failure() {
+    use acacia_audio::ffi::acacia_audio_mixer_get_bus_cost;
+    use acacia_scripting_core::FfiAudioBusCpuCost;
+    use acacia_scripting_core::abi::Out;
+    let (mut world, _rx) = mixer_world();
+    let zero = FfiAudioBusCpuCost {
+        exclusive_avg_micros: 0,
+        exclusive_max_micros: 0,
+        inclusive_avg_micros: 0,
+        inclusive_max_micros: 0,
+    };
+    let marked = FfiAudioBusCpuCost {
+        inclusive_max_micros: 123,
+        ..zero
+    };
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            kept(marked, |out| acacia_audio_mixer_get_bus_cost(1, out)),
+            (StatusCode::Ok, zero)
+        );
+        assert_eq!(
+            kept(marked, |out| acacia_audio_mixer_get_bus_cost(999, out)),
+            (StatusCode::InvalidArgument, marked)
+        );
+        assert_eq!(
+            acacia_audio_mixer_get_bus_cost(1, Out::null()),
+            StatusCode::InvalidArgument
+        );
+    })
+    .expect("no world is bound");
+    assert_eq!(
+        kept(marked, |out| acacia_audio_mixer_get_bus_cost(1, out)),
+        (StatusCode::InternalError, marked)
+    );
+}
+
+#[test]
 fn bus_volume_set_and_get() {
     let (mut world, rx) = mixer_world();
     enter_world(&mut world, |_| {

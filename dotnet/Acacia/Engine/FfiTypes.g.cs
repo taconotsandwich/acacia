@@ -14,6 +14,15 @@ public enum HandleState : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioBusCpuCost
+{
+    public ulong ExclusiveAvgMicros;
+    public ulong ExclusiveMaxMicros;
+    public ulong InclusiveAvgMicros;
+    public ulong InclusiveMaxMicros;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioStreamBufferOptions
 {
     public uint RingMs;

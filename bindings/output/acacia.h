@@ -17,6 +17,7 @@ extern "C" {
 
 typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_montage_handle acacia_montage_handle;
+typedef struct acacia_audio_bus_cpu_cost acacia_audio_bus_cpu_cost;
 typedef struct acacia_audio_stream_buffer_options acacia_audio_stream_buffer_options;
 typedef struct acacia_audio_oscillator_options acacia_audio_oscillator_options;
 typedef struct acacia_audio_pcm_stream_options acacia_audio_pcm_stream_options;
@@ -678,6 +679,13 @@ struct acacia_terrain_settings {
 
 struct acacia_montage_handle {
     uint64_t id;
+};
+
+struct acacia_audio_bus_cpu_cost {
+    uint64_t exclusive_avg_micros;
+    uint64_t exclusive_max_micros;
+    uint64_t inclusive_avg_micros;
+    uint64_t inclusive_max_micros;
 };
 
 struct acacia_audio_pcm_stream_status {
@@ -1935,6 +1943,7 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_mixer_get_bus_cost(uint32_t bus, acacia_audio_bus_cpu_cost* out);
 acacia_status_code acacia_audio_mixer_set_bus_soloed(uint32_t bus_id, uint8_t soloed);
 uint8_t acacia_audio_mixer_get_bus_soloed(uint32_t bus_id);
 acacia_status_code acacia_audio_get_stream_buffers(acacia_audio_stream_buffer_options* out);

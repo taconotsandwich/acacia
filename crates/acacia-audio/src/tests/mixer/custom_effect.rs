@@ -342,6 +342,10 @@ fn every_block_times_the_mix_and_each_effect() {
         "the first block seeds both"
     );
     let diagnostics = h.engine.diagnostics();
+    let bus_cost = h.mixer.bus(MASTER).unwrap().cost();
+    assert!(bus_cost.exclusive.avg_micros >= cost.avg_micros);
+    assert!(bus_cost.inclusive.avg_micros >= bus_cost.exclusive.avg_micros);
+    assert!(diagnostics.render_avg_micros >= bus_cost.inclusive.avg_micros);
     assert!(
         diagnostics.render_avg_micros >= cost.avg_micros,
         "{diagnostics:?}"
@@ -384,4 +388,6 @@ fn an_installed_graph_starts_every_effect_cost_again() {
         .apply_command(AudioCommand::SetBusGraph { graph })
         .unwrap();
     assert_eq!(meter.effects[slot.slot].cost.read(), CpuCost::default());
+    assert_eq!(meter.exclusive_cost.read(), CpuCost::default());
+    assert_eq!(meter.inclusive_cost.read(), CpuCost::default());
 }
