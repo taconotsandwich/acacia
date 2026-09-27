@@ -18,10 +18,6 @@ const VENDORED_ROOT: &str = "third_party";
 // path.
 const LEGACY_OVER_CAP: &[(&str, usize)] = &[
     (
-        "crates/acacia-editor/src/state/node_instance_overrides.rs",
-        697,
-    ),
-    (
         "crates/acacia-editor-shell/ui/dock/floating_window.slint",
         654,
     ),

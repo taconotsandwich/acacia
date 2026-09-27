@@ -90,4 +90,3 @@ fn default_position_2d() -> [f32; 2] {
 fn default_scale_2d() -> [f32; 2] {
     [1.0, 1.0]
 }
-
