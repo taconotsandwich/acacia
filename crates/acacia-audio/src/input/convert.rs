@@ -52,21 +52,21 @@ impl Converter {
     /// The converter a capture needs, or `None` when the device already
     /// delivers the requested format and frames can pass straight through.
     pub(crate) fn between(format: &AudioInputFormat) -> Result<Option<Self>, AudioError> {
-        if format.device_sample_rate == format.sample_rate
-            && format.device_channels == format.channels
+        if format.capture_sample_rate == format.sample_rate
+            && format.capture_channels == format.channels
         {
             return Ok(None);
         }
-        if format.device_channels > MAX_CHANNELS {
+        if format.capture_channels > MAX_CHANNELS {
             return Err(AudioError::TooManyChannels {
-                channels: format.device_channels,
+                channels: format.capture_channels,
                 max_channels: MAX_CHANNELS,
             });
         }
         Ok(Some(Self::new(
-            format.device_sample_rate,
+            format.capture_sample_rate,
             format.sample_rate,
-            usize::from(format.device_channels),
+            usize::from(format.capture_channels),
             usize::from(format.channels),
         )))
     }

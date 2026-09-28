@@ -248,6 +248,8 @@ internal struct FfiAudioInputFormat
 {
     public uint DeviceSampleRate;
     public ushort DeviceChannels;
+    public uint CaptureSampleRate;
+    public ushort CaptureChannels;
     public uint SampleRate;
     public ushort Channels;
 }

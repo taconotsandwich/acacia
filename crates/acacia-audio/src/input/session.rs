@@ -46,7 +46,7 @@ impl AudioInputSession {
         self.lock().is_capturing()
     }
     pub fn format(&self) -> Option<AudioInputFormat> {
-        self.lock().format().cloned()
+        self.lock().format()
     }
     pub fn available_frames(&self) -> usize {
         self.lock().available_frames()
@@ -62,8 +62,8 @@ impl AudioInputSession {
     pub fn diagnostics(&self) -> AudioInputDiagnostics {
         self.lock().diagnostics()
     }
-    /// Subscribe to capture PCM at the native device format, before the
-    /// main reader's conversion. Reads and overflow are independent.
+    /// Subscribe at the stable capture format, before the main reader's
+    /// conversion. Reads and overflow are independent of other readers.
     pub fn subscribe_pcm(
         &self,
         options: crate::AudioPcmOptions,
@@ -71,7 +71,7 @@ impl AudioInputSession {
         self.attach_pcm(|format, clock| crate::pcm::subscribe(format, clock, options))
     }
 
-    /// Record native-device PCM independently of reads and monitoring.
+    /// Record PCM at the stable capture format independently of reads and monitoring.
     pub fn start_recording(
         &self,
         options: crate::AudioRecordingOptions,
@@ -227,11 +227,15 @@ impl SessionState {
         self.capture.is_some()
     }
 
-    pub fn format(&self) -> Option<&AudioInputFormat> {
-        self.capture.as_ref().map(|capture| &capture.format)
+    pub fn format(&self) -> Option<AudioInputFormat> {
+        self.capture.as_ref().map(|capture| {
+            let mut format = capture.format.clone();
+            capture.shared.apply_device_format(&mut format);
+            format
+        })
     }
 
-    /// Frames waiting in the ring, at the device rate.
+    /// Frames waiting in the ring, at the stable capture rate.
     pub fn available_frames(&self) -> usize {
         self.capture
             .as_ref()

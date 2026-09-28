@@ -53,6 +53,7 @@ use web as backend;
 pub(crate) const MAX_CHANNELS: u16 = 8;
 
 /// The device as the backend opened it.
+#[derive(Clone)]
 struct DeviceFormat {
     id: String,
     name: String,
@@ -206,6 +207,8 @@ impl AudioInput {
             device_name: device.name,
             device_sample_rate: device.sample_rate,
             device_channels: device.channels,
+            capture_sample_rate: device.sample_rate,
+            capture_channels: device.channels,
         };
         let session = AudioInputSession::new(
             SessionState::from_capture(Some(opened.owner), opened.reader, format)?,

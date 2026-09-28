@@ -1,0 +1,84 @@
+use super::*;
+use crate::test_allocation::measure_memory_operations;
+
+fn timestamp(frame: usize, rate: u32) -> CaptureTimestamp {
+    CaptureTimestamp {
+        host_time_nanos: 1_000_000_000 + (frame as u64 * 1_000_000_000 / u64::from(rate)),
+        callback_delay_nanos: 100_000_000,
+        source: AudioTimestampSource::Host,
+    }
+}
+
+#[test]
+fn replacement_formats_convert_without_allocation_or_callback_size_dependence() {
+    for (rate, channels) in [(24_000, 1), (44_100, 2), (96_000, 2), (48_000, 1)] {
+        let source = AudioPcmFormat {
+            sample_rate: rate,
+            channels,
+        };
+        let destination = AudioPcmFormat {
+            sample_rate: 48_000,
+            channels: 2,
+        };
+        let input: Vec<_> = (0..4096)
+            .flat_map(|frame| {
+                std::iter::repeat_n((frame as f32 * 0.03).sin() * 0.25, usize::from(channels))
+            })
+            .collect();
+        let mut whole = CaptureAdapter::new(source, destination).unwrap();
+        let mut expected = Vec::with_capacity(32_768);
+        let mut split = CaptureAdapter::new(source, destination).unwrap();
+        let mut actual = Vec::with_capacity(32_768);
+        let mut stamps = Vec::with_capacity(8192);
+        let operations = measure_memory_operations(|| {
+            whole.push(&input, timestamp(0, rate), |samples, _| {
+                expected.extend_from_slice(samples)
+            });
+            let mut offset = 0;
+            for chunk in input.chunks(37 * usize::from(channels)) {
+                split.push(chunk, timestamp(offset, rate), |samples, time| {
+                    stamps.push((actual.len() / 2, time.host_time_nanos));
+                    actual.extend_from_slice(samples);
+                });
+                offset += chunk.len() / usize::from(channels);
+            }
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        assert_eq!(actual.len(), expected.len());
+        for (a, b) in actual.iter().zip(&expected) {
+            assert!((a - b).abs() < 1e-5);
+        }
+        assert!(actual.len() / 2 > (3800_u64 * 48_000 / u64::from(rate)) as usize);
+        for (frame, nanos) in stamps {
+            let expected = 1_000_000_000 + frame as u64 * 1_000_000_000 / 48_000;
+            assert!(
+                nanos.abs_diff(expected) <= 2,
+                "rate {rate}: {frame} {nanos} {expected}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_discontinuity_discards_filter_history_and_uses_the_new_host_time() {
+    let format = AudioPcmFormat {
+        sample_rate: 48_000,
+        channels: 1,
+    };
+    let source = AudioPcmFormat {
+        sample_rate: 44_100,
+        channels: 1,
+    };
+    let mut adapter = CaptureAdapter::new(source, format).unwrap();
+    adapter.push(&[1.0; 512], timestamp(0, 44_100), |_, _| {});
+    adapter.reset();
+    let mut seen = false;
+    adapter.push(&[0.0; 512], timestamp(44_100, 44_100), |samples, time| {
+        assert!(samples.iter().all(|sample| *sample == 0.0));
+        if !seen {
+            assert_eq!(time.host_time_nanos, 2_000_000_000);
+        }
+        seen = true;
+    });
+    assert!(seen);
+}

@@ -50,6 +50,16 @@ fn build(
 ) -> Result<Stream, cpal::Error> {
     let id = capture.next_id();
     let epoch = capture.session.device_epoch();
+    let mut adapter = super::convert::CaptureAdapter::new(
+        crate::AudioPcmFormat {
+            sample_rate: config.sample_rate,
+            channels: config.channels,
+        },
+        capture.format,
+    )
+    .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error))?;
+    let mut resume_epoch = capture.session.capture_epoch();
+    let mut discontinuity_epoch = capture.shared.discontinuity_epoch();
     let writer = capture.clone();
     let errors = capture.clone();
     let failed = Arc::new(AtomicBool::new(false));
@@ -57,9 +67,17 @@ fn build(
     let stream = device.build_input_stream(
         config,
         move |block: &[f32], info: &cpal::InputCallbackInfo| {
+            if !writer.accepts(id) {
+                return;
+            }
+            let resumed = writer.session.capture_epoch();
+            let discontinuity = writer.shared.discontinuity_epoch();
+            if resumed != resume_epoch || discontinuity != discontinuity_epoch {
+                adapter.reset();
+                resume_epoch = resumed;
+            }
             let time = info.timestamp();
-            writer.write(
-                id,
+            adapter.push(
                 block,
                 CaptureTimestamp {
                     host_time_nanos: time.capture.as_nanos().min(u128::from(u64::MAX)) as u64,
@@ -70,7 +88,9 @@ fn build(
                         .min(u128::from(u64::MAX)) as u64,
                     source: AudioTimestampSource::Host,
                 },
+                |samples, timestamp| writer.write(id, samples, timestamp),
             );
+            discontinuity_epoch = discontinuity;
         },
         move |error| {
             if crate::output::requires_rebuild(error.kind()) {

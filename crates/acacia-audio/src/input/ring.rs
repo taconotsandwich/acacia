@@ -59,7 +59,10 @@ pub(crate) struct CaptureShared {
     overflows: AtomicU64,
     lost: AtomicBool,
     discontinuous: AtomicBool,
+    #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
+    discontinuity_epoch: AtomicU64,
     error: Mutex<Option<String>>,
+    device: Mutex<Option<super::DeviceFormat>>,
     /// The voice that plays the microphone while one is monitoring. The
     /// game locks it to install and take a producer; the callback only tries
     /// the lock, and only while `monitoring` is raised, so the game has
@@ -72,12 +75,41 @@ pub(crate) struct CaptureShared {
 }
 
 impl CaptureShared {
+    #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
+    pub(super) fn set_device_format(&self, format: super::DeviceFormat) {
+        *self.device.lock().unwrap_or_else(PoisonError::into_inner) = Some(format);
+    }
+
+    pub(super) fn apply_device_format(&self, format: &mut super::AudioInputFormat) {
+        if let Some(device) = self
+            .device
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            format.device_id.clone_from(&device.id);
+            format.device_name.clone_from(&device.name);
+            format.device_sample_rate = device.sample_rate;
+            format.device_channels = device.channels;
+        }
+    }
     pub(crate) fn report_discontinuity(&self, overrun: bool) {
         if overrun {
             // The host reports an overrun without a lost-frame count.
             self.overflows.fetch_add(1, Ordering::Relaxed);
         }
         self.discontinuous.store(true, Ordering::Release);
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
+    pub(super) fn report_host_discontinuity(&self, overrun: bool) {
+        self.report_discontinuity(overrun);
+        self.discontinuity_epoch.fetch_add(1, Ordering::Release);
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
+    pub(crate) fn discontinuity_epoch(&self) -> u64 {
+        self.discontinuity_epoch.load(Ordering::Acquire)
     }
 
     pub(crate) fn attach_pcm<T>(
@@ -181,7 +213,7 @@ pub(crate) struct CaptureWriter {
     producer: rtrb::Producer<f32>,
     blocks: rtrb::Producer<CaptureBlock>,
     device_frames: u64,
-    #[cfg(test)]
+    #[cfg(any(test, all(not(target_arch = "wasm32"), not(target_os = "android"))))]
     sample_rate: u32,
     channels: usize,
     captured: u64,
@@ -190,6 +222,13 @@ pub(crate) struct CaptureWriter {
 }
 
 impl CaptureWriter {
+    #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
+    pub(crate) fn format(&self) -> crate::AudioPcmFormat {
+        crate::AudioPcmFormat {
+            sample_rate: self.sample_rate,
+            channels: self.channels as u16,
+        }
+    }
     /// Push the whole frames of `block`, hand them to the monitor voice when
     /// one is installed, and stamp the ring with the DSP clock. Frames that
     /// find no room are dropped and counted. Nothing here allocates or
@@ -419,7 +458,7 @@ fn ring(
         producer,
         blocks: block_tx,
         device_frames: 0,
-        #[cfg(test)]
+        #[cfg(any(test, all(not(target_arch = "wasm32"), not(target_os = "android"))))]
         sample_rate: sample_rate.max(1),
         channels,
         captured: 0,

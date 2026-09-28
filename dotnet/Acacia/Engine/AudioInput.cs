@@ -160,12 +160,14 @@ public sealed unsafe class AudioInputSession : IDisposable
                 ReadInputText(NativeMethods.acacia_audio_input_get_device_name),
                 value.DeviceSampleRate,
                 value.DeviceChannels,
+                value.CaptureSampleRate,
+                value.CaptureChannels,
                 value.SampleRate,
                 value.Channels);
         }
     }
 
-    /// <summary>Frames waiting in the ring, at the device rate.</summary>
+    /// <summary>Frames waiting in the ring, at the stable capture rate.</summary>
     public int AvailableFrames
     {
         get

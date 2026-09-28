@@ -12,6 +12,93 @@ fn timestamp() -> CaptureTimestamp {
 }
 
 #[test]
+fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_alive() {
+    use super::super::convert::CaptureAdapter;
+    use crate::input::{AudioInputFormat, AudioInputSession, DeviceFormat};
+    let clock = Arc::new(crate::DspClock::new(48_000));
+    let (writer, reader) = capture_ring(4096, 1, 48_000, clock.clone());
+    let (wake, _) = crossbeam_channel::bounded(1);
+    let port = CapturePort::new(writer, clock.session.clone(), wake);
+    let mut session = AudioInputSession::with_capture(
+        reader,
+        AudioInputFormat {
+            device_id: "original".into(),
+            device_name: "Original input".into(),
+            device_sample_rate: 48_000,
+            device_channels: 1,
+            capture_sample_rate: 48_000,
+            capture_channels: 1,
+            sample_rate: 48_000,
+            channels: 1,
+        },
+    )
+    .unwrap();
+    let mut subscriber = session
+        .subscribe_pcm(crate::AudioPcmOptions {
+            capacity_frames: 4096,
+        })
+        .unwrap();
+    let recording = session
+        .start_recording(crate::AudioRecordingOptions { max_frames: 4096 })
+        .unwrap();
+    let (producer, monitor) =
+        crate::voice::stream::streaming_voice_with_latency(48_000, 1, 100).unwrap();
+    port.shared.install_monitor(producer);
+    let old = port.next_id();
+    port.activate(old, port.session.device_epoch());
+    port.write(old, &[0.25; 1000], timestamp());
+    port.retire(old);
+    port.shared.report_discontinuity(false);
+    let next = port.next_id();
+    port.activate(next, port.session.device_epoch());
+    let hardware = crate::AudioPcmFormat {
+        sample_rate: 24_000,
+        channels: 2,
+    };
+    let mut adapter = CaptureAdapter::new(hardware, port.format).unwrap();
+    port.shared.set_device_format(DeviceFormat {
+        id: "replacement".into(),
+        name: "Replacement input".into(),
+        sample_rate: 24_000,
+        channels: 2,
+    });
+    let operations = measure_memory_operations(|| {
+        adapter.push(&[1.0; 1024], timestamp(), |samples, stamp| {
+            port.write(next, samples, stamp)
+        });
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    let format = session.format().unwrap();
+    assert_eq!(
+        (format.device_sample_rate, format.device_channels),
+        (24_000, 2)
+    );
+    assert_eq!(format.device_id, "replacement");
+    assert_eq!(
+        (format.capture_sample_rate, format.capture_channels),
+        (48_000, 1)
+    );
+    assert_eq!((format.sample_rate, format.channels), (48_000, 1));
+    let captured = session.position().captured;
+    assert!(captured > 1600);
+    assert_eq!(monitor.monitor().buffered_frames() as u64, captured);
+    let mut block = [0.0; 4096];
+    assert_eq!(session.read(&mut block).unwrap().frames, 1000);
+    assert!(block[..1000].iter().all(|value| *value == 0.25));
+    let resumed = session.read(&mut block).unwrap();
+    assert!(resumed.discontinuous);
+    assert_eq!(resumed.source_frame, 1000);
+    assert!(!subscriber.status().finished);
+    assert_eq!(subscriber.read(&mut block).unwrap().frames, 1000);
+    assert!(subscriber.read(&mut block).unwrap().discontinuous);
+    let recorded = recording.finish();
+    assert_eq!(recorded.clip.sample_rate, 48_000);
+    assert_eq!(recorded.clip.channels, 1);
+    assert_eq!(recorded.clip.frames, captured);
+    assert!(!port.shared.lost());
+}
+
+#[test]
 fn reset_rejects_old_capture_even_if_the_owner_has_not_serviced_its_wakeup() {
     let clock = Arc::new(crate::DspClock::new(48_000));
     let (writer, mut reader) = capture_ring(32, 1, 48_000, clock.clone());

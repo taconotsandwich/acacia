@@ -264,6 +264,8 @@ pub struct FfiAudioOutputFormat {
 pub struct FfiAudioInputFormat {
     pub device_sample_rate: u32,
     pub device_channels: u16,
+    pub capture_sample_rate: u32,
+    pub capture_channels: u16,
     pub sample_rate: u32,
     pub channels: u16,
 }

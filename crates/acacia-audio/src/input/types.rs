@@ -14,7 +14,7 @@ pub struct AudioInputOptions {
     /// Sample rate that `read` delivers; `None` follows the output clock,
     /// which needs no resampling when the device runs at the same rate.
     pub sample_rate: Option<u32>,
-    /// How much audio the ring holds, at the device rate, before frames drop.
+    /// How much audio the ring holds, at the stable capture rate, before frames drop.
     pub latency_ms: u32,
     /// Frames per device callback or Android read (per browser block on web);
     /// 0 leaves the choice to the host.
@@ -72,13 +72,17 @@ pub struct AudioInputFormat {
     pub device_name: String,
     pub device_sample_rate: u32,
     pub device_channels: u16,
+    /// Stable PCM rate for subscriptions, recordings, monitoring and capture positions.
+    pub capture_sample_rate: u32,
+    /// Stable capture-ring width, retained when the hardware format changes.
+    pub capture_channels: u16,
     /// The rate `read` delivers.
     pub sample_rate: u32,
     /// The channels `read` delivers.
     pub channels: u16,
 }
 
-/// Where the capture stands, in device frames.
+/// Where the capture stands, in frames at `AudioInputFormat::capture_sample_rate`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AudioInputPosition {
     /// Frames that entered the ring since the capture started.

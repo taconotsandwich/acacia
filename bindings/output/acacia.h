@@ -542,6 +542,8 @@ struct acacia_audio_output_format {
 struct acacia_audio_input_format {
     uint32_t device_sample_rate;
     uint16_t device_channels;
+    uint32_t capture_sample_rate;
+    uint16_t capture_channels;
     uint32_t sample_rate;
     uint16_t channels;
 };

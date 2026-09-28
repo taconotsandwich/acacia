@@ -145,6 +145,8 @@ fn idle_format() -> FfiAudioInputFormat {
     FfiAudioInputFormat {
         device_sample_rate: 7,
         device_channels: 7,
+        capture_sample_rate: 7,
+        capture_channels: 7,
         sample_rate: 7,
         channels: 7,
     }
@@ -268,6 +270,8 @@ fn a_capture_crosses_with_its_format_text_frames_and_counters() {
             FfiAudioInputFormat {
                 device_sample_rate: RATE,
                 device_channels: 2,
+                capture_sample_rate: RATE,
+                capture_channels: 2,
                 sample_rate: RATE,
                 channels: 2,
             }
@@ -537,3 +541,7 @@ fn every_export_fails_without_the_input() {
     );
     assert_eq!(voice, u32::MAX, "no voice was written");
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "exports_format.rs"]
+mod format_changes;

@@ -133,11 +133,13 @@ const _: () = {
     assert!(std::mem::size_of::<FfiAudioOutputFormat>() == 8);
     assert!(std::mem::offset_of!(FfiAudioOutputFormat, sample_rate) == 0);
     assert!(std::mem::offset_of!(FfiAudioOutputFormat, channels) == 4);
-    assert!(std::mem::size_of::<FfiAudioInputFormat>() == 16);
+    assert!(std::mem::size_of::<FfiAudioInputFormat>() == 24);
     assert!(std::mem::offset_of!(FfiAudioInputFormat, device_sample_rate) == 0);
     assert!(std::mem::offset_of!(FfiAudioInputFormat, device_channels) == 4);
-    assert!(std::mem::offset_of!(FfiAudioInputFormat, sample_rate) == 8);
-    assert!(std::mem::offset_of!(FfiAudioInputFormat, channels) == 12);
+    assert!(std::mem::offset_of!(FfiAudioInputFormat, capture_sample_rate) == 8);
+    assert!(std::mem::offset_of!(FfiAudioInputFormat, capture_channels) == 12);
+    assert!(std::mem::offset_of!(FfiAudioInputFormat, sample_rate) == 16);
+    assert!(std::mem::offset_of!(FfiAudioInputFormat, channels) == 20);
     assert!(std::mem::size_of::<FfiAudioInputPosition>() == 24);
     assert!(std::mem::offset_of!(FfiAudioInputPosition, captured) == 0);
     assert!(std::mem::offset_of!(FfiAudioInputPosition, consumed) == 8);

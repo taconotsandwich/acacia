@@ -32,10 +32,12 @@ public readonly record struct AudioInputFormat(
     string DeviceName,
     uint DeviceSampleRate,
     ushort DeviceChannels,
+    uint CaptureSampleRate,
+    ushort CaptureChannels,
     uint SampleRate,
     ushort Channels);
 
-/// <summary>Frames captured and consumed at the device rate, and the output clock sample of the last capture.</summary>
+/// <summary>Frames captured and consumed at CaptureSampleRate, and the output clock sample of the last capture.</summary>
 public readonly record struct AudioInputPosition(ulong Captured, ulong Consumed, ulong DspSample);
 
 /// <summary>Overflows counts ring overflow blocks and host overrun notifications; OverflowFrames counts known ring drops.</summary>

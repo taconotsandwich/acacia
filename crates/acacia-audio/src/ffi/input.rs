@@ -183,6 +183,8 @@ pub extern "C" fn acacia_audio_input_get_format(
         input.format().map(|format| FfiAudioInputFormat {
             device_sample_rate: format.device_sample_rate,
             device_channels: format.device_channels,
+            capture_sample_rate: format.capture_sample_rate,
+            capture_channels: format.capture_channels,
             sample_rate: format.sample_rate,
             channels: format.channels,
         })
@@ -238,7 +240,7 @@ pub unsafe extern "C" fn acacia_audio_input_get_device_name(
     )
 }
 
-/// Frames waiting in the ring at the device rate, saturating at `i32::MAX`;
+/// Frames waiting in the ring at the stable capture rate, saturating at `i32::MAX`;
 /// -1 when the session cannot be read.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_available_frames(session: u64) -> i32 {

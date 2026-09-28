@@ -16,6 +16,7 @@ use super::ring::{CaptureReader, CaptureWriter, capture_ring};
 use super::timestamp::CaptureTimestamp;
 use super::{AudioInputOptions, DeviceFormat, Opened};
 
+mod convert;
 mod device;
 mod port;
 
@@ -26,10 +27,10 @@ struct NativeInput {
     stream: Option<device::Stream>,
     session: Arc<crate::session::Session>,
     capture: Arc<port::CapturePort>,
-    device_id: String,
+    options: AudioInputOptions,
+    preferred_rate: u32,
     device_epoch: u64,
     resume_epoch: u64,
-    config: cpal::StreamConfig,
     last_rebuild: Option<std::time::Instant>,
     consecutive_rebuilds: u8,
     #[cfg(target_os = "ios")]
@@ -111,12 +112,11 @@ impl NativeInput {
         // Drop the old device before opening its replacement, while retaining
         // the writer, subscribers, monitor, counters and native PCM format.
         self.stream.take();
-        let host = cpal::default_host();
-        let device = find_device(&host, Some(&self.device_id))?;
+        let (device, format, mut config) = select_device(&self.options, self.preferred_rate)?;
         self.capture.shared.report_discontinuity(false);
-        self.stream = Some(
-            device::open(&device, &mut self.config, self.capture.clone()).map_err(device_error)?,
-        );
+        self.stream =
+            Some(device::open(&device, &mut config, self.capture.clone()).map_err(device_error)?);
+        self.capture.shared.set_device_format(format);
         Ok(())
     }
 }
@@ -144,7 +144,7 @@ pub(super) fn open(
             let processing =
                 super::ios::processing::Lease::open(options.processing, watch.sender())
                     .map_err(|error| error.to_string())?;
-            let (stream, reader, device, config, capture) =
+            let (stream, reader, device, capture) =
                 open_stream(&options, clock, sample_rate, watch.sender())
                     .map_err(|error| error.to_string())?;
             #[cfg(target_os = "ios")]
@@ -156,8 +156,8 @@ pub(super) fn open(
                 resume_epoch: session.capture_epoch(),
                 session,
                 capture,
-                device_id: device.id.clone(),
-                config,
+                options: options.clone(),
+                preferred_rate: sample_rate,
                 last_rebuild: None,
                 consecutive_rebuilds: 0,
                 #[cfg(target_os = "ios")]
@@ -200,7 +200,6 @@ type StreamAndReader = (
     device::Stream,
     CaptureReader,
     DeviceFormat,
-    cpal::StreamConfig,
     Arc<port::CapturePort>,
 );
 
@@ -210,6 +209,27 @@ fn open_stream(
     sample_rate: u32,
     wake: crossbeam_channel::Sender<()>,
 ) -> Result<StreamAndReader, AudioError> {
+    let (device, format, mut stream_config) = select_device(options, sample_rate)?;
+    let capacity_frames =
+        (u64::from(options.latency_ms) * u64::from(format.sample_rate) / 1000).max(1) as usize;
+    let session = clock.session.clone();
+    let (writer, reader) = capture_ring(
+        capacity_frames,
+        usize::from(stream_config.channels),
+        stream_config.sample_rate,
+        clock,
+    );
+    let capture = port::CapturePort::new(writer, session, wake);
+    capture.shared.set_device_format(format.clone());
+    let stream =
+        device::open(&device, &mut stream_config, capture.clone()).map_err(device_error)?;
+    Ok((stream, reader, format, capture))
+}
+
+fn select_device(
+    options: &AudioInputOptions,
+    sample_rate: u32,
+) -> Result<(cpal::Device, DeviceFormat, cpal::StreamConfig), AudioError> {
     let host = cpal::default_host();
     let device = find_device(&host, options.device.as_deref())?;
     let id = device.id().map(|id| id.to_string()).map_err(device_error)?;
@@ -239,19 +259,7 @@ fn open_stream(
         channels: stream_config.channels,
         sample_rate: stream_config.sample_rate,
     };
-    let capacity_frames =
-        (u64::from(options.latency_ms) * u64::from(format.sample_rate) / 1000).max(1) as usize;
-    let session = clock.session.clone();
-    let (writer, reader) = capture_ring(
-        capacity_frames,
-        usize::from(stream_config.channels),
-        stream_config.sample_rate,
-        clock,
-    );
-    let capture = port::CapturePort::new(writer, session, wake);
-    let stream =
-        device::open(&device, &mut stream_config, capture.clone()).map_err(device_error)?;
-    Ok((stream, reader, format, stream_config, capture))
+    Ok((device, format, stream_config))
 }
 
 fn write_capture_block(
@@ -277,7 +285,7 @@ fn handle_stream_notice(shared: &super::ring::CaptureShared, error: cpal::Error)
         error.kind(),
         cpal::ErrorKind::Xrun | cpal::ErrorKind::DeviceChanged
     ) {
-        shared.report_discontinuity(error.kind() == cpal::ErrorKind::Xrun);
+        shared.report_host_discontinuity(error.kind() == cpal::ErrorKind::Xrun);
     }
 }
 

@@ -9,6 +9,7 @@ use super::super::timestamp::CaptureTimestamp;
 pub(super) struct CapturePort {
     writer: Mutex<(CaptureWriter, u64)>,
     pub(super) shared: Arc<CaptureShared>,
+    pub(super) format: crate::AudioPcmFormat,
     pub(super) session: Arc<crate::session::Session>,
     active: AtomicU64,
     device_epoch: AtomicU64,
@@ -27,6 +28,7 @@ impl CapturePort {
         let (errors, pending_errors) = crossbeam_channel::bounded(8);
         Arc::new(Self {
             shared: writer.shared(),
+            format: writer.format(),
             writer: Mutex::new((writer, session.capture_epoch())),
             device_epoch: AtomicU64::new(session.device_epoch()),
             session,
@@ -69,6 +71,12 @@ impl CapturePort {
 
     pub(super) fn device_epoch(&self) -> u64 {
         self.device_epoch.load(Ordering::Acquire)
+    }
+
+    pub(super) fn accepts(&self, id: u64) -> bool {
+        self.active.load(Ordering::Acquire) == id << 2
+            && self.device_epoch() == self.session.device_epoch()
+            && !self.session.suspended()
     }
 
     pub(super) fn terminal(&self) -> bool {

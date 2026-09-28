@@ -772,6 +772,8 @@ csharp_name = "FfiAudioInputFormat"
 fields = [
     { name = "device_sample_rate", type = "u32" },
     { name = "device_channels", type = "u16" },
+    { name = "capture_sample_rate", type = "u32" },
+    { name = "capture_channels", type = "u16" },
     { name = "sample_rate", type = "u32" },
     { name = "channels", type = "u16" },
 ]

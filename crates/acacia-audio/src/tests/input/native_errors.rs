@@ -37,6 +37,11 @@ fn interrupted_capture_keeps_its_ring_and_marks_resumed_pcm_once_without_allocat
     assert!(!reader.pop_frames(&mut samples).discontinuous);
     assert_eq!(&samples[..2], &[0.7, 0.8]);
     assert!(!reader.shared().lost());
+    assert_eq!(
+        reader.shared().discontinuity_epoch(),
+        0,
+        "resumption marks the ring without masquerading as another host gap"
+    );
 }
 
 #[test]
@@ -75,4 +80,5 @@ fn route_changes_and_overruns_keep_capture_open_and_mark_the_next_nonempty_block
     let diagnostics = reader.diagnostics();
     assert_eq!(diagnostics.overflows, 1);
     assert_eq!(diagnostics.overflow_frames, 0);
+    assert_eq!(shared.discontinuity_epoch(), 2);
 }

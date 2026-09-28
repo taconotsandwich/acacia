@@ -1,0 +1,176 @@
+use crate::AudioPcmFormat;
+use crate::input::AudioTimestampSource;
+use crate::input::timestamp::CaptureTimestamp;
+use crate::resample::{self, ResampleHistory, ResampleScratch, ResampleSpec};
+
+const CHUNK: usize = 256;
+
+/// Conversion storage belongs to one device. The capture ring keeps its format
+/// and frame coordinates when a replacement device has a different format.
+pub(super) struct CaptureAdapter {
+    source: AudioPcmFormat,
+    destination: AudioPcmFormat,
+    staged: Vec<f32>,
+    capacity_frames: usize,
+    output: Vec<f32>,
+    history: ResampleHistory,
+    scratch: ResampleScratch,
+    phase: f64,
+    origin: Option<(u64, u64)>,
+    consumed: u64,
+    timestamp_source: AudioTimestampSource,
+}
+
+impl CaptureAdapter {
+    pub(super) fn new(source: AudioPcmFormat, destination: AudioPcmFormat) -> Result<Self, String> {
+        if source.sample_rate == 0
+            || destination.sample_rate == 0
+            || !(1..=super::super::MAX_CHANNELS).contains(&source.channels)
+            || !(1..=super::super::MAX_CHANNELS).contains(&destination.channels)
+        {
+            return Err("capture conversion requires a nonzero rate and 1..=8 channels".into());
+        }
+        let capacity_frames = resample::streaming_input_frames(
+            CHUNK,
+            1.0,
+            source.sample_rate as f64,
+            destination.sample_rate,
+        )
+        .saturating_add(CHUNK);
+        if capacity_frames > 65_536 {
+            return Err("capture sample-rate ratio exceeds conversion capacity".into());
+        }
+        resample::prepare_resampling();
+        let mut scratch = ResampleScratch::default();
+        scratch.prepare_rate(source.sample_rate as f64 / destination.sample_rate as f64);
+        Ok(Self {
+            source,
+            destination,
+            capacity_frames,
+            staged: Vec::with_capacity(capacity_frames * usize::from(source.channels)),
+            output: Vec::with_capacity(CHUNK * usize::from(destination.channels)),
+            history: ResampleHistory::default(),
+            scratch,
+            phase: 0.0,
+            origin: None,
+            consumed: 0,
+            timestamp_source: AudioTimestampSource::Estimated,
+        })
+    }
+
+    pub(super) fn reset(&mut self) {
+        self.staged.clear();
+        self.history.clear();
+        self.phase = 0.0;
+        self.origin = None;
+        self.consumed = 0;
+    }
+
+    pub(super) fn push(
+        &mut self,
+        input: &[f32],
+        time: CaptureTimestamp,
+        mut write: impl FnMut(&[f32], CaptureTimestamp),
+    ) {
+        if self.source == self.destination {
+            write(input, time);
+            return;
+        }
+        let channels = usize::from(self.source.channels);
+        if !input.is_empty() {
+            self.origin = Some((
+                time.host_time_nanos,
+                self.consumed
+                    .saturating_add((self.staged.len() / channels) as u64),
+            ));
+            self.timestamp_source = time.source;
+        }
+        let mut input = &input[..input.len() / channels * channels];
+        let callback_time = time
+            .host_time_nanos
+            .saturating_add(time.callback_delay_nanos);
+        while !input.is_empty() {
+            let room = self.capacity_frames * channels - self.staged.len();
+            let take = room.min(input.len());
+            self.staged.extend_from_slice(&input[..take]);
+            input = &input[take..];
+            while self.convert(callback_time, &mut write) {}
+            debug_assert!(self.staged.len() < self.capacity_frames * channels);
+        }
+    }
+
+    fn convert(
+        &mut self,
+        callback_time: u64,
+        write: &mut impl FnMut(&[f32], CaptureTimestamp),
+    ) -> bool {
+        let channels = usize::from(self.source.channels);
+        let source_rate = f64::from(self.source.sample_rate);
+        let frames = self.staged.len() / channels;
+        let usable = frames.saturating_sub(resample::filter_lookahead(
+            source_rate,
+            self.destination.sample_rate,
+            self.phase,
+        ));
+        let mut count = resample::available_output_frames(
+            usable,
+            self.phase,
+            source_rate,
+            self.destination.sample_rate,
+        )
+        .min(CHUNK);
+        while count > 0
+            && resample::streaming_input_frames(
+                count,
+                self.phase,
+                source_rate,
+                self.destination.sample_rate,
+            ) > frames
+        {
+            count -= 1;
+        }
+        if count == 0 {
+            return false;
+        }
+        let (anchor, anchor_frame) = self.origin.unwrap();
+        let offset = (i128::from(self.consumed) - i128::from(anchor_frame)) * 1_000_000_000
+            / i128::from(self.source.sample_rate);
+        let fractional = (self.phase * 1_000_000_000.0 / source_rate).round() as i128;
+        let host_time_nanos =
+            (i128::from(anchor) + offset + fractional).clamp(0, i128::from(u64::MAX)) as u64;
+        let next = resample::convert_source_format_into(
+            &self.staged,
+            ResampleSpec {
+                history: self.history.samples(),
+                input_channels: channels,
+                source_rate: source_rate.into(),
+                output_rate: self.destination.sample_rate,
+                source_phase: self.phase,
+                output_channels: usize::from(self.destination.channels),
+                max_output_frames: count,
+            },
+            &mut self.output,
+            &mut self.scratch,
+        );
+        write(
+            &self.output,
+            CaptureTimestamp {
+                host_time_nanos,
+                callback_delay_nanos: callback_time.saturating_sub(host_time_nanos),
+                source: self.timestamp_source,
+            },
+        );
+        let consumed = next.floor() as usize;
+        self.history.advance(&self.staged, consumed, channels);
+        self.staged.copy_within(consumed * channels.., 0);
+        self.staged
+            .truncate(self.staged.len() - consumed * channels);
+        self.consumed = self.consumed.saturating_add(consumed as u64);
+        self.phase = next - consumed as f64;
+        true
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/input/native_conversion.rs"]
+mod tests;

@@ -51,6 +51,8 @@ fn format(
         device_name: "Test Microphone".to_string(),
         device_sample_rate,
         device_channels,
+        capture_sample_rate: device_sample_rate,
+        capture_channels: device_channels,
         sample_rate,
         channels,
     }

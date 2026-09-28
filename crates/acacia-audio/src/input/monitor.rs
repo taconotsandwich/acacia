@@ -1,7 +1,7 @@
 //! The microphone as a voice on a bus.
 //!
 //! A monitor voice is a streaming voice fed straight from the device
-//! callback at the device's own rate and width; the mixer converts it for the
+//! callback at the stable capture rate and width; the mixer converts it for the
 //! bus like any other stream, so it passes through the bus effects and
 //! meters. The producer lives in the capture's shared state where the
 //! callback reaches it without waiting: the game installs it when monitoring
@@ -29,7 +29,7 @@ pub struct AudioInputMonitorOptions {
     pub volume: f32,
     pub priority: u8,
     pub fade_in: Fade,
-    /// Microphone audio queued before the voice starts, at the device rate.
+    /// Microphone audio queued before the voice starts, at the stable capture rate.
     /// The voice then plays that far behind the microphone; the queue takes
     /// callback jitter up to three times as long before frames drop.
     pub latency_ms: u32,
@@ -92,16 +92,17 @@ impl SessionState {
                 .output_format()
                 .map_or(config.sample_rate, |format| format.sample_rate);
             let frames = (u64::from(config.buffer_size)
-                * u64::from(capture.format.device_sample_rate))
+                * u64::from(capture.format.capture_sample_rate))
             .div_ceil(u64::from(output_rate.max(1)))
                 + crate::resample::MAX_FILTER_LOOKAHEAD as u64
                 + 1;
-            let minimum_ms = (frames * 1000).div_ceil(u64::from(capture.format.device_sample_rate));
+            let minimum_ms =
+                (frames * 1000).div_ceil(u64::from(capture.format.capture_sample_rate));
             latency_ms = latency_ms.max(minimum_ms.min(u64::from(u32::MAX)) as u32);
         }
         let (producer, consumer) = streaming_voice_with_drift(
-            capture.format.device_sample_rate,
-            capture.format.device_channels,
+            capture.format.capture_sample_rate,
+            capture.format.capture_channels,
             latency_ms.saturating_mul(RING_LATENCY_FACTOR),
             options.drift,
         )
