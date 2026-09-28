@@ -6,6 +6,12 @@ mod timing;
 impl MixerEngine {
     pub(super) fn install_transition(&mut self, mut group: Box<VoiceTransition>) {
         let now = self.clock.current_samples();
+        if group.progress.cancellation_won() {
+            group.report(PlaybackState::Stopped, now);
+            self.reclaimer
+                .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
+            return;
+        }
         let mut restoring = false;
         // A newer seek supersedes a queued seek and inherits the original
         // sounding voices. Neither replacement group has rendered yet.
@@ -93,6 +99,15 @@ impl MixerEngine {
             let Some(group) = self.transitions[index].as_mut() else {
                 continue;
             };
+            if group.progress.cancellation_won() {
+                let group = self.transitions[index]
+                    .take()
+                    .expect("cancelled transition");
+                group.report(PlaybackState::Stopped, sample);
+                self.reclaimer
+                    .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
+                continue;
+            }
             if group.stopping {
                 continue;
             }
@@ -113,11 +128,14 @@ impl MixerEngine {
                 continue;
             }
             if group.fade_at.is_some_and(|at| at <= sample) {
+                if !group
+                    .progress
+                    .publish(crate::TransitionPhase::Fading, group.at)
+                {
+                    continue;
+                }
                 timing::freeze(group, &self.active_voices, &self.scheduled_voices);
                 group.fade_at = None;
-                group
-                    .progress
-                    .publish(crate::TransitionPhase::Fading, group.at);
                 let duration = group
                     .fade
                     .duration_samples(self.output_sample_rate)

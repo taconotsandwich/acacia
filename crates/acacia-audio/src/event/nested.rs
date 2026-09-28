@@ -196,7 +196,7 @@ impl AudioEvents {
         };
         let state = child.state;
         instance.last_transition = child.last_transition.clone();
-        instance.timeline = child.timeline;
+        instance.timeline = child.timeline_position();
         instance.start_at = child.start_at.clone();
         let delta = (child.played_seconds - instance.played_seconds).max(0.0);
         instance.played_seconds = child.played_seconds;

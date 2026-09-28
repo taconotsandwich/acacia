@@ -1,6 +1,13 @@
 use super::*;
 use acacia_scripting_core::FfiAudioTransitionStatus;
 
+/// Returns 1 when a cancellation attempt was queued, 0 when ineligible, or -1
+/// on error. Inspect transition status after event updates for the outcome.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_cancel_transition(id: u32) -> i32 {
+    change(|events| events.cancel_transition(AudioEventId(id))).map_or(-1, i32::from)
+}
+
 /// Returns 1 for a status, 0 if no request has been accepted, or -1 on error.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_transition_status(
@@ -18,6 +25,7 @@ pub extern "C" fn acacia_audio_event_get_transition_status(
                     phase: status.phase as u8,
                     late_policy: status.late_policy as u8,
                     has_start_sample: u8::from(status.start_sample.is_some()),
+                    cancellation_requested: u8::from(status.cancellation_requested),
                 }))
         }),
     )

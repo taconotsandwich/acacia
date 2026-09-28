@@ -14,6 +14,7 @@ fn status_follows_renderer_commit_and_retains_the_actual_start_after_completion(
     assert_eq!(
         status(&h, id),
         TransitionStatus {
+            cancellation_requested: false,
             phase: Preparing,
             late_policy: TransitionLatePolicy::WaitForReady,
             destination_seconds: 0.75,

@@ -279,6 +279,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_attach();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_cancel_transition();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_create();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_asset_reference();
@@ -3102,6 +3104,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_effect_set_param_int as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_attach as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_cancel_transition as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_create as *const () as usize);
     #[cfg(feature = "acacia-audio")]

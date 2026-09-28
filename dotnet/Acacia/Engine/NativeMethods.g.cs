@@ -5966,6 +5966,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Returns 1 when a cancellation attempt is queued, 0 when ineligible, or -1 on error. Read transition status after event updates for the outcome.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_cancel_transition")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_event_cancel_transition_native(uint id);
+
+    internal static int acacia_audio_event_cancel_transition(uint id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_cancel_transition_native(id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_cancel_transition_native(id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_cancel_transition", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Trigger a named transition. Late policy: 0 waits for prepared audio, 1 keeps the fade deadline, 255 uses the authored policy.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_trigger_transition")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

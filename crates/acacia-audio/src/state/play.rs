@@ -313,6 +313,12 @@ impl AudioState {
             .virtual_voices
             .iter()
             .find(|voice| voice.id == voice_id)
+            .or_else(|| {
+                self.tracked_voices
+                    .get(&voice_id)?
+                    .transition_source
+                    .as_ref()
+            })
     }
 
     pub(super) fn find_voice_mut(&mut self, voice_id: VoiceId) -> Option<&mut VirtualVoice> {
@@ -320,6 +326,12 @@ impl AudioState {
             .virtual_voices
             .iter_mut()
             .find(|voice| voice.id == voice_id)
+            .or_else(|| {
+                self.tracked_voices
+                    .get_mut(&voice_id)?
+                    .transition_source
+                    .as_mut()
+            })
     }
 }
 

@@ -11,6 +11,7 @@ fn transition_status_preserves_optional_values_and_reports_invalid_reads() {
         phase: 255,
         late_policy: 255,
         has_start_sample: 255,
+        cancellation_requested: 255,
     };
     let id = enter_world(&mut world, |_| {
         let asset = configured_asset(|definition| {
@@ -33,6 +34,8 @@ fn transition_status_preserves_optional_values_and_reports_invalid_reads() {
             });
         });
         let id = create(asset);
+        assert_eq!(acacia_audio_event_cancel_transition(id), 0);
+        assert_eq!(acacia_audio_event_cancel_transition(u32::MAX), -1);
         release_asset_handle(asset).unwrap();
         assert_eq!(
             acacia_audio_event_get_transition_status(id, Out::from(&mut out)),
@@ -61,7 +64,14 @@ fn transition_status_preserves_optional_values_and_reports_invalid_reads() {
         assert_eq!(out.late_policy, TransitionLatePolicy::KeepDeadline as u8);
         assert_eq!(out.destination_seconds, 0.625);
         assert_eq!((out.has_start_sample, out.start_sample), (0, 0));
+        assert_eq!(acacia_audio_event_cancel_transition(id), 1);
+        assert_eq!(
+            acacia_audio_event_get_transition_status(id, Out::from(&mut out)),
+            1
+        );
+        assert_eq!(out.cancellation_requested, 1);
         assert_eq!(acacia_audio_event_release(id), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_cancel_transition(id), -1);
         assert_eq!(
             acacia_audio_event_get_transition_status(id, Out::from(&mut out)),
             -1

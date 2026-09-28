@@ -319,9 +319,9 @@ impl AudioEvents {
             instance.seek = None;
         } else {
             instance.seek = child.is_none().then_some(seconds);
+            instance.timeline = seconds;
         }
         instance.timeline_actions.clear();
-        instance.timeline = seconds;
         Ok(())
     }
     pub fn timeline_position(&self, id: AudioEventId) -> f64 {

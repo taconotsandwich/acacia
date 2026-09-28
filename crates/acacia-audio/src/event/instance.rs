@@ -236,7 +236,14 @@ impl EventInstance {
         self.paused || self.inherited.paused
     }
     pub fn timeline_position(&self) -> f64 {
-        self.timeline
+        self.seek
+            .or_else(|| {
+                self.transition
+                    .as_ref()
+                    .filter(|request| request.immediate_cursor)
+                    .map(|request| request.seconds)
+            })
+            .unwrap_or(self.timeline)
     }
     pub fn error(&self) -> Option<&str> {
         self.error.as_deref()

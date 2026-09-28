@@ -467,6 +467,7 @@ pub struct FfiAudioTransitionStatus {
     pub phase: u8,
     pub late_policy: u8,
     pub has_start_sample: u8,
+    pub cancellation_requested: u8,
 }
 
 #[repr(C)]

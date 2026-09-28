@@ -474,6 +474,7 @@ internal struct FfiAudioTransitionStatus
     public byte Phase;
     public byte LatePolicy;
     public byte HasStartSample;
+    public byte CancellationRequested;
 }
 
 [StructLayout(LayoutKind.Sequential)]

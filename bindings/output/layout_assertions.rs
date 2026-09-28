@@ -267,6 +267,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioTransitionStatus, phase) == 16);
     assert!(std::mem::offset_of!(FfiAudioTransitionStatus, late_policy) == 17);
     assert!(std::mem::offset_of!(FfiAudioTransitionStatus, has_start_sample) == 18);
+    assert!(std::mem::offset_of!(FfiAudioTransitionStatus, cancellation_requested) == 19);
     assert!(std::mem::size_of::<FfiAudioLatencyCompensationStatus>() == 12);
     assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, budget_frames) == 0);
     assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, required_frames) == 4);

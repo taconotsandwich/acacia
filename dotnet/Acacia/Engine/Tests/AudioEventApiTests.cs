@@ -11,8 +11,10 @@ public class AudioEventApiTests
         Assert.Equal(-1, NativeMethods.acacia_audio_event_get_transition_status(1, IntPtr.Zero));
         var instance = new AudioEventInstance(1);
         Assert.Throws<InvalidOperationException>(() => instance.Transition);
+        Assert.Throws<InvalidOperationException>(() => instance.CancelTransition());
         instance.Invalidate();
         Assert.Throws<ObjectDisposedException>(() => instance.Transition);
+        Assert.Throws<ObjectDisposedException>(() => instance.CancelTransition());
     }
 
     [Fact]

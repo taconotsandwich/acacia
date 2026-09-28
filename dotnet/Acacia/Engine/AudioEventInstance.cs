@@ -32,7 +32,7 @@ public enum AudioTransitionPhase : byte
 
 public readonly record struct AudioTransitionStatus(
     AudioTransitionPhase Phase, AudioTransitionLatePolicy LatePolicy,
-    double DestinationSeconds, ulong? StartSample);
+    double DestinationSeconds, ulong? StartSample, bool CancellationRequested);
 
 public sealed class AudioEventInstance : IDisposable
 {
@@ -271,7 +271,8 @@ public sealed class AudioEventInstance : IDisposable
                 throw new InvalidOperationException(NativeErrors.Describe("Audio event transition status read failed"));
             return result == 0 ? null : new AudioTransitionStatus(
                 (AudioTransitionPhase)status.Phase, (AudioTransitionLatePolicy)status.LatePolicy,
-                status.DestinationSeconds, status.HasStartSample != 0 ? status.StartSample : null);
+                status.DestinationSeconds, status.HasStartSample != 0 ? status.StartSample : null,
+                status.CancellationRequested != 0);
         }
     }
 
@@ -311,6 +312,16 @@ public sealed class AudioEventInstance : IDisposable
         AudioGuards.RequireFade(fade, nameof(fade));
         ThrowIfReleased();
         AudioInterop.Check(NativeMethods.acacia_audio_event_stop(Id, AudioVoice.SecondsToMilliseconds(fade.Seconds), (byte)fade.Shape), "Audio event stop failed");
+    }
+
+    /// <summary>Request cancellation before the outgoing fade commits, preserving the original source. True queues an attempt for the next event update; the renderer may still commit first. Inspect Transition for the outcome.</summary>
+    public bool CancelTransition()
+    {
+        ThrowIfReleased();
+        int result = NativeMethods.acacia_audio_event_cancel_transition(Id);
+        if (result < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Audio event transition cancellation failed"));
+        return result != 0;
     }
 
     public void KeyOff() { ThrowIfReleased(); AudioInterop.Check(NativeMethods.acacia_audio_event_key_off(Id), "Audio event key-off failed"); }

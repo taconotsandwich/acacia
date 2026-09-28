@@ -19,6 +19,8 @@ pub enum TransitionPhase {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TransitionStatus {
+    /// A cancellation attempt is waiting for an event update or voice capacity.
+    pub cancellation_requested: bool,
     pub phase: TransitionPhase,
     pub late_policy: TransitionLatePolicy,
     pub destination_seconds: f64,
@@ -45,12 +47,54 @@ impl TransitionProgress {
         }
     }
 
-    pub(crate) fn publish(&self, phase: TransitionPhase, sample: u64) {
-        self.sample.store(sample, Ordering::Relaxed);
-        self.phase.store(phase as u8, Ordering::Release);
+    pub(crate) fn publish(&self, phase: TransitionPhase, sample: u64) -> bool {
+        let mut previous = self.phase.load(Ordering::Acquire);
+        loop {
+            if previous >= TransitionPhase::Fading as u8 {
+                return false;
+            }
+            self.sample.store(sample, Ordering::Relaxed);
+            match self.phase.compare_exchange_weak(
+                previous,
+                phase as u8,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return true,
+                Err(current) => previous = current,
+            }
+        }
     }
 
-    fn read(&self) -> (TransitionPhase, u64) {
+    pub(crate) fn try_cancel(&self) -> bool {
+        if !matches!(
+            self.start.state(),
+            crate::voice::group::GroupStartState::Waiting
+        ) {
+            return false;
+        }
+        let mut previous = self.phase.load(Ordering::Acquire);
+        loop {
+            if previous >= TransitionPhase::Fading as u8 {
+                return false;
+            }
+            match self.phase.compare_exchange_weak(
+                previous,
+                TransitionPhase::Cancelled as u8,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return true,
+                Err(current) => previous = current,
+            }
+        }
+    }
+
+    pub(crate) fn cancellation_won(&self) -> bool {
+        self.phase.load(Ordering::Acquire) == TransitionPhase::Cancelled as u8
+    }
+
+    pub(crate) fn read(&self) -> (TransitionPhase, u64) {
         let phase = match self.phase.load(Ordering::Acquire) {
             1 => TransitionPhase::WaitingForData,
             2 => TransitionPhase::Scheduled,
@@ -108,10 +152,11 @@ impl AudioEvents {
             .last_transition
             .as_ref()
             .map(TransitionObservation::read);
-        if let (Some(status), Some(request)) = (&mut status, &instance.transition)
-            && request.start.is_none()
-        {
-            status.start_sample = request.at.as_ref().map(crate::ScheduledTime::dsp_sample);
+        if let (Some(status), Some(request)) = (&mut status, &instance.transition) {
+            status.cancellation_requested = request.cancel_requested;
+            if request.start.is_none() {
+                status.start_sample = request.at.as_ref().map(crate::ScheduledTime::dsp_sample);
+            }
         }
         Ok(status)
     }

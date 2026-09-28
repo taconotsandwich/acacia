@@ -151,6 +151,7 @@ impl AudioState {
         self.tracked_voices.insert(
             voice_id,
             TrackedVoice {
+                transition_source: None,
                 time_stretch: Default::default(),
                 time_stretch_format,
                 time_stretch_prepared: false,

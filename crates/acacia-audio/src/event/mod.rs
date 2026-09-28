@@ -34,6 +34,7 @@ mod time_stretch;
 pub mod timeline;
 mod timeline_actions;
 mod transition;
+mod transition_cancel;
 mod transition_runtime;
 pub(crate) mod transition_status;
 pub use transition_status::{TransitionPhase, TransitionStatus};

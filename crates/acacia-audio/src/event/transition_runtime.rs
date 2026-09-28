@@ -7,6 +7,8 @@ use crate::{
 use std::sync::Arc;
 
 pub(super) struct PendingTransition {
+    pub cancel_requested: bool,
+    pub previous_progress: Option<Arc<super::transition_status::TransitionProgress>>,
     pub seconds: f64,
     pub quantization: Quantization,
     pub fade: Fade,
@@ -26,6 +28,8 @@ impl PendingTransition {
         immediate_cursor: bool,
     ) -> Self {
         Self {
+            cancel_requested: false,
+            previous_progress: None,
             seconds,
             quantization,
             fade,
@@ -87,10 +91,16 @@ impl AudioEvents {
 
     pub(super) fn request_transition(instance: &mut EventInstance, mut request: PendingTransition) {
         if let Some(previous) = instance.transition.take() {
+            request.previous_progress = instance
+                .last_transition
+                .as_ref()
+                .and_then(|observation| observation.progress.clone())
+                .or(previous.previous_progress);
             request.old = previous.old;
         }
         instance.last_transition = Some(super::transition_status::TransitionObservation {
             status: crate::TransitionStatus {
+                cancellation_requested: false,
                 phase: crate::TransitionPhase::Preparing,
                 late_policy: request.late_policy,
                 destination_seconds: request.seconds,

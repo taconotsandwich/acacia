@@ -1,4 +1,6 @@
 use super::*;
+#[path = "transitions/cancel.rs"]
+mod cancel;
 #[path = "transitions/destination.rs"]
 mod destination;
 #[path = "transitions/late.rs"]

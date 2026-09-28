@@ -2,6 +2,69 @@ use super::*;
 use std::sync::Arc;
 
 impl AudioState {
+    pub(crate) fn cancel_event_group(
+        &mut self,
+        old: &[VoiceId],
+        replacements: &[VoiceId],
+        progress: &crate::event::transition_status::TransitionProgress,
+    ) -> Result<bool, AudioError> {
+        if !matches!(
+            progress.read().0,
+            crate::TransitionPhase::Preparing
+                | crate::TransitionPhase::WaitingForData
+                | crate::TransitionPhase::Scheduled
+        ) {
+            return Ok(false);
+        }
+        let mut restoring = 0;
+        for id in old {
+            let Some(tracked) = self
+                .tracked_voices
+                .get(id)
+                .filter(|tracked| !tracked.monitor.read().state.is_terminal())
+            else {
+                continue;
+            };
+            let Some(source) = &tracked.transition_source else {
+                return Err(AudioError::NoVoiceSlot);
+            };
+            restoring += usize::from(source.state != VoiceState::Inactive);
+        }
+        let releasing = self
+            .voice_pool
+            .virtual_voices
+            .iter()
+            .filter(|voice| replacements.contains(&voice.id) && voice.state != VoiceState::Inactive)
+            .count();
+        if self.voice_pool.virtual_count().saturating_sub(releasing) + restoring
+            > self.voice_pool.max_virtual_voices
+        {
+            return Err(AudioError::NoVoiceSlot);
+        }
+        // All controller ownership checks precede the atomic race with the
+        // outgoing fade. Only the winner may restore these original sources.
+        if !progress.try_cancel() {
+            return Ok(false);
+        }
+        for id in replacements {
+            self.voice_pool.free(*id);
+        }
+        for id in old {
+            if let Some(tracked) = self
+                .tracked_voices
+                .get_mut(id)
+                .filter(|tracked| !tracked.monitor.read().state.is_terminal())
+                && let Some(source) = tracked
+                    .transition_source
+                    .take()
+                    .filter(|source| source.state != VoiceState::Inactive)
+            {
+                self.voice_pool.virtual_voices.push(source);
+            }
+        }
+        Ok(true)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn transition_event_group(
         &mut self,
@@ -39,6 +102,15 @@ impl AudioState {
         if result.is_err() {
             self.voice_pool.virtual_voices = old_virtual;
             self.voice_pool.physical_slots = old_physical;
+        } else {
+            for voice in old_virtual
+                .into_iter()
+                .filter(|voice| old.contains(&voice.id))
+            {
+                if let Some(tracked) = self.tracked_voices.get_mut(&voice.id) {
+                    tracked.transition_source.get_or_insert(voice);
+                }
+            }
         }
         result
     }

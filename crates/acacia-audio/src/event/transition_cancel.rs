@@ -1,0 +1,87 @@
+use super::{AudioEventId, AudioEvents, EventInstance, EventState, TransitionPhase};
+use crate::{AudioError, AudioState};
+
+impl AudioEvents {
+    /// Request cancellation of a pending transition or seek. True queues an
+    /// attempt for the next event update; the renderer can still commit its fade
+    /// first. Inspect transition_status for the outcome. False means there is no
+    /// cancellable request. Cancellation keeps the original source playing.
+    pub fn cancel_transition(&mut self, id: AudioEventId) -> Result<bool, AudioError> {
+        let instance = self.instance_mut(id)?;
+        if let Some(child) = instance.nested.child {
+            return self.cancel_transition(child);
+        }
+        if !matches!(instance.state, EventState::Playing | EventState::Sustaining) {
+            return Ok(false);
+        }
+        let Some(request) = &mut instance.transition else {
+            return Ok(false);
+        };
+        let progress = instance
+            .last_transition
+            .as_ref()
+            .and_then(|observation| observation.progress.as_ref())
+            .or(request.previous_progress.as_ref());
+        if progress.is_some_and(|progress| {
+            !matches!(
+                progress.read().0,
+                TransitionPhase::Preparing
+                    | TransitionPhase::WaitingForData
+                    | TransitionPhase::Scheduled
+            )
+        }) {
+            return Ok(false);
+        }
+        request.cancel_requested = true;
+        Ok(true)
+    }
+
+    /// Returns true when a queued predecessor must install before cancellation
+    /// can arbitrate with its renderer. Defer preparing another replacement then.
+    pub(super) fn apply_transition_cancellation(
+        instance: &mut EventInstance,
+        audio: &mut AudioState,
+    ) -> bool {
+        if !matches!(instance.state, EventState::Playing | EventState::Sustaining) {
+            return false;
+        }
+        let Some(request) = instance
+            .transition
+            .as_mut()
+            .filter(|request| request.cancel_requested)
+        else {
+            return false;
+        };
+        let current = instance
+            .last_transition
+            .as_ref()
+            .and_then(|observation| observation.progress.as_ref());
+        let progress = current.or(request.previous_progress.as_ref());
+        if let Some(progress) = progress {
+            if progress.read().0 == TransitionPhase::Preparing
+                && request.previous_progress.is_some()
+            {
+                return true;
+            }
+            let old: Vec<_> = request.old.iter().map(|voice| voice.id).collect();
+            let replacements: Vec<_> = instance.voices.iter().map(|voice| voice.id).collect();
+            match audio.cancel_event_group(&old, &replacements, progress) {
+                Ok(true) => {}
+                Ok(false) => {
+                    request.cancel_requested = false;
+                    return false;
+                }
+                Err(_) => return true,
+            }
+            instance.voices = std::mem::take(&mut request.old);
+        }
+        if let Some(observation) = &mut instance.last_transition {
+            observation.status.phase = TransitionPhase::Cancelled;
+            observation.status.start_sample =
+                request.at.as_ref().map(crate::ScheduledTime::dsp_sample);
+        }
+        instance.transition = None;
+        instance.seek = None;
+        false
+    }
+}

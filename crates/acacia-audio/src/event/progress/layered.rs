@@ -12,6 +12,7 @@ impl AudioEvents {
         mut frames: u64,
         endpoint: u64,
         rate: f64,
+        emit_notices: bool,
     ) {
         if frames == 0 {
             return;
@@ -44,6 +45,7 @@ impl AudioEvents {
                     start,
                     end,
                     rate,
+                    emit_notices,
                 );
                 let skipped_frames = skipped * (end - start);
                 frames -= skipped_frames;
@@ -53,7 +55,9 @@ impl AudioEvents {
                 }
             }
             let count = region.map_or(frames, |(_, end)| frames.min(end - cursor));
-            self.emit_layered_range(id, instance, cursor, count, sample, rate);
+            if emit_notices {
+                self.emit_layered_range(id, instance, cursor, count, sample, rate);
+            }
             cursor = cursor.saturating_add(count);
             sample = sample.saturating_add(count);
             frames -= count;
@@ -74,7 +78,11 @@ impl AudioEvents {
         start: u64,
         end: u64,
         rate: f64,
+        emit_notices: bool,
     ) -> u64 {
+        if !emit_notices {
+            return cycles;
+        }
         let timeline = &instance.definition.timeline;
         let entries = timeline.markers.len() + timeline.actions.len();
         // Bound scanning work as well as queue size after a delayed game update.

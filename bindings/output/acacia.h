@@ -983,6 +983,7 @@ struct acacia_audio_transition_status {
     uint8_t phase;
     uint8_t late_policy;
     uint8_t has_start_sample;
+    uint8_t cancellation_requested;
 };
 
 struct acacia_audio_pcm_read {
@@ -2366,6 +2367,7 @@ acacia_status_code acacia_audio_event_get_concurrency_owner(uint32_t id, uint64_
 acacia_status_code acacia_audio_event_set_concurrency_owner(uint32_t id, uint64_t owner);
 acacia_status_code acacia_audio_event_start(uint32_t id, uint8_t quantization, uint8_t beat_multiple);
 int32_t acacia_audio_event_get_transition_status(uint32_t id, acacia_audio_transition_status* out);
+int32_t acacia_audio_event_cancel_transition(uint32_t id);
 acacia_status_code acacia_audio_event_trigger_transition(uint32_t id, const uint8_t* name, int32_t len, uint8_t late_policy);
 acacia_status_code acacia_audio_event_stop(uint32_t id, uint32_t fade_ms, uint8_t shape);
 acacia_status_code acacia_audio_event_key_off(uint32_t id);

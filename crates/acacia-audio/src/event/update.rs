@@ -183,6 +183,7 @@ impl AudioEvents {
             return Ok(());
         }
         self.evaluate_transitions(instance);
+        let defer_transition = Self::apply_transition_cancellation(instance, audio);
         let (volume, playback_rate) = self.apply_automation(instance, mixer)?;
         let ducking = instance
             .ducking_envelope(sample)
@@ -247,7 +248,9 @@ impl AudioEvents {
         if !layered && !instance.voices.is_empty() {
             instance.seek = None;
         }
-        self.prepare_transition(instance, audio, mixer, beat, volume, playback_rate)?;
+        if !defer_transition {
+            self.prepare_transition(instance, audio, mixer, beat, volume, playback_rate)?;
+        }
         if layered {
             self.start_layers(instance, audio, mixer, beat, resolve, volume, playback_rate)?;
             if instance.spawned != 0

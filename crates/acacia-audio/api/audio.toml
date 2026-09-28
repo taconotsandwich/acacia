@@ -1929,6 +1929,7 @@ fields = [
     { name = "phase", type = "u8" },
     { name = "late_policy", type = "u8" },
     { name = "has_start_sample", type = "u8" },
+    { name = "cancellation_requested", type = "u8" },
 ]
 
 [[functions]]
@@ -1939,6 +1940,15 @@ doc = "Returns 1 with the latest transition status, 0 for none, or -1 on error. 
 params = [
     { name = "id", type = "u32" },
     { name = "out", type = "*mut AudioTransitionStatus" },
+]
+
+[[functions]]
+name = "acacia_audio_event_cancel_transition"
+package = "acacia-audio"
+returns = "i32"
+doc = "Returns 1 when a cancellation attempt is queued, 0 when ineligible, or -1 on error. Read transition status after event updates for the outcome."
+params = [
+    { name = "id", type = "u32" },
 ]
 
 [[functions]]

@@ -14,7 +14,7 @@ impl AudioEvents {
         count: u32,
     ) {
         let Some(request) = instance.transition.take() else {
-            self.update_progress_inner(id, instance, mixer, sample, rate, count);
+            self.update_progress_inner(id, instance, mixer, sample, rate, count, false);
             return;
         };
         let mut request = request;
@@ -37,11 +37,12 @@ impl AudioEvents {
                 start.unwrap_or(sample).min(sample),
                 rate,
                 count,
+                true,
             );
             instance.timeline_actions.before_sample = None;
             std::mem::swap(&mut instance.voices, &mut request.old);
         } else if request.start.is_none() {
-            self.update_progress_inner(id, instance, mixer, sample, rate, count);
+            self.update_progress_inner(id, instance, mixer, sample, rate, count, true);
         }
         instance.seek = saved_seek;
         if let Some(start) = start {
@@ -51,7 +52,7 @@ impl AudioEvents {
             instance.layer_start = request.start;
             instance.played_seconds = 0.0;
             instance.initial_markers_sent = false;
-            self.update_progress_inner(id, instance, mixer, sample, rate, count);
+            self.update_progress_inner(id, instance, mixer, sample, rate, count, false);
         } else if !(request.start.as_ref().is_some_and(|gate| gate.cancelled())
             && instance
                 .voices
@@ -62,6 +63,7 @@ impl AudioEvents {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn update_progress_inner(
         &mut self,
         id: AudioEventId,
@@ -70,9 +72,11 @@ impl AudioEvents {
         sample: u64,
         rate: f64,
         count: u32,
+        track_seek_source: bool,
     ) {
         if matches!(instance.definition.instrument, Instrument::Layered { .. })
             && instance.seek.is_some()
+            && !track_seek_source
         {
             instance.last_sample = Some(sample);
             return;
@@ -126,7 +130,8 @@ impl AudioEvents {
                 });
             let elapsed = frames as f64 / rate;
             if matches!(instance.definition.instrument, Instrument::Layered { .. }) {
-                self.advance_layered_timeline(id, instance, frames, endpoint, rate);
+                let emit_notices = instance.seek.is_none();
+                self.advance_layered_timeline(id, instance, frames, endpoint, rate, emit_notices);
             } else {
                 instance.timeline += elapsed;
                 self.emit_markers(id, instance, previous, endpoint, rate);
@@ -136,7 +141,7 @@ impl AudioEvents {
         } else {
             let mut played = instance.played_seconds;
             for voice in &mut instance.voices {
-                if instance.seek.is_none() {
+                if instance.seek.is_none() || track_seek_source {
                     instance.timeline = voice.monitor.position_seconds();
                 }
                 played = voice.monitor.played_seconds();
