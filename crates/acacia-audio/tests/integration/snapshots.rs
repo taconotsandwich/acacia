@@ -55,13 +55,15 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
         .resource_mut::<AudioMixer>()
         .update_snapshots()
         .unwrap();
-    let acacia_audio::AudioCommand::SetBusSnapshot { bus, ramp } = rx.recv().unwrap() else {
+    let acacia_audio::AudioCommand::SetBusSnapshot { bus, mix } = rx.recv().unwrap() else {
         panic!("snapshot ramp");
     };
     assert_eq!(bus, BusId(0));
-    assert_eq!(ramp.end_sample - ramp.start_sample, 24_000);
+    let ramp = &mix.layers[0].ramps[0];
+    assert_eq!(ramp.duration_samples, 24_000);
     assert_eq!(ramp.shape, FadeShape::SCurve);
-    assert_eq!(ramp.to_db, -12.0);
+    assert_eq!(ramp.to_weight, 1.0);
+    assert_eq!(mix.layers[0].volume_db, -12.0);
     // SAFETY: each name points at its own bytes for the length passed with
     // it, and the null name comes with length 0.
     enter_world(&mut world, |_| unsafe {

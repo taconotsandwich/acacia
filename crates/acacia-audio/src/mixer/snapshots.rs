@@ -1,4 +1,4 @@
-use super::snapshot_ramp::SnapshotRamp;
+use super::snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp};
 use crate::event::{ActiveSnapshot, BlendedMix, SnapshotData, blend};
 use crate::{AudioError, Fade, FadeShape};
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,15 +18,17 @@ struct SnapshotActivation {
 
 impl SnapshotActivation {
     fn weight(&self, sample: u64) -> f32 {
-        if sample < self.started {
-            return self.from;
+        self.ramp().weight_at(sample)
+    }
+
+    fn ramp(&self) -> SnapshotRamp {
+        SnapshotRamp {
+            from_weight: self.from,
+            to_weight: self.target,
+            start_sample: self.started,
+            duration_samples: self.duration,
+            shape: self.shape,
         }
-        let weight = if self.duration == 0 {
-            1.0
-        } else {
-            (sample.saturating_sub(self.started) as f64 / self.duration as f64).min(1.0) as f32
-        };
-        self.from + (self.target - self.from) * self.shape.sample(weight)
     }
 }
 
@@ -35,7 +37,7 @@ pub(super) struct Snapshots {
     definitions: BTreeMap<String, Arc<SnapshotData>>,
     active: BTreeMap<String, SnapshotActivation>,
     next_order: u64,
-    pub applied_volumes: BTreeMap<u32, SnapshotRamp>,
+    pub applied_volumes: BTreeMap<u32, SnapshotMix>,
     pub applied_effects: BTreeMap<(u32, usize, usize), f32>,
 }
 
@@ -206,29 +208,26 @@ impl Snapshots {
         blend(&active, &definitions)
     }
 
-    pub fn bus_ramps(&self, sample: u64) -> BTreeMap<String, SnapshotRamp> {
+    pub fn bus_mixes(&self, sample: u64) -> BTreeMap<String, SnapshotMix> {
         let mut ordered: Vec<_> = self
             .active
             .values()
             .filter(|active| active.target != 0.0 || active.weight(sample) > 0.0)
             .collect();
         ordered.sort_by_key(|active| (active.data.priority, active.order));
-        let mut ramps = BTreeMap::new();
+        let mut layers = BTreeMap::<String, Vec<SnapshotLayer>>::new();
         for active in ordered {
             for (bus, db) in &active.data.bus_volumes {
-                ramps.insert(
-                    bus.clone(),
-                    SnapshotRamp {
-                        from_db: active.from * db,
-                        to_db: active.target * db,
-                        start_sample: active.started,
-                        end_sample: active.started.saturating_add(active.duration),
-                        shape: active.shape,
-                    },
-                );
+                layers.entry(bus.clone()).or_default().push(SnapshotLayer {
+                    volume_db: *db,
+                    ramps: vec![active.ramp()],
+                });
             }
         }
-        ramps
+        layers
+            .into_iter()
+            .map(|(bus, layers)| (bus, SnapshotMix::new(layers)))
+            .collect()
     }
 
     pub fn retire_finished(&mut self, sample: u64) {

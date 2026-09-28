@@ -72,19 +72,21 @@ impl AudioMixer {
 
     pub fn update_snapshots(&mut self) -> Result<(), AudioError> {
         let sample = self.clock.current_samples();
-        let ramps = self.snapshots.bus_ramps(sample);
+        let mut mixes = self.snapshots.bus_mixes(sample);
         for bus in &self.buses {
-            let ramp = ramps.get(&bus.path).copied().unwrap_or_default();
+            let mix = mixes.remove(&bus.path).unwrap_or_default();
             let previous = self
                 .snapshots
                 .applied_volumes
                 .get(&bus.id.0)
-                .copied()
+                .cloned()
                 .unwrap_or_default();
-            if previous != ramp {
-                self.sender
-                    .send(AudioCommand::SetBusSnapshot { bus: bus.id, ramp })?;
-                self.snapshots.applied_volumes.insert(bus.id.0, ramp);
+            if previous != mix {
+                self.sender.send(AudioCommand::SetBusSnapshot {
+                    bus: bus.id,
+                    mix: mix.clone(),
+                })?;
+                self.snapshots.applied_volumes.insert(bus.id.0, mix);
             }
         }
         let mix = self.snapshots.mix(sample);

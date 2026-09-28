@@ -170,7 +170,7 @@ fn snapshot_queue_backpressure_retries_activation_and_release_without_leaking() 
     assert_eq!(h.events.state(id), EventState::Stopped);
     h.render(1);
     assert!(!h.mixer.snapshot_active("duck"));
-    assert_eq!(h.engine.graph.buses[0].snapshot.to_db, 0.0);
+    assert_eq!(h.engine.graph.buses[0].snapshot.gain_at(0), 1.0);
 }
 
 #[test]

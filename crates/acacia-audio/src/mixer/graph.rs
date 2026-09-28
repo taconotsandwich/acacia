@@ -395,7 +395,7 @@ impl BusGraph {
         for (bus, volume) in self.buses.iter_mut().zip(&self.defaults) {
             bus.volume = *volume;
             bus.fade = FadeState::new_instant(*volume);
-            bus.snapshot = Default::default();
+            bus.snapshot.disable();
             bus.gain_automation.disable();
             bus.muted = false;
             bus.soloed = false;

@@ -336,7 +336,7 @@ pub enum AudioCommand {
     },
     SetBusSnapshot {
         bus: BusId,
-        ramp: crate::mixer::snapshot_ramp::SnapshotRamp,
+        mix: crate::mixer::snapshot_ramp::SnapshotMix,
     },
     SetVoicePreset {
         time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,

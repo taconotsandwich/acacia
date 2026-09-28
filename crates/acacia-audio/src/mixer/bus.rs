@@ -15,7 +15,7 @@ pub struct Bus {
     pub volume: f32,
     pub(crate) fade: FadeState,
     pub(crate) gain_automation: crate::AutomationCurve,
-    pub(crate) snapshot: super::snapshot_ramp::SnapshotRamp,
+    pub(crate) snapshot: super::snapshot_ramp::SnapshotMix,
     pub(crate) modulators: crate::voice::effect_modulation::Modulators,
     pub(crate) effects: EffectChain,
     pub(crate) analyzers: AnalyzerSlots,

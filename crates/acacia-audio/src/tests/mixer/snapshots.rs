@@ -1,6 +1,9 @@
 use crate::*;
 use std::sync::Arc;
 
+#[path = "snapshots/priority.rs"]
+mod priority;
+
 struct Harness {
     audio: AudioState,
     mixer: AudioMixer,
@@ -229,7 +232,10 @@ fn snapshot_retries_full_queue_and_callback_has_no_memory_operations() {
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
-    assert_eq!(h.engine.graph.buses[0].snapshot.to_db, -6.0);
+    assert_eq!(
+        h.engine.graph.buses[0].snapshot.gain_at(500),
+        10.0_f32.powf(-6.0 / 20.0)
+    );
 }
 
 #[test]

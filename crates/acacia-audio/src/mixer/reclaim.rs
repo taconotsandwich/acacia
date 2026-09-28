@@ -30,6 +30,7 @@ pub(crate) enum Reclaim {
     Command(AudioCommand),
     Spatial(SpatialParams),
     AutomationCurve(crate::AutomationCurve),
+    SnapshotMix(super::snapshot_ramp::SnapshotMix),
     VoicePreset {
         effects: crate::dsp::chain::EffectChain,
         send_automation: [crate::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
@@ -137,6 +138,7 @@ pub(crate) fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
             Reclaim::Command(command) => drop(command),
             Reclaim::Spatial(spatial) => drop(spatial),
             Reclaim::AutomationCurve(curve) => drop(curve),
+            Reclaim::SnapshotMix(mix) => drop(mix),
             Reclaim::Effect(effect) => drop(effect),
             Reclaim::VoicePreset {
                 effects,

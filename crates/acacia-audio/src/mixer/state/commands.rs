@@ -313,13 +313,13 @@ impl MixerEngine {
                     );
                 }
             }
-            AudioCommand::SetBusSnapshot { bus, ramp } => {
-                if ramp.from_db.is_finite()
-                    && ramp.to_db.is_finite()
+            AudioCommand::SetBusSnapshot { bus, mut mix } => {
+                if mix.valid()
                     && let Some(bus) = self.find_bus_mut(bus)
                 {
-                    bus.snapshot = ramp;
+                    std::mem::swap(&mut bus.snapshot, &mut mix);
                 }
+                self.reclaimer.defer(Reclaim::SnapshotMix(mix));
             }
             command @ (AudioCommand::SetBusEffect { .. }
             | AudioCommand::SetBusEffectParam { .. }
