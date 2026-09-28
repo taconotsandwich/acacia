@@ -26,6 +26,7 @@ struct NativeOutput {
     stream: AudioOutputStream,
     session: Arc<crate::session::Session>,
     device_epoch: u64,
+    suspended: bool,
     _watch: crate::session::Watch,
 }
 
@@ -36,9 +37,13 @@ impl NativeOutput {
             self.stream._stream.retire(&self.stream.consumer);
             self.device_epoch = epoch;
         }
-        self.stream
-            ._stream
-            .set_suspended(self.session.suspended(), &self.stream.consumer);
+        let suspended = self.session.suspended();
+        if self.suspended != suspended {
+            self.stream
+                ._stream
+                .set_suspended(suspended, &self.stream.consumer);
+            self.suspended = suspended;
+        }
     }
 }
 
@@ -63,6 +68,9 @@ impl OutputLifetime {
                 let events = watch.events.clone();
                 let mut output = NativeOutput {
                     device_epoch: output._stream.epoch,
+                    // AudioOutputStream::open already started the device. AAudio
+                    // rejects a second start unless it has first been paused.
+                    suspended: false,
                     stream: output,
                     session,
                     _watch: watch,

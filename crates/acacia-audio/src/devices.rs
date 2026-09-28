@@ -15,7 +15,7 @@ use acacia_ecs::{EventWriter, ResMut};
 
 use crate::{AudioError, AudioNotice};
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", not(test)))]
 mod android;
 mod change;
 pub use change::{AudioDefaultDeviceChange, AudioDeviceListChange, AudioDeviceUpdate};
@@ -26,6 +26,8 @@ mod browser;
 mod macos;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 mod native;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub(crate) use native::find_device as find_native_device;
 #[cfg(target_os = "windows")]
 mod windows;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]

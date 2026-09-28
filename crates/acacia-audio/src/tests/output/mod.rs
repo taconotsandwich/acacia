@@ -514,11 +514,17 @@ fn audio_output_device_smoke_honors_requested_sample_rate() {
 #[test]
 fn a_missing_output_device_is_refused_by_id() {
     let host = cpal::default_host();
-    let Err(error) = find_output_device(&host, Some("acacia-test:no-such-device")) else {
+    let Err(error) = crate::devices::find_native_device(
+        &host,
+        crate::AudioDeviceKind::Output,
+        Some("acacia-test:no-such-device"),
+    ) else {
         panic!("no such device");
     };
     assert!(error.contains("acacia-test:no-such-device"), "{error}");
-    let Err(error) = find_output_device(&host, Some("no-colon")) else {
+    let Err(error) =
+        crate::devices::find_native_device(&host, crate::AudioDeviceKind::Output, Some("no-colon"))
+    else {
         panic!("an id without a host");
     };
     assert!(error.contains("no-colon"), "{error}");

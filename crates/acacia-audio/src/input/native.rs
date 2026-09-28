@@ -1,11 +1,10 @@
 //! Microphone capture through a platform input stream on its owner thread.
 
-use std::str::FromStr;
 use std::sync::Arc;
 
+use cpal::traits::DeviceTrait;
 #[cfg(not(target_os = "ios"))]
 use cpal::traits::StreamTrait;
-use cpal::traits::{DeviceTrait, HostTrait};
 
 use crate::AudioError;
 use crate::clock::DspClock;
@@ -186,20 +185,6 @@ fn device_error(error: impl std::fmt::Display) -> AudioError {
     AudioError::Device(error.to_string())
 }
 
-fn find_device(host: &cpal::Host, requested: Option<&str>) -> Result<cpal::Device, AudioError> {
-    match requested {
-        Some(id) => {
-            let parsed = cpal::DeviceId::from_str(id)
-                .map_err(|error| AudioError::Device(format!("input device {id:?}: {error}")))?;
-            host.device_by_id(&parsed)
-                .ok_or_else(|| AudioError::Device(format!("input device {id:?} is not present")))
-        }
-        None => host
-            .default_input_device()
-            .ok_or_else(|| AudioError::Device("no default input device".to_string())),
-    }
-}
-
 type StreamAndReader = (
     device::Stream,
     CaptureReader,
@@ -240,7 +225,12 @@ fn select_device(
     sample_rate: u32,
 ) -> Result<(cpal::Device, DeviceFormat, cpal::StreamConfig), AudioError> {
     let host = cpal::default_host();
-    let device = find_device(&host, options.device.as_deref())?;
+    let device = crate::devices::find_native_device(
+        &host,
+        crate::AudioDeviceKind::Input,
+        options.device.as_deref(),
+    )
+    .map_err(AudioError::Device)?;
     let id = device.id().map(|id| id.to_string()).map_err(device_error)?;
     let name = device.description().map_or_else(
         |_| device.to_string(),

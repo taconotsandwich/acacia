@@ -5,9 +5,11 @@ use std::time::Duration;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::time::Instant;
 
+use cpal::traits::DeviceTrait;
+#[cfg(target_arch = "wasm32")]
+use cpal::traits::HostTrait;
 #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
 use cpal::traits::StreamTrait;
-use cpal::traits::{DeviceTrait, HostTrait};
 mod convert;
 mod device;
 mod prepared;
@@ -213,25 +215,6 @@ pub(crate) fn requires_rebuild(kind: cpal::ErrorKind) -> bool {
         kind,
         cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied | cpal::ErrorKind::DeviceChanged
     )
-}
-
-/// The device `requested` names by its `AudioDeviceInfo::id`, or the host
-/// default when it names none.
-#[cfg(not(target_arch = "wasm32"))]
-fn find_output_device(host: &cpal::Host, requested: Option<&str>) -> Result<cpal::Device, String> {
-    use std::str::FromStr;
-
-    match requested {
-        Some(id) => {
-            let parsed = cpal::DeviceId::from_str(id)
-                .map_err(|error| format!("output device {id:?}: {error}"))?;
-            host.device_by_id(&parsed)
-                .ok_or_else(|| format!("output device {id:?} is not present"))
-        }
-        None => host
-            .default_output_device()
-            .ok_or_else(|| "no default audio output device found".to_string()),
-    }
 }
 
 struct BuiltOutput {

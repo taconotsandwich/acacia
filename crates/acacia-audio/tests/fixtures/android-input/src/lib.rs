@@ -11,6 +11,7 @@ use acacia_audio::{
 use jni::objects::{Global, JClass, JObject, JString};
 use jni::{errors::ThrowRuntimeExAndDefault, EnvUnowned};
 
+mod defaults;
 mod devices;
 mod focus;
 
@@ -21,7 +22,7 @@ pub extern "system" fn Java_com_acacia_audio_input_ProbeActivity_runChecks<'loca
     mut unowned: EnvUnowned<'local>,
     _class: JClass<'local>,
     activity: JObject<'local>,
-    devices_only: jni::sys::jboolean,
+    mode: jni::sys::jint,
 ) -> JString<'local> {
     unowned
         .with_env(|env| -> jni::errors::Result<_> {
@@ -52,12 +53,11 @@ pub extern "system" fn Java_com_acacia_audio_input_ProbeActivity_runChecks<'loca
             unsafe {
                 acacia_audio::set_android_activity(vm.get_raw().cast(), activity.as_raw().cast());
             }
-            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                if devices_only {
-                    devices::check(env)
-                } else {
-                    check(env)
-                }
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match mode {
+                0 => check(env),
+                1 => devices::check(env),
+                2 => defaults::check(env),
+                _ => Err("unknown acceptance mode".into()),
             }));
             // SAFETY: null pointers clear the registration; every session in
             // check() has stopped and its capture workers have joined.

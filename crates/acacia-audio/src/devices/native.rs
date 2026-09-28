@@ -1,3 +1,4 @@
+use std::str::FromStr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
@@ -32,6 +33,30 @@ pub(super) struct HostProbe {
     pub devices: Vec<DeviceProbe>,
     pub default_input: Option<String>,
     pub default_output: Option<String>,
+}
+
+impl HostProbe {
+    pub(super) fn include_default(&mut self, kind: AudioDeviceKind, mut device: DeviceProbe) {
+        let default = match kind {
+            AudioDeviceKind::Input => {
+                device.output = None;
+                &mut self.default_input
+            }
+            AudioDeviceKind::Output => {
+                device.input = None;
+                &mut self.default_output
+            }
+        };
+        *default = Some(device.id.clone());
+        if let Some(existing) = self.devices.iter_mut().find(|entry| entry.id == device.id) {
+            existing.input = existing.input.or(device.input);
+            existing.output = existing.output.or(device.output);
+        } else {
+            // Android (and some ALSA configurations) supplies a logical default
+            // handle that is absent from its physical-device enumeration.
+            self.devices.push(device);
+        }
+    }
 }
 
 /// One entry per direction a device supports, flagged as default by id.
@@ -70,42 +95,74 @@ fn direction(config: Result<SupportedStreamConfig, cpal::Error>) -> Direction {
 
 fn probe_host() -> Result<HostProbe, AudioError> {
     let host = cpal::default_host();
-    let default_id = |device: Option<cpal::Device>| {
-        device
-            .and_then(|device| device.id().ok())
-            .map(|id| id.to_string())
-    };
-    let default_input = default_id(host.default_input_device());
-    let default_output = default_id(host.default_output_device());
-    let mut devices = Vec::new();
-    for device in host
+    let default_input = host.default_input_device().and_then(probe_device);
+    let default_output = host.default_output_device().and_then(probe_device);
+    let devices = host
         .devices()
         .map_err(|error| AudioError::Device(error.to_string()))?
-    {
-        // A device unplugged during the walk has no id; the next poll drops it.
-        let Ok(id) = device.id() else {
-            continue;
-        };
-        let name = device.description().map_or_else(
-            |_| device.to_string(),
-            |description| description.name().to_owned(),
-        );
-        devices.push(DeviceProbe {
-            id: id.to_string(),
-            name,
-            input: device
-                .supports_input()
-                .then(|| direction(device.default_input_config())),
-            output: device
-                .supports_output()
-                .then(|| direction(device.default_output_config())),
-        });
-    }
-    Ok(HostProbe {
+        .filter_map(probe_device)
+        .collect();
+    let mut probe = HostProbe {
         devices,
-        default_input,
-        default_output,
+        default_input: None,
+        default_output: None,
+    };
+    if let Some(device) = default_input {
+        probe.include_default(AudioDeviceKind::Input, device);
+    }
+    if let Some(device) = default_output {
+        probe.include_default(AudioDeviceKind::Output, device);
+    }
+    Ok(probe)
+}
+
+fn probe_device(device: cpal::Device) -> Option<DeviceProbe> {
+    // A device unplugged during the walk has no id; the next refresh drops it.
+    let id = device.id().ok()?;
+    let name = device.description().map_or_else(
+        |_| device.to_string(),
+        |description| description.name().to_owned(),
+    );
+    Some(DeviceProbe {
+        id: id.to_string(),
+        name,
+        input: device
+            .supports_input()
+            .then(|| direction(device.default_input_config())),
+        output: device
+            .supports_output()
+            .then(|| direction(device.default_output_config())),
     })
+}
+
+pub(crate) fn find_device(
+    host: &cpal::Host,
+    kind: AudioDeviceKind,
+    requested: Option<&str>,
+) -> Result<cpal::Device, String> {
+    let label = match kind {
+        AudioDeviceKind::Input => "input",
+        AudioDeviceKind::Output => "output",
+    };
+    let parsed = requested
+        .map(|id| {
+            cpal::DeviceId::from_str(id).map_err(|error| format!("{label} device {id:?}: {error}"))
+        })
+        .transpose()?;
+    let default = match kind {
+        AudioDeviceKind::Input => host.default_input_device(),
+        AudioDeviceKind::Output => host.default_output_device(),
+    };
+    let Some(parsed) = parsed else {
+        return default.ok_or_else(|| format!("no default audio {label} device found"));
+    };
+    if let Some(default) = default
+        && default.id().is_ok_and(|id| id == parsed)
+    {
+        return Ok(default);
+    }
+    host.device_by_id(&parsed)
+        .ok_or_else(|| format!("{label} device {:?} is not present", requested.unwrap()))
 }
 
 pub(super) fn enumerate() -> Result<Vec<AudioDeviceInfo>, AudioError> {
@@ -136,7 +193,7 @@ impl Watcher {
         let thread = std::thread::Builder::new()
             .name("acacia-audio-devices".into())
             .spawn(move || {
-                #[cfg(target_os = "android")]
+                #[cfg(all(target_os = "android", not(test)))]
                 let _notifications = super::android::Notifications::new(std::thread::current())
                     .map_err(|error| eprintln!("{error}; using device polling"))
                     .ok();

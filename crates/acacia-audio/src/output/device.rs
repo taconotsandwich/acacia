@@ -338,7 +338,11 @@ impl DeviceSpec {
     ) -> Result<Self, String> {
         let host = cpal::default_host();
         #[cfg(not(target_arch = "wasm32"))]
-        let device = find_output_device(&host, config.output_device.as_deref())?;
+        let device = crate::devices::find_native_device(
+            &host,
+            crate::AudioDeviceKind::Output,
+            config.output_device.as_deref(),
+        )?;
         #[cfg(target_arch = "wasm32")]
         let device = host
             .default_output_device()

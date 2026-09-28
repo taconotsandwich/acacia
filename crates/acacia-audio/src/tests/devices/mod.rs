@@ -10,6 +10,7 @@ use super::{AudioDeviceInfo, AudioDeviceKind, AudioDevices, DeviceCache, audio_d
 use crate::AudioNotice;
 
 mod changes;
+mod defaults;
 #[cfg(target_os = "macos")]
 mod macos;
 

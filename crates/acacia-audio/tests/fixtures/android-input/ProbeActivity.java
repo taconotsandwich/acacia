@@ -13,7 +13,7 @@ import java.lang.reflect.Method;
 
 public final class ProbeActivity extends Activity {
     static { System.loadLibrary("acacia_audio_android_input"); }
-    private static native String runChecks(Activity activity, boolean devicesOnly);
+    private static native String runChecks(Activity activity, int mode);
     private TextView result;
     private Button run;
     private static AudioManager.OnAudioFocusChangeListener previousFocus;
@@ -88,6 +88,7 @@ public final class ProbeActivity extends Activity {
             }
         });
         if (getIntent().getBooleanExtra("device_checks", false)
+                || getIntent().getBooleanExtra("defaults_checks", false)
                 || getIntent().getBooleanExtra("capture_checks", false)) run.post(this::check);
     }
 
@@ -102,7 +103,11 @@ public final class ProbeActivity extends Activity {
         result.setText("Running capture checks");
         new Thread(() -> {
             String report;
-            try { report = runChecks(this, getIntent().getBooleanExtra("device_checks", false)); }
+            try {
+                int mode = getIntent().getBooleanExtra("device_checks", false) ? 1
+                    : getIntent().getBooleanExtra("defaults_checks", false) ? 2 : 0;
+                report = runChecks(this, mode);
+            }
             catch (Throwable error) { report = "FAIL " + error; }
             final String text = report;
             android.util.Log.i("AcaciaInputChecks", text);
