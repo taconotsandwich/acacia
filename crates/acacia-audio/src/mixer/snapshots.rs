@@ -33,13 +33,13 @@ struct SnapshotClaim {
 }
 
 impl SnapshotClaim {
-    fn new(from: f32, target: f32, sample: u64, rate: u32, fade: Fade) -> Self {
+    fn new(from: f32, target: f32, start_at: crate::ScheduledTime, rate: u32, fade: Fade) -> Self {
         Self {
             held: true,
             ramp: SnapshotRamp {
                 from_weight: from,
                 to_weight: target,
-                start_sample: sample,
+                start_at,
                 duration_samples: (f64::from(fade.seconds) * f64::from(rate)).round() as u64,
                 shape: fade.shape,
             },
@@ -51,7 +51,7 @@ impl SnapshotClaim {
     }
 
     fn release(&mut self, sample: u64, rate: u32, fade: Fade) -> u64 {
-        *self = Self::new(self.ramp.weight_at(sample), 0.0, sample, rate, fade);
+        *self = Self::new(self.ramp.weight_at(sample), 0.0, sample.into(), rate, fade);
         self.held = false;
         if self.ramp.from_weight == 0.0 {
             sample
@@ -98,30 +98,31 @@ impl Snapshots {
             .get(name)
             .cloned()
             .ok_or_else(|| AudioError::InvalidEvent(format!("unknown snapshot '{name}'")))?;
-        self.activate_data(data, None, sample, rate, 1.0, fade)
+        self.activate_data(data, None, sample.into(), rate, 1.0, fade)
     }
 
     pub fn acquire(
         &mut self,
         data: Arc<SnapshotData>,
         owner: crate::AudioEventId,
-        sample: u64,
+        start_at: crate::ScheduledTime,
         rate: u32,
         intensity: f32,
         fade: Fade,
     ) -> Result<(), AudioError> {
-        self.activate_data(data, Some(owner), sample, rate, intensity, fade)
+        self.activate_data(data, Some(owner), start_at, rate, intensity, fade)
     }
 
     fn activate_data(
         &mut self,
         data: Arc<SnapshotData>,
         owner: Option<crate::AudioEventId>,
-        sample: u64,
+        start_at: crate::ScheduledTime,
         rate: u32,
         intensity: f32,
         fade: Fade,
     ) -> Result<(), AudioError> {
+        let sample = start_at.dsp_sample();
         if let Some(active) = self.active.get(&data.name)
             && active.data != data
             && (!active.owners.is_empty() || (owner.is_some() && active.manual.is_some()))
@@ -148,14 +149,14 @@ impl Snapshots {
                 .map_or(0.0, |claim| claim.ramp.weight_at(sample));
             active.owners.insert(
                 owner,
-                SnapshotClaim::new(from, intensity, sample, rate, fade),
+                SnapshotClaim::new(from, intensity, start_at, rate, fade),
             );
         } else {
             let from = active
                 .manual
                 .as_ref()
                 .map_or(0.0, |claim| claim.ramp.weight_at(sample));
-            active.manual = Some(SnapshotClaim::new(from, 1.0, sample, rate, fade));
+            active.manual = Some(SnapshotClaim::new(from, 1.0, start_at, rate, fade));
             active.order = self.next_order;
         }
         Ok(())
@@ -210,7 +211,11 @@ impl Snapshots {
             .and_then(|active| active.owners.get_mut(&owner))
             .filter(|claim| claim.held)
             .ok_or_else(|| AudioError::InvalidEvent("snapshot owner is missing".into()))?;
-        let start = sample.max(claim.ramp.start_sample);
+        let start = if sample < claim.ramp.start_at.dsp_sample() {
+            claim.ramp.start_at.clone()
+        } else {
+            sample.into()
+        };
         *claim = SnapshotClaim::new(claim.ramp.weight_at(sample), intensity, start, rate, fade);
         Ok(())
     }
@@ -248,7 +253,7 @@ impl Snapshots {
                     ramps: active
                         .claims()
                         .filter(|claim| claim.audible(sample))
-                        .map(|claim| claim.ramp)
+                        .map(|claim| claim.ramp.clone())
                         .collect(),
                 });
             }

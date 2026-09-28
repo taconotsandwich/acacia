@@ -7,7 +7,7 @@ impl AudioMixer {
         &mut self,
         owner: crate::AudioEventId,
         data: std::sync::Arc<SnapshotData>,
-        sample: u64,
+        start_at: crate::ScheduledTime,
         intensity: f32,
         fade: Fade,
     ) -> Result<(), AudioError> {
@@ -15,7 +15,7 @@ impl AudioMixer {
         self.validate_snapshot(&data)?;
         self.snapshots.retire_finished(self.clock.current_samples());
         self.snapshots
-            .acquire(data, owner, sample, self.sample_rate(), intensity, fade)
+            .acquire(data, owner, start_at, self.sample_rate(), intensity, fade)
     }
 
     pub(crate) fn set_snapshot_event_intensity(

@@ -7,14 +7,15 @@ use super::{
     AudioEventDefinition, AudioEventId, AudioEvents, EventCommand, EventInstance, EventState,
     Instrument, ParameterFlags,
 };
-use crate::{AudioError, BeatClock, Quantization};
+use crate::{AudioError, AudioState, BeatClock};
 
 impl AudioEvents {
     pub(super) fn update_command_instrument(
         &mut self,
         id: AudioEventId,
         instance: &mut EventInstance,
-        beat: &BeatClock,
+        audio: &AudioState,
+        beat: &mut BeatClock,
         resolve: &mut impl FnMut(&str) -> Result<Handle<AudioEventDefinition>, AudioError>,
     ) -> Result<(), AudioError> {
         if matches!(instance.state, EventState::Created | EventState::Stopped) {
@@ -54,15 +55,16 @@ impl AudioEvents {
             None
         };
         if !matches!(command, EventCommand::StartEvent { .. }) {
-            let start = instance.start_at.get_or_insert_with(|| {
-                beat.quantize(instance.requested_start.unwrap_or(Quantization::Immediate))
-                    .into()
-            });
+            let start = instance.scheduled_start(audio, beat)?;
+            instance.start_at = Some(start.clone());
             if start.dsp_sample() > beat.clock_sample() {
                 return Ok(());
             }
         }
         self.execute_event_command(instance, command, definition, instance.start_at.clone())?;
+        if let Some(at) = &instance.start_at {
+            at.trigger();
+        }
         self.finish_instance(id, instance);
         Ok(())
     }

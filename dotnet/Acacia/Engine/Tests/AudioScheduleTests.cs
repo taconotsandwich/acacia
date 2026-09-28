@@ -44,4 +44,17 @@ public class AudioScheduleTests
         using var immediate = new AudioPlayScope(new AudioPlayOptions { Quantize = Quantization.None });
         Assert.Equal(0u, immediate.Value.Flags);
     }
+
+    [Fact]
+    public void InvalidPlaybackOptionsFailBeforeAllocatingAQuantizedSchedule()
+    {
+        foreach (AudioTimeStretchOptions stretch in new[] {
+            new AudioTimeStretchOptions(0, 0, AudioTimeStretchQuality.Balanced),
+            new AudioTimeStretchOptions(1, float.NaN, AudioTimeStretchQuality.Balanced),
+            new AudioTimeStretchOptions(1, 0, (AudioTimeStretchQuality)255),
+        })
+            Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPlayScope(new AudioPlayOptions {
+                Quantize = Quantization.NextBeat, TimeStretch = stretch,
+            }));
+    }
 }

@@ -17,7 +17,7 @@ fn snapshot_priority_preserves_lower_mix_until_scheduled_start_inside_a_block() 
         let mut high = snapshot("high", high_db, 0.0);
         high.priority = 2;
         h.mixer
-            .acquire_snapshot_event(AudioEventId(1), Arc::new(high), 200, 1.0, Fade::NONE)
+            .acquire_snapshot_event(AudioEventId(1), Arc::new(high), 200.into(), 1.0, Fade::NONE)
             .unwrap();
         h.mixer.update_snapshots().unwrap();
         let output = h.render(300);
@@ -62,7 +62,7 @@ fn snapshot_priority_uses_activation_order_for_equal_priorities_and_restores_the
         .acquire_snapshot_event(
             AudioEventId(1),
             Arc::new(snapshot("second", -9.0, 0.0)),
-            10,
+            10.into(),
             1.0,
             Fade::NONE,
         )

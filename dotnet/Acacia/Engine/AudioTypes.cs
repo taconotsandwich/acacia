@@ -247,7 +247,6 @@ internal struct FfiAudioPlayOptions
         var flags = FfiAudioPlayOptionFlags.None;
         if (options.TimeStretch is { } timeStretch)
         {
-            timeStretch.Validate();
             flags |= FfiAudioPlayOptionFlags.TimeStretch;
             ffi.Tempo = timeStretch.Tempo;
             ffi.TransposeSemitones = timeStretch.TransposeSemitones;

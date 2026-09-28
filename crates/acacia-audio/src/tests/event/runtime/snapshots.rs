@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "snapshots/musical.rs"]
+mod musical;
 #[path = "snapshots/owners.rs"]
 mod owners;
 

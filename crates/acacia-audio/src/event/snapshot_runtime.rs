@@ -1,7 +1,7 @@
 use acacia_loader::{Handle, HandleState};
 
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, Instrument, SnapshotData};
-use crate::{AudioError, AudioMixer, BeatClock, Fade};
+use crate::{AudioError, AudioMixer, AudioState, BeatClock, Fade};
 
 pub(super) struct SnapshotState {
     pending: Option<Handle<SnapshotData>>,
@@ -85,8 +85,9 @@ impl AudioEvents {
         &mut self,
         id: AudioEventId,
         instance: &mut EventInstance,
+        audio: &AudioState,
         mixer: &mut AudioMixer,
-        beat: &BeatClock,
+        beat: &mut BeatClock,
         resolve: &mut impl FnMut(&str) -> Result<Handle<SnapshotData>, AudioError>,
     ) -> Result<(), AudioError> {
         if matches!(instance.state, EventState::Created | EventState::Stopped) {
@@ -155,15 +156,11 @@ impl AudioEvents {
             let Some(data) = handle.get() else {
                 return Ok(());
             };
-            let start = beat.quantize(
-                instance
-                    .requested_start
-                    .unwrap_or(crate::Quantization::Immediate),
-            );
+            let start = instance.scheduled_start(audio, beat)?;
             mixer.acquire_snapshot_event(
                 id,
                 data.clone(),
-                start,
+                start.clone(),
                 instance.snapshot.intensity,
                 instance
                     .snapshot
@@ -174,7 +171,7 @@ impl AudioEvents {
             instance.snapshot.fade_out = Fade::linear(data.fade_out_seconds);
             instance.snapshot.pending = None;
             instance.snapshot.pending_fade = None;
-            instance.start_at = Some(start.into());
+            instance.start_at = Some(start);
             instance.requested_start = None;
             instance.spawned = 1;
         }
@@ -201,6 +198,11 @@ impl AudioEvents {
         {
             EventState::Playing
         } else {
+            // Effect-only snapshots and paused buses may never evaluate a
+            // bus gain. Successful control dispatch also consumes the start.
+            if let Some(at) = &instance.start_at {
+                at.trigger();
+            }
             EventState::Sustaining
         };
         Ok(())

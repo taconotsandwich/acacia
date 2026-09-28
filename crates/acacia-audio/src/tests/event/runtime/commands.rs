@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "commands/musical.rs"]
+mod musical;
+
 fn asset(h: &mut Harness, path: &str, data: AudioEventDefinition) -> Arc<AudioEventDefinition> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();

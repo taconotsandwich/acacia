@@ -75,11 +75,12 @@ impl AudioEvents {
             self.updating += 1;
             let first_new_id = self.next_id;
             let result = if matches!(instance.definition.instrument, Instrument::Command { .. }) {
-                self.update_command_instrument(id, &mut instance, beat, &mut resolve_event)
+                self.update_command_instrument(id, &mut instance, audio, beat, &mut resolve_event)
             } else if matches!(instance.definition.instrument, Instrument::Snapshot { .. }) {
                 self.update_snapshot_instrument(
                     id,
                     &mut instance,
+                    audio,
                     mixer,
                     beat,
                     &mut resolve_snapshot,

@@ -119,6 +119,12 @@ impl AudioEvents {
         id: AudioEventId,
         quantization: Quantization,
     ) -> Result<(), AudioError> {
+        if matches!(
+            quantization,
+            Quantization::NextBeatMultiple(0) | Quantization::NextNoteDivision(0)
+        ) {
+            return Err(invalid("quantization requires a nonzero musical grid"));
+        }
         let instance = self.instance_mut(id)?;
         if instance.is_runtime_owned() {
             return Err(invalid("a runtime-owned event cannot be restarted"));
