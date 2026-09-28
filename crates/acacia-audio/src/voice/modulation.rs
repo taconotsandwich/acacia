@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+pub(crate) mod block;
 mod combination;
 pub(crate) mod control;
 pub use combination::ModulationCombination;
@@ -125,6 +126,23 @@ impl Modulator {
     pub fn with_combination(mut self, combination: ModulationCombination) -> Self {
         self.combination = combination;
         self
+    }
+
+    pub(crate) fn validate_bus(&self) -> Result<(), crate::AudioError> {
+        self.validate()?;
+        if matches!(
+            self.target,
+            ModulationTarget::Volume
+                | ModulationTarget::EffectParameter { .. }
+                | ModulationTarget::SendLevel { .. }
+        ) {
+            Ok(())
+        } else {
+            Err(crate::AudioError::InvalidParameter {
+                name: "bus modulator",
+                reason: "bus targets are volume, effect parameters and sends",
+            })
+        }
     }
 
     pub fn validate(&self) -> Result<(), crate::AudioError> {

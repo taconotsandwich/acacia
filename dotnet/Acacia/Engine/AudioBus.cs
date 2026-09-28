@@ -8,6 +8,27 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// <summary>Stable generated bus identifier.</summary>
     public AudioBusId Id { get; }
 
+    /// <summary>Install or clear one of eight gain, effect-parameter or send modulators. Pause freezes phase; mute, solo and absent sends do not. Gain modulation follows clock automation and precedes snapshots, VCA and ducking.</summary>
+    public unsafe AudioModulation? SetModulator(int slot, AudioModulator? modulator)
+    {
+        AudioModulator.ValidateSlot(slot);
+        FfiAudioModulator value = modulator?.ToNative() ?? default;
+        FfiAudioModulatorHandle handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_set_modulator(Id.Value, (uint)slot, (IntPtr)(&value), (IntPtr)(&handle)),
+            "Modulator change failed");
+        return AudioModulation.FromNative(handle);
+    }
+
+    /// <summary>Read the current installation handle, or null for an empty slot.</summary>
+    public unsafe AudioModulation? GetModulator(int slot)
+    {
+        AudioModulator.ValidateSlot(slot);
+        FfiAudioModulatorHandle value;
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_get_modulator(Id.Value, (uint)slot, (IntPtr)(&value)),
+            "Modulator read failed");
+        return AudioModulation.FromNative(value);
+    }
+
     public unsafe AudioBusCpuCost Cost
     {
         get

@@ -106,6 +106,7 @@ pub struct BusInfo {
     pub muted: bool,
     pub soloed: bool,
     pub paused: bool,
+    modulators: [Option<crate::voice::modulation::control::ModulatorSlot>; crate::MAX_MODULATORS],
     effect_order: crate::dsp::chain::EffectOrder,
     pub effects: [Option<EffectControl>; MAX_EFFECTS],
     meter: Arc<BusMeter>,
@@ -216,6 +217,7 @@ impl AudioMixer {
                     muted: false,
                     soloed: false,
                     paused: false,
+                    modulators: [None; crate::MAX_MODULATORS],
                     effect_order: crate::dsp::chain::EffectOrder::from_count(effects.len()),
                     effects: std::array::from_fn(|slot| {
                         effects.get(slot).map(|config| {
@@ -405,6 +407,7 @@ fn validate_fade(fade: Fade) -> Result<(), AudioError> {
 mod automation;
 mod compensation;
 mod effects;
+mod modulation;
 mod routing;
 pub use routing::Sidechain;
 #[cfg(feature = "wav")]

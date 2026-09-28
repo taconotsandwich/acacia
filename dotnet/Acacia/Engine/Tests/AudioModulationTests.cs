@@ -6,6 +6,27 @@ namespace Acacia.Engine.Tests;
 public class AudioModulationTests
 {
     [Fact]
+    public void BusModulationValidatesSlotsAndUsesTheCommonLifetimeControls()
+    {
+        var bus = new AudioBus(AudioBusId.Master);
+        foreach (int slot in new[] { -1, 8, int.MaxValue })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => bus.SetModulator(slot, null));
+            Assert.Throws<ArgumentOutOfRangeException>(() => bus.GetModulator(slot));
+        }
+        Assert.Throws<ArgumentOutOfRangeException>(() => bus.SetModulator(0, new AudioRandomModulator(1, 0)));
+        Assert.Throws<InvalidOperationException>(() => bus.SetModulator(0, null));
+        Assert.Throws<InvalidOperationException>(() => bus.GetModulator(0));
+        var handle = AudioModulation.FromNative(new FfiAudioModulatorHandle { Id = 1, Owner = 0, Kind = 2, Slot = 0 })!.Value;
+        Assert.Equal(AudioModulatorOwner.Bus, handle.Owner);
+        Assert.Equal(0u, handle.OwnerId);
+        Assert.Throws<InvalidOperationException>(() => handle.Definition);
+        Assert.Throws<InvalidOperationException>(() => handle.Remove());
+        Assert.Throws<InvalidOperationException>(() => handle.Restart());
+        Assert.Throws<InvalidOperationException>(() => handle.Release());
+    }
+
+    [Fact]
     public void InstallationHandlesRetainIdentityAndRejectDefaultBeforeNativeCalls()
     {
         Assert.Null(AudioModulation.FromNative(default));

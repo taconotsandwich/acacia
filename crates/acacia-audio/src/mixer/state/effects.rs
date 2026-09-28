@@ -75,7 +75,9 @@ impl MixerEngine {
                 {
                     bus.effects.bypass[slot] = bypass;
                     bus.meter.effects[slot].reset();
-                    bus.effects.install(slot, effect)
+                    let retired = bus.effects.install(slot, effect);
+                    bus.effects.sync_modulation(&bus.modulators);
+                    retired
                 } else {
                     effect
                 };

@@ -71,7 +71,7 @@ impl EffectChain {
         buffer: &mut [f32],
         block: ProcessBlock,
         meters: Option<&[EffectMeter; MAX_EFFECTS]>,
-        modulation: Option<&crate::voice::effect_modulation::EffectModulationBlock>,
+        modulation: Option<&crate::voice::modulation::block::ModulationBlock>,
     ) {
         for &index in self.order.slots() {
             let bypass = self.bypass[index];

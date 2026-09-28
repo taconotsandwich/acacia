@@ -6,7 +6,9 @@ use super::topology::GraphLayout;
 use crate::config::{AudioConfig, SendTap, db_to_linear};
 use crate::dsp::chain::EffectChain;
 use crate::voice::fade::FadeState;
-use crate::{AudioError, BusId};
+use crate::voice::modulation::block::ModulationBlock;
+use crate::voice::sidechain::SidechainInputs;
+use crate::{AudioError, BusId, ModulationTarget};
 
 #[derive(Debug)]
 pub struct Vca {
@@ -23,6 +25,8 @@ pub struct BusGraph {
     pub(crate) layout: GraphLayout,
     pub(crate) send_automation: Box<[crate::AutomationCurve]>,
     send_buffer: Box<[f32]>,
+    modulation: ModulationBlock,
+    modulation_inputs: SidechainInputs,
     pub(crate) solo: super::solo::SoloRouting,
     pub(crate) profile: super::profile::RenderProfile,
     default_layout: GraphLayout,
@@ -81,7 +85,13 @@ impl BusGraph {
                 }
             })
             .collect();
+        let mut modulation = ModulationBlock::default();
+        modulation.reserve(limits.max_frames);
+        let mut modulation_inputs = SidechainInputs::default();
+        modulation_inputs.reserve(limits.max_frames);
         Ok(Self {
+            modulation,
+            modulation_inputs,
             duck_gains: vec![1.0; limits.max_frames].into_boxed_slice(),
             solo: Default::default(),
             profile: Default::default(),
@@ -104,6 +114,8 @@ impl BusGraph {
     }
 
     pub(crate) fn prepare(&mut self, limits: RenderLimits, sample_rate: u32) {
+        self.modulation.reserve(limits.max_frames);
+        self.modulation_inputs.reserve(limits.max_frames);
         if self.send_buffer.len() != limits.sample_capacity() {
             self.send_buffer = vec![0.0; limits.sample_capacity()].into_boxed_slice();
         }
@@ -114,6 +126,7 @@ impl BusGraph {
             for (bus, config) in self.buses.iter_mut().zip(&self.effect_configs) {
                 bus.sidechain_levels.reset();
                 bus.effects = EffectChain::from_config(config, limits, sample_rate);
+                bus.effects.sync_modulation(&bus.modulators);
                 bus.meter.reset_effect_meters();
             }
             self.limits = limits;
@@ -188,6 +201,19 @@ impl BusGraph {
                 self.profile.bus(index, stopwatch.elapsed());
                 continue;
             }
+            self.modulation_inputs.prepare(
+                &self.buses[index].modulators,
+                &self.buses,
+                start_sample,
+                frames,
+            );
+            self.modulation.prepare(
+                &mut self.buses[index].modulators,
+                frames,
+                rate,
+                &self.modulation_inputs,
+            );
+            let modulates_gain = self.modulation.has(ModulationTarget::Volume);
             if let Some(duck) = route.sidechain {
                 let key = self
                     .layout
@@ -218,7 +244,7 @@ impl BusGraph {
                         dsp_sample: start_sample,
                     },
                     Some(&bus.meter.effects),
-                    None,
+                    Some(&self.modulation),
                 );
             }
             self.route_sends(
@@ -242,7 +268,15 @@ impl BusGraph {
                         * bus
                             .gain_automation
                             .value_at(start_sample.saturating_add(frame_index as u64))
-                            .unwrap_or(1.0)
+                            .unwrap_or(1.0);
+                    let gain = if modulates_gain {
+                        self.modulation
+                            .apply(ModulationTarget::Volume, frame_index, gain)
+                            .max(0.0) as f32
+                    } else {
+                        gain
+                    };
+                    let gain = gain
                         * bus
                             .snapshot
                             .gain_at(start_sample.saturating_add(frame_index as u64))
@@ -308,7 +342,13 @@ impl BusGraph {
             let Some(send) = send else {
                 continue;
             };
-            if send.source as usize == source && send.tap == tap && send.level > 0.0 {
+            let target = ModulationTarget::SendLevel {
+                bus: self.layout.routes[send.target as usize].id,
+                tap,
+            };
+            let modulated = self.modulation.has(target);
+            if send.source as usize == source && send.tap == tap && (send.level > 0.0 || modulated)
+            {
                 if !self.solo.bus_route(source, send.target as usize) {
                     if let Some(compensation) = compensation.as_deref_mut() {
                         compensation.skip_bus(self.layout.routes.len() + slot);
@@ -327,9 +367,13 @@ impl BusGraph {
                         route: self.layout.routes.len() + slot,
                         tap: if tap == SendTap::PreFader { 1 } else { 2 },
                     },
-                    self.send_automation[slot]
-                        .bounds()
-                        .map(|_| (&self.send_automation[slot], &mut *self.send_buffer)),
+                    (self.send_automation[slot].bounds().is_some() || modulated).then_some(
+                        SendControl {
+                            curve: &self.send_automation[slot],
+                            modulation: modulated.then_some((&self.modulation, target)),
+                            buffer: &mut self.send_buffer,
+                        },
+                    ),
                     compensation.as_deref_mut(),
                 );
             }
@@ -358,6 +402,9 @@ impl BusGraph {
             bus.paused = false;
             bus.duck_gain = 1.0;
             bus.sidechain_levels.reset();
+            for modulator in bus.modulators.iter_mut().flatten() {
+                modulator.control(crate::ModulatorAction::Restart { release: false });
+            }
             bus.effects.reset();
             bus.effects.disable_automation();
             bus.effects.bypass.fill(false);
@@ -385,10 +432,16 @@ struct BusMix {
     tap: u8,
 }
 
+struct SendControl<'a> {
+    curve: &'a crate::AutomationCurve,
+    modulation: Option<(&'a ModulationBlock, ModulationTarget)>,
+    buffer: &'a mut [f32],
+}
+
 fn add_bus(
     buses: &mut [Bus],
     mix: BusMix,
-    automation: Option<(&crate::AutomationCurve, &mut [f32])>,
+    automation: Option<SendControl<'_>>,
     compensation: Option<&mut LatencyCompensation>,
 ) {
     let BusMix {
@@ -407,7 +460,12 @@ fn add_bus(
     } else {
         return;
     };
-    let (input, gain) = if let Some((curve, buffer)) = automation {
+    let (input, gain) = if let Some(SendControl {
+        curve,
+        modulation,
+        buffer,
+    }) = automation
+    {
         for (frame, (input, output)) in source[..samples]
             .chunks_exact(mix.channels)
             .zip(buffer[..samples].chunks_exact_mut(mix.channels))
@@ -417,6 +475,9 @@ fn add_bus(
                 * curve
                     .value_at(mix.start_sample.saturating_add(frame as u64))
                     .unwrap_or(1.0);
+            let gain = modulation.map_or(gain, |(block, target)| {
+                block.apply(target, frame, gain).max(0.0) as f32
+            });
             for (output, input) in output.iter_mut().zip(input) {
                 *output = input * gain;
             }

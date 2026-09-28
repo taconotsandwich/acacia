@@ -220,9 +220,9 @@ impl MixerEngine {
             command @ (AudioCommand::SetVoiceTapeSpeed { .. }
             | AudioCommand::SetVoiceDucking { .. }
             | AudioCommand::SetVoiceModulator { .. }
-            | AudioCommand::ControlVoiceModulator { .. }) => {
-                self.apply_voice_modulation_command(command)
-            }
+            | AudioCommand::ControlVoiceModulator { .. }
+            | AudioCommand::SetBusModulator { .. }
+            | AudioCommand::ControlBusModulator { .. }) => self.apply_modulation_command(command),
             AudioCommand::SetVoicePlaybackRate {
                 voice_id,
                 playback_rate,

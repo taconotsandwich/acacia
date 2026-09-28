@@ -9326,6 +9326,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Install or clear a bus modulator. Targets are volume, send level and effect parameters. Owner kind is 2. Pause freezes phase; mute, solo and absent sends do not. Gain modulation follows base and clock automation, before snapshots, VCA, ducking and mute. Returns a new handle; null output rejects without mutation.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bus_set_modulator")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_bus_set_modulator_native(uint bus, uint slot, IntPtr modulator, IntPtr @out);
+
+    internal static StatusCode acacia_audio_bus_set_modulator(uint bus, uint slot, IntPtr modulator, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_bus_set_modulator_native(bus, slot, modulator, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_bus_set_modulator_native(bus, slot, modulator, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_bus_set_modulator", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read the current installation handle; id zero means an empty slot. Use acacia_audio_modulator_get to read its definition.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bus_get_modulator")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_bus_get_modulator_native(uint bus, uint slot, IntPtr @out);
+
+    internal static StatusCode acacia_audio_bus_get_modulator(uint bus, uint slot, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_bus_get_modulator_native(bus, slot, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_bus_get_modulator_native(bus, slot, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_bus_get_modulator", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Configure a modulator for current and future event voices. Updates retry on queue pressure; null or kind 0 clears. Returns a new installation handle, or id zero when cleared; replacement invalidates prior handles. Null output is rejected without mutation.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_modulator")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

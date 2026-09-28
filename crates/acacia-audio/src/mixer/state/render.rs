@@ -378,7 +378,7 @@ fn process_voice(
     source_finished: bool,
     underrun_frames: u64,
 ) -> VoiceRenderResult {
-    scratch.effect_modulation.prepare(
+    scratch.effect_modulation.prepare_effects(
         &mut voice.modulators,
         shape.frames,
         shape.sample_rate,

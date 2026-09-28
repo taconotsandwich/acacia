@@ -127,7 +127,7 @@ pub struct MixerEngine {
 #[derive(Debug, Default)]
 struct RenderScratch {
     sidechain_inputs: crate::voice::sidechain::SidechainInputs,
-    effect_modulation: crate::voice::effect_modulation::EffectModulationBlock,
+    effect_modulation: crate::voice::modulation::block::ModulationBlock,
     resample: crate::resample::ResampleScratch,
     decoded: Vec<f32>,
     channel_matched: Vec<f32>,

@@ -2497,6 +2497,8 @@ acacia_status_code acacia_audio_modulator_release(const acacia_audio_modulator_h
 acacia_status_code acacia_audio_modulator_remove(const acacia_audio_modulator_handle* handle);
 acacia_status_code acacia_audio_voice_set_modulator(uint32_t voice, uint32_t slot, const acacia_audio_modulator* modulator, acacia_audio_modulator_handle* out);
 acacia_status_code acacia_audio_voice_get_modulator(uint32_t voice, uint32_t slot, acacia_audio_modulator_handle* out);
+acacia_status_code acacia_audio_bus_set_modulator(uint32_t bus, uint32_t slot, const acacia_audio_modulator* modulator, acacia_audio_modulator_handle* out);
+acacia_status_code acacia_audio_bus_get_modulator(uint32_t bus, uint32_t slot, acacia_audio_modulator_handle* out);
 acacia_status_code acacia_audio_event_set_modulator(uint32_t event, uint32_t slot, const acacia_audio_modulator* modulator, acacia_audio_modulator_handle* out);
 acacia_status_code acacia_audio_event_get_modulator(uint32_t event, uint32_t slot, acacia_audio_modulator_handle* out);
 acacia_status_code acacia_audio_event_set_send(uint32_t event, uint32_t target, float level, uint8_t pre_fader);

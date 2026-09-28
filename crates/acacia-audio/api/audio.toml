@@ -3453,6 +3453,21 @@ params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { n
 doc = "Read the current installation handle; id zero means an empty slot. Use acacia_audio_modulator_get to read its definition."
 
 [[functions]]
+name = "acacia_audio_bus_set_modulator"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "bus", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioModulator" }, { name = "out", type = "*mut AudioModulatorHandle" }]
+doc = "Install or clear a bus modulator. Targets are volume, send level and effect parameters. Owner kind is 2. Pause freezes phase; mute, solo and absent sends do not. Gain modulation follows base and clock automation, before snapshots, VCA, ducking and mute. Returns a new handle; null output rejects without mutation."
+
+[[functions]]
+name = "acacia_audio_bus_get_modulator"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "bus", type = "u32" }, { name = "slot", type = "u32" }, { name = "out", type = "*mut AudioModulatorHandle" }]
+doc = "Read the current installation handle; id zero means an empty slot. Use acacia_audio_modulator_get to read its definition."
+
+
+[[functions]]
 name = "acacia_audio_event_set_modulator"
 package = "acacia-audio"
 returns = "StatusCode"

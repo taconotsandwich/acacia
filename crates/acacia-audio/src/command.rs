@@ -271,6 +271,16 @@ pub enum AudioCommand {
         curve: crate::AutomationCurve,
         prepared: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
     },
+    SetBusModulator {
+        bus: BusId,
+        slot: usize,
+        modulator: Option<crate::Modulator>,
+    },
+    ControlBusModulator {
+        bus: BusId,
+        slot: usize,
+        action: crate::ModulatorAction,
+    },
     SetVoiceModulator {
         voice_id: VoiceId,
         slot: usize,

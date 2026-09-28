@@ -1,7 +1,7 @@
 use super::*;
 
 impl MixerEngine {
-    pub(super) fn apply_voice_modulation_command(&mut self, command: AudioCommand) {
+    pub(super) fn apply_modulation_command(&mut self, command: AudioCommand) {
         match command {
             AudioCommand::SetVoiceTapeSpeed {
                 voice_id,
@@ -84,7 +84,31 @@ impl MixerEngine {
                     modulator.control(action);
                 }
             }
-            _ => unreachable!("voice modulation command"),
+            AudioCommand::SetBusModulator {
+                bus,
+                slot,
+                modulator,
+            } => {
+                if slot < crate::MAX_MODULATORS
+                    && modulator.is_none_or(|m| m.validate_bus().is_ok())
+                    && let Some(bus) = self.graph.find_bus_mut(bus)
+                {
+                    bus.modulators[slot] =
+                        modulator.map(crate::voice::modulation::ModulatorState::new);
+                    bus.effects.sync_modulation(&bus.modulators);
+                }
+            }
+            AudioCommand::ControlBusModulator { bus, slot, action } => {
+                if let Some(modulator) = self
+                    .graph
+                    .find_bus_mut(bus)
+                    .and_then(|bus| bus.modulators.get_mut(slot))
+                    .and_then(Option::as_mut)
+                {
+                    modulator.control(action);
+                }
+            }
+            _ => unreachable!("modulation command"),
         }
     }
 }

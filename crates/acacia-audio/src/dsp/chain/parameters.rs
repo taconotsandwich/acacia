@@ -1,5 +1,6 @@
 use super::*;
-use crate::voice::effect_modulation::{EffectModulationBlock, Modulators};
+use crate::voice::effect_modulation::Modulators;
+use crate::voice::modulation::block::ModulationBlock;
 
 #[derive(Debug)]
 struct ParameterState {
@@ -123,7 +124,7 @@ impl PreparedEffect {
         &mut self,
         buffer: &mut [f32],
         block: ProcessBlock,
-        modulation: Option<(usize, &EffectModulationBlock)>,
+        modulation: Option<(usize, &ModulationBlock)>,
     ) {
         let ProcessBlock {
             frames,
@@ -159,7 +160,7 @@ impl PreparedEffect {
                     .expect("float automation or modulation");
                 let value = modulation
                     .map_or(f64::from(base), |(slot, block)| {
-                        block.apply(slot, self.processor.kind(), index, frame, base)
+                        block.apply_effect(slot, self.processor.kind(), index, frame, base)
                     })
                     .clamp(f64::from(min), f64::from(max)) as f32;
                 if self.processor.param(index).and_then(|value| value.float()) != Some(value) {

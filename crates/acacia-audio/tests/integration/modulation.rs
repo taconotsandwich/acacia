@@ -94,6 +94,9 @@ fn read(voice: u32) -> Result<FfiAudioModulator, StatusCode> {
 #[path = "modulation_retrigger.rs"]
 mod retrigger;
 
+#[path = "modulation_bus.rs"]
+mod bus;
+
 #[test]
 fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
     let (mut world, receiver) = super::support::voice_world();

@@ -42,6 +42,7 @@ struct ControlRequest {
 pub enum ModulatorOwner {
     Voice(VoiceId),
     Event(AudioEventId),
+    Bus(crate::BusId),
 }
 
 /// An installed modulator. Replacement, removal, preset application or owner

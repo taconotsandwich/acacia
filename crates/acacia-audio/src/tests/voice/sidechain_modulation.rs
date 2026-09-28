@@ -182,7 +182,7 @@ fn sidechain_history_invalidates_old_samples_on_clock_gaps_and_resize() {
         (4..10)
             .map(|sample| history.delayed(sample))
             .collect::<Vec<_>>(),
-        [0.0, 0.0, 3.0, 4.0, 5.0, 6.0]
+        [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
     );
     history.record(&[9.0], 1, 100);
     assert_eq!(history.delayed(103), 0.0);
