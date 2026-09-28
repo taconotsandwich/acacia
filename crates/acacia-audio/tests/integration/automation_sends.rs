@@ -73,8 +73,11 @@ fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
         for (kind, owner) in [(3, voice.0), (4, 11)] {
             for tap in [0, 1] {
                 let target = FfiAudioAutomationTarget {
+                    generation: 0,
                     owner,
                     destination: 29,
+                    slot: 0,
+                    index: 0,
                     kind,
                     tap,
                 };
@@ -171,20 +174,29 @@ fn automation_target_validation_precedes_world_access() {
     };
     for target in [
         FfiAudioAutomationTarget {
+            generation: 0,
             owner: 0,
             destination: 0,
+            slot: 0,
+            index: 0,
             kind: 5,
             tap: 0,
         },
         FfiAudioAutomationTarget {
+            generation: 0,
             owner: 0,
             destination: 0,
+            slot: 0,
+            index: 0,
             kind: 3,
             tap: 2,
         },
         FfiAudioAutomationTarget {
+            generation: 0,
             owner: 0,
             destination: 29,
+            slot: 0,
+            index: 0,
             kind: 2,
             tap: 0,
         },

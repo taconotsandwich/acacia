@@ -67,6 +67,12 @@ impl AudioMixer {
         target: ClockAutomationTarget,
     ) -> Result<&AutomationTrack, AudioError> {
         match target {
+            ClockAutomationTarget::EffectParameter { effect, index } => {
+                self.validate_effect_handle(effect)?;
+                let control = self.effect(effect).expect("validated effect");
+                control.automation_bounds(index)?;
+                Ok(&control.automation[index])
+            }
             ClockAutomationTarget::BusGain(bus) => Ok(&self
                 .bus(bus)
                 .ok_or(AudioError::InvalidParameter {
@@ -101,6 +107,14 @@ impl AudioMixer {
         cancel: bool,
     ) -> Result<(), AudioError> {
         handle.target.validate(&curve)?;
+        self.automation_track(handle.target)?;
+        if let ClockAutomationTarget::EffectParameter { effect, index } = handle.target {
+            let (min, max) = self
+                .effect(effect)
+                .expect("validated effect")
+                .automation_bounds(index)?;
+            curve.validate_range(min, max)?;
+        }
         self.sender.send(AudioCommand::SetAutomation {
             target: handle.target,
             curve: curve.clone(),
@@ -110,6 +124,16 @@ impl AudioMixer {
             curve,
         };
         match handle.target {
+            ClockAutomationTarget::EffectParameter { effect, index } => {
+                let (bus, slot) = self
+                    .validate_effect_handle(effect)
+                    .expect("validated effect");
+                let bus = self.bus_index(bus).expect("validated bus");
+                self.buses[bus].effects[slot]
+                    .as_mut()
+                    .expect("validated effect")
+                    .automation[index] = track;
+            }
             ClockAutomationTarget::BusGain(bus) => {
                 self.buses
                     .iter_mut()

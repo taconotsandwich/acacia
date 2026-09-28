@@ -43,7 +43,16 @@ public class AudioAutomationTests
     [Fact]
     public void CurveOperationsRequireAnActiveWorld()
     {
-        foreach (var target in new[] { AudioAutomationTarget.VoiceGain(new AudioVoice(42)), AudioAutomationTarget.VoicePan(new AudioVoice(42)), AudioAutomationTarget.BusGain(AudioMixer.MasterBus), AudioAutomationTarget.VoiceSend(new AudioVoice(42), AudioMixer.MasterBus), AudioAutomationTarget.BusSend(new AudioBus(new AudioBusId(11)), AudioMixer.MasterBus, true) })
+        foreach (var target in new[]
+        {
+            AudioAutomationTarget.VoiceGain(new AudioVoice(42)),
+            AudioAutomationTarget.VoicePan(new AudioVoice(42)),
+            AudioAutomationTarget.BusGain(AudioMixer.MasterBus),
+            AudioAutomationTarget.VoiceSend(new AudioVoice(42), AudioMixer.MasterBus),
+            AudioAutomationTarget.BusSend(new AudioBus(new AudioBusId(11)), AudioMixer.MasterBus, true),
+            AudioAutomationTarget.EffectParameter(Effect(0), 13),
+            AudioAutomationTarget.EffectParameter(Effect(1), 13)
+        })
         {
             var handle = new AudioAutomation(target, 1);
             Assert.Equal(target, handle.Target);
@@ -59,10 +68,14 @@ public class AudioAutomationTests
     [Fact]
     public void SendTargetsPreserveRoutingAndNativeLayout()
     {
-        Assert.Equal(12, Marshal.SizeOf<FfiAudioAutomationTarget>());
-        Assert.Equal(4, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Destination)).ToInt32());
-        Assert.Equal(8, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Kind)).ToInt32());
-        Assert.Equal(9, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Tap)).ToInt32());
+        Assert.Equal(32, Marshal.SizeOf<FfiAudioAutomationTarget>());
+        Assert.Equal(0, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Generation)).ToInt32());
+        Assert.Equal(8, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Owner)).ToInt32());
+        Assert.Equal(12, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Destination)).ToInt32());
+        Assert.Equal(16, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Slot)).ToInt32());
+        Assert.Equal(20, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Index)).ToInt32());
+        Assert.Equal(24, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Kind)).ToInt32());
+        Assert.Equal(25, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Tap)).ToInt32());
         var destination = new AudioBus(new AudioBusId(29));
         foreach (bool preFader in new[] { false, true })
         {
@@ -80,4 +93,30 @@ public class AudioAutomationTests
         Assert.Throws<ArgumentNullException>(() => AudioAutomationTarget.BusSend(null!, destination));
     }
 
+    [Theory]
+    [InlineData((byte)0, AudioAutomationTargetKind.BusEffectParameter)]
+    [InlineData((byte)1, AudioAutomationTargetKind.VoiceEffectParameter)]
+    public void EffectTargetsPreserveIdentityAndAcceptSignedFloatValues(byte ownerKind, AudioAutomationTargetKind kind)
+    {
+        var target = AudioAutomationTarget.EffectParameter(Effect(ownerKind), 13);
+        var native = target.ToNative();
+        Assert.Equal(kind, target.Kind);
+        Assert.Equal((byte)kind, native.Kind);
+        Assert.Equal(1ul << 40, native.Generation);
+        Assert.Equal(42u, native.Owner);
+        Assert.Equal(3u, native.Slot);
+        Assert.Equal(13u, native.Index);
+        Assert.Equal(0u, native.Destination);
+        Assert.Equal((byte)0, native.Tap);
+        Assert.Equal(-24, target.Resolve(new AudioAutomationPoint(0, -24)).Value);
+        Assert.Throws<ArgumentOutOfRangeException>(() => target.Resolve(new AudioAutomationPoint(0, float.NaN)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioAutomationTarget.EffectParameter(Effect(ownerKind), -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioAutomationTarget.EffectParameter(Effect(ownerKind), 64));
+        Assert.Throws<InvalidOperationException>(() => AudioAutomationTarget.EffectParameter(default, 0));
+    }
+
+    private static AudioEffect Effect(byte kind) => new(new FfiAudioEffectHandle
+    {
+        Generation = 1ul << 40, TargetId = 42, Slot = 3, TargetKind = kind
+    });
 }

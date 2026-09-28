@@ -13,6 +13,7 @@ use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
 mod audio_web_output;
 mod automation;
+mod automation_effects;
 mod automation_sends;
 mod clip;
 mod clock;

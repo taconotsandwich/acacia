@@ -19,6 +19,7 @@ pub(crate) struct RenderResources {
 
 #[derive(Debug, Clone)]
 pub struct EffectControl {
+    pub(crate) automation: Box<[crate::clock::automation::AutomationTrack]>,
     pub generation: u64,
     pub latency_frames: usize,
     pub load_state: EffectLoadState,
@@ -31,6 +32,9 @@ pub struct EffectControl {
 impl EffectControl {
     pub(crate) fn from_effect(effect: &dyn DspEffect) -> Self {
         Self {
+            automation: (0..effect.params().len())
+                .map(|_| Default::default())
+                .collect(),
             generation: next_effect_generation(),
             latency_frames: effect.latency_frames(),
             load_state: EffectLoadState::Ready,
@@ -46,6 +50,20 @@ impl EffectControl {
                 })
                 .collect(),
         }
+    }
+    pub(crate) fn automation_bounds(&self, index: usize) -> Result<(f32, f32), AudioError> {
+        let (min, max, _) = self
+            .parameters
+            .get(index)
+            .and_then(DspParam::float_bounds)
+            .ok_or_else(|| invalid("automation", "requires a float effect parameter"))?;
+        if self.kind == DspEffectKind::Limiter && index == crate::dsp::Limiter::LOOKAHEAD_MS {
+            return Err(invalid(
+                "automation",
+                "latency-changing lookahead requires a prepared routing update",
+            ));
+        }
+        Ok((min, max))
     }
     pub(crate) fn clamp_value<'a>(
         &self,

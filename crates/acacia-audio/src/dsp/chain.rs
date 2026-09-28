@@ -9,6 +9,14 @@ pub use parameters::PreparedEffect;
 
 pub const MAX_EFFECTS: usize = 8;
 
+#[derive(Clone, Copy)]
+pub(crate) struct ProcessBlock {
+    pub frames: usize,
+    pub channels: usize,
+    pub sample_rate: u32,
+    pub dsp_sample: u64,
+}
+
 pub struct EffectChain {
     pub(crate) slots: [Option<PreparedEffect>; MAX_EFFECTS],
     pub(crate) bypass: [bool; MAX_EFFECTS],
@@ -53,9 +61,7 @@ impl EffectChain {
     pub(crate) fn process(
         &mut self,
         buffer: &mut [f32],
-        frames: usize,
-        channels: usize,
-        rate: u32,
+        block: ProcessBlock,
         meters: Option<&[EffectMeter; MAX_EFFECTS]>,
         modulation: Option<&crate::voice::effect_modulation::EffectModulationBlock>,
     ) {
@@ -65,10 +71,8 @@ impl EffectChain {
                 if !bypass {
                     effect.process(
                         buffer,
-                        frames,
-                        channels,
-                        rate,
-                        modulation.map(|block| (index, block)),
+                        block,
+                        modulation.map(|modulation| (index, modulation)),
                     );
                 }
                 if let Some(meters) = meters {
@@ -117,6 +121,23 @@ impl EffectChain {
         for effect in self.slots.iter_mut().flatten() {
             effect.processor.reset();
         }
+    }
+
+    pub(crate) fn disable_automation(&mut self) {
+        for effect in self.slots.iter_mut().flatten() {
+            effect.disable_automation();
+        }
+    }
+
+    pub(crate) fn install(
+        &mut self,
+        slot: usize,
+        mut next: Option<PreparedEffect>,
+    ) -> Option<PreparedEffect> {
+        if let (Some(next), Some(previous)) = (&mut next, &mut self.slots[slot]) {
+            next.inherit_automation(previous);
+        }
+        std::mem::replace(&mut self.slots[slot], next)
     }
 
     pub(crate) fn sync_modulation(

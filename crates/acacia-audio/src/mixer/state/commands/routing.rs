@@ -6,6 +6,23 @@ impl MixerEngine {
         match command {
             AudioCommand::SetAutomation { target, mut curve } => {
                 let slot = match target {
+                    ClockAutomationTarget::EffectParameter { effect, index } => {
+                        let chain = match effect.target {
+                            crate::EffectTarget::Voice(voice) => {
+                                self.voice_mut(&voice).map(|voice| &mut voice.effects)
+                            }
+                            crate::EffectTarget::Bus(bus) => {
+                                self.find_bus_mut(bus).map(|bus| &mut bus.effects)
+                            }
+                        };
+                        if let Some(effect) = chain
+                            .and_then(|chain| chain.slots.get_mut(effect.slot))
+                            .and_then(Option::as_mut)
+                        {
+                            effect.replace_automation(index, &mut curve);
+                        }
+                        None
+                    }
                     ClockAutomationTarget::VoiceGain(id) => {
                         self.voice_mut(&id).map(|voice| &mut voice.gain_automation)
                     }

@@ -3028,7 +3028,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Schedule voice gain (0), voice pan (1), bus gain (2), voice send (3) or bus send (4). Sends must exist; tap 0 is post-fader, 1 is pre-fader. Replaces the prior target handle. Gain multiplies base gain and snapshots; send curves multiply base send levels; pan overrides base pan. Endpoints are held.</summary>
+    /// <summary>Schedule voice gain (0), voice pan (1), bus gain (2), voice send (3), bus send (4), voice effect parameter (5) or bus effect parameter (6). Sends must exist; tap 0 is post-fader, 1 is pre-fader. Effect targets require the current generation, slot and float parameter index; latency-changing parameters are rejected. Replaces the prior target handle. Gain and sends multiply their base levels; pan and effect parameters override base or snapshot values. Effect modulator offsets apply afterward. Endpoints are held. Cancellation reveals the latest underlying value.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_automation_schedule")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_automation_schedule_native(IntPtr target, IntPtr pointer, int count, IntPtr out_id);

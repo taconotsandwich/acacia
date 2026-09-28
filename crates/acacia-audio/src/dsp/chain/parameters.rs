@@ -5,6 +5,7 @@ use crate::voice::effect_modulation::{EffectModulationBlock, Modulators};
 struct ParameterState {
     base: Option<f32>,
     modulated: bool,
+    curve: crate::AutomationCurve,
 }
 
 /// Processor and its control state, prepared together outside the callback.
@@ -12,6 +13,7 @@ struct ParameterState {
 pub struct PreparedEffect {
     pub(crate) processor: Box<dyn DspEffect>,
     parameters: Box<[ParameterState]>,
+    reload: bool,
 }
 
 impl PreparedEffect {
@@ -20,11 +22,13 @@ impl PreparedEffect {
             .map(|index| ParameterState {
                 base: processor.param(index).and_then(|value| value.float()),
                 modulated: false,
+                curve: Default::default(),
             })
             .collect();
         Self {
             processor,
             parameters,
+            reload: false,
         }
     }
 
@@ -35,6 +39,49 @@ impl PreparedEffect {
     /// Return ownership on the control thread after a rejected installation.
     pub fn into_effect(self) -> Box<dyn DspEffect> {
         self.processor
+    }
+
+    #[cfg(feature = "convolution")]
+    pub(crate) fn reload(processor: Box<dyn DspEffect>) -> Self {
+        Self {
+            reload: true,
+            ..Self::new(processor)
+        }
+    }
+
+    pub(super) fn inherit_automation(&mut self, previous: &mut Self) {
+        if self.reload
+            && self.processor.kind() == previous.processor.kind()
+            && self.processor.params() == previous.processor.params()
+        {
+            for (next, previous) in self.parameters.iter_mut().zip(&mut previous.parameters) {
+                std::mem::swap(&mut next.curve, &mut previous.curve);
+            }
+        }
+        self.reload = false;
+    }
+
+    pub(crate) fn replace_automation(&mut self, index: usize, curve: &mut crate::AutomationCurve) {
+        if let Some(parameter) = self.parameters.get_mut(index) {
+            std::mem::swap(&mut parameter.curve, curve);
+            if parameter.curve.bounds().is_none()
+                && !parameter.modulated
+                && let Some(value) = parameter.base
+            {
+                self.processor.set_param(index, value.into());
+            }
+        }
+    }
+
+    pub(super) fn disable_automation(&mut self) {
+        for (index, parameter) in self.parameters.iter_mut().enumerate() {
+            parameter.curve.disable();
+            if !parameter.modulated
+                && let Some(value) = parameter.base
+            {
+                self.processor.set_param(index, value.into());
+            }
+        }
     }
 
     pub(crate) fn sync_modulation(&mut self, slot: usize, modulators: &Modulators) {
@@ -48,6 +95,7 @@ impl PreparedEffect {
                 );
             if parameter.modulated
                 && !modulated
+                && parameter.curve.bounds().is_none()
                 && let Some(value) = parameter.base
             {
                 self.processor.set_param(index, value.into());
@@ -64,7 +112,7 @@ impl PreparedEffect {
             crate::dsp::clamp_param(self.processor.params(), index, value.borrowed())
         {
             parameter.base = Some(base);
-            if parameter.modulated {
+            if parameter.modulated || parameter.curve.bounds().is_some() {
                 return true;
             }
         }
@@ -74,17 +122,23 @@ impl PreparedEffect {
     pub(crate) fn process(
         &mut self,
         buffer: &mut [f32],
-        frames: usize,
-        channels: usize,
-        rate: u32,
+        block: ProcessBlock,
         modulation: Option<(usize, &EffectModulationBlock)>,
     ) {
-        let Some((slot, block)) =
-            modulation.filter(|_| self.parameters.iter().any(|p| p.modulated))
-        else {
+        let ProcessBlock {
+            frames,
+            channels,
+            sample_rate: rate,
+            dsp_sample,
+        } = block;
+        if !self
+            .parameters
+            .iter()
+            .any(|p| p.curve.bounds().is_some() || (modulation.is_some() && p.modulated))
+        {
             self.processor.process(buffer, frames, channels, rate);
             return;
-        };
+        }
         for (frame, samples) in buffer[..frames * channels]
             .chunks_exact_mut(channels)
             .enumerate()
@@ -93,14 +147,20 @@ impl PreparedEffect {
                 .parameters
                 .iter()
                 .enumerate()
-                .filter(|(_, p)| p.modulated)
+                .filter(|(_, p)| p.curve.bounds().is_some() || p.modulated)
             {
                 let Some((min, max, _)) = self.processor.params()[index].float_bounds() else {
                     continue;
                 };
-                let delta = block.offset(slot, self.processor.kind(), index, frame);
-                let value = (f64::from(parameter.base.expect("float modulation")) + delta)
-                    .clamp(f64::from(min), f64::from(max)) as f32;
+                let delta = modulation.map_or(0.0, |(slot, block)| {
+                    block.offset(slot, self.processor.kind(), index, frame)
+                });
+                let base = parameter
+                    .curve
+                    .value_at(dsp_sample.saturating_add(frame as u64))
+                    .or(parameter.base)
+                    .expect("float automation or modulation");
+                let value = (f64::from(base) + delta).clamp(f64::from(min), f64::from(max)) as f32;
                 if self.processor.param(index).and_then(|value| value.float()) != Some(value) {
                     self.processor.set_param(index, value.into());
                 }
@@ -120,7 +180,7 @@ impl PreparedEffect {
             .parameters
             .iter()
             .enumerate()
-            .filter(|(_, p)| p.modulated)
+            .filter(|(_, p)| p.modulated || p.curve.bounds().is_some())
         {
             let Some((min, max, _)) = self.processor.params()[index].float_bounds() else {
                 continue;
@@ -131,11 +191,12 @@ impl PreparedEffect {
                 self.processor.kind(),
                 index,
             );
-            let base = f64::from(parameter.base.expect("float modulation"));
+            let base = parameter.base.expect("float automation or modulation");
+            let (base_min, base_max) = parameter.curve.bounds().unwrap_or((base, base));
             ranges[count] = crate::dsp::DspParamRange {
                 index,
-                min: (base + low).clamp(f64::from(min), f64::from(max)) as f32,
-                max: (base + high).clamp(f64::from(min), f64::from(max)) as f32,
+                min: (f64::from(base_min) + low).clamp(f64::from(min), f64::from(max)) as f32,
+                max: (f64::from(base_max) + high).clamp(f64::from(min), f64::from(max)) as f32,
             };
             count += 1;
         }

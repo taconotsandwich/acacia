@@ -66,8 +66,11 @@ fn count(target: u8, owner: u32, id: u64) -> i32 {
 
 fn ffi_target(kind: u8, owner: u32) -> FfiAudioAutomationTarget {
     FfiAudioAutomationTarget {
+        generation: 0,
         owner,
         destination: 0,
+        slot: 0,
+        index: 0,
         kind,
         tap: 0,
     }

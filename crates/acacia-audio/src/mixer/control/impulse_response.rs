@@ -171,7 +171,7 @@ impl AudioMixer {
             .try_send(AudioCommand::SetBusEffect {
                 bus,
                 slot,
-                effect: Some(crate::dsp::chain::PreparedEffect::new(effect)),
+                effect: Some(crate::dsp::chain::PreparedEffect::reload(effect)),
                 bypass: control.bypass,
             })
             .map_err(|command| match command {

@@ -23,6 +23,12 @@ pub enum ClockAutomationTarget {
         destination: BusId,
         tap: SendTap,
     },
+    /// Overrides the current base or snapshot value; modulators add their
+    /// offsets afterward. Only float parameters with fixed latency qualify.
+    EffectParameter {
+        effect: crate::EffectHandle,
+        index: usize,
+    },
 }
 
 impl ClockAutomationTarget {
@@ -33,6 +39,7 @@ impl ClockAutomationTarget {
             | Self::VoiceSend { .. }
             | Self::BusSend { .. } => curve.validate_range(0.0, f32::MAX),
             Self::VoicePan(_) => curve.validate_range(-1.0, 1.0),
+            Self::EffectParameter { .. } => Ok(()),
         }
     }
 
@@ -41,8 +48,32 @@ impl ClockAutomationTarget {
             Self::VoiceGain(voice) | Self::VoicePan(voice) | Self::VoiceSend { voice, .. } => {
                 Ok(voice)
             }
+            Self::EffectParameter {
+                effect:
+                    crate::EffectHandle {
+                        target: crate::EffectTarget::Voice(voice),
+                        ..
+                    },
+                ..
+            } => Ok(voice),
             _ => Err(invalid("use AudioMixer for bus automation")),
         }
+    }
+
+    #[cfg(any(feature = "ffi", test))]
+    pub(crate) fn is_bus(self) -> bool {
+        matches!(
+            self,
+            Self::BusGain(_)
+                | Self::BusSend { .. }
+                | Self::EffectParameter {
+                    effect: crate::EffectHandle {
+                        target: crate::EffectTarget::Bus(_),
+                        ..
+                    },
+                    ..
+                }
+        )
     }
 
     pub(crate) fn voice_slot(
@@ -82,7 +113,7 @@ impl AutomationHandle {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(crate) struct AutomationTrack {
     pub(crate) handle: Option<AutomationHandle>,
     pub(crate) curve: AutomationCurve,

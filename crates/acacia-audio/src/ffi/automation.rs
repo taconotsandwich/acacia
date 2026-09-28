@@ -26,13 +26,19 @@ fn resolve_points(points: &[FfiAudioAutomationPoint]) -> Result<Vec<AutomationPo
     points.iter().map(|point| resolve(*point)).collect()
 }
 
-/// The target a script passed, refused when null or when a gain or pan
-/// target carries send routing fields. Tap zero is post-fader, one pre-fader.
+/// The target a script passed, refused when null, when a gain or pan target
+/// carries send routing fields, or when a non-effect target carries effect
+/// identity fields. Tap zero is post-fader, one pre-fader.
 fn resolve_target(
     target: In<'_, FfiAudioAutomationTarget>,
 ) -> Result<ClockAutomationTarget, StatusCode> {
     let target = abi::required(target).map_err(|err| report("target", err))?;
     let owner = target.owner;
+    if target.kind <= 4 && (target.generation != 0 || target.slot != 0 || target.index != 0) {
+        return Err(invalid(
+            "non-effect targets do not accept effect identity fields",
+        ));
+    }
     if target.kind <= 2 && (target.destination != 0 || target.tap != 0) {
         return Err(invalid(
             "gain and pan targets do not accept send routing fields",
@@ -52,6 +58,28 @@ fn resolve_target(
             destination: BusId(target.destination),
             tap: super::routing::tap(target.tap).map_err(status_from_audio_error)?,
         }),
+        5 | 6 => {
+            if target.generation == 0
+                || target.slot as usize >= crate::dsp::chain::MAX_EFFECTS
+                || target.index as usize >= crate::dsp::MAX_DSP_PARAMETERS
+                || target.destination != 0
+                || target.tap != 0
+            {
+                return Err(invalid("invalid effect automation target"));
+            }
+            Ok(ClockAutomationTarget::EffectParameter {
+                effect: crate::EffectHandle {
+                    target: if target.kind == 5 {
+                        crate::EffectTarget::Voice(VoiceId(owner))
+                    } else {
+                        crate::EffectTarget::Bus(BusId(owner))
+                    },
+                    slot: target.slot as usize,
+                    generation: target.generation,
+                },
+                index: target.index as usize,
+            })
+        }
         _ => Err(invalid("unknown clock automation target")),
     }
 }
@@ -61,10 +89,7 @@ fn change<T>(
     voice: impl FnOnce(&mut AudioState) -> Result<T, AudioError>,
     bus: impl FnOnce(&mut AudioMixer) -> Result<T, AudioError>,
 ) -> Result<T, StatusCode> {
-    if matches!(
-        target,
-        ClockAutomationTarget::BusGain(_) | ClockAutomationTarget::BusSend { .. }
-    ) {
+    if target.is_bus() {
         return super::mixer::change(bus);
     }
     match write_resource::<AudioState, _>(voice) {
@@ -251,10 +276,7 @@ pub unsafe extern "C" fn acacia_audio_automation_get_points(
         }
         points.len() as i32
     };
-    let result = if matches!(
-        target,
-        ClockAutomationTarget::BusGain(_) | ClockAutomationTarget::BusSend { .. }
-    ) {
+    let result = if target.is_bus() {
         super::mixer::read(|mixer| mixer.automation_points(handle).map(copy))
     } else {
         read_resource_optional::<AudioState, _>(|state| state.automation_points(handle).map(copy))

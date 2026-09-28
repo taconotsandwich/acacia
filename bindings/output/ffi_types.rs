@@ -148,8 +148,11 @@ pub struct FfiAudioAutomationPoint {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioAutomationTarget {
+    pub generation: u64,
     pub owner: u32,
     pub destination: u32,
+    pub slot: u32,
+    pub index: u32,
     pub kind: u8,
     pub tap: u8,
 }

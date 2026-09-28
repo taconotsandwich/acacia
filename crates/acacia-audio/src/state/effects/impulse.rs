@@ -110,7 +110,7 @@ impl AudioState {
             .try_send(AudioCommand::SetVoiceEffect {
                 voice_id: voice,
                 slot: handle.slot,
-                effect: Some(crate::dsp::chain::PreparedEffect::new(effect)),
+                effect: Some(crate::dsp::chain::PreparedEffect::reload(effect)),
                 bypass: control.bypass,
             })
             .map_err(|command| match command {

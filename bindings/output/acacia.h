@@ -500,13 +500,6 @@ struct acacia_audio_pcm_stream_options {
     uint8_t fade_shape;
 };
 
-struct acacia_audio_automation_target {
-    uint32_t owner;
-    uint32_t destination;
-    uint8_t kind;
-    uint8_t tap;
-};
-
 struct acacia_audio_effect_parameter {
     uint32_t index;
     float value;
@@ -839,6 +832,16 @@ struct acacia_audio_automation_point {
     uint64_t dsp_sample;
     float value;
     uint8_t shape;
+};
+
+struct acacia_audio_automation_target {
+    uint64_t generation;
+    uint32_t owner;
+    uint32_t destination;
+    uint32_t slot;
+    uint32_t index;
+    uint8_t kind;
+    uint8_t tap;
 };
 
 struct acacia_audio_effect_handle {

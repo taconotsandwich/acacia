@@ -11,16 +11,19 @@ public readonly record struct AudioAutomationPoint(ulong DspSample, float Value,
     }
 }
 
-public enum AudioAutomationTargetKind : byte { VoiceGain, VoicePan, BusGain, VoiceSend, BusSend }
+public enum AudioAutomationTargetKind : byte { VoiceGain, VoicePan, BusGain, VoiceSend, BusSend, VoiceEffectParameter, BusEffectParameter }
 
 public readonly record struct AudioAutomationTarget
 {
-    private AudioAutomationTarget(AudioAutomationTargetKind kind, uint owner, uint destination = 0, bool preFader = false) { Kind = kind; OwnerId = owner; DestinationId = destination; PreFader = preFader; }
+    private AudioAutomationTarget(AudioAutomationTargetKind kind, uint owner, uint destination = 0, bool preFader = false, ulong generation = 0, uint slot = 0, uint index = 0) { Kind = kind; OwnerId = owner; DestinationId = destination; PreFader = preFader; Generation = generation; Slot = slot; ParameterIndex = index; }
     public AudioAutomationTargetKind Kind { get; }
     internal uint OwnerId { get; }
     internal uint DestinationId { get; }
     public bool PreFader { get; }
-    internal FfiAudioAutomationTarget ToNative() => new() { Owner = OwnerId, Destination = DestinationId, Kind = (byte)Kind, Tap = PreFader ? (byte)1 : (byte)0 };
+    internal ulong Generation { get; }
+    internal uint Slot { get; }
+    internal uint ParameterIndex { get; }
+    internal FfiAudioAutomationTarget ToNative() => new() { Generation = Generation, Slot = Slot, Index = ParameterIndex, Owner = OwnerId, Destination = DestinationId, Kind = (byte)Kind, Tap = PreFader ? (byte)1 : (byte)0 };
     public static AudioAutomationTarget VoiceGain(AudioVoice voice) => new(AudioAutomationTargetKind.VoiceGain, voice.Id.NativeValue);
     public static AudioAutomationTarget VoicePan(AudioVoice voice) => new(AudioAutomationTargetKind.VoicePan, voice.Id.NativeValue);
     public static AudioAutomationTarget BusGain(AudioBus bus)
@@ -41,6 +44,16 @@ public readonly record struct AudioAutomationTarget
         return new(AudioAutomationTargetKind.BusSend, source.Id.Value, destination.Id.Value, preFader);
     }
 
+    /// <summary>Override the base or snapshot float value, then add modulator offsets. Cancellation reveals the latest underlying value.</summary>
+    public static AudioAutomationTarget EffectParameter(AudioEffect effect, int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, 64);
+        FfiAudioEffectHandle handle = effect.RequireHandle();
+        return new(handle.TargetKind == 0 ? AudioAutomationTargetKind.BusEffectParameter : AudioAutomationTargetKind.VoiceEffectParameter,
+            handle.TargetId, generation: handle.Generation, slot: handle.Slot, index: (uint)index);
+    }
+
     internal FfiAudioAutomationPoint Resolve(AudioAutomationPoint point)
     {
         FfiAudioAutomationPoint native = point.ToNative();
@@ -49,7 +62,8 @@ public readonly record struct AudioAutomationTarget
             ArgumentOutOfRangeException.ThrowIfLessThan(point.Value, -1);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(point.Value, 1);
         }
-        else AudioGuards.RequireNonNegative(point.Value, nameof(point.Value));
+        else if (Kind is not AudioAutomationTargetKind.VoiceEffectParameter and not AudioAutomationTargetKind.BusEffectParameter)
+            AudioGuards.RequireNonNegative(point.Value, nameof(point.Value));
         return native;
     }
 
@@ -133,7 +147,7 @@ public readonly record struct AudioAutomation
 
 public static partial class Audio
 {
-    /// <summary>Replace the target's curve and invalidate its prior handle. Gain multiplies base gain and snapshots; pan overrides base pan. Endpoint values are held.</summary>
+    /// <summary>Replace the target's curve and invalidate its prior handle. Gain and sends multiply their base levels; pan and effect parameters override their base values. Effect modulators add afterward. Endpoint values are held.</summary>
     public static unsafe AudioAutomation ScheduleAutomation(AudioAutomationTarget target, ReadOnlySpan<AudioAutomationPoint> points)
     {
         FfiAudioAutomationTarget nativeTarget = target.ToNative();

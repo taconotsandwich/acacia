@@ -406,9 +406,12 @@ fn process_voice(
     scratch.channel_matched.resize(shape.sample_count, 0.0);
     voice.effects.process(
         &mut scratch.channel_matched,
-        shape.frames,
-        shape.channels,
-        shape.sample_rate,
+        crate::dsp::chain::ProcessBlock {
+            frames: shape.frames,
+            channels: shape.channels,
+            sample_rate: shape.sample_rate,
+            dsp_sample: shape.dsp_sample,
+        },
         voice
             .monitor
             .as_ref()

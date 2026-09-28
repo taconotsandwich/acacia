@@ -66,6 +66,14 @@ impl AudioState {
         &self,
         target: ClockAutomationTarget,
     ) -> Result<&AutomationTrack, AudioError> {
+        if let ClockAutomationTarget::EffectParameter { effect, index } = target {
+            let control = self.effect(effect).ok_or(AudioError::InvalidParameter {
+                name: "effect",
+                reason: "effect handle is stale or belongs to another target",
+            })?;
+            control.automation_bounds(index)?;
+            return Ok(&control.automation[index]);
+        }
         let tracked = self.tracked(target.voice()?)?;
         Ok(&tracked.automation[target.voice_slot(&tracked.sends)?])
     }
@@ -78,7 +86,14 @@ impl AudioState {
     ) -> Result<(), AudioError> {
         handle.target.validate(&curve)?;
         let voice = handle.target.voice()?;
-        let slot = handle.target.voice_slot(&self.tracked(voice)?.sends)?;
+        self.automation_track(handle.target)?;
+        if let ClockAutomationTarget::EffectParameter { effect, index } = handle.target {
+            let (min, max) = self
+                .effect(effect)
+                .expect("validated effect")
+                .automation_bounds(index)?;
+            curve.validate_range(min, max)?;
+        }
         self.send_control(AudioCommand::SetAutomation {
             target: handle.target,
             curve: curve.clone(),
@@ -87,10 +102,26 @@ impl AudioState {
             handle: (!cancel).then_some(handle),
             curve,
         };
-        self.tracked_voices
+        let tracked = self
+            .tracked_voices
             .get_mut(&voice)
-            .expect("validated voice")
-            .automation[slot] = track;
+            .expect("validated voice");
+        if let ClockAutomationTarget::EffectParameter { effect, index } = handle.target {
+            tracked.effects[effect.slot]
+                .as_mut()
+                .expect("validated effect")
+                .automation[index] = track;
+        } else {
+            let slot = handle
+                .target
+                .voice_slot(&tracked.sends)
+                .expect("validated target");
+            tracked.automation[slot] = track;
+        }
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/effect_automation.rs"]
+mod tests;

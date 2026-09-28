@@ -32,7 +32,7 @@ public readonly partial record struct AudioEffect
         ? new AudioVoice(_handle.TargetId)
         : throw new InvalidOperationException("This effect belongs to a bus.");
 
-    private FfiAudioEffectHandle RequireHandle()
+    internal FfiAudioEffectHandle RequireHandle()
     {
         if (_handle.Generation == 0)
             throw new InvalidOperationException("Audio effect handle is empty.");

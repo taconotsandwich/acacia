@@ -53,7 +53,7 @@ impl MixerEngine {
                 {
                     bus.effects.bypass[slot] = bypass;
                     bus.meter.effects[slot].reset();
-                    std::mem::replace(&mut bus.effects.slots[slot], effect)
+                    bus.effects.install(slot, effect)
                 } else {
                     effect
                 };
@@ -75,7 +75,7 @@ impl MixerEngine {
                     if let Some(monitor) = &voice.monitor {
                         monitor.effect_meters()[slot].reset();
                     }
-                    let retired = std::mem::replace(&mut voice.effects.slots[slot], effect);
+                    let retired = voice.effects.install(slot, effect);
                     voice.effects.sync_modulation(&voice.modulators);
                     retired
                 } else {

@@ -125,8 +125,11 @@ internal struct FfiAudioAutomationPoint
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioAutomationTarget
 {
+    public ulong Generation;
     public uint Owner;
     public uint Destination;
+    public uint Slot;
+    public uint Index;
     public byte Kind;
     public byte Tap;
 }

@@ -211,9 +211,12 @@ impl BusGraph {
                 let bus = &mut self.buses[index];
                 bus.effects.process(
                     &mut bus.mix_buffer[..samples],
-                    frames,
-                    channels,
-                    rate,
+                    crate::dsp::chain::ProcessBlock {
+                        frames,
+                        channels,
+                        sample_rate: rate,
+                        dsp_sample: start_sample,
+                    },
                     Some(&bus.meter.effects),
                     None,
                 );
@@ -356,6 +359,7 @@ impl BusGraph {
             bus.duck_gain = 1.0;
             bus.sidechain_levels.reset();
             bus.effects.reset();
+            bus.effects.disable_automation();
             bus.effects.bypass.fill(false);
             bus.meter.reset();
             for analyzer in bus.analyzers.iter_mut().flatten() {
