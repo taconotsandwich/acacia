@@ -1,4 +1,6 @@
 const NativeContext = globalThis.AudioContext;
+if (new URLSearchParams(location.search).has('observeOutput')) await import('./output-observer.js');
+if (new URLSearchParams(location.search).has('mainThread')) delete globalThis.AudioWorkletNode;
 const contexts = [];
 globalThis.AudioContext = class extends NativeContext {
   constructor(options) {
@@ -7,7 +9,7 @@ globalThis.AudioContext = class extends NativeContext {
   }
 };
 let outputContext;
-const { default: init, boot, tick, status, start_capture, stop_capture, end_session, request_permission, resume_audio, pause_mixer, watch_devices, refresh_devices } = await import('./pkg/acacia_audio_web_input.js');
+const { default: init, boot, tick, status, start_capture, stop_capture, end_session, request_permission, resume_audio, pause_mixer, watch_devices, refresh_devices, start_output_tone } = await import('./pkg/acacia_audio_web_input.js');
 await init();
 const params = new URLSearchParams(location.search);
 const channels = Number(params.get('channels') ?? 1);
@@ -50,4 +52,10 @@ document.querySelector('#start').addEventListener('click', async () => {
 document.querySelector('#stop').addEventListener('click', () => { stop_capture(); render(); });
 document.querySelector('#end').addEventListener('click', () => { end(); render(); });
 document.querySelector('#restart').addEventListener('click', () => { start(); render(); });
-globalThis.audioAcceptance = { read, watchDevices: watch_devices, refreshDevices: refresh_devices, suspendOutput: () => outputContext.suspend(), resumeOutput: resume_audio, pauseMixer: pause_mixer };
+globalThis.audioAcceptance = {
+  read, watchDevices: watch_devices, refreshDevices: refresh_devices,
+  suspendOutput: () => outputContext.suspend(), resumeOutput: resume_audio,
+  pauseMixer: pause_mixer, startOutputTone: start_output_tone,
+  outputContext: () => outputContext, contexts: () => contexts,
+  start, end,
+};

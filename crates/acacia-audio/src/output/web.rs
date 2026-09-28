@@ -1,7 +1,6 @@
 use super::{
     AudioConfig, AudioDiagnostics, AudioOutputStream, AudioRuntimeControl, OutputResources,
 };
-use cpal::traits::StreamTrait;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -115,12 +114,8 @@ fn output_error(output: &AudioOutputStream) -> Option<String> {
     if output._stream.has_failed() {
         return Some("browser audio output failed".into());
     }
-    #[cfg(not(target_feature = "atomics"))]
-    {
-        let cpal::platform::StreamInner::WebAudio(stream) = output._stream.stream().as_inner();
-        if stream.audio_context().state() == web_sys::AudioContextState::Closed {
-            return Some("browser audio output context is closed".into());
-        }
+    if output._stream.stream().context().state() == web_sys::AudioContextState::Closed {
+        return Some("browser audio output context is closed".into());
     }
     None
 }

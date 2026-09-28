@@ -5,7 +5,7 @@ use std::time::Duration;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::time::Instant;
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
 use cpal::traits::StreamTrait;
 use cpal::traits::{DeviceTrait, HostTrait};
 mod convert;
@@ -15,6 +15,8 @@ mod worker;
 use worker::{OutputStream, RenderWorker};
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod web;
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+mod web_stream;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub(crate) use web::OutputLifetime;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
@@ -117,7 +119,7 @@ fn observe_web_output_clock(
     current: cpal::StreamInstant,
     resumed: &AtomicBool,
 ) -> bool {
-    // Both CPAL web backends read AudioContext.currentTime here. Unlike the
+    // Both browser output paths read AudioContext.currentTime here. Unlike the
     // mixer's queued samples, that clock freezes while the context is suspended.
     let advancing = current > *previous;
     *previous = current;
@@ -286,7 +288,7 @@ fn build_output_attempt(
     let renderer = RenderWorker::start(producer, consumer.clone())?;
     #[cfg(target_arch = "wasm32")]
     let renderer = RenderWorker::start(producer)?;
-    let stream = device::build_stream(&renderer, device, stream_config, consumer.clone())?;
+    let stream = device::build_stream(device, stream_config, consumer.clone())?;
     Ok(BuiltOutput {
         stream,
         resources: OutputResources {
@@ -515,26 +517,6 @@ pub fn probe_default_audio_output_device() -> Result<(), String> {
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub fn probe_default_audio_output_device() -> Result<(), String> {
     Err("default audio output device probe requires native stream startup; Web Audio requires user activation".to_string())
-}
-
-/// Prefer cpal's AudioWorklet host when this build carries it.
-///
-/// cpal compiles that host only with its `audioworklet` feature (our
-/// `web-worklet`) under the `atomics` target feature, and `cpal::default_host`
-/// stays `webaudio` either way, so the worklet has to be asked for by id. Its
-/// `Host::new` fails when the page is not cross-origin isolated, because the
-/// worklet shares the wasm memory through a `SharedArrayBuffer`; the
-/// main-thread `webaudio` host then keeps output alive with a warning.
-#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-fn web_output_host(default: cpal::Host) -> cpal::Host {
-    #[cfg(all(feature = "web-worklet", target_feature = "atomics"))]
-    match cpal::host_from_id(cpal::HostId::AudioWorklet) {
-        Ok(host) => return host,
-        Err(err) => web_sys::console::warn_1(
-            &format!("audio worklet host unavailable, using the webaudio host: {err}").into(),
-        ),
-    }
-    default
 }
 
 impl Drop for AudioOutputStream {

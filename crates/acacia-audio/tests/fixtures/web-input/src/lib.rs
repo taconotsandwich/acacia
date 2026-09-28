@@ -310,3 +310,34 @@ pub fn end_session() {
         *slot = None;
     });
 }
+
+#[wasm_bindgen]
+pub fn start_output_tone() -> Result<(), JsValue> {
+    SESSION.with_borrow_mut(|slot| {
+        let session = slot
+            .as_mut()
+            .ok_or_else(|| JsValue::from_str("no session"))?;
+        let rate = session.app.world.resource::<AudioClock>().0.sample_rate();
+        let samples: Vec<f32> = (0..rate)
+            .flat_map(|frame| {
+                let value =
+                    (frame as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin() * 0.5;
+                [value, value * 0.25]
+            })
+            .collect();
+        let clip = acacia_audio::AudioClip::buffered(samples.into(), rate, 2, u64::from(rate), 1.0);
+        session
+            .app
+            .world
+            .resource_mut::<acacia_audio::AudioState>()
+            .play(
+                &clip,
+                &acacia_audio::PlayOptions {
+                    looping: true,
+                    ..Default::default()
+                },
+            )
+            .map(|_| ())
+            .map_err(|error| JsValue::from_str(&error.to_string()))
+    })
+}

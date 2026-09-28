@@ -6,6 +6,9 @@ publish = false
 
 [workspace]
 
+[features]
+worklet = ["acacia-audio/web-worklet"]
+
 [lib]
 crate-type = ["cdylib"]
 

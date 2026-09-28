@@ -1,8 +1,10 @@
-#[cfg(not(target_os = "ios"))]
-use super::worker::OutputStream as PlatformStream;
+#[cfg(target_arch = "wasm32")]
+use super::web_stream::Stream as PlatformStream;
 use super::*;
 #[cfg(target_os = "ios")]
 use crate::apple_io::Stream as PlatformStream;
+#[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
+use cpal::Stream as PlatformStream;
 use std::sync::atomic::AtomicU64;
 use std::sync::{Mutex, PoisonError, TryLockError};
 
@@ -143,7 +145,7 @@ impl DeviceStream {
     }
 
     #[cfg(target_arch = "wasm32")]
-    pub(super) fn stream(&self) -> &cpal::Stream {
+    pub(super) fn stream(&self) -> &PlatformStream {
         self.stream.as_ref().expect("web streams are never retired")
     }
 
@@ -201,7 +203,6 @@ impl DeviceStream {
 }
 
 pub(super) fn build_stream(
-    renderer: &RenderWorker,
     device: &cpal::Device,
     config: cpal::StreamConfig,
     consumer: Arc<DeviceConsumer>,
@@ -232,7 +233,7 @@ pub(super) fn build_stream(
     });
     #[cfg(target_os = "ios")]
     let session = consumer.session.clone();
-    let mut render = move |data: &mut [f32]| {
+    let render = move |data: &mut [f32]| {
         let stopwatch = Stopwatch::start();
         let frames = data.len() / channels;
         let missing = consumer.render(port, &mut adapter, data);
@@ -253,17 +254,25 @@ pub(super) fn build_stream(
         error_flag.store(true, Ordering::Release);
         error_consumer.report_error(port);
     };
-    #[cfg(not(target_os = "ios"))]
-    let stream = renderer.build_stream(
-        device,
-        config,
-        move |data: &mut [f32], _info: &cpal::OutputCallbackInfo| render(data),
-        on_error,
-    )?;
+    #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
+    let stream = {
+        let mut render = render;
+        device.build_output_stream(
+            config,
+            move |data: &mut [f32], _info: &cpal::OutputCallbackInfo| render(data),
+            on_error,
+            None,
+        )?
+    };
     #[cfg(target_os = "ios")]
     let stream = {
         let _ = device;
-        crate::apple_io::Stream::output(&session, config, move |data| render(data), on_error)?
+        crate::apple_io::Stream::output(&session, config, render, on_error)?
+    };
+    #[cfg(target_arch = "wasm32")]
+    let stream = {
+        let _ = device;
+        PlatformStream::open(config, render, on_error)?
     };
     Ok(DeviceStream {
         stream: Some(stream),
@@ -287,8 +296,6 @@ impl DeviceSpec {
         required: Option<crate::AudioPcmFormat>,
     ) -> Result<Self, String> {
         let host = cpal::default_host();
-        #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-        let host = super::web_output_host(host);
         #[cfg(not(target_arch = "wasm32"))]
         let device = find_output_device(&host, config.output_device.as_deref())?;
         #[cfg(target_arch = "wasm32")]
@@ -348,14 +355,8 @@ impl AudioOutputStream {
                 *spec.selected.buffer_size(),
             ),
         };
-        let stream = match build_stream(
-            &self.renderer,
-            &spec.device,
-            requested,
-            self.consumer.clone(),
-        ) {
+        let stream = match build_stream(&spec.device, requested, self.consumer.clone()) {
             Err(error) if should_retry_with_default(&error) => build_stream(
-                &self.renderer,
                 &spec.device,
                 cpal::StreamConfig {
                     buffer_size: cpal::BufferSize::Default,

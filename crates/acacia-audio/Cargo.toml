@@ -67,17 +67,17 @@ ffi = [
     "dep:acacia-scripting-core",
     "acacia-scripting-core/managed",
 ]
-# cpal's AudioWorklet host for the web target: 128-frame quanta on the
-# browser's real-time audio thread instead of the default `webaudio` host,
-# which renders on the main JS thread inside `setTimeout`. cpal compiles the
-# worklet only under `cfg(all(feature = "audioworklet", target_feature =
-# "atomics"))`, so the hosting side must build wasm with
+# AudioWorklet output consumes prepared PCM on the browser's audio thread.
+# Without this feature, a main-thread timer schedules Web Audio buffers.
+# The hosting side must build wasm with
 # `-C target-feature=+atomics,+bulk-memory,+mutable-globals` and
-# `-Zbuild-std=std,panic_abort`, and serve the page cross-origin isolated
+# linker arguments `--shared-memory --import-memory --max-memory=2147483648`,
+# exporting `__wasm_init_tls`, `__tls_size`, `__tls_align`, and `__tls_base`,
+# with `-Zbuild-std=std,panic_abort`. Serve the page cross-origin isolated
 # (COOP `same-origin`, COEP `require-corp`) so `SharedArrayBuffer` exists for
 # the wasm memory the worklet shares. Without the feature, or without
-# atomics, `webaudio` stays selected; native targets ignore it entirely.
-web-worklet = ["cpal/audioworklet"]
+# atomics, main-thread output stays selected; native targets ignore it.
+web-worklet = []
 server = []
 
 [dependencies]
@@ -136,6 +136,9 @@ wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 js-sys.workspace = true
 web-sys = { workspace = true, features = [
+    "AudioBuffer",
+    "AudioBufferSourceNode",
+    "AudioScheduledSourceNode",
     "AudioContext",
     "AudioContextOptions",
     "AudioContextState",
