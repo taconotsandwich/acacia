@@ -149,7 +149,7 @@ public class AudioEventDispatcherTests : IDisposable
     public void SessionTransitionsPreserveOrderAndPlayExitRemovesTheSubscription()
     {
         var states = new List<AudioSessionState>();
-        using var subscription = Audio.OnSessionStateChanged(states.Add);
+        using var subscription = Audio.OnSessionStateChanged(change => states.Add(change.State));
         var notices = new FfiAudioNotice[] {
             new() { Kind = 11, Index = 1 }, new() { Kind = 11, Index = 2 },
             new() { Kind = 11, Index = 3 }, new() { Kind = 11, Index = 0 },
@@ -167,6 +167,31 @@ public class AudioEventDispatcherTests : IDisposable
     }
 
     private static FfiAudioNotice Beat() => new() { Kind = 1, Beat = 1, Bar = 1, Index = 2, DspSample = 24_000, SampleRate = 48_000 };
+
+    [Fact]
+    public void SessionNoticesRetainCauseAndRecoveryResultUntilDispatch()
+    {
+        var changes = new List<AudioSessionChange>();
+        using var subscription = Audio.OnSessionStateChanged(changes.Add);
+        AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] {
+            new() { Kind = 11, Index = 4, Bar = 5, Instance = 0 },
+            new() { Kind = 11, Index = 2, Bar = 6, Instance = 0 },
+            new() { Kind = 11, Index = 3, Bar = 6, Instance = 1 },
+            new() { Kind = 11, Index = 2, Bar = 6, Instance = 3 },
+            new() { Kind = 11, Index = 3, Bar = 6, Instance = 1 },
+            new() { Kind = 11, Index = 0, Bar = 6, Instance = 2 },
+        }, NoMarker);
+        Assert.Equal(new[] {
+            new AudioSessionChange(AudioSessionState.Unavailable, AudioSessionReason.MediaServicesLost, AudioSessionRecovery.NotAttempted),
+            new AudioSessionChange(AudioSessionState.ResumeRequired, AudioSessionReason.MediaServicesReset, AudioSessionRecovery.NotAttempted),
+            new AudioSessionChange(AudioSessionState.Resuming, AudioSessionReason.MediaServicesReset, AudioSessionRecovery.Pending),
+            new AudioSessionChange(AudioSessionState.ResumeRequired, AudioSessionReason.MediaServicesReset, AudioSessionRecovery.Failed),
+            new AudioSessionChange(AudioSessionState.Resuming, AudioSessionReason.MediaServicesReset, AudioSessionRecovery.Pending),
+            new AudioSessionChange(AudioSessionState.Active, AudioSessionReason.MediaServicesReset, AudioSessionRecovery.Succeeded),
+        }, changes);
+        Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 11, Bar = 256 } }, NoMarker));
+        Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 11, Instance = 256 } }, NoMarker));
+    }
     [Fact]
     public void BorrowedChildDisposalOnlyUnregistersItsView()
     {

@@ -50,7 +50,8 @@ fn capture_failure_during_interruption_is_recoverable_but_live_unplug_is_termina
         let id = port.next_id();
         port.activate(id, port.session.device_epoch());
         if interrupted {
-            port.session.interrupted();
+            port.session
+                .interrupted(crate::AudioSessionReason::Interruption);
         }
         port.error(
             id,

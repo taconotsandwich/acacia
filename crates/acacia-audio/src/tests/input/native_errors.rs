@@ -13,7 +13,7 @@ fn interrupted_capture_keeps_its_ring_and_marks_resumed_pcm_once_without_allocat
         source: AudioTimestampSource::Host,
     };
     write_capture_block(&mut writer, &session, &mut epoch, &[0.1, 0.2], timestamp);
-    session.interrupted();
+    session.interrupted(crate::AudioSessionReason::Interruption);
     let operations = measure_memory_operations(|| {
         write_capture_block(&mut writer, &session, &mut epoch, &[0.3, 0.4], timestamp);
     });

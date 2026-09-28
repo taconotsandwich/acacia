@@ -12,7 +12,7 @@ internal static class AudioEventDispatcher
     private static readonly List<AudioCallback<AudioInputPermission>> InputPermissions = new();
     private static readonly List<AudioCallback<ValueTuple>> OutputDeviceChanges = new();
     private static readonly List<AudioCallback<ValueTuple>> OutputDeviceFailures = new();
-    private static readonly List<AudioCallback<AudioSessionState>> SessionStateChanges = new();
+    private static readonly List<AudioCallback<AudioSessionChange>> SessionStateChanges = new();
     private static readonly Dictionary<string, List<AudioCallback<AudioEventInstance>>> Programmers = new(StringComparer.Ordinal);
     private static bool _dispatching;
     private static ulong _generation;
@@ -58,7 +58,7 @@ internal static class AudioEventDispatcher
     internal static IDisposable OnInputPermissionChanged(Action<AudioInputPermission> callback) => new AudioCallback<AudioInputPermission>(InputPermissions, callback);
     internal static IDisposable OnOutputDeviceChanged(Action callback) => Parameterless(OutputDeviceChanges, callback);
     internal static IDisposable OnOutputDeviceFailed(Action callback) => Parameterless(OutputDeviceFailures, callback);
-    internal static IDisposable OnSessionStateChanged(Action<AudioSessionState> callback) => new AudioCallback<AudioSessionState>(SessionStateChanges, callback);
+    internal static IDisposable OnSessionStateChanged(Action<AudioSessionChange> callback) => new AudioCallback<AudioSessionChange>(SessionStateChanges, callback);
 
     private static IDisposable Parameterless(List<AudioCallback<ValueTuple>> registrations, Action callback)
     {
@@ -169,8 +169,10 @@ internal static class AudioEventDispatcher
                 case 11:
                     if (notice.Index > (uint)AudioSessionState.Unavailable)
                         throw new InvalidOperationException($"Unknown native audio session state {notice.Index}.");
+                    if (notice.Bar > (uint)AudioSessionReason.DeviceFailure || notice.Instance > (uint)AudioSessionRecovery.Failed)
+                        throw new InvalidOperationException("Unknown native audio session reason or recovery result.");
                     foreach (var callback in SessionStateChanges.ToArray())
-                        callback.Invoke((AudioSessionState)notice.Index);
+                        callback.Invoke(new AudioSessionChange((AudioSessionState)notice.Index, (AudioSessionReason)notice.Bar, (AudioSessionRecovery)notice.Instance));
                     break;
                 default:
                     throw new InvalidOperationException($"Unknown native audio notice kind {notice.Kind}.");

@@ -7,6 +7,9 @@ use std::sync::{Arc, Mutex};
 
 use crate::{AudioClock, AudioError, AudioNotice, AudioState};
 
+mod notice;
+pub use notice::{AudioSessionChange, AudioSessionReason, AudioSessionRecovery};
+
 #[cfg(all(target_os = "android", not(test)))]
 mod android;
 #[cfg(target_os = "ios")]
@@ -49,7 +52,9 @@ struct Inner {
     #[cfg(any(target_arch = "wasm32", test))]
     web_output: Option<u64>,
     error: Option<String>,
-    notices: VecDeque<AudioSessionState>,
+    #[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32", test))]
+    last_change: AudioSessionChange,
+    notices: VecDeque<AudioSessionChange>,
     dropped: u64,
     #[cfg(not(target_arch = "wasm32"))]
     listeners: Vec<Weak<crossbeam_channel::Sender<()>>>,
@@ -141,14 +146,26 @@ impl Session {
     }
 
     #[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32", test))]
-    fn change(&self, inner: &mut Inner, state: AudioSessionState, error: Option<String>) {
-        if self.state() == state && inner.error == error {
+    fn change(
+        &self,
+        inner: &mut Inner,
+        state: AudioSessionState,
+        reason: AudioSessionReason,
+        recovery: AudioSessionRecovery,
+        error: Option<String>,
+    ) {
+        let change = AudioSessionChange {
+            state,
+            reason,
+            recovery,
+        };
+        if inner.last_change == change && inner.error == error {
             return;
         }
         inner.revision = inner.revision.wrapping_add(1);
         inner.error = error;
         #[cfg(not(target_arch = "wasm32"))]
-        if state == AudioSessionState::Active {
+        if state == AudioSessionState::Active && self.state() != AudioSessionState::Active {
             self.capture_epoch.fetch_add(1, Ordering::Release);
         }
         self.state.store(state as u8, Ordering::Release);
@@ -157,7 +174,8 @@ impl Session {
             inner.notices.pop_front();
             inner.dropped = inner.dropped.saturating_add(1);
         }
-        inner.notices.push_back(state);
+        inner.last_change = change;
+        inner.notices.push_back(change);
         #[cfg(not(target_arch = "wasm32"))]
         inner.listeners.retain(|listener| {
             if let Some(sender) = listener.upgrade() {
@@ -170,12 +188,18 @@ impl Session {
     }
 
     #[cfg(any(target_os = "ios", test))]
-    pub(crate) fn interrupted(&self) {
+    pub(crate) fn interrupted(&self, reason: AudioSessionReason) {
         let mut inner = self.inner.lock().unwrap();
         if self.state() == AudioSessionState::Unavailable {
             return;
         }
-        self.change(&mut inner, AudioSessionState::Interrupted, None);
+        self.change(
+            &mut inner,
+            AudioSessionState::Interrupted,
+            reason,
+            AudioSessionRecovery::NotAttempted,
+            None,
+        );
     }
 
     #[cfg(any(target_os = "ios", test))]
@@ -186,7 +210,13 @@ impl Session {
         }
         inner.media_reset_pending = true;
         self.device_epoch.fetch_add(1, Ordering::Release);
-        self.change(&mut inner, AudioSessionState::Unavailable, None);
+        self.change(
+            &mut inner,
+            AudioSessionState::Unavailable,
+            AudioSessionReason::MediaServicesLost,
+            AudioSessionRecovery::NotAttempted,
+            None,
+        );
     }
 
     #[cfg(any(target_os = "ios", test))]
@@ -200,7 +230,13 @@ impl Session {
         }
         inner.media_reset_pending = true;
         // Apple requires a user action before restarting after a media reset.
-        self.change(&mut inner, AudioSessionState::ResumeRequired, None);
+        self.change(
+            &mut inner,
+            AudioSessionState::ResumeRequired,
+            AudioSessionReason::MediaServicesReset,
+            AudioSessionRecovery::NotAttempted,
+            None,
+        );
     }
 
     #[cfg(any(target_os = "ios", test))]
@@ -213,20 +249,34 @@ impl Session {
         // the same Apple notification. Keep capture alive until OS state and
         // application consent are known, rather than closing its ring early.
         self.device_epoch.fetch_add(1, Ordering::Release);
-        self.change(&mut inner, AudioSessionState::ResumeRequired, Some(error));
+        self.change(
+            &mut inner,
+            AudioSessionState::ResumeRequired,
+            AudioSessionReason::DeviceFailure,
+            AudioSessionRecovery::NotAttempted,
+            Some(error),
+        );
     }
 
     #[cfg(any(target_os = "ios", test))]
     pub(crate) fn interruption_ended(&self, should_resume: bool) -> Option<u64> {
         let mut inner = self.inner.lock().unwrap();
         if self.state() == AudioSessionState::Interrupted {
-            let should_resume = should_resume && !inner.media_reset_pending;
+            let should_resume = should_resume
+                && !inner.media_reset_pending
+                && inner.last_change.reason != AudioSessionReason::RouteUnavailable;
             let next = if should_resume {
                 AudioSessionState::Resuming
             } else {
                 AudioSessionState::ResumeRequired
             };
-            self.change(&mut inner, next, None);
+            let reason = inner.last_change.reason;
+            let recovery = if should_resume {
+                AudioSessionRecovery::Pending
+            } else {
+                AudioSessionRecovery::NotAttempted
+            };
+            self.change(&mut inner, next, reason, recovery, None);
             return should_resume.then_some(inner.revision);
         }
         None
@@ -244,7 +294,14 @@ impl Session {
             )),
             AudioSessionState::Active | AudioSessionState::Resuming => Ok(None),
             AudioSessionState::ResumeRequired => {
-                self.change(&mut inner, AudioSessionState::Resuming, None);
+                let reason = inner.last_change.reason;
+                self.change(
+                    &mut inner,
+                    AudioSessionState::Resuming,
+                    reason,
+                    AudioSessionRecovery::Pending,
+                    None,
+                );
                 Ok(Some(inner.revision))
             }
         }
@@ -264,7 +321,13 @@ impl Session {
         if state == AudioSessionState::Active {
             inner.media_reset_pending = false;
         }
-        self.change(&mut inner, state, error);
+        let reason = inner.last_change.reason;
+        let recovery = if error.is_some() {
+            AudioSessionRecovery::Failed
+        } else {
+            AudioSessionRecovery::Succeeded
+        };
+        self.change(&mut inner, state, reason, recovery, error);
     }
 
     #[cfg(any(target_os = "android", test))]
@@ -284,7 +347,19 @@ impl Session {
             .inner
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.change(&mut inner, state, error);
+        let recovery = match code {
+            0 => AudioSessionRecovery::Succeeded,
+            3 => AudioSessionRecovery::Pending,
+            4 => AudioSessionRecovery::Failed,
+            _ => AudioSessionRecovery::NotAttempted,
+        };
+        self.change(
+            &mut inner,
+            state,
+            AudioSessionReason::AudioFocus,
+            recovery,
+            error,
+        );
     }
 
     #[cfg(target_os = "ios")]
@@ -314,7 +389,7 @@ impl crate::DspClock {
         self.session.state()
     }
 
-    /// Last platform activation failure, cleared by another activation attempt.
+    /// Last session or device failure, cleared by a new activation or platform transition.
     pub fn session_error(&self) -> Option<String> {
         self.session.inner.lock().unwrap().error.clone()
     }
@@ -333,7 +408,7 @@ impl AudioState {
         self.clock_handle().session_state()
     }
 
-    /// Last session activation failure; cleared by another resume attempt.
+    /// Last session or device failure; cleared by a new activation or platform transition.
     pub fn session_error(&self) -> Option<String> {
         self.clock_handle().session_error()
     }

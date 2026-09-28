@@ -5,11 +5,11 @@ fn media_loss_invalidates_devices_and_reset_requires_explicit_resume() {
     let clock = DspClock::new(48_000);
     clock.advance(64);
     let session = &clock.session;
-    session.interrupted();
+    session.interrupted(crate::AudioSessionReason::Interruption);
     let stale = session.interruption_ended(true).unwrap();
     session.media_services_lost();
     session.media_services_lost();
-    session.interrupted();
+    session.interrupted(crate::AudioSessionReason::Interruption);
     session.complete_resume(stale, Ok(()));
     assert_eq!(session.state(), AudioSessionState::Unavailable);
     assert_eq!(session.device_epoch(), 1);
@@ -44,7 +44,7 @@ fn media_loss_invalidates_devices_and_reset_requires_explicit_resume() {
             .unwrap()
             .notices
             .iter()
-            .copied()
+            .map(|change| change.state)
             .collect::<Vec<_>>(),
         [
             AudioSessionState::Interrupted,
@@ -81,12 +81,12 @@ fn interruption_during_reset_activation_cannot_resume_without_new_consent() {
     let session = Session::default();
     session.media_services_reset();
     let stale = session.begin_resume().unwrap().unwrap();
-    session.interrupted();
+    session.interrupted(crate::AudioSessionReason::Interruption);
     session.complete_resume(stale, Ok(()));
     assert!(session.interruption_ended(true).is_none());
     assert_eq!(session.state(), AudioSessionState::ResumeRequired);
     resume(&session);
-    session.interrupted();
+    session.interrupted(crate::AudioSessionReason::Interruption);
     let revision = session.interruption_ended(true).unwrap();
     session.complete_resume(revision, Ok(()));
     assert_eq!(session.state(), AudioSessionState::Active);
@@ -96,7 +96,7 @@ fn interruption_during_reset_activation_cannot_resume_without_new_consent() {
 fn interruption_while_reset_awaits_consent_still_refuses_activation_until_it_ends() {
     let session = Session::default();
     session.media_services_reset();
-    session.interrupted();
+    session.interrupted(crate::AudioSessionReason::Interruption);
     assert_eq!(session.state(), AudioSessionState::Interrupted);
     assert!(session.begin_resume().is_err());
     assert!(session.interruption_ended(true).is_none());

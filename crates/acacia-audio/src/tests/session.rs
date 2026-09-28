@@ -2,6 +2,9 @@ use super::*;
 
 #[path = "session/media_services.rs"]
 mod media_services;
+
+#[path = "session/notices.rs"]
+mod notices;
 use crate::{AudioConfig, AudioNoOutputSink, AudioPlugin, DspClock};
 
 fn resume(session: &Session) {
@@ -96,7 +99,11 @@ fn android_denied_focus_keeps_a_retryable_error_and_notices_are_ordered() {
     let inner = session.inner.lock().unwrap();
     assert!(inner.error.is_none());
     assert_eq!(
-        inner.notices.iter().copied().collect::<Vec<_>>(),
+        inner
+            .notices
+            .iter()
+            .map(|change| change.state)
+            .collect::<Vec<_>>(),
         [
             AudioSessionState::Resuming,
             AudioSessionState::ResumeRequired,
@@ -110,13 +117,20 @@ fn android_denied_focus_keeps_a_retryable_error_and_notices_are_ordered() {
 #[test]
 fn automatic_resume_does_not_request_application_consent() {
     let session = Session::default();
-    session.interrupted();
+    session.interrupted(crate::AudioSessionReason::Interruption);
     let revision = session.interruption_ended(true).unwrap();
     assert_eq!(session.state(), AudioSessionState::Resuming);
     assert!(session.interruption_ended(false).is_none());
     assert_eq!(session.state(), AudioSessionState::Resuming);
     session.complete_resume(revision, Ok(()));
-    let states: Vec<_> = session.inner.lock().unwrap().notices.drain(..).collect();
+    let states: Vec<_> = session
+        .inner
+        .lock()
+        .unwrap()
+        .notices
+        .drain(..)
+        .map(|change| change.state)
+        .collect();
     assert_eq!(
         states,
         [
@@ -132,15 +146,24 @@ fn background_notices_are_bounded_and_overflow_is_reported() {
     let mut app = app();
     let clock = app.world.resource::<AudioClock>().0.clone();
     for _ in 0..3000 {
-        clock.session.interrupted();
+        clock
+            .session
+            .interrupted(crate::AudioSessionReason::Interruption);
         let revision = clock.session.interruption_ended(true).unwrap();
         clock.session.complete_resume(revision, Ok(()));
     }
     let retained = crate::event::notices::MAX_PENDING_NOTICES;
     assert_eq!(clock.session.inner.lock().unwrap().notices.len(), retained);
     assert_eq!(
-        clock.session.inner.lock().unwrap().notices.back(),
-        Some(&AudioSessionState::Active)
+        clock
+            .session
+            .inner
+            .lock()
+            .unwrap()
+            .notices
+            .back()
+            .map(|change| change.state),
+        Some(AudioSessionState::Active)
     );
     app.update();
     assert_eq!(
@@ -156,7 +179,9 @@ fn interruption_suspends_both_clocks_without_overwriting_manual_pause() {
             let clock = DspClock::new(48_000);
             let render = clock.render_clock();
             clock.set_paused(paused_before);
-            clock.session.interrupted();
+            clock
+                .session
+                .interrupted(crate::AudioSessionReason::Interruption);
             clock.set_paused(paused_after);
             assert!(clock.is_paused());
             assert!(render.is_paused());
@@ -182,10 +207,10 @@ fn interruption_suspends_both_clocks_without_overwriting_manual_pause() {
 #[test]
 fn an_old_resume_cannot_override_a_new_interruption_or_its_resume() {
     let session = Session::default();
-    session.interrupted();
+    session.interrupted(crate::AudioSessionReason::Interruption);
     assert!(session.interruption_ended(false).is_none());
     let first = session.begin_resume().unwrap().unwrap();
-    session.interrupted();
+    session.interrupted(crate::AudioSessionReason::Interruption);
     session.complete_resume(first, Ok(()));
     assert_eq!(session.state(), AudioSessionState::Interrupted);
     assert!(session.interruption_ended(false).is_none());
@@ -201,8 +226,8 @@ fn an_old_resume_cannot_override_a_new_interruption_or_its_resume() {
 #[test]
 fn failed_activation_preserves_suspension_and_allows_an_explicit_retry() {
     let session = Session::default();
-    session.interrupted();
-    session.interrupted();
+    session.interrupted(crate::AudioSessionReason::Interruption);
+    session.interrupted(crate::AudioSessionReason::Interruption);
     assert!(session.interruption_ended(false).is_none());
     let revision = session.begin_resume().unwrap().unwrap();
     assert!(
@@ -223,7 +248,14 @@ fn failed_activation_preserves_suspension_and_allows_an_explicit_retry() {
     );
     resume(&session);
     assert!(session.inner.lock().unwrap().error.is_none());
-    let states: Vec<_> = session.inner.lock().unwrap().notices.drain(..).collect();
+    let states: Vec<_> = session
+        .inner
+        .lock()
+        .unwrap()
+        .notices
+        .drain(..)
+        .map(|change| change.state)
+        .collect();
     assert_eq!(
         states,
         [
@@ -243,8 +275,8 @@ fn stream_wakes_coalesce_but_fast_interruptions_keep_capture_discontinuous() {
     let session = Session::default();
     let watch = session.watch();
     let other = session.watch();
-    session.interrupted();
-    session.interrupted();
+    session.interrupted(crate::AudioSessionReason::Interruption);
+    session.interrupted(crate::AudioSessionReason::Interruption);
     assert!(session.interruption_ended(false).is_none());
     resume(&session);
     assert_eq!(session.capture_epoch(), 1);
@@ -252,7 +284,7 @@ fn stream_wakes_coalesce_but_fast_interruptions_keep_capture_discontinuous() {
     assert_eq!(other.events.len(), 1);
     watch.events.try_recv().unwrap();
     drop(other);
-    session.interrupted();
+    session.interrupted(crate::AudioSessionReason::Interruption);
     assert_eq!(session.capture_epoch(), 1);
     assert!(session.interruption_ended(false).is_none());
     resume(&session);
@@ -297,7 +329,9 @@ fn interrupted_render_keeps_pcm_and_voice_position_for_the_next_active_block() {
             .render(100),
     );
     let clock = interrupted.world.resource::<AudioClock>().0.clone();
-    clock.session.interrupted();
+    clock
+        .session
+        .interrupted(crate::AudioSessionReason::Interruption);
     let silence = interrupted
         .world
         .resource_mut::<AudioNoOutputSink>()
@@ -331,7 +365,9 @@ fn session_queries_and_ordered_notices_cross_the_c_abi() {
     enter_world(&mut app.world, |scope| {
         assert_eq!(acacia_audio_get_session_state(), 0);
         assert_eq!(acacia_audio_resume_session(), StatusCode::Ok);
-        clock.session.interrupted();
+        clock
+            .session
+            .interrupted(crate::AudioSessionReason::Interruption);
         assert_eq!(acacia_audio_get_session_state(), 1);
         assert_ne!(acacia_audio_resume_session(), StatusCode::Ok);
         scope.with_mut(|world| assert!(!world.resource::<AudioState>().paused()));
@@ -372,9 +408,16 @@ fn session_queries_and_ordered_notices_cross_the_c_abi() {
     assert_eq!(
         notices[..count as usize]
             .iter()
-            .map(|n| (n.kind, n.index))
+            .map(|n| (n.kind, n.index, n.bar, n.instance))
             .collect::<Vec<_>>(),
-        [(11, 1), (11, 2), (11, 3), (11, 2), (11, 4), (11, 2)]
+        [
+            (11, 1, 1, 0),
+            (11, 2, 1, 0),
+            (11, 3, 1, 1),
+            (11, 2, 1, 3),
+            (11, 4, 5, 0),
+            (11, 2, 6, 0)
+        ]
     );
     assert_eq!(acacia_audio_get_session_state(), -1);
     assert_eq!(

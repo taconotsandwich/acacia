@@ -1,17 +1,29 @@
-use super::{AudioSessionState, Session};
+use super::{AudioSessionReason, AudioSessionRecovery, AudioSessionState, Session};
 
 impl Session {
     pub(crate) fn attach_web_output(&self, id: u64) {
         let mut inner = self.inner.lock().unwrap();
         inner.web_output = Some(id);
-        self.change(&mut inner, AudioSessionState::ResumeRequired, None);
+        self.change(
+            &mut inner,
+            AudioSessionState::ResumeRequired,
+            AudioSessionReason::BrowserSuspended,
+            AudioSessionRecovery::NotAttempted,
+            None,
+        );
     }
 
     pub(crate) fn detach_web_output(&self, id: u64) {
         let mut inner = self.inner.lock().unwrap();
         if inner.web_output == Some(id) {
             inner.web_output = None;
-            self.change(&mut inner, AudioSessionState::Active, None);
+            self.change(
+                &mut inner,
+                AudioSessionState::Active,
+                AudioSessionReason::Unknown,
+                AudioSessionRecovery::NotAttempted,
+                None,
+            );
         }
     }
 
@@ -23,11 +35,30 @@ impl Session {
             return;
         }
         if error.is_some() {
-            self.change(&mut inner, AudioSessionState::ResumeRequired, error);
+            self.change(
+                &mut inner,
+                AudioSessionState::ResumeRequired,
+                AudioSessionReason::BrowserFailure,
+                AudioSessionRecovery::Failed,
+                error,
+            );
         } else if advancing {
-            self.change(&mut inner, AudioSessionState::Active, None);
+            let reason = inner.last_change.reason;
+            self.change(
+                &mut inner,
+                AudioSessionState::Active,
+                reason,
+                AudioSessionRecovery::Succeeded,
+                None,
+            );
         } else if self.state() != AudioSessionState::Resuming {
-            self.change(&mut inner, AudioSessionState::ResumeRequired, None);
+            self.change(
+                &mut inner,
+                AudioSessionState::ResumeRequired,
+                AudioSessionReason::BrowserSuspended,
+                AudioSessionRecovery::NotAttempted,
+                None,
+            );
         }
     }
 }

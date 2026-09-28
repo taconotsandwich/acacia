@@ -7,8 +7,8 @@ use objc2::runtime::{NSObjectProtocol, ProtocolObject};
 use objc2_avf_audio::{
     AVAudioSession, AVAudioSessionCategoryOptions, AVAudioSessionInterruptionNotification,
     AVAudioSessionInterruptionOptionKey, AVAudioSessionInterruptionOptions,
-    AVAudioSessionInterruptionType, AVAudioSessionInterruptionTypeKey,
-    AVAudioSessionMediaServicesWereLostNotification,
+    AVAudioSessionInterruptionReasonKey, AVAudioSessionInterruptionType,
+    AVAudioSessionInterruptionTypeKey, AVAudioSessionMediaServicesWereLostNotification,
     AVAudioSessionMediaServicesWereResetNotification,
 };
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSNumber, NSString};
@@ -112,7 +112,18 @@ impl Observer {
             let type_key = unsafe { AVAudioSessionInterruptionTypeKey };
             let kind = number(notification, type_key);
             match kind.map(AVAudioSessionInterruptionType) {
-                Some(AVAudioSessionInterruptionType::Began) => session.interrupted(),
+                Some(AVAudioSessionInterruptionType::Began) => {
+                    // SAFETY: the framework owns notification keys for the process
+                    // lifetime.
+                    let reason_key = unsafe { AVAudioSessionInterruptionReasonKey };
+                    let reason = match number(notification, reason_key) {
+                        Some(1) => super::AudioSessionReason::AppSuspended,
+                        Some(2) => super::AudioSessionReason::MicrophoneMuted,
+                        Some(4) => super::AudioSessionReason::RouteUnavailable,
+                        _ => super::AudioSessionReason::Interruption,
+                    };
+                    session.interrupted(reason);
+                }
                 Some(AVAudioSessionInterruptionType::Ended) => {
                     // SAFETY: the framework owns notification keys for the process
                     // lifetime.

@@ -5,6 +5,9 @@ use acacia_scripting_core::abi;
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 
+/// Session notices (kind 11) carry state in `index`, reason in `bar`, and
+/// recovery result in `instance`, using the corresponding audio session enums.
+///
 /// # Safety
 /// `out` must point to `capacity` writable notices. A zero capacity drains nothing.
 #[unsafe(no_mangle)]
@@ -118,9 +121,11 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                 }
                 AudioNotice::OutputDeviceChanged => value.kind = 9,
                 AudioNotice::OutputDeviceFailed => value.kind = 10,
-                AudioNotice::SessionStateChanged(state) => {
+                AudioNotice::SessionStateChanged(change) => {
                     value.kind = 11;
-                    value.index = state as u32;
+                    value.index = change.state as u32;
+                    value.bar = change.reason as u32;
+                    value.instance = change.recovery as u32;
                 }
             }
             out[count].write(value);
