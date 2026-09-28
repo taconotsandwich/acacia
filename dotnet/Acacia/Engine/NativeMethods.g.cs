@@ -9662,6 +9662,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read nested parameter inheritance (0/1), or 255 on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_inherit_parameters")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_audio_event_get_inherit_parameters_native(uint id);
+
+    internal static byte acacia_audio_event_get_inherit_parameters(uint id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_inherit_parameters_native(id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_inherit_parameters_native(id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_inherit_parameters", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Enable or disable inheritance on the next event update. Matching local parameters follow the parent; explicit overrides and read-only child parameters are excluded.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_inherit_parameters")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_set_inherit_parameters_native(uint id, byte enabled);
+
+    internal static StatusCode acacia_audio_event_set_inherit_parameters(uint id, byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_set_inherit_parameters_native(id, enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_set_inherit_parameters_native(id, enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_inherit_parameters", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_child")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_event_get_child_native(uint id, IntPtr @out);

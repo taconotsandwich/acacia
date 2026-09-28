@@ -8,8 +8,12 @@ use super::{
 };
 use crate::{AudioError, AudioMixer, Placement};
 
+pub(super) mod parameters;
+
 #[derive(Default)]
 pub(super) struct NestedState {
+    pub inherit_parameters: bool,
+    pub inherited_parameters: Vec<Option<f32>>,
     pub parent: Option<AudioEventId>,
     pub reference: String,
     pub child: Option<AudioEventId>,
@@ -109,7 +113,10 @@ impl AudioEvents {
             if instance.paused() {
                 return Ok(());
             }
-            let Instrument::Nested { event, parameters } = &instance.definition.instrument else {
+            let Instrument::Nested {
+                event, parameters, ..
+            } = &instance.definition.instrument
+            else {
                 unreachable!()
             };
             if instance.nested.pending.is_none() {
@@ -147,6 +154,7 @@ impl AudioEvents {
             .instances
             .get_mut(&child_id)
             .expect("parent retains its child");
+        parameters::apply(instance, child);
         child.inherited = InheritedControls {
             ducking: instance.ducking_envelope(
                 self.clock

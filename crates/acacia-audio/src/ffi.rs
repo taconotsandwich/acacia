@@ -418,6 +418,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_event_get_state,
         acacia_audio_event_get_child,
         acacia_audio_event_get_parent,
+        acacia_audio_event_get_inherit_parameters,
+        acacia_audio_event_set_inherit_parameters,
         acacia_audio_event_get_asset_reference,
         acacia_audio_event_get_paused,
         acacia_audio_event_get_volume,

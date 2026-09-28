@@ -1,6 +1,6 @@
 use super::instance::EventInstance;
 use super::runtime::AudioEvents;
-use super::{Automation, AutomationTarget, BuiltinParameter, ParameterFlags};
+use super::{Automation, AutomationTarget};
 use crate::config::SendTap;
 use crate::{AudioError, AudioMixer, Placement};
 
@@ -69,22 +69,9 @@ impl AudioEvents {
         instance: &EventInstance,
         automation: &Automation,
     ) -> f32 {
-        let value = if let Some((index, definition)) =
-            instance.parameter_definition(&automation.parameter)
-        {
-            if definition.flags.contains(ParameterFlags::GLOBAL) {
-                self.global_parameter(&automation.parameter)
-                    .unwrap_or_default()
-            } else {
-                instance.parameters[index].read(&definition.kind)
-            }
-        } else {
-            let index = BuiltinParameter::ALL
-                .iter()
-                .position(|p| p.name() == automation.parameter)
-                .expect("validated automation parameter");
-            instance.builtins[index]
-        };
+        let value = self
+            .parameter_for(instance, &automation.parameter)
+            .expect("validated automation parameter");
         automation.evaluate(value)
     }
 

@@ -1,7 +1,11 @@
 use super::*;
 
+#[path = "nested/parameters.rs"]
+mod parameters;
+
 fn reference(name: &str, path: &str) -> AudioEventDefinition {
     let mut definition = definition(Instrument::Nested {
+        inherit_parameters: false,
         event: path.into(),
         parameters: Default::default(),
     });

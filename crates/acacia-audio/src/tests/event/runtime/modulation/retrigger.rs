@@ -110,6 +110,7 @@ fn nested_parent_key_off_releases_a_retriggered_child_without_repeating_each_tic
     let parent = h
         .events
         .create(Arc::new(definition(Instrument::Nested {
+            inherit_parameters: false,
             event: "child".into(),
             parameters: Default::default(),
         })))

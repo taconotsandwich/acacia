@@ -32,7 +32,7 @@ impl AudioEvents {
             if definition.flags.contains(ParameterFlags::GLOBAL) {
                 return self.global_parameter(name);
             }
-            return Some(instance.parameters[index].read(&definition.kind));
+            return Some(instance.local_parameter(index));
         }
         BuiltinParameter::ALL
             .iter()

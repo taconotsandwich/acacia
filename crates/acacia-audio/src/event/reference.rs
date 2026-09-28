@@ -38,6 +38,7 @@ impl AudioEvents {
             ));
         }
         definition.validate()?;
+        super::nested::parameters::validate(source, &definition, source.nested.inherit_parameters)?;
         for (name, value) in parameters {
             let parameter = definition
                 .parameters
@@ -69,6 +70,7 @@ impl AudioEvents {
         ) {
             let time_stretch = self.effective_time_stretch(source);
             let child = self.instances.get_mut(&child).expect("created child");
+            super::nested::parameters::apply(source, child);
             child.inherited = super::nested::InheritedControls {
                 ducking: source.ducking_envelope(
                     self.clock

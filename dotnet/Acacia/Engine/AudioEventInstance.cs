@@ -61,6 +61,21 @@ public sealed class AudioEventInstance : IDisposable
         get { ThrowIfReleased(); return AudioInterop.ReadText(Id, NativeMethods.acacia_audio_event_get_asset_reference); }
     }
 
+    /// <summary>For nested instruments, follow matching local parent parameters on the next update. Explicit overrides and read-only child parameters are excluded. Numeric kinds must match and values clamp to child ranges; labels map by name. Disabling restores independently edited child values. Unloaded children are validated on load.</summary>
+    public bool InheritParameters
+    {
+        get
+        {
+            ThrowIfReleased();
+            return AudioInterop.ReadBool(NativeMethods.acacia_audio_event_get_inherit_parameters(Id), "Parameter inheritance read failed");
+        }
+        set
+        {
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_inherit_parameters(Id, value ? (byte)1 : (byte)0), "Parameter inheritance change failed");
+        }
+    }
+
     public bool IsReleased => _released || AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_released(Id), "Audio event ownership read failed");
 
     public bool IsRuntimeOwned

@@ -3552,6 +3552,20 @@ params = []
 doc = "Fixed sidechain modulation key delay in DSP samples, or -1 on error. Independent of callback length."
 
 [[functions]]
+name = "acacia_audio_event_get_inherit_parameters"
+package = "acacia-audio"
+returns = "u8"
+params = [{ name = "id", type = "u32" }]
+doc = "Read nested parameter inheritance (0/1), or 255 on error."
+
+[[functions]]
+name = "acacia_audio_event_set_inherit_parameters"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u32" }, { name = "enabled", type = "u8" }]
+doc = "Enable or disable inheritance on the next event update. Matching local parameters follow the parent; explicit overrides and read-only child parameters are excluded."
+
+[[functions]]
 name = "acacia_audio_event_get_child"
 package = "acacia-audio"
 returns = "StatusCode"

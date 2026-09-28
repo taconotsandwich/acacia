@@ -105,6 +105,7 @@ fn nested_processing_composes_before_start_and_live_without_changing_leaf_qualit
     handle.set_loaded(leaf);
     h.definitions.insert("leaf".into(), handle);
     let mut parent = definition(Instrument::Nested {
+        inherit_parameters: false,
         event: "leaf".into(),
         parameters: Default::default(),
     });
@@ -210,6 +211,7 @@ fn invalid_processing_and_live_quality_changes_preserve_event_controls() {
     assert!(h.events.set_tempo(id, 2.0).is_err());
     for instrument in [
         Instrument::Nested {
+            inherit_parameters: false,
             event: "leaf".into(),
             parameters: Default::default(),
         },

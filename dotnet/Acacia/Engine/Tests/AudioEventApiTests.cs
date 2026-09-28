@@ -6,6 +6,19 @@ namespace Acacia.Engine.Tests;
 public class AudioEventApiTests
 {
     [Fact]
+    public void ParameterInheritanceReportsUnavailableAndReleasedInstances()
+    {
+        Assert.Equal(byte.MaxValue, NativeMethods.acacia_audio_event_get_inherit_parameters(1));
+        Assert.NotEqual(0, (int)NativeMethods.acacia_audio_event_set_inherit_parameters(1, 1));
+        var instance = new AudioEventInstance(1);
+        Assert.Throws<InvalidOperationException>(() => instance.InheritParameters);
+        Assert.Throws<InvalidOperationException>(() => instance.InheritParameters = true);
+        instance.Invalidate();
+        Assert.Throws<ObjectDisposedException>(() => instance.InheritParameters);
+        Assert.Throws<ObjectDisposedException>(() => instance.InheritParameters = false);
+    }
+
+    [Fact]
     public void EventPlayValidationRunsBeforeAllocatingANativeInstance()
     {
         var asset = new AudioEventAsset(AssetId.New(), 1);

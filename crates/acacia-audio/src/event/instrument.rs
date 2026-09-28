@@ -52,6 +52,10 @@ pub enum Instrument {
         event: String,
         #[serde(default)]
         parameters: std::collections::BTreeMap<String, f32>,
+        /// Follow matching local parent parameters on each update. Explicit
+        /// overrides above take precedence. Child base values remain independent.
+        #[serde(default)]
+        inherit_parameters: bool,
     },
     /// Up to sixteen clips, loaded and submitted together. The event timeline
     /// measures output time; each layer keeps its own pitched clip playhead.
@@ -96,7 +100,9 @@ impl Instrument {
                 }
                 Ok(())
             }
-            Self::Nested { event, parameters } => {
+            Self::Nested {
+                event, parameters, ..
+            } => {
                 non_empty("event", event)?;
                 super::reference::validate_overrides(parameters)
             }

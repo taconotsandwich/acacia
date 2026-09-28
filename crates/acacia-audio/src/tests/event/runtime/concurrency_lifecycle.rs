@@ -55,6 +55,7 @@ fn nested_children_inherit_owner_before_admission_and_rejection_cleans_up() {
     for owner in [10, 20, 10] {
         let mut definition = event("parent", &[]);
         definition.instrument = Instrument::Nested {
+            inherit_parameters: false,
             event: "child".into(),
             parameters: Default::default(),
         };
@@ -135,6 +136,7 @@ fn stopping_a_parent_stolen_by_its_child_does_not_leave_orphaned_reservations() 
     h.definitions.insert("child".into(), handle);
     let mut parent = event("parent", &["shared"]);
     parent.instrument = Instrument::Nested {
+        inherit_parameters: false,
         event: "child".into(),
         parameters: Default::default(),
     };
@@ -169,6 +171,7 @@ fn a_nested_child_uses_inherited_position_for_its_initial_admission() {
     h.definitions.insert("child".into(), handle);
     let mut parent = event("parent", &[]);
     parent.instrument = Instrument::Nested {
+        inherit_parameters: false,
         event: "child".into(),
         parameters: Default::default(),
     };

@@ -277,6 +277,7 @@ fn nested_ducking_controls_the_child_without_overwriting_parent_or_child_volume(
     }));
     h.definitions.insert("child".into(), handle);
     let mut parent = definition(Instrument::Nested {
+        inherit_parameters: false,
         event: "child".into(),
         parameters: Default::default(),
     });

@@ -95,7 +95,16 @@ impl EventInstance {
             transition_matches: vec![false; definition.timeline.transitions.len()],
             layer_start: None,
             auto_release: false,
-            nested: Default::default(),
+            nested: super::nested::NestedState {
+                inherit_parameters: matches!(
+                    definition.instrument,
+                    super::Instrument::Nested {
+                        inherit_parameters: true,
+                        ..
+                    }
+                ),
+                ..Default::default()
+            },
             snapshot: Default::default(),
             inherited: Default::default(),
             effects: definition
@@ -216,5 +225,14 @@ impl EventInstance {
             .iter()
             .enumerate()
             .find(|(_, p)| p.name == name)
+    }
+
+    pub(super) fn local_parameter(&self, index: usize) -> f32 {
+        self.nested
+            .inherited_parameters
+            .get(index)
+            .copied()
+            .flatten()
+            .unwrap_or_else(|| self.parameters[index].read(&self.definition.parameters[index].kind))
     }
 }
