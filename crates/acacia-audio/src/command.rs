@@ -268,7 +268,7 @@ pub enum AudioCommand {
     },
     SetVoiceFadePoints {
         voice_id: VoiceId,
-        curve: crate::FadeCurve,
+        curve: crate::AutomationCurve,
     },
     SetVoiceModulator {
         voice_id: VoiceId,
@@ -277,7 +277,7 @@ pub enum AudioCommand {
     },
     SetBusFadePoints {
         bus: BusId,
-        curve: crate::FadeCurve,
+        curve: crate::AutomationCurve,
     },
     SetVoiceTapeSpeed {
         voice_id: VoiceId,

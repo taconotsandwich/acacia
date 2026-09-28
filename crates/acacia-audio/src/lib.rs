@@ -90,7 +90,7 @@ pub use clip::{
     AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioCodec, AudioCue,
     AudioSampleLoop, Waveform,
 };
-pub use clock::{BeatClock, DspClock, Quantization};
+pub use clock::{AutomationCurve, AutomationPoint, BeatClock, DspClock, Quantization};
 pub use command::{AudioCommand, SpatialParams, VoiceStart};
 pub use components::{
     AudioListener2D, AudioListener3D, AudioSource2D, AudioSource3D, AudioSourceComponent,
@@ -172,7 +172,7 @@ pub use state::{
 pub use stream::buffers::StreamBufferOptions;
 pub use stream::decoder::AudioDecoder;
 pub use voice::{
-    fade::{Fade, FadeCurve, FadePoint, FadeShape},
+    fade::{Fade, FadeShape},
     granular::{GrainEnvelope, GranularMonitor, GranularOptions, GranularStatus},
     modulation::{LfoWaveform, MAX_MODULATORS, ModulationTarget, Modulator, ModulatorSource},
     oscillator::OscillatorOptions,

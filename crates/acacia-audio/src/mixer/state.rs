@@ -59,7 +59,7 @@ pub struct ActiveVoice {
     pub volume_fade: FadeState,
     pub ducking_fade: FadeState,
     pub ducking_sample: u64,
-    pub(crate) fade_points: crate::FadeCurve,
+    pub(crate) fade_points: crate::AutomationCurve,
     pub playback_rate: f32,
     pub(crate) tape: FadeState,
     pub pan: f32,

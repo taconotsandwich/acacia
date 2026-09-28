@@ -139,9 +139,9 @@ pub struct FfiAudioPcmStreamStatus {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioFadePoint {
+pub struct FfiAudioAutomationPoint {
     pub dsp_sample: u64,
-    pub volume: f32,
+    pub value: f32,
     pub shape: u8,
 }
 

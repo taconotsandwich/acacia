@@ -79,7 +79,7 @@ pub enum EffectLoadState {
 
 #[derive(Debug)]
 pub struct BusInfo {
-    fade_points: crate::FadeCurve,
+    fade_points: crate::AutomationCurve,
     pub id: BusId,
     pub path: String,
     pub parent: Option<BusId>,

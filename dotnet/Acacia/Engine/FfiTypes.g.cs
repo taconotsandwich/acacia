@@ -115,10 +115,10 @@ internal struct FfiAudioPcmStreamStatus
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiAudioFadePoint
+internal struct FfiAudioAutomationPoint
 {
     public ulong DspSample;
-    public float Volume;
+    public float Value;
     public byte Shape;
 }
 

@@ -1,15 +1,15 @@
 use acacia_scripting_core::abi;
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::read_resource_optional;
-use acacia_scripting_core::{FfiAudioFadePoint, StatusCode};
+use acacia_scripting_core::{FfiAudioAutomationPoint, StatusCode};
 
 use super::{status_from_audio_error, value::invalid};
-use crate::{AudioError, AudioMixer, AudioState, BusId, FadeCurve, FadePoint, VoiceId};
+use crate::{AudioError, AudioMixer, AudioState, AutomationCurve, AutomationPoint, BusId, VoiceId};
 
-fn resolve(point: FfiAudioFadePoint) -> Result<FadePoint, StatusCode> {
-    Ok(FadePoint {
+fn resolve(point: FfiAudioAutomationPoint) -> Result<AutomationPoint, StatusCode> {
+    Ok(AutomationPoint {
         dsp_sample: point.dsp_sample,
-        volume: point.volume,
+        value: point.value,
         shape: super::options::resolve_fade(0.0, point.shape)
             .map_err(status_from_audio_error)?
             .shape,
@@ -36,7 +36,7 @@ fn mutate(
 pub unsafe extern "C" fn acacia_audio_set_fade_points(
     target: u8,
     id: u32,
-    points: *const FfiAudioFadePoint,
+    points: *const FfiAudioAutomationPoint,
     count: i32,
 ) -> StatusCode {
     // SAFETY: the caller passes `points` as null or readable for `count`
@@ -45,7 +45,7 @@ pub unsafe extern "C" fn acacia_audio_set_fade_points(
         Ok(points) => points,
         Err(err) => return report("points", err),
     };
-    if points.len() > FadeCurve::MAX_POINTS {
+    if points.len() > AutomationCurve::MAX_POINTS {
         return invalid("too many fade points");
     }
     let points = match points
@@ -71,9 +71,9 @@ pub extern "C" fn acacia_audio_add_fade_point(
     volume: f32,
     shape: u8,
 ) -> StatusCode {
-    let point = match resolve(FfiAudioFadePoint {
+    let point = match resolve(FfiAudioAutomationPoint {
         dsp_sample,
-        volume,
+        value: volume,
         shape,
     }) {
         Ok(point) => point,
@@ -108,7 +108,7 @@ pub extern "C" fn acacia_audio_remove_fade_points(
 pub unsafe extern "C" fn acacia_audio_get_fade_points(
     target: u8,
     id: u32,
-    out: *mut FfiAudioFadePoint,
+    out: *mut FfiAudioAutomationPoint,
     capacity: i32,
 ) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
@@ -120,12 +120,12 @@ pub unsafe extern "C" fn acacia_audio_get_fade_points(
             return -1;
         }
     };
-    let copy = |points: &[FadePoint]| {
+    let copy = |points: &[AutomationPoint]| {
         if let Some(front) = out.get_mut(..points.len()) {
             for (slot, point) in front.iter_mut().zip(points) {
-                slot.write(FfiAudioFadePoint {
+                slot.write(FfiAudioAutomationPoint {
                     dsp_sample: point.dsp_sample,
-                    volume: point.volume,
+                    value: point.value,
                     shape: point.shape as u8,
                 });
             }

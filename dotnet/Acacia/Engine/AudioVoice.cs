@@ -48,14 +48,14 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
     }
 
     /// <summary>DSP-clock gain curve, multiplied with ordinary volume. Endpoint gains are held.</summary>
-    public AudioFadePoint[] FadePoints => AudioFadePoints.Get(0, Id.NativeValue);
+    public AudioAutomationPoint[] FadePoints => AudioFadePoints.Get(0, Id.NativeValue);
 
-    public void SetFadePoints(ReadOnlySpan<AudioFadePoint> points)
+    public void SetFadePoints(ReadOnlySpan<AudioAutomationPoint> points)
     {
         AudioFadePoints.Set(0, Id.NativeValue, points);
     }
 
-    public void AddFadePoint(AudioFadePoint point)
+    public void AddFadePoint(AudioAutomationPoint point)
     {
         AudioFadePoints.Add(0, Id.NativeValue, point);
     }

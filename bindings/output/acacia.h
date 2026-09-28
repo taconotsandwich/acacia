@@ -26,7 +26,7 @@ typedef struct acacia_audio_granular_status acacia_audio_granular_status;
 typedef struct acacia_audio_oscillator_options acacia_audio_oscillator_options;
 typedef struct acacia_audio_pcm_stream_options acacia_audio_pcm_stream_options;
 typedef struct acacia_audio_pcm_stream_status acacia_audio_pcm_stream_status;
-typedef struct acacia_audio_fade_point acacia_audio_fade_point;
+typedef struct acacia_audio_automation_point acacia_audio_automation_point;
 typedef struct acacia_audio_effect_parameter acacia_audio_effect_parameter;
 typedef struct acacia_audio_effect_preset acacia_audio_effect_preset;
 typedef struct acacia_audio_voice_send acacia_audio_voice_send;
@@ -827,9 +827,9 @@ struct acacia_audio_pcm_stream_status {
     uint8_t flags;
 };
 
-struct acacia_audio_fade_point {
+struct acacia_audio_automation_point {
     uint64_t dsp_sample;
-    float volume;
+    float value;
     uint8_t shape;
 };
 
@@ -2205,8 +2205,8 @@ acacia_status_code acacia_audio_pcm_stream_get_status(uint64_t id, acacia_audio_
 acacia_status_code acacia_audio_pcm_stream_flush(uint64_t id, uint64_t* generation);
 acacia_status_code acacia_audio_pcm_stream_finish(uint64_t id);
 acacia_status_code acacia_audio_pcm_stream_release(uint64_t id);
-acacia_status_code acacia_audio_set_fade_points(uint8_t target, uint32_t id, const acacia_audio_fade_point* points, int32_t count);
-int32_t acacia_audio_get_fade_points(uint8_t target, uint32_t id, acacia_audio_fade_point* out, int32_t capacity);
+acacia_status_code acacia_audio_set_fade_points(uint8_t target, uint32_t id, const acacia_audio_automation_point* points, int32_t count);
+int32_t acacia_audio_get_fade_points(uint8_t target, uint32_t id, acacia_audio_automation_point* out, int32_t capacity);
 acacia_status_code acacia_audio_add_fade_point(uint8_t target, uint32_t id, uint64_t dsp_sample, float volume, uint8_t shape);
 acacia_status_code acacia_audio_remove_fade_points(uint8_t target, uint32_t id, uint64_t first, uint64_t last);
 acacia_status_code acacia_audio_voice_apply_preset(uint32_t voice, const acacia_audio_voice_preset* preset);

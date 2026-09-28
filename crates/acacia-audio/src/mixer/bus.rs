@@ -14,7 +14,7 @@ pub struct Bus {
     pub children: Vec<BusId>,
     pub volume: f32,
     pub(crate) fade: FadeState,
-    pub(crate) fade_points: crate::FadeCurve,
+    pub(crate) fade_points: crate::AutomationCurve,
     pub(crate) snapshot: super::snapshot_ramp::SnapshotRamp,
     pub(crate) effects: EffectChain,
     pub(crate) analyzers: AnalyzerSlots,

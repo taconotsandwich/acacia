@@ -131,7 +131,8 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
             * voice.volume_fade.advance()
             * voice
                 .fade_points
-                .gain_at(shape.dsp_sample.saturating_add(index as u64));
+                .value_at(shape.dsp_sample.saturating_add(index as u64))
+                .unwrap_or(1.0);
         for sample in frame {
             *sample *= volume;
         }

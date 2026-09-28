@@ -46,7 +46,7 @@ pub(crate) struct TrackedVoice {
     pub(crate) graph: Option<crate::source_graph::runtime::replacement_control::VoiceGraphControl>,
     pub(crate) granular: Option<granular::TrackedGranular>,
     pub(crate) tape_speed: f32,
-    pub(crate) fade_points: crate::FadeCurve,
+    pub(crate) fade_points: crate::AutomationCurve,
     pub(crate) pcm: [Option<Arc<crate::pcm::Shared>>; crate::pcm::MAX_SUBSCRIPTIONS],
     pub(crate) monitor: crate::VoiceMonitor,
     pub(crate) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],

@@ -227,7 +227,8 @@ impl BusGraph {
                     let gain = bus.fade.advance()
                         * bus
                             .fade_points
-                            .gain_at(start_sample.saturating_add(frame_index as u64))
+                            .value_at(start_sample.saturating_add(frame_index as u64))
+                            .unwrap_or(1.0)
                         * bus
                             .snapshot
                             .gain_at(start_sample.saturating_add(frame_index as u64))

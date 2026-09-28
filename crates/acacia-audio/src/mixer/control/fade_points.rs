@@ -1,9 +1,9 @@
 use super::*;
-use crate::{FadeCurve, FadePoint};
+use crate::{AutomationCurve, AutomationPoint};
 use std::ops::RangeInclusive;
 
 impl AudioMixer {
-    pub fn bus_fade_points(&self, bus: BusId) -> Result<&[FadePoint], AudioError> {
+    pub fn bus_fade_points(&self, bus: BusId) -> Result<&[AutomationPoint], AudioError> {
         Ok(self
             .bus(bus)
             .ok_or_else(|| invalid("bus", "unknown bus"))?
@@ -14,13 +14,17 @@ impl AudioMixer {
     pub fn set_bus_fade_points(
         &mut self,
         bus: BusId,
-        points: &[FadePoint],
+        points: &[AutomationPoint],
     ) -> Result<(), AudioError> {
         self.bus_fade_points(bus)?;
-        self.install_fade_curve(bus, FadeCurve::new(points)?)
+        self.install_fade_curve(bus, AutomationCurve::new(points)?)
     }
 
-    pub fn add_bus_fade_point(&mut self, bus: BusId, point: FadePoint) -> Result<(), AudioError> {
+    pub fn add_bus_fade_point(
+        &mut self,
+        bus: BusId,
+        point: AutomationPoint,
+    ) -> Result<(), AudioError> {
         let curve = self
             .bus(bus)
             .ok_or_else(|| invalid("bus", "unknown bus"))?
@@ -42,7 +46,8 @@ impl AudioMixer {
         self.install_fade_curve(bus, curve)
     }
 
-    fn install_fade_curve(&mut self, bus: BusId, curve: FadeCurve) -> Result<(), AudioError> {
+    fn install_fade_curve(&mut self, bus: BusId, curve: AutomationCurve) -> Result<(), AudioError> {
+        curve.validate_range(0.0, f32::MAX)?;
         self.sender.send(AudioCommand::SetBusFadePoints {
             bus,
             curve: curve.clone(),

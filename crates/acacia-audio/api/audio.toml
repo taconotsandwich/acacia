@@ -436,13 +436,13 @@ params = [{ name = "id", type = "u64" }]
 doc = "Finish and release the producer handle. Its voice drains queued audio."
 
 [[types]]
-name = "AudioFadePoint"
+name = "AudioAutomationPoint"
 kind = "struct"
 generate_ffi = true
-csharp_name = "FfiAudioFadePoint"
+csharp_name = "FfiAudioAutomationPoint"
 fields = [
     { name = "dsp_sample", type = "u64" },
-    { name = "volume", type = "f32" },
+    { name = "value", type = "f32" },
     { name = "shape", type = "u8" },
 ]
 
@@ -453,7 +453,7 @@ returns = "StatusCode"
 params = [
     { name = "target", type = "u8" },
     { name = "id", type = "u32" },
-    { name = "points", type = "*const AudioFadePoint" },
+    { name = "points", type = "*const AudioAutomationPoint" },
     { name = "count", type = "i32" },
 ]
 doc = "Replace a voice (target 0) or bus (target 1) DSP-clock gain curve. Zero points clears it."
@@ -465,7 +465,7 @@ returns = "i32"
 params = [
     { name = "target", type = "u8" },
     { name = "id", type = "u32" },
-    { name = "out", type = "*mut AudioFadePoint" },
+    { name = "out", type = "*mut AudioAutomationPoint" },
     { name = "capacity", type = "i32" },
 ]
 doc = "Return fade point count or -1 on error; a null or short output buffer is left untouched."

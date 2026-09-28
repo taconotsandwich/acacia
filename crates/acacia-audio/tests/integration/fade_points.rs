@@ -1,18 +1,18 @@
 use acacia_audio::AudioCommand;
 use acacia_audio::ffi::*;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiAudioFadePoint, StatusCode};
+use acacia_scripting_core::{FfiAudioAutomationPoint, StatusCode};
 
 use super::support::{audio_world_with_queue_capacity, make_audio_handle, play};
 
 /// Replace a target's curve with `points`.
-fn set(target: u8, id: u32, points: &[FfiAudioFadePoint]) -> StatusCode {
+fn set(target: u8, id: u32, points: &[FfiAudioAutomationPoint]) -> StatusCode {
     // SAFETY: `points` holds `points.len()` readable elements.
     unsafe { acacia_audio_set_fade_points(target, id, points.as_ptr(), points.len() as i32) }
 }
 
 /// Copy a target's curve into `out` when it fits; the point count or -1.
-fn get(target: u8, id: u32, out: &mut [FfiAudioFadePoint]) -> i32 {
+fn get(target: u8, id: u32, out: &mut [FfiAudioAutomationPoint]) -> i32 {
     // SAFETY: `out` holds `out.len()` writable elements.
     unsafe { acacia_audio_get_fade_points(target, id, out.as_mut_ptr(), out.len() as i32) }
 }
@@ -31,14 +31,14 @@ fn fade_points_cross_ffi_and_queue_rejection_preserves_the_curve() {
         rx.recv().unwrap();
         for (target, id) in [(0, voice), (1, 0)] {
             let points = [
-                FfiAudioFadePoint {
+                FfiAudioAutomationPoint {
                     dsp_sample: 1 << 40,
-                    volume: 0.5,
+                    value: 0.5,
                     shape: 0,
                 },
-                FfiAudioFadePoint {
+                FfiAudioAutomationPoint {
                     dsp_sample: (1 << 40) + 32,
-                    volume: 1.0,
+                    value: 1.0,
                     shape: 3,
                 },
             ];
@@ -53,10 +53,10 @@ fn fade_points_cross_ffi_and_queue_rejection_preserves_the_curve() {
                 | AudioCommand::SetBusFadePoints { curve, .. } => curve,
                 command => panic!("unexpected {command:?}"),
             };
-            assert_eq!(curve.gain_at((1 << 40) + 16), 0.75);
-            let mut out = [FfiAudioFadePoint {
+            assert_eq!(curve.value_at((1 << 40) + 16).unwrap(), 0.75);
+            let mut out = [FfiAudioAutomationPoint {
                 dsp_sample: 0,
-                volume: 0.0,
+                value: 0.0,
                 shape: 0,
             }; 3];
             assert_eq!(get(target, id, &mut out[..1]), 2);
@@ -70,7 +70,7 @@ fn fade_points_cross_ffi_and_queue_rejection_preserves_the_curve() {
             );
             rx.recv().unwrap();
             assert_eq!(get(target, id, &mut out), 2);
-            assert_eq!(out[0].volume, 0.25);
+            assert_eq!(out[0].value, 0.25);
             assert_eq!(out[0].shape, 2);
             assert_eq!(
                 acacia_audio_remove_fade_points(
@@ -120,9 +120,9 @@ fn invalid_fade_curve_never_queues_a_partial_update() {
             let status = unsafe { acacia_audio_set_fade_points(1, 0, std::ptr::null(), length) };
             assert_eq!(status, StatusCode::InvalidArgument);
         }
-        let duplicate = [FfiAudioFadePoint {
+        let duplicate = [FfiAudioAutomationPoint {
             dsp_sample: 3,
-            volume: 1.0,
+            value: 1.0,
             shape: 0,
         }; 2];
         assert_eq!(set(1, 0, &duplicate), StatusCode::InvalidArgument);

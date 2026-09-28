@@ -237,13 +237,13 @@ impl MixerEngine {
                 if let Some(voice) = self.voice_mut(&voice_id) {
                     std::mem::swap(&mut voice.fade_points, &mut curve);
                 }
-                self.reclaimer.defer(Reclaim::FadeCurve(curve));
+                self.reclaimer.defer(Reclaim::AutomationCurve(curve));
             }
             AudioCommand::SetBusFadePoints { bus, mut curve } => {
                 if let Some(bus) = self.find_bus_mut(bus) {
                     std::mem::swap(&mut bus.fade_points, &mut curve);
                 }
-                self.reclaimer.defer(Reclaim::FadeCurve(curve));
+                self.reclaimer.defer(Reclaim::AutomationCurve(curve));
             }
             AudioCommand::SetVoicePan { voice_id, pan } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {
