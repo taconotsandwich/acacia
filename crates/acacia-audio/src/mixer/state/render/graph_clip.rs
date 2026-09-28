@@ -97,6 +97,7 @@ impl GraphClip {
                 max_playback_rate: 4.0,
                 dsp_sample,
                 compensation_tail: 0,
+                control_frame: 0,
             },
             &ListenerState::default(),
             343.0,

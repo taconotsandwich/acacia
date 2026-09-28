@@ -82,9 +82,10 @@ fn render_prepared(
         }
         let requested = streaming_input_frames(1, voice.resample_phase, rate, shape.sample_rate);
         let mut invalidated = false;
-        let transpose = voice
-            .transpose_automation
-            .value_at(shape.dsp_sample.saturating_add(frame as u64));
+        let transpose = scratch
+            .transpositions
+            .get(shape.control_frame + frame)
+            .copied();
         processor.fill(requested, transpose, |read_frame| {
             read::frame(voice, read_frame, &mut invalidated)
         });

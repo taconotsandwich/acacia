@@ -11,6 +11,7 @@ mod routing;
 mod source;
 mod stream;
 mod time_stretch;
+mod transposition;
 use crate::voice::stream::StreamingReadStatus;
 use gains::apply_voice_gains;
 
@@ -35,6 +36,7 @@ struct RenderCallbackShape {
     max_playback_rate: f32,
     dsp_sample: u64,
     compensation_tail: usize,
+    control_frame: usize,
 }
 
 impl MixerEngine {
@@ -139,6 +141,7 @@ impl MixerEngine {
             max_playback_rate,
             dsp_sample: dispatch_sample,
             compensation_tail: 0,
+            control_frame: 0,
         };
 
         let mut finished_voices = 0;
@@ -311,6 +314,7 @@ fn render_voice_to_scratch(
     if voice.state == VoiceState::Paused || voice.state == VoiceState::Inactive {
         return VoiceRenderResult::Skipped;
     }
+    let modulation_before = transposition::prepare(voice, shape, scratch);
 
     if voice.tail_remaining.is_some() {
         scratch.clear();
@@ -343,7 +347,12 @@ fn render_voice_to_scratch(
     };
     let (finished, underruns) = match result {
         source::SourceRenderResult::Finished => (true, 0),
-        source::SourceRenderResult::Skipped => return VoiceRenderResult::Skipped,
+        source::SourceRenderResult::Skipped => {
+            if let Some(before) = modulation_before {
+                voice.modulators = before;
+            }
+            return VoiceRenderResult::Skipped;
+        }
         source::SourceRenderResult::Rendered {
             finished,
             underrun_frames,

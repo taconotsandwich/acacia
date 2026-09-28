@@ -15,6 +15,9 @@ pub(super) fn resolve(value: FfiAudioModulator) -> Result<Option<Modulator>, Sta
         0 => ModulationTarget::Volume,
         1 => ModulationTarget::PlaybackRate,
         4 => ModulationTarget::Pan,
+        5 => ModulationTarget::Transposition {
+            amount: value.amount,
+        },
         2 => ModulationTarget::SendLevel {
             bus: crate::BusId(value.target_bus),
             tap: super::routing::tap(value.target_pre_fader).map_err(status_from_audio_error)?,
@@ -86,6 +89,7 @@ pub(super) fn encode(value: Option<Modulator>) -> FfiAudioModulator {
         ModulationTarget::Volume => (0, 0, 0),
         ModulationTarget::PlaybackRate => (1, 0, 0),
         ModulationTarget::Pan => (4, 0, 0),
+        ModulationTarget::Transposition { .. } => (5, 0, 0),
         ModulationTarget::EffectParameter { .. } => (3, 0, 0),
         ModulationTarget::SendLevel { bus, tap } => {
             (2, bus.0, u8::from(tap == crate::SendTap::PreFader))
@@ -164,6 +168,7 @@ pub(super) fn encode(value: Option<Modulator>) -> FfiAudioModulator {
             index,
             amount,
         } => (slot as u8, kind as u8, index as u16, amount),
+        ModulationTarget::Transposition { amount } => (0, 0, 0, amount),
         _ => (0, 0, 0, 0.0),
     };
     FfiAudioModulator {

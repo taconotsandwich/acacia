@@ -177,4 +177,24 @@ public class AudioModulationTests
         }
     }
 
+    [Fact]
+    public void TranspositionModulatorsPreserveSemitoneScaleAndSignedRanges()
+    {
+        foreach (var combination in Enum.GetValues<AudioModulationCombination>())
+        {
+            AudioModulator modulator = new AudioLfoModulator(AudioLfoWaveform.Sine, 5, -1, 1)
+            { Target = AudioModulationTarget.Transposition(-24), Combination = combination };
+            var native = modulator.ToNative();
+            Assert.Equal((byte)5, native.Target);
+            Assert.Equal(-24f, native.Amount);
+            Assert.Equal(-1f, native.Min);
+            Assert.Equal(1f, native.Max);
+            Assert.Equal(modulator, AudioModulator.FromNative(native));
+        }
+        foreach (float amount in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+            Assert.Throws<ArgumentOutOfRangeException>(() => AudioModulationTarget.Transposition(amount));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioModulator.FromNative(
+            new FfiAudioModulator { Kind = 3, Target = 5, Amount = float.NaN }));
+    }
+
 }

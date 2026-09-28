@@ -16,8 +16,8 @@ pub enum LfoWaveform {
     Square,
 }
 
-/// Effect parameters scale the source by `amount` before combining it with the
-/// underlying parameter. Other targets use the source directly.
+/// Effect parameters and transposition scale the source by `amount` before
+/// combining it with the underlying value. Other targets use the source directly.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
@@ -41,6 +41,12 @@ pub enum ModulationTarget {
     /// Stereo pan or spatial balance, clamped to -1..1 after all slots.
     /// The phase advances on mono and multichannel output too.
     Pan,
+    /// Independent transposition in semitones: scales the source by `amount`,
+    /// then combines after clock automation and clamps to -24..24. Requires a
+    /// clip or PCM stream and retains the processor's analysis window/lookahead.
+    Transposition {
+        amount: f32,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -73,6 +79,18 @@ impl Modulator {
             source,
             combination: ModulationCombination::Add,
         }
+    }
+
+    pub fn transposition(amount: f32, source: ModulatorSource) -> Self {
+        Self {
+            target: ModulationTarget::Transposition { amount },
+            source,
+            combination: ModulationCombination::Add,
+        }
+    }
+
+    pub(crate) fn transposes(&self) -> bool {
+        matches!(self.target, ModulationTarget::Transposition { .. })
     }
 
     pub fn send(bus: crate::BusId, tap: crate::SendTap, source: ModulatorSource) -> Self {
@@ -111,6 +129,14 @@ impl Modulator {
         self.source.validate()?;
         match self.target {
             ModulationTarget::Pan => {}
+            ModulationTarget::Transposition { amount } => {
+                if !amount.is_finite() {
+                    return Err(crate::AudioError::InvalidParameter {
+                        name: "transposition modulator",
+                        reason: "amount must be finite",
+                    });
+                }
+            }
             ModulationTarget::EffectParameter {
                 slot,
                 kind,

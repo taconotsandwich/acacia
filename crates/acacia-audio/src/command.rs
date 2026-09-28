@@ -275,6 +275,7 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         slot: usize,
         modulator: Option<crate::Modulator>,
+        prepared: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
     },
     SetVoiceTapeSpeed {
         voice_id: VoiceId,
@@ -322,6 +323,7 @@ pub enum AudioCommand {
         ramp: crate::mixer::snapshot_ramp::SnapshotRamp,
     },
     SetVoicePreset {
+        time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
         modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
         voice_id: VoiceId,
         effects: crate::dsp::chain::EffectChain,

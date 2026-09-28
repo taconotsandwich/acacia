@@ -18,6 +18,12 @@ public readonly record struct AudioModulationTarget
     public static AudioModulationTarget PlaybackRate => new(1);
     /// <summary>Stereo pan or spatial balance in -1..1. The signal advances on mono and multichannel output too.</summary>
     public static AudioModulationTarget Pan => new(4);
+    /// <summary>Scale the signal by Amount in semitones, combine after clock automation and clamp to -24..24. Requires a clip or PCM stream and retains the pitch processor's analysis window/lookahead.</summary>
+    public static AudioModulationTarget Transposition(float amount = 1)
+    {
+        RuntimeReferenceGuards.RequireFinite(amount, nameof(amount));
+        return new(5, amount: amount);
+    }
     public static AudioModulationTarget SendLevel(AudioBusId bus, bool preFader = false) => new(2, bus, preFader);
     public static AudioModulationTarget EffectParameter(int slot, AudioEffectType effect, int parameter, float amount)
     {
@@ -32,13 +38,14 @@ public readonly record struct AudioModulationTarget
         0 => Volume,
         1 => PlaybackRate,
         4 => Pan,
+        5 => Transposition(value.Amount),
         2 when value.TargetPreFader <= 1 => SendLevel(new AudioBusId(value.TargetBus), value.TargetPreFader == 1),
         3 => EffectParameter(value.TargetSlot, (AudioEffectType)value.TargetEffect, value.TargetParameter, value.Amount),
         _ => throw new InvalidOperationException("Invalid native audio modulation target."),
     };
 }
 
-/// <summary>A control signal evaluated once per output sample, combined in ascending slot order after base values and clock automation. Effect parameters scale the signal by Amount. Each operation saturates to finite float range; the target range is applied after all slots. Voice and bus pause freeze phase; seeking does not reset it.</summary>
+/// <summary>A control signal evaluated once per output sample, combined in ascending slot order after base values and clock automation. Effect parameters and transposition scale the signal by Amount. Each operation saturates to finite float range; the target range is applied after all slots. Voice and bus pause freeze phase; seeking does not reset it.</summary>
 public abstract record AudioModulator
 {
     private protected AudioModulator() { }
@@ -120,7 +127,7 @@ public abstract record AudioModulator
 
     private void Bounds(float min, float max)
     {
-        Range(min, Target.Kind is 3 or 4 || Combination == AudioModulationCombination.Add ? -16 : 0, 16, nameof(min));
+        Range(min, Target.Kind is 3 or 4 or 5 || Combination == AudioModulationCombination.Add ? -16 : 0, 16, nameof(min));
         Range(max, min, 16, nameof(max));
     }
 
@@ -136,13 +143,13 @@ public abstract record AudioModulator
     }
 }
 
-/// <summary>A periodic signal between Min and Max (0..16, or -16..16 for addition, pan or effect parameters). Phase is in cycles [0,1); frequency is (0,1000] Hz.</summary>
+/// <summary>A periodic signal between Min and Max (0..16, or -16..16 for addition, pan, transposition or effect parameters). Phase is in cycles [0,1); frequency is (0,1000] Hz.</summary>
 public sealed record AudioLfoModulator(AudioLfoWaveform Waveform, float FrequencyHz, float Min = 0, float Max = 1, float Phase = 0) : AudioModulator;
 
 /// <summary>Linear envelope with times in seconds and Sustain in [0,1]. KeyOff begins release from the current level; completion holds zero output without stopping the voice.</summary>
 public sealed record AudioAhdsrModulator(float Attack, float Hold, float Decay, float Sustain, float Release) : AudioModulator;
 
-/// <summary>Seeded sample-and-hold signal between Min and Max (0..16, or -16..16 for addition, pan or effect parameters). RateHz zero selects one value for the slot's lifetime.</summary>
+/// <summary>Seeded sample-and-hold signal between Min and Max (0..16, or -16..16 for addition, pan, transposition or effect parameters). RateHz zero selects one value for the slot's lifetime.</summary>
 public sealed record AudioRandomModulator(float Min, float Max, float RateHz = 0, ulong Seed = 0) : AudioModulator;
 
 /// <summary>Post-fader bus level with attack/release in seconds and decibel mapping to Min/Max. Inversion maps louder keys toward Min. Key delay is Audio.ModulationLatencyFrames; missing keys behave as silence.</summary>

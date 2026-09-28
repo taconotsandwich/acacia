@@ -5,6 +5,7 @@ impl MixerEngine {
     pub(super) fn apply_effect_command(&mut self, command: AudioCommand) {
         match command {
             AudioCommand::SetVoicePreset {
+                mut time_stretch,
                 modulators,
                 voice_id,
                 effects,
@@ -12,6 +13,7 @@ impl MixerEngine {
             } => {
                 let mut retired_sends = Default::default();
                 let retired = if let Some(voice) = self.voice_mut(&voice_id) {
+                    voice.install_time_stretch(&mut time_stretch);
                     voice.modulators =
                         modulators.map(|m| m.map(crate::voice::modulation::ModulatorState::new));
                     if voice.key_off {
@@ -39,6 +41,9 @@ impl MixerEngine {
                     effects: retired,
                     send_automation: retired_sends,
                 });
+                if let Some(retired) = time_stretch {
+                    self.reclaimer.defer(Reclaim::TimeStretch(retired));
+                }
             }
             AudioCommand::SetBusEffect {
                 bus,

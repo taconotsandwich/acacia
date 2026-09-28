@@ -136,6 +136,7 @@ struct RenderScratch {
     playback_rate_source: Vec<f32>,
     playback_rates: Vec<f64>,
     tape_gains: Vec<f32>,
+    transpositions: Vec<f32>,
     send_gains: Vec<[f32; crate::voice::routing::MAX_VOICE_SENDS]>,
     send_modulated: [bool; crate::voice::routing::MAX_VOICE_SENDS],
     send_buffer: Vec<f32>,
@@ -152,6 +153,7 @@ impl RenderScratch {
         reserve_vec_capacity(&mut self.playback_rate_source, limits.sample_capacity());
         reserve_vec_capacity(&mut self.playback_rates, limits.max_frames);
         reserve_vec_capacity(&mut self.tape_gains, limits.max_frames);
+        reserve_vec_capacity(&mut self.transpositions, limits.max_frames);
         self.playback_rates.clear();
         reserve_vec_capacity(&mut self.send_gains, limits.max_frames);
         reserve_vec_capacity(&mut self.send_buffer, limits.sample_capacity());

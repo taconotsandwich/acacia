@@ -81,7 +81,14 @@ impl AudioState {
             });
         }
         let prepared = self.prepare_voice_preset(preset)?;
+        let time_stretch = if prepared.modulators.iter().flatten().any(|m| m.transposes()) {
+            self.prepare_transposition(voice)?
+        } else {
+            None
+        };
+        let prepared_now = time_stretch.is_some();
         self.command_sink().send(AudioCommand::SetVoicePreset {
+            time_stretch,
             modulators: prepared.modulators,
             voice_id: voice,
             effects: prepared.chain,
@@ -92,6 +99,7 @@ impl AudioState {
             .get_mut(&voice)
             .expect("validated voice");
         tracked.effects = prepared.controls;
+        tracked.time_stretch_prepared |= prepared_now;
         tracked.modulators = prepared.modulators;
         let automation = crate::voice::routing::remap_send_values(
             &tracked.sends,

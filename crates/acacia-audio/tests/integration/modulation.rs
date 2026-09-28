@@ -62,7 +62,31 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_get_modulation_latency_frames(), 512);
         assert_eq!(read(voice.0).unwrap().kind, 0);
+        let mut transposition_prepared = false;
         for input in [
+            FfiAudioModulator {
+                target: 5,
+                amount: 12.0,
+                min: -1.0,
+                max: 1.0,
+                ..modulator(3)
+            },
+            FfiAudioModulator {
+                target: 5,
+                combination: 1,
+                amount: -12.0,
+                min: -0.5,
+                max: 0.5,
+                ..modulator(3)
+            },
+            FfiAudioModulator {
+                target: 5,
+                combination: 2,
+                amount: 24.0,
+                min: -1.0,
+                max: 1.0,
+                ..modulator(3)
+            },
             FfiAudioModulator {
                 target: 4,
                 min: -1.0,
@@ -157,15 +181,31 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
             );
             let acacia_audio::AudioCommand::SetVoiceModulator {
                 modulator: Some(definition),
+                prepared,
                 ..
             } = receiver.recv().unwrap()
             else {
                 panic!("expected modulator");
             };
+            assert_eq!(
+                prepared.is_some(),
+                input.target == 5 && !transposition_prepared
+            );
+            transposition_prepared |= prepared.is_some();
             assert_eq!(definition.combination as u8, input.combination);
             assert_eq!(read(voice.0), Ok(input));
         }
         for input in [
+            FfiAudioModulator {
+                target: 5,
+                amount: f32::NAN,
+                ..modulator(3)
+            },
+            FfiAudioModulator {
+                target: 5,
+                amount: f32::INFINITY,
+                ..modulator(3)
+            },
             FfiAudioModulator {
                 combination: 3,
                 ..modulator(3)

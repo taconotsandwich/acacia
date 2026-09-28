@@ -45,7 +45,15 @@ impl AudioState {
         validate_options(options)?;
         options.time_stretch.validate()?;
         let time_stretch_format = source.clip().map(|clip| (clip.sample_rate, clip.channels));
-        let time_stretch = self.prepare_time_stretch(options.time_stretch, time_stretch_format)?;
+        let requires_transposition = options
+            .preset
+            .as_ref()
+            .is_some_and(|preset| preset.modulators.iter().flatten().any(|m| m.transposes()));
+        let time_stretch = self.prepare_time_stretch(
+            options.time_stretch,
+            time_stretch_format,
+            requires_transposition,
+        )?;
         if options.marker_positions.len() > 4096
             || options
                 .marker_positions

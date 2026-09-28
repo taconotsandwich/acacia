@@ -21,6 +21,15 @@ fn point(sample: u64, value: f32) -> AutomationPoint {
 
 impl Fixture {
     fn new(capacity: usize, start: u64, length: usize) -> Self {
+        Self::with_preset(capacity, start, length, None)
+    }
+
+    fn with_preset(
+        capacity: usize,
+        start: u64,
+        length: usize,
+        preset: Option<VoicePreset>,
+    ) -> Self {
         let config = AudioConfig {
             sample_rate: RATE,
             buffer_size: 64,
@@ -49,6 +58,7 @@ impl Fixture {
                     length as f64 / f64::from(RATE),
                 ),
                 &PlayOptions {
+                    preset,
                     start_at: Some(ORIGIN + start),
                     time_stretch: TimeStretchOptions {
                         quality: TimeStretchQuality::LowLatency,
@@ -93,6 +103,9 @@ impl Fixture {
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     }
 }
+
+#[path = "transpose_modulation.rs"]
+mod transpose_modulation;
 
 fn frequency(samples: &[f32]) -> f64 {
     let crossings: Vec<_> = samples

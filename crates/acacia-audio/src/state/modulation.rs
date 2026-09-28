@@ -37,15 +37,24 @@ impl AudioState {
         if let Some(modulator) = modulator {
             modulator.validate()?;
         }
+        let prepared = if modulator.is_some_and(|m| m.transposes()) {
+            self.prepare_transposition(voice)?
+        } else {
+            None
+        };
+        let prepared_now = prepared.is_some();
         self.send_control(AudioCommand::SetVoiceModulator {
             voice_id: voice,
             slot,
             modulator,
+            prepared,
         })?;
-        self.tracked_voices
+        let tracked = self
+            .tracked_voices
             .get_mut(&voice)
-            .expect("validated voice")
-            .modulators[slot] = modulator;
+            .expect("validated voice");
+        tracked.modulators[slot] = modulator;
+        tracked.time_stretch_prepared |= prepared_now;
         Ok(())
     }
 }

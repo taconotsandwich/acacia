@@ -249,6 +249,7 @@ fn failed_modulator_edit_preserves_game_side_state_and_invalid_commands_are_igno
     assert!(audio.set_modulator(voice, 8, None).is_err());
     mixer
         .apply_command(AudioCommand::SetVoiceModulator {
+            prepared: None,
             voice_id: voice,
             slot: usize::MAX,
             modulator: Some(definition),

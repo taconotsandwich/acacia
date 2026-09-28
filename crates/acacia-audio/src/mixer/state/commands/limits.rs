@@ -10,7 +10,9 @@ impl MixerEngine {
         {
             return self.automation_exceeds_render_limits(*target, curve, prepared.as_deref());
         }
-        if self.time_stretch_exceeds_render_limits(command) {
+        if self.time_stretch_exceeds_render_limits(command)
+            || self.modulation_exceeds_render_limits(command)
+        {
             return true;
         }
         if let AudioCommand::TransitionGroup(group) = command {
@@ -194,7 +196,65 @@ impl MixerEngine {
         let crate::ClockAutomationTarget::VoiceTransposition(id) = target else {
             return prepared.is_some();
         };
-        let Some(voice) = self.pending_voice(&id) else {
+        self.transposition_preparation_exceeds_limits(&id, curve.bounds().is_some(), prepared)
+    }
+
+    /// A modulator edit that transposes a voice without tempo processing
+    /// carries the processor, prepared for the source it reads; any other
+    /// edit carries none.
+    fn modulation_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
+        match command {
+            AudioCommand::SetVoiceModulator {
+                voice_id,
+                slot,
+                modulator,
+                prepared,
+            } => {
+                if *slot >= crate::MAX_MODULATORS
+                    || modulator.is_some_and(|m| m.validate().is_err())
+                {
+                    return true;
+                }
+                if modulator.is_some_and(|m| m.transposes()) {
+                    self.transposition_preparation_exceeds_limits(
+                        voice_id,
+                        true,
+                        prepared.as_deref(),
+                    )
+                } else {
+                    prepared.is_some()
+                }
+            }
+            AudioCommand::SetVoicePreset {
+                voice_id,
+                modulators,
+                time_stretch,
+                ..
+            } => {
+                if modulators.iter().flatten().any(|m| m.transposes()) {
+                    self.transposition_preparation_exceeds_limits(
+                        voice_id,
+                        true,
+                        time_stretch.as_deref(),
+                    )
+                } else {
+                    time_stretch.is_some()
+                }
+            }
+            _ => false,
+        }
+    }
+
+    /// Transposition needs a clip or PCM stream voice. A voice without tempo
+    /// processing takes the prepared processor when `required`; one with it
+    /// takes none.
+    fn transposition_preparation_exceeds_limits(
+        &self,
+        id: &VoiceId,
+        required: bool,
+        prepared: Option<&crate::voice::time_stretch::PreparedTimeStretch>,
+    ) -> bool {
+        let Some(voice) = self.pending_voice(id) else {
             return false;
         };
         if !matches!(
@@ -204,7 +264,7 @@ impl MixerEngine {
             return true;
         }
         prepared.map_or_else(
-            || curve.bounds().is_some() && voice.time_stretch.is_none(),
+            || required && voice.time_stretch.is_none(),
             |processor| {
                 voice.time_stretch.is_some()
                     || processor.options.validate().is_err()
@@ -249,18 +309,24 @@ impl MixerEngine {
                 clip_channels,
                 clip_sample_rate,
                 ..
-            } => start.time_stretch.as_ref().is_some_and(|processor| {
-                processor.options.validate().is_err()
-                    || processor.channels != usize::from(*clip_channels)
-                    || processor.sample_rate != *clip_sample_rate
-            }),
+            } => start.time_stretch.as_ref().map_or_else(
+                || start.modulators.iter().flatten().any(|m| m.transposes()),
+                |processor| {
+                    processor.options.validate().is_err()
+                        || processor.channels != usize::from(*clip_channels)
+                        || processor.sample_rate != *clip_sample_rate
+                },
+            ),
             AudioCommand::PlayStream { start, stream, .. } => {
                 let stream = stream.monitor();
-                start.time_stretch.as_ref().is_some_and(|processor| {
-                    processor.options.validate().is_err()
-                        || processor.channels != usize::from(stream.channels())
-                        || processor.sample_rate != stream.sample_rate()
-                })
+                start.time_stretch.as_ref().map_or_else(
+                    || start.modulators.iter().flatten().any(|m| m.transposes()),
+                    |processor| {
+                        processor.options.validate().is_err()
+                            || processor.channels != usize::from(stream.channels())
+                            || processor.sample_rate != stream.sample_rate()
+                    },
+                )
             }
             AudioCommand::ReplaceStream {
                 voice_id, stream, ..
@@ -275,7 +341,10 @@ impl MixerEngine {
             }
             AudioCommand::PlayGranular { start, .. }
             | AudioCommand::PlaySourceGraph { start, .. }
-            | AudioCommand::PlayOscillator { start, .. } => start.time_stretch.is_some(),
+            | AudioCommand::PlayOscillator { start, .. } => {
+                start.time_stretch.is_some()
+                    || start.modulators.iter().flatten().any(|m| m.transposes())
+            }
             _ => false,
         }
     }

@@ -101,7 +101,7 @@ impl AudioState {
         let prepared = if matches!(handle.target, ClockAutomationTarget::VoiceTransposition(_))
             && curve.bounds().is_some()
         {
-            self.prepare_transposition_automation(voice)?
+            self.prepare_transposition(voice)?
         } else {
             None
         };

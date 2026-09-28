@@ -190,6 +190,7 @@ fn gain_and_playback_rate_slots_advance_independently_and_removing_playback_rate
     let (mut mixer, _, _) = engine(Source::Buffer, 1.0, Some(fixed(2.0)));
     mixer
         .apply_command(AudioCommand::SetVoiceModulator {
+            prepared: None,
             voice_id: VoiceId(1),
             slot: 1,
             modulator: Some(Modulator::volume(ModulatorSource::Random {
@@ -219,6 +220,7 @@ fn gain_and_playback_rate_slots_advance_independently_and_removing_playback_rate
     );
     mixer
         .apply_command(AudioCommand::SetVoiceModulator {
+            prepared: None,
             voice_id: VoiceId(1),
             slot: 0,
             modulator: None,
@@ -420,6 +422,7 @@ fn playback_rate_combinations_apply_in_order_to_every_source_type() {
             );
             mixer
                 .apply_command(AudioCommand::SetVoiceModulator {
+                    prepared: None,
                     voice_id: VoiceId(1),
                     slot: 1,
                     modulator: Some(fixed(2.0)),
@@ -428,6 +431,7 @@ fn playback_rate_combinations_apply_in_order_to_every_source_type() {
             if replace {
                 mixer
                     .apply_command(AudioCommand::SetVoiceModulator {
+                        prepared: None,
                         voice_id: VoiceId(1),
                         slot: 2,
                         modulator: Some(

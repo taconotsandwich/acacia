@@ -41,6 +41,7 @@ pub(super) fn render_playback_rate_source(
         let result = render_source(
             voice,
             RenderCallbackShape {
+                control_frame: shape.control_frame + frame,
                 frames: 1,
                 sample_count: shape.channels,
                 dsp_sample: shape.dsp_sample.saturating_add(frame as u64),

@@ -44,6 +44,7 @@ fn configure(mixer: &mut MixerEngine, spatial: bool, modulated: bool) {
     {
         mixer
             .apply_command(AudioCommand::SetVoiceModulator {
+                prepared: None,
                 voice_id: VoiceId(1),
                 slot,
                 modulator: Some(modulator),
@@ -138,6 +139,7 @@ fn pan_replacement_and_removal_reveal_automation_then_latest_base() {
     configure(&mut mixer, false, true);
     mixer
         .apply_command(AudioCommand::SetVoiceModulator {
+            prepared: None,
             voice_id: VoiceId(1),
             slot: 2,
             modulator: Some(
@@ -158,6 +160,7 @@ fn pan_replacement_and_removal_reveal_automation_then_latest_base() {
     for slot in 0..3 {
         mixer
             .apply_command(AudioCommand::SetVoiceModulator {
+                prepared: None,
                 voice_id: VoiceId(1),
                 slot,
                 modulator: None,

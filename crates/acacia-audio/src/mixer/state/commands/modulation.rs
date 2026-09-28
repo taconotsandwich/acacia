@@ -47,17 +47,22 @@ impl MixerEngine {
                 voice_id,
                 slot,
                 modulator,
+                mut prepared,
             } => {
                 if slot < crate::MAX_MODULATORS
                     && modulator.is_none_or(|m| m.validate().is_ok())
                     && let Some(voice) = self.voice_mut(&voice_id)
                 {
+                    voice.install_time_stretch(&mut prepared);
                     voice.modulators[slot] =
                         modulator.map(crate::voice::modulation::ModulatorState::new);
                     voice.effects.sync_modulation(&voice.modulators);
                     if voice.key_off {
                         voice.key_off();
                     }
+                }
+                if let Some(retired) = prepared {
+                    self.reclaimer.defer(Reclaim::TimeStretch(retired));
                 }
             }
             _ => unreachable!("voice modulation command"),

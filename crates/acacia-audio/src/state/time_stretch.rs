@@ -3,7 +3,7 @@ use crate::voice::time_stretch::PreparedTimeStretch;
 use crate::{AudioCommand, AudioError, TimeStretchOptions, VoiceId};
 
 impl AudioState {
-    pub(super) fn prepare_transposition_automation(
+    pub(super) fn prepare_transposition(
         &self,
         voice: VoiceId,
     ) -> Result<Option<Box<PreparedTimeStretch>>, AudioError> {
@@ -104,8 +104,9 @@ impl AudioState {
         &self,
         options: TimeStretchOptions,
         format: Option<(u32, u16)>,
+        required: bool,
     ) -> Result<Option<Box<PreparedTimeStretch>>, AudioError> {
-        if !options.active() {
+        if !required && !options.active() {
             return Ok(None);
         }
         let (rate, channels) = format.ok_or_else(unsupported)?;
