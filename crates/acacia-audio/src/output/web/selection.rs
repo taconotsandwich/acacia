@@ -8,9 +8,9 @@ use wasm_bindgen::{JsCast, JsValue};
 use crate::output::AudioOutputFormat;
 use crate::state::AudioRuntimeControl;
 
-pub(crate) struct SelectionCompletion {
+pub(crate) struct WebOutputChange {
     pub(crate) generation: u64,
-    pub(crate) format: AudioOutputFormat,
+    pub(crate) format: Option<AudioOutputFormat>,
     pub(crate) device: Option<String>,
     pub(crate) error: Option<String>,
 }
@@ -31,7 +31,10 @@ pub(super) struct Selection {
     device: RefCell<Option<String>>,
     pending: RefCell<Option<Request>>,
     running: Cell<bool>,
-    pub(super) completed: Arc<Mutex<Option<SelectionCompletion>>>,
+    retired: Cell<bool>,
+    recovery: RefCell<Option<Request>>,
+    deferred: RefCell<Option<WebOutputChange>>,
+    pub(super) completed: Arc<Mutex<Option<WebOutputChange>>>,
 }
 
 impl Selection {
@@ -40,6 +43,7 @@ impl Selection {
         control: AudioRuntimeControl,
         closed: Arc<AtomicBool>,
         format: AudioOutputFormat,
+        completed: Arc<Mutex<Option<WebOutputChange>>>,
     ) -> Rc<Self> {
         let selection = Rc::new(Self {
             context,
@@ -49,7 +53,10 @@ impl Selection {
             device: RefCell::new(None),
             pending: RefCell::new(None),
             running: Cell::new(false),
-            completed: Default::default(),
+            retired: Cell::new(false),
+            recovery: RefCell::new(None),
+            deferred: RefCell::new(None),
+            completed,
         });
         selection.refresh_support();
         selection
@@ -57,11 +64,84 @@ impl Selection {
 
     pub(super) fn refresh_support(&self) {
         self.control.output_selection_supported.store(
-            !self.closed.load(Ordering::Acquire)
+            !self.is_retired()
                 && self.context.state() != web_sys::AudioContextState::Closed
                 && self.method().is_some(),
             Ordering::Release,
         );
+    }
+
+    fn is_retired(&self) -> bool {
+        self.retired.get() || self.closed.load(Ordering::Acquire)
+    }
+
+    pub(super) fn retire(&self) {
+        self.retired.set(true);
+        self.pending.borrow_mut().take();
+        self.deferred.borrow_mut().take();
+        self.refresh_support();
+    }
+
+    pub(super) fn recovery_target(&self) -> (Option<String>, String) {
+        self.recovery.borrow().as_ref().map_or_else(
+            || {
+                (
+                    self.device.borrow().clone(),
+                    self.format.borrow().device_name.clone(),
+                )
+            },
+            |request| (request.device.clone(), request.name.clone()),
+        )
+    }
+
+    pub(super) fn begin_recovery(
+        self: &Rc<Self>,
+        generation: u64,
+        device: Option<String>,
+        name: String,
+    ) {
+        *self.recovery.borrow_mut() = Some(Request {
+            generation,
+            device: device.clone(),
+            name: name.clone(),
+        });
+        if device.is_some() {
+            self.request(generation, device, name);
+        }
+    }
+
+    /// The replacement context must both advance and finish restoring its sink
+    /// before the application is told recovery succeeded. Until then PCM stays paused.
+    pub(super) fn confirm_recovery(&self, advancing: bool) -> bool {
+        if self.recovery.borrow().is_none() {
+            return advancing;
+        }
+        if !advancing || self.running.get() || self.is_retired() {
+            return false;
+        }
+        let request = self.recovery.borrow_mut().take().expect("pending recovery");
+        let completion = self
+            .deferred
+            .borrow_mut()
+            .take()
+            .unwrap_or_else(|| WebOutputChange {
+                generation: request.generation,
+                format: Some(self.format.borrow().clone()),
+                device: self.device.borrow().clone(),
+                error: None,
+            });
+        *self.completed.lock().expect("browser output completion") = Some(completion);
+        true
+    }
+
+    pub(super) fn report_loss(&self, generation: u64, error: String) {
+        self.retire();
+        *self.completed.lock().expect("browser output completion") = Some(WebOutputChange {
+            generation,
+            format: None,
+            device: self.recovery_target().0,
+            error: Some(error),
+        });
     }
 
     fn method(&self) -> Option<js_sys::Function> {
@@ -86,7 +166,7 @@ impl Selection {
                 let Some(request) = selection.pending.borrow_mut().take() else {
                     break;
                 };
-                if selection.closed.load(Ordering::Acquire) {
+                if selection.is_retired() {
                     break;
                 }
                 // A queued request from the previous application must never
@@ -95,7 +175,7 @@ impl Selection {
                     continue;
                 }
                 let result = selection.select(request.device.as_deref()).await;
-                if selection.closed.load(Ordering::Acquire) {
+                if selection.is_retired() {
                     break;
                 }
                 if result.is_ok() {
@@ -107,15 +187,20 @@ impl Selection {
                 // In-flight operations cannot be cancelled by the browser. Keep
                 // their physical result even after a generation change; the
                 // consumer suppresses notices addressed to that old generation.
-                *selection
-                    .completed
-                    .lock()
-                    .expect("browser output selection") = Some(SelectionCompletion {
+                let completion = WebOutputChange {
                     generation: request.generation,
-                    format: selection.format.borrow().clone(),
+                    format: Some(selection.format.borrow().clone()),
                     device: selection.device.borrow().clone(),
                     error: result.err(),
-                });
+                };
+                if selection.recovery.borrow().is_some() {
+                    *selection.deferred.borrow_mut() = Some(completion);
+                } else {
+                    *selection
+                        .completed
+                        .lock()
+                        .expect("browser output selection") = Some(completion);
+                }
                 selection.refresh_support();
             }
             selection.running.set(false);

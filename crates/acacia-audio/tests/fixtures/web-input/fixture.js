@@ -2,14 +2,16 @@ const NativeContext = globalThis.AudioContext;
 if (new URLSearchParams(location.search).has('observeOutput')) await import('./output-observer.js');
 if (new URLSearchParams(location.search).has('mainThread')) delete globalThis.AudioWorkletNode;
 const contexts = [];
+let failContextCreation = false;
 globalThis.AudioContext = class extends NativeContext {
   constructor(options) {
+    if (failContextCreation) throw new Error('injected recovery constructor failure');
     super(options);
     contexts.push(this);
   }
 };
 let outputContext;
-const { default: init, boot, tick, status, start_capture, stop_capture, end_session, request_permission, resume_audio, pause_mixer, watch_devices, refresh_devices, start_output_tone, switch_output_device, replace_runtime } = await import('./pkg/acacia_audio_web_input.js');
+const { default: init, boot, tick, status, start_capture, stop_capture, end_session, request_permission, resume_audio, pause_mixer, watch_devices, refresh_devices, start_output_tone, set_master_volume, switch_output_device, replace_runtime } = await import('./pkg/acacia_audio_web_input.js');
 await init();
 const params = new URLSearchParams(location.search);
 const channels = Number(params.get('channels') ?? 1);
@@ -30,6 +32,11 @@ function start(device) {
 function end() {
   clearTimeout(stopTimer);
   end_session();
+}
+function resume() {
+  const count = contexts.length;
+  try { resume_audio(); }
+  finally { if (contexts.length > count) outputContext = contexts.at(-1); }
 }
 start();
 const read = () => ({ ...JSON.parse(status()), startError });
@@ -54,9 +61,10 @@ document.querySelector('#end').addEventListener('click', () => { end(); render()
 document.querySelector('#restart').addEventListener('click', () => { start(); render(); });
 globalThis.audioAcceptance = {
   read, watchDevices: watch_devices, refreshDevices: refresh_devices,
-  suspendOutput: () => outputContext.suspend(), resumeOutput: resume_audio,
-  pauseMixer: pause_mixer, startOutputTone: start_output_tone,
+  suspendOutput: () => outputContext.suspend(), resumeOutput: resume,
+  pauseMixer: pause_mixer, startOutputTone: start_output_tone, setMasterVolume: set_master_volume,
   switchOutput: switch_output_device, replaceRuntime: replace_runtime, tick,
   outputContext: () => outputContext, contexts: () => contexts,
+  failContextCreation: value => { failContextCreation = value; },
   start, end,
 };

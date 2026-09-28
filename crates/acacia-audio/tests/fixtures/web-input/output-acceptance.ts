@@ -105,9 +105,8 @@ try {
         try { return await add.call(this, replacement, options); }
         finally { URL.revokeObjectURL(replacement); }
       };
-      ${api}.start();
+      ${api}.start(); ${api}.resumeOutput();
     })()`);
-    await browser.run(["click", "#stop"]);
     await browser.waitFor(`${context}.state === 'closed'`);
     await browser.waitFor(`${observer}.worklets.at(-1).messages.includes('stopped')`);
     await browser.evaluate(`${api}.end()`);

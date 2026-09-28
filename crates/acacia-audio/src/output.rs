@@ -12,7 +12,7 @@ mod convert;
 mod device;
 mod prepared;
 mod worker;
-use worker::{OutputStream, RenderWorker};
+use worker::RenderWorker;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod web;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
@@ -20,7 +20,7 @@ mod web_stream;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub(crate) use web::OutputLifetime;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-pub(crate) use web::SelectionCompletion;
+pub(crate) use web::WebOutputChange;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub(crate) use web::resume_session as resume_web_session;
 #[cfg(not(target_arch = "wasm32"))]
@@ -103,7 +103,6 @@ pub(crate) fn open_output(
 /// registrations share one native I/O unit on a dedicated owner thread.
 pub struct AudioOutputStream {
     _stream: device::DeviceStream,
-    #[cfg(not(target_arch = "wasm32"))]
     consumer: Arc<device::DeviceConsumer>,
     renderer: RenderWorker,
     web_autoplay_resumed: std::sync::Arc<AtomicBool>,
@@ -452,7 +451,6 @@ impl AudioOutputStream {
         Ok((
             Self {
                 _stream: stream,
-                #[cfg(not(target_arch = "wasm32"))]
                 consumer,
                 renderer,
                 web_autoplay_resumed,

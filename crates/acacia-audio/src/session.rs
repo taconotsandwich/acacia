@@ -114,6 +114,7 @@ impl Session {
     }
 
     fn resume(self: &Arc<Self>) -> Result<(), AudioError> {
+        #[cfg(not(target_arch = "wasm32"))]
         if self.state() == AudioSessionState::Active {
             return Ok(());
         }

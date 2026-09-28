@@ -15,11 +15,6 @@ pub(super) fn has_error() -> bool {
     ACTIVE_OUTPUT.load(Ordering::Acquire) & 1 != 0
 }
 
-#[cfg(target_arch = "wasm32")]
-pub(super) fn report_current_error() {
-    ACTIVE_OUTPUT.fetch_or(1, Ordering::AcqRel);
-}
-
 /// Serializes ownership between device callbacks during replacement. The
 /// callback only tries the lock; neither the renderer nor the game holds it.
 /// Activation takes it briefly on the device owner thread to retire the old
@@ -161,6 +156,12 @@ impl DeviceStream {
         self.failed.load(Ordering::Acquire)
     }
 
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn fail(&self, consumer: &DeviceConsumer) {
+        self.failed.store(true, Ordering::Release);
+        consumer.report_error(self.port);
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn set_suspended(&self, suspended: bool, consumer: &DeviceConsumer) {
         if self.failed.load(Ordering::Acquire) {
@@ -180,7 +181,12 @@ impl DeviceStream {
     }
 
     pub(super) fn start(&self, consumer: &DeviceConsumer) -> Result<(), String> {
-        if self.epoch != consumer.session.device_epoch() || consumer.session.suspended() {
+        let suspended = consumer.session.suspended();
+        // A replacement browser context must start its clock before the
+        // observer can confirm activation. Prepared PCM remains paused until then.
+        #[cfg(target_arch = "wasm32")]
+        let suspended = suspended && consumer.session.state() != crate::AudioSessionState::Resuming;
+        if self.epoch != consumer.session.device_epoch() || suspended {
             return Err("audio session changed while opening output".into());
         }
         #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
@@ -199,6 +205,41 @@ impl DeviceStream {
             return Err("audio stream failed during activation".into());
         }
         Ok(())
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl AudioOutputStream {
+    pub(super) fn reopen_web(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
+        if self.renderer.has_failed() {
+            return Err("browser audio renderer stopped; restart the audio runtime".into());
+        }
+        let spec = DeviceSpec::select(config, Some(self.consumer.format))?;
+        if spec.format.sample_rate != self.consumer.format.sample_rate
+            || spec.format.channels != self.consumer.format.channels
+        {
+            return Err("replacement browser context cannot preserve the mixer format".into());
+        }
+        let stream = build_stream(
+            &spec.device,
+            cpal::StreamConfig {
+                channels: spec.format.channels,
+                sample_rate: spec.format.sample_rate,
+                buffer_size: requested_stream_buffer_size(
+                    config.buffer_size,
+                    *spec.selected.buffer_size(),
+                ),
+            },
+            self.consumer.clone(),
+        )
+        .map_err(|error| format!("failed to reopen browser output: {error}"))?;
+        stream.start(&self.consumer)?;
+        self.web_autoplay_resumed.store(false, Ordering::Release);
+        self._stream = stream;
+        let mut format = spec.format;
+        format.device_id.clear();
+        format.device_name = "Default audio output".into();
+        Ok(format)
     }
 }
 

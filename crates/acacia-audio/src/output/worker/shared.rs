@@ -1,8 +1,6 @@
 use super::RenderProducer;
-use cpal::traits::{DeviceTrait, StreamTrait};
 use crossbeam_utils::atomic::AtomicCell;
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use wasm_bindgen::prelude::*;
 
@@ -62,6 +60,8 @@ fn release(slot: usize) {
 
 pub(crate) struct RenderWorker {
     producer: AudioProducer,
+    stopped: Arc<AtomicBool>,
+    failed: Arc<AtomicBool>,
 }
 
 impl RenderWorker {
@@ -80,6 +80,7 @@ impl RenderWorker {
             ));
         };
         PRODUCERS[slot].producer.store(Some(Box::new(producer)));
+        let stopped = Arc::new(AtomicBool::new(false));
         let worker = match run_audio_producer(
             &IMPORT_META.with(ImportMeta::url),
             wasm_bindgen::module(),
@@ -98,121 +99,39 @@ impl RenderWorker {
             }
         };
         let done = worker.done();
+        let failed = Arc::new(AtomicBool::new(false));
+        let failure = failed.clone();
+        let closing = stopped.clone();
         wasm_bindgen_futures::spawn_local(async move {
             // JS settles this promise only once the worker can no longer enter
             // WASM. Keep the slot claimed until then.
             let result = wasm_bindgen_futures::JsFuture::from(done).await;
             release(slot);
-            if let Err(error) = result {
-                crate::output::device::report_current_error();
+            if !closing.load(Ordering::Acquire)
+                && let Err(error) = result
+            {
+                failure.store(true, Ordering::Release);
                 web_sys::console::error_1(&format!("audio producer stopped: {error:?}").into());
             }
         });
-        Ok(Self { producer: worker })
+        Ok(Self {
+            producer: worker,
+            stopped,
+            failed,
+        })
     }
 
-    /// Build the device stream once the worker's thread start has finished.
-    ///
-    /// The AudioWorklet starts its own wasm thread, which traps instead of
-    /// waiting if a worker start holds the shared temporary stack lock.
-    pub(in crate::output) fn build_stream<D, E>(
-        &self,
-        device: &cpal::Device,
-        config: cpal::StreamConfig,
-        data: D,
-        error: E,
-    ) -> Result<DeferredStream, cpal::Error>
-    where
-        D: FnMut(&mut [f32], &cpal::OutputCallbackInfo) + Send + 'static,
-        E: FnMut(cpal::Error) + Send + Clone + 'static,
-    {
-        let deferred = Rc::new(RefCell::new(Deferred::default()));
-        let pending = Rc::clone(&deferred);
-        let ready = self.producer.ready();
-        let device = device.clone();
-        wasm_bindgen_futures::spawn_local(async move {
-            if wasm_bindgen_futures::JsFuture::from(ready).await.is_err()
-                || pending.borrow().dropped
-            {
-                return;
-            }
-            let mut startup_error = error.clone();
-            let failure = match device.build_output_stream(config, data, error, None) {
-                Ok(stream) => {
-                    let mut pending = pending.borrow_mut();
-                    let started = if pending.playing {
-                        stream.play()
-                    } else {
-                        Ok(())
-                    };
-                    pending.stream = Some(stream);
-                    started.err()
-                }
-                Err(error) => Some(error),
-            };
-            if let Some(error) = failure {
-                startup_error(error);
-            }
-        });
-        Ok(DeferredStream(deferred))
+    pub(in crate::output) fn has_failed(&self) -> bool {
+        self.failed.load(Ordering::Acquire)
+    }
+
+    pub(in crate::output) fn startup_ready(&self) -> js_sys::Promise {
+        self.producer.ready()
     }
 
     pub(in crate::output) fn shutdown(&mut self) {
+        self.stopped.store(true, Ordering::Release);
         self.producer.stop();
-    }
-}
-
-#[derive(Default)]
-struct Deferred {
-    stream: Option<cpal::Stream>,
-    playing: bool,
-    dropped: bool,
-}
-
-/// A device stream that `RenderWorker::build_stream` builds once it may start.
-///
-/// Play and pause requests made earlier apply when the stream is built.
-pub(crate) struct DeferredStream(Rc<RefCell<Deferred>>);
-
-impl StreamTrait for DeferredStream {
-    fn play(&self) -> Result<(), cpal::Error> {
-        let mut deferred = self.0.borrow_mut();
-        deferred.playing = true;
-        deferred.stream.as_ref().map_or(Ok(()), StreamTrait::play)
-    }
-
-    fn pause(&self) -> Result<(), cpal::Error> {
-        let mut deferred = self.0.borrow_mut();
-        deferred.playing = false;
-        deferred.stream.as_ref().map_or(Ok(()), StreamTrait::pause)
-    }
-
-    fn buffer_size(&self) -> Result<cpal::FrameCount, cpal::Error> {
-        self.0.borrow().stream.as_ref().map_or_else(
-            || {
-                Err(cpal::Error::with_message(
-                    cpal::ErrorKind::UnsupportedOperation,
-                    "audio output stream is not built yet",
-                ))
-            },
-            StreamTrait::buffer_size,
-        )
-    }
-
-    fn now(&self) -> cpal::StreamInstant {
-        self.0
-            .borrow()
-            .stream
-            .as_ref()
-            .map_or(cpal::StreamInstant::new(0, 0), StreamTrait::now)
-    }
-}
-
-impl Drop for DeferredStream {
-    fn drop(&mut self) {
-        let mut deferred = self.0.borrow_mut();
-        deferred.dropped = true;
-        deferred.stream = None;
     }
 }
 

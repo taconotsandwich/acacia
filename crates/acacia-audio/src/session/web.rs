@@ -27,7 +27,7 @@ impl Session {
         }
     }
 
-    /// CPAL exposes the context clock for both browser backends. Activity is
+    /// The output owner exposes the context clock for both browser backends. Activity is
     /// confirmed by that clock, independently of queued mixer PCM or pause.
     pub(crate) fn observe_web_output(&self, id: u64, advancing: bool, error: Option<String>) {
         let mut inner = self.inner.lock().unwrap();

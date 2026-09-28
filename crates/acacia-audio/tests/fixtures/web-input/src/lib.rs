@@ -251,7 +251,17 @@ pub fn tick() {
 }
 
 fn json_string(value: &str) -> String {
-    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
+    let mut escaped = String::from("\"");
+    for ch in value.chars() {
+        match ch {
+            '"' => escaped.push_str("\\\""),
+            '\\' => escaped.push_str("\\\\"),
+            ch if ch < ' ' => escaped.push_str(&format!("\\u{:04x}", ch as u32)),
+            ch => escaped.push(ch),
+        }
+    }
+    escaped.push('"');
+    escaped
 }
 
 fn json_option(value: Option<&str>) -> String {
@@ -292,6 +302,7 @@ pub fn status() -> String {
         let output_id = json_option(state.output_format().map(|format| format.device_id.as_str()));
         let output_name = json_option(state.output_format().map(|format| format.device_name.as_str()));
         let output_error = json_option(state.output_error());
+        let output_has_error = acacia_audio::audio_has_error();
         let selection_supported = state.output_device_selection_supported();
         let output_changed = session.output_changed;
         let output_failed = session.output_failed;
@@ -301,7 +312,7 @@ pub fn status() -> String {
             (session.energy / session.samples_read as f64).sqrt()
         };
         format!(
-            "{{\"alive\":true,\"selectionSupported\":{selection_supported},\"outputId\":{output_id},\"outputName\":{output_name},\"outputError\":{output_error},\"outputChanged\":{output_changed},\"outputFailed\":{output_failed},\"deviceNames\":[{device_names}],\"deviceGeneration\":{device_generation},\"permission\":{permission},\"permissionError\":{permission_error},\"processing\":{processing},\"capturing\":{},\"format\":{format},\"captured\":{},\"consumed\":{},\"dspSample\":{},\"overflowFrames\":{},\"overflows\":{},\"framesRead\":{},\"discontinuities\":{},\"peak\":{},\"rms\":{},\"error\":{},\"readError\":{},\"lostNotices\":{},\"sessionState\":{},\"paused\":{},\"clockSamples\":{},\"clockRate\":{}}}",
+            "{{\"alive\":true,\"selectionSupported\":{selection_supported},\"outputHasError\":{output_has_error},\"outputId\":{output_id},\"outputName\":{output_name},\"outputError\":{output_error},\"outputChanged\":{output_changed},\"outputFailed\":{output_failed},\"deviceNames\":[{device_names}],\"deviceGeneration\":{device_generation},\"permission\":{permission},\"permissionError\":{permission_error},\"processing\":{processing},\"capturing\":{},\"format\":{format},\"captured\":{},\"consumed\":{},\"dspSample\":{},\"overflowFrames\":{},\"overflows\":{},\"framesRead\":{},\"discontinuities\":{},\"peak\":{},\"rms\":{},\"error\":{},\"readError\":{},\"lostNotices\":{},\"sessionState\":{},\"paused\":{},\"clockSamples\":{},\"clockRate\":{}}}",
             input.is_some_and(AudioInputSession::is_capturing),
             position.captured,
             position.consumed,
@@ -356,6 +367,19 @@ pub fn replace_runtime() {
             session.output_failed = 0;
         }
     });
+}
+
+#[wasm_bindgen]
+pub fn set_master_volume(volume: f32) -> Result<(), JsValue> {
+    SESSION.with_borrow_mut(|slot| {
+        slot.as_mut()
+            .ok_or_else(|| JsValue::from_str("no session"))?
+            .app
+            .world
+            .resource_mut::<acacia_audio::AudioState>()
+            .set_master_volume(volume)
+            .map_err(|error| JsValue::from_str(&error.to_string()))
+    })
 }
 
 #[wasm_bindgen]

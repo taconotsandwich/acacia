@@ -225,7 +225,7 @@ impl Command for PollWebSelection {
         let Some(completion) = process::poll_web_selection(&control, generation) else {
             return;
         };
-        state.set_output_format(Some(completion.format));
+        state.set_output_format(completion.format);
         state.set_output_device(completion.device);
         if completion.generation == generation {
             let notice = if completion.error.is_some() {

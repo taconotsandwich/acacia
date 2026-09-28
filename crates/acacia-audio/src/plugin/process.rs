@@ -192,9 +192,9 @@ pub(super) fn select_web_output(
 }
 
 #[cfg(target_arch = "wasm32")]
-fn update_selection(runtime: &mut ProcessRuntime) -> Option<crate::output::SelectionCompletion> {
+fn update_selection(runtime: &mut ProcessRuntime) -> Option<crate::output::WebOutputChange> {
     let completion = runtime.output.take_selection()?;
-    runtime.handles.output = Some(completion.format.clone());
+    runtime.handles.output = completion.format.clone();
     runtime.handles.effective_config.output_device = completion.device.clone();
     Some(completion)
 }
@@ -203,7 +203,7 @@ fn update_selection(runtime: &mut ProcessRuntime) -> Option<crate::output::Selec
 pub(super) fn poll_web_selection(
     control: &AudioRuntimeControl,
     generation: u64,
-) -> Option<crate::output::SelectionCompletion> {
+) -> Option<crate::output::WebOutputChange> {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
     update_selection(
         process
