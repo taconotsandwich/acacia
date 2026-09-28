@@ -99,6 +99,7 @@ enum AudioCommandSender {
 pub(crate) struct AudioRuntimeControl {
     pub(crate) updates: Arc<RuntimeMailbox>,
     pub(crate) autoplay_resumed: Arc<AtomicBool>,
+    pub(crate) output_selection_supported: Arc<AtomicBool>,
     generation: Arc<AtomicU64>,
     render: Arc<std::sync::Mutex<Option<crate::mixer::control::RenderResources>>>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -110,6 +111,7 @@ impl AudioRuntimeControl {
         Self {
             updates: Arc::new(RuntimeMailbox::default()),
             autoplay_resumed: Arc::new(AtomicBool::new(false)),
+            output_selection_supported: Arc::new(AtomicBool::new(false)),
             generation: Arc::new(AtomicU64::new(0)),
             render: Arc::new(std::sync::Mutex::new(None)),
             #[cfg(not(target_arch = "wasm32"))]

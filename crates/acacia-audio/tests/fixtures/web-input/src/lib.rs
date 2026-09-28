@@ -24,6 +24,8 @@ struct Session {
     energy: f64,
     read_error: Option<String>,
     lost_notices: u64,
+    output_changed: u64,
+    output_failed: u64,
 }
 
 thread_local! {
@@ -31,7 +33,7 @@ thread_local! {
 }
 
 #[wasm_bindgen]
-pub fn boot() -> Result<(), JsValue> {
+pub fn boot(output_device: Option<String>) -> Result<(), JsValue> {
     std::panic::set_hook(Box::new(|panic| {
         web_sys::console::error_1(&JsValue::from_str(&panic.to_string()));
     }));
@@ -40,6 +42,10 @@ pub fn boot() -> Result<(), JsValue> {
             return Err(JsValue::from_str("input fixture already booted"));
         }
         let mut app = App::new();
+        app.add_resource(acacia_audio::AudioConfig {
+            output_device,
+            ..Default::default()
+        });
         app.add_plugin(AssetLoaderPlugin).add_plugin(AudioPlugin);
         *slot = Some(Session {
             app,
@@ -52,6 +58,8 @@ pub fn boot() -> Result<(), JsValue> {
             energy: 0.0,
             read_error: None,
             lost_notices: 0,
+            output_changed: 0,
+            output_failed: 0,
         });
         Ok(())
     })
@@ -202,6 +210,16 @@ pub fn tick() {
             return;
         };
         session.app.run_once();
+        if let Some(events) = session.app.world.read_events::<AudioNotice>() {
+            for notice in events.iter() {
+                match notice {
+                    AudioNotice::InputDeviceLost { .. } => session.lost_notices += 1,
+                    AudioNotice::OutputDeviceChanged => session.output_changed += 1,
+                    AudioNotice::OutputDeviceFailed => session.output_failed += 1,
+                    _ => {}
+                }
+            }
+        }
         let Some(input) = session.input.as_mut() else {
             return;
         };
@@ -228,12 +246,6 @@ pub fn tick() {
                     break;
                 }
             }
-        }
-        if let Some(events) = session.app.world.read_events::<AudioNotice>() {
-            session.lost_notices += events
-                .iter()
-                .filter(|notice| matches!(notice, AudioNotice::InputDeviceLost { .. }))
-                .count() as u64;
         }
     });
 }
@@ -276,13 +288,20 @@ pub fn status() -> String {
         let device_generation = devices.generation();
         let position = input.map_or_else(Default::default, AudioInputSession::position);
         let diagnostics = input.map_or_else(Default::default, AudioInputSession::diagnostics);
+        let state = session.app.world.resource::<acacia_audio::AudioState>();
+        let output_id = json_option(state.output_format().map(|format| format.device_id.as_str()));
+        let output_name = json_option(state.output_format().map(|format| format.device_name.as_str()));
+        let output_error = json_option(state.output_error());
+        let selection_supported = state.output_device_selection_supported();
+        let output_changed = session.output_changed;
+        let output_failed = session.output_failed;
         let rms = if session.samples_read == 0 {
             0.0
         } else {
             (session.energy / session.samples_read as f64).sqrt()
         };
         format!(
-            "{{\"alive\":true,\"deviceNames\":[{device_names}],\"deviceGeneration\":{device_generation},\"permission\":{permission},\"permissionError\":{permission_error},\"processing\":{processing},\"capturing\":{},\"format\":{format},\"captured\":{},\"consumed\":{},\"dspSample\":{},\"overflowFrames\":{},\"overflows\":{},\"framesRead\":{},\"discontinuities\":{},\"peak\":{},\"rms\":{},\"error\":{},\"readError\":{},\"lostNotices\":{},\"sessionState\":{},\"paused\":{},\"clockSamples\":{},\"clockRate\":{}}}",
+            "{{\"alive\":true,\"selectionSupported\":{selection_supported},\"outputId\":{output_id},\"outputName\":{output_name},\"outputError\":{output_error},\"outputChanged\":{output_changed},\"outputFailed\":{output_failed},\"deviceNames\":[{device_names}],\"deviceGeneration\":{device_generation},\"permission\":{permission},\"permissionError\":{permission_error},\"processing\":{processing},\"capturing\":{},\"format\":{format},\"captured\":{},\"consumed\":{},\"dspSample\":{},\"overflowFrames\":{},\"overflows\":{},\"framesRead\":{},\"discontinuities\":{},\"peak\":{},\"rms\":{},\"error\":{},\"readError\":{},\"lostNotices\":{},\"sessionState\":{},\"paused\":{},\"clockSamples\":{},\"clockRate\":{}}}",
             input.is_some_and(AudioInputSession::is_capturing),
             position.captured,
             position.consumed,
@@ -305,9 +324,37 @@ pub fn status() -> String {
 }
 
 #[wasm_bindgen]
+pub fn switch_output_device(device: Option<String>) -> Result<(), JsValue> {
+    SESSION.with_borrow_mut(|slot| {
+        slot.as_mut()
+            .ok_or_else(|| JsValue::from_str("no session"))?
+            .app
+            .world
+            .resource_mut::<acacia_audio::AudioState>()
+            .switch_output_device(device.as_deref())
+            .map_err(|error| JsValue::from_str(&error.to_string()))
+    })
+}
+
+#[wasm_bindgen]
 pub fn end_session() {
     SESSION.with_borrow_mut(|slot| {
         *slot = None;
+    });
+}
+
+/// Exercise an application replacement while the process output remains owned.
+#[wasm_bindgen]
+pub fn replace_runtime() {
+    SESSION.with_borrow_mut(|slot| {
+        if let Some(session) = slot {
+            let mut app = App::new();
+            app.add_plugin(AssetLoaderPlugin).add_plugin(AudioPlugin);
+            session.app = app;
+            session.input = None;
+            session.output_changed = 0;
+            session.output_failed = 0;
+        }
     });
 }
 

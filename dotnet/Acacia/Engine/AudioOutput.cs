@@ -64,6 +64,10 @@ public static unsafe partial class Audio
     public static IDisposable OnOutputDeviceChanged(Action callback) => AudioEventDispatcher.OnOutputDeviceChanged(callback);
     public static IDisposable OnOutputDeviceFailed(Action callback) => AudioEventDispatcher.OnOutputDeviceFailed(callback);
 
+    /// <summary>Whether this runtime supports explicit output-device selection. This reports API support, not permission or availability of a particular device. False for offline output or a browser without AudioContext.setSinkId.</summary>
+    public static bool OutputDeviceSelectionSupported => AudioInterop.ReadBool(
+        NativeMethods.acacia_audio_output_device_selection_supported(), "Audio output selection capability read failed");
+
     /// <summary>The fixed mixer format used by DSP samples and PCM taps, including offline rendering; null before a renderer is installed.</summary>
     public static AudioPcmFormat? MixFormat
     {
@@ -107,7 +111,8 @@ public static unsafe partial class Audio
     /// <summary>
     /// Ask for the output to move to <paramref name="deviceId"/>, an <see cref="AudioDeviceInfo.Id"/>, or to the host default
     /// when null. The engine applies it before the next frame and raises <see cref="OnOutputDeviceChanged"/> or
-    /// <see cref="OnOutputDeviceFailed"/>; live voices and mixer state survive device changes. The web has one output and refuses the request.
+    /// <see cref="OnOutputDeviceFailed"/>; live voices and mixer state survive device changes. Browser selection completes
+    /// asynchronously, and rapid pending requests coalesce to the latest target. Permission or device availability can reject a supported request.
     /// </summary>
     public static void SwitchOutputDevice(string? deviceId)
     {

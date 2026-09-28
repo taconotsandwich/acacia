@@ -39,6 +39,12 @@ pub extern "C" fn acacia_audio_resume_session() -> StatusCode {
     }
 }
 
+/// 1 if the runtime supports device selection, 0 otherwise, or 255 without state.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_output_device_selection_supported() -> u8 {
+    status::read(|state| u8::from(state.output_device_selection_supported())).unwrap_or(255)
+}
+
 /// Copy a text of the state out; -1 when the state cannot be read.
 fn copy_state_text(
     text: impl for<'a> FnOnce(&'a AudioState) -> &'a str,

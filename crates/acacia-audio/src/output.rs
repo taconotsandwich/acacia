@@ -20,6 +20,8 @@ mod web_stream;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub(crate) use web::OutputLifetime;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+pub(crate) use web::SelectionCompletion;
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub(crate) use web::resume_session as resume_web_session;
 #[cfg(not(target_arch = "wasm32"))]
 mod lifetime;

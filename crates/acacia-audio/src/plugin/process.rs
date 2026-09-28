@@ -12,6 +12,8 @@ struct ProcessRuntime {
 pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRuntimeHandles {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
     if let Some(runtime) = process.as_mut() {
+        #[cfg(target_arch = "wasm32")]
+        update_selection(runtime);
         let runtime = &mut runtime.handles;
         runtime.generation = runtime.runtime_control.begin_generation();
         let resources = runtime
@@ -30,6 +32,10 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
     }
 
     let runtime_control = AudioRuntimeControl::new();
+    #[cfg(not(target_arch = "wasm32"))]
+    runtime_control
+        .output_selection_supported
+        .store(true, std::sync::atomic::Ordering::Release);
     let generation = runtime_control.begin_generation();
     let diagnostics = AudioDiagnostics::default();
     let mut effective_config = config.clone();
@@ -47,6 +53,10 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
     };
     match opened {
         Ok((stream, resources)) => {
+            #[cfg(target_arch = "wasm32")]
+            {
+                effective_config.output_device = None;
+            }
             effective_config.sample_rate = resources.clock.sample_rate();
             let runtime = AudioRuntimeHandles {
                 command_tx: resources.commands,
@@ -139,6 +149,9 @@ pub(super) fn reopen_output(
         return Ok(runtime.handles.clone());
     }
     let runtime_control = AudioRuntimeControl::new();
+    runtime_control
+        .output_selection_supported
+        .store(true, std::sync::atomic::Ordering::Release);
     let generation = runtime_control.begin_generation();
     let diagnostics = AudioDiagnostics::default();
     let (stream, resources) =
@@ -161,6 +174,42 @@ pub(super) fn reopen_output(
         recovery: Default::default(),
     });
     Ok(handles)
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(super) fn select_web_output(
+    control: &AudioRuntimeControl,
+    generation: u64,
+    device: Option<String>,
+    name: String,
+) -> Result<(), String> {
+    let process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
+    let runtime = process
+        .as_ref()
+        .filter(|runtime| owns(runtime, control, generation))
+        .ok_or_else(|| "the browser output belongs to no current runtime".to_string())?;
+    runtime.output.select_device(generation, device, name)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn update_selection(runtime: &mut ProcessRuntime) -> Option<crate::output::SelectionCompletion> {
+    let completion = runtime.output.take_selection()?;
+    runtime.handles.output = Some(completion.format.clone());
+    runtime.handles.effective_config.output_device = completion.device.clone();
+    Some(completion)
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(super) fn poll_web_selection(
+    control: &AudioRuntimeControl,
+    generation: u64,
+) -> Option<crate::output::SelectionCompletion> {
+    let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
+    update_selection(
+        process
+            .as_mut()
+            .filter(|runtime| owns(runtime, control, generation))?,
+    )
 }
 
 #[cfg(not(target_arch = "wasm32"))]

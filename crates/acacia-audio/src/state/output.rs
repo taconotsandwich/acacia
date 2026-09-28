@@ -28,7 +28,6 @@ impl AudioState {
         self.output = output;
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn set_output_device(&mut self, device: Option<String>) {
         self.runtime_config.output_device = device;
     }
@@ -37,11 +36,12 @@ impl AudioState {
     /// to the host default. The plugin applies it before the next frame's
     /// update and sends `AudioNotice::OutputDeviceChanged` or
     /// `AudioNotice::OutputDeviceFailed`; `output_error` keeps a failure.
-    /// Live voices and mixer state survive device changes. The web has one output and
-    /// refuses the request.
+    /// Live voices and mixer state survive device changes. Browser selection
+    /// completes asynchronously; rapid pending requests coalesce to the latest
+    /// target. Permission or device availability can still reject a supported request.
     pub fn switch_output_device(&mut self, device: Option<&str>) -> Result<(), AudioError> {
         validate_device_request(device)?;
-        if cfg!(target_arch = "wasm32") {
+        if cfg!(target_arch = "wasm32") && !self.output_device_selection_supported() {
             return Err(web_error());
         }
         if self.runtime_control.is_none() {
@@ -50,6 +50,18 @@ impl AudioState {
         self.pending_output_device = Some(device.map(str::to_owned));
         self.output_error = None;
         Ok(())
+    }
+
+    /// Whether this runtime supports explicit output-device selection. False
+    /// without an output runtime or when the browser lacks `AudioContext.setSinkId`.
+    /// This reports API support, not permission or availability of a particular device.
+    pub fn output_device_selection_supported(&self) -> bool {
+        self.runtime_control.as_ref().is_some_and(|control| {
+            control.current_generation() == self.runtime_generation
+                && control
+                    .output_selection_supported
+                    .load(std::sync::atomic::Ordering::Acquire)
+        })
     }
 
     /// The last device-switch or automatic-recovery failure. Cleared by a new
@@ -79,5 +91,5 @@ pub(crate) fn validate_device_request(device: Option<&str>) -> Result<(), AudioE
 }
 
 pub(crate) fn web_error() -> AudioError {
-    AudioError::Device("output device selection is not available on the web".into())
+    AudioError::Device("output device selection is not supported by this browser output".into())
 }

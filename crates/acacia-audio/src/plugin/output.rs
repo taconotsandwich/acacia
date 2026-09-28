@@ -13,6 +13,8 @@ use acacia_ecs::{Command, Commands, ResMut, World};
 /// output keeps running and the error names the one that failed; without a previous device there
 /// is no output until the next request. `AudioState::output_error` keeps
 /// the error.
+/// Browser requests complete asynchronously and report their result through
+/// output notices; returning `Ok` means the request was accepted.
 pub fn switch_audio_output_device(
     world: &mut World,
     device: Option<&str>,
@@ -27,10 +29,28 @@ pub fn switch_audio_output_device(
 #[cfg(target_arch = "wasm32")]
 fn switch_output(world: &mut World, device: Option<&str>) -> Result<(), AudioError> {
     validate_device_request(device)?;
-    if world.get_resource::<AudioState>().is_none() {
-        return Err(AudioError::Device("audio is not installed".into()));
+    let state = world
+        .get_resource::<AudioState>()
+        .ok_or_else(|| AudioError::Device("audio is not installed".into()))?;
+    if world.get_resource::<AudioOutputDisabled>().is_some() {
+        return Err(AudioError::Device("audio output is disabled".into()));
     }
-    Err(crate::state::output::web_error())
+    let (control, generation) = state
+        .runtime_lifecycle()
+        .ok_or_else(|| AudioError::Device("audio has no output runtime".into()))?;
+    if !state.output_device_selection_supported() {
+        return Err(crate::state::output::web_error());
+    }
+    let name = device
+        .and_then(|id| {
+            world
+                .get_resource::<crate::AudioDevices>()?
+                .find(crate::AudioDeviceKind::Output, id)
+        })
+        .map(|entry| entry.name)
+        .unwrap_or_else(|| device.unwrap_or("Default audio output").to_owned());
+    process::select_web_output(&control, generation, device.map(str::to_owned), name)
+        .map_err(AudioError::Device)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -161,6 +181,8 @@ pub(crate) fn audio_output_switch(
     mut commands: Commands<'_>,
 ) {
     if let Some(mut state) = state {
+        #[cfg(target_arch = "wasm32")]
+        commands.add(PollWebSelection);
         if let Some(device) = state.take_output_request() {
             commands.add(SwitchOutputDevice { device });
         } else {
@@ -176,11 +198,44 @@ struct SwitchOutputDevice {
 
 impl Command for SwitchOutputDevice {
     fn apply(self: Box<Self>, world: &mut World) {
-        let notice = match switch_audio_output_device(world, self.device.as_deref()) {
-            Ok(()) => AudioNotice::OutputDeviceChanged,
-            Err(_) => AudioNotice::OutputDeviceFailed,
+        match switch_audio_output_device(world, self.device.as_deref()) {
+            Ok(()) => {
+                #[cfg(not(target_arch = "wasm32"))]
+                world.send_event(AudioNotice::OutputDeviceChanged);
+            }
+            Err(_) => {
+                world.send_event(AudioNotice::OutputDeviceFailed);
+            }
         };
-        world.send_event(notice);
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+struct PollWebSelection;
+
+#[cfg(target_arch = "wasm32")]
+impl Command for PollWebSelection {
+    fn apply(self: Box<Self>, world: &mut World) {
+        let Some(state) = world.get_resource_mut::<AudioState>() else {
+            return;
+        };
+        let Some((control, generation)) = state.runtime_lifecycle() else {
+            return;
+        };
+        let Some(completion) = process::poll_web_selection(&control, generation) else {
+            return;
+        };
+        state.set_output_format(Some(completion.format));
+        state.set_output_device(completion.device);
+        if completion.generation == generation {
+            let notice = if completion.error.is_some() {
+                AudioNotice::OutputDeviceFailed
+            } else {
+                AudioNotice::OutputDeviceChanged
+            };
+            state.set_output_error(completion.error);
+            world.send_event(notice);
+        }
     }
 }
 

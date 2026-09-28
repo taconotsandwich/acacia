@@ -25,6 +25,7 @@ public class AudioOutputTests
     public void WithoutAWorld_EveryCallThrows()
     {
         Assert.Throws<InvalidOperationException>(() => Audio.OutputFormat);
+        Assert.Throws<InvalidOperationException>(() => Audio.OutputDeviceSelectionSupported);
         Assert.Throws<InvalidOperationException>(() => Audio.MixFormat);
         Assert.Throws<InvalidOperationException>(() => Audio.SessionState);
         Assert.Throws<InvalidOperationException>(() => Audio.SessionError);

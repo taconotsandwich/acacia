@@ -8,6 +8,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use wasm_bindgen::{JsCast, closure::Closure};
 
+mod selection;
+pub(crate) use selection::SelectionCompletion;
+
 thread_local! {
     static OUTPUTS: RefCell<HashMap<u64, WebOutput>> = RefCell::new(HashMap::new());
 }
@@ -18,6 +21,7 @@ type EventListener = Closure<dyn FnMut(web_sys::Event)>;
 pub(crate) struct OutputLifetime {
     id: u64,
     closed: Arc<AtomicBool>,
+    completed: Arc<std::sync::Mutex<Option<SelectionCompletion>>>,
 }
 
 type ActivationListener = (&'static str, EventListener);
@@ -30,6 +34,7 @@ struct WebOutput {
     listeners: Vec<ActivationListener>,
     observer: Option<Closure<dyn FnMut()>>,
     interval: Option<i32>,
+    selection: Rc<selection::Selection>,
 }
 
 impl OutputLifetime {
@@ -41,11 +46,24 @@ impl OutputLifetime {
     ) -> Result<(Self, OutputResources), String> {
         let window = web_sys::window()
             .ok_or_else(|| "audio output must be opened on the browser main thread".to_string())?;
-        let (output, resources) = AudioOutputStream::open(config, diagnostics, control, clock)?;
+        let (output, mut resources) =
+            AudioOutputStream::open(config, diagnostics, control.clone(), clock)?;
         let output = Rc::new(output);
         let id = NEXT_OUTPUT.fetch_add(1, Ordering::Relaxed);
         let session = resources.clock.session.clone();
         let closed = Arc::new(AtomicBool::new(false));
+        // CPAL's synthetic browser identifier is not an enumerateDevices id.
+        // The context starts on the browser default; a configured device is
+        // selected asynchronously and only reported after its promise resolves.
+        resources.format.device_id.clear();
+        resources.format.device_name = "Default audio output".into();
+        let selection = selection::Selection::new(
+            output._stream.stream().context().clone(),
+            control.clone(),
+            closed.clone(),
+            resources.format.clone(),
+        );
+        let completed = selection.completed.clone();
         let mut owned = WebOutput {
             id,
             session: session.clone(),
@@ -54,6 +72,7 @@ impl OutputLifetime {
             listeners: Vec::new(),
             observer: None,
             interval: None,
+            selection: selection.clone(),
         };
         for event in ["pointerdown", "keydown"] {
             let session = session.clone();
@@ -78,6 +97,7 @@ impl OutputLifetime {
                 release(id);
                 return;
             }
+            selection.refresh_support();
             if super::observe_web_output_clock(
                 &mut previous,
                 output._stream.stream().now(),
@@ -106,7 +126,42 @@ impl OutputLifetime {
         owned.observer = Some(observer);
         owned.session.attach_web_output(id);
         OUTPUTS.with(|outputs| outputs.borrow_mut().insert(id, owned));
-        Ok((Self { id, closed }, resources))
+        let lifetime = Self {
+            id,
+            closed,
+            completed,
+        };
+        if let Some(device) = &config.output_device {
+            lifetime.select_device(
+                control.current_generation(),
+                Some(device.clone()),
+                device.clone(),
+            )?;
+        }
+        Ok((lifetime, resources))
+    }
+
+    pub(crate) fn select_device(
+        &self,
+        generation: u64,
+        device: Option<String>,
+        name: String,
+    ) -> Result<(), String> {
+        OUTPUTS.with(|outputs| {
+            let outputs = outputs.borrow();
+            let output = outputs
+                .get(&self.id)
+                .ok_or_else(|| "browser output selection requires its owner thread".to_string())?;
+            output.selection.request(generation, device, name);
+            Ok(())
+        })
+    }
+
+    pub(crate) fn take_selection(&self) -> Option<SelectionCompletion> {
+        self.completed
+            .lock()
+            .expect("browser output selection")
+            .take()
     }
 }
 

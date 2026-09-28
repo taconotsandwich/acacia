@@ -2101,6 +2101,12 @@ returns = "StatusCode"
 params = []
 
 [[functions]]
+name = "acacia_audio_output_device_selection_supported"
+package = "acacia-audio"
+returns = "u8"
+params = []
+
+[[functions]]
 name = "acacia_audio_get_output_format"
 package = "acacia-audio"
 returns = "i32"

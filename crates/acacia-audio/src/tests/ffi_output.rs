@@ -9,7 +9,8 @@ use acacia_scripting_core::{FfiAudioNotice, FfiAudioOutputFormat, FfiAudioPcmFor
 use crate::ffi::{
     acacia_audio_get_mix_format, acacia_audio_get_output_device_id,
     acacia_audio_get_output_device_name, acacia_audio_get_output_error,
-    acacia_audio_get_output_format, acacia_audio_poll_notices, acacia_audio_switch_output_device,
+    acacia_audio_get_output_format, acacia_audio_output_device_selection_supported,
+    acacia_audio_poll_notices, acacia_audio_switch_output_device,
 };
 use crate::output::AudioOutputFormat;
 use crate::plugin::output::audio_output_switch;
@@ -76,6 +77,7 @@ fn a_disabled_output_reports_nothing_open_and_fails_the_default_request() {
     let mut app = offline_app();
     bound(&mut app.world, || {
         assert_eq!(format(), Ok(None));
+        assert_eq!(acacia_audio_output_device_selection_supported(), 0);
         assert_eq!(text(acacia_audio_get_output_device_id), "");
         assert_eq!(text(acacia_audio_get_output_device_name), "");
         assert_eq!(text(acacia_audio_get_output_error), "");
@@ -197,6 +199,7 @@ fn a_missing_device_keeps_its_text_and_an_open_output_crosses_with_its_format() 
 #[test]
 fn unavailable_state_reports_failure_on_every_export_without_writing() {
     assert_eq!(format(), Err(()));
+    assert_eq!(acacia_audio_output_device_selection_supported(), 255);
     assert_eq!(
         // SAFETY: a null buffer with capacity 0 only asks for the length.
         unsafe { acacia_audio_get_output_device_id(null_mut(), 0) },
@@ -214,4 +217,18 @@ fn unavailable_state_reports_failure_on_every_export_without_writing() {
         unsafe { acacia_audio_switch_output_device(null(), 0) },
         StatusCode::InternalError
     );
+}
+
+#[test]
+fn selection_capability_expires_with_the_output_runtime() {
+    let (mut app, control, generation, _rx) = app_with_dead_runtime();
+    bound(&mut app.world, || {
+        assert_eq!(acacia_audio_output_device_selection_supported(), 0);
+        control
+            .output_selection_supported
+            .store(true, std::sync::atomic::Ordering::Release);
+        assert_eq!(acacia_audio_output_device_selection_supported(), 1);
+        control.retire(generation);
+        assert_eq!(acacia_audio_output_device_selection_supported(), 0);
+    });
 }

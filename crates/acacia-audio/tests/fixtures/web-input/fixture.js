@@ -9,7 +9,7 @@ globalThis.AudioContext = class extends NativeContext {
   }
 };
 let outputContext;
-const { default: init, boot, tick, status, start_capture, stop_capture, end_session, request_permission, resume_audio, pause_mixer, watch_devices, refresh_devices, start_output_tone } = await import('./pkg/acacia_audio_web_input.js');
+const { default: init, boot, tick, status, start_capture, stop_capture, end_session, request_permission, resume_audio, pause_mixer, watch_devices, refresh_devices, start_output_tone, switch_output_device, replace_runtime } = await import('./pkg/acacia_audio_web_input.js');
 await init();
 const params = new URLSearchParams(location.search);
 const channels = Number(params.get('channels') ?? 1);
@@ -21,8 +21,8 @@ const noise = Number(params.get('noise') ?? 0);
 const gain = Number(params.get('gain') ?? 0);
 let stopTimer;
 let startError = null;
-function start() {
-  boot();
+function start(device) {
+  boot(device);
   outputContext = contexts.at(-1);
   clearTimeout(stopTimer);
   stopTimer = setTimeout(end, 90000);
@@ -56,6 +56,7 @@ globalThis.audioAcceptance = {
   read, watchDevices: watch_devices, refreshDevices: refresh_devices,
   suspendOutput: () => outputContext.suspend(), resumeOutput: resume_audio,
   pauseMixer: pause_mixer, startOutputTone: start_output_tone,
+  switchOutput: switch_output_device, replaceRuntime: replace_runtime, tick,
   outputContext: () => outputContext, contexts: () => contexts,
   start, end,
 };
