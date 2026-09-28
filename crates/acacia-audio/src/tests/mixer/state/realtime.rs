@@ -8,6 +8,9 @@ use crate::stream::{
 use crate::test_allocation::measure_memory_operations;
 use std::time::{Duration, Instant};
 
+#[path = "realtime/timing.rs"]
+mod timing;
+
 const RATE: u32 = 48_000;
 const FRAMES: usize = 512;
 const PHYSICAL: usize = 64;
@@ -181,17 +184,29 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
         let mut maximum_callback = 0;
         let mut maximum_apply = Duration::ZERO;
         let mut total = Duration::ZERO;
+        let mut timings = Vec::with_capacity(128);
         for callback in 0..128 {
+            let cpu_start = timing::thread_cpu();
             let frame_start = Instant::now();
+            let mut apply = Duration::ZERO;
             let count = if callback == 0 { PHYSICAL } else { 17 };
             let operations = measure_memory_operations(|| {
                 for command in commands.by_ref().take(count) {
                     mixer.apply_command(command).unwrap();
                 }
-                maximum_apply = maximum_apply.max(frame_start.elapsed());
+                apply = frame_start.elapsed();
+                maximum_apply = maximum_apply.max(apply);
                 mixer.render(&mut output, FRAMES, 2, RATE);
             });
             let elapsed = frame_start.elapsed();
+            let cpu = cpu_start
+                .zip(timing::thread_cpu())
+                .map(|(start, end)| end.saturating_sub(start));
+            timings.push(timing::Callback {
+                wall: elapsed,
+                apply,
+                cpu,
+            });
             if elapsed > maximum {
                 maximum = elapsed;
                 maximum_callback = callback;
@@ -216,6 +231,7 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
         assert!(commands.next().is_none());
         let stats = diagnostics.snapshot();
         let rms = (energy / (128 * FRAMES * 2) as f64).sqrt();
+        timing::report(&timings, maximum_callback);
         println!(
             "REALTIME_STAGES max_callback={maximum_callback} max_apply_ms={:.3} mean_ms={:.3}",
             maximum_apply.as_secs_f64() * 1000.0,
