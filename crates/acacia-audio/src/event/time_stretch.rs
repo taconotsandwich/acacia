@@ -23,23 +23,32 @@ pub(super) fn validate(
 impl EventInstance {
     /// Desired local controls. Nested parent tempo multiplies this tempo and
     /// parent transposition adds semitones, clamped to the supported ranges.
+    /// Parameter-driven transposition curves add to these controls during
+    /// event updates without changing the returned base values.
     /// Processing quality always belongs to the leaf event.
     pub fn time_stretch(&self) -> TimeStretchOptions {
         self.time_stretch
     }
-
-    pub(super) fn effective_time_stretch(&self) -> TimeStretchOptions {
-        TimeStretchOptions {
-            tempo: (self.time_stretch.tempo * self.inherited.tempo).clamp(0.25, 4.0),
-            transpose_semitones: (self.time_stretch.transpose_semitones
-                + self.inherited.transpose_semitones)
-                .clamp(-24.0, 24.0),
-            quality: self.time_stretch.quality,
-        }
-    }
 }
 
 impl AudioEvents {
+    pub(super) fn effective_time_stretch(&self, instance: &EventInstance) -> TimeStretchOptions {
+        let transpose = f64::from(instance.time_stretch.transpose_semitones)
+            + f64::from(instance.inherited.transpose_semitones)
+            + instance
+                .definition
+                .automation
+                .iter()
+                .filter(|curve| curve.target == super::AutomationTarget::Transposition)
+                .map(|curve| f64::from(self.evaluate_automation(instance, curve)))
+                .sum::<f64>();
+        TimeStretchOptions {
+            tempo: (instance.time_stretch.tempo * instance.inherited.tempo).clamp(0.25, 4.0),
+            transpose_semitones: transpose.clamp(-24.0, 24.0) as f32,
+            quality: instance.time_stretch.quality,
+        }
+    }
+
     /// Update independent tempo and musical transposition for current and
     /// future voices. Updates retry when the render command queue is full.
     /// Choose quality before starting; it cannot change while an event runs.

@@ -81,6 +81,19 @@ fn evaluate_interpolates_linearly_between_points() {
     assert_eq!(curve.evaluate(2.0), 1.0);
 }
 
+#[test]
+fn finite_wide_parameter_and_output_ranges_interpolate_without_overflow() {
+    let curve = Automation::new(
+        "pitch",
+        AutomationTarget::Transposition,
+        vec![(-f32::MAX, -f32::MAX), (f32::MAX, f32::MAX)],
+    )
+    .unwrap();
+    assert_eq!(curve.evaluate(0.0), 0.0);
+    assert_eq!(curve.evaluate(f32::MAX / 2.0), f32::MAX / 2.0);
+    assert_eq!(curve.evaluate(-f32::MAX / 2.0), -f32::MAX / 2.0);
+}
+
 /// One to seven points with distinct, sorted, exactly representable x.
 fn curve_strategy() -> impl Strategy<Value = Vec<(f32, f32)>> {
     prop::collection::btree_set(-1000i32..1000, 1..8).prop_flat_map(|xs| {

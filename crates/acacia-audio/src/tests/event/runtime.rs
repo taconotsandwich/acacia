@@ -37,6 +37,8 @@ mod timing;
 mod transition_schedule;
 #[path = "runtime/transitions.rs"]
 mod transitions;
+#[path = "runtime/transposition_mapping.rs"]
+mod transposition_mapping;
 
 struct Harness {
     events: AudioEvents,

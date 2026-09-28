@@ -1,6 +1,6 @@
 use super::instance::EventInstance;
 use super::runtime::AudioEvents;
-use super::{AutomationTarget, BuiltinParameter, ParameterFlags};
+use super::{Automation, AutomationTarget, BuiltinParameter, ParameterFlags};
 use crate::config::SendTap;
 use crate::{AudioError, AudioMixer, Placement};
 
@@ -13,26 +13,11 @@ impl AudioEvents {
         let mut volume = instance.volume;
         let mut playback_rate = instance.playback_rate;
         for automation in &instance.definition.automation {
-            let value = if let Some((index, definition)) =
-                instance.parameter_definition(&automation.parameter)
-            {
-                if definition.flags.contains(ParameterFlags::GLOBAL) {
-                    self.global_parameter(&automation.parameter)
-                        .unwrap_or_default()
-                } else {
-                    instance.parameters[index].read(&definition.kind)
-                }
-            } else {
-                let index = BuiltinParameter::ALL
-                    .iter()
-                    .position(|p| p.name() == automation.parameter)
-                    .expect("validated automation parameter");
-                instance.builtins[index]
-            };
-            let value = automation.evaluate(value);
+            let value = self.evaluate_automation(instance, automation);
             match &automation.target {
                 AutomationTarget::Volume => volume *= value.max(0.0),
                 AutomationTarget::PlaybackRate => playback_rate *= value.max(1.0 / 16.0),
+                AutomationTarget::Transposition => {}
                 AutomationTarget::EffectParam { slot, index } => {
                     let bus = mixer
                         .find_bus(&instance.definition.bus)
@@ -77,6 +62,30 @@ impl AudioEvents {
                 as f32,
             (playback_rate * instance.inherited.playback_rate).clamp(1.0 / 16.0, 4.0),
         ))
+    }
+
+    pub(super) fn evaluate_automation(
+        &self,
+        instance: &EventInstance,
+        automation: &Automation,
+    ) -> f32 {
+        let value = if let Some((index, definition)) =
+            instance.parameter_definition(&automation.parameter)
+        {
+            if definition.flags.contains(ParameterFlags::GLOBAL) {
+                self.global_parameter(&automation.parameter)
+                    .unwrap_or_default()
+            } else {
+                instance.parameters[index].read(&definition.kind)
+            }
+        } else {
+            let index = BuiltinParameter::ALL
+                .iter()
+                .position(|p| p.name() == automation.parameter)
+                .expect("validated automation parameter");
+            instance.builtins[index]
+        };
+        automation.evaluate(value)
     }
 
     pub fn update_spatial(

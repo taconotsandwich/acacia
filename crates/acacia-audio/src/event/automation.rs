@@ -8,8 +8,17 @@ use crate::error::AudioError;
 pub enum AutomationTarget {
     Volume,
     PlaybackRate,
-    EffectParam { slot: u8, index: u8 },
-    SendLevel { target_bus: String },
+    /// Semitone offset added to local and inherited transposition. Uses the
+    /// named event/global parameter or built-in (including Speed), evaluated
+    /// during event updates; the final pitch is clamped to -24..24.
+    Transposition,
+    EffectParam {
+        slot: u8,
+        index: u8,
+    },
+    SendLevel {
+        target_bus: String,
+    },
 }
 
 /// Piecewise-linear curve from a parameter value to a target property.
@@ -54,10 +63,12 @@ impl Automation {
         for pair in self.points.windows(2) {
             let ((x0, y0), (x1, y1)) = (pair[0], pair[1]);
             if x < x1 {
-                let t = (x - x0) / (x1 - x0);
+                let t = (f64::from(x) - f64::from(x0)) / (f64::from(x1) - f64::from(x0));
                 // Clamping keeps rounding from pushing the value past the
                 // segment ends, which keeps the curve monotone across a point.
-                return (y0 + (y1 - y0) * t).clamp(y0.min(y1), y0.max(y1));
+                return (f64::from(y0) + (f64::from(y1) - f64::from(y0)) * t)
+                    .clamp(f64::from(y0.min(y1)), f64::from(y0.max(y1)))
+                    as f32;
             }
         }
         last.1

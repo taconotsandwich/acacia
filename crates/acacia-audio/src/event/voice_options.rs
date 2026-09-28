@@ -5,6 +5,7 @@ pub(super) struct EventVoiceOptions {
     pub bus: BusId,
     pub volume: f32,
     pub playback_rate: f32,
+    pub time_stretch: crate::TimeStretchOptions,
     pub seconds: f64,
     pub at: u64,
     pub fade: Fade,
@@ -21,7 +22,7 @@ impl EventVoiceOptions {
     ) -> PlayOptions {
         let playback_rate = (self.playback_rate * layer.map_or(1.0, |layer| layer.playback_rate))
             .clamp(1.0 / 16.0, 4.0);
-        let time_stretch = instance.effective_time_stretch();
+        let time_stretch = self.time_stretch;
         PlayOptions {
             time_stretch,
             preset: Some(crate::VoicePreset {

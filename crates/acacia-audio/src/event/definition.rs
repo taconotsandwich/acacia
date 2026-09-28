@@ -210,6 +210,16 @@ impl AudioEventDefinition {
     /// An event parameter may shadow a built-in name.
     fn validate_automation(&self) -> Result<(), AudioError> {
         for (index, automation) in self.automation.iter().enumerate() {
+            if automation.target == super::AutomationTarget::Transposition
+                && matches!(
+                    self.instrument,
+                    Instrument::Command { .. } | Instrument::Snapshot { .. }
+                )
+            {
+                return Err(AudioError::InvalidEvent(format!(
+                    "automation[{index}].target: this instrument has no audio to transpose"
+                )));
+            }
             let name = automation.parameter.as_str();
             let defined = self
                 .parameters

@@ -160,7 +160,7 @@ impl AudioEvents {
             .snapshot(sample, beat.sample_rate());
         let layered = matches!(instance.definition.instrument, Instrument::Layered { .. });
         let paused = instance.paused();
-        let time_stretch = instance.effective_time_stretch();
+        let time_stretch = self.effective_time_stretch(instance);
         let placement = instance.inherited.placement.or(instance.placement);
         for voice in instance
             .voices
@@ -261,6 +261,7 @@ impl AudioEvents {
                 .find_bus(&instance.definition.bus)
                 .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?;
             let options = super::voice_options::EventVoiceOptions {
+                time_stretch,
                 bus,
                 volume,
                 playback_rate,

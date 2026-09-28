@@ -142,6 +142,7 @@ impl AudioEvents {
             instance.seek = None;
         }
         let (volume, playback_rate) = self.apply_automation(instance, mixer)?;
+        let time_stretch = self.effective_time_stretch(instance);
         let child = self
             .instances
             .get_mut(&child_id)
@@ -154,8 +155,8 @@ impl AudioEvents {
             ),
             volume,
             playback_rate,
-            tempo: instance.effective_time_stretch().tempo,
-            transpose_semitones: instance.effective_time_stretch().transpose_semitones,
+            tempo: time_stretch.tempo,
+            transpose_semitones: time_stretch.transpose_semitones,
             paused: instance.paused(),
             placement: instance.inherited.placement.or(instance.placement),
         };

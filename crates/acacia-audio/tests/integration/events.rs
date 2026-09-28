@@ -27,10 +27,14 @@ fn asset() -> u64 {
 }
 
 fn asset_with_effects(effects: Vec<EffectPreset>) -> u64 {
-    let definition = AudioEventDefinition {
+    configured_asset(|definition| definition.effects = effects)
+}
+
+fn configured_asset(configure: impl FnOnce(&mut AudioEventDefinition)) -> u64 {
+    let mut definition = AudioEventDefinition {
         time_stretch: Default::default(),
         concurrency: Vec::new(),
-        effects,
+        effects: Vec::new(),
         sends: Vec::new(),
         modulators: Vec::new(),
         spatializer: None,
@@ -66,6 +70,7 @@ fn asset_with_effects(effects: Vec<EffectPreset>) -> u64 {
         fade_in: Fade::NONE,
         fade_out: Fade::NONE,
     };
+    configure(&mut definition);
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     assert!(handle.set_loaded(definition));

@@ -102,7 +102,7 @@ public sealed class AudioEventInstance : IDisposable
         }
     }
 
-    /// <summary>Desired local processing controls. Parent tempo multiplies and transposition adds; leaf quality remains fixed while running. Updates retry on queue backpressure.</summary>
+    /// <summary>Desired local processing controls. Parent tempo multiplies and transposition adds; authored parameter transposition curves add semitones during event updates without changing these base values. Leaf quality remains fixed while running. Updates retry on queue backpressure.</summary>
     public unsafe AudioTimeStretchOptions TimeStretch
     {
         get

@@ -49,6 +49,7 @@ impl AudioEvents {
         );
         let seek = instance.seek.unwrap_or(0.0);
         let options = super::voice_options::EventVoiceOptions {
+            time_stretch: self.effective_time_stretch(instance),
             bus,
             volume,
             playback_rate,

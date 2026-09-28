@@ -67,6 +67,7 @@ impl AudioEvents {
             source.definition.instrument,
             super::Instrument::Nested { .. }
         ) {
+            let time_stretch = self.effective_time_stretch(source);
             let child = self.instances.get_mut(&child).expect("created child");
             child.inherited = super::nested::InheritedControls {
                 ducking: source.ducking_envelope(
@@ -79,8 +80,8 @@ impl AudioEvents {
                 playback_rate: (source.playback_rate * source.inherited.playback_rate)
                     .clamp(1.0 / 16.0, 4.0),
                 paused: source.paused(),
-                tempo: source.effective_time_stretch().tempo,
-                transpose_semitones: source.effective_time_stretch().transpose_semitones,
+                tempo: time_stretch.tempo,
+                transpose_semitones: time_stretch.transpose_semitones,
                 placement: source.inherited.placement.or(source.placement),
             };
             child.position = source.position;
