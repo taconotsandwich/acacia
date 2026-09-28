@@ -4,6 +4,23 @@ use crate::AudioCommand;
 impl MixerEngine {
     pub(super) fn apply_effect_command(&mut self, command: AudioCommand) {
         match command {
+            AudioCommand::MoveEffect {
+                target,
+                slot,
+                position,
+            } => {
+                let chain = match target {
+                    crate::EffectTarget::Voice(voice) => {
+                        self.voice_mut(&voice).map(|v| &mut v.effects)
+                    }
+                    crate::EffectTarget::Bus(bus) => {
+                        self.graph.find_bus_mut(bus).map(|b| &mut b.effects)
+                    }
+                };
+                if let Some(chain) = chain {
+                    let _ = chain.order.move_to(slot, position);
+                }
+            }
             AudioCommand::SetVoicePreset {
                 mut time_stretch,
                 modulators,

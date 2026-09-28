@@ -197,6 +197,7 @@ impl AudioState {
             automation: Default::default(),
             pcm: std::array::from_fn(|_| None),
             sends: preset.sends,
+            effect_order: preset.chain.order,
             effects: preset.controls,
             monitor: monitor.clone(),
             clip: source.clip().cloned(),

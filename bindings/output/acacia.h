@@ -2308,6 +2308,8 @@ int32_t acacia_audio_vca_get_name(uint32_t vca, uint8_t* out, int32_t capacity);
 float acacia_audio_vca_get_volume(uint32_t vca);
 acacia_status_code acacia_audio_vca_set_volume(uint32_t vca, float volume, uint32_t fade_ms, uint8_t shape);
 acacia_status_code acacia_audio_bus_add_effect(uint32_t bus, uint8_t kind, acacia_audio_effect_handle* out);
+int32_t acacia_audio_effect_get_position(acacia_audio_effect_handle effect);
+acacia_status_code acacia_audio_effect_move(acacia_audio_effect_handle effect, uint32_t position);
 acacia_status_code acacia_audio_effect_remove(acacia_audio_effect_handle effect);
 acacia_status_code acacia_audio_effect_set_param(acacia_audio_effect_handle effect, uint32_t index, float value);
 float acacia_audio_effect_get_param(acacia_audio_effect_handle effect, uint32_t index);

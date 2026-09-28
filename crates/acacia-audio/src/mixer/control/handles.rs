@@ -9,6 +9,7 @@ pub enum EffectTarget {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct EffectHandle {
     pub target: EffectTarget,
+    /// Stable storage slot for this installation, independent of processing position.
     pub slot: usize,
     pub generation: u64,
 }
@@ -45,6 +46,28 @@ impl AudioMixer {
             EffectTarget::Bus(bus) => Ok((bus, handle.slot)),
             EffectTarget::Voice(_) => unreachable!("validated bus effect"),
         }
+    }
+
+    /// Zero-based processing position, independent of the handle's storage slot.
+    pub fn effect_position(&self, handle: EffectHandle) -> Option<usize> {
+        let (bus, slot) = self.validate_effect_handle(handle).ok()?;
+        self.bus(bus)?.effect_order.position(slot)
+    }
+
+    /// Move to a zero-based position within the occupied chain. The handle,
+    /// processor history, bypass, parameter bindings and meters are preserved.
+    pub fn move_effect(&mut self, handle: EffectHandle, position: usize) -> Result<(), AudioError> {
+        let (bus, slot) = self.validate_effect_handle(handle)?;
+        let index = self.bus_index(bus)?;
+        let mut order = self.buses[index].effect_order;
+        order.move_to(slot, position)?;
+        self.sender.send(AudioCommand::MoveEffect {
+            target: handle.target,
+            slot,
+            position,
+        })?;
+        self.buses[index].effect_order = order;
+        Ok(())
     }
 
     pub fn effect_count(&self, bus: BusId) -> Result<usize, AudioError> {

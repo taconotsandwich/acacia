@@ -4,6 +4,8 @@ use crate::mixer::cost::Stopwatch;
 use crate::mixer::effect_meter::EffectMeter;
 use std::fmt;
 
+mod order;
+pub(crate) use order::EffectOrder;
 mod parameters;
 pub use parameters::PreparedEffect;
 
@@ -18,6 +20,7 @@ pub(crate) struct ProcessBlock {
 }
 
 pub struct EffectChain {
+    pub(crate) order: EffectOrder,
     pub(crate) slots: [Option<PreparedEffect>; MAX_EFFECTS],
     pub(crate) bypass: [bool; MAX_EFFECTS],
 }
@@ -26,9 +29,10 @@ impl fmt::Debug for EffectChain {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_list()
             .entries(
-                self.slots
+                self.order
+                    .slots()
                     .iter()
-                    .map(|slot| slot.as_ref().map(|e| e.processor.name())),
+                    .map(|&slot| self.slots[slot].as_ref().map(|e| e.processor.name())),
             )
             .finish()
     }
@@ -37,6 +41,7 @@ impl fmt::Debug for EffectChain {
 impl Default for EffectChain {
     fn default() -> Self {
         Self {
+            order: EffectOrder::default(),
             slots: std::array::from_fn(|_| None),
             bypass: [false; MAX_EFFECTS],
         }
@@ -45,7 +50,10 @@ impl Default for EffectChain {
 
 impl EffectChain {
     pub(crate) fn from_config(config: &[DspEffectConfig], limits: RenderLimits, rate: u32) -> Self {
-        let mut chain = Self::default();
+        let mut chain = Self {
+            order: EffectOrder::from_count(config.len()),
+            ..Self::default()
+        };
         for (slot, config) in chain.slots.iter_mut().zip(config) {
             *slot = Some(PreparedEffect::new(config.build(
                 limits.max_frames,
@@ -65,8 +73,9 @@ impl EffectChain {
         meters: Option<&[EffectMeter; MAX_EFFECTS]>,
         modulation: Option<&crate::voice::effect_modulation::EffectModulationBlock>,
     ) {
-        for (index, (slot, bypass)) in self.slots.iter_mut().zip(self.bypass).enumerate() {
-            if let Some(effect) = slot {
+        for &index in self.order.slots() {
+            let bypass = self.bypass[index];
+            if let Some(effect) = &mut self.slots[index] {
                 let stopwatch = Stopwatch::start();
                 if !bypass {
                     effect.process(
@@ -137,6 +146,7 @@ impl EffectChain {
         if let (Some(next), Some(previous)) = (&mut next, &mut self.slots[slot]) {
             next.inherit_automation(previous);
         }
+        self.order.install(slot, next.is_some());
         std::mem::replace(&mut self.slots[slot], next)
     }
 

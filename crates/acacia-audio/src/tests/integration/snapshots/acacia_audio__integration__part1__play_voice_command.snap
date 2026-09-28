@@ -97,16 +97,7 @@ PlayVoice {
             None,
             None,
         ],
-        effects: [
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-        ],
+        effects: [],
         sends: [
             None,
             None,

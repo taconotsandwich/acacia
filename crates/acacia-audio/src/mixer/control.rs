@@ -106,6 +106,7 @@ pub struct BusInfo {
     pub muted: bool,
     pub soloed: bool,
     pub paused: bool,
+    effect_order: crate::dsp::chain::EffectOrder,
     pub effects: [Option<EffectControl>; MAX_EFFECTS],
     meter: Arc<BusMeter>,
     pcm: [Option<Arc<crate::pcm::Shared>>; crate::pcm::MAX_SUBSCRIPTIONS],
@@ -215,6 +216,7 @@ impl AudioMixer {
                     muted: false,
                     soloed: false,
                     paused: false,
+                    effect_order: crate::dsp::chain::EffectOrder::from_count(effects.len()),
                     effects: std::array::from_fn(|slot| {
                         effects.get(slot).map(|config| {
                             EffectControl::from_effect(

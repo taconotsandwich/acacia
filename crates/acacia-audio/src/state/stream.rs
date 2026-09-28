@@ -163,6 +163,7 @@ impl AudioState {
                 automation: Default::default(),
                 pcm: std::array::from_fn(|_| None),
                 sends: [None; crate::voice::routing::MAX_VOICE_SENDS],
+                effect_order: Default::default(),
                 effects: std::array::from_fn(|_| None),
                 monitor: monitor.clone(),
                 clip: None,

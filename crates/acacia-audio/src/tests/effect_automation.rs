@@ -1,6 +1,9 @@
 use crate::*;
 use std::sync::Arc;
 
+#[path = "effect_automation/order.rs"]
+mod order;
+
 struct Harness {
     audio: AudioState,
     mixer: AudioMixer,

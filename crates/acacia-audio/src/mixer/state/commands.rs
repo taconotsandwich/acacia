@@ -327,6 +327,7 @@ impl MixerEngine {
             | AudioCommand::SetVoiceEffect { .. }
             | AudioCommand::SetVoiceEffectParam { .. }
             | AudioCommand::SetVoiceEffectBypass { .. }
+            | AudioCommand::MoveEffect { .. }
             | AudioCommand::SetVoicePreset { .. }) => self.apply_effect_command(command),
             AudioCommand::SetBusAnalyzer {
                 bus,

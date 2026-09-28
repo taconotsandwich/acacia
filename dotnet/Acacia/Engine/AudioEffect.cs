@@ -24,7 +24,28 @@ public readonly partial record struct AudioEffect
     }
 
     public ulong Generation => RequireHandle().Generation;
+    /// <summary>Stable storage slot; use Position for the current processing order.</summary>
     public int Slot => (int)RequireHandle().Slot;
+    /// <summary>Zero-based processing position among the occupied effects.</summary>
+    public int Position
+    {
+        get
+        {
+            int position = NativeMethods.acacia_audio_effect_get_position(RequireHandle());
+            if (position < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio effect position read failed"));
+            return position;
+        }
+    }
+
+    /// <summary>Reorder without changing this handle or resetting processing state.</summary>
+    public void MoveTo(int position)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(position);
+        AudioInterop.Check(NativeMethods.acacia_audio_effect_move(RequireHandle(), (uint)position),
+            "Audio effect move failed");
+    }
+
     public AudioBus Bus => TargetKind == AudioEffectTargetKind.Bus
         ? AudioMixer.GetBus(new AudioBusId(_handle.TargetId))
         : throw new InvalidOperationException("This effect belongs to a voice.");

@@ -466,6 +466,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_voice_get_effect,
         acacia_audio_voice_get_effect_count,
         acacia_audio_bus_get_effect,
+        acacia_audio_effect_get_position,
+        acacia_audio_effect_move,
         acacia_audio_effect_remove,
         acacia_audio_effect_set_param,
         acacia_audio_effect_get_param,

@@ -53,6 +53,7 @@ pub(crate) struct TrackedVoice {
     pub(crate) pcm: [Option<Arc<crate::pcm::Shared>>; crate::pcm::MAX_SUBSCRIPTIONS],
     pub(crate) monitor: crate::VoiceMonitor,
     pub(crate) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+    pub(crate) effect_order: crate::dsp::chain::EffectOrder,
     pub(crate) effects:
         [Option<crate::mixer::control::EffectControl>; crate::dsp::chain::MAX_EFFECTS],
     /// The clip behind the voice; a live stream has none.

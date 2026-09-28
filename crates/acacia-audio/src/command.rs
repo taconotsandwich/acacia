@@ -339,6 +339,11 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         send: crate::VoiceSend,
     },
+    MoveEffect {
+        target: crate::EffectTarget,
+        slot: usize,
+        position: usize,
+    },
     SetVoiceEffect {
         voice_id: VoiceId,
         slot: usize,

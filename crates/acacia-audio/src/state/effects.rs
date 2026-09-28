@@ -49,6 +49,30 @@ impl AudioState {
         Ok(voice)
     }
 
+    /// Zero-based processing position, independent of the handle's storage slot.
+    pub fn effect_position(&self, handle: EffectHandle) -> Option<usize> {
+        let voice = self.validate_effect(handle).ok()?;
+        self.effect_voice(voice)?.effect_order.position(handle.slot)
+    }
+
+    /// Move to a zero-based position within the occupied chain. The handle,
+    /// processor history, bypass, parameter bindings and meters are preserved.
+    pub fn move_effect(&mut self, handle: EffectHandle, position: usize) -> Result<(), AudioError> {
+        let voice = self.validate_effect(handle)?;
+        let mut order = self.tracked_voices[&voice].effect_order;
+        order.move_to(handle.slot, position)?;
+        self.command_sink().send(AudioCommand::MoveEffect {
+            target: handle.target,
+            slot: handle.slot,
+            position,
+        })?;
+        self.tracked_voices
+            .get_mut(&voice)
+            .expect("validated voice")
+            .effect_order = order;
+        Ok(())
+    }
+
     pub fn effect_count(&self, voice: VoiceId) -> Result<usize, AudioError> {
         Ok(self
             .effect_voice(voice)
@@ -226,10 +250,12 @@ impl AudioState {
             effect: effect.map(crate::dsp::chain::PreparedEffect::new),
             bypass: false,
         })?;
-        self.tracked_voices
+        let tracked = self
+            .tracked_voices
             .get_mut(&voice)
-            .expect("validated voice")
-            .effects[slot] = control;
+            .expect("validated voice");
+        tracked.effect_order.install(slot, control.is_some());
+        tracked.effects[slot] = control;
         Ok(())
     }
 

@@ -1511,6 +1511,23 @@ params = [
 ]
 
 [[functions]]
+name = "acacia_audio_effect_get_position"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "effect", type = "AudioEffectHandle" },
+]
+
+[[functions]]
+name = "acacia_audio_effect_move"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "effect", type = "AudioEffectHandle" },
+    { name = "position", type = "u32" },
+]
+
+[[functions]]
 name = "acacia_audio_effect_remove"
 package = "acacia-audio"
 returns = "StatusCode"

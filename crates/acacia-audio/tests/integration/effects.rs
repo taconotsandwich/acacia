@@ -10,6 +10,9 @@ use acacia_scripting_core::{FfiAudioCpuCost, FfiAudioEffectHandle, StatusCode};
 
 use super::support::kept;
 
+#[path = "effect_order.rs"]
+mod order;
+
 /// What an effect output holds before an export writes it.
 const UNSET: FfiAudioEffectHandle = FfiAudioEffectHandle {
     generation: 0,

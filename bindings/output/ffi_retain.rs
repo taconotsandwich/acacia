@@ -243,7 +243,11 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_effect_get_param_name();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_position();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_effect_get_type();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_move();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_effect_remove();
         #[cfg(feature = "acacia-audio")]
@@ -3029,7 +3033,11 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_effect_get_param_name as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_position as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_effect_get_type as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_move as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_effect_remove as *const () as usize);
     #[cfg(feature = "acacia-audio")]

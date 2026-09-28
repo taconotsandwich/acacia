@@ -371,10 +371,15 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => empty.LoadError);
         Assert.Throws<InvalidOperationException>(() => empty.Cost);
         Assert.Throws<InvalidOperationException>(() => empty.LatencyFrames);
+        Assert.Throws<InvalidOperationException>(() => empty.Position);
+        Assert.Throws<InvalidOperationException>(() => empty.MoveTo(0));
         Assert.Throws<InvalidOperationException>(() => empty.Remove());
         Assert.Throws<InvalidOperationException>(() => empty.Bypass = true);
         Assert.Throws<InvalidOperationException>(() => empty.SetImpulseResponse(new TestAudioAsset()));
         var effect = new AudioEffect(new FfiAudioEffectHandle { Generation = 1, TargetId = AudioBusId.Master.Value });
+        Assert.Throws<ArgumentOutOfRangeException>(() => effect.MoveTo(-1));
+        Assert.Throws<InvalidOperationException>(() => effect.MoveTo(0));
+        Assert.Throws<InvalidOperationException>(() => effect.Position);
         Assert.Equal(0, effect.Slot);
         Assert.Equal(AudioMixer.MasterBus, effect.Bus);
         Assert.Equal(AudioEffectTargetKind.Bus, effect.TargetKind);

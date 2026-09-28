@@ -63,7 +63,9 @@ impl AudioState {
             let mut control = EffectControl::from_effect(effect.as_ref());
             control.bypass = preset.bypass;
             prepared.controls[slot] = Some(control);
-            prepared.chain.slots[slot] = Some(crate::dsp::chain::PreparedEffect::new(effect));
+            prepared
+                .chain
+                .install(slot, Some(crate::dsp::chain::PreparedEffect::new(effect)));
             prepared.chain.bypass[slot] = preset.bypass;
         }
         Ok(prepared)
@@ -87,6 +89,7 @@ impl AudioState {
             None
         };
         let prepared_now = time_stretch.is_some();
+        let effect_order = prepared.chain.order;
         self.command_sink().send(AudioCommand::SetVoicePreset {
             time_stretch,
             modulators: prepared.modulators,
@@ -98,6 +101,7 @@ impl AudioState {
             .tracked_voices
             .get_mut(&voice)
             .expect("validated voice");
+        tracked.effect_order = effect_order;
         tracked.effects = prepared.controls;
         tracked.time_stretch_prepared |= prepared_now;
         tracked.modulators = prepared

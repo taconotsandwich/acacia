@@ -60,6 +60,9 @@ impl AudioMixer {
             effect: effect.map(crate::dsp::chain::PreparedEffect::new),
             bypass: false,
         })?;
+        self.buses[index]
+            .effect_order
+            .install(slot, mirror.is_some());
         self.buses[index].effects[slot] = mirror;
         #[cfg(feature = "convolution")]
         self.queue_impulse_response(bus, slot, config);

@@ -98,6 +98,24 @@ pub extern "C" fn acacia_audio_bus_get_effect(
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_effect_get_position(effect: FfiAudioEffectHandle) -> i32 {
+    with_effect!(effect, read, |owner| owner
+        .effect_position(effect.try_into()?)
+        .map(|position| position as i32)
+        .ok_or_else(missing_effect))
+    .unwrap_or(-1)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_effect_move(
+    effect: FfiAudioEffectHandle,
+    position: u32,
+) -> StatusCode {
+    with_effect!(effect, mutate, |owner| owner
+        .move_effect(effect.try_into()?, position as usize))
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_remove(effect: FfiAudioEffectHandle) -> StatusCode {
     with_effect!(effect, mutate, |mixer| mixer
         .remove_effect(effect.try_into()?))
