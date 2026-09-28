@@ -645,6 +645,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",
+ "acacia-ecs",
  "acacia-editor-manifest",
  "acacia-editor-play",
  "acacia-editor-protocol",
@@ -1861,6 +1862,7 @@ dependencies = [
 name = "acacia-project"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-asset",
  "acacia-core",
  "acacia-dylib",
@@ -2094,6 +2096,7 @@ dependencies = [
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-core",
+ "acacia-ui-paint",
  "acacia-vfx",
  "acacia-video",
  "acacia-window",

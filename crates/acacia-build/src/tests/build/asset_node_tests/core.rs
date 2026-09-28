@@ -301,7 +301,6 @@ scale = [1.0, 1.0, 1.0]
 
 [node.components.MeshRenderer3D]
 Material = "assets://materials/default.material"
-Enabled = true
 CastsShadows = true
 
 [node.components.Rigidbody3D]

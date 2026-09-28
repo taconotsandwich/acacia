@@ -14,5 +14,5 @@ pub use cleanup::physics_cleanup_2d;
 pub use joints::{joint_break_check_2d, joint_sync_2d};
 pub use publish::physics_publish_events_2d;
 pub use step::physics_step_2d;
-pub use sync::{apply_collision_matrix_2d, physics_sync_2d, PhysicsSyncScratch2D};
+pub use sync::{physics_sync_2d, PhysicsSyncScratch2D};
 pub use writeback::{cache_parent_transforms_2d, physics_writeback_2d};

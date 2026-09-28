@@ -4,6 +4,8 @@ kind = "struct"
 generate_ffi = true
 csharp_name = "FfiColliderProps2D"
 fields = [
+    { name = "collision_membership", type = "u32" },
+    { name = "collision_mask", type = "u32" },
     { name = "offset", type = "Vec2" },
     { name = "density", type = "f32" },
     { name = "contact_skin", type = "f32" },

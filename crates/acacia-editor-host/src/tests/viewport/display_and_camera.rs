@@ -148,8 +148,10 @@ fn editor_camera2d_preserves_world_height_across_resize() {
 
     assert_eq!(first_transform.position, Vec2::new(2.0, 3.0));
     assert_eq!(resized_transform.position, first_transform.position);
-    assert!(first.enabled);
-    assert!(resized.enabled);
+    assert!(r
+        .app
+        .world
+        .is_component_enabled::<acacia_render2d::Camera2D>(r.editor_camera_2d));
     assert!((first.zoom - 2.0).abs() < 1.0e-4);
     assert!((resized.zoom - 4.0).abs() < 1.0e-4);
 
@@ -166,7 +168,6 @@ fn disabled_runtime_camera2d_still_keeps_viewport_2d() {
     r.app.world.add_component(
         entity,
         acacia_render2d::Camera2D {
-            enabled: false,
             zoom: 2.0,
             priority: 7,
             ..Default::default()
@@ -176,15 +177,15 @@ fn disabled_runtime_camera2d_still_keeps_viewport_2d() {
         .world
         .add_component(entity, GlobalTransform2D::identity());
 
+    r.app
+        .world
+        .set_component_enabled::<acacia_render2d::Camera2D>(entity, false);
     r.configure_editor_camera_2d();
 
-    let editor_camera = r
-        .app
-        .world
-        .get_component::<acacia_render2d::Camera2D>(r.editor_camera_2d)
-        .expect("editor camera should exist");
     assert!(
-        editor_camera.enabled,
+        r.app
+            .world
+            .is_component_enabled::<acacia_render2d::Camera2D>(r.editor_camera_2d),
         "Viewport should use its editor 2D camera even when the authored Camera2D is disabled"
     );
     assert!(
@@ -192,6 +193,38 @@ fn disabled_runtime_camera2d_still_keeps_viewport_2d() {
             .contains("No enabled runtime camera"),
         "disabled Camera2D should only affect Game View runtime camera selection"
     );
+}
+
+#[test]
+fn runtime_camera_status_ignores_cameras_inactive_in_the_hierarchy() {
+    let mut r = ViewportRenderer::new(1280, 720);
+    let camera2d = r.app.world.spawn();
+    r.app.world.add_component(
+        camera2d,
+        acacia_render2d::Camera2D {
+            priority: 7,
+            ..Default::default()
+        },
+    );
+    let camera3d = r.app.world.spawn();
+    r.app.world.add_component(
+        camera3d,
+        acacia_render3d::Camera3D {
+            priority: 7,
+            ..Default::default()
+        },
+    );
+    r.app.world.set_active(camera2d, false);
+    r.app.world.set_active(camera3d, false);
+
+    let status = r.runtime_camera_status();
+
+    assert!(
+        status.contains("No enabled runtime camera"),
+        "inactive cameras are not what the runtime draws: {status}"
+    );
+    assert!(status.contains("Camera2D 1"), "{status}");
+    assert!(status.contains("Camera3D 1"), "{status}");
 }
 
 /// INVARIANT (finding E18): a pure-3D scene with zero authored `Camera2D`

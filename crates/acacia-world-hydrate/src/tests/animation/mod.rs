@@ -82,7 +82,7 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
     world.register_component::<SkeletonRef>("SkeletonRef");
     world.register_component::<PoseOutput>("PoseOutput");
     world.register_component::<SkinningData>("SkinningData");
-    world.register_component::<Animator3D>("Animator3D");
+    world.register_enableable_component::<Animator3D>("Animator3D");
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<MorphTargetRef>("MorphTargetRef");
     world.register_component::<MorphWeights>("MorphWeights");
@@ -360,7 +360,7 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
     server.register_loader(AnimationClipLoader3D);
     let mut world = World::new();
     world.insert_resource(server);
-    world.register_component::<Animator3D>("Animator3D");
+    world.register_enableable_component::<Animator3D>("Animator3D");
     let controller = world.spawn();
     world.add_component(
         controller,
@@ -461,7 +461,7 @@ fn direct_cache_does_not_seize_a_failed_external_clip_handle() {
     );
     let mut world = World::new();
     world.insert_resource(server);
-    world.register_component::<Animator3D>("Animator3D");
+    world.register_enableable_component::<Animator3D>("Animator3D");
     let controller = world.spawn();
     world.add_component(
         controller,

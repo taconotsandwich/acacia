@@ -11,10 +11,7 @@ fn load_parsed(
         if let Some(field_map) =
             world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
         {
-            crate::node_instance::normalize_node_file_script_fields(
-                &mut node_file,
-                &field_map,
-            )?;
+            crate::node_instance::normalize_node_file_script_fields(&mut node_file, &field_map)?;
         }
         node_file
     };
@@ -63,7 +60,9 @@ fn load_parsed(
             .iter()
             .find_map(|node| node.instance.as_ref())
         {
-            return Err(NodeError::InstanceResolverRequired(instance_path.to_string()));
+            return Err(NodeError::InstanceResolverRequired(
+                instance_path.to_string(),
+            ));
         }
     }
 
@@ -208,8 +207,8 @@ fn load_parsed(
                 let script_table = value
                     .as_table()
                     .expect("script tables were validated before spawning");
-                let enabled = script_table_enabled(script_table);
-                let fields = script_fields_without_metadata(script_table);
+                let enabled = component_table_enabled(script_table);
+                let fields = component_fields_without_metadata(script_table);
                 let payload = acacia_scripting_core::field_tlv::encode_value_table(&fields);
                 pending.insert_authored_fields_with_enabled(script_name.clone(), payload, enabled);
             }

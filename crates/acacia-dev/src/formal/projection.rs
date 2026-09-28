@@ -306,7 +306,8 @@ fn producer_execution_contract(step: &Step) -> String {
 
 pub(crate) fn is_test_bearing(policy: &EvidencePolicy) -> bool {
     match policy {
-        EvidencePolicy::LibtestTarget(_)
+        EvidencePolicy::KaniProof
+        | EvidencePolicy::LibtestTarget(_)
         | EvidencePolicy::DotnetTestTarget(_)
         | EvidencePolicy::AcceptanceArtifact(_)
         | EvidencePolicy::AcceptanceCatalog(_) => true,

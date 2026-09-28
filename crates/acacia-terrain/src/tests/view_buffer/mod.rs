@@ -1,5 +1,6 @@
 use super::*;
 use acacia_ecs::world::World;
+use acacia_ecs::GlobalTransform3D;
 use acacia_render::CameraRenderType;
 use acacia_render3d::{Camera3D, Projection};
 use glam::Quat;
@@ -13,14 +14,13 @@ fn perspective_camera(priority: i32) -> Camera3D {
             far: 1_000.0,
         },
         priority,
-        enabled: true,
         render_type: CameraRenderType::Base,
         ..Camera3D::default()
     }
 }
 
 fn register_components(world: &mut World) {
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 }
 
@@ -35,9 +35,8 @@ fn returns_none_when_camera_disabled() {
     let mut world = World::new();
     register_components(&mut world);
     let e = world.spawn();
-    let mut cam = perspective_camera(0);
-    cam.enabled = false;
-    world.add_component(e, cam);
+    world.add_component(e, perspective_camera(0));
+    world.set_component_enabled::<Camera3D>(e, false);
     world.add_component(e, GlobalTransform3D::default());
     assert!(active_camera_view_uniform(&world).is_none());
 }

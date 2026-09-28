@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use acacia_api_desc as desc;
 use acacia_binary::Table;
 use acacia_core::Entity;
-use acacia_ecs::{Component, GlobalTransform3D, Resource, World};
+use acacia_ecs::{Active, Component, GlobalTransform3D, Resource, World};
 use acacia_node::node_component::group_key;
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
 use glam::camera::rh::proj::directx::{orthographic, perspective};
@@ -119,8 +119,6 @@ pub struct Camera3D {
     #[serde(default)]
     #[node_component(rename = "Exposure", group = ExposureSettings)]
     pub exposure: ExposureSettings,
-    #[node_component(rename = "Enabled", default = true)]
-    pub enabled: bool,
     #[node_component(rename = "Priority")]
     pub priority: i32,
     #[node_component(rename = "ClearMode")]
@@ -131,14 +129,14 @@ pub struct Camera3D {
     pub clear_color: [f32; 4],
     #[node_component(rename = "Viewport", group = CameraViewport)]
     pub viewport: CameraViewport,
-    #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "Flags")]
+    #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "RenderLayers")]
     pub culling_mask: u32,
     #[node_component(rename = "TargetTexture")]
     pub target_texture: u64,
 }
 
 pub fn camera3d_viewports_into(world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
-    world.query_each::<(Entity, &Camera3D), ()>(|(entity, camera)| {
+    world.query_each::<(Entity, &Camera3D), Active, ()>(|(entity, camera)| {
         viewports.insert(entity, camera.viewport.sanitized());
     });
 }
@@ -217,7 +215,6 @@ impl Default for Camera3D {
                 far: 1000.0,
             },
             exposure: ExposureSettings::default(),
-            enabled: true,
             priority: 0,
             clear_mode: CameraClearMode::Skybox,
             render_type: CameraRenderType::Base,
@@ -332,3 +329,5 @@ mod exposure_tests;
 #[cfg(test)]
 #[path = "tests/camera3d/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Camera3D {}

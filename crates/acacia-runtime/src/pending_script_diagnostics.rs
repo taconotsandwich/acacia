@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_ecs::IncludeInactive;
 
 struct PendingScriptAttachPass;
 
@@ -96,22 +97,25 @@ mod managed_policy_tests;
 pub(super) fn reject_unrouted_script_fields(world: &acacia_ecs::World) -> Result<(), String> {
     let owners = world.get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>();
     let mut failures = Vec::new();
-    world.for_each_component::<acacia_scripting_core::PendingScriptFields>(|entity, pending| {
-        let node = world
-            .get_entity_id(entity)
-            .map_or_else(|| format!("{entity:?}"), |id| id.to_string());
-        for script_name in pending.scripts.keys() {
-            let reason = if owners
-                .as_ref()
-                .is_some_and(|owners| owners.contains_script(script_name))
-            {
-                "its selected script host did not consume it"
-            } else {
-                "no selected script host owns it"
-            };
-            failures.push(format!("{script_name} on node {node}: {reason}"));
-        }
-    });
+    world.for_each_component::<acacia_scripting_core::PendingScriptFields>(
+        IncludeInactive,
+        |entity, pending| {
+            let node = world
+                .get_entity_id(entity)
+                .map_or_else(|| format!("{entity:?}"), |id| id.to_string());
+            for script_name in pending.scripts.keys() {
+                let reason = if owners
+                    .as_ref()
+                    .is_some_and(|owners| owners.contains_script(script_name))
+                {
+                    "its selected script host did not consume it"
+                } else {
+                    "no selected script host owns it"
+                };
+                failures.push(format!("{script_name} on node {node}: {reason}"));
+            }
+        },
+    );
     failures.sort();
     if failures.is_empty() {
         Ok(())

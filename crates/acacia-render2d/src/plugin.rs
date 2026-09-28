@@ -39,16 +39,17 @@ impl Plugin for SpritePlugin {
             .register_component::<LocalTransform2D>("LocalTransform2D");
         app.world
             .register_component::<GlobalTransform2D>("GlobalTransform2D");
-        app.world.register_component::<Camera2D>("Camera2D");
+        app.world
+            .register_enableable_component::<Camera2D>("Camera2D");
         app.world.register_component::<YSort>("YSort");
         app.world
             .register_component::<IsometricSort>("IsometricSort");
         app.world
-            .register_component::<ParallaxLayer>("ParallaxLayer");
+            .register_enableable_component::<ParallaxLayer>("ParallaxLayer");
         app.world
             .register_component::<ParallaxOffset>("ParallaxOffset");
         app.world
-            .register_component::<SpriteRenderer>("SpriteRenderer");
+            .register_enableable_component::<SpriteRenderer>("SpriteRenderer");
 
         // Node-file descriptor registration (silently no-op when the
         // NodeComponentRegistry resource isn't present — e.g., headless tests

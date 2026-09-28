@@ -97,27 +97,6 @@ public sealed partial class ParticleSystem2D : Component2D
         }
     }
 
-    /// <summary>
-    /// Whether the emitter is currently emitting. For a <see cref="ParticleSystem2D"/>
-    /// this gates emission through the playback state machine rather than a native
-    /// per-component flag (the emitter has none): setting it to <c>false</c> calls
-    /// <see cref="Stop"/> (clearing live particles) and <c>true</c> calls
-    /// <see cref="Play"/>. The getter mirrors <see cref="IsPlaying"/>, so a
-    /// <see cref="Pause"/>d emitter reports <c>Enabled == false</c> while keeping
-    /// its live particles. Use <see cref="Play"/>/<see cref="Pause"/>/<see cref="Stop"/>
-    /// directly when the distinction between paused and stopped matters.
-    /// </summary>
-    public override bool Enabled
-    {
-        get => IsPlaying;
-        set
-        {
-            if (value)
-                Play();
-            else
-                Stop();
-        }
-    }
 
     /// <summary>Whether the emitter is currently playing.</summary>
     public bool IsPlaying

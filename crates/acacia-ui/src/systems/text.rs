@@ -1,5 +1,5 @@
 use acacia_core::Asset;
-use acacia_ecs::World;
+use acacia_ecs::{IncludeInactive, World};
 use acacia_loader::{AssetServer, CatalogEntry, HandleState};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_text::{Font, FontSystem, GlyphAtlas, ShapedText};
@@ -37,7 +37,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
             font_assets.catalog_scanned = true;
         }
 
-        world.query_each::<&crate::TextRenderer, ()>(|renderer| {
+        world.query_each::<&crate::TextRenderer, IncludeInactive, ()>(|(_, renderer)| {
             if renderer.font != acacia_core::AssetId::NIL {
                 font_assets
                     .handles

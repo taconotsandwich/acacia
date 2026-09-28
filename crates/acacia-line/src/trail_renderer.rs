@@ -2,7 +2,7 @@ use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::{
     system::param::{Query, Res},
-    Commands, Component, GlobalTransform3D,
+    Active, Commands, Component, Deactivated, GlobalTransform3D, IncludeInactive,
 };
 use glam::Vec3;
 
@@ -225,8 +225,6 @@ impl<'a> ExactSizeIterator for TrailPointIter<'a> {}
 /// moves and renders a fading ribbon behind it.
 #[derive(Debug, Clone)]
 pub struct TrailRendererData {
-    /// Whether this renderer updates and emits trail draw data.
-    pub enabled: bool,
     /// Duration in seconds that each trail point persists.
     pub time: f32,
     /// Minimum world-space distance before a new point is recorded.
@@ -270,7 +268,6 @@ impl Component for TrailRendererData {
 impl Default for TrailRendererData {
     fn default() -> Self {
         Self {
-            enabled: true,
             time: 5.0,
             min_vertex_distance: 0.1,
             start_width: 1.0,
@@ -493,16 +490,13 @@ pub struct TrailUpdate {
 /// Sample TrailRenderer3D entity positions, evict expired points, and queue
 /// autodestruct despawns when non-emitting trails have fully faded.
 pub fn trail_renderer_update(
-    mut trails: Query<'_, (Entity, &mut TrailRendererData, &GlobalTransform3D)>,
+    mut trails: Query<'_, (Entity, &mut TrailRendererData, &GlobalTransform3D), Active>,
     time: Option<Res<'_, Time>>,
     mut commands: Commands<'_>,
 ) {
     let current_time = time.map_or(0.0, |time| time.total_secs() as f32);
 
     for (entity, trail, transform) in trails.iter_mut() {
-        if !trail.enabled {
-            continue;
-        }
         trail.update_points(transform.position, current_time);
         if trail.autodestruct
             && !trail.emitting
@@ -514,15 +508,22 @@ pub fn trail_renderer_update(
     }
 }
 
+/// Drop the recorded points of trails that became inactive, so a re-enabled
+/// trail starts fresh instead of bridging the gap.
+pub fn trail_renderer_clear_deactivated(
+    mut trails: Query<'_, &mut TrailRendererData, IncludeInactive, Deactivated<TrailRendererData>>,
+) {
+    for (_, trail) in trails.iter_mut() {
+        trail.clear();
+    }
+}
+
 pub fn trail_renderer_rebuild_meshes(
-    mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D)>,
-    cameras: Query<'_, (&acacia_render3d::Camera3D, &GlobalTransform3D)>,
+    mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D), Active>,
+    cameras: Query<'_, (Entity, &acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
 ) {
     let camera_position = active_camera_position(cameras);
     for (trail, transform) in trails.iter_mut() {
-        if !trail.enabled {
-            continue;
-        }
         let transform_z_axis = (transform.rotation * Vec3::Z).normalize_or_zero();
         trail.rebuild_mesh(camera_position, transform_z_axis);
     }
@@ -531,3 +532,5 @@ pub fn trail_renderer_rebuild_meshes(
 #[cfg(test)]
 #[path = "tests/trail_renderer/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for TrailRendererData {}

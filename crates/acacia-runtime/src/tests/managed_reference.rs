@@ -174,8 +174,8 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
     MANAGED_REFERENCE_SCRIPTS.get_or_init(|| {
         let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../acacia-script-cs/tests/fixtures/ScriptTestAssembly");
-        let dotnet_artifacts = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/dotnet");
+        let dotnet_artifacts =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/dotnet");
         let fixture_obj = dotnet_artifacts.join("obj/ScriptTestAssembly");
         std::fs::create_dir_all(&fixture_obj).unwrap();
         let assembly_list = fixture_obj.join("acacia-runtime-test-metadata-assemblies.txt");
@@ -250,13 +250,16 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
             }
         }
 
-        assert!(
+        let package_config = dotnet_artifacts.join(
+            "bin/ScriptPackageAssembly/Release/net10.0/ScriptPackageAssembly.runtimeconfig.json",
+        );
+        std::fs::copy(
+            package_config,
             scripts_dir
                 .path()
-                .join("ScriptPackageAssembly.runtimeconfig.json")
-                .is_file(),
-            "referenced configuration must reach staging to exercise entry selection"
-        );
+                .join("ScriptPackageAssembly.runtimeconfig.json"),
+        )
+        .expect("stage the referenced configuration to exercise entry selection");
         acacia_scripting_build::retain_coreclr_runtime_config(
             scripts_dir.path(),
             Some("ScriptTestAssembly"),

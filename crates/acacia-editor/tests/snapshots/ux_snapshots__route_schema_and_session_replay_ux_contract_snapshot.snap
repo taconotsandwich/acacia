@@ -2674,7 +2674,7 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.Inspection.Inspector.SetScriptEnabled",
+      "api": "Acacia.Editor.Inspection.Inspector.SetSectionEnabled",
       "arguments": [
         {
           "name": "node",
@@ -2682,7 +2682,7 @@ expression: value
           "type": "string NodeId"
         },
         {
-          "name": "script",
+          "name": "section",
           "required": true,
           "type": "string"
         },

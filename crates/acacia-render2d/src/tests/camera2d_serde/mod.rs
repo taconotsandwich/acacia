@@ -96,7 +96,7 @@ field 10 CullingMask
   type U32
   display Culling Mask
   default None
-  attributes [FieldAttribute { name: \"Flags\", arguments: Null }]
+  attributes [FieldAttribute { name: \"RenderLayers\", arguments: Null }]
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 11 Priority
   id e2066d47-73e1-5c19-aeb9-aaf9084232a4
@@ -105,14 +105,7 @@ field 11 Priority
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 12 Enabled
-  id 986dcc1f-ab4a-55db-8c51-f85cb2268398
-  type Bool
-  display Enabled
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 13 ClearMode
+field 12 ClearMode
   id afb05c83-d9a5-5a4f-9dbf-919479c76027
   type Enum { variants: [\"Skybox\", \"SolidColor\", \"DepthOnly\", \"DontClear\"] }
   display Clear Mode
@@ -130,7 +123,6 @@ table
   BackgroundR = float 0.0
   ClearMode = string \"SolidColor\"
   CullingMask = int 4294967295
-  Enabled = bool true
   Priority = int 0
   TargetTexture = int 0
   ViewportHeight = float 1.0
@@ -158,7 +150,7 @@ fn camera_authored_default_is_unchanged() {
 
 #[test]
 #[cfg(feature = "authoring")]
-fn culling_mask_field_carries_flags_marker() {
+fn culling_mask_field_uses_render_layer_metadata() {
     let mut registry = NodeComponentRegistry::new();
     register_camera2d_descriptor(&mut registry);
 
@@ -175,8 +167,8 @@ fn culling_mask_field_carries_flags_marker() {
         field
             .attributes
             .iter()
-            .any(|attribute| attribute.name == "Flags"),
-        "CullingMask must carry the Flags marker so the inspector decodes it \
+            .any(|attribute| attribute.name == "RenderLayers"),
+        "CullingMask must carry the RenderLayers marker so the inspector decodes it \
          as a layer mask instead of a raw u32"
     );
 }
@@ -184,7 +176,7 @@ fn culling_mask_field_carries_flags_marker() {
 #[test]
 fn descriptor_round_trips() {
     let mut world = World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
     register_camera2d_descriptor(&mut registry);
 
@@ -198,7 +190,6 @@ fn descriptor_round_trips() {
             target_texture: 9,
             culling_mask: 0xff,
             priority: 7,
-            enabled: false,
             clear_mode: 3,
         },
     );
@@ -217,7 +208,6 @@ fn descriptor_round_trips() {
     assert_eq!(camera.target_texture, 9);
     assert_eq!(camera.culling_mask, 0xff);
     assert_eq!(camera.priority, 7);
-    assert!(!camera.enabled);
     assert_eq!(camera.clear_mode, 3);
 }
 
@@ -227,7 +217,7 @@ fn descriptor_round_trips() {
 #[test]
 fn unknown_clear_mode_reads_as_solid_color() {
     let mut world = World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
     register_camera2d_descriptor(&mut registry);
 
@@ -250,7 +240,7 @@ fn unknown_clear_mode_reads_as_solid_color() {
 #[test]
 fn absent_group_keys_decode_to_their_own_defaults() {
     let mut world = World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
     register_camera2d_descriptor(&mut registry);
 
@@ -266,16 +256,16 @@ fn absent_group_keys_decode_to_their_own_defaults() {
 }
 
 #[test]
-fn camera_enabled_rejects_integer() {
+fn camera_rejects_invalid_zoom() {
     let mut world = World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
     register_camera2d_descriptor(&mut registry);
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("Camera2D").unwrap();
     let mut table = Table::new();
-    table.insert("Enabled".into(), Value::Integer(0));
+    table.insert("Zoom".into(), Value::String("invalid".into()));
 
     let result = (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(table));
 

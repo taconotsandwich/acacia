@@ -167,3 +167,5 @@ impl SpriteRenderer {
 #[cfg(test)]
 #[path = "tests/renderer/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for SpriteRenderer {}

@@ -80,7 +80,6 @@ pub struct PendingCamera3D {
     pub priority: i32,
     pub target_texture: u64,
     pub culling_mask: u32,
-    pub enabled: u8,
     pub projection_type: u8,
     pub clear_mode: u8,
     pub render_type: u8,
@@ -136,7 +135,6 @@ pub struct PendingCamera2D {
     pub target_texture: u64,
     pub culling_mask: u32,
     pub priority: i32,
-    pub enabled: u8,
     pub clear_mode: u8,
 }
 
@@ -161,7 +159,6 @@ pub struct PendingSpriteRenderer {
 pub struct PendingMeshRenderer {
     pub material: Option<[u8; 16]>,
     pub sort_order: Option<u16>,
-    pub enabled: Option<u8>,
     pub sort_layer: Option<u8>,
     pub casts_shadows: Option<u8>,
     pub color: Option<[f32; 4]>,
@@ -175,7 +172,6 @@ pub struct PendingDecal {
     pub priority: i32,
     pub layer_mask: u32,
     pub channels: u8,
-    pub enabled: u8,
 }
 
 /// Per-entity pending `BillboardRenderer` write for the
@@ -187,7 +183,6 @@ pub struct PendingBillboardRenderer {
     pub size_x: f32,
     pub size_y: f32,
     pub sort_order: u16,
-    pub enabled: u8,
     pub sort_layer: u8,
 }
 
@@ -197,6 +192,7 @@ thread_local! {
         RefCell::new(HashMap::new());
     static TYPED_OVERLAY: RefCell<TypedOverlay> = RefCell::new(HashMap::new());
     static NAME_OVERLAY: RefCell<HashMap<Entity, String>> = RefCell::new(HashMap::new());
+    static COMPONENT_ENABLED_OVERLAY: RefCell<HashMap<(Entity, acacia_core::ComponentTypeId), bool>> = RefCell::new(HashMap::new());
     static ACTIVE_OVERLAY: RefCell<HashMap<Entity, bool>> = RefCell::new(HashMap::new());
     static PARENT_OVERLAY: RefCell<HashMap<Entity, Option<Entity>>> = RefCell::new(HashMap::new());
 }

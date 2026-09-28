@@ -7,7 +7,6 @@ pub mod entity;
 pub mod find;
 pub mod hierarchy;
 pub mod name;
-pub mod query;
 pub mod time;
 #[cfg(feature = "dimension-3d")]
 pub mod transform3d;

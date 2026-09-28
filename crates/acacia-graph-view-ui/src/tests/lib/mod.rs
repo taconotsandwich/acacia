@@ -297,7 +297,7 @@ fn graph_ui_world() -> World {
     let mut world = World::new();
     world.register_component::<GraphViewer>("GraphViewer");
     world.register_component::<GraphViewUi>("GraphViewUi");
-    world.register_component::<UICanvas>("UICanvas");
+    world.register_enableable_component::<UICanvas>("UICanvas");
     world.insert_resource(UiDocumentStore::new());
     world.insert_resource(UiActionStream::new());
     world

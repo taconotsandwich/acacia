@@ -21,35 +21,28 @@ classification ComponentClassification { authoring: true, runtime_only: false, h
 dimension Requires2D
 required 0
 layout_hash None
-field 0 Enabled
-  id 070a84b0-06c4-5d8c-b4e7-f367a400cf2d
-  type Bool
-  display Enabled
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 1 ColorR
+field 0 ColorR
   id a32a2cff-e819-525b-9bfb-5e3773d1444a
   type F32
   display Color R
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 2 ColorG
+field 1 ColorG
   id d6b2c3c6-49c1-5871-a6ea-e3fb91cb6312
   type F32
   display Color G
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 3 ColorB
+field 2 ColorB
   id db91678b-af1f-5f73-b105-692f9238f06f
   type F32
   display Color B
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 4 Intensity
+field 3 Intensity
   id 80ce3d21-9ece-5f31-9774-ca7eb8a35542
   type F32
   display Intensity
@@ -69,49 +62,42 @@ classification ComponentClassification { authoring: true, runtime_only: false, h
 dimension Requires2D
 required 0
 layout_hash None
-field 0 Enabled
-  id ade318d5-77e1-5a55-ae66-18c07d32e40e
-  type Bool
-  display Enabled
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 1 ColorR
+field 0 ColorR
   id 89a03b5b-a89e-5852-aadc-969d5dd76519
   type F32
   display Color R
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 2 ColorG
+field 1 ColorG
   id 4fffb2b2-6c33-5066-92e5-e89af7b88a4d
   type F32
   display Color G
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 3 ColorB
+field 2 ColorB
   id 5ea2f4d8-49e8-53c0-bb2e-ba25fdb4bbcf
   type F32
   display Color B
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 4 Intensity
+field 3 Intensity
   id 8387cfa3-9a79-57f0-a57f-33b7529ba0c0
   type F32
   display Intensity
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 5 DirectionX
+field 4 DirectionX
   id b08e0096-4108-55a1-842f-9d2f44ca8aff
   type F32
   display Direction X
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 6 DirectionY
+field 5 DirectionY
   id dafc7482-e911-5a6c-a0e3-9fa3d4be25eb
   type F32
   display Direction Y
@@ -131,49 +117,42 @@ classification ComponentClassification { authoring: true, runtime_only: false, h
 dimension Requires2D
 required 0
 layout_hash None
-field 0 Enabled
-  id f1cf134b-9386-5609-9d19-3e5c7ed9cbc5
-  type Bool
-  display Enabled
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 1 ColorR
+field 0 ColorR
   id fad716fb-97f8-5f6e-be8d-40e39500cc50
   type F32
   display Color R
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 2 ColorG
+field 1 ColorG
   id b05feeaf-d1f8-52b0-ba0e-9b9a9256f83d
   type F32
   display Color G
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 3 ColorB
+field 2 ColorB
   id 5ad7f862-b42e-5506-a38a-93220138dab3
   type F32
   display Color B
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 4 Intensity
+field 3 Intensity
   id a9f67757-e9b8-55c2-b82c-915390ebb199
   type F32
   display Intensity
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 5 Radius
+field 4 Radius
   id 05755e80-767e-559d-a8c7-90cba0eb5ac5
   type F32
   display Radius
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 6 Falloff
+field 5 Falloff
   id 9552711d-74db-5cd6-b93c-4a4b821b5a16
   type F32
   display Falloff
@@ -188,7 +167,6 @@ table
   ColorB = float 1.0
   ColorG = float 1.0
   ColorR = float 1.0
-  Enabled = bool true
   Intensity = float 1.0
 ";
 
@@ -200,7 +178,6 @@ table
   ColorR = float 1.0
   DirectionX = float 0.0
   DirectionY = float -1.0
-  Enabled = bool true
   Intensity = float 1.0
 ";
 
@@ -210,7 +187,6 @@ table
   ColorB = float 1.0
   ColorG = float 1.0
   ColorR = float 1.0
-  Enabled = bool true
   Falloff = float 1.0
   Intensity = float 1.0
   Radius = float 5.0
@@ -267,7 +243,7 @@ fn point_authored_default_is_unchanged() {
 #[test]
 fn ambient_descriptor_round_trips() {
     let mut world = World::new();
-    world.register_component::<AmbientLight2D>("AmbientLight2D");
+    world.register_enableable_component::<AmbientLight2D>("AmbientLight2D");
     let mut registry = NodeComponentRegistry::new();
     register_ambient_light2d_descriptor(&mut registry);
 
@@ -275,7 +251,6 @@ fn ambient_descriptor_round_trips() {
     world.add_component(
         entity,
         AmbientLight2D {
-            enabled: false,
             color: Vec3::new(0.1, 0.2, 0.3),
             intensity: 0.4,
         },
@@ -289,7 +264,6 @@ fn ambient_descriptor_round_trips() {
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
 
     let light = world.get_component::<AmbientLight2D>(loaded).unwrap();
-    assert!(!light.enabled);
     assert_eq!(light.color, Vec3::new(0.1, 0.2, 0.3));
     assert_eq!(light.intensity, 0.4);
 }
@@ -297,7 +271,7 @@ fn ambient_descriptor_round_trips() {
 #[test]
 fn directional_descriptor_round_trips() {
     let mut world = World::new();
-    world.register_component::<DirectionalLight2D>("DirectionalLight2D");
+    world.register_enableable_component::<DirectionalLight2D>("DirectionalLight2D");
     let mut registry = NodeComponentRegistry::new();
     register_directional_light2d_descriptor(&mut registry);
 
@@ -305,7 +279,6 @@ fn directional_descriptor_round_trips() {
     world.add_component(
         entity,
         DirectionalLight2D {
-            enabled: false,
             color: Vec3::new(0.8, 0.9, 1.0),
             intensity: 0.5,
             direction: Vec2::new(1.0, 0.0),
@@ -320,7 +293,6 @@ fn directional_descriptor_round_trips() {
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
 
     let light = world.get_component::<DirectionalLight2D>(loaded).unwrap();
-    assert!(!light.enabled);
     assert_eq!(light.color, Vec3::new(0.8, 0.9, 1.0));
     assert_eq!(light.intensity, 0.5);
     assert_eq!(light.direction, Vec2::new(1.0, 0.0));
@@ -329,7 +301,7 @@ fn directional_descriptor_round_trips() {
 #[test]
 fn point_descriptor_round_trips() {
     let mut world = World::new();
-    world.register_component::<PointLight2D>("PointLight2D");
+    world.register_enableable_component::<PointLight2D>("PointLight2D");
     let mut registry = NodeComponentRegistry::new();
     register_point_light2d_descriptor(&mut registry);
 
@@ -337,7 +309,6 @@ fn point_descriptor_round_trips() {
     world.add_component(
         entity,
         PointLight2D {
-            enabled: false,
             color: Vec3::new(1.0, 0.5, 0.25),
             intensity: 2.0,
             radius: 10.0,
@@ -353,7 +324,6 @@ fn point_descriptor_round_trips() {
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
 
     let light = world.get_component::<PointLight2D>(loaded).unwrap();
-    assert!(!light.enabled);
     assert_eq!(light.color, Vec3::new(1.0, 0.5, 0.25));
     assert_eq!(light.intensity, 2.0);
     assert_eq!(light.radius, 10.0);
@@ -365,7 +335,7 @@ fn point_descriptor_round_trips() {
 #[test]
 fn absent_group_keys_decode_to_their_own_defaults() {
     let mut world = World::new();
-    world.register_component::<DirectionalLight2D>("DirectionalLight2D");
+    world.register_enableable_component::<DirectionalLight2D>("DirectionalLight2D");
     let mut registry = NodeComponentRegistry::new();
     register_directional_light2d_descriptor(&mut registry);
 
@@ -379,16 +349,16 @@ fn absent_group_keys_decode_to_their_own_defaults() {
 }
 
 #[test]
-fn point_light_enabled_rejects_integer() {
+fn point_light_rejects_invalid_intensity() {
     let mut world = World::new();
-    world.register_component::<PointLight2D>("PointLight2D");
+    world.register_enableable_component::<PointLight2D>("PointLight2D");
     let mut registry = NodeComponentRegistry::new();
     register_point_light2d_descriptor(&mut registry);
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("PointLight2D").unwrap();
     let mut table = Table::new();
-    table.insert("Enabled".into(), Value::Integer(0));
+    table.insert("Intensity".into(), Value::String("invalid".into()));
 
     let result = (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(table));
 

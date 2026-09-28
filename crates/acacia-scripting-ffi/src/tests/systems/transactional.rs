@@ -157,12 +157,11 @@ fn update_enabled_transitions_queue_fifo_without_nested_reverse_dispatch() {
     );
     assert_eq!(disable_count(), 1);
     assert_eq!(enable_count(), 1);
-    assert!(world
-        .resource::<ManagedScriptStore>()
-        .get(target, target_type)
-        .expect("target script slot")
-        .slot()
-        .is_enabled());
+    assert!(acacia_scripting_core::managed_component::is_enabled(
+        &world,
+        target,
+        target_type
+    ));
 }
 
 #[test]

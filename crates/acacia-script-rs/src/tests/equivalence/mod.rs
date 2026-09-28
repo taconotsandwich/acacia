@@ -31,8 +31,8 @@ use crate::test_prelude::*;
 use alloc::sync::Arc;
 
 use acacia_ecs::{
-    Children, Component, ComponentTypeId, Disabled, Entity, FixedTimestep, Name, Parent, Schedule,
-    World,
+    Children, Component, ComponentTypeId, Disabled, Entity, FixedTimestep, IncludeInactive, Name,
+    Parent, Schedule, World,
 };
 use acacia_scripting_core::time::TimeResource;
 
@@ -301,7 +301,7 @@ pub(super) struct Snapshot {
 
 /// Capture the observable state of `world` (see [`Snapshot`]).
 pub(super) fn snapshot(world: &World) -> Snapshot {
-    let mut entities: Vec<Entity> = world.all_entities().collect();
+    let mut entities: Vec<Entity> = world.entities(IncludeInactive).collect();
     entities.sort_by_key(|e| e.index());
 
     let mut snap = Snapshot {
@@ -341,7 +341,7 @@ pub(super) fn snapshot(world: &World) -> Snapshot {
 /// Every live instance of script column `cid` as `(entity index, cloned state)`,
 /// ascending by index - for comparing script-struct state across the two modes.
 pub(super) fn scripts<T: Clone + 'static>(world: &World, cid: ComponentTypeId) -> Vec<(u32, T)> {
-    let mut entities: Vec<Entity> = world.all_entities().collect();
+    let mut entities: Vec<Entity> = world.entities(IncludeInactive).collect();
     entities.sort_by_key(|e| e.index());
     let mut out = Vec::new();
     for e in entities {

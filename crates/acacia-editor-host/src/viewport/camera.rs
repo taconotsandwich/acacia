@@ -66,7 +66,6 @@ pub(super) fn spawn_editor_camera_2d(app: &mut acacia_app::App) -> Entity {
     app.world.add_component(
         editor_camera_2d,
         acacia_render2d::Camera2D {
-            enabled: false,
             priority: 10_000,
             background_color: EDITOR_CAMERA_CLEAR_COLOR,
             ..Default::default()
@@ -74,6 +73,8 @@ pub(super) fn spawn_editor_camera_2d(app: &mut acacia_app::App) -> Entity {
     );
     app.world
         .add_component(editor_camera_2d, GlobalTransform2D::identity());
+    app.world
+        .set_component_enabled::<acacia_render2d::Camera2D>(editor_camera_2d, false);
     editor_camera_2d
 }
 

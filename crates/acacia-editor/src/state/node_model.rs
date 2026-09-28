@@ -1,5 +1,5 @@
 use acacia_node::{
-    node_instance::OverrideDelta, script_table_enabled, NodeData, NodeDimension,
+    component_table_enabled, node_instance::OverrideDelta, NodeData, NodeDimension,
     SerializedReferenceTable, TransformData2D, TransformData3D,
 };
 use uuid::Uuid;
@@ -41,6 +41,7 @@ pub struct Node {
     pub rotation: [f32; 4],
     pub scale: [f32; 3],
     pub transform_2d: Option<TransformData2D>,
+    pub transform_3d_metadata: acacia_node::ComponentMetadata,
     pub components: acacia_binary::Table,
     pub scripts: acacia_binary::Table,
     pub refs: SerializedReferenceTable,
@@ -75,6 +76,7 @@ impl Node {
             rotation: [0.0, 0.0, 0.0, 1.0],
             scale: [1.0, 1.0, 1.0],
             transform_2d: None,
+            transform_3d_metadata: Default::default(),
             components: acacia_binary::Table::new(),
             scripts: acacia_binary::Table::new(),
             refs: SerializedReferenceTable::new(),
@@ -106,6 +108,7 @@ impl Node {
             rotation: transform_3d.rotation,
             scale: transform_3d.scale,
             transform_2d: node.transform_2d,
+            transform_3d_metadata: transform_3d.metadata,
             components: node.components,
             scripts: node.scripts,
             refs: node.refs,
@@ -214,6 +217,7 @@ impl Node {
         let dimension = self.dimension;
         let transform_3d = match dimension {
             NodeDimension::D3 => Some(TransformData3D {
+                metadata: self.transform_3d_metadata,
                 position: self.position,
                 rotation: self.rotation,
                 scale: self.scale,
@@ -298,11 +302,22 @@ impl Node {
         }
     }
 
+    pub fn transform_enabled(&self) -> bool {
+        match self.dimension {
+            NodeDimension::D3 => self.transform_3d_metadata.enabled,
+            NodeDimension::D2 => self
+                .transform_2d
+                .as_ref()
+                .is_none_or(|t| t.metadata.enabled),
+            NodeDimension::General => true,
+        }
+    }
+
     pub fn script_enabled(&self, script_name: &str) -> bool {
         self.scripts
             .get(script_name)
             .and_then(acacia_binary::Value::as_table)
-            .map(script_table_enabled)
+            .map(component_table_enabled)
             .unwrap_or(true)
     }
 }

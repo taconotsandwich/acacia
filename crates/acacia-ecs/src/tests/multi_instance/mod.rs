@@ -19,16 +19,9 @@ fn test_info(
     drop_fn: Option<DropFn>,
     clone_fn: Option<CloneFn>,
 ) -> ComponentInfo {
-    ComponentInfo {
-        type_id,
-        layout: Layout::new::<u32>(),
-        drop_fn,
-        clone_supported: clone_fn.is_some(),
-        clone_fn,
-        name: "TestComp",
-        byte_accessible: true,
-        required_components: Vec::new(),
-    }
+    let mut registry = acacia_core::ComponentRegistry::new();
+    registry.register_by_id(type_id, Layout::new::<u32>(), drop_fn, clone_fn, "TestComp");
+    registry.get(type_id).unwrap().clone()
 }
 
 fn owned_test_comp(

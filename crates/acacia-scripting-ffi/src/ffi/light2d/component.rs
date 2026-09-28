@@ -30,14 +30,6 @@ fn require_positive(value: f32, name: &str) -> Result<(), StatusCode> {
     Ok(())
 }
 
-fn require_bool_byte(value: u8, name: &str) -> Result<(), StatusCode> {
-    if value <= 1 {
-        Ok(())
-    } else {
-        invalid_light2d(&format!("{name} must be 0 or 1"))
-    }
-}
-
 pub(crate) fn validate_light2d(data: &FfiLight2D) -> Result<(), StatusCode> {
     match data.light_type {
         FfiLightType2D::POINT | FfiLightType2D::DIRECTIONAL | FfiLightType2D::AMBIENT => {}
@@ -48,7 +40,6 @@ pub(crate) fn validate_light2d(data: &FfiLight2D) -> Result<(), StatusCode> {
     require_unit(data.color_g, "2D light color green")?;
     require_unit(data.color_b, "2D light color blue")?;
     require_non_negative(data.intensity, "2D light intensity")?;
-    require_bool_byte(data.enabled, "2D light enabled")?;
 
     if data.light_type == FfiLightType2D::POINT {
         require_positive(data.radius, "2D point light radius")?;
@@ -85,7 +76,6 @@ fn read_light2d(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Optio
             falloff: pl.falloff,
             direction_x: 0.0,
             direction_y: 0.0,
-            enabled: if pl.enabled { 1 } else { 0 },
         });
     }
     if let Some(dl) = world.get_component::<DirectionalLight2D>(entity) {
@@ -99,7 +89,6 @@ fn read_light2d(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Optio
             falloff: 0.0,
             direction_x: dl.direction.x,
             direction_y: dl.direction.y,
-            enabled: if dl.enabled { 1 } else { 0 },
         });
     }
     if let Some(al) = world.get_component::<AmbientLight2D>(entity) {
@@ -113,7 +102,6 @@ fn read_light2d(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Optio
             falloff: 0.0,
             direction_x: 0.0,
             direction_y: 0.0,
-            enabled: if al.enabled { 1 } else { 0 },
         });
     }
     None
@@ -134,7 +122,6 @@ pub(crate) fn write_light2d(
         world.add_component(
             entity,
             PointLight2D {
-                enabled: data.enabled != 0,
                 color,
                 intensity: data.intensity,
                 radius: data.radius,
@@ -145,7 +132,6 @@ pub(crate) fn write_light2d(
         world.add_component(
             entity,
             DirectionalLight2D {
-                enabled: data.enabled != 0,
                 color,
                 intensity: data.intensity,
                 direction: Vec2::new(data.direction_x, data.direction_y),
@@ -155,7 +141,6 @@ pub(crate) fn write_light2d(
         world.add_component(
             entity,
             AmbientLight2D {
-                enabled: data.enabled != 0,
                 color,
                 intensity: data.intensity,
             },

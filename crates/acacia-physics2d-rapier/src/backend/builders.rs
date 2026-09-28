@@ -47,8 +47,6 @@ fn build_rapier_body(rb: &Rigidbody2D, pose: rapier2d::math::Pose) -> RigidBody 
 fn build_rapier_collider(
     collider: &Collider2D,
     props: Option<&ColliderProps2D>,
-    layers: Option<&Layers2D>,
-    matrix: Option<&CollisionMatrix2D>,
 ) -> Option<Collider> {
     // For Capsule, the local axis is Y (`capsule_y`), matching the
     // `Collider2D::Capsule` doc-comment and the 3D analogue's vertical-axis
@@ -94,25 +92,17 @@ fn build_rapier_collider(
             .restitution_combine_rule(combine_rule_2d(props.material.restitution_combine));
     }
 
-    builder = builder.collision_groups(compute_interaction_groups(layers, matrix));
+    builder = builder.collision_groups(compute_interaction_groups(props));
     Some(builder.build())
 }
 
-/// Compute rapier `InteractionGroups` from an entity's `Layers2D` and the
-/// world-level `CollisionMatrix2D`. When either is absent, every collider
-/// belongs to `Group::ALL` with `Group::ALL` filter — i.e. collide-with-all.
-pub(crate) fn compute_interaction_groups(
-    layers: Option<&Layers2D>,
-    matrix: Option<&CollisionMatrix2D>,
-) -> InteractionGroups {
-    match (layers, matrix) {
-        (Some(layers), Some(matrix)) => InteractionGroups::new(
-            Group::from_bits_retain(layers.bits),
-            Group::from_bits_retain(matrix.compute_filter_mask(layers.bits)),
-            InteractionTestMode::And,
-        ),
-        _ => InteractionGroups::new(Group::ALL, Group::ALL, InteractionTestMode::And),
-    }
+fn compute_interaction_groups(props: Option<&ColliderProps2D>) -> InteractionGroups {
+    let filter = props.map(|props| props.filter).unwrap_or_default();
+    InteractionGroups::new(
+        Group::from_bits_retain(filter.membership),
+        Group::from_bits_retain(filter.mask),
+        InteractionTestMode::And,
+    )
 }
 
 /// Zero collider densities, recompute mass props, then set additional mass to
@@ -206,3 +196,7 @@ pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
         }
     }
 }
+
+#[cfg(kani)]
+#[path = "../proofs/groups.rs"]
+mod group_proofs;

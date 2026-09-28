@@ -2,9 +2,9 @@ use std::path::Path;
 
 use acacia_api_desc::ComponentDescriptor;
 use acacia_editor::state::{
-    asset_type_for_field, editor_kind_for_descriptor_field, flags_attribute_names,
-    format_component_field, format_component_value, resolve_layer_names, AssetEntry,
-    EditorPanelSnapshot, InspectorField, InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
+    asset_type_for_field, editor_kind_for_descriptor_field, format_component_field,
+    format_component_value, resolve_layer_names, AssetEntry, EditorPanelSnapshot, InspectorField,
+    InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
 };
 use slint::SharedString;
 
@@ -251,10 +251,7 @@ fn descriptor_field_row(
     };
     let (editor_kind, mut enum_variants, _editable) = editor_kind_for_descriptor_field(field);
     if editor_kind == "flags" {
-        enum_variants = resolve_layer_names(
-            Path::new(&snapshot.project_path),
-            &flags_attribute_names(field).unwrap_or_default(),
-        );
+        enum_variants = resolve_layer_names(Path::new(&snapshot.project_path), field);
     }
 
     let mut row = InspectorField::new(group, name, value);

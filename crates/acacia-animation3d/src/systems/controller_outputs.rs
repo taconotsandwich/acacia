@@ -11,7 +11,7 @@
 /// Scheduled in `Phase::PreRender` as `"AnimEvaluate"`.
 #[allow(clippy::too_many_arguments)]
 pub fn animation_evaluate(
-    mut query: Query<AnimationEvaluateItem<'_>>,
+    mut query: Query<AnimationEvaluateItem<'_>, Active>,
     time: Res<Time>,
     server: Res<AssetServer>,
     physics_world: Option<Res<PhysicsWorld3D>>,
@@ -36,10 +36,6 @@ pub fn animation_evaluate(
         mut root_motion,
     ) in query.iter_mut()
     {
-        if !animator.enabled {
-            clear_root_motion(&mut root_motion);
-            continue;
-        }
 
         let skeleton_id = skeleton_ref.skeleton.id();
         if skeleton_ref.skeleton.get().is_none() && skeleton_id != AssetId::NIL {
@@ -133,14 +129,16 @@ pub fn animation_evaluate(
 }
 
 pub fn collect_animation_controller_outputs(
-    controllers: Query<AnimationControllerItem<'_>>,
-    parents: Query<AnimationParentItem<'_>>,
-    targets: Query<AnimationTargetLookupItem<'_>>,
-    local_transforms: Query<AnimationLocalTransformLookupItem<'_>>,
+    controllers: Query<AnimationControllerItem<'_>, Active>,
+    boundaries: Query<Entity, acacia_ecs::IncludeInactive, acacia_ecs::With<Animator3D>>,
+    parents: Query<AnimationParentItem<'_>, Active>,
+    targets: Query<AnimationTargetLookupItem<'_>, Active>,
+    local_transforms: Query<AnimationLocalTransformLookupItem<'_>, Active>,
     mut cache: ResMut<AnimationControllerOutputCache>,
 ) {
     cache.seen_controllers.clear();
     cache.controller_boundaries.clear();
+    cache.controller_boundaries.extend(boundaries.iter().map(|(_, entity)| entity));
     cache.unready_controller_boundaries.clear();
     cache.parents.clear();
     cache.targets.clear();
@@ -154,12 +152,7 @@ pub fn collect_animation_controller_outputs(
     for (entity, local) in local_transforms.iter() {
         cache.local_transforms.insert(entity, *local);
     }
-    for (entity, skeleton_ref, animator, pose, morph_weights, skinning) in controllers.iter() {
-        cache.controller_boundaries.insert(entity);
-        if !animator.enabled {
-            cache.controllers.remove(&entity);
-            continue;
-        }
+    for (entity, skeleton_ref, _animator, pose, morph_weights, skinning) in controllers.iter() {
         if skeleton_ref.skeleton.get().is_none() {
             cache.unready_controller_boundaries.insert(entity);
             cache.controllers.remove(&entity);
@@ -248,9 +241,9 @@ fn update_optional_vec<T: Clone + PartialEq>(current: &mut Option<Vec<T>>, sourc
 }
 
 pub fn apply_transform_animation_targets(
-    mut transforms: Query<TransformAnimationTargetApplyItem<'_>>,
-    mut morph_consumers: Query<MorphAnimationConsumerItem<'_>>,
-    mut skinning_consumers: Query<SkinningAnimationConsumerItem<'_>>,
+    mut transforms: Query<TransformAnimationTargetApplyItem<'_>, Active>,
+    mut morph_consumers: Query<MorphAnimationConsumerItem<'_>, Active>,
+    mut skinning_consumers: Query<SkinningAnimationConsumerItem<'_>, Active>,
     cache: Res<AnimationControllerOutputCache>,
 ) {
     for (entity, target, local) in transforms.iter_mut() {

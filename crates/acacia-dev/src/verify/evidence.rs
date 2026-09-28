@@ -8,6 +8,7 @@ mod configuration;
 mod dotnet;
 mod dotnet_contract;
 mod error;
+mod kani;
 mod libtest;
 mod libtest_contract;
 pub(crate) mod nextest;
@@ -153,6 +154,7 @@ pub(crate) struct RequiredCapability {
 pub(crate) enum EvidencePolicy {
     MaintenanceCommand,
     CompileOnly,
+    KaniProof,
     LibtestTarget(LibtestTarget),
     DotnetTestTarget(DotnetTestTarget),
     AcceptanceArtifact(AcceptanceArtifact),
@@ -232,6 +234,7 @@ impl EvidencePolicy {
             }
             Self::MaintenanceCommand
             | Self::CompileOnly
+            | Self::KaniProof
             | Self::DotnetTestTarget(_)
             | Self::AcceptanceArtifact(_)
             | Self::AcceptanceCatalog(_)
@@ -243,6 +246,7 @@ impl EvidencePolicy {
         match self {
             Self::MaintenanceCommand => "maintenance-command",
             Self::CompileOnly => "compile-only",
+            Self::KaniProof => "kani-proof",
             Self::LibtestTarget(_) => "libtest-target",
             Self::DotnetTestTarget(_) => "dotnet-test-target",
             Self::AcceptanceArtifact(_) => "acceptance-artifact",
@@ -347,6 +351,8 @@ impl EvidencePolicy {
 
     pub(crate) fn evidence_artifact_path_error(&self, paths: &[&str]) -> Option<String> {
         match self {
+            Self::KaniProof => (paths != [crate::kani::ARTIFACT])
+                .then(|| "Kani requires exactly the classification proof artifact".into()),
             Self::DotnetTestTarget(target) => (paths != [target.command.trx.path]).then(|| {
                 format!(
                     "dotnet test evidence requires exactly TRX artifact `{}`; found {paths:?}",
@@ -372,7 +378,8 @@ impl EvidencePolicy {
 
     pub(crate) fn requires_fresh_execution(&self) -> bool {
         match self {
-            Self::LibtestTarget(_)
+            Self::KaniProof
+            | Self::LibtestTarget(_)
             | Self::DotnetTestTarget(_)
             | Self::AcceptanceArtifact(_)
             | Self::AcceptanceCatalog(_) => true,
@@ -391,6 +398,7 @@ impl EvidencePolicy {
     pub(crate) fn descriptor(&self) -> String {
         match self {
             Self::MaintenanceCommand | Self::CompileOnly => self.kind().to_string(),
+            Self::KaniProof => format!("kani-proof:{}", crate::kani::contract()),
             Self::ArtifactInspection(command) => format!(
                 "artifact-inspection:program={:?}:args={:?}",
                 command.program, command.args
@@ -419,6 +427,9 @@ impl EvidencePolicy {
 
     pub(crate) fn to_json(&self) -> Value {
         match self {
+            Self::KaniProof => {
+                json!({ "kind": self.kind(), "contract": crate::kani::contract(), "path": crate::kani::ARTIFACT })
+            }
             Self::MaintenanceCommand | Self::CompileOnly => {
                 json!({ "kind": self.kind() })
             }
@@ -459,6 +470,7 @@ impl EvidencePolicy {
             return Some(error);
         }
         match self {
+            Self::KaniProof => kani::configuration_error(program, args, produced_artifacts, required_artifacts),
             Self::MaintenanceCommand => maintenance_command_error(program, args),
             Self::CompileOnly => (!is_compile_only_command(program, args)).then(|| {
                 "compile-only evidence requires cargo build/check, cargo hack check, or cargo test --no-run"
@@ -528,6 +540,7 @@ impl EvidencePolicy {
             required_artifacts,
         } = input;
         match self {
+            Self::KaniProof => kani::qualify(input).map_err(Into::into),
             Self::MaintenanceCommand => Ok("qualified by command exit contract".to_string()),
             Self::CompileOnly => Ok("qualified as compile-only; no tests claimed".to_string()),
             Self::LibtestTarget(target) => match target.runner {

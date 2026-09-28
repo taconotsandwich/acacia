@@ -1,2 +1,2 @@
 type = "TagSettings"
-tags = ["Untagged", "Player", "Enemy", "MainCamera", "GameController", "Respawn", "Finish", "EditorOnly"]
+tags = ["Player", "Enemy", "Camera.Main", "Respawn", "Finish"]

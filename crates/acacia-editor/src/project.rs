@@ -64,6 +64,7 @@ mod asset_lifecycle;
 mod asset_registry;
 #[path = "project/build.rs"]
 mod build;
+mod collision_settings;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "project/css_authoring.rs"]
 mod css_authoring;
@@ -100,6 +101,7 @@ mod script_freshness;
 mod scripts;
 #[path = "project/settings.rs"]
 mod settings;
+mod tag_settings;
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "project/timeline.rs"]
 mod timeline;

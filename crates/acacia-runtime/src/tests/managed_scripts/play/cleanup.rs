@@ -136,6 +136,12 @@ fn failed_reload_neutralizes_initial_handles_and_removes_new_attachments() {
                 0,
             )
             .unwrap();
+        acacia_scripting_core::managed_component::attach(
+            &mut world,
+            added_entity,
+            added_type,
+            true,
+        );
         Err("late detach failure".to_string())
     }));
     let error = finish_terminal_reload_stage(

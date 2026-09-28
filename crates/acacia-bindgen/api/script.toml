@@ -141,3 +141,14 @@ params = [
     { name = "path_len", type = "i32" },
 ]
 doc = "Load and validate paired `field_map.bin` and `behavior_manifest.json` metadata for script field blobs."
+
+[[functions]]
+name = "acacia_script_get_enabled"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ScriptTypeId" },
+    { name = "attachment_identity", type = "u64" },
+    { name = "out_enabled", type = "*mut bool" },
+]
+doc = "Read an exact managed attachment's ECS enable state."

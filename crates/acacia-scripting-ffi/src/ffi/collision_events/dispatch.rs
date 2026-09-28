@@ -91,11 +91,13 @@ pub(super) fn enabled_script_handles(world: &mut World, entity: Entity) -> Vec<u
         .filter_map(|(registration_index, script_type_id)| {
             let entry = store.get(entity, *script_type_id)?;
             let slot = entry.slot();
-            (slot.enabled != 0 && slot.gc_handle != 0).then_some((
-                type_map.execution_order(*script_type_id),
-                registration_index,
-                slot.gc_handle,
-            ))
+            (acacia_scripting_core::managed_component::is_enabled(world, entity, *script_type_id)
+                && slot.gc_handle != 0)
+                .then_some((
+                    type_map.execution_order(*script_type_id),
+                    registration_index,
+                    slot.gc_handle,
+                ))
         })
         .collect::<Vec<_>>();
     handles.sort_unstable_by_key(|(execution_order, registration_index, _)| {

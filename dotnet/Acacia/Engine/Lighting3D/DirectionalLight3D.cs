@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Lighting3D;
 
 /// <summary>A directional light (like the sun) that illuminates all objects equally from a direction.</summary>
-public sealed class DirectionalLight3D : Component3D
+public sealed partial class DirectionalLight3D : Component3D
 {
     internal DirectionalLight3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 
@@ -47,11 +47,6 @@ public sealed class DirectionalLight3D : Component3D
         set { value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value)); unsafe { FfiLight data = ReadData(); data.Intensity = value; WriteData(data); } }
     }
 
-    public override bool Enabled
-    {
-        get { unsafe { return RuntimeReferenceGuards.ReadBoolByte(ReadData().Enabled, nameof(Enabled)); } }
-        set { unsafe { FfiLight data = ReadData(); data.Enabled = value ? (byte)1 : (byte)0; WriteData(data); } }
-    }
 
     private static void ThrowIfFailed(StatusCode status)
     {

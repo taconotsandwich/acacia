@@ -3,6 +3,8 @@ name = "ColliderProps"
 kind = "struct"
 generate_ffi = true
 fields = [
+    { name = "collision_membership", type = "u32" },
+    { name = "collision_mask", type = "u32" },
     { name = "offset", type = "Vec3" },
     { name = "friction", type = "f32" },
     { name = "restitution", type = "f32" },

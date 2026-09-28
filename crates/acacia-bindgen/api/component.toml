@@ -120,3 +120,23 @@ params = [
     { name = "extra_index", type = "i32" },
 ]
 doc = "Remove an extra instance of a component by extra-index (0-based among extras)."
+
+[[functions]]
+name = "acacia_component_get_enabled"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "kind", type = "u32" },
+    { name = "out_enabled", type = "*mut bool" },
+]
+doc = "Read a component's own enable bit, independently of node activity."
+
+[[functions]]
+name = "acacia_component_set_enabled"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "kind", type = "u32" },
+    { name = "enabled", type = "bool" },
+]
+doc = "Set a component's own enable bit at the callback flush barrier."

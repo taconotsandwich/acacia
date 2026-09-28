@@ -18,12 +18,10 @@ impl World {
     }
 
     pub(crate) fn cloned_component_type_ids(&self, source: Entity) -> Vec<ComponentTypeId> {
-        use crate::disable::DisabledByParent;
         use crate::hierarchy::{Children, Parent};
 
         let parent_type_id = ComponentTypeId::of::<Parent>();
         let children_type_id = ComponentTypeId::of::<Children>();
-        let disabled_by_parent_type_id = ComponentTypeId::of::<DisabledByParent>();
         let (archetype_id, _) = self
             .entity_location(source)
             .expect("source entity is not alive");
@@ -33,11 +31,7 @@ impl World {
             .component_types()
             .iter()
             .copied()
-            .filter(|type_id| {
-                *type_id != parent_type_id
-                    && *type_id != children_type_id
-                    && *type_id != disabled_by_parent_type_id
-            })
+            .filter(|type_id| *type_id != parent_type_id && *type_id != children_type_id)
             .filter(|type_id| self.component_registry.get(*type_id).is_some())
             .filter(|type_id| archetype.get_column(*type_id).is_some())
             .collect()
@@ -97,7 +91,9 @@ impl World {
                         )
                     })
             };
+            let enabled = self.is_instance_enabled_by_id(source, type_id, 0);
             let _ = self.add_owned_component_by_id(cloned, type_id, staged);
+            self.set_instance_enabled_by_id(cloned, type_id, 0, enabled);
         }
 
         self.record_recursive_clone(source, cloned);
@@ -154,6 +150,7 @@ impl World {
             // snapshot starts with none and is re-wired by its owner if needed.
             despawn_observers: Vec::new(),
             despawn_in_progress: HashSet::new(),
+            despawn_log: activity::DespawnLog::default(),
             clone_observers: Vec::new(),
             keyed_clone_observers: HashSet::new(),
             recursive_clone_scopes: Vec::new(),

@@ -9,7 +9,7 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_ecs::LocalTransform3D;
 use acacia_loader::Handle;
-use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D};
+use acacia_physics3d::{Collider3D, ColliderProps3D};
 use acacia_terrain::{
     sync_terrain_colliders_system, terrain_streaming_system, HeightmapFormat, HoleMask,
     StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainGpuStorage, TerrainTile,
@@ -18,12 +18,11 @@ use acacia_terrain::{
 use glam::{UVec2, Vec2, Vec3};
 
 fn register_components(world: &mut World) {
-    world.register_component::<Terrain3D>("Terrain3D");
+    world.register_enableable_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
-    world.register_component::<Collider3D>("Collider3D");
+    world.register_enableable_component::<Collider3D>("Collider3D");
     world.register_component::<ColliderProps3D>("ColliderProps3D");
-    world.register_component::<Layers3D>("Layers3D");
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<Children>("Children");

@@ -14,7 +14,6 @@ fn default_camera2d_matches_spec() {
     assert_eq!(c.zoom, 1.0);
     assert_eq!(c.background_color, [0.0, 0.0, 0.0, 1.0]);
     assert_eq!(c.priority, 0);
-    assert!(c.enabled);
 }
 
 #[test]
@@ -28,13 +27,12 @@ fn default_constants_match_spec() {
 #[test]
 fn camera2d_sources_into_collects_enabled_camera_sources() {
     let mut world = acacia_ecs::World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     let disabled = world.spawn();
     let enabled = world.spawn();
     world.add_component(
         disabled,
         Camera2D {
-            enabled: false,
             ..Default::default()
         },
     );
@@ -50,6 +48,7 @@ fn camera2d_sources_into_collects_enabled_camera_sources() {
         },
     );
 
+    world.set_component_enabled::<Camera2D>(disabled, false);
     let mut sources = Vec::new();
     camera2d_sources_into(&world, &mut sources);
 
@@ -65,7 +64,7 @@ fn camera2d_sources_into_collects_enabled_camera_sources() {
 #[test]
 fn collect_camera_sources_uses_registered_camera2d_provider() {
     let mut world = acacia_ecs::World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     world.insert_resource(acacia_render::CameraSourceProviders::new());
     world
         .resource_mut::<acacia_render::CameraSourceProviders>()

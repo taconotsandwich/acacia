@@ -6,7 +6,7 @@ pub fn managed_component_category_exists(category: u32) -> bool {
 
 pub fn managed_component_kind_in_category(kind: u32, category: u32) -> bool {
     match category {
-        0 => matches!(kind, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 | 62 | 63 | 64 | 65),
+        0 => matches!(kind, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 | 62 | 63 | 64 | 65),
         1 => matches!(kind, 43 | 44 | 45 | 46 | 47),
         2 => matches!(kind, 3 | 4 | 5 | 6 | 7 | 8 | 9),
         3 => matches!(kind, 48 | 49 | 50 | 51 | 52),
@@ -61,7 +61,6 @@ pub fn managed_component_exists(world: &acacia_ecs::world::World, entity: acacia
         38 => Some(world.get_component::<acacia_light2d::DirectionalLight2D>(entity).is_some()),
         39 => Some(world.get_component::<acacia_light2d::AmbientLight2D>(entity).is_some()),
         40 => Some(world.get_component::<acacia_light2d::ShadowCaster2D>(entity).is_some()),
-        41 => Some(world.get_component::<acacia_physics2d::Layers2D>(entity).is_some()),
         42 => Some(world.get_component::<acacia_physics2d::CharacterController2D>(entity).is_some()),
         43 => Some(matches!(world.get_component::<acacia_physics2d::Collider2D>(entity), Some(acacia_physics2d::Collider2D::Circle { .. }))),
         44 => Some(matches!(world.get_component::<acacia_physics2d::Collider2D>(entity), Some(acacia_physics2d::Collider2D::Box { .. }))),
@@ -135,7 +134,6 @@ pub fn managed_component_first(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(38, category) && (world.get_component::<acacia_light2d::DirectionalLight2D>(entity).is_some()) { return Some(38); }
     if managed_component_kind_in_category(39, category) && (world.get_component::<acacia_light2d::AmbientLight2D>(entity).is_some()) { return Some(39); }
     if managed_component_kind_in_category(40, category) && (world.get_component::<acacia_light2d::ShadowCaster2D>(entity).is_some()) { return Some(40); }
-    if managed_component_kind_in_category(41, category) && (world.get_component::<acacia_physics2d::Layers2D>(entity).is_some()) { return Some(41); }
     if managed_component_kind_in_category(42, category) && (world.get_component::<acacia_physics2d::CharacterController2D>(entity).is_some()) { return Some(42); }
     if managed_component_kind_in_category(43, category) && (matches!(world.get_component::<acacia_physics2d::Collider2D>(entity), Some(acacia_physics2d::Collider2D::Circle { .. }))) { return Some(43); }
     if managed_component_kind_in_category(44, category) && (matches!(world.get_component::<acacia_physics2d::Collider2D>(entity), Some(acacia_physics2d::Collider2D::Box { .. }))) { return Some(44); }
@@ -209,7 +207,6 @@ pub fn managed_component_count(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(38, category) && (world.get_component::<acacia_light2d::DirectionalLight2D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(39, category) && (world.get_component::<acacia_light2d::AmbientLight2D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(40, category) && (world.get_component::<acacia_light2d::ShadowCaster2D>(entity).is_some()) { count += 1; }
-    if managed_component_kind_in_category(41, category) && (world.get_component::<acacia_physics2d::Layers2D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(42, category) && (world.get_component::<acacia_physics2d::CharacterController2D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(43, category) && (matches!(world.get_component::<acacia_physics2d::Collider2D>(entity), Some(acacia_physics2d::Collider2D::Circle { .. }))) { count += 1; }
     if managed_component_kind_in_category(44, category) && (matches!(world.get_component::<acacia_physics2d::Collider2D>(entity), Some(acacia_physics2d::Collider2D::Box { .. }))) { count += 1; }
@@ -283,7 +280,6 @@ pub fn managed_component_at(world: &acacia_ecs::world::World, entity: acacia_cor
     if managed_component_kind_in_category(38, category) && (world.get_component::<acacia_light2d::DirectionalLight2D>(entity).is_some()) { if current == index { return Some(38); } current += 1; }
     if managed_component_kind_in_category(39, category) && (world.get_component::<acacia_light2d::AmbientLight2D>(entity).is_some()) { if current == index { return Some(39); } current += 1; }
     if managed_component_kind_in_category(40, category) && (world.get_component::<acacia_light2d::ShadowCaster2D>(entity).is_some()) { if current == index { return Some(40); } current += 1; }
-    if managed_component_kind_in_category(41, category) && (world.get_component::<acacia_physics2d::Layers2D>(entity).is_some()) { if current == index { return Some(41); } current += 1; }
     if managed_component_kind_in_category(42, category) && (world.get_component::<acacia_physics2d::CharacterController2D>(entity).is_some()) { if current == index { return Some(42); } current += 1; }
     if managed_component_kind_in_category(43, category) && (matches!(world.get_component::<acacia_physics2d::Collider2D>(entity), Some(acacia_physics2d::Collider2D::Circle { .. }))) { if current == index { return Some(43); } current += 1; }
     if managed_component_kind_in_category(44, category) && (matches!(world.get_component::<acacia_physics2d::Collider2D>(entity), Some(acacia_physics2d::Collider2D::Box { .. }))) { if current == index { return Some(44); } current += 1; }

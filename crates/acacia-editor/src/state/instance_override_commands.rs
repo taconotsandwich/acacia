@@ -80,6 +80,16 @@ impl EditorState {
     ) -> Result<(), EditorStateError> {
         let field_ty = self.component_field_type(component, field)?;
         let parsed = parse_component_field_value(&field_ty, value, component, field)?;
+        self.set_instance_override_value(meta, component, field, parsed)
+    }
+
+    pub(super) fn set_instance_override_value(
+        &mut self,
+        meta: &ExpansionMeta,
+        component: &str,
+        field: &str,
+        parsed: acacia_binary::Value,
+    ) -> Result<(), EditorStateError> {
         let baseline = meta
             .source_baseline_components
             .get(component)
@@ -120,6 +130,16 @@ impl EditorState {
             .get(entity)
             .cloned()
             .ok_or(EditorStateError::NoSelectedNode)?;
+        let field =
+            if matches!(component, "Tags" | "acacia.core.Tags") && field.starts_with("names[") {
+                "names"
+            } else if super::classification_fields::collider_component(component)
+                && (field.starts_with("filter.") || field == "__collision_preset")
+            {
+                "filter"
+            } else {
+                field
+            };
         let target = self.override_delta_target(&meta, component, field)?;
         self.apply_override_delta(
             &meta.instance_root_id,

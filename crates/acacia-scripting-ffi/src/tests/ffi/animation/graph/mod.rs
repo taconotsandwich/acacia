@@ -25,7 +25,7 @@ fn reset_dispatch_state() {
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<Animator3D>("Animator3D");
+    world.register_enableable_component::<Animator3D>("Animator3D");
     world
 }
 

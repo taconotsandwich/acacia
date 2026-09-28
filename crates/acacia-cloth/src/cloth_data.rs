@@ -273,3 +273,5 @@ impl Default for ClothData {
 #[cfg(test)]
 #[path = "tests/cloth_data/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for ClothData {}

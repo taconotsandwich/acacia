@@ -45,6 +45,8 @@ cases = [
   "ecs.query-param.par-each-mut-10k",
   "ecs.query-param.build-64-tables",
   "ecs.query-param.iter-64-tables",
+  "ecs.query-param.iter-active-10k",
+  "ecs.query-param.iter-active-sparse-10k",
 ]
 
 [[targets]]
@@ -303,12 +305,12 @@ cases = [
 
 [[sets]]
 id = "all"
-expected_count = 126
+expected_count = 128
 sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build"]
 
 [[sets]]
 id = "core"
-expected_count = 60
+expected_count = 62
 targets = ["ecs-core", "ecs-schedule", "transform-scale", "navigation-hot-paths", "gpu-hot-paths", "render3d-frame-preparation", "package-resolver"]
 
 [[sets]]

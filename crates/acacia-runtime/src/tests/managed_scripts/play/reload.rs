@@ -11,6 +11,7 @@ use crate::managed_scripts::play::reload::{
 };
 
 use super::{entity_bits, install_test_dispatch, replace_before_dispatch_scope, SCOPE_REPLACEMENT};
+use acacia_ecs::IncludeInactive;
 
 #[test]
 fn reload_staging_is_empty_without_live_scripts() {
@@ -22,7 +23,7 @@ fn reload_staging_is_empty_without_live_scripts() {
         .expect("empty reload staging")
         .is_empty());
     let mut pending_count = 0;
-    world.for_each_component::<PendingScriptFields>(|_, _| pending_count += 1);
+    world.for_each_component::<PendingScriptFields>(IncludeInactive, |_, _| pending_count += 1);
     assert_eq!(pending_count, 0);
 }
 
@@ -76,8 +77,8 @@ fn reload_intent_collection_is_read_only_until_staging_is_committed() {
         CallbackMask::NONE,
     );
     let mut store = ManagedScriptStore::new();
-    let mut slot = ScriptSlot::new(GCHandle(11), entity_bits(entity), CallbackMask::NONE);
-    slot.enabled = 0;
+    let slot = ScriptSlot::new(GCHandle(11), entity_bits(entity), CallbackMask::NONE);
+    acacia_scripting_core::managed_component::attach(&mut world, entity, script_type_id, false);
     store
         .insert(
             entity,

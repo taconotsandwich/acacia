@@ -122,7 +122,7 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
         "inspector_attachable_scripts_route",
         "inspector_attach_script_route",
         "inspector_detach_script_route",
-        "inspector_set_script_enabled_route",
+        "inspector_set_section_enabled_route",
     ] {
         assert!(
             scripts_src.contains(&format!("pub(super) fn {helper}(")),

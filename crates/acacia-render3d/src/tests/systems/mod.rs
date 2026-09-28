@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_ecs::{GlobalTransform3D, Layers};
+use acacia_ecs::{GlobalTransform3D, RenderLayers};
 use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
 use glam::{Quat, Vec3};
@@ -159,15 +159,17 @@ fn disabled_camera_not_selected() {
             far: 100.0,
         },
         priority: 0,
-        enabled: false,
         ..Default::default()
     };
 
-    let cameras = [(camera, GlobalTransform3D::identity())];
-    let selected = cameras
-        .iter()
-        .filter(|(c, _)| c.enabled)
-        .max_by_key(|(c, _)| c.priority);
+    let mut world = acacia_ecs::World::new();
+    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    let entity = world.spawn();
+    world.add_component(entity, camera);
+    world.add_component(entity, GlobalTransform3D::identity());
+    world.set_component_enabled::<Camera3D>(entity, false);
+    let selected = crate::main_camera3d(&world);
     assert!(selected.is_none(), "disabled camera should not be selected");
 }
 
@@ -175,12 +177,10 @@ fn disabled_camera_not_selected() {
 fn highest_priority_camera_selected() {
     let cam_low = Camera3D {
         priority: 0,
-        enabled: true,
         ..make_camera()
     };
     let cam_high = Camera3D {
         priority: 10,
-        enabled: true,
         ..make_camera()
     };
 
@@ -188,10 +188,7 @@ fn highest_priority_camera_selected() {
         (&cam_low, GlobalTransform3D::identity()),
         (&cam_high, GlobalTransform3D::identity()),
     ];
-    let selected = cameras
-        .iter()
-        .filter(|(c, _)| c.enabled)
-        .max_by_key(|(c, _)| c.priority);
+    let selected = cameras.iter().max_by_key(|(c, _)| c.priority);
     assert_eq!(selected.unwrap().0.priority, 10);
 }
 
@@ -212,11 +209,79 @@ fn culling_mask_rejects_non_intersecting_layers() {
     let mesh_handle = make_unit_mesh_handle();
     let mesh = mesh_handle.get().unwrap();
     let (center, radius) = bounding_sphere(&mesh.bounds, &entity_transform);
-    let layers = Layers(0b0100);
+    let layers = RenderLayers(0b0100);
 
     let mut vis = VisibilityBitset3D::new();
     if layers.intersects(camera.culling_mask) {
         vis.set(0, frustum.contains_sphere(center, radius));
     }
     assert!(!vis.test(0), "masked layer should not be visible");
+}
+
+fn cull_world() -> (acacia_ecs::World, acacia_core::Entity, acacia_core::Entity) {
+    use crate::components::MeshFilter3D;
+
+    let mut world = acacia_ecs::World::new();
+    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.insert_resource(VisibilityBitset3D::new());
+    let camera = world.spawn();
+    world.add_component(camera, make_camera());
+    world.add_component(camera, GlobalTransform3D::identity());
+    let renderable = world.spawn();
+    world.add_component(
+        renderable,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, 0.0, 5.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(
+        renderable,
+        MeshFilter3D {
+            mesh: make_unit_mesh_handle(),
+            lod_meshes: Vec::new(),
+        },
+    );
+    (world, camera, renderable)
+}
+
+fn run_cull(world: &mut acacia_ecs::World) {
+    use acacia_ecs::{IntoSystem, System};
+
+    let mut system = crate::systems::frustum_cull_system.into_system();
+    system.initialize(world);
+    system.run(world);
+}
+
+#[test]
+fn cull_marks_inactive_renderables_invisible() {
+    let (mut world, _, renderable) = cull_world();
+    run_cull(&mut world);
+    assert!(world
+        .resource::<VisibilityBitset3D>()
+        .test(renderable.index()));
+
+    world.set_active(renderable, false);
+    run_cull(&mut world);
+    assert!(!world
+        .resource::<VisibilityBitset3D>()
+        .test(renderable.index()));
+}
+
+#[test]
+fn cull_without_an_active_camera_leaves_nothing_visible() {
+    let (mut world, camera, renderable) = cull_world();
+    run_cull(&mut world);
+    assert!(world
+        .resource::<VisibilityBitset3D>()
+        .test(renderable.index()));
+
+    world.set_active(camera, false);
+    run_cull(&mut world);
+    assert!(!world
+        .resource::<VisibilityBitset3D>()
+        .test(renderable.index()));
 }

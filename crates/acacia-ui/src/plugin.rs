@@ -155,9 +155,10 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         server.register_loader(acacia_ui_text::FontLoader);
     }
 
-    app.world.register_component::<crate::UICanvas>("UICanvas");
     app.world
-        .register_component::<crate::TextRenderer>("TextRenderer");
+        .register_enableable_component::<crate::UICanvas>("UICanvas");
+    app.world
+        .register_enableable_component::<crate::TextRenderer>("TextRenderer");
 
     // Input routes in EarlyUpdate: the action stream opens a new frame once, at
     // the start of the input frame, and the semantic actions this frame's input

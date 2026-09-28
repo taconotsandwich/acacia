@@ -51,7 +51,7 @@ fn windows_bundle_stages_cpp_runtime_dependency_closure() {
             {
                 continue;
             }
-            let dependency = bundle.join(&name);
+            let dependency = bundle.join(name);
             assert!(dependency.is_file(), "{} needs {name}", binary.display());
             if visited.insert(name.to_owned()) {
                 pending.push_back(dependency);

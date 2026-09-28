@@ -5,6 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
 camino.workspace = true
 acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
 cargo_metadata.workspace = true

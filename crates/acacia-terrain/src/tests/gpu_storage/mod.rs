@@ -49,7 +49,7 @@ fn matches_allocation_detects_stale_parameters() {
 #[test]
 fn allocation_system_no_op_without_gpu() {
     let mut world = World::new();
-    world.register_component::<Terrain3D>("Terrain3D");
+    world.register_enableable_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
     let entity = world.spawn();
     world.add_component(entity, dummy_terrain());

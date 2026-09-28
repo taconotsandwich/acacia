@@ -85,37 +85,41 @@ pub(crate) fn invoke_callback(
     script_name: &str,
     callback: Callback,
 ) -> bool {
-    // The single shared provenance of everything below. Shadowing the unique
-    // reference makes it unreachable for the rest of the dispatch.
-    let world = WorldAccess::from_shared(&*world);
-    // `cid`'s column stores the script type; `entity` is alive here, and `None`
-    // (dead or absent) just skips. The projection marks the row changed and
-    // keeps the column's exclusive guard: `instance` holds it until this
-    // function returns, which is what keeps the address below unaliased.
-    let Some(mut instance) = world.component_row_mut_by_id_unasserted(entity, cid) else {
-        return false;
-    };
-    let Some(value) = instance.any_mut() else {
-        log_script_fault(world, script_name, callback, entity);
-        return false;
-    };
-    let mut ctx = ScriptCtx::new(
-        entity,
-        timing.delta_time,
-        timing.fixed_delta_time,
-        timing.elapsed,
-        world,
-        seams,
-    )
-    .for_instance(cid);
+    let completed = {
+        // The single shared provenance of everything below. Shadowing the unique
+        // reference makes it unreachable for the rest of the dispatch.
+        let world = WorldAccess::from_shared(&*world);
+        // `cid`'s column stores the script type; `entity` is alive here, and `None`
+        // (dead or absent) just skips. The projection marks the row changed and
+        // keeps the column's exclusive guard: `instance` holds it until this
+        // function returns, which is what keeps the address below unaliased.
+        let Some(mut instance) = world.component_row_mut_by_id_unasserted(entity, cid) else {
+            return false;
+        };
+        let Some(value) = instance.any_mut() else {
+            log_script_fault(world, script_name, callback, entity);
+            return false;
+        };
+        let mut ctx = ScriptCtx::new(
+            entity,
+            timing.delta_time,
+            timing.fixed_delta_time,
+            timing.elapsed,
+            world,
+            seams,
+        )
+        .for_instance(cid);
 
-    let status = thunk(value, &mut ctx);
-    if status.is_ok() {
-        true
-    } else {
-        log_script_fault(world, script_name, callback, entity);
-        false
-    }
+        let status = thunk(value, &mut ctx);
+        if status.is_ok() {
+            true
+        } else {
+            log_script_fault(world, script_name, callback, entity);
+            false
+        }
+    };
+    crate::lifecycle::flush_pending_enables(world);
+    completed
 }
 
 /// Invoke one callback `thunk` on `entity`'s live instance in column `cid`

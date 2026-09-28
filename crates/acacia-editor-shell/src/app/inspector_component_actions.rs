@@ -107,14 +107,14 @@ pub(super) fn wire_component_inspector_actions(
         }
     });
 
-    panel.on_set_script_enabled({
+    panel.on_set_section_enabled({
         let context = context.clone();
         let weak = window.as_weak();
-        move |script, enabled| {
+        move |section, enabled| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let script = script.to_string();
+            let section = section.to_string();
             let node_id = window
                 .global::<EditorBridge>()
                 .get_inspector_target_id()
@@ -123,7 +123,7 @@ pub(super) fn wire_component_inspector_actions(
                 return;
             }
             run_command(&context, &window, move |session| {
-                session.set_script_enabled_on_node(&node_id, &script, enabled)
+                session.set_section_enabled_on_node(&node_id, &section, enabled)
             });
         }
     });

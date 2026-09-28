@@ -75,9 +75,9 @@ fn time_with_delta(delta_secs: f32) -> Time {
 #[cfg(feature = "particles3d")]
 fn world_3d(effect_id: AssetId, effect: &ParticleEffect) -> World {
     let mut world = World::new();
-    world.register_component::<ParticleSystem3D>("ParticleSystem3D");
+    world.register_enableable_component::<ParticleSystem3D>("ParticleSystem3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_event::<ParticleDeathEvent>();
     world.register_event::<ParticleCollisionEvent>();
     world.insert_resource(server_with_loaded_effect(effect_id, effect));
@@ -98,10 +98,11 @@ fn transform_3d(position: Vec3) -> GlobalTransform3D {
 /// engine's node-forward convention), so `+Z` positions are in view and `-Z`
 /// positions are behind the camera.
 #[cfg(feature = "particles3d")]
-fn spawn_camera_3d(world: &mut World, position: Vec3, camera: Camera3D) {
+fn spawn_camera_3d(world: &mut World, position: Vec3, camera: Camera3D) -> Entity {
     let entity = world.spawn();
     world.add_component(entity, camera);
     world.add_component(entity, transform_3d(position));
+    entity
 }
 
 #[cfg(feature = "particles3d")]
@@ -231,14 +232,14 @@ fn simulate_3d_ignores_disabled_cameras() {
     effect.lod = Some(bands());
 
     let mut world = world_3d(effect_id, &effect);
-    spawn_camera_3d(
+    let camera = spawn_camera_3d(
         &mut world,
         Vec3::ZERO,
         Camera3D {
-            enabled: false,
             ..Camera3D::default()
         },
     );
+    world.set_component_enabled::<Camera3D>(camera, false);
     let emitter = spawn_emitter_3d(&mut world, effect_id, Vec3::new(0.0, 0.0, 1000.0));
     run_simulate_3d(&mut world);
 
@@ -321,9 +322,9 @@ fn bounding_radius_is_the_distance_to_the_farthest_particle() {
 #[cfg(feature = "particles2d")]
 fn world_2d(effect_id: AssetId, effect: &ParticleEffect, screen: Option<ScreenSize>) -> World {
     let mut world = World::new();
-    world.register_component::<ParticleSystem2D>("ParticleSystem2D");
+    world.register_enableable_component::<ParticleSystem2D>("ParticleSystem2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     world.register_event::<ParticleDeathEvent>();
     world.register_event::<ParticleCollisionEvent>();
     world.insert_resource(server_with_loaded_effect(effect_id, effect));
@@ -361,10 +362,7 @@ fn spawn_camera_2d(world: &mut World, position: Vec2) {
 #[cfg(feature = "particles2d")]
 fn spawn_emitter_2d(world: &mut World, effect_id: AssetId, position: Vec2) -> Entity {
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        ParticleSystem2D::from_ref(AssetRef::new(effect_id)),
-    );
+    world.add_component(entity, ParticleSystem2D::from_ref(AssetRef::new(effect_id)));
     world.add_component(entity, transform_2d(position));
     entity
 }

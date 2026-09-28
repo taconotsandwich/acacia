@@ -229,8 +229,10 @@ impl ViewportRenderer {
                 let transform = self.editor_camera.global_transform();
                 let aspect = self.width as f32 / self.height.max(1) as f32;
                 let clear_color = self.editor_clear_color();
+                self.app
+                    .world
+                    .set_component_enabled::<Camera3D>(self.camera, !editor_2d_active);
                 if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(self.camera) {
-                    camera.enabled = !editor_2d_active;
                     if !editor_2d_active {
                         if let Projection::Perspective { aspect: a, .. } = &mut camera.projection {
                             *a = aspect;
@@ -255,9 +257,9 @@ impl ViewportRenderer {
             RenderSurface::Runtime => {
                 self.clear_screen_camera_authoring_preview();
                 self.disable_editor_camera_2d();
-                if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(self.camera) {
-                    camera.enabled = false;
-                }
+                self.app
+                    .world
+                    .set_component_enabled::<Camera3D>(self.camera, false);
                 self.set_editor_overlay_renderers(false);
             }
         }
@@ -343,22 +345,18 @@ impl ViewportRenderer {
 
     fn set_editor_overlay_renderers(&mut self, visible: bool) {
         let grid_visible = visible && !self.editor_2d_view_active();
-        if let Some(renderer) = self
-            .app
+        self.app
             .world
-            .get_component_mut::<MeshRenderer3D>(self.grid_entity)
-        {
-            renderer.enabled = grid_visible;
-        }
+            .set_component_enabled::<MeshRenderer3D>(self.grid_entity, grid_visible);
         for entity in self.gizmo_axes {
-            if let Some(renderer) = self.app.world.get_component_mut::<MeshRenderer3D>(entity) {
-                renderer.enabled = false;
-            }
+            self.app
+                .world
+                .set_component_enabled::<MeshRenderer3D>(entity, false);
         }
         for entity in self.gizmo_tips {
-            if let Some(renderer) = self.app.world.get_component_mut::<MeshRenderer3D>(entity) {
-                renderer.enabled = false;
-            }
+            self.app
+                .world
+                .set_component_enabled::<MeshRenderer3D>(entity, false);
         }
     }
 }

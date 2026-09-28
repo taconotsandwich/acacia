@@ -292,3 +292,9 @@ pub struct NavMeshAreaModifier {
 #[cfg(test)]
 #[path = "tests/components/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for NavMeshAgent3D {}
+
+impl acacia_ecs::EnableableComponent for NavMeshObstacle3D {}
+
+impl acacia_ecs::EnableableComponent for NavMeshSurface3D {}

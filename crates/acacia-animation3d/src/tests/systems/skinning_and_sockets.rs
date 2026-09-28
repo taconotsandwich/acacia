@@ -2,7 +2,7 @@
 fn skinning_matrices_are_rebased_out_of_animated_mesh_ancestor_space() {
     let mut world = World::new();
     world.register_component::<PoseOutput>("PoseOutput");
-    world.register_component::<Animator3D>("Animator3D");
+    world.register_enableable_component::<Animator3D>("Animator3D");
     world.register_component::<SkeletonRef>("SkeletonRef");
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<TransformAnimationTarget3D>("TransformAnimationTarget3D");
@@ -111,7 +111,7 @@ fn skinning_matrices_are_rebased_out_of_animated_mesh_ancestor_space() {
 fn unchanged_controller_outputs_reuse_snapshot_allocations() {
     let mut world = World::new();
     world.register_component::<PoseOutput>("PoseOutput");
-    world.register_component::<Animator3D>("Animator3D");
+    world.register_enableable_component::<Animator3D>("Animator3D");
     world.register_component::<SkeletonRef>("SkeletonRef");
     world.register_component::<MorphWeights>("MorphWeights");
     world.register_component::<SkinningData>("SkinningData");
@@ -203,18 +203,9 @@ fn controller_morph_weights_overlay_authored_defaults() {
         resolve_morph_weights(Some(&morphs), &[], None),
         vec![("borelo".to_string(), 1.0)]
     );
-    assert!(resolve_morph_weights(
-        Some(&morphs),
-        &[("borelo".to_string(), 0.0)],
-        None,
-    )
-    .is_empty());
+    assert!(resolve_morph_weights(Some(&morphs), &[("borelo".to_string(), 0.0)], None,).is_empty());
     assert_eq!(
-        resolve_morph_weights(
-            Some(&morphs),
-            &[("borelo".to_string(), 0.25)],
-            None,
-        ),
+        resolve_morph_weights(Some(&morphs), &[("borelo".to_string(), 0.25)], None,),
         vec![("borelo".to_string(), 0.25)]
     );
 }

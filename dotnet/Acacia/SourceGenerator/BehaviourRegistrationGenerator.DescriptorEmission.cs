@@ -363,8 +363,6 @@ namespace Acacia.SourceGenerator
                     return "acacia.physics2d.Collider2D";
                 case "CharacterController2D":
                     return "acacia.physics2d.CharacterController2D";
-                case "Layers2D":
-                    return "acacia.physics2d.Layers2D";
                 case "PointLight2D":
                     return "acacia.render2d.PointLight2D";
                 case "DirectionalLight2D":

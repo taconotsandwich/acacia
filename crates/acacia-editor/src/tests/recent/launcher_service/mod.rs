@@ -53,8 +53,8 @@ fn launcher_service_creates_and_registers_projects() {
 #[test]
 fn launcher_service_create_project_threads_template() {
     let temp = tempfile::tempdir().unwrap();
-    let default_project = temp.path().join("DefaultGame");
-    let two_d_project = temp.path().join("TwoDGame");
+    let default_project = temp.path().join("default-game");
+    let two_d_project = temp.path().join("two-d-game");
     let recents = temp.path().join("recents.toml");
     let service = LauncherService::with_recents_path(&recents);
 
@@ -67,8 +67,8 @@ fn launcher_service_create_project_threads_template() {
     assert_eq!(default_result.action, LauncherProjectAction::Created);
     assert_eq!(two_d_result.action, LauncherProjectAction::Created);
     assert_eq!(two_d_result.recent_projects.len(), 2);
-    assert_eq!(two_d_result.recent_projects[0].name, "TwoDGame");
-    assert_eq!(two_d_result.recent_projects[1].name, "DefaultGame");
+    assert_eq!(two_d_result.recent_projects[0].name, "two-d-game");
+    assert_eq!(two_d_result.recent_projects[1].name, "default-game");
 
     let default_world =
         std::fs::read_to_string(default_project.join("assets/worlds/main.acacia")).unwrap();

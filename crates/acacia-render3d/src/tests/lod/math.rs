@@ -1,4 +1,3 @@
-
 use super::*;
 
 #[test]
@@ -201,13 +200,13 @@ fn select_lod_level_transitions_after_leaving_band() {
 fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     use crate::camera3d::{Camera3D, Projection};
     use crate::components::MeshFilter3D;
-    use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
     use crate::visibility::VisibilityBitset3D;
     use acacia_core::AssetId;
     use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
     use acacia_gpu::TextureHandle;
     use acacia_loader::Handle;
     use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
+    use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
     use glam::{Quat, Vec3};
 
     fn make_unit_mesh_handle() -> Handle<Mesh> {
@@ -233,7 +232,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     }
 
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<LodIndex>("LodIndex");
@@ -259,7 +258,6 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
                 far: 1000.0,
             },
             priority: 0,
-            enabled: true,
             ..Default::default()
         },
     );

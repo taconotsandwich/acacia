@@ -21,6 +21,7 @@ mod verify_steps;
 #[allow(unused_imports)]
 pub(super) use self::{
     artifact::{resolve_workspace_path, ArtifactKind},
+    cache::whole_tree_source_identity,
     capability::RequiredCapabilityKind,
     evidence::{
         breadth_packages, cargo_command_selection, command_selection, current_host_triple,
@@ -45,8 +46,8 @@ pub(super) use self::{
     artifact::{read_output_artifact, RetainedFile, WorkspaceArtifact},
     cache::{
         environment_file_identity_from, inherited_environment_identity_from,
-        qualification_implementation_identity, tool_identity_with, whole_tree_source_identity,
-        FingerprintMemo, StepCache, StepCacheEntry,
+        qualification_implementation_identity, tool_identity_with, FingerprintMemo, StepCache,
+        StepCacheEntry,
     },
     identity::{compiled_verifier_sources, identity_for_test, verifier_source_identity_error},
     inputs::step_pathspecs,

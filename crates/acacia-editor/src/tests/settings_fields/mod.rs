@@ -13,8 +13,8 @@ fn float_field(range: Option<SettingsRange>) -> SettingsFieldDef {
 
 #[test]
 fn indexed_csv_len_known_and_unknown() {
-    assert_eq!(indexed_csv_len("layers", "layer_names"), Some(32));
-    assert_eq!(indexed_csv_len("layers", "other"), None);
+    assert_eq!(indexed_csv_len("render_layers", "layer_names"), Some(32));
+    assert_eq!(indexed_csv_len("render_layers", "other"), None);
     assert_eq!(indexed_csv_len("player", "layer_names"), None);
 }
 
@@ -37,8 +37,8 @@ fn qualified_key_round_trip() {
     );
     // The field side keeps its index suffix for the indexed-CSV write path.
     assert_eq!(
-        parse_qualified_field_key("layers/layer_names[3]"),
-        Some(("layers", "layer_names[3]"))
+        parse_qualified_field_key("render_layers/layer_names[3]"),
+        Some(("render_layers", "layer_names[3]"))
     );
     assert_eq!(parse_qualified_field_key("noslash"), None);
     assert_eq!(parse_qualified_field_key("/empty"), None);

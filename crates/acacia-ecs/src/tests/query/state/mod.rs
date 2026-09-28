@@ -10,6 +10,7 @@ use crate::change_detection::{ChangeRead, ChangeReader, CHANGE_CHUNK_ROWS};
 use crate::component::{Health, Position, Tag, Velocity};
 use crate::query::access::Access;
 use crate::query::filter::{Added, Changed, QueryFilter, With, Without};
+use crate::query::policy::{Active, ActivityPolicy};
 use crate::world::World;
 
 static ARCHETYPE_CHECKS: AtomicUsize = AtomicUsize::new(0);
@@ -18,7 +19,7 @@ static ADDED_ROW_CHECKS: AtomicUsize = AtomicUsize::new(0);
 
 struct CountingArchetypes;
 
-impl QueryFilter for CountingArchetypes {
+impl<P: ActivityPolicy> QueryFilter<P> for CountingArchetypes {
     type Fetch<'w> = ();
 
     fn matches_archetype(_table: &ArchetypeTable) -> bool {
@@ -31,15 +32,15 @@ impl QueryFilter for CountingArchetypes {
 
 struct CountingChangedHealth;
 
-impl QueryFilter for CountingChangedHealth {
-    type Fetch<'w> = <Changed<Health> as QueryFilter>::Fetch<'w>;
+impl<P: ActivityPolicy> QueryFilter<P> for CountingChangedHealth {
+    type Fetch<'w> = <Changed<Health> as QueryFilter<P>>::Fetch<'w>;
 
     fn update_access(access: &mut Access) {
-        <Changed<Health> as QueryFilter>::update_access(access);
+        <Changed<Health> as QueryFilter<P>>::update_access(access);
     }
 
     fn matches_archetype(table: &ArchetypeTable) -> bool {
-        <Changed<Health> as QueryFilter>::matches_archetype(table)
+        <Changed<Health> as QueryFilter<P>>::matches_archetype(table)
     }
 
     fn tracks_changes() -> bool {
@@ -47,30 +48,30 @@ impl QueryFilter for CountingChangedHealth {
     }
 
     fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
-        <Changed<Health> as QueryFilter>::init_fetch(table)
+        <Changed<Health> as QueryFilter<P>>::init_fetch(table)
     }
 
     fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
-        <Changed<Health> as QueryFilter>::matches_chunk(fetch, chunk, read)
+        <Changed<Health> as QueryFilter<P>>::matches_chunk(fetch, chunk, read)
     }
 
     fn matches_row(fetch: &Self::Fetch<'_>, row: usize, read: ChangeRead) -> bool {
         CHANGED_ROW_CHECKS.fetch_add(1, Ordering::SeqCst);
-        <Changed<Health> as QueryFilter>::matches_row(fetch, row, read)
+        <Changed<Health> as QueryFilter<P>>::matches_row(fetch, row, read)
     }
 }
 
 struct CountingAddedHealth;
 
-impl QueryFilter for CountingAddedHealth {
-    type Fetch<'w> = <Added<Health> as QueryFilter>::Fetch<'w>;
+impl<P: ActivityPolicy> QueryFilter<P> for CountingAddedHealth {
+    type Fetch<'w> = <Added<Health> as QueryFilter<P>>::Fetch<'w>;
 
     fn update_access(access: &mut Access) {
-        <Added<Health> as QueryFilter>::update_access(access);
+        <Added<Health> as QueryFilter<P>>::update_access(access);
     }
 
     fn matches_archetype(table: &ArchetypeTable) -> bool {
-        <Added<Health> as QueryFilter>::matches_archetype(table)
+        <Added<Health> as QueryFilter<P>>::matches_archetype(table)
     }
 
     fn tracks_changes() -> bool {
@@ -78,16 +79,16 @@ impl QueryFilter for CountingAddedHealth {
     }
 
     fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
-        <Added<Health> as QueryFilter>::init_fetch(table)
+        <Added<Health> as QueryFilter<P>>::init_fetch(table)
     }
 
     fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
-        <Added<Health> as QueryFilter>::matches_chunk(fetch, chunk, read)
+        <Added<Health> as QueryFilter<P>>::matches_chunk(fetch, chunk, read)
     }
 
     fn matches_row(fetch: &Self::Fetch<'_>, row: usize, read: ChangeRead) -> bool {
         ADDED_ROW_CHECKS.fetch_add(1, Ordering::SeqCst);
-        <Added<Health> as QueryFilter>::matches_row(fetch, row, read)
+        <Added<Health> as QueryFilter<P>>::matches_row(fetch, row, read)
     }
 }
 

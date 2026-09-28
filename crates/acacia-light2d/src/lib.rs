@@ -59,13 +59,14 @@ pub struct LightPlugin2D;
 impl Plugin for LightPlugin2D {
     fn build(&self, app: &mut App) {
         // Component registration.
-        app.world.register_component::<PointLight2D>("PointLight2D");
         app.world
-            .register_component::<DirectionalLight2D>("DirectionalLight2D");
+            .register_enableable_component::<PointLight2D>("PointLight2D");
         app.world
-            .register_component::<AmbientLight2D>("AmbientLight2D");
+            .register_enableable_component::<DirectionalLight2D>("DirectionalLight2D");
         app.world
-            .register_component::<ShadowCaster2D>("ShadowCaster2D");
+            .register_enableable_component::<AmbientLight2D>("AmbientLight2D");
+        app.world
+            .register_enableable_component::<ShadowCaster2D>("ShadowCaster2D");
 
         // Node-file descriptor registration (no-op when NodeComponentRegistry absent).
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {

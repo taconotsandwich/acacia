@@ -191,6 +191,7 @@ fn attach(app: &mut App, type_id: ScriptTypeId, handle: u64) {
             0,
         )
         .unwrap();
+    acacia_scripting_core::managed_component::attach(&mut app.world, entity, type_id, true);
 }
 
 /// Install one probe per native script set of the update and late-update phases,

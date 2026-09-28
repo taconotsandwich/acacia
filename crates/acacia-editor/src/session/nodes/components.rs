@@ -70,6 +70,34 @@ impl EditorSession {
         }
     }
 
+    pub fn set_section_enabled_on_node(
+        &mut self,
+        node_id: &str,
+        section: &str,
+        enabled: bool,
+    ) -> EditorCommandResult {
+        match self
+            .workspace
+            .state
+            .set_section_enabled_on_node(node_id, section, enabled)
+        {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!(
+                    "{} {section}.",
+                    if enabled { "Enabled" } else { "Disabled" }
+                ),
+                "inspector",
+                vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(error) => self.component_field_failure(error),
+        }
+    }
+
     pub fn reset_component_on_node(
         &mut self,
         node_id: &str,

@@ -250,10 +250,13 @@ fn save_scripts_from_active_managed_script_store() {
         speed.to_vec(),
         dynamic_fields,
     );
-    world
-        .resource_mut::<ManagedScriptStore>()
-        .set_enabled(entity, script_type_id, false)
-        .unwrap();
+    acacia_scripting_core::managed_component::set_enabled(
+        &mut world,
+        entity,
+        script_type_id,
+        false,
+    )
+    .unwrap();
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(
         "EnemyAI".to_string(),
@@ -286,5 +289,142 @@ fn save_scripts_from_active_managed_script_store() {
         script.get("label").and_then(acacia_binary::Value::as_str),
         Some("brute")
     );
-    assert!(!crate::file::script_table_enabled(script));
+    assert!(!crate::file::component_table_enabled(script));
+}
+
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn disabled_component_round_trips_through_binary_nodes() {
+    let mut world = setup_world();
+    let mut registry = NodeComponentRegistry::new();
+    registry.register_with_fields::<Speed>(
+        "Speed",
+        vec![acacia_api_desc::field_descriptor!(
+            "value",
+            "Value",
+            FieldType::F32
+        )],
+    );
+    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let id = world.assign_id(entity);
+    world.add_component(entity, Speed { value: 7.0 });
+    world.set_component_enabled::<Speed>(entity, false);
+    let saved = save_node(
+        &world,
+        &registry,
+        Uuid::new_v4(),
+        "Disabled component",
+        &[entity],
+    )
+    .unwrap();
+    let key = registry
+        .get_by_name("Speed")
+        .unwrap()
+        .descriptor
+        .id
+        .to_string();
+    assert!(!crate::component_table_enabled(
+        saved.nodes[0].components[&key].as_table().unwrap()
+    ));
+    let bytes = crate::binary::write_binary(&saved).unwrap();
+    let parsed = crate::binary::read_binary(&bytes).unwrap();
+    let mut loaded = setup_world();
+    loaded.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+    crate::load::load_node_file(&mut loaded, &registry, &parsed).unwrap();
+    let restored = loaded.lookup_by_id(id).unwrap();
+    assert!(!loaded.is_component_enabled::<Speed>(restored));
+    assert_eq!(loaded.get_component::<Speed>(restored).unwrap().value, 7.0);
+}
+
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+#[test]
+fn inactive_nodes_preserve_transforms_through_text_and_binary() {
+    for dimension in [NodeDimension::D2, NodeDimension::D3] {
+        let mut world = setup_world();
+        world.register_component::<LocalTransform2D>("LocalTransform2D");
+        let entity = world.spawn();
+        let id = world.assign_id(entity);
+        world.add_component(entity, dimension);
+        match dimension {
+            NodeDimension::D2 => {
+                world.add_component(entity, LocalTransform2D::default());
+                assert!(!world.set_instance_enabled_by_id(
+                    entity,
+                    acacia_core::ComponentTypeId::of::<LocalTransform2D>(),
+                    0,
+                    false
+                ));
+                world.set_active(entity, false);
+            }
+            NodeDimension::D3 => {
+                world.add_component(entity, LocalTransform3D::default());
+                assert!(!world.set_instance_enabled_by_id(
+                    entity,
+                    acacia_core::ComponentTypeId::of::<LocalTransform3D>(),
+                    0,
+                    false
+                ));
+                world.set_active(entity, false);
+            }
+            _ => unreachable!(),
+        }
+        let mut registry = NodeComponentRegistry::new();
+        crate::plugin::register_disabled_node_descriptor(&mut registry);
+        assert!(!world.is_active_in_hierarchy(entity));
+        let saved = save_node(
+            &world,
+            &registry,
+            Uuid::new_v4(),
+            "Inactive node",
+            &[entity],
+        )
+        .unwrap();
+        let text = toml::to_string(&saved).unwrap();
+        let text_file = crate::parse_node_file(&text).unwrap();
+        let bytes = crate::binary::write_binary(&text_file).unwrap();
+        let parsed = crate::binary::read_binary(&bytes).unwrap();
+        let mut loaded = setup_world();
+        loaded.register_component::<acacia_ecs::Disabled>("Disabled");
+        loaded.register_component::<LocalTransform2D>("LocalTransform2D");
+        loaded.register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
+        loaded.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+        crate::load::load_node_file(&mut loaded, &registry, &parsed).unwrap();
+        let restored = loaded.lookup_by_id(id).unwrap();
+        match dimension {
+            NodeDimension::D2 => {
+                assert!(loaded.get_component::<LocalTransform2D>(restored).is_some());
+                assert!(!loaded.is_active_in_hierarchy(restored));
+            }
+            NodeDimension::D3 => {
+                assert!(loaded.get_component::<LocalTransform3D>(restored).is_some());
+                assert!(!loaded.is_active_in_hierarchy(restored));
+            }
+            _ => unreachable!(),
+        }
+    }
+}
+
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+#[test]
+fn authored_transforms_reject_enablement_metadata() {
+    for dimension in ["2d", "3d"] {
+        for enabled in [false, true] {
+            let text = format!(
+                r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Invalid transform enablement"
+format_version = 1
+[[node]]
+id = "00000000-0000-0000-0000-000000000002"
+name = "Node"
+dimension = "{dimension}"
+[node.transform_{dimension}.__acacia]
+enabled = {enabled}
+"#
+            );
+            let error = crate::parse_node_file(&text).unwrap_err().to_string();
+            assert!(error.contains("__acacia"), "{error}");
+        }
+    }
 }

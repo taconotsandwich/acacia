@@ -7,7 +7,7 @@ namespace Acacia.Engine;
 /// Cloth simulation component providing Position-Based Dynamics (PBD) cloth
 /// solving for fabric, capes, flags, banners, and soft-body deformation.
 /// </summary>
-public sealed class Cloth : Component3D
+public sealed partial class Cloth : Component3D
 {
     internal Cloth(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 

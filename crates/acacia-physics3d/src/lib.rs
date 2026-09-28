@@ -3,7 +3,6 @@ pub mod components;
 pub mod events;
 #[cfg(feature = "ffi")]
 pub mod ffi;
-pub mod layers;
 pub mod node_descriptors;
 pub mod queries;
 pub mod resources;
@@ -19,7 +18,6 @@ pub use events::{
     CollisionEvent3D, CollisionEventKind3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D,
     TriggerEventKind3D,
 };
-pub use layers::{CollisionMatrix3D, Layers3D};
 pub use node_descriptors::{
     register_character_controller_descriptor, register_collider_descriptor,
     register_collider_props_descriptor, register_rigidbody_descriptor,

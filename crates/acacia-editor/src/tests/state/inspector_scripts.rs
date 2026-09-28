@@ -156,7 +156,7 @@ fn flags_attributed_u32_maps_to_layer_mask_kind() {
 
     let mut mask = acacia_api_desc::field_descriptor!("layers", "Layers", FieldType::U32);
     mask.attributes
-        .push(acacia_api_desc::FieldAttribute::marker("Flags"));
+        .push(acacia_api_desc::FieldAttribute::marker("RenderLayers"));
     assert_eq!(editor_kind_for_descriptor_field(&mask).0, "flags");
     assert!(
         editor_kind_for_descriptor_field(&mask).2,
@@ -166,7 +166,7 @@ fn flags_attributed_u32_maps_to_layer_mask_kind() {
     let mut not_a_mask = acacia_api_desc::field_descriptor!("name", "Name", FieldType::String);
     not_a_mask
         .attributes
-        .push(acacia_api_desc::FieldAttribute::marker("Flags"));
+        .push(acacia_api_desc::FieldAttribute::marker("RenderLayers"));
     assert_eq!(editor_kind_for_descriptor_field(&not_a_mask).0, "text");
 }
 
@@ -178,7 +178,7 @@ fn flags_attribute_names_reads_marker_and_explicit_names() {
     let mut marker = acacia_api_desc::field_descriptor!("bits", "Bits", FieldType::U32);
     marker
         .attributes
-        .push(acacia_api_desc::FieldAttribute::marker("Flags"));
+        .push(acacia_api_desc::FieldAttribute::marker("RenderLayers"));
     assert_eq!(flags_attribute_names(&marker), Some(Vec::new()));
 
     let mut named = acacia_api_desc::field_descriptor!("bits", "Bits", FieldType::U32);
@@ -220,7 +220,7 @@ fn resolve_layer_names_prefers_authored_then_attribute_then_fallback() {
     std::fs::create_dir_all(&settings_dir).unwrap();
     // Authored slots: 0 = "Default", 2 = "Enemy"; slot 1 is left blank.
     std::fs::write(
-        settings_dir.join("layers.acaciadata"),
+        settings_dir.join("render_layers.acaciadata"),
         "layer_names = \"Default,,Enemy\"\n",
     )
     .unwrap();
@@ -232,7 +232,12 @@ fn resolve_layer_names_prefers_authored_then_attribute_then_fallback() {
         "AttrTwo".to_string(),
         "AttrThree".to_string(),
     ];
-    let names = resolve_layer_names(temp.path(), &attribute);
+    let mut field = acacia_api_desc::field_descriptor!("mask", "Mask", FieldType::U32);
+    field.attributes.push(acacia_api_desc::FieldAttribute {
+        name: "RenderLayers".into(),
+        arguments: serde_json::json!({ "names": attribute }),
+    });
+    let names = resolve_layer_names(temp.path(), &field);
     assert_eq!(names.len(), LAYER_COUNT);
     // Authored wins where present.
     assert_eq!(names[0], "Default");
@@ -247,10 +252,14 @@ fn resolve_layer_names_prefers_authored_then_attribute_then_fallback() {
 
 #[test]
 fn resolve_layer_names_falls_back_fully_without_layers_file() {
-    // With no `layers.acaciadata` and no attribute names, every slot is the
+    // With no `render_layers.acaciadata` and no attribute names, every slot is the
     // generic "Layer N" so the checklist is still usable.
     let temp = tempfile::tempdir().unwrap();
-    let names = resolve_layer_names(temp.path(), &[]);
+    let mut field = acacia_api_desc::field_descriptor!("mask", "Mask", FieldType::U32);
+    field
+        .attributes
+        .push(acacia_api_desc::FieldAttribute::marker("PhysicsLayers"));
+    let names = resolve_layer_names(temp.path(), &field);
     assert_eq!(names.len(), LAYER_COUNT);
     assert_eq!(names[0], "Layer 0");
     assert_eq!(names[31], "Layer 31");
@@ -266,7 +275,7 @@ fn flags_component_field_reaches_inspector_as_layer_mask_with_names() {
     let settings_dir = temp.path().join("settings/project");
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
-        settings_dir.join("layers.acaciadata"),
+        settings_dir.join("render_layers.acaciadata"),
         "layer_names = \"Default,Player,Enemy\"\n",
     )
     .unwrap();
@@ -282,7 +291,7 @@ fn flags_component_field_reaches_inspector_as_layer_mask_with_names() {
     let mut layers = acacia_api_desc::field_descriptor!("layers", "Layers", FieldType::U32);
     layers
         .attributes
-        .push(acacia_api_desc::FieldAttribute::marker("Flags"));
+        .push(acacia_api_desc::FieldAttribute::marker("RenderLayers"));
     descriptor.fields.push(layers);
     descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "count",

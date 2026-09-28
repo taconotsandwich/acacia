@@ -57,7 +57,8 @@ pub struct AnimationPlugin2D;
 
 impl Plugin for AnimationPlugin2D {
     fn build(&self, app: &mut App) {
-        app.world.register_component::<Animator2D>("Animator2D");
+        app.world
+            .register_enableable_component::<Animator2D>("Animator2D");
 
         // Silently no-ops when the NodeComponentRegistry resource isn't
         // present — e.g., headless tests that don't need .node round-trip.

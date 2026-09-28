@@ -12,8 +12,8 @@
 /// skeleton poses and current transforms, then the update pass writes socket
 /// `GlobalTransform3D`s before culling and draw-list collection.
 pub fn collect_socket_attachment_sources(
-    transforms: Query<SocketTransformItem<'_>>,
-    skeletons: Query<SocketSourceItem<'_>>,
+    transforms: Query<SocketTransformItem<'_>, Active>,
+    skeletons: Query<SocketSourceItem<'_>, Active>,
     mut cache: ResMut<SocketAttachmentCache>,
 ) {
     let mut snapshots = HashMap::new();
@@ -68,7 +68,7 @@ pub fn collect_socket_attachment_sources(
 }
 
 pub fn update_socket_attachments(
-    mut sockets: Query<SocketUpdateItem<'_>>,
+    mut sockets: Query<SocketUpdateItem<'_>, Active>,
     cache: Res<SocketAttachmentCache>,
 ) {
     for (_entity, socket, global) in sockets.iter_mut() {

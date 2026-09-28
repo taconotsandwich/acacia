@@ -65,6 +65,7 @@ pub unsafe fn acacia_script_remove_placeholder_from_world(
     world
         .resource_mut::<ManagedScriptStore>()
         .remove(entity, script_type_id);
+    acacia_scripting_core::managed_component::remove(world, entity, script_type_id);
     crate::systems::remove_indexed_script(world, entity, script_type_id, revisions_before);
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
     if let Err(error) = super::super::packet::script_owner_removed(
@@ -79,6 +80,49 @@ pub unsafe fn acacia_script_remove_placeholder_from_world(
         return StatusCode::InternalError;
     }
     StatusCode::Ok
+}
+
+/// Read an exact managed attachment's ECS enable state.
+///
+/// # Safety
+/// `out_enabled` must be null or point to writable `FfiBool` storage.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_script_get_enabled(
+    entity: FfiEntity,
+    type_id: FfiScriptTypeId,
+    attachment_identity: u64,
+    out_enabled: *mut FfiBool,
+) -> StatusCode {
+    if out_enabled.is_null() || attachment_identity == 0 {
+        set_last_error("enabled output and attachment identity must be valid");
+        return StatusCode::InvalidArgument;
+    }
+    acacia_scripting_core::ffi::access::read_world(|world| {
+        let entity = acacia_core::Entity::from(entity);
+        if !world.is_alive(entity) {
+            return StatusCode::EntityDead;
+        }
+        let script_type = ScriptTypeId::from(type_id);
+        let Some(store) = world.get_resource::<ManagedScriptStore>() else {
+            return StatusCode::ScriptNotFound;
+        };
+        let Some(entry) = store.get(entity, script_type) else {
+            return StatusCode::ScriptNotFound;
+        };
+        if entry.slot().gc_handle == 0 {
+            return StatusCode::ScriptNotFound;
+        }
+        if entry.attachment_identity() != attachment_identity {
+            return StatusCode::InvalidHandle;
+        }
+        unsafe {
+            *out_enabled =
+                acacia_scripting_core::managed_component::is_enabled(world, entity, script_type)
+                    .into();
+        }
+        StatusCode::Ok
+    })
+    .unwrap_or(StatusCode::InternalError)
 }
 
 #[no_mangle]
@@ -180,7 +224,11 @@ fn set_enabled_storage(
         }
         let gc_handle = entry.slot().gc_handle;
         let old_lifecycle_active = entry.is_lifecycle_active();
-        (gc_handle, entry.slot().is_enabled(), old_lifecycle_active)
+        (
+            gc_handle,
+            acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id),
+            old_lifecycle_active,
+        )
     };
     if old_enabled == new_enabled {
         return Ok(None);
@@ -192,12 +240,16 @@ fn set_enabled_storage(
         return Err(StatusCode::InternalError);
     }
     let new_lifecycle_active = new_enabled && world.is_active_in_hierarchy(entity);
+    acacia_scripting_core::managed_component::set_enabled(
+        world,
+        entity,
+        script_type_id,
+        new_enabled,
+    )
+    .expect("script attachment must have an ECS component");
     let revisions_before = {
         let store = world.resource_mut::<ManagedScriptStore>();
         let revisions_before = store.revisions();
-        store
-            .set_enabled(entity, script_type_id, new_enabled)
-            .expect("script entry was checked above");
         store
             .set_lifecycle_active(entity, script_type_id, new_lifecycle_active)
             .expect("script entry was checked above");
@@ -252,16 +304,16 @@ fn rollback_enabled_storage(world: &mut acacia_ecs::World, dispatch: &EnabledDis
     if !exact_attachment {
         return;
     }
+    acacia_scripting_core::managed_component::set_enabled(
+        world,
+        dispatch.entity,
+        dispatch.script_type_id,
+        dispatch.old_enabled,
+    )
+    .expect("validated script attachment must have an ECS component");
     let revisions_before = {
         let store = world.resource_mut::<ManagedScriptStore>();
         let revisions_before = store.revisions();
-        store
-            .set_enabled(
-                dispatch.entity,
-                dispatch.script_type_id,
-                dispatch.old_enabled,
-            )
-            .expect("validated script attachment disappeared");
         store
             .set_lifecycle_active(
                 dispatch.entity,

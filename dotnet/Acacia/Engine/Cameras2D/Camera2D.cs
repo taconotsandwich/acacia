@@ -37,26 +37,6 @@ public sealed partial class Camera2D : Component2D
             : throw new InvalidOperationException("Entity does not have a Camera2D component.");
     }
 
-    /// <summary>Whether this camera participates in 2D active-camera selection.</summary>
-    public override bool Enabled
-    {
-        get
-        {
-            unsafe
-            {
-                return RuntimeReferenceGuards.ReadBoolByte(ReadNativeCamera().Enabled, nameof(Enabled));
-            }
-        }
-        set
-        {
-            unsafe
-            {
-                FfiCamera2D data = ReadNativeCamera();
-                data.Enabled = value ? (byte)1 : (byte)0;
-                WriteNativeCamera(data);
-            }
-        }
-    }
 
     /// <summary>
     /// Solid-color background the 2D pipeline clears the camera surface to
@@ -134,7 +114,7 @@ public sealed partial class Camera2D : Component2D
     }
 
     /// <summary>Bitmask controlling which layers this camera renders.</summary>
-    public uint CullingMask
+    public RenderLayerMask CullingMask
     {
         get
         {

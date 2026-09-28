@@ -1,7 +1,7 @@
 namespace Acacia.Engine;
 
 /// <summary>Spatial audio listener 2D component attached to a node.</summary>
-public sealed class AudioListener2D : Component2D
+public sealed partial class AudioListener2D : Component2D
 {
     internal AudioListener2D(EntityRef entity)
     {

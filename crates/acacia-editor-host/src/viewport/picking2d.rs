@@ -1,5 +1,5 @@
 use acacia_core::{Asset, Entity};
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::{Active, GlobalTransform2D};
 use acacia_loader::{AssetServer, Handle};
 use acacia_render::ScreenSize;
 use glam::Vec2;
@@ -67,7 +67,7 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
     renderer
         .app
         .world
-        .for_each_instance::<acacia_render2d::SpriteRenderer>(|entity, sprite_renderer| {
+        .for_each_instance::<acacia_render2d::SpriteRenderer>(Active, |entity, sprite_renderer| {
             if !sprite_renderer.is_visible() || !renderer.entity_to_node.contains_key(&entity) {
                 return;
             }
@@ -117,7 +117,7 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
     renderer
         .app
         .world
-        .for_each_instance::<acacia_tilemap::Tilemap2D>(|entity, tilemap| {
+        .for_each_instance::<acacia_tilemap::Tilemap2D>(Active, |entity, tilemap| {
             if !renderer.entity_to_node.contains_key(&entity) {
                 return;
             }
@@ -154,7 +154,7 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
         renderer
             .app
             .world
-            .for_each_instance::<acacia_ui::UICanvas>(|entity, canvas| {
+            .for_each_instance::<acacia_ui::UICanvas>(Active, |entity, canvas| {
                 if canvas.mode != acacia_ui::RenderMode::WorldSpace
                     || !renderer.entity_to_node.contains_key(&entity)
                 {

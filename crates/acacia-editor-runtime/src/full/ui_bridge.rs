@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use acacia_ecs::World;
+use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_play::{PlayError, PlayUiCanvasSnapshot};
 
 use super::session::PlaySession;
@@ -50,7 +50,7 @@ pub(super) fn hydrate_documents_from_project(
     project_root: &Path,
 ) -> Result<usize, acacia_asset::AssetRegistryError> {
     let mut pending = std::collections::HashSet::new();
-    world.for_each_instance::<acacia_ui::UICanvas>(|_entity, canvas| {
+    world.for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_entity, canvas| {
         let id = canvas.document.id();
         if id != AssetId::NIL && canvas.document.get().is_none() {
             pending.insert(id);

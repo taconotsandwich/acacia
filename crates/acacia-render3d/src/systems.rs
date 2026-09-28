@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::Active;
 use acacia_ecs::GlobalTransform3D;
-use acacia_ecs::Layers;
+use acacia_ecs::RenderLayers;
 use acacia_loader::{AssetServer, HandleState};
 
 use crate::camera3d::Camera3D;
@@ -53,19 +53,24 @@ fn sync_mesh_handle(server: &AssetServer, handle: &mut acacia_loader::Handle<aca
 /// written to the `VisibilityBitset3D` resource -- one bit per entity index.
 pub fn frustum_cull_system(
     cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
-    renderables: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter3D, Option<&Layers>), Active>,
+    renderables: Query<
+        '_,
+        (
+            Entity,
+            &GlobalTransform3D,
+            &MeshFilter3D,
+            Option<&RenderLayers>,
+        ),
+        Active,
+    >,
     mut visibility: ResMut<VisibilityBitset3D>,
 ) {
-    let Some((camera, cam_transform)) = cameras
-        .iter()
-        .filter(|(c, _)| c.enabled)
-        .max_by_key(|(c, _)| c.priority)
-    else {
+    visibility.clear();
+    let Some((camera, cam_transform)) = cameras.iter().max_by_key(|(c, _)| c.priority) else {
         return;
     };
 
     let frustum = camera.frustum(cam_transform);
-    visibility.clear();
 
     for (entity, transform, mesh_filter, layers) in renderables.iter() {
         let entity_layers = layers.copied().unwrap_or_default();

@@ -123,7 +123,7 @@ internal static class EditorRoutes
     internal const string INSPECTION_INSPECTOR_GET_ATTACHABLE_SCRIPTS = "Acacia.Editor.Inspection.Inspector.GetAttachableScripts";
     internal const string INSPECTION_INSPECTOR_ATTACH_SCRIPT = "Acacia.Editor.Inspection.Inspector.AttachScript";
     internal const string INSPECTION_INSPECTOR_DETACH_SCRIPT = "Acacia.Editor.Inspection.Inspector.DetachScript";
-    internal const string INSPECTION_INSPECTOR_SET_SCRIPT_ENABLED = "Acacia.Editor.Inspection.Inspector.SetScriptEnabled";
+    internal const string INSPECTION_INSPECTOR_SET_SECTION_ENABLED = "Acacia.Editor.Inspection.Inspector.SetSectionEnabled";
     internal const string INSPECTION_INSPECTOR_GET_VALUE = "Acacia.Editor.Inspection.Inspector.GetValue";
     internal const string INSPECTION_INSPECTOR_SET_VALUE = "Acacia.Editor.Inspection.Inspector.SetValue";
     internal const string INSPECTION_INSPECTOR_ARRAY_EDIT = "Acacia.Editor.Inspection.Inspector.ArrayEdit";

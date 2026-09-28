@@ -97,7 +97,10 @@ use core::mem;
 use acacia_core::__private::collections::HashSet;
 use acacia_core::__private::sync::{Mutex, MutexGuard};
 
-use acacia_ecs::{Access, ComponentTypeId, DisabledByParent, Entity, System, World, WorldAccess};
+use acacia_ecs::{
+    Access, Active, ActivityPolicyKind, ComponentTypeId, Entity, IncludeInactive, System, World,
+    WorldAccess,
+};
 use acacia_scripting_core::script_commands::{apply_core_commands, CoreCommand};
 
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
@@ -184,8 +187,6 @@ pub struct DeclaredScriptNode {
     tick_thunk: Option<CallbackThunk>,
     /// The per-type started-set shared with this type's other stage nodes.
     started: StartedSet,
-    /// Host-consistent id of the `Disabled` marker (own-row activeness gate).
-    disabled_cid: ComponentTypeId,
     /// The host's script-facing allowlists, from which this node rebuilds its
     /// per-pass seams. Owned (`Arc`s) because the node runs on a worker thread
     /// with no access to the shared registry.
@@ -289,9 +290,7 @@ impl DeclaredScriptNode {
         {
             let states = cell.get_resource::<NativeScriptStates>();
             for &entity in &column {
-                let enabled = states
-                    .as_ref()
-                    .is_none_or(|s| s.is_enabled(entity, self.cid));
+                let enabled = cell.world().is_instance_enabled_by_id(entity, self.cid, 0);
                 let effective = enabled && self.is_active(cell, entity);
                 let was = states
                     .as_ref()
@@ -416,15 +415,10 @@ impl DeclaredScriptNode {
         // Resolve the eligible instances under one shared read of the lifecycle
         // table, done with before any callback runs.
         let due: Vec<Entity> = {
-            let states = cell.get_resource::<NativeScriptStates>();
             active
                 .into_iter()
                 .filter(|entity| started.contains(entity))
-                .filter(|&entity| {
-                    states
-                        .as_ref()
-                        .is_none_or(|s| s.is_enabled(entity, self.cid))
-                })
+                .filter(|&entity| cell.world().is_instance_enabled_by_id(entity, self.cid, 0))
                 .collect()
         };
         for &entity in &due {
@@ -449,41 +443,28 @@ impl DeclaredScriptNode {
     /// per-type dispatch order) - no activity filter, so a hierarchy-inactive
     /// instance is still seen and can be owed an `OnDisable` transition.
     fn column_entities(&self, cell: WorldAccess<'_>) -> Vec<Entity> {
+        self.instances(cell, IncludeInactive.into())
+    }
+
+    /// The active-in-hierarchy instances of `self.cid`, ascending by entity index.
+    fn active_instances(&self, cell: WorldAccess<'_>) -> Vec<Entity> {
+        self.instances(cell, Active.into())
+    }
+
+    fn instances(&self, cell: WorldAccess<'_>, policy: ActivityPolicyKind) -> Vec<Entity> {
         let mut entities = Vec::new();
-        let archetypes = cell.archetypes();
-        for table in archetypes.tables_iter() {
+        for table in cell.archetypes().tables(policy) {
             if table.has_component(self.cid) {
-                entities.extend_from_slice(table.entities());
+                entities.extend(table.rows(policy).map(|(_, entity)| entity));
             }
         }
         entities.sort_by_key(|e| e.index());
         entities
     }
 
-    /// The active-in-hierarchy instances of `self.cid`, ascending by entity index.
-    fn active_instances(&self, cell: WorldAccess<'_>) -> Vec<Entity> {
-        let mut entities = self.column_entities(cell);
-        entities.retain(|&e| self.is_active(cell, e));
-        entities
-    }
-
-    /// Whether `entity` is active in the hierarchy, mirroring
-    /// [`acacia_ecs::World::is_active_in_hierarchy`] over the declared cell: alive,
-    /// no own `Disabled` marker, and not `DisabledByParent(true)`.
+    /// Whether `entity` is active in the hierarchy.
     fn is_active(&self, cell: WorldAccess<'_>, entity: Entity) -> bool {
-        if !cell.is_alive(entity) {
-            return false;
-        }
-        if cell.has_component_by_id(entity, self.disabled_cid) {
-            return false;
-        }
-        if cell
-            .get_component::<DisabledByParent>(entity)
-            .is_some_and(|gate| gate.0)
-        {
-            return false;
-        }
-        true
+        cell.is_active_in_hierarchy(entity)
     }
 
     /// The subset of `active` not yet in the started-set.

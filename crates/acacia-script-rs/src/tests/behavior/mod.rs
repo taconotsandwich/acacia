@@ -241,7 +241,7 @@ impl Fixture {
             .add_boxed_component_by_id(entities[1], columns[1], Box::new(Right::default()))
             .unwrap();
         for i in 0..2 {
-            crate::lifecycle::states_mut(&mut world).seed_attached(entities[i], columns[i], true);
+            crate::lifecycle::states_mut(&mut world).seed_attached(entities[i], columns[i]);
         }
         let registry = Arc::new(registry);
         let mut schedule = Schedule::new();

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ecs::Active;
 
 #[cfg(test)]
 #[path = "../tests/gpu_driven_unlit/live/mod.rs"]
@@ -370,12 +371,20 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
     let mut entity_indices: Vec<u32> = Vec::new();
     let mut any_unlit = false;
 
-    let entities: Vec<_> = world.all_entities().collect();
+    let entities: Vec<_> = world.entities(Active).collect();
     for entity in entities {
         let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
             continue;
         };
-        if !renderer.enabled || !visibility.test(entity.index()) {
+        if !world.is_component_enabled::<MeshRenderer3D>(entity)
+            || !world
+                .has_component_by_id(entity, acacia_core::ComponentTypeId::of::<MeshFilter3D>())
+            || !world.has_component_by_id(
+                entity,
+                acacia_core::ComponentTypeId::of::<GlobalTransform3D>(),
+            )
+            || !visibility.test(entity.index())
+        {
             continue;
         }
         let Some(material) = material_store.material(renderer.material) else {
@@ -405,6 +414,9 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
             // batch them.
             if world
                 .get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity)
+                .filter(|_| {
+                    world.is_component_enabled::<acacia_render3d::SkinnedMeshRenderer3D>(entity)
+                })
                 .is_some()
             {
                 return None;

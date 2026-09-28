@@ -33,7 +33,8 @@ pub(super) const DEFAULT_PHYSICS: &str = include_str!("data/physics.toml");
 
 pub(super) const DEFAULT_PHYSICS2D: &str = include_str!("data/physics2d.toml");
 
-pub(super) const DEFAULT_LAYERS: &str = include_str!("data/layers.toml");
+pub(super) const DEFAULT_RENDER_LAYERS: &str = include_str!("data/render_layers.toml");
+pub(super) const DEFAULT_COLLISION: &str = include_str!("data/collision.toml");
 
 pub(super) const DEFAULT_INPUT: &str = include_str!("data/input.toml");
 

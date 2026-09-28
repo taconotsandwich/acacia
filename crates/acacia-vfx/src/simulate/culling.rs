@@ -51,7 +51,6 @@ impl CameraView3D {
     ) -> Option<Self> {
         let (camera, transform) = cameras
             .into_iter()
-            .filter(|(camera, _)| camera.enabled)
             .max_by_key(|(camera, _)| camera.priority)?;
         Some(Self {
             position: transform.position,

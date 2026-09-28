@@ -25,7 +25,7 @@ fn empty_tilemap(tile_data: Handle<TileData>, size: UVec2) -> Tilemap2D {
 }
 
 fn register_components(world: &mut World) {
-    world.register_component::<Tilemap2D>("Tilemap2D");
+    world.register_enableable_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<TilemapHydrationState>("TilemapHydrationState");
 }
 

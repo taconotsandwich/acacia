@@ -4,7 +4,7 @@
 /// per-vertex influences imported with the mesh. The render pipeline consumes
 /// the resulting `SkinnedMeshRenderer3D` when building draw lists.
 pub fn sync_skinned_mesh_renderers(
-    mut query: Query<SkinnedMeshSyncItem<'_>>,
+    mut query: Query<SkinnedMeshSyncItem<'_>, Active>,
     server: Res<AssetServer>,
 ) {
     for (skin_ref, skinning, renderer) in query.iter_mut() {
@@ -88,7 +88,7 @@ pub fn sync_skinned_mesh_renderers(
 /// so skinning can apply them before bone matrices. Static meshes publish a
 /// per-entity vertex-buffer override for the render collector.
 pub fn sync_morph_targets_to_render(
-    mut query: Query<MorphTargetSyncItem<'_>>,
+    mut query: Query<MorphTargetSyncItem<'_>, Active>,
     server: Res<AssetServer>,
     mut sync_cache: ResMut<SkinnedMorphSyncCache>,
     gpu: Option<Res<GpuDevice>>,

@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::AssetId;
-use acacia_ecs::World;
+use acacia_ecs::{IncludeInactive, World};
 use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_mesh::{Mesh, MeshLoader};
 use acacia_render3d::components::MeshFilter3D;
@@ -11,7 +11,7 @@ pub fn hydrate_mesh_assets(
     resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
 ) -> usize {
     let mut pending = Vec::new();
-    world.for_each_instance::<MeshFilter3D>(|entity, filter| {
+    world.for_each_instance::<MeshFilter3D>(IncludeInactive, |entity, filter| {
         let id = filter.mesh.id();
         if id != AssetId::NIL && filter.mesh.get().is_none() {
             pending.push((entity, id));
@@ -40,7 +40,7 @@ pub fn rehydrate_mesh_assets(
     resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
 ) -> usize {
     let mut targets = Vec::new();
-    world.for_each_instance::<MeshFilter3D>(|entity, filter| {
+    world.for_each_instance::<MeshFilter3D>(IncludeInactive, |entity, filter| {
         let base_id = filter.mesh.id();
         let base_changed = changed.contains(&base_id);
         let lod_changed = filter
@@ -103,7 +103,7 @@ pub fn rehydrate_mesh_assets(
 
 pub fn remove_mesh_assets(world: &mut World, removed: &HashSet<AssetId>) -> usize {
     let mut targets = Vec::new();
-    world.for_each_instance::<MeshFilter3D>(|entity, filter| {
+    world.for_each_instance::<MeshFilter3D>(IncludeInactive, |entity, filter| {
         let base_removed = removed.contains(&filter.mesh.id());
         let lods: Vec<usize> = filter
             .lod_meshes

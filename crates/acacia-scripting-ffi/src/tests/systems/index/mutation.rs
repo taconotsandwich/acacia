@@ -6,7 +6,6 @@ fn delayed_placeholder_adoption_keeps_store_order_after_rebuild() {
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     let early = world.spawn();
     let late = world.spawn();
 
@@ -34,6 +33,8 @@ fn delayed_placeholder_adoption_keeps_store_order_after_rebuild() {
         )
         .unwrap();
     world.insert_resource(store);
+    acacia_scripting_core::managed_component::attach(&mut world, early, script_type, true);
+    acacia_scripting_core::managed_component::attach(&mut world, late, script_type, true);
 
     assert!(ensure_dispatch_index(&mut world));
     let adopted = slot(early, 10, mask);
@@ -79,16 +80,20 @@ fn enable_remove_and_entity_lookup_are_incremental() {
         )
         .unwrap();
     world.insert_resource(store);
+    acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, true);
     let mut index = ScriptDispatchIndex::empty(map.dispatch_revision());
     index.upsert(
-        DispatchIndexKey {
-            entity,
-            script_type_id: script_type,
+        DispatchAttachmentKey {
+            key: DispatchIndexKey {
+                entity,
+                script_type_id: script_type,
+            },
+            attachment_identity: 30,
         },
-        30,
         30,
         &script_slot,
         &map,
+        true,
         true,
     );
 
@@ -101,9 +106,7 @@ fn enable_remove_and_entity_lookup_are_incremental() {
         ),
         Some(vec![30])
     );
-    world
-        .resource_mut::<ManagedScriptStore>()
-        .set_enabled(entity, script_type, false)
+    acacia_scripting_core::managed_component::set_enabled(&mut world, entity, script_type, false)
         .unwrap();
     index.set_enabled(
         DispatchIndexKey {
@@ -163,14 +166,17 @@ fn phase_indexes_skip_unrelated_started_scripts() {
         (idle_type, 13, CallbackMask(0)),
     ] {
         index.upsert(
-            DispatchIndexKey {
-                entity,
-                script_type_id,
+            DispatchAttachmentKey {
+                key: DispatchIndexKey {
+                    entity,
+                    script_type_id,
+                },
+                attachment_identity: handle,
             },
-            handle,
             handle,
             &slot(entity, handle, mask),
             &map,
+            true,
             true,
         );
     }
@@ -213,7 +219,17 @@ fn started_start_only_script_leaves_update_phase_index() {
         script_type_id: script_type,
     };
     let mut index = ScriptDispatchIndex::empty(map.dispatch_revision());
-    index.upsert(key, 14, 14, &script_slot, &map, true);
+    index.upsert(
+        DispatchAttachmentKey {
+            key,
+            attachment_identity: 14,
+        },
+        14,
+        &script_slot,
+        &map,
+        true,
+        true,
+    );
     index.prepare_dispatch();
 
     assert_eq!(index.update_phase().count(), 1);

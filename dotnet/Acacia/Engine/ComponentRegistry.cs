@@ -2,6 +2,13 @@ namespace Acacia.Engine;
 
 internal static partial class ComponentRegistry
 {
+    private static readonly Dictionary<Type, ManagedComponentKind> NativeKinds = new();
+
+    internal static ManagedComponentKind NativeKind(Component component) =>
+        NativeKinds.TryGetValue(component.GetType(), out var kind)
+            ? kind
+            : throw new InvalidOperationException($"Component {component.GetType().Name} has no native kind.");
+
     internal static bool TryGet<T>(Entity entity, out T? component) where T : Component
     {
         if (TryCreateNative(entity, out component))

@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use acacia_ecs::{Resource, World};
+use acacia_ecs::{Active, Resource, World};
 use acacia_loader::{AssetEvent, AssetServer, HandleState};
 use acacia_ui_api::{UiActionKind, UiActionModifiers, UiActionMount, UiActionPayloadData};
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
@@ -149,7 +149,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     scratch.active_entities.clear();
     scratch.stale_entities.clear();
 
-    world.query_each::<(acacia_core::Entity, &UICanvas), ()>(|(entity, canvas)| {
+    world.query_each::<(acacia_core::Entity, &UICanvas), Active, ()>(|(entity, canvas)| {
         scratch.active_entities.insert(entity);
         report_unloadable_document(
             &mut scratch.reported_failures,

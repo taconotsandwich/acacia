@@ -235,6 +235,7 @@ fn setup_live_script_world(attach: bool) -> (World, Entity, Uuid, ScriptTypeId, 
     world.insert_resource(ScriptStorageEpoch::default());
     let mut store = ManagedScriptStore::new();
     if attach {
+        acacia_scripting_core::managed_component::attach(&mut world, entity, type_id, true);
         let slot = ScriptSlot::new(GCHandle(41), FfiEntity::from(entity).0, CallbackMask::NONE);
         store
             .insert(
@@ -244,6 +245,7 @@ fn setup_live_script_world(attach: bool) -> (World, Entity, Uuid, ScriptTypeId, 
                 4,
             )
             .unwrap();
+        store.set_lifecycle_active(entity, type_id, true).unwrap();
     }
     world.insert_resource(store);
     (world, entity, node_id, type_id, entry)
@@ -271,6 +273,6 @@ fn desired_live_script(speed: f64, label: &str, enabled: bool) -> Table {
         ("Speed".to_string(), Value::Float(speed)),
         ("Label".to_string(), Value::String(label.to_string())),
     ]);
-    acacia_node::set_script_table_enabled(&mut fields, enabled);
+    acacia_node::set_component_table_enabled(&mut fields, enabled);
     Table::from_iter([("Game.LiveScript".to_string(), Value::Table(fields))])
 }

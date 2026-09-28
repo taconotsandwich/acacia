@@ -1,0 +1,120 @@
+use super::*;
+use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
+use acacia_scripting_core::script_commands::{self, DeferredCommandScope};
+use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
+
+#[test]
+fn transform_enablement_is_rejected_immediately_and_when_deferred() {
+    let mut world = World::new();
+    let id = world.register_component::<LocalTransform3D>("LocalTransform3D");
+    let entity = world.spawn();
+    world.add_component(entity, LocalTransform3D::identity());
+    let _context = enter_world_ptr(&mut world).unwrap();
+    let ffi = FfiEntity::from(entity);
+    for deferred in [false, true] {
+        let scope = deferred.then(|| unsafe { DeferredCommandScope::enter_raw(&mut world) });
+        script_commands::begin_script_overlay();
+        for enabled in [FfiBool::FALSE, FfiBool::TRUE] {
+            let mut output = FfiBool::TRUE;
+            assert_eq!(
+                unsafe { acacia_component_get_enabled(ffi, TRANSFORM_3D_KIND, &mut output) },
+                StatusCode::InvalidArgument
+            );
+            assert!(bool::from(output));
+            assert_eq!(
+                acacia_component_set_enabled(ffi, TRANSFORM_3D_KIND, enabled),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                script_commands::overlay_get_component_enabled(entity, id),
+                None
+            );
+        }
+        if let Some(scope) = scope {
+            scope.commit();
+        }
+        script_commands::flush_core_commands(&mut world);
+        script_commands::end_script_overlay();
+        assert!(world.get_component::<LocalTransform3D>(entity).is_some());
+        assert!(world.is_active_in_hierarchy(entity));
+    }
+    assert_eq!(
+        acacia_component_set_enabled(ffi, 999, FfiBool::TRUE),
+        StatusCode::InvalidArgument
+    );
+    let bare = world.spawn();
+    assert_eq!(
+        acacia_component_set_enabled(bare.into(), TRANSFORM_3D_KIND, FfiBool::TRUE),
+        StatusCode::ComponentNotFound
+    );
+    world.despawn(entity);
+    assert_eq!(
+        acacia_component_set_enabled(ffi, TRANSFORM_3D_KIND, FfiBool::TRUE),
+        StatusCode::EntityDead
+    );
+}
+
+#[cfg(feature = "acacia-rendering3d")]
+#[test]
+fn deferred_camera_enablement_preserves_data_and_node_activity() {
+    use acacia_render3d::Camera3D;
+    let mut world = World::new();
+    world.register_enableable_component::<Camera3D>("Camera3D");
+    let entity = world.spawn();
+    world.add_component(entity, Camera3D::default());
+    world.set_active(entity, false);
+    let _context = enter_world_ptr(&mut world).unwrap();
+    let scope = unsafe { DeferredCommandScope::enter_raw(&mut world) };
+    script_commands::begin_script_overlay();
+    for enabled in [false, true, false] {
+        assert_eq!(
+            acacia_component_set_enabled(entity.into(), 12, enabled.into()),
+            StatusCode::Ok
+        );
+        let mut output = FfiBool::FALSE;
+        assert_eq!(
+            unsafe { acacia_component_get_enabled(entity.into(), 12, &mut output) },
+            StatusCode::Ok
+        );
+        assert_eq!(bool::from(output), enabled);
+        assert!(world.is_component_enabled::<Camera3D>(entity));
+    }
+    scope.commit();
+    script_commands::flush_core_commands(&mut world);
+    script_commands::end_script_overlay();
+    assert!(!world.is_component_enabled::<Camera3D>(entity));
+    assert!(world.get_component::<Camera3D>(entity).is_some());
+    assert!(!world.is_active_in_hierarchy(entity));
+}
+
+#[cfg(feature = "acacia-rendering3d")]
+#[test]
+fn line_and_trail_enable_use_the_common_component_api() {
+    let mut world = World::new();
+    world.register_enableable_component::<acacia_line::LineRendererData>("LineRendererData");
+    world.register_enableable_component::<acacia_line::TrailRendererData>("TrailRendererData");
+    let entity = world.spawn();
+    world.add_component(entity, acacia_line::LineRendererData::default());
+    world.add_component(entity, acacia_line::TrailRendererData::default());
+    let _context = enter_world_ptr(&mut world).unwrap();
+    for kind in [16, 17] {
+        let mut enabled = FfiBool::FALSE;
+        assert_eq!(
+            unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
+            StatusCode::Ok
+        );
+        assert!(bool::from(enabled));
+        assert_eq!(
+            acacia_component_set_enabled(entity.into(), kind, FfiBool::FALSE),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
+            StatusCode::Ok
+        );
+        assert!(!bool::from(enabled));
+        assert_eq!(acacia_component_exists(entity.into(), kind), StatusCode::Ok);
+    }
+    assert!(!world.is_component_enabled::<acacia_line::LineRendererData>(entity));
+    assert!(!world.is_component_enabled::<acacia_line::TrailRendererData>(entity));
+}

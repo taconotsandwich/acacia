@@ -31,12 +31,12 @@ pub(super) use crate::error::NodeError;
 pub(super) use crate::file::TransformData2D;
 #[cfg(feature = "dimension-3d")]
 pub(super) use crate::file::TransformData3D;
-pub(super) use crate::file::{
-    component_storage_key, encode_component_payload, NodeData, NodeFile, NodeHeader, NodeSettings,
-    SerializedReferenceTable,
-};
 #[cfg(feature = "managed-scripting")]
-pub(super) use crate::file::{set_script_table_enabled, SCRIPT_METADATA_TABLE};
+pub(super) use crate::file::COMPONENT_METADATA_TABLE;
+pub(super) use crate::file::{
+    component_storage_key, encode_component_payload, set_component_table_enabled, NodeData,
+    NodeFile, NodeHeader, NodeSettings, SerializedReferenceTable,
+};
 pub(super) use crate::instance::NodeInstance;
 pub(super) use crate::plugin::{node_dimension, NodeDimension};
 pub(super) use crate::registry::NodeComponentRegistry;
@@ -243,11 +243,18 @@ pub(crate) fn save_node_with_root_policy(
                 continue;
             };
             if let Some(value) = serialize_fn(world, entity)? {
-                let payload = encode_component_payload(&descriptor.component_descriptor, value)
+                let mut payload = encode_component_payload(&descriptor.component_descriptor, value)
                     .map_err(|message| NodeError::ComponentDeserialize {
                         component: descriptor.name.to_string(),
                         message,
                     })?;
+                set_component_table_enabled(
+                    payload
+                        .as_table_mut()
+                        .expect("encoded component is a table"),
+                    !world.component_is_enableable(descriptor.type_id)
+                        || world.is_instance_enabled_by_id(entity, descriptor.type_id, 0),
+                );
                 components.insert(component_storage_key(descriptor.descriptor.id), payload);
             }
         }

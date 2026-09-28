@@ -208,7 +208,6 @@ fn add_script_slot(
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
     let mut slot = ScriptSlot::new(GCHandle(gc_handle), entity_bits, mask);
     slot.started = if started { 1 } else { 0 };
-    slot.enabled = if enabled { 1 } else { 0 };
     let fixed_size = world
         .resource::<ScriptTypeMap>()
         .field_blob_size(script_type_id);
@@ -221,6 +220,7 @@ fn add_script_slot(
             fixed_size,
         )
         .expect("managed script storage must attach");
+    acacia_scripting_core::managed_component::attach(world, entity, script_type_id, enabled);
 }
 
 /// The script type id the generated managed bootstrap computes for a
@@ -282,7 +282,7 @@ fn bind_script_attachments(
                     entity_bits: entry.slot().entity_bits,
                     script_type_id: script_type_id.0,
                     attachment_identity: entry.attachment_identity(),
-                    enabled: u8::from(entry.slot().is_enabled()),
+                    enabled: u8::from(acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id)),
                 }
             })
             .collect::<Vec<_>>()

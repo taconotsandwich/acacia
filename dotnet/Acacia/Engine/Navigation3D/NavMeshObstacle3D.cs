@@ -19,7 +19,7 @@ public enum ObstacleShape3D
 /// Dynamic obstacle that carves into the runtime navmesh. Carving is debounced
 /// by <see cref="CarveMoveThreshold"/> to avoid per-frame re-triangulation.
 /// </summary>
-public sealed class NavMeshObstacle3D : Component3D
+public sealed partial class NavMeshObstacle3D : Component3D
 {
     private ObstacleShape3D _shape = ObstacleShape3D.Box;
     private Vector3 _size = Vector3.One;

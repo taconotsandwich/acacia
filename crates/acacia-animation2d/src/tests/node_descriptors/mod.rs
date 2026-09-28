@@ -56,7 +56,7 @@ table
 
 fn fresh_world_and_registry() -> (World, NodeComponentRegistry) {
     let mut world = World::new();
-    world.register_component::<Animator2D>("Animator2D");
+    world.register_enableable_component::<Animator2D>("Animator2D");
     let mut registry = NodeComponentRegistry::new();
     register_animator2d_descriptor(&mut registry);
     (world, registry)

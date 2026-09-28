@@ -9,7 +9,6 @@
         let mr = FfiMeshRenderer {
             material: *uuid.as_bytes(),
             sort_order: 42,
-            enabled: 1,
             sort_layer: 3,
             casts_shadows: 1,
         };
@@ -20,14 +19,12 @@
         let mut out = FfiMeshRenderer {
             material: [0u8; 16],
             sort_order: 0,
-            enabled: 0,
             sort_layer: 0,
             casts_shadows: 0,
         };
         let status = unsafe { acacia_mesh_renderer_get(entity, &mut out as *mut FfiMeshRenderer) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.material, *uuid.as_bytes());
-        assert_eq!(out.enabled, 1);
         assert_eq!(out.sort_layer, 3);
         assert_eq!(out.sort_order, 42);
         assert_eq!(out.casts_shadows, 1);
@@ -50,7 +47,6 @@
         let mr = FfiMeshRenderer {
             material: *material.as_bytes(),
             sort_order: 9,
-            enabled: 1,
             sort_layer: 2,
             casts_shadows: 0,
         };
@@ -64,7 +60,6 @@
         let mut out = FfiMeshRenderer {
             material: [0u8; 16],
             sort_order: 0,
-            enabled: 0,
             sort_layer: 0,
             casts_shadows: 0,
         };
@@ -93,7 +88,6 @@
         let mut out = FfiMeshRenderer {
             material: [0u8; 16],
             sort_order: 0,
-            enabled: 0,
             sort_layer: 0,
             casts_shadows: 0,
         };
@@ -109,25 +103,13 @@
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let invalid_enabled = FfiMeshRenderer {
-            material: *uuid::Uuid::new_v4().as_bytes(),
-            sort_order: 0,
-            enabled: 2,
-            sort_layer: 0,
-            casts_shadows: 1,
-        };
         let invalid_shadows = FfiMeshRenderer {
             material: *uuid::Uuid::new_v4().as_bytes(),
             sort_order: 0,
-            enabled: 1,
             sort_layer: 0,
             casts_shadows: 2,
         };
 
-        assert_eq!(
-            unsafe { acacia_mesh_renderer_set(entity, &invalid_enabled as *const FfiMeshRenderer) },
-            StatusCode::InvalidArgument
-        );
         assert_eq!(
             unsafe { acacia_mesh_renderer_set(entity, &invalid_shadows as *const FfiMeshRenderer) },
             StatusCode::InvalidArgument
@@ -172,7 +154,6 @@
         let material = uuid::Uuid::new_v4();
         let decal = FfiDecal {
             material: *material.as_bytes(),
-            enabled: 0,
             priority: 12,
             layer_mask: 7,
             channels: DecalChannels::ALBEDO.bits(),
@@ -186,7 +167,6 @@
 
         let mut out = FfiDecal {
             material: [0u8; 16],
-            enabled: 0,
             priority: 0,
             layer_mask: 0,
             channels: 0,
@@ -202,7 +182,6 @@
 
         let live = world.get_component::<Decal>(e).unwrap();
         assert_eq!(*live.material.uuid().as_bytes(), *material.as_bytes());
-        assert!(!live.enabled);
         assert_eq!(live.priority, 12);
 
         clear_world_ptr();

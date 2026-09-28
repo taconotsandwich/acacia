@@ -94,14 +94,12 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
     let physics_world = world.resource::<PhysicsWorld3D>();
     let mut out = Vec::new();
     let rb_tid = ComponentTypeId::of::<Rigidbody3D>();
-    let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    for table in world.archetypes().tables_iter() {
-        if !table.has_component(rb_tid) || table.has_component(disabled_tid) {
+    for table in world.archetypes().tables(Active) {
+        if !table.has_component(rb_tid) {
             continue;
         }
-        for entity in table.entities() {
-            let entity = *entity;
-            if !world.is_active_in_hierarchy(entity) {
+        for (_, entity) in table.rows(Active) {
+            if !world.is_component_enabled::<Rigidbody3D>(entity) {
                 continue;
             }
             let Some(rb) = world.get_component::<Rigidbody3D>(entity) else {
@@ -138,8 +136,9 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
                         rotation: inv_parent_rot * world_rot,
                         scale: prev_local.scale,
                     }
-                } else if let Some(parent_global) =
-                    world.get_component::<GlobalTransform3D>(parent_entity)
+                } else if let Some(parent_global) = world
+                    .get_component::<GlobalTransform3D>(parent_entity)
+                    .filter(|_| world.is_active_in_hierarchy(parent_entity))
                 {
                     let (position, rotation) =
                         local_from_parent_global(&parent_global, world_pos, world_rot);

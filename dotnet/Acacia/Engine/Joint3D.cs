@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Acacia.Engine;
 
 /// <summary>Base class for all physics joints connecting two bodies.</summary>
-public abstract class Joint3D : Component3D
+public abstract partial class Joint3D : Component3D
 {
     internal Joint3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 

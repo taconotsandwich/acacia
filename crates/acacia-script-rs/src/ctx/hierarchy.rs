@@ -10,7 +10,7 @@
 
 use alloc::vec::Vec;
 
-use acacia_ecs::{Children, Entity, Name, Parent};
+use acacia_ecs::{Children, Entity, IncludeInactive, Name, Parent};
 
 use super::ScriptCtx;
 use crate::access::read_component;
@@ -83,9 +83,9 @@ impl ScriptCtx<'_> {
         self.release_component_borrow();
         let cell = self.world_access();
         cell.archetypes()
-            .tables_iter()
+            .tables(IncludeInactive)
             .filter(|table| table.has_component(id))
-            .flat_map(|table| table.entities().iter().copied())
+            .flat_map(|table| table.rows(IncludeInactive).map(|(_, entity)| entity))
             .filter(|&node| {
                 read_component::<Name>(cell, node, id).is_some_and(|value| value.0 == name)
             })

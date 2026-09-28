@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{Asset, AssetId, Resource};
-use acacia_ecs::World;
+use acacia_ecs::{IncludeInactive, World};
 use acacia_image::{ImageLoader, Texture};
 use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_material::material::MaterialTextureSources;
@@ -45,7 +45,7 @@ pub fn hydrate_material_assets(
     };
 
     let mut pending = Vec::new();
-    world.for_each_instance::<MeshRenderer3D>(|entity, renderer| {
+    world.for_each_instance::<MeshRenderer3D>(IncludeInactive, |entity, renderer| {
         let id = renderer.material.0;
         if id != AssetId::NIL {
             pending.push((entity, id));

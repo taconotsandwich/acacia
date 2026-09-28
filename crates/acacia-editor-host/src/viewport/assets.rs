@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_ecs::World;
+use acacia_ecs::{IncludeInactive, World};
 use acacia_loader::AssetServer;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_loader::HandleState;
@@ -108,18 +108,21 @@ struct ViewportAssetRefs {
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 fn collect_viewport_asset_refs(world: &World) -> ViewportAssetRefs {
     let mut refs = ViewportAssetRefs::default();
-    world.for_each_instance::<acacia_render2d::SpriteRenderer>(|_, renderer| {
+    world.for_each_instance::<acacia_render2d::SpriteRenderer>(IncludeInactive, |_, renderer| {
         push_asset_id(&mut refs.sprites, renderer.sprite.id());
     });
     #[cfg(feature = "editor-package-acacia-animation2d")]
     {
-        world.for_each_instance::<acacia_animation2d::Animator2D>(|_, animator| {
-            push_asset_id(&mut refs.anim_clips, animator.animation().id());
-        });
+        world.for_each_instance::<acacia_animation2d::Animator2D>(
+            IncludeInactive,
+            |_, animator| {
+                push_asset_id(&mut refs.anim_clips, animator.animation().id());
+            },
+        );
     }
     #[cfg(feature = "editor-package-acacia-tilemap")]
     {
-        world.for_each_instance::<acacia_tilemap::Tilemap2D>(|_, tilemap| {
+        world.for_each_instance::<acacia_tilemap::Tilemap2D>(IncludeInactive, |_, tilemap| {
             push_asset_id(&mut refs.tilesets, tilemap.tileset().id());
             push_asset_id(&mut refs.tile_data, tilemap.tile_data().id());
         });

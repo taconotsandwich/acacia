@@ -11,7 +11,7 @@ use crate::resources::PhysicsWorlds2D;
 
 pub fn physics_cleanup_2d(
     bodies: Query<(Entity, &Rigidbody2D), Active>,
-    bare_colliders: Query<(Entity, &Collider2D), (Without<Rigidbody2D>, Active)>,
+    bare_colliders: Query<(Entity, &Collider2D), Active, Without<Rigidbody2D>>,
     mut worlds: ResMut<PhysicsWorlds2D>,
 ) {
     let alive = worlds.cleanup_live_entities_mut();
@@ -34,26 +34,14 @@ pub fn cleanup_2d_exclusive(world: &mut World) {
     world.insert_resource(worlds);
 }
 
-/// Walk archetypes for entities that physics2d cares about: those carrying a
-/// `Rigidbody2D` (bodies), and bare `Collider2D` entities. Mirrors the pattern at
-/// crates/acacia-ecs/src/transform2d.rs:130-136.
 fn collect_live_physics_entities_into(world: &World, alive: &mut HashSet<Entity>) {
-    use acacia_core::ComponentTypeId;
-    let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
-    let collider_tid = ComponentTypeId::of::<Collider2D>();
-    let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    for table in world.archetypes().tables_iter() {
-        if table.has_component(disabled_tid) {
-            continue;
-        }
-        let has_rb = table.has_component(rb_tid);
-        let has_bare_collider = !has_rb && table.has_component(collider_tid);
-        if has_rb || has_bare_collider {
-            for e in table.entities() {
-                if world.is_active_in_hierarchy(*e) {
-                    alive.insert(*e);
-                }
-            }
-        }
-    }
+    world.query_each::<Entity, Active, acacia_ecs::query::filter::With<Rigidbody2D>>(|entity| {
+        alive.insert(entity);
+    });
+    world.query_each::<Entity, Active, (
+        acacia_ecs::query::filter::With<Collider2D>,
+        Without<Rigidbody2D>,
+    )>(|entity| {
+        alive.insert(entity);
+    });
 }

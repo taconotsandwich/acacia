@@ -1,4 +1,5 @@
 pub mod bundle_staging;
+pub mod classification;
 pub mod manifest;
 pub mod native_plugins;
 pub mod scaffold;

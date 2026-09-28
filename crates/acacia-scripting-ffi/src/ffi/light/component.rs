@@ -29,14 +29,6 @@ fn require_positive(value: f32, name: &str) -> Result<(), StatusCode> {
     Ok(())
 }
 
-fn require_bool_byte(value: u8, name: &str) -> Result<(), StatusCode> {
-    if value <= 1 {
-        Ok(())
-    } else {
-        invalid_light(&format!("{name} must be 0 or 1"))
-    }
-}
-
 fn require_spot_angle(value: f32, name: &str) -> Result<(), StatusCode> {
     if !value.is_finite() || !(0.0..=std::f32::consts::PI).contains(&value) {
         return invalid_light(&format!(
@@ -56,7 +48,6 @@ pub(crate) fn validate_light(data: &FfiLight) -> Result<(), StatusCode> {
     require_unit(data.color_g, "light color green")?;
     require_unit(data.color_b, "light color blue")?;
     require_non_negative(data.intensity, "light intensity")?;
-    require_bool_byte(data.enabled, "light enabled")?;
 
     if data.light_type == FfiLightType::POINT || data.light_type == FfiLightType::SPOT {
         require_positive(data.range, "light range")?;
@@ -85,7 +76,6 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             range: 0.0,
             inner_angle: 0.0,
             outer_angle: 0.0,
-            enabled: if dl.enabled { 1 } else { 0 },
         });
     }
     if let Some(pl) = world.get_component::<acacia_light3d::PointLight3D>(entity) {
@@ -98,7 +88,6 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             range: pl.range,
             inner_angle: 0.0,
             outer_angle: 0.0,
-            enabled: if pl.enabled { 1 } else { 0 },
         });
     }
     if let Some(sl) = world.get_component::<acacia_light3d::SpotLight3D>(entity) {
@@ -111,7 +100,6 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             range: sl.range,
             inner_angle: sl.inner_angle,
             outer_angle: sl.outer_angle,
-            enabled: if sl.enabled { 1 } else { 0 },
         });
     }
     None
@@ -124,7 +112,6 @@ pub(crate) fn write_light(
     data: &FfiLight,
 ) {
     let color = glam::Vec3::new(data.color_r, data.color_g, data.color_b);
-    let enabled = data.enabled != 0;
 
     if data.light_type == FfiLightType::DIRECTIONAL {
         world.add_component(
@@ -132,7 +119,6 @@ pub(crate) fn write_light(
             acacia_light3d::DirectionalLight3D {
                 color,
                 intensity: data.intensity,
-                enabled,
             },
         );
     } else if data.light_type == FfiLightType::POINT {
@@ -142,7 +128,6 @@ pub(crate) fn write_light(
                 color,
                 intensity: data.intensity,
                 range: data.range,
-                enabled,
             },
         );
     } else if data.light_type == FfiLightType::SPOT {
@@ -154,7 +139,6 @@ pub(crate) fn write_light(
                 range: data.range,
                 inner_angle: data.inner_angle,
                 outer_angle: data.outer_angle,
-                enabled,
             },
         );
     }

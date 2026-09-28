@@ -1,76 +1,10 @@
 use super::*;
 
-#[derive(Default)]
-struct ScriptDispatchHooks {
-    activity_installed: bool,
-    #[cfg(test)]
-    installation_count: u64,
-}
-
-impl Resource for ScriptDispatchHooks {}
-
-#[cfg(test)]
-pub(crate) fn hook_installation_count(world: &World) -> u64 {
-    world
-        .get_resource::<ScriptDispatchHooks>()
-        .map_or(0, |hooks| hooks.installation_count)
-}
-
-fn install_dispatch_hooks(world: &mut World) {
-    if world
-        .get_resource::<ScriptDispatchHooks>()
-        .is_some_and(|hooks| hooks.activity_installed)
-    {
-        return;
-    }
-
-    let mut hooks = world
-        .remove_resource::<ScriptDispatchHooks>()
-        .unwrap_or_default();
-
-    for component_id in [
-        ComponentTypeId::of::<Disabled>(),
-        ComponentTypeId::of::<DisabledByParent>(),
-    ] {
-        world.on_add(
-            component_id,
-            ComponentHook {
-                label: "script_dispatch_activity_added",
-                callback: Arc::new(|world, entity| {
-                    if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
-                        index.mark_activity_dirty(entity);
-                    }
-                }),
-            },
-        );
-        world.on_remove(
-            component_id,
-            ComponentHook {
-                label: "script_dispatch_activity_removed",
-                callback: Arc::new(|world, entity| {
-                    if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
-                        index.mark_activity_dirty(entity);
-                    }
-                }),
-            },
-        );
-    }
-    hooks.activity_installed = true;
-
-    #[cfg(test)]
-    {
-        hooks.installation_count = hooks.installation_count.wrapping_add(1);
-    }
-
-    world.insert_resource(hooks);
-}
-
 pub(crate) fn ensure_dispatch_index(world: &mut World) -> bool {
     if world.get_resource::<ScriptTypeMap>().is_none() {
         world.remove_resource::<ScriptDispatchIndex>();
         return false;
     }
-    install_dispatch_hooks(world);
     if world.get_resource::<ScriptDispatchIndex>().is_none() {
         let index = ScriptDispatchIndex::rebuilt(world);
         world.insert_resource(index);
@@ -145,14 +79,17 @@ pub(crate) fn index_attached_script(
         // Metadata reconciliation may still be pending, but the current type map
         // already provides valid metadata for this new entry.
         index.upsert(
-            DispatchIndexKey {
-                entity,
-                script_type_id,
+            DispatchAttachmentKey {
+                key: DispatchIndexKey {
+                    entity,
+                    script_type_id,
+                },
+                attachment_identity,
             },
-            attachment_identity,
             insertion_sequence,
             &slot,
             &type_map,
+            acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id),
             world.is_active_in_hierarchy(entity),
         );
     }

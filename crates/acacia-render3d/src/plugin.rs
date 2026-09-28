@@ -1,7 +1,7 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
 use acacia_core::AssetId;
-use acacia_ecs::{Phase, Query, Res, ResMut, Resource};
+use acacia_ecs::{IncludeInactive, Phase, Query, Res, ResMut, Resource};
 use acacia_gpu::BufferStore;
 use acacia_light3d::LightPlugin3D;
 use acacia_node::NodeComponentRegistry;
@@ -139,15 +139,16 @@ fn install_render3d_domain(app: &mut App) {
         app.add_resource(LodConfig::default());
     }
 
-    app.world.register_component::<Camera3D>("Camera3D");
+    app.world
+        .register_enableable_component::<Camera3D>("Camera3D");
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
     app.world
-        .register_component::<MeshRenderer3D>("MeshRenderer3D");
+        .register_enableable_component::<MeshRenderer3D>("MeshRenderer3D");
     app.world
-        .register_component::<BillboardRenderer>("BillboardRenderer");
+        .register_enableable_component::<BillboardRenderer>("BillboardRenderer");
     app.world
-        .register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
-    app.world.register_component::<Decal>("Decal");
+        .register_enableable_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    app.world.register_enableable_component::<Decal>("Decal");
     app.world.register_component::<LodIndex>("LodIndex");
     app.world.register_component::<LodCrossfade>("LodCrossfade");
 
@@ -170,7 +171,7 @@ fn install_render3d_domain(app: &mut App) {
 
 fn update_camera_aspect_system(
     frame_target: Option<Res<FrameTarget>>,
-    mut cameras: Query<&mut Camera3D>,
+    mut cameras: Query<&mut Camera3D, IncludeInactive>,
 ) {
     let Some(frame_target) = frame_target else {
         return;
@@ -178,7 +179,7 @@ fn update_camera_aspect_system(
     if frame_target.width == 0 || frame_target.height == 0 {
         return;
     }
-    for camera in cameras.iter_mut() {
+    for (_, camera) in cameras.iter_mut() {
         if camera.target_texture != 0 {
             continue;
         }
@@ -197,7 +198,7 @@ fn evict_unreferenced_meshes(
     store: Option<ResMut<MeshGpuStore>>,
     buffers: Option<ResMut<BufferStore>>,
     tick: Option<ResMut<MeshGpuEvictionTick>>,
-    meshes: Query<&MeshFilter3D>,
+    meshes: Query<&MeshFilter3D, IncludeInactive>,
 ) {
     let Some(mut tick) = tick else {
         return;
@@ -211,7 +212,7 @@ fn evict_unreferenced_meshes(
         return;
     };
     tick.live_ids_scratch.clear();
-    for filter in meshes.iter() {
+    for (_, filter) in meshes.iter() {
         tick.live_ids_scratch.insert(filter.mesh.id());
         for lod_mesh in &filter.lod_meshes {
             tick.live_ids_scratch.insert(lod_mesh.id());

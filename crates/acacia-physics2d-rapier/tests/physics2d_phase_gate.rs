@@ -14,10 +14,10 @@ use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
 use acacia_node::NodePlugin;
 use acacia_physics2d::{
     BodyType2D, CharacterController2D, CharacterMotionBuffer2D, CharacterShape2D, Collider2D,
-    ColliderProps2D, CollisionEvent2D, CollisionEventKind2D, CollisionMatrix2D, CombineMode2D,
-    ForceBuffer2D, ForceMode2D, Interpolation2D, Joint2D, JointBreakEvent2D, JointType2D, Layers2D,
-    PhysicsMaterial2D, PhysicsWorlds2D, PrevGlobalTransform2D, Rigidbody2D, TriggerEvent2D,
-    TriggerEventKind2D, WorldId2D,
+    ColliderProps2D, CollisionEvent2D, CollisionEventKind2D, CombineMode2D, ForceBuffer2D,
+    ForceMode2D, Interpolation2D, Joint2D, JointBreakEvent2D, JointType2D, PhysicsMaterial2D,
+    PhysicsWorlds2D, PrevGlobalTransform2D, Rigidbody2D, TriggerEvent2D, TriggerEventKind2D,
+    WorldId2D,
 };
 use acacia_physics2d_rapier::{PhysicsPlugin2D, RapierBackend2D};
 use glam::Vec2;

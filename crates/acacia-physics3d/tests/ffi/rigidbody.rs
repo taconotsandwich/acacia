@@ -16,7 +16,7 @@ use acacia_scripting_core::{
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<acacia_physics3d::Rigidbody3D>("Rigidbody3D");
+    world.register_enableable_component::<acacia_physics3d::Rigidbody3D>("Rigidbody3D");
     world
 }
 

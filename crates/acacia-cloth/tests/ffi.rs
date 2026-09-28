@@ -100,7 +100,7 @@ fn cloth_ffi_rejects_invalid_values_before_world_access() {
 /// A world holding one cloth and two bodies it can be skinned against.
 fn cloth_and_two_bodies() -> (World, Entity, Entity, Entity) {
     let mut world = World::new();
-    world.register_component::<ClothData>("Cloth");
+    world.register_enableable_component::<ClothData>("Cloth");
     let cloth = world.spawn();
     world.add_component(cloth, ClothData::default());
     let first = world.spawn();

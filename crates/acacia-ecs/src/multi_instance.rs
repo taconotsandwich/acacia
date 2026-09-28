@@ -7,6 +7,20 @@ use acacia_core::{ComponentTypeId, Entity};
 use crate::column::{ByteColumn, ColumnRegistration, ComponentColumn, OwnedColumn, TypedColumn};
 use crate::owned_value::OwnedValue;
 
+/// Extra instances of one component on one entity, with whether each is
+/// enabled.
+struct Extras {
+    values: OwnedColumn,
+    disabled: Vec<bool>,
+}
+
+impl Extras {
+    fn push(&mut self) -> usize {
+        self.disabled.push(false);
+        self.values.len() - 1
+    }
+}
+
 /// Side-table storage for extra instances of multi-instance engine components.
 ///
 /// The first instance of a component is always stored in the archetype table
@@ -15,8 +29,8 @@ use crate::owned_value::OwnedValue;
 /// separate contiguous columns, avoiding archetype fragmentation.
 #[derive(Default)]
 pub struct MultiInstanceMap {
-    /// (entity, base ComponentTypeId) -> column of extra instances.
-    storage: HashMap<(Entity, ComponentTypeId), OwnedColumn>,
+    /// (entity, base ComponentTypeId) -> extra instances.
+    storage: HashMap<(Entity, ComponentTypeId), Extras>,
     /// Per-entity index: entity -> set of base ComponentTypeIds with extras.
     /// Avoids O(N) key scan on despawn.
     entity_index: HashMap<Entity, Vec<ComponentTypeId>>,
@@ -61,16 +75,19 @@ impl MultiInstanceMap {
             "multi-instance component registration does not match value type"
         );
 
-        let column = self
+        let extras = self
             .storage
             .entry((entity, base_id))
-            .or_insert_with(|| registration.create(base_id));
-        column.push_typed(value);
+            .or_insert_with(|| Extras {
+                values: registration.create(base_id),
+                disabled: Vec::new(),
+            });
+        extras.values.push_typed(value);
         let bases = self.entity_index.entry(entity).or_default();
         if !bases.contains(&base_id) {
             bases.push(base_id);
         }
-        column.len() - 1
+        extras.push()
     }
 
     /// Push an owned erased extra for `entity`/`base_id`. Returns the extra
@@ -85,27 +102,62 @@ impl MultiInstanceMap {
             .registered
             .get(&base_id)
             .expect("multi-instance type not registered");
-        let column = self
+        let extras = self
             .storage
             .entry((entity, base_id))
-            .or_insert_with(|| registration.create(base_id));
+            .or_insert_with(|| Extras {
+                values: registration.create(base_id),
+                disabled: Vec::new(),
+            });
         match value {
-            OwnedValue::Typed(value) => column.get_mut().push_boxed(value),
-            OwnedValue::Bytes(mut staged) => staged.move_to(0, column.get_mut()),
+            OwnedValue::Typed(value) => extras.values.get_mut().push_boxed(value),
+            OwnedValue::Bytes(mut staged) => staged.move_to(0, extras.values.get_mut()),
         }
         let bases = self.entity_index.entry(entity).or_default();
         if !bases.contains(&base_id) {
             bases.push(base_id);
         }
-        column.len() - 1
+        extras.push()
     }
 
     /// Return the number of extra instances for `entity`/`base_id`.
     pub fn extra_count(&self, entity: Entity, base_id: ComponentTypeId) -> usize {
         self.storage
             .get(&(entity, base_id))
-            .map(|column| column.len())
+            .map(|extras| extras.values.len())
             .unwrap_or(0)
+    }
+
+    /// Whether the extra at `extra_index` is enabled, or `None` when there is
+    /// no such extra.
+    pub fn extra_enabled(
+        &self,
+        entity: Entity,
+        base_id: ComponentTypeId,
+        extra_index: usize,
+    ) -> Option<bool> {
+        let extras = self.storage.get(&(entity, base_id))?;
+        extras.disabled.get(extra_index).map(|disabled| !disabled)
+    }
+
+    /// Enable or disable the extra at `extra_index`. Returns false when there
+    /// is no such extra.
+    pub(crate) fn set_extra_enabled(
+        &mut self,
+        entity: Entity,
+        base_id: ComponentTypeId,
+        extra_index: usize,
+        enabled: bool,
+    ) -> bool {
+        let Some(disabled) = self
+            .storage
+            .get_mut(&(entity, base_id))
+            .and_then(|extras| extras.disabled.get_mut(extra_index))
+        else {
+            return false;
+        };
+        *disabled = !enabled;
+        true
     }
 
     /// Return the bytes of an extra instance at `extra_index`. Returns `None` if
@@ -116,8 +168,9 @@ impl MultiInstanceMap {
         base_id: ComponentTypeId,
         extra_index: usize,
     ) -> Option<&[u8]> {
-        let column = self.storage.get(&(entity, base_id))?;
-        column
+        let extras = self.storage.get(&(entity, base_id))?;
+        extras
+            .values
             .get()
             .as_any()
             .downcast_ref::<ByteColumn>()
@@ -129,9 +182,10 @@ impl MultiInstanceMap {
         entity: Entity,
         base_id: ComponentTypeId,
     ) -> Option<&[T]> {
-        let column = self.storage.get(&(entity, base_id))?;
+        let extras = self.storage.get(&(entity, base_id))?;
         Some(
-            column
+            extras
+                .values
                 .get()
                 .as_any()
                 .downcast_ref::<TypedColumn<T>>()
@@ -149,17 +203,18 @@ impl MultiInstanceMap {
         extra_index: usize,
     ) -> bool {
         let (drop_result, became_empty) = {
-            let column = match self.storage.get_mut(&(entity, base_id)) {
-                Some(column) => column,
+            let extras = match self.storage.get_mut(&(entity, base_id)) {
+                Some(extras) => extras,
                 None => return false,
             };
-            if extra_index >= column.len() {
+            if extra_index >= extras.values.len() {
                 return false;
             }
+            extras.disabled.swap_remove(extra_index);
             let drop_result = catch_unwind(AssertUnwindSafe(|| {
-                column.swap_remove(extra_index);
+                extras.values.swap_remove(extra_index);
             }));
-            (drop_result, column.is_empty())
+            (drop_result, extras.values.is_empty())
         };
         if became_empty {
             self.storage.remove(&(entity, base_id));
@@ -188,7 +243,7 @@ impl MultiInstanceMap {
                 self.entity_index.remove(&entity);
             }
         }
-        Some(extras)
+        Some(extras.values)
     }
 
     /// Remove all extra instances for an entity (called on despawn). Column
@@ -203,8 +258,8 @@ impl MultiInstanceMap {
             .remove(&entity)
             .expect("entity index entry was just observed");
         for base_id in bases {
-            if let Some(column) = self.storage.remove(&(entity, base_id)) {
-                detached.push(column);
+            if let Some(extras) = self.storage.remove(&(entity, base_id)) {
+                detached.push(extras.values);
             }
         }
 
@@ -228,20 +283,22 @@ impl MultiInstanceMap {
             .unwrap_or(&[])
     }
 
+    /// Every entity's extras of `base_id`, with whether each is disabled.
     pub(crate) fn iter_typed_extras_for_type<T: 'static>(
         &self,
         base_id: ComponentTypeId,
-    ) -> impl Iterator<Item = (Entity, &[T])> {
+    ) -> impl Iterator<Item = (Entity, &[T], &[bool])> {
         self.storage
             .iter()
             .filter(move |((_, stored_id), _)| *stored_id == base_id)
-            .map(|((entity, _), column)| {
-                let typed = column
+            .map(|((entity, _), extras)| {
+                let typed = extras
+                    .values
                     .get()
                     .as_any()
                     .downcast_ref::<TypedColumn<T>>()
                     .expect("typed multi-instance iteration resolved to a raw component column");
-                (*entity, typed.as_slice())
+                (*entity, typed.as_slice(), extras.disabled.as_slice())
             })
     }
 
@@ -257,14 +314,18 @@ impl MultiInstanceMap {
             registered: HashMap::new(),
         };
         cloned.registered.clone_from(&self.registered);
-        for (&key, column) in &self.storage {
+        for (&key, extras) in &self.storage {
             let registration = self
                 .registered
                 .get(&key.1)
                 .expect("stored multi-instance column has no registration");
-            cloned
-                .storage
-                .insert(key, registration.clone_column(column));
+            cloned.storage.insert(
+                key,
+                Extras {
+                    values: registration.clone_column(&extras.values),
+                    disabled: extras.disabled.clone(),
+                },
+            );
         }
         cloned
     }

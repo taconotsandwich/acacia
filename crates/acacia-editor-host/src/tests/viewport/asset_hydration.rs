@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ecs::IncludeInactive;
 use std::path::Path;
 
 fn configure_import_store(renderer: &mut ViewportRenderer, project_root: &Path) {
@@ -114,7 +115,7 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
     renderer
         .app
         .world
-        .for_each_instance::<MeshFilter3D>(|_, filter| {
+        .for_each_instance::<MeshFilter3D>(IncludeInactive, |_, filter| {
             if let Some(mesh) = filter.mesh.get() {
                 loaded.push(mesh.positions.len());
             }

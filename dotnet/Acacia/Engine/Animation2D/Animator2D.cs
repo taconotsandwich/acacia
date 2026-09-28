@@ -12,7 +12,7 @@ namespace Acacia.Engine.Animation2D;
 /// time, so binding a clip with <see cref="Play"/> is all a script needs to do
 /// to start animation. The authored renderer sprite is not mutated.
 /// </remarks>
-public sealed class Animator2D : Component2D
+public sealed partial class Animator2D : Component2D
 {
     internal Animator2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 

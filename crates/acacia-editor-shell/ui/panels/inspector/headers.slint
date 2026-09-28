@@ -307,7 +307,7 @@ export component SectionHeader inherits Rectangle {
     property <bool> node-target: root.target-type == "node";
     property <bool> asset-target: root.target-type == "asset";
     property <bool> multi-node-target: root.node-target && EditorBridge.inspector-selection-count > 1;
-    property <bool> can-toggle-enabled: root.node-target && root.item.script;
+    property <bool> can-toggle-enabled: root.node-target && (root.item.component != "" || root.item.field-key == "Transform2D" || root.item.field-key == "Transform3D");
     // Section titles own the outer text column at Theme.text-column, constant
     // regardless of whether the section has an enable checkbox; the field-row
     // labels beneath nest one Theme.indent-step deeper INSIDE their own label
@@ -367,9 +367,9 @@ export component SectionHeader inherits Rectangle {
         control-height: 32px;
         checked: root.item.enabled;
         enabled: !root.multi-node-target;
-        tooltip: root.multi-node-target ? "Multiple nodes selected" : (root.item.enabled ? "Disable script" : "Enable script");
+        tooltip: root.multi-node-target ? "Multiple nodes selected" : ((root.item.enabled ? "Disable " : "Enable ") + root.item.group);
         toggled(value) => {
-            InspectorContract.set-script-enabled(root.item.component, value);
+            InspectorContract.set-section-enabled(root.item.field-key, value);
         }
     }
 

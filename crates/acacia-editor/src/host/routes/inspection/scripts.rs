@@ -57,7 +57,7 @@ impl EditorSession {
         command_response(self.detach_script_from_node(&entity, &script), None)
     }
 
-    pub(super) fn inspector_set_script_enabled_route(
+    pub(super) fn inspector_set_section_enabled_route(
         &mut self,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
@@ -65,7 +65,7 @@ impl EditorSession {
             Ok(entity) => entity,
             Err(response) => return response,
         };
-        let script = match script_name_arg(request) {
+        let section = match string_arg(request, "section") {
             Ok(script) => script,
             Err(response) => return response,
         };
@@ -74,7 +74,7 @@ impl EditorSession {
             Err(response) => return response,
         };
         command_response(
-            self.set_script_enabled_on_node(&entity, &script, enabled),
+            self.set_section_enabled_on_node(&entity, &section, enabled),
             None,
         )
     }

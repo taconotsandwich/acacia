@@ -270,6 +270,11 @@ fn rollback_attached_storage(world: &mut acacia_ecs::World, staged: &[AttachDisp
                     world
                         .resource_mut::<ManagedScriptStore>()
                         .remove(dispatch.entity, dispatch.type_id);
+                    acacia_scripting_core::managed_component::remove(
+                        world,
+                        dispatch.entity,
+                        dispatch.type_id,
+                    );
                 }
                 AttachedStorageKind::AdoptedNeutralized => {
                     world

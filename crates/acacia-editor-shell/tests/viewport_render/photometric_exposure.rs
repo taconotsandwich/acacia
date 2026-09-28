@@ -186,10 +186,7 @@ fn mesh_components(material_id: &str) -> Table {
         ),
         (
             "MeshRenderer3D",
-            fields([
-                ("Material", Value::String(material_id.to_string())),
-                ("Enabled", Value::Boolean(true)),
-            ]),
+            fields([("Material", Value::String(material_id.to_string()))]),
         ),
     ])
 }
@@ -224,7 +221,6 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
     let camera = components([(
         "Camera3D",
         fields([
-            ("Enabled", Value::Boolean(true)),
             ("Priority", Value::Integer(0)),
             ("ClearMode", Value::String("SolidColor".to_string())),
             ("ClearColorR", Value::Float(0.0)),
@@ -240,7 +236,10 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
         fields([
             ("color", float_array([1.0, 1.0, 1.0])),
             ("intensity", Value::Float(100_000.0)),
-            ("enabled", Value::Boolean(sun)),
+            (
+                "__acacia",
+                Value::Table(fields([("enabled", Value::Boolean(sun))])),
+            ),
         ]),
     )]);
     let point_light = components([(
@@ -249,7 +248,10 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
             ("color", float_array([1.0, 1.0, 1.0])),
             ("intensity", Value::Float(800.0)),
             ("range", Value::Float(8.0)),
-            ("enabled", Value::Boolean(bulb)),
+            (
+                "__acacia",
+                Value::Table(fields([("enabled", Value::Boolean(bulb))])),
+            ),
         ]),
     )]);
 

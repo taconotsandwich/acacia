@@ -19,11 +19,11 @@ fn set_project_setting_clamps_into_range() {
 #[test]
 fn set_project_setting_layer_names_indexed_write() {
     let (temp, mut state) = state_with_settings();
-    let path = settings_path(temp.path(), "layers");
+    let path = settings_path(temp.path(), "render_layers");
 
     // Writing slot 0 then slot 3 produces a 32-token CSV with both set.
-    set_project_setting_journaled(&mut state, "layers/layer_names[0]", "Default").unwrap();
-    set_project_setting_journaled(&mut state, "layers/layer_names[3]", "UI").unwrap();
+    set_project_setting_journaled(&mut state, "render_layers/layer_names[0]", "Default").unwrap();
+    set_project_setting_journaled(&mut state, "render_layers/layer_names[3]", "UI").unwrap();
 
     let text = std::fs::read_to_string(&path).unwrap();
     let document = toml::from_str::<acacia_binary::Table>(&text).unwrap();
@@ -455,11 +455,9 @@ fn opening_a_never_imported_project_heals_it_without_reporting_a_missing_target(
     // A project nobody has imported yet was not "imported for another target",
     // and saying so on every new project is noise the user cannot act on.
     assert!(
-        !state
-            .snapshot()
-            .console_entries
-            .iter()
-            .any(|entry| entry.message.contains("only been imported for another target")),
+        !state.snapshot().console_entries.iter().any(|entry| entry
+            .message
+            .contains("only been imported for another target")),
         "a first import must not be reported as a target mismatch"
     );
 }
@@ -476,11 +474,9 @@ fn creating_a_project_does_not_report_the_editor_target_heal() {
     // always fires here. Saying so on every project the user creates would be
     // noise about a template they never chose a target for.
     assert!(
-        !state
-            .snapshot()
-            .console_entries
-            .iter()
-            .any(|entry| entry.message.contains("only been imported for another target")),
+        !state.snapshot().console_entries.iter().any(|entry| entry
+            .message
+            .contains("only been imported for another target")),
         "creating a project must not report the heal it always performs"
     );
 }
@@ -488,7 +484,11 @@ fn creating_a_project_does_not_report_the_editor_target_heal() {
 #[test]
 fn opening_a_checkout_that_ships_only_the_baseline_imports_it_for_this_machine() {
     let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().canonicalize().unwrap().join("published-project");
+    let project_dir = temp
+        .path()
+        .canonicalize()
+        .unwrap()
+        .join("published-project");
 
     let mut state = EditorState::default();
     create_project_into_state(&mut state, &project_dir, None).unwrap();
@@ -538,7 +538,10 @@ fn opening_a_checkout_that_ships_only_the_baseline_imports_it_for_this_machine()
         "the heal has to leave this machine with a store of its own"
     );
     assert!(
-        store.read_output(&target, imported_asset).unwrap().is_some(),
+        store
+            .read_output(&target, imported_asset)
+            .unwrap()
+            .is_some(),
         "every object the manifest names must read back once the heal has run"
     );
 }

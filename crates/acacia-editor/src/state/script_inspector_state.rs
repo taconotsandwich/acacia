@@ -12,8 +12,8 @@ use super::reference_field_commands::{
 };
 use super::{
     asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field,
-    flags_attribute_names, reference_picker_display, reference_type_option_values,
-    resolve_layer_names, EditorState, Node, ScriptBehaviorEntry,
+    reference_picker_display, reference_type_option_values, resolve_layer_names, EditorState, Node,
+    ScriptBehaviorEntry,
 };
 
 impl EditorState {
@@ -130,10 +130,7 @@ impl EditorState {
             // resolved layer names (authored slots first, attribute names next,
             // `Layer N` fallback) go in `enum_variants` like a component mask.
             if editor_kind == "flags" {
-                enum_variants = resolve_layer_names(
-                    Path::new(&self.project_path),
-                    &flags_attribute_names(field).unwrap_or_default(),
-                );
+                enum_variants = resolve_layer_names(Path::new(&self.project_path), field);
             }
 
             if field.ty.contains_reference() {

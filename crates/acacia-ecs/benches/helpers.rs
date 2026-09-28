@@ -1,5 +1,6 @@
 use acacia_ecs::component::Component;
 use acacia_ecs::world::World;
+use acacia_ecs::{Children, Parent};
 
 #[derive(Debug, Clone, Copy)]
 #[allow(dead_code)]
@@ -124,6 +125,49 @@ impl Component for MarkF {
     fn name() -> &'static str {
         "MarkF"
     }
+}
+
+/// `rows` position/velocity entities parented in groups of 64 (one change
+/// chunk each); the parents of all but `active_groups_per_16` of every 16
+/// groups are disabled, so whole chunks are inactive in hierarchy.
+pub(crate) fn world_with_hierarchy_activity(
+    rows: u32,
+    active_groups_per_16: u32,
+    sample_bias: u32,
+) -> World {
+    const GROUP_ROWS: u32 = 64;
+    let mut world = World::new();
+    world.register_component::<Position>("Position");
+    world.register_component::<Velocity>("Velocity");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    for group in 0..rows.div_ceil(GROUP_ROWS) {
+        let parent = world.spawn();
+        for index in group * GROUP_ROWS..((group + 1) * GROUP_ROWS).min(rows) {
+            let child = world.spawn();
+            world.insert(
+                child,
+                Position {
+                    x: (index + sample_bias) as f32,
+                    y: 0.0,
+                    z: 0.0,
+                },
+            );
+            world.insert(
+                child,
+                Velocity {
+                    x: 1.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+            );
+            world.set_parent(child, parent);
+        }
+        if group % 16 >= active_groups_per_16 {
+            world.set_active(parent, false);
+        }
+    }
+    world
 }
 
 pub(crate) fn world_with_64_tables(sample_bias: u32) -> World {

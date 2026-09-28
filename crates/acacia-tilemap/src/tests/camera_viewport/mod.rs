@@ -1,5 +1,5 @@
 use acacia_core::ComponentTypeId;
-use acacia_ecs::{GlobalTransform2D, World};
+use acacia_ecs::{GlobalTransform2D, IncludeInactive, World};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use glam::Vec2;
 
@@ -8,10 +8,9 @@ use super::active_viewport;
 #[derive(acacia_ecs::Component)]
 struct DifferentCameraArchetype;
 
-fn camera(priority: i32, enabled: bool) -> Camera2D {
+fn camera(priority: i32) -> Camera2D {
     Camera2D {
         priority,
-        enabled,
         ..Camera2D::default()
     }
 }
@@ -25,7 +24,7 @@ fn transform(position: Vec2) -> GlobalTransform2D {
 
 fn world() -> World {
     let mut world = World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.register_component::<DifferentCameraArchetype>("DifferentCameraArchetype");
     world.insert_resource(ScreenSize {
@@ -41,9 +40,9 @@ fn camera_iteration_order(world: &World) -> Vec<acacia_core::Entity> {
     let transform = ComponentTypeId::of::<GlobalTransform2D>();
     world
         .archetypes()
-        .tables_iter()
+        .tables(IncludeInactive)
         .filter(|table| table.has_component(camera) && table.has_component(transform))
-        .flat_map(|table| table.entities().iter().copied())
+        .flat_map(|table| table.rows(IncludeInactive).map(|(_, entity)| entity))
         .collect()
 }
 
@@ -51,12 +50,12 @@ fn camera_iteration_order(world: &World) -> Vec<acacia_core::Entity> {
 fn equal_priority_viewport_uses_lower_entity_index_across_archetypes() {
     let mut world = world();
     let lower = world.spawn();
-    world.add_component(lower, camera(7, true));
+    world.add_component(lower, camera(7));
     world.add_component(lower, transform(Vec2::new(2.0, 3.0)));
     world.add_component(lower, DifferentCameraArchetype);
 
     let higher = world.spawn();
-    world.add_component(higher, camera(7, true));
+    world.add_component(higher, camera(7));
     world.add_component(higher, transform(Vec2::new(50.0, 60.0)));
 
     assert_eq!(camera_iteration_order(&world), vec![higher, lower]);
@@ -70,11 +69,12 @@ fn equal_priority_viewport_uses_lower_entity_index_across_archetypes() {
 fn viewport_ignores_disabled_high_priority_camera() {
     let mut world = world();
     let disabled = world.spawn();
-    world.add_component(disabled, camera(100, false));
+    world.add_component(disabled, camera(100));
+    world.set_component_enabled::<Camera2D>(disabled, false);
     world.add_component(disabled, transform(Vec2::new(50.0, 50.0)));
 
     let enabled = world.spawn();
-    world.add_component(enabled, camera(1, true));
+    world.add_component(enabled, camera(1));
     world.add_component(enabled, transform(Vec2::new(2.0, 3.0)));
 
     assert_eq!(

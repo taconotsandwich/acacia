@@ -6,7 +6,8 @@ use crate::gpu::{prepare_line_gpu_resources, LineRenderTarget};
 use crate::line_renderer::{line_renderer_rebuild_meshes, LineRendererData};
 use crate::render_feature::ensure_line_render_feature;
 use crate::trail_renderer::{
-    trail_renderer_rebuild_meshes, trail_renderer_update, TrailRendererData,
+    trail_renderer_clear_deactivated, trail_renderer_rebuild_meshes, trail_renderer_update,
+    TrailRendererData,
 };
 
 /// Plugin that registers line and trail components, mesh preparation, and the
@@ -16,9 +17,9 @@ pub struct LinePlugin;
 impl Plugin for LinePlugin {
     fn build(&self, app: &mut acacia_app::App) {
         app.world
-            .register_component::<LineRendererData>("LineRenderer3D");
+            .register_enableable_component::<LineRendererData>("LineRenderer3D");
         app.world
-            .register_component::<TrailRendererData>("TrailRenderer3D");
+            .register_enableable_component::<TrailRendererData>("TrailRenderer3D");
         app.add_resource(LineDrawLists::new());
         if app.world.get_resource::<LineRenderTarget>().is_none() {
             app.add_resource(LineRenderTarget::default());
@@ -27,6 +28,11 @@ impl Plugin for LinePlugin {
             Phase::PreRender,
             "LineRendererRebuildMeshes",
             line_renderer_rebuild_meshes,
+        );
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
+            "TrailRendererClearDeactivated",
+            trail_renderer_clear_deactivated,
         );
         app.schedule.add_system_to_set(
             Phase::PreRender,
@@ -47,6 +53,11 @@ impl Plugin for LinePlugin {
             Phase::PreRender,
             "LineRendererRebuildMeshes",
             "LineRendererCollectDraws",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "TrailRendererClearDeactivated",
+            "TrailRendererUpdate",
         );
         app.schedule.configure_set_order(
             Phase::PreRender,

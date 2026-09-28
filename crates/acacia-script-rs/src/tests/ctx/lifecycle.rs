@@ -138,17 +138,14 @@ fn set_enabled_toggles_disabled_marker() {
 
 // ---- Structural commands: set_script_enabled (self-targeting) --------------
 
-/// Read the per-script enabled bit straight off the table, so the assertion does
-/// not lean on the same absent-reads-as-enabled default the writer relies on.
-fn script_enabled(world: &World, entity: Entity, cid: ComponentTypeId) -> bool {
-    world
-        .get_resource::<NativeScriptStates>()
-        .expect("the write created the table")
-        .is_enabled(entity, cid)
+/// Apply the callback barrier and read the ECS bit.
+fn script_enabled(world: &mut World, entity: Entity, cid: ComponentTypeId) -> bool {
+    crate::lifecycle::flush_pending_enables(world);
+    world.is_instance_enabled_by_id(entity, cid, 0)
 }
 
 #[test]
-fn set_script_enabled_writes_the_lifecycle_table_at_once_on_the_exclusive_arm() {
+fn set_script_enabled_updates_the_ecs_bit_at_the_callback_barrier() {
     let mut world = World::new();
     let health_id = register_script::<Health>(&mut world, "test_game::Health");
     let entity = world.spawn();
@@ -169,8 +166,8 @@ fn set_script_enabled_writes_the_lifecycle_table_at_once_on_the_exclusive_arm() 
         ctx.set_script_enabled(false);
     }
     assert!(
-        !script_enabled(&world, entity, health_id),
-        "the exclusive arm writes through, with no barrier to wait for"
+        !script_enabled(&mut world, entity, health_id),
+        "the callback barrier applies the ECS enable bit"
     );
 
     let seams2 = ScriptSeams::default();
@@ -186,7 +183,7 @@ fn set_script_enabled_writes_the_lifecycle_table_at_once_on_the_exclusive_arm() 
         .for_instance(health_id);
         ctx.set_script_enabled(true);
     }
-    assert!(script_enabled(&world, entity, health_id));
+    assert!(script_enabled(&mut world, entity, health_id));
 }
 
 #[test]
@@ -205,4 +202,33 @@ fn set_script_enabled_outside_a_dispatch_panics() {
         &seams,
     );
     ctx.set_script_enabled(false);
+}
+
+#[test]
+fn component_toggle_waits_for_the_barrier_and_only_changes_its_target() {
+    let mut world = World::new();
+    world.register_enableable_component::<EnginePosition>("EnginePosition");
+    let entity = world.spawn();
+    let other = world.spawn();
+    world.add_component(entity, EnginePosition::default());
+    world.add_component(other, EnginePosition::default());
+    world.insert_resource(NativeScriptStates::new());
+    let seams = ScriptSeams::default();
+    {
+        let mut ctx = ScriptCtx::new(
+            entity,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(&world),
+            &seams,
+        );
+        assert!(ctx.set_component_enabled::<EnginePosition>(other, false));
+        assert!(!ctx.set_component_enabled::<Health>(other, false));
+        assert!(world.is_component_enabled::<EnginePosition>(other));
+    }
+    crate::lifecycle::flush_pending_enables(&mut world);
+    assert!(!world.is_component_enabled::<EnginePosition>(other));
+    assert!(world.is_component_enabled::<EnginePosition>(entity));
+    assert!(world.is_active_in_hierarchy(other));
 }

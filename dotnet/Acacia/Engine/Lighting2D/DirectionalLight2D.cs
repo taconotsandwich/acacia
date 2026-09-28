@@ -10,7 +10,7 @@ namespace Acacia.Engine.Lighting2D;
 /// Corresponds to the Rust <c>DirectionalLight2D</c> component in
 /// <c>crates/acacia-light2d/src/components.rs</c>.
 /// </summary>
-public sealed class DirectionalLight2D : Component2D
+public sealed partial class DirectionalLight2D : Component2D
 {
     internal DirectionalLight2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 
@@ -26,11 +26,6 @@ public sealed class DirectionalLight2D : Component2D
         ThrowIfFailed(NativeMethodsLight2D.acacia_light2d_set(Entity.Inner, (nint)(&data)));
     }
 
-    public override bool Enabled
-    {
-        get { unsafe { return RuntimeReferenceGuards.ReadBoolByte(ReadData().Enabled, nameof(Enabled)); } }
-        set { unsafe { FfiLight2D data = ReadData(); data.Enabled = value ? (byte)1 : (byte)0; WriteData(data); } }
-    }
 
     /// <summary>Light color red channel (linear RGB, 0-1).</summary>
     public float ColorR

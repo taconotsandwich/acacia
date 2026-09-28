@@ -1,4 +1,5 @@
 use super::*;
+use crate::query::policy::IncludeInactive;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Collider {
@@ -146,7 +147,7 @@ fn for_each_instance_across_entities() {
     world.add_instance(e2, Collider { radius: 3.0 });
 
     let mut all = Vec::new();
-    world.for_each_instance::<Collider>(|entity, collider| {
+    world.for_each_instance::<Collider>(IncludeInactive, |entity, collider| {
         all.push((entity, collider.radius));
     });
     assert_eq!(all.len(), 3);

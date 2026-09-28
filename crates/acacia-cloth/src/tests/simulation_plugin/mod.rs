@@ -153,3 +153,25 @@ fn simulation_plugin_runs_without_render_resources() {
     let cloth = app.world.get::<ClothData>(entity).unwrap();
     assert!(cloth.particles[0].position.y < 0.0);
 }
+
+#[test]
+fn an_inactive_cloth_holds_still_until_it_is_enabled() {
+    let mut app = ticking_app();
+    let entity = app.world.spawn();
+    let mut cloth = ClothData::default();
+    cloth.particles.push(ClothParticle::new(Vec3::ZERO, 1.0));
+    app.world.insert(entity, cloth);
+    app.world.set_active(entity, false);
+
+    app.update();
+    let height = |app: &App| {
+        app.world.get::<ClothData>(entity).unwrap().particles[0]
+            .position
+            .y
+    };
+    assert_eq!(height(&app), 0.0);
+
+    app.world.set_active(entity, true);
+    app.update();
+    assert!(height(&app) < 0.0);
+}

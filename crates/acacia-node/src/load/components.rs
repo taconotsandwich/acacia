@@ -1,3 +1,23 @@
+fn validate_component_enablement(
+    world: &World,
+    descriptor: &NodeComponentDescriptor,
+    value: &acacia_binary::Value,
+) -> Result<(), NodeError> {
+    if !world.component_is_enableable(descriptor.type_id)
+        && value
+            .as_table()
+            .and_then(|table| table.get(crate::COMPONENT_METADATA_TABLE))
+            .and_then(acacia_binary::Value::as_table)
+            .is_some_and(|metadata| metadata.contains_key(crate::COMPONENT_ENABLED_FIELD))
+    {
+        return Err(NodeError::ComponentDeserialize {
+            component: descriptor.name.to_string(),
+            message: "component does not support enablement metadata".to_string(),
+        });
+    }
+    Ok(())
+}
+
 fn component_identity(_component_name: &str, payload: &DecodedComponentPayload) -> String {
     payload.descriptor_id.to_string()
 }
@@ -25,7 +45,7 @@ fn deserialize_node_components(
     for (component_name, value) in &node.components {
         #[cfg(any(feature = "authoring", all(test, feature = "std")))]
         if let Some(descriptor) = registry.get_by_name(component_name) {
-            (descriptor.deserialize_fn)(world, entity, value)?;
+            deserialize_authored_component(world, entity, descriptor, value)?;
             continue;
         }
 
@@ -37,7 +57,7 @@ fn deserialize_node_components(
             if component_name.contains('.') {
                 if let Ok(descriptor_key) = DescriptorKey::new(component_name.clone()) {
                     if let Some(descriptor) = registry.get_by_descriptor_key(&descriptor_key) {
-                        (descriptor.deserialize_fn)(world, entity, value)?;
+                        deserialize_authored_component(world, entity, descriptor, value)?;
                         continue;
                     }
                 }
@@ -56,14 +76,47 @@ fn deserialize_node_components(
             }
         })?;
         let descriptor = resolve_component_for_payload(registry, component_name, &payload)?;
+        validate_component_enablement(world, descriptor, value)?;
         let fields = decode_component_fields(&descriptor.component_descriptor, &payload.fields)
             .map_err(|message| NodeError::ComponentDeserialize {
                 component: descriptor.name.to_string(),
                 message,
             })?;
         (descriptor.deserialize_fn)(world, entity, &acacia_binary::Value::Table(fields))?;
+        if world.component_is_enableable(descriptor.type_id) {
+            world.set_instance_enabled_by_id(entity, descriptor.type_id, 0, payload.enabled);
+        }
     }
 
+    Ok(())
+}
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+fn deserialize_authored_component(
+    world: &mut World,
+    entity: Entity,
+    descriptor: &NodeComponentDescriptor,
+    value: &acacia_binary::Value,
+) -> Result<(), NodeError> {
+    let error = |message: &str| NodeError::ComponentDeserialize {
+        component: descriptor.name.to_string(),
+        message: message.to_string(),
+    };
+    let table = value
+        .as_table()
+        .ok_or_else(|| error("component payload must be a table"))?;
+    crate::file::validate_component_table_metadata(table).map_err(error)?;
+    validate_component_enablement(world, descriptor, value)?;
+    let fields = crate::file::component_fields_without_metadata(table);
+    (descriptor.deserialize_fn)(world, entity, &acacia_binary::Value::Table(fields))?;
+    if world.component_is_enableable(descriptor.type_id) {
+        world.set_instance_enabled_by_id(
+            entity,
+            descriptor.type_id,
+            0,
+            crate::file::component_table_enabled(table),
+        );
+    }
     Ok(())
 }
 
@@ -101,9 +154,7 @@ pub fn load_node_with_resolver(
         let field_map = world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>();
         match field_map {
             Some(field_map) => crate::node_instance::expand_all_instances_with_field_map(
-                node_file,
-                resolver,
-                &field_map,
+                node_file, resolver, &field_map,
             )?,
             None => crate::node_instance::expand_all_instances(node_file, resolver)?,
         }

@@ -5,7 +5,9 @@ use std::path::Path;
 mod managed_engine_test_fixture;
 
 use acacia_app::console_plugin::LogReceiverResource;
-use acacia_app::{App, ConsolePlugin, LayerSettings, MinimalPlugins};
+use acacia_app::{
+    App, CollisionSettings, ConsolePlugin, MinimalPlugins, RenderLayerSettings, TagSettings,
+};
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_ecs::GlobalTransform3D;
 #[cfg(feature = "editor-package-acacia-rendering")]
@@ -42,9 +44,10 @@ pub(super) fn build_physics_app() -> App {
     app.add_plugin(PhysicsPlugin2D);
     #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(acacia_ui::UiPlugin);
-    // Register the layers provider so a later `load_all_settings` applies the
-    // project's authored layer names and collision matrices to this world.
-    app.register_settings::<LayerSettings>();
+    // The physics-only app still loads all project classification settings.
+    app.register_settings::<RenderLayerSettings>();
+    app.register_settings::<CollisionSettings>();
+    app.register_settings::<TagSettings>();
     app
 }
 

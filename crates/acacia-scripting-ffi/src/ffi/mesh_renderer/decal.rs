@@ -5,8 +5,6 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::script_commands::PendingDecal;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use super::common::require_bool_byte;
-
 /// FFI-safe decal component.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -15,14 +13,12 @@ pub struct FfiDecal {
     pub priority: i32,
     pub layer_mask: u32,
     pub channels: u8,
-    pub enabled: u8,
 }
 
 impl From<Decal> for FfiDecal {
     fn from(decal: Decal) -> Self {
         FfiDecal {
             material: *decal.material.uuid().as_bytes(),
-            enabled: if decal.enabled { 1 } else { 0 },
             priority: decal.priority,
             layer_mask: decal.layer_mask,
             channels: decal.channels.bits(),
@@ -34,7 +30,6 @@ impl From<FfiDecal> for Decal {
     fn from(ffi: FfiDecal) -> Self {
         Decal {
             material: AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material)),
-            enabled: ffi.enabled != 0,
             priority: ffi.priority,
             layer_mask: ffi.layer_mask,
             channels: DecalChannels::from_bits(ffi.channels),
@@ -43,7 +38,6 @@ impl From<FfiDecal> for Decal {
 }
 
 fn validate_decal(data: &FfiDecal) -> Result<(), StatusCode> {
-    require_bool_byte(data.enabled, "enabled")?;
     if data.channels & !DecalChannels::ALL.bits() != 0 {
         set_last_error("channels contains unsupported DecalChannels bits");
         return Err(StatusCode::InvalidArgument);
@@ -62,7 +56,6 @@ pub(crate) fn write_decal(
 fn pending_decal_from_ffi(ffi: &FfiDecal) -> PendingDecal {
     PendingDecal {
         material: ffi.material,
-        enabled: ffi.enabled,
         priority: ffi.priority,
         layer_mask: ffi.layer_mask,
         channels: ffi.channels,
@@ -72,7 +65,6 @@ fn pending_decal_from_ffi(ffi: &FfiDecal) -> PendingDecal {
 fn ffi_from_pending_decal(pending: &PendingDecal) -> FfiDecal {
     FfiDecal {
         material: pending.material,
-        enabled: pending.enabled,
         priority: pending.priority,
         layer_mask: pending.layer_mask,
         channels: pending.channels,

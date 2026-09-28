@@ -5,14 +5,14 @@ use alloc::vec::Vec;
 use acacia_api_desc as desc;
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::disable::Disabled;
-use acacia_ecs::tags::Layers;
+use acacia_ecs::layers::RenderLayers;
 use acacia_ecs::World;
 
 use crate::error::NodeError;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 
-pub fn register_layers_node_descriptor(registry: &mut NodeComponentRegistry) {
-    if registry.get_by_name("Layers").is_some() {
+pub fn register_render_layers_node_descriptor(registry: &mut NodeComponentRegistry) {
+    if registry.get_by_name("RenderLayers").is_some() {
         return;
     }
 
@@ -20,30 +20,30 @@ pub fn register_layers_node_descriptor(registry: &mut NodeComponentRegistry) {
         let table = value
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
-                component: "Layers".to_string(),
+                component: "RenderLayers".to_string(),
                 message: "expected value table".to_string(),
             })?;
         let mask = table
             .get("mask")
             .and_then(acacia_binary::Value::as_integer)
             .ok_or_else(|| NodeError::ComponentDeserialize {
-                component: "Layers".to_string(),
+                component: "RenderLayers".to_string(),
                 message: "field 'mask' must be an integer".to_string(),
             })?;
         if !(0..=u32::MAX as i64).contains(&mask) {
             return Err(NodeError::ComponentDeserialize {
-                component: "Layers".to_string(),
+                component: "RenderLayers".to_string(),
                 message: "field 'mask' must fit in u32".to_string(),
             });
         }
-        world.add_component(entity, Layers(mask as u32));
+        world.add_component(entity, RenderLayers(mask as u32));
         Ok(())
     });
 
     let mut component_descriptor = desc::component_descriptor!(
-        desc::DescriptorKey::new("acacia.core.Layers").unwrap(),
-        "Layers",
-        "Layers",
+        desc::DescriptorKey::new("acacia.core.RenderLayers").unwrap(),
+        "RenderLayers",
+        "RenderLayers",
         desc::ComponentCategory::Core,
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Any,
@@ -54,21 +54,21 @@ pub fn register_layers_node_descriptor(registry: &mut NodeComponentRegistry) {
         let mut mask_field = mask_field;
         mask_field
             .attributes
-            .push(desc::FieldAttribute::marker("Flags"));
+            .push(desc::FieldAttribute::marker("RenderLayers"));
         mask_field
     };
     component_descriptor.fields.push(mask_field);
     let descriptor = NodeComponentDescriptor::with_component_descriptor(
-        "Layers",
+        "RenderLayers",
         component_descriptor,
-        ComponentTypeId::of::<Layers>(),
+        ComponentTypeId::of::<RenderLayers>(),
         deserialize_fn,
         Vec::new(),
     );
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     let descriptor = {
         let serialize_fn: crate::registry::SerializeFn = Arc::new(|world, entity| {
-            let Some(layers) = world.get_component::<Layers>(entity) else {
+            let Some(layers) = world.get_component::<RenderLayers>(entity) else {
                 return Ok(None);
             };
             let mut table = acacia_binary::Table::new();

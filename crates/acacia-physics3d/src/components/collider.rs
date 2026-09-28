@@ -88,7 +88,10 @@ impl Collider3D {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ColliderProps3D {
+    #[serde(default)]
+    pub filter: acacia_ecs::CollisionFilter,
     pub offset: Vec3,
     pub is_trigger: bool,
     pub material: PhysicsMaterial3D,
@@ -105,6 +108,7 @@ impl Component for ColliderProps3D {
 impl Default for ColliderProps3D {
     fn default() -> Self {
         Self {
+            filter: acacia_ecs::CollisionFilter::default(),
             offset: Vec3::ZERO,
             is_trigger: false,
             material: PhysicsMaterial3D::default(),
@@ -117,3 +121,5 @@ impl Default for ColliderProps3D {
 #[cfg(test)]
 #[path = "../tests/components/collider/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Collider3D {}

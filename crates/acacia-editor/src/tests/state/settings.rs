@@ -18,7 +18,7 @@ fn settings_field(key: &str, label: &str, field_type: SettingsFieldType) -> Sett
     }
 }
 
-/// A two-section "player"-like category plus a single-field "layers" category
+/// A two-section "player"-like category plus a single-field "render_layers" category
 /// (CSV) so tests exercise both the plain and indexed-CSV row paths.
 fn sample_settings_categories() -> Vec<SettingsCategory> {
     let player = SettingsCategory::new(
@@ -36,7 +36,7 @@ fn sample_settings_categories() -> Vec<SettingsCategory> {
     )
     .with_scope(SettingsScope::Player);
     let layers = SettingsCategory::new(
-        "layers",
+        "render_layers",
         "Layers",
         SettingsSchema {
             sections: vec![SettingsSection {
@@ -86,8 +86,8 @@ fn project_settings_target_type_and_sections_from_schema() {
         .filter(|field| field.group == "Layers")
         .collect();
     assert_eq!(layer_rows.len(), 32);
-    assert_eq!(layer_rows[0].field_key, "layers/layer_names[0]");
-    assert_eq!(layer_rows[3].field_key, "layers/layer_names[3]");
+    assert_eq!(layer_rows[0].field_key, "render_layers/layer_names[0]");
+    assert_eq!(layer_rows[3].field_key, "render_layers/layer_names[3]");
     // Settings rows carry no component, so they group as non-removable
     // sections, not removable components.
     assert!(layer_rows.iter().all(|field| field.component.is_empty()));

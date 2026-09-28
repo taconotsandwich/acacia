@@ -88,6 +88,16 @@ pub fn register_collider_props_descriptor(registry: &mut NodeComponentRegistry) 
                 ),
                 field("density", "Density", desc::FieldType::F32),
                 field("contact_skin", "Contact Skin", desc::FieldType::F32),
+                field(
+                    "filter",
+                    "Collision Filter",
+                    desc::FieldType::Table {
+                        fields: vec![
+                            layer_mask_field("membership", "Membership"),
+                            layer_mask_field("mask", "Mask"),
+                        ],
+                    },
+                ),
             ],
         ),
     );
@@ -194,7 +204,10 @@ fn layer_mask_field(name: &'static str, display_name: &'static str) -> desc::Fie
         let mut descriptor = descriptor;
         descriptor
             .attributes
-            .push(desc::FieldAttribute::marker("Flags"));
+            .push(desc::FieldAttribute::marker("PhysicsLayers"));
+        descriptor.default_value = Some(desc::DescriptorValue(
+            (if name == "membership" { 1u32 } else { u32::MAX }).into(),
+        ));
         descriptor
     };
     descriptor

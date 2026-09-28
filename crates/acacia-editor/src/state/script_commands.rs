@@ -1,7 +1,5 @@
 use std::collections::HashSet;
 
-use acacia_node::{script_table_enabled, set_script_table_enabled};
-
 use super::command_state::{EditorCommand, SelectionState};
 use super::component_tables::seed_script_table;
 use super::console::ConsoleEntry;
@@ -164,75 +162,6 @@ impl EditorState {
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),
             label: format!("Detach script {attached_key} from {label_name}"),
-            before: self.current_world_state(),
-            after,
-        });
-        Ok(())
-    }
-
-    pub fn set_script_enabled_on_node(
-        &mut self,
-        node_id: &str,
-        script_name: &str,
-        enabled: bool,
-    ) -> Result<(), EditorStateError> {
-        let script_name = normalize_script_name(script_name)?;
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
-        let Some(attached_key) = attached_script_key(&self.nodes[index], &script_name) else {
-            return Err(EditorStateError::UnknownScript {
-                script: script_name,
-            });
-        };
-
-        let Some(current_table) = self.nodes[index]
-            .scripts
-            .get(&attached_key)
-            .and_then(acacia_binary::Value::as_table)
-        else {
-            return Err(EditorStateError::InvalidScriptTable {
-                script: attached_key,
-            });
-        };
-        if script_table_enabled(current_table) == enabled {
-            return Ok(());
-        }
-
-        let mut next_node = self.nodes[index].clone();
-        let Some(next_table) = next_node
-            .scripts
-            .get_mut(&attached_key)
-            .and_then(acacia_binary::Value::as_table_mut)
-        else {
-            return Err(EditorStateError::InvalidScriptTable {
-                script: attached_key,
-            });
-        };
-        set_script_table_enabled(next_table, enabled);
-        next_node.refresh_inspector_fields();
-
-        let label_name = self.nodes[index].label_for_status();
-        let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
-        after.selection = SelectionState::node(node_id.to_string());
-        after.viewport_status = if enabled {
-            format!("Enabled script {attached_key} on {label_name}.")
-        } else {
-            format!("Disabled script {attached_key} on {label_name}.")
-        };
-
-        self.execute_command(EditorCommand::World {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: if enabled {
-                format!("Enable script {attached_key} on {label_name}")
-            } else {
-                format!("Disable script {attached_key} on {label_name}")
-            },
             before: self.current_world_state(),
             after,
         });

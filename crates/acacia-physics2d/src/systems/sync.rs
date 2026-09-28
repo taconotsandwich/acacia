@@ -10,7 +10,6 @@ use hashbrown::HashMap;
 use crate::components::{
     Collider2D, ColliderProps2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D,
 };
-use crate::layers::Layers2D;
 use crate::resources::PhysicsWorlds2D;
 
 mod exclusive;
@@ -23,8 +22,7 @@ pub(crate) use exclusive::{
     collect_child_collider_snapshots_into, collect_interpolation_toggles_into,
     collect_parent_map_into, collect_rigidbody_snapshots_into,
 };
-pub(crate) use scheduled::apply_collision_matrix_2d_exclusive;
-pub use scheduled::{apply_collision_matrix_2d, physics_sync_2d};
+pub use scheduled::physics_sync_2d;
 
 /// Maximum depth we walk when resolving a child collider's owning body via
 /// the `Parent` chain. Bounded to keep sync deterministic and to refuse to
@@ -40,14 +38,12 @@ pub(crate) type RigidbodySnapshot2D = (
     GlobalTransform2D,
     Option<Collider2D>,
     Option<ColliderProps2D>,
-    Option<Layers2D>,
 );
 
 type ChildColliderSnapshot2D = (
     Entity,
     Collider2D,
     Option<ColliderProps2D>,
-    Option<Layers2D>,
     Option<Entity>,
     LocalTransform2D,
     GlobalTransform2D,
@@ -83,7 +79,6 @@ type SyncQuery<'w> = Query<
         &'static GlobalTransform2D,
         Option<&'static Collider2D>,
         Option<&'static ColliderProps2D>,
-        Option<&'static Layers2D>,
     ),
     Active,
 >;
@@ -95,9 +90,9 @@ type ChangedColliderQuery<'w> = Query<
         &'static Rigidbody2D,
         &'static Collider2D,
         Option<&'static ColliderProps2D>,
-        Option<&'static Layers2D>,
     ),
-    (Changed<Collider2D>, Active),
+    Active,
+    Changed<Collider2D>,
 >;
 
 /// Snapshot of a `Collider2D` (no `Rigidbody2D`) entity.
@@ -107,12 +102,12 @@ type ChildColliderQuery2D<'w> = Query<
         Entity,
         &'static Collider2D,
         Option<&'static ColliderProps2D>,
-        Option<&'static Layers2D>,
         Option<&'static GlobalTransform2D>,
         Option<&'static Parent>,
         Option<&'static LocalTransform2D>,
     ),
-    (Without<Rigidbody2D>, Active),
+    Active,
+    Without<Rigidbody2D>,
 >;
 
 type ParentQuery<'w> = Query<'w, (Entity, &'static Parent), Active>;
@@ -158,7 +153,7 @@ fn populate_body_world_map_from_routing(
     out: &mut HashMap<Entity, WorldId2D>,
 ) {
     out.clear();
-    out.extend(routing.iter().map(|(e, rb, _, _, _, _)| (*e, rb.world)));
+    out.extend(routing.iter().map(|(e, rb, _, _, _)| (*e, rb.world)));
 }
 
 fn migrate_or_drop_stale_handles(

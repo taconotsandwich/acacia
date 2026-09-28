@@ -28,7 +28,6 @@ pub struct FfiCamera3D {
     pub priority: i32,
     pub target_texture: u64,
     pub culling_mask: u32,
-    pub enabled: u8,
     pub projection_type: FfiProjectionType,
     pub clear_mode: FfiCameraClearMode,
     pub render_type: FfiCameraRenderType,
@@ -105,14 +104,6 @@ fn require_unit(value: f32, name: &str) -> Result<f32, StatusCode> {
     Ok(value)
 }
 
-fn require_bool_byte(value: u8, name: &str) -> Result<bool, StatusCode> {
-    match value {
-        0 => Ok(false),
-        1 => Ok(true),
-        _ => invalid_camera(&format!("{name} must be 0 or 1")),
-    }
-}
-
 fn render_type_from_ffi(
     render_type: FfiCameraRenderType,
 ) -> Result<acacia_render::CameraRenderType, StatusCode> {
@@ -182,7 +173,6 @@ fn ffi_camera_from_parts(
         priority: cam.priority,
         target_texture: cam.target_texture,
         culling_mask: cam.culling_mask,
-        enabled: if cam.enabled { 1 } else { 0 },
         projection_type,
         clear_mode: clear_mode_to_ffi(cam.clear_mode),
         render_type: render_type_to_ffi(cam.render_type),
@@ -282,7 +272,6 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
     if viewport_y + viewport_height > 1.0 {
         return invalid_camera("camera viewport y plus height must be <= 1");
     }
-    let enabled = require_bool_byte(ffi.enabled, "camera enabled")?;
 
     Ok(acacia_render3d::Camera3D {
         projection,
@@ -291,7 +280,6 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
             compensation: exposure_compensation,
         },
         priority: ffi.priority,
-        enabled,
         clear_mode,
         render_type,
         clear_color,

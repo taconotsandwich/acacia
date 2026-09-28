@@ -11,7 +11,7 @@ use crate::resources::PhysicsWorld3D;
 /// longer active.
 pub fn physics_cleanup(
     bodies: Query<(Entity, &Rigidbody3D), Active>,
-    bare_colliders: Query<(Entity, &Collider3D), (Without<Rigidbody3D>, Active)>,
+    bare_colliders: Query<(Entity, &Collider3D), Active, Without<Rigidbody3D>>,
     mut physics_world: ResMut<PhysicsWorld3D>,
 ) {
     let bodies = bodies.iter().map(|(entity, _rb)| entity);

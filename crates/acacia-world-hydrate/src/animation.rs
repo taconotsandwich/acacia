@@ -7,7 +7,7 @@ use acacia_animation3d::morph::{MorphTargetLoader, MorphTargetRef, MorphWeights}
 use acacia_animation3d::skeleton::SkeletonLoader;
 use acacia_animation3d::skinning::{SkinLoader, SkinningData};
 use acacia_core::{Asset, AssetId, Resource};
-use acacia_ecs::World;
+use acacia_ecs::{IncludeInactive, World};
 use acacia_loader::{AssetLoader, AssetServer, Handle, HandleState, LoadContext};
 
 #[derive(Default)]
@@ -45,7 +45,7 @@ fn sync_animation_assets(
     let mut loaded = 0;
 
     let mut skeletons = Vec::new();
-    world.for_each_instance::<SkeletonRef>(|entity, reference| {
+    world.for_each_instance::<SkeletonRef>(IncludeInactive, |entity, reference| {
         let id = reference.skeleton.id();
         if should_sync(id, affected) {
             skeletons.push((entity, id));
@@ -79,7 +79,7 @@ fn sync_animation_assets(
     }
 
     let mut skins = Vec::new();
-    world.for_each_instance::<SkinRef>(|entity, reference| {
+    world.for_each_instance::<SkinRef>(IncludeInactive, |entity, reference| {
         let id = reference.skin.id();
         if should_sync(id, affected) {
             skins.push((entity, id));
@@ -103,7 +103,7 @@ fn sync_animation_assets(
     }
 
     let mut morphs = Vec::new();
-    world.for_each_instance::<MorphTargetRef>(|entity, reference| {
+    world.for_each_instance::<MorphTargetRef>(IncludeInactive, |entity, reference| {
         let id = reference.morphs.id();
         if should_sync(id, affected) {
             morphs.push((entity, id));
@@ -129,7 +129,7 @@ fn sync_animation_assets(
     let mut clip_ids = HashSet::new();
 
     let mut graphs = Vec::new();
-    world.for_each_instance::<Animator3D>(|entity, animator| {
+    world.for_each_instance::<Animator3D>(IncludeInactive, |entity, animator| {
         let id = animator.graph_instance.graph_id();
         if should_sync(id, affected) {
             graphs.push((entity, id));
@@ -174,7 +174,7 @@ fn sync_animation_assets(
     }
 
     let mut referenced_clip_ids = HashSet::new();
-    world.for_each_instance::<Animator3D>(|_, animator| {
+    world.for_each_instance::<Animator3D>(IncludeInactive, |_, animator| {
         if let Some(graph) = animator.graph_instance.graph.get() {
             referenced_clip_ids.extend(graph.clip_references.iter().copied());
         }

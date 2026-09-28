@@ -16,7 +16,6 @@ pub(super) struct CameraLayout2D {
     pub(super) target_texture: u64,
     pub(super) culling_mask: u32,
     pub(super) priority: i32,
-    pub(super) enabled: u8,
     pub(super) clear_mode: u8,
 }
 
@@ -34,7 +33,6 @@ pub(super) fn ffi_from_layout(l: CameraLayout2D) -> FfiCamera2D {
         target_texture: l.target_texture,
         culling_mask: l.culling_mask,
         priority: l.priority,
-        enabled: l.enabled,
         clear_mode: l.clear_mode,
     }
 }
@@ -85,9 +83,6 @@ pub(super) fn validate_camera_2d(data: &FfiCamera2D) -> Result<(), StatusCode> {
             "Camera2D viewport must fit within the normalized render target",
         ));
     }
-    if data.enabled > 1 {
-        return Err(invalid_camera_2d("Camera2D enabled must be 0 or 1"));
-    }
     if data.clear_mode > 3 {
         return Err(invalid_camera_2d(
             "Camera2D clear_mode must be 0, 1, 2, or 3",
@@ -114,7 +109,6 @@ pub(super) fn layout_from_ffi(f: FfiCamera2D) -> CameraLayout2D {
         target_texture: f.target_texture,
         culling_mask: f.culling_mask,
         priority: f.priority,
-        enabled: f.enabled,
         clear_mode: f.clear_mode,
     }
 }
@@ -138,7 +132,6 @@ pub(super) fn pending_from_ffi(f: FfiCamera2D) -> PendingCamera2D {
         target_texture: f.target_texture,
         culling_mask: f.culling_mask,
         priority: f.priority,
-        enabled: f.enabled,
         clear_mode: f.clear_mode,
     }
 }
@@ -158,7 +151,6 @@ pub(super) fn ffi_from_pending(p: PendingCamera2D) -> FfiCamera2D {
         target_texture: p.target_texture,
         culling_mask: p.culling_mask,
         priority: p.priority,
-        enabled: p.enabled,
         clear_mode: p.clear_mode,
     }
 }

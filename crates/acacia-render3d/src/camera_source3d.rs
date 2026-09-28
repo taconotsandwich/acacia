@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::World;
+use acacia_ecs::{Active, World};
 use acacia_render::camera_source::{CameraRenderSource, CameraSourceKind};
 
 use crate::camera3d::Camera3D;
@@ -13,7 +13,7 @@ pub fn camera3d_render_source(entity: Entity, camera: &Camera3D) -> CameraRender
         entity,
         kind: CameraSourceKind::Camera3D,
         priority: camera.priority,
-        enabled: camera.enabled,
+        enabled: true,
         render_type: camera.render_type,
         clear_mode: camera.clear_mode,
         viewport: camera.viewport.sanitized(),
@@ -23,10 +23,8 @@ pub fn camera3d_render_source(entity: Entity, camera: &Camera3D) -> CameraRender
 }
 
 pub fn camera3d_sources_into(world: &World, sources: &mut Vec<CameraRenderSource>) {
-    world.query_each::<(Entity, &Camera3D), ()>(|(entity, camera)| {
-        if camera.enabled {
-            sources.push(camera3d_render_source(entity, camera));
-        }
+    world.query_each::<(Entity, &Camera3D), Active, ()>(|(entity, camera)| {
+        sources.push(camera3d_render_source(entity, camera));
     });
 }
 

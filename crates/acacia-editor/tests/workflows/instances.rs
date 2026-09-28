@@ -3,14 +3,13 @@ use super::*;
 #[test]
 fn headless_node_instance_override_workflow() {
     let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("node_asset-project");
+    let project_dir = temp.path().join("node-asset-project");
     let mut host = EditorFixture::new();
-    assert!(host
-        .dispatch(
-            EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.CreateProject")
-                .with_argument("path", project_dir.display().to_string().into()),
-        )
-        .is_success());
+    let created = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.CreateProject")
+            .with_argument("path", project_dir.display().to_string().into()),
+    );
+    assert!(created.is_success(), "create project failed: {created:?}");
     host.session
         .set_component_manifest(headless_component_manifest(&project_dir));
 

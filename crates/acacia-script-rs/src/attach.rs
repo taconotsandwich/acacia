@@ -35,7 +35,7 @@
 use ::alloc::string::String;
 use ::alloc::vec::Vec;
 
-use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
+use acacia_ecs::{ComponentTypeId, Entity, IncludeInactive, World, WorldAccess};
 use acacia_scripting_core::{
     script_commands, PendingScriptFields, ScriptTypeId, PENDING_SCRIPT_FIELDS_COMPONENT_NAME,
 };
@@ -161,7 +161,10 @@ pub fn attach_pending_native_scripts(
                 // Seed the lifecycle bookkeeping *before* the attach callbacks, so
                 // a callback's own `set_script_enabled` writes into a live entry
                 // that a later seed cannot clobber.
-                lifecycle::states_mut(scope.world()).seed_attached(item.entity, cid, item.enabled);
+                scope
+                    .world()
+                    .set_instance_enabled_by_id(item.entity, cid, 0, item.enabled);
+                lifecycle::states_mut(scope.world()).seed_attached(item.entity, cid);
                 run_attach_callbacks(scope.world(), &seams, item.entity, cid, entry, timing);
                 report.attached += 1;
             }
@@ -205,7 +208,7 @@ fn collect_native(
     registry: &NativeScriptRegistry,
 ) -> Vec<Staged> {
     let mut staged = Vec::new();
-    for entity in world.all_entities() {
+    for entity in world.entities(IncludeInactive) {
         let Some(row) = WorldAccess::from_shared(world).component_row_by_id(entity, pending_id)
         else {
             continue;
@@ -324,7 +327,7 @@ fn run_attach_callbacks(
             Callback::Awake,
         );
     }
-    let enabled = lifecycle::states_mut(world).is_enabled(entity, cid);
+    let enabled = world.is_instance_enabled_by_id(entity, cid, 0);
     let lifecycle_active = enabled && world.is_active_in_hierarchy(entity);
     if lifecycle_active {
         if let Some(thunk) = entry.callback(Callback::OnEnable) {

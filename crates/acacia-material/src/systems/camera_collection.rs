@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ecs::Active;
 
 pub(super) fn collect_draw_lists_for_camera(
     world: &mut acacia_ecs::World,
@@ -54,7 +55,7 @@ pub(super) fn collect_draw_lists_for_camera(
         let material_store = world.resource::<MaterialStore>();
         let authored_materials = world.resource::<AuthoredMaterialGpuStore>();
         let vertex_overrides = world.get_resource::<MeshVertexOverrideStore>();
-        let entities = world.all_entities().collect::<Vec<_>>();
+        let entities = world.entities(Active).collect::<Vec<_>>();
         let frustum = job.camera.frustum(&job.transform);
 
         for entity in &entities {
@@ -70,11 +71,14 @@ pub(super) fn collect_draw_lists_for_camera(
             };
             if world
                 .get_component::<SkinnedMeshRenderer3D>(entity)
+                .filter(|_| world.is_component_enabled::<SkinnedMeshRenderer3D>(entity))
                 .is_some()
             {
                 continue;
             }
-            if !renderer.enabled || !visibility.test(entity.index()) {
+            if !world.is_component_enabled::<MeshRenderer3D>(entity)
+                || !visibility.test(entity.index())
+            {
                 continue;
             }
 
@@ -215,11 +219,15 @@ pub(super) fn collect_draw_lists_for_camera(
                 let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
                     continue;
                 };
-                let Some(skinned_renderer) = world.get_component::<SkinnedMeshRenderer3D>(entity)
+                let Some(skinned_renderer) = world
+                    .get_component::<SkinnedMeshRenderer3D>(entity)
+                    .filter(|_| world.is_component_enabled::<SkinnedMeshRenderer3D>(entity))
                 else {
                     continue;
                 };
-                if !renderer.enabled || !visibility.test(entity.index()) {
+                if !world.is_component_enabled::<MeshRenderer3D>(entity)
+                    || !visibility.test(entity.index())
+                {
                     continue;
                 }
 
@@ -365,11 +373,11 @@ pub(super) fn collect_draw_lists_for_camera(
             let Some(renderer) = world.get_component::<BillboardRenderer>(entity) else {
                 continue;
             };
-            if !renderer.enabled {
+            if !world.is_component_enabled::<BillboardRenderer>(entity) {
                 continue;
             }
             let entity_layers = world
-                .get_component::<Layers>(entity)
+                .get_component::<RenderLayers>(entity)
                 .map(|layers| *layers)
                 .unwrap_or_default();
             if !entity_layers.intersects(job.camera.culling_mask) {

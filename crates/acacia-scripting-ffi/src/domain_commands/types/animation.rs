@@ -31,10 +31,6 @@ pub enum AnimationCommand {
         entity: Entity,
         speed: f32,
     },
-    SetAnimator3DEnabled {
-        entity: Entity,
-        enabled: bool,
-    },
     SetAnimator3DRootMotionMode {
         entity: Entity,
         mode: RootMotionMode,

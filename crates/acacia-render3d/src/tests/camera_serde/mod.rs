@@ -77,98 +77,91 @@ field 7 ExposureCompensation
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 8 Enabled
-  id e2c61b16-a9c1-5ac3-9412-b51fb64e23dd
-  type Bool
-  display Enabled
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 9 Priority
+field 8 Priority
   id ca3c32ec-5814-5632-b517-1d8316052893
   type I32
   display Priority
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 10 ClearMode
+field 9 ClearMode
   id 694a1169-a890-55e7-8f7b-667a78216b1a
   type Enum { variants: [\"Skybox\", \"SolidColor\", \"DepthOnly\", \"DontClear\"] }
   display Clear Mode
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 11 RenderType
+field 10 RenderType
   id e550819a-c6c8-5245-98ec-c702f5f1c60c
   type Enum { variants: [\"Base\", \"Overlay\"] }
   display Render Type
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 12 ClearColorR
+field 11 ClearColorR
   id a53aa5dd-eb94-590c-8ed2-22da80909d0e
   type F32
   display Clear Color R
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 13 ClearColorG
+field 12 ClearColorG
   id 4c6325a1-ff48-5f9d-a60f-7e9924d36cb5
   type F32
   display Clear Color G
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 14 ClearColorB
+field 13 ClearColorB
   id 0d7b7a29-05e8-5052-9f20-e0eeb6e03f89
   type F32
   display Clear Color B
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 15 ClearColorA
+field 14 ClearColorA
   id 8040d2c5-ee7d-50ec-94a9-4c9149685e53
   type F32
   display Clear Color A
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 16 ViewportX
+field 15 ViewportX
   id 202c78c3-fdfa-5afa-8f04-9ce527616f77
   type F32
   display Viewport X
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 17 ViewportY
+field 16 ViewportY
   id 5ce1e91e-4e5e-567c-8b68-f4f9b4820663
   type F32
   display Viewport Y
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 18 ViewportWidth
+field 17 ViewportWidth
   id 5e43cc99-d033-5225-bd67-2bf703e9bdf6
   type F32
   display Viewport Width
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 19 ViewportHeight
+field 18 ViewportHeight
   id 017bdd01-87c5-5942-aa7f-ff9c1e2ee70c
   type F32
   display Viewport Height
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 20 CullingMask
+field 19 CullingMask
   id 8bd19d4b-e437-58a2-bb04-64fc0cebe8d4
   type U32
   display Culling Mask
   default None
-  attributes [FieldAttribute { name: \"Flags\", arguments: Null }]
+  attributes [FieldAttribute { name: \"RenderLayers\", arguments: Null }]
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 21 TargetTexture
+field 20 TargetTexture
   id 8986dae4-f53b-51e9-8267-7a99050fe510
   type U64
   display Target Texture
@@ -189,7 +182,6 @@ table
   ClearColorR = float 0.0
   ClearMode = string \"Skybox\"
   CullingMask = int 4294967295
-  Enabled = bool true
   ExposureCompensation = float 0.0
   ExposureEv100 = float 15.0
   Far = float 1000.0
@@ -222,37 +214,9 @@ fn camera_authored_default_is_unchanged() {
 }
 
 #[test]
-fn camera_enabled_serializes_as_bool() {
-    let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
-    let mut registry = NodeComponentRegistry::new();
-    register_camera_descriptor(&mut registry);
-
-    let entity = world.spawn();
-    world.add_component(
-        entity,
-        Camera3D {
-            enabled: false,
-            ..Camera3D::default()
-        },
-    );
-
-    let descriptor = registry.get_by_name("Camera3D").unwrap();
-    let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
-        .unwrap()
-        .expect("Camera3D is present");
-    let enabled = value
-        .as_table()
-        .and_then(|table| table.get("Enabled"))
-        .and_then(|value| value.as_bool());
-
-    assert_eq!(enabled, Some(false));
-}
-
-#[test]
 fn camera_orthographic_framing_round_trips() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
@@ -309,16 +273,19 @@ fn camera_orthographic_framing_round_trips() {
 }
 
 #[test]
-fn camera_enabled_rejects_integer() {
+fn camera_rejects_invalid_priority() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("Camera3D").unwrap();
     let mut table = acacia_binary::Table::new();
-    table.insert("Enabled".into(), acacia_binary::Value::Integer(0));
+    table.insert(
+        "Priority".into(),
+        acacia_binary::Value::String("invalid".into()),
+    );
 
     let result =
         (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
@@ -329,7 +296,7 @@ fn camera_enabled_rejects_integer() {
 
 #[test]
 #[cfg(feature = "authoring")]
-fn culling_mask_field_carries_flags_marker() {
+fn culling_mask_field_uses_render_layer_metadata() {
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
@@ -346,8 +313,8 @@ fn culling_mask_field_carries_flags_marker() {
         field
             .attributes
             .iter()
-            .any(|attribute| attribute.name == "Flags"),
-        "CullingMask must carry the Flags marker so the inspector decodes it \
+            .any(|attribute| attribute.name == "RenderLayers"),
+        "CullingMask must carry the RenderLayers marker so the inspector decodes it \
              as a layer mask instead of a raw u32"
     );
 }
@@ -355,7 +322,7 @@ fn culling_mask_field_carries_flags_marker() {
 #[test]
 fn camera_clear_mode_rejects_unknown_value() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
@@ -377,7 +344,7 @@ fn camera_clear_mode_rejects_unknown_value() {
 #[test]
 fn camera_projection_type_rejects_unknown_value() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
@@ -399,7 +366,7 @@ fn camera_projection_type_rejects_unknown_value() {
 #[test]
 fn camera_output_metadata_round_trips() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 

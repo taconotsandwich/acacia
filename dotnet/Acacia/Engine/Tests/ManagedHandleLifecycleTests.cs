@@ -204,7 +204,6 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
         const ulong entityBits = 0x0000_0001_0000_6003;
 
         ScriptBridge.InvokeBindAttachment(handle, entityBits, typeId, 0x603, 1);
-        Assert.True(script.Enabled);
 
         ScriptBridge.InvokeEnable(handle, entityBits);
         ScriptBridge.InvokeEnable(handle, entityBits);
@@ -213,7 +212,6 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
 
         Assert.Equal(1, script.EnableCount);
         Assert.Equal(1, script.DisableCount);
-        Assert.False(script.Enabled);
 
         ScriptBridge.InvokeDestroy(handle, entityBits);
         Assert.Null(MarshalHelper.GetBehaviour(handle));
@@ -238,7 +236,6 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
         ScriptBridge.InvokeEnable(handle, entityBits);
 
         Assert.Equal(2, script.EnableCount);
-        Assert.True(script.Enabled);
 
         ScriptBridge.InvokeDestroy(handle, entityBits);
         Assert.Null(MarshalHelper.GetBehaviour(handle));
@@ -265,7 +262,6 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
         ScriptBridge.InvokeDisable(handle, entityBits);
 
         Assert.Equal(2, script.DisableCount);
-        Assert.False(script.Enabled);
 
         ScriptBridge.InvokeDestroy(handle, entityBits);
         Assert.Null(MarshalHelper.GetBehaviour(handle));
@@ -298,7 +294,6 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
             typeId,
             attachmentIdentity,
             1);
-        Assert.True(script.Enabled);
         Assert.True(script.Disabled.IsCancellationRequested);
 
         ScriptBridge.InvokeEnable(handle, entityBits);

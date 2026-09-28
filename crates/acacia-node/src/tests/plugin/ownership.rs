@@ -500,7 +500,7 @@ fn plugin_concerns_are_split_into_focused_submodules() {
 
     // Hand-written built-in descriptor registration belongs to descriptors.
     for name in [
-        "fn register_layers_node_descriptor(",
+        "fn register_render_layers_node_descriptor(",
         "fn register_disabled_node_descriptor(",
     ] {
         assert!(

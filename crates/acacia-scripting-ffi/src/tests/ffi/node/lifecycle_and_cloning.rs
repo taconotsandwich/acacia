@@ -1,6 +1,6 @@
 use super::*;
-use acacia_ecs::tags::{GameTag, Name};
-use acacia_ecs::World;
+use acacia_ecs::tags::Name;
+use acacia_ecs::{IncludeInactive, World};
 use acacia_node::LoadedNodeOwner;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands;
@@ -397,7 +397,7 @@ fn node_clone_rejects_unclonable_nested_component_without_mutating_world() {
     let child = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
     world.add_component(child, UnclonableNodeComponent);
     world.set_parent(child, source);
-    let before_entities = world.all_entities().collect::<Vec<_>>();
+    let before_entities = world.entities(IncludeInactive).collect::<Vec<_>>();
     let before_epoch = world.structural_epoch();
     assert!(set_world_ptr(&mut world as *mut World));
 
@@ -425,7 +425,10 @@ fn node_clone_rejects_unclonable_nested_component_without_mutating_world() {
     assert_eq!(out, FfiEntity(0));
     assert!(error.contains("UnclonableNodeComponent"));
     assert!(error.contains("World::register_clonable_component"));
-    assert_eq!(world.all_entities().collect::<Vec<_>>(), before_entities);
+    assert_eq!(
+        world.entities(IncludeInactive).collect::<Vec<_>>(),
+        before_entities
+    );
     assert_eq!(world.structural_epoch(), before_epoch);
 }
 

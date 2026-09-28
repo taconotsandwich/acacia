@@ -205,7 +205,6 @@ pub struct FfiCamera3D {
     pub priority: i32,
     pub target_texture: u64,
     pub culling_mask: u32,
-    pub enabled: u8,
     pub projection_type: FfiProjectionType,
     pub clear_mode: FfiCameraClearMode,
     pub render_type: FfiCameraRenderType,
@@ -257,6 +256,8 @@ pub struct FfiRayHit {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiColliderProps {
+    pub collision_membership: u32,
+    pub collision_mask: u32,
     pub offset: Vec3,
     pub friction: f32,
     pub restitution: f32,
@@ -303,6 +304,8 @@ pub struct FfiConeCollider {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiColliderProps2D {
+    pub collision_membership: u32,
+    pub collision_mask: u32,
     pub offset: Vec2,
     pub density: f32,
     pub contact_skin: f32,
@@ -495,12 +498,6 @@ pub struct FfiJoint2D {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiLayers2D {
-    pub bits: u32,
-}
-
-#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiLightType(pub u8);
 
@@ -521,7 +518,6 @@ pub struct FfiLight {
     pub range: f32,
     pub inner_angle: f32,
     pub outer_angle: f32,
-    pub enabled: u8,
 }
 
 #[repr(C)]
@@ -554,7 +550,6 @@ pub struct FfiMeshFilter {
 pub struct FfiMeshRenderer {
     pub material: [u8; 16],
     pub sort_order: u16,
-    pub enabled: u8,
     pub sort_layer: u8,
     pub casts_shadows: u8,
 }
@@ -579,7 +574,6 @@ pub struct FfiDecal {
     pub priority: i32,
     pub layer_mask: u32,
     pub channels: u8,
-    pub enabled: u8,
 }
 
 #[repr(C)]
@@ -589,7 +583,6 @@ pub struct FfiBillboardRenderer {
     pub size_x: f32,
     pub size_y: f32,
     pub sort_order: u16,
-    pub enabled: u8,
     pub sort_layer: u8,
 }
 

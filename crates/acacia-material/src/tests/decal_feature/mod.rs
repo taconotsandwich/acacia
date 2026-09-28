@@ -55,7 +55,7 @@ fn decal_shader_preprocesses_successfully() {
 fn collect_decal_render_items_sorts_by_priority_then_entity() {
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<Decal>("Decal");
+    world.register_enableable_component::<Decal>("Decal");
 
     let low = world.spawn();
     world.add_component(low, GlobalTransform3D::identity());
@@ -63,7 +63,6 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
         low,
         Decal {
             material: AssetId::new(),
-            enabled: true,
             priority: 20,
             layer_mask: u32::MAX,
             channels: DecalChannels::ALBEDO,
@@ -76,7 +75,6 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
         high,
         Decal {
             material: AssetId::new(),
-            enabled: true,
             priority: 10,
             layer_mask: u32::MAX,
             channels: DecalChannels::ALBEDO,
@@ -89,7 +87,6 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
         also_high,
         Decal {
             material: AssetId::new(),
-            enabled: true,
             priority: 10,
             layer_mask: u32::MAX,
             channels: DecalChannels::NORMAL,
@@ -116,7 +113,7 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
 fn collect_decal_render_items_skips_empty_channels() {
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<Decal>("Decal");
+    world.register_enableable_component::<Decal>("Decal");
 
     let entity = world.spawn();
     world.add_component(entity, GlobalTransform3D::identity());
@@ -124,7 +121,6 @@ fn collect_decal_render_items_skips_empty_channels() {
         entity,
         Decal {
             material: AssetId::new(),
-            enabled: true,
             priority: 0,
             layer_mask: u32::MAX,
             channels: DecalChannels::NONE,
@@ -138,7 +134,7 @@ fn collect_decal_render_items_skips_empty_channels() {
 fn collect_decal_render_items_skips_disabled_decals() {
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<Decal>("Decal");
+    world.register_enableable_component::<Decal>("Decal");
 
     let entity = world.spawn();
     world.add_component(entity, GlobalTransform3D::identity());
@@ -146,12 +142,13 @@ fn collect_decal_render_items_skips_disabled_decals() {
         entity,
         Decal {
             material: AssetId::new(),
-            enabled: false,
             priority: 0,
             layer_mask: u32::MAX,
             channels: DecalChannels::ALBEDO,
         },
     );
+
+    world.set_component_enabled::<Decal>(entity, false);
 
     assert!(collect_decal_render_items(&world).is_empty());
 }
@@ -160,17 +157,16 @@ fn collect_decal_render_items_skips_disabled_decals() {
 fn collect_decal_render_items_filters_layer_mask() {
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<Layers>("Layers");
-    world.register_component::<Decal>("Decal");
+    world.register_component::<RenderLayers>("RenderLayers");
+    world.register_enableable_component::<Decal>("Decal");
 
     let rejected = world.spawn();
     world.add_component(rejected, GlobalTransform3D::identity());
-    world.add_component(rejected, Layers(0b0010));
+    world.add_component(rejected, RenderLayers(0b0010));
     world.add_component(
         rejected,
         Decal {
             material: AssetId::new(),
-            enabled: true,
             priority: 0,
             layer_mask: 0b0100,
             channels: DecalChannels::ALBEDO,
@@ -179,12 +175,11 @@ fn collect_decal_render_items_filters_layer_mask() {
 
     let accepted = world.spawn();
     world.add_component(accepted, GlobalTransform3D::identity());
-    world.add_component(accepted, Layers(0b0100));
+    world.add_component(accepted, RenderLayers(0b0100));
     world.add_component(
         accepted,
         Decal {
             material: AssetId::new(),
-            enabled: true,
             priority: 0,
             layer_mask: 0b0100,
             channels: DecalChannels::ALBEDO,

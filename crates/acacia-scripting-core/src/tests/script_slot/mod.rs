@@ -17,9 +17,8 @@ fn script_slot_field_offsets_are_pinned() {
     assert_eq!(mem::offset_of!(ScriptSlot, gc_handle), 0);
     assert_eq!(mem::offset_of!(ScriptSlot, entity_bits), 8);
     assert_eq!(mem::offset_of!(ScriptSlot, callback_mask), 16);
-    assert_eq!(mem::offset_of!(ScriptSlot, enabled), 18);
-    assert_eq!(mem::offset_of!(ScriptSlot, started), 19);
-    assert_eq!(mem::offset_of!(ScriptSlot, _pad), 20);
+    assert_eq!(mem::offset_of!(ScriptSlot, started), 18);
+    assert_eq!(mem::offset_of!(ScriptSlot, _pad), 19);
     // The mask is read and written as a whole `u16`, so its offset has to be
     // a multiple of the type's alignment.
     assert_eq!(
@@ -44,7 +43,6 @@ fn script_slot_new_defaults() {
     assert_eq!(slot.gc_handle, 42);
     assert_eq!(slot.entity_bits, 0x0001_0000_0005);
     assert_eq!(slot.callback_mask, 0x03);
-    assert!(slot.is_enabled());
     assert!(!slot.is_started());
 }
 
@@ -56,7 +54,7 @@ fn script_slot_is_copy() {
 }
 
 #[test]
-fn neutralized_clone_drops_handle_keeps_mask_and_enabled() {
+fn neutralized_clone_drops_handle_keeps_mask() {
     let mut slot = ScriptSlot::new(GCHandle(0xDEAD), 0x0001_0000_0007, CallbackMask(0x05));
     slot.started = 1;
     let neutral = slot.neutralized_clone();
@@ -65,11 +63,6 @@ fn neutralized_clone_drops_handle_keeps_mask_and_enabled() {
     assert_eq!(neutral.started, 0, "clone has not started");
     assert_eq!(neutral.callback_mask, 0x05, "callback mask carries over");
     assert_eq!(neutral.entity_bits, slot.entity_bits, "entity bits copied");
-    assert!(neutral.is_enabled(), "enabled state carries over");
-
-    // Disabled source clones as disabled.
-    slot.enabled = 0;
-    assert!(!slot.neutralized_clone().is_enabled());
 }
 
 #[test]

@@ -32,7 +32,6 @@ fn pending_camera_from_ffi(
         priority: ffi.priority,
         target_texture: ffi.target_texture,
         culling_mask: ffi.culling_mask,
-        enabled: ffi.enabled,
         projection_type: ffi.projection_type.0,
         clear_mode: ffi.clear_mode.0,
         render_type: ffi.render_type.0,
@@ -62,7 +61,6 @@ fn ffi_from_pending_camera(
         priority: pending.priority,
         target_texture: pending.target_texture,
         culling_mask: pending.culling_mask,
-        enabled: pending.enabled,
         projection_type: super::FfiProjectionType(pending.projection_type),
         clear_mode: super::FfiCameraClearMode(pending.clear_mode),
         render_type: super::FfiCameraRenderType(pending.render_type),
@@ -175,27 +173,14 @@ pub unsafe extern "C" fn acacia_camera3d_get_main(out: *mut FfiEntity) -> Status
         return StatusCode::InvalidArgument;
     }
 
-    match with_world(|world| {
-        let mut best: Option<(acacia_core::Entity, i32)> = None;
-        for entity in world.all_entities() {
-            if let Some(cam) = world.get_component::<acacia_render3d::Camera3D>(entity) {
-                if cam.enabled
-                    && cam.render_type == acacia_render::CameraRenderType::Base
-                    && best.is_none_or(|(_, p)| cam.priority > p)
-                {
-                    best = Some((entity, cam.priority));
-                }
-            }
+    match with_world(|world| match acacia_render3d::main_camera3d(world) {
+        Some((entity, _, _)) => {
+            unsafe { *out = FfiEntity::from(entity) };
+            StatusCode::Ok
         }
-        match best {
-            Some((entity, _)) => {
-                unsafe { *out = FfiEntity::from(entity) };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("no enabled camera found");
-                StatusCode::ComponentNotFound
-            }
+        None => {
+            set_last_error("no enabled camera found");
+            StatusCode::ComponentNotFound
         }
     }) {
         Some(status) => status,

@@ -49,8 +49,8 @@ pub(in crate::host) fn dispatch(
         InspectionRoute::InspectionInspectorDetachScript => {
             session.inspector_detach_script_route(request)
         }
-        InspectionRoute::InspectionInspectorSetScriptEnabled => {
-            session.inspector_set_script_enabled_route(request)
+        InspectionRoute::InspectionInspectorSetSectionEnabled => {
+            session.inspector_set_section_enabled_route(request)
         }
         InspectionRoute::InspectionInspectorGetValue => {
             queries::inspector_get_value(&session.snapshot(), request)

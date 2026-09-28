@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::{Active, GlobalTransform3D};
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_render::ScreenSize;
 use acacia_render3d::Camera3D;
@@ -40,8 +40,8 @@ impl ViewportRenderer {
                 .unwrap_or_default();
             self.app
                 .world
-                .for_each_instance::<acacia_render2d::Camera2D>(|entity, camera| {
-                    if entity == self.editor_camera_2d || !camera.enabled {
+                .for_each_instance::<acacia_render2d::Camera2D>(Active, |entity, camera| {
+                    if entity == self.editor_camera_2d {
                         return;
                     }
                     let position = self.camera2d_position(entity);
@@ -62,7 +62,7 @@ impl ViewportRenderer {
         };
         self.app
             .world
-            .for_each_instance::<Camera3D>(|entity, camera| {
+            .for_each_instance::<Camera3D>(Active, |entity, camera| {
                 if entity == self.camera {
                     return;
                 }
@@ -84,7 +84,7 @@ impl ViewportRenderer {
         let selected = self.selected_entity();
         self.app
             .world
-            .for_each_instance::<acacia_ui::UICanvas>(|entity, canvas| {
+            .for_each_instance::<acacia_ui::UICanvas>(Active, |entity, canvas| {
                 let selected_canvas = Some(entity) == selected;
                 match canvas.mode {
                     acacia_ui::RenderMode::WorldSpace => {

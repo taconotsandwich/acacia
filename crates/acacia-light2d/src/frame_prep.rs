@@ -59,9 +59,6 @@ pub fn prepare_lights_2d(
         if lights.len() >= MAX_LIGHTS_2D {
             break;
         }
-        if !light.enabled {
-            continue;
-        }
         lights.push(GpuLight2D {
             position_range: [0.0, 0.0, 0.0, 0.0],
             direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_AMBIENT],
@@ -74,9 +71,6 @@ pub fn prepare_lights_2d(
     for (_transform, light) in dir_lights.iter() {
         if lights.len() >= MAX_LIGHTS_2D {
             break;
-        }
-        if !light.enabled {
-            continue;
         }
         let dir = light.direction.normalize_or_zero();
         lights.push(GpuLight2D {
@@ -96,9 +90,6 @@ pub fn prepare_lights_2d(
     for (entity, transform, light) in point_lights.iter() {
         if lights.len() >= MAX_LIGHTS_2D {
             break;
-        }
-        if !light.enabled {
-            continue;
         }
         let world_x = transform.position.x;
         let world_y = transform.position.y;

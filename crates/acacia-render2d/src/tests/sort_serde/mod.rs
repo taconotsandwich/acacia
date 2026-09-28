@@ -65,7 +65,7 @@ fn parallax_authored_default_is_unchanged() {
 #[test]
 fn absent_scroll_keys_decode_to_their_own_defaults() {
     let mut world = World::new();
-    world.register_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_enableable_component::<ParallaxLayer>("ParallaxLayer");
     let mut registry = NodeComponentRegistry::new();
     register_parallax_layer_descriptor(&mut registry);
 
@@ -100,7 +100,7 @@ fn ysort_descriptor_round_trips_marker() {
 #[test]
 fn parallax_descriptor_round_trips() {
     let mut world = World::new();
-    world.register_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_enableable_component::<ParallaxLayer>("ParallaxLayer");
     let mut registry = NodeComponentRegistry::new();
     register_parallax_layer_descriptor(&mut registry);
 

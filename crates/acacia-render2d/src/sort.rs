@@ -223,3 +223,5 @@ pub fn apply_sort_settings(world: &mut World, config: &PipelineConfig) {
 #[cfg(test)]
 #[path = "tests/sort/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for ParallaxLayer {}

@@ -99,13 +99,18 @@ files = [
   "Http/NativeHttpRequestCancellations.cs",
   "Http/NativeHttpServerBackend.Pump.cs",
   "Http/ServerHttp.cs",
+  "IEnableableComponent.cs",
   "IHandle.cs",
   "ILifecycle.cs",
   "InspectorNameAttribute.cs",
   "InspectorOrderAttribute.cs",
   "InvalidEntityException.cs",
-  "LayerMask.cs",
-  "LayerSettings.cs",
+  "LayerNameLookup.cs",
+  "RenderLayerMask.cs",
+  "PhysicsLayerMask.cs",
+  "CollisionFilter.cs",
+  "RenderLayerSettings.cs",
+  "CollisionSettings.cs",
   "ManagedAbi.cs",
   "ManagedComponentKinds.g.cs",
   "ManagedSha256.cs",
@@ -140,7 +145,6 @@ files = [
   "Profiler.cs",
   "ProjectSettings.cs",
   "ProjectSettingsAttribute.cs",
-  "QueryEnumerator.cs",
   "RangeAttribute.cs",
   "ReferenceAttachment.cs",
   "ReferenceAttribute.cs",
@@ -210,7 +214,9 @@ files = [
   "Serialization/UuidConvert.cs",
   "SerializeFieldAttribute.cs",
   "SpawnOptions.cs",
-  "TagAttribute.cs",
+  "TagQuery.cs",
+  "TagSettings.cs",
+  "Node.Tags.cs",
   "Time.cs",
   "TooltipAttribute.cs",
   "Transform2D.WorldTransform.cs",
@@ -226,6 +232,7 @@ requirements = [["acacia-animation2d"]]
 files = [
   "Animation2D/AnimationClip2D.cs",
   "Animation2D/Animator2D.cs",
+  "Enablement/Animator2D.g.cs",
 ]
 
 [[projects.groups]]
@@ -238,6 +245,7 @@ files = [
   "Animation3D/AnimationGraph.cs",
   "Animation3D/Animator3D.Graph.cs",
   "Animation3D/Animator3D.cs",
+  "Enablement/Animator3D.g.cs",
   "Animation3D/MontageHandle.cs",
   "Animation3D/RootMotionMode.cs",
 ]
@@ -268,7 +276,9 @@ files = [
   "AudioGuards.cs",
   "AudioInterop.cs",
   "AudioListener2D.cs",
+  "Enablement/AudioListener2D.g.cs",
   "AudioListener3D.cs",
+  "Enablement/AudioListener3D.g.cs",
   "AudioMarker.cs",
   "AudioMixer.cs",
   "AudioMixerSettings.cs",
@@ -278,7 +288,9 @@ files = [
   "AudioSnapshotAsset.cs",
   "AudioSnapshots.cs",
   "AudioSource2D.cs",
+  "Enablement/AudioSource2D.g.cs",
   "AudioSource3D.cs",
+  "Enablement/AudioSource3D.g.cs",
   "AudioSpatializer.cs",
   "AudioStatus.cs",
   "AudioTypes.cs",
@@ -346,6 +358,7 @@ files = [
 requirements = [["acacia-cloth"]]
 files = [
   "Cloth.cs",
+  "Enablement/Cloth.g.cs",
   "ClothSkinningCoefficient.cs",
 ]
 
@@ -400,11 +413,15 @@ files = [
 requirements = [["acacia-lighting2d"]]
 files = [
   "Lighting2D/AmbientLight2D.cs",
+  "Enablement/AmbientLight2D.g.cs",
   "Lighting2D/DirectionalLight2D.cs",
+  "Enablement/DirectionalLight2D.g.cs",
   "Lighting2D/FfiLight2D.cs",
   "Lighting2D/NativeMethodsLight2D.cs",
   "Lighting2D/PointLight2D.cs",
+  "Enablement/PointLight2D.g.cs",
   "Lighting2D/ShadowCaster2D.cs",
+  "Enablement/ShadowCaster2D.g.cs",
 ]
 
 [[projects.groups]]
@@ -412,9 +429,12 @@ requirements = [["acacia-navigation2d"]]
 files = [
   "Navigation2D/NavMesh2D.cs",
   "Navigation2D/NavMeshAgent2D.cs",
+  "Enablement/NavMeshAgent2D.g.cs",
   "Navigation2D/NavMeshHit2D.cs",
   "Navigation2D/NavMeshObstacle2D.cs",
+  "Enablement/NavMeshObstacle2D.g.cs",
   "Navigation2D/NavMeshSurface2D.cs",
+  "Enablement/NavMeshSurface2D.g.cs",
   "Navigation2D/NavPath2D.cs",
 ]
 
@@ -433,9 +453,12 @@ files = [
   "Navigation/TiledNavMesh3D.cs",
   "Navigation3D/NavMesh3D.cs",
   "Navigation3D/NavMeshAgent3D.cs",
+  "Enablement/NavMeshAgent3D.g.cs",
   "Navigation3D/NavMeshHit3D.cs",
   "Navigation3D/NavMeshObstacle3D.cs",
+  "Enablement/NavMeshObstacle3D.g.cs",
   "Navigation3D/NavMeshSurface3D.cs",
+  "Enablement/NavMeshSurface3D.g.cs",
   "Navigation3D/NavPath3D.cs",
   "OffMeshLinkData.cs",
   "TiledNavMeshTestHelpers.cs",
@@ -475,6 +498,7 @@ files = [
 requirements = [["acacia-particles2d"]]
 files = [
   "Particles2D/ParticleSystem2D.cs",
+  "Enablement/ParticleSystem2D.g.cs",
 ]
 
 [[projects.groups]]
@@ -489,6 +513,7 @@ files = [
 requirements = [["acacia-particles3d"]]
 files = [
   "Particles3D/ParticleSystem3D.cs",
+  "Enablement/ParticleSystem3D.g.cs",
   "Particles3D/ParticleSystemRenderer3D.cs",
 ]
 
@@ -513,16 +538,19 @@ files = [
 requirements = [["acacia-physics2d"]]
 files = [
   "CharacterController2D.cs",
+  "Enablement/CharacterController2D.g.cs",
   "Collider2D.cs",
+  "Enablement/Collider2D.g.cs",
   "DistanceJoint2D.cs",
   "FixedJoint2D.cs",
   "Joint2D.cs",
-  "Layers2D.cs",
+  "Enablement/Joint2D.g.cs",
   "Physics2D.cs",
   "PhysicsSettings2D.cs",
   "PrismaticJoint2D.cs",
   "RevoluteJoint2D.cs",
   "Rigidbody2D.cs",
+  "Enablement/Rigidbody2D.g.cs",
   "SpringJoint2D.cs",
 ]
 
@@ -532,12 +560,15 @@ files = [
   "BoxCollider3D.cs",
   "CapsuleCollider3D.cs",
   "CharacterController3D.cs",
+  "Enablement/CharacterController3D.g.cs",
   "Collider3D.cs",
+  "Enablement/Collider3D.g.cs",
   "ConeCollider3D.cs",
   "CylinderCollider3D.cs",
   "FixedJoint3D.cs",
   "HeightfieldCollider3D.cs",
   "Joint3D.cs",
+  "Enablement/Joint3D.g.cs",
   "MeshCollider3D.cs",
   "Physics3D.cs",
   "PhysicsHit3D.cs",
@@ -546,6 +577,7 @@ files = [
   "PrismaticJoint3D.cs",
   "RevoluteJoint3D.cs",
   "Rigidbody3D.cs",
+  "Enablement/Rigidbody3D.g.cs",
   "RopeJoint3D.cs",
   "SphereCollider3D.cs",
   "SphericalJoint3D.cs",
@@ -567,6 +599,7 @@ files = [
   "Rendering/GraphicsRuntimeInfoJson.cs",
   "Rendering/RenderTexture.cs",
   "Rendering/Renderer.cs",
+  "Enablement/Renderer.g.cs",
   "Rendering/Texture.cs",
 ]
 
@@ -574,6 +607,7 @@ files = [
 requirements = [["acacia-rendering2d"]]
 files = [
   "Cameras2D/Camera2D.cs",
+  "Enablement/Camera2D.g.cs",
   "Rendering/Sprite.cs",
   "Rendering/TextureAtlas.cs",
   "Rendering2D/AcaciaRenderPipeline.RendererTypes2D.cs",
@@ -595,9 +629,13 @@ files = [
 requirements = [["acacia-rendering3d"]]
 files = [
   "Cameras3D/Camera3D.cs",
+  "Enablement/Camera3D.g.cs",
   "Lighting3D/DirectionalLight3D.cs",
+  "Enablement/DirectionalLight3D.g.cs",
   "Lighting3D/PointLight3D.cs",
+  "Enablement/PointLight3D.g.cs",
   "Lighting3D/SpotLight3D.cs",
+  "Enablement/SpotLight3D.g.cs",
   "Rendering/AssetServerRender3DAssets.cs",
   "Rendering/LitMaterial.cs",
   "Rendering/Material.cs",
@@ -611,6 +649,7 @@ files = [
   "Rendering3D/AcaciaRenderPipeline.RendererTypes3D.cs",
   "Rendering3D/BillboardRenderer.cs",
   "Rendering3D/Decal.cs",
+  "Enablement/Decal.g.cs",
   "Rendering3D/LineRenderer3D.cs",
   "Rendering3D/MeshFilter3D.cs",
   "Rendering3D/MeshRenderer3D.cs",
@@ -635,6 +674,7 @@ files = [
 requirements = [["acacia-tilemap"]]
 files = [
   "Tilemap2D/Tilemap2D.cs",
+  "Enablement/Tilemap2D.g.cs",
   "Tilemap2D/TilemapAssets.cs",
 ]
 
@@ -700,11 +740,13 @@ requirements = [["acacia-ui"]]
 files = [
   "UI/FontAsset.cs",
   "UI/TextRenderer.cs",
+  "Enablement/TextRenderer.g.cs",
   "UI/UIActionBatch.cs",
   "UI/UIActionBatchDecoder.cs",
   "UI/UIActionEvent.cs",
   "UI/UIAssets.cs",
   "UI/UICanvas.cs",
+  "Enablement/UICanvas.g.cs",
   "UI/UICollectionRecord.cs",
   "UI/UIIdentity.cs",
   "UI/UIPresentation.cs",

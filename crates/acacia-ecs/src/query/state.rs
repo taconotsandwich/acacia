@@ -5,22 +5,26 @@ use acacia_core::ArchetypeId;
 
 use super::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use super::filter::QueryFilter;
+use super::iter::matches_table;
+use super::policy::ActivityPolicy;
 use crate::archetype::Archetypes;
 use crate::change_detection::{ChangeCursor, ChangeRead, ChangeReader};
 use crate::query::access::Access;
 use crate::system::param::Query;
 use crate::world::World;
 
+type QueryParameters<Q, P, F> = fn() -> (Q, P, F);
+
 /// Cached query state that tracks which archetypes match.
 ///
 /// `update_archetypes` scans only tables appended since the previous update.
-pub struct QueryState<Q: WorldQuery, F: QueryFilter = ()> {
+pub struct QueryState<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P> = ()> {
     matched_archetypes: Vec<ArchetypeId>,
     scanned_table_count: usize,
-    _marker: PhantomData<fn() -> (Q, F)>,
+    _marker: PhantomData<QueryParameters<Q, P, F>>,
 }
 
-impl<Q: WorldQuery, F: QueryFilter> QueryState<Q, F> {
+impl<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryState<Q, P, F> {
     pub fn new(world: &World) -> Self {
         let mut access = Access::new();
         Q::update_access(&mut access);
@@ -47,7 +51,7 @@ impl<Q: WorldQuery, F: QueryFilter> QueryState<Q, F> {
         );
 
         for table in &tables[self.scanned_table_count..] {
-            if Q::matches_archetype(table) && F::matches_archetype(table) {
+            if matches_table::<Q, P, F>(table) {
                 // Include all matching archetypes, even empty ones.
                 // The iterator will simply produce zero results for empty tables.
                 self.matched_archetypes.push(table.id());
@@ -74,36 +78,42 @@ impl World {
     /// Production systems iterate the world through these helpers: the render2d,
     /// render3d, terrain, navigation, material, post-processing and UI crates all
     /// call them.
-    pub fn query_each<Q: ReadOnlyWorldQuery, F: QueryFilter>(&self, f: impl FnMut(Q::Item<'_>)) {
+    pub fn query_each<Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
+        &self,
+        f: impl FnMut(P::Item<Q::Item<'_>>),
+    ) {
         let read = ChangeRead::new(ChangeCursor::START, self.change_cursor());
-        Query::<Q, F>::acquire(self.archetypes(), None, read, ChangeCursor::START).each(f);
+        Query::<Q, P, F>::acquire(self.archetypes(), None, read, ChangeCursor::START).each(f);
     }
 
     /// Iterate with mutable access. Requires `&mut self` to guarantee exclusivity.
-    pub fn query_each_mut<Q: WorldQuery, F: QueryFilter>(&mut self, f: impl FnMut(Q::Item<'_>)) {
+    pub fn query_each_mut<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
+        &mut self,
+        f: impl FnMut(P::Item<Q::Item<'_>>),
+    ) {
         let read = ChangeRead::new(ChangeCursor::START, self.change_cursor());
         let write_cursor = self.next_change_cursor();
-        Query::<Q, F>::acquire(self.archetypes(), None, read, write_cursor).each_mut(f);
+        Query::<Q, P, F>::acquire(self.archetypes(), None, read, write_cursor).each_mut(f);
     }
 
-    pub fn query_each_tracked<Q: ReadOnlyWorldQuery, F: QueryFilter>(
+    pub fn query_each_tracked<Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
         &self,
         reader: &mut ChangeReader,
-        f: impl FnMut(Q::Item<'_>),
+        f: impl FnMut(P::Item<Q::Item<'_>>),
     ) {
         let read = self.change_read(reader);
-        Query::<Q, F>::acquire(self.archetypes(), None, read, ChangeCursor::START).each(f);
+        Query::<Q, P, F>::acquire(self.archetypes(), None, read, ChangeCursor::START).each(f);
         reader.commit(read);
     }
 
-    pub fn query_each_mut_tracked<Q: WorldQuery, F: QueryFilter>(
+    pub fn query_each_mut_tracked<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
         &mut self,
         reader: &mut ChangeReader,
-        f: impl FnMut(Q::Item<'_>),
+        f: impl FnMut(P::Item<Q::Item<'_>>),
     ) {
         let read = self.change_read(reader);
         let write_cursor = self.next_change_cursor();
-        Query::<Q, F>::acquire(self.archetypes(), None, read, write_cursor).each_mut(f);
+        Query::<Q, P, F>::acquire(self.archetypes(), None, read, write_cursor).each_mut(f);
         reader.advance_to(self.change_cursor());
     }
 }

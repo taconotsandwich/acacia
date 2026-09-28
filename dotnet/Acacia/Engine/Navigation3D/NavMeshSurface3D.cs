@@ -8,7 +8,7 @@ namespace Acacia.Engine.Navigation3D;
 /// collected at bake time and rasterized into the heightfield. Runtime
 /// modification is intentionally limited because navmesh data is precomputed.
 /// </summary>
-public sealed class NavMeshSurface3D : Component3D
+public sealed partial class NavMeshSurface3D : Component3D
 {
     private int[] _agentTypeIds = Array.Empty<int>();
     private int _areaOverride = -1;

@@ -1,10 +1,7 @@
 use super::pump::{BehaviorPhase, BehaviorTick};
 use super::{BehaviorInput, WaitCondition};
-use crate::NativeScriptStates;
 use acacia_core::__private::sync::Mutex;
-use acacia_ecs::{
-    Component, ComponentTypeId, Disabled, DisabledByParent, Entity, World, WorldAccess,
-};
+use acacia_ecs::{Component, ComponentTypeId, Entity, World, WorldAccess};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -241,14 +238,10 @@ impl Behaviors {
             if !world.has_component_by_id(entity, task.owner) {
                 task.handle.cancel();
             }
-            task.active = world.is_alive(entity)
-                && !world.has_component_by_id(entity, ComponentTypeId::of::<Disabled>())
-                && !world
-                    .get_component::<DisabledByParent>(entity)
-                    .is_some_and(|gate| gate.0)
+            task.active = world.is_active_in_hierarchy(entity)
                 && world
-                    .get_resource::<NativeScriptStates>()
-                    .is_none_or(|states| states.is_enabled(entity, task.owner));
+                    .world()
+                    .is_instance_enabled_by_id(entity, task.owner, 0);
             if task.active && !task.handle.is_finished() {
                 if let Some(wait) = &mut task.wait {
                     match wait.advance(tick, delta) {

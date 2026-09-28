@@ -43,7 +43,7 @@ fn world_with_mounted_canvas(
 ) {
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();
-    world.register_component::<UICanvas>("UICanvas");
+    world.register_enableable_component::<UICanvas>("UICanvas");
     world.insert_resource(UiDocumentStore::new());
 
     let handle = loaded_document_handle(markup);
@@ -177,4 +177,22 @@ fn identical_document_reload_preserves_canvas_caches() {
         .pseudo_state
         .contains(acacia_ui_style::PseudoState::HOVER));
     assert_eq!(state.hovered_node, Some(root));
+}
+
+#[test]
+fn disabling_a_canvas_unmounts_it_and_enabling_mounts_it_again() {
+    let (mut world, entity, _handle) =
+        world_with_mounted_canvas(r#"<html><body><div id="a">hi</div></body></html>"#);
+    assert!(world.resource::<UiDocumentStore>().get(entity).is_some());
+
+    world.set_active(entity, false);
+    ui_canvas_sync_system(&mut world);
+    assert!(world.resource::<UiDocumentStore>().get(entity).is_none());
+
+    world.set_active(entity, true);
+    ui_canvas_sync_system(&mut world);
+    assert_eq!(
+        canvas_element_text(&world, entity, "#a").as_deref(),
+        Some("hi")
+    );
 }

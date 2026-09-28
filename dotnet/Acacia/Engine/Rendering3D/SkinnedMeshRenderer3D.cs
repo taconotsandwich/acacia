@@ -43,16 +43,6 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
 {
     internal SkinnedMeshRenderer3D(EntityRef entity) : base(entity) { }
 
-    public override bool Enabled
-    {
-        get => ReadBoolByte(ReadRendererData().Enabled, nameof(Enabled));
-        set
-        {
-            FfiMeshRenderer data = ReadRendererData();
-            data.Enabled = value ? (byte)1 : (byte)0;
-            WriteRendererData(data);
-        }
-    }
 
     /// <summary>
     /// The material drawn by this skinned mesh renderer. Assign an authored material asset

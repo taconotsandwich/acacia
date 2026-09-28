@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 use crate::loader::{namespace_to_subfolder, resolve_namespace, ApiModel, DEFAULT_NAMESPACE};
 use crate::schema::{FunctionDesc, TypeKind};
 
+mod enablement;
 mod native;
 mod packages;
 
@@ -88,6 +89,7 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
 
     out.push_str("    private static void RegisterNativeKind<T>(ManagedComponentKind kind) where T : Component\n");
     out.push_str("    {\n");
+    out.push_str("        NativeKinds[typeof(T)] = kind;\n");
     out.push_str("        ManagedComponentKindSlot<T>.HasKind = true;\n");
     out.push_str("        ManagedComponentKindSlot<T>.Kind = kind;\n");
     out.push_str("    }\n\n");
@@ -132,7 +134,9 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
     out.push_str("    }\n");
     out.push_str("}\n");
 
-    vec![("Engine/ManagedComponentKinds.g.cs".to_string(), out)]
+    let mut files = vec![("Engine/ManagedComponentKinds.g.cs".to_string(), out)];
+    files.extend(enablement::emit(model));
+    files
 }
 
 fn write_managed_component_package_if(out: &mut String, package: Option<&str>) {

@@ -5,9 +5,9 @@ use glam::Vec2;
 #[test]
 fn sync_scratch_collectors_reuse_capacity() {
     let mut world = World::new();
-    world.register_component::<Rigidbody2D>("Rigidbody2D");
+    world.register_enableable_component::<Rigidbody2D>("Rigidbody2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_component::<Collider2D>("Collider2D");
+    world.register_enableable_component::<Collider2D>("Collider2D");
     world.register_component::<LocalTransform2D>("LocalTransform2D");
     world.register_component::<Parent>("Parent");
     world.register_component::<acacia_ecs::hierarchy::Children>("Children");
@@ -66,4 +66,52 @@ fn sync_scratch_collectors_reuse_capacity() {
     assert_eq!(scratch.parent_map.capacity(), capacities.2);
     assert_eq!(scratch.body_world_map.capacity(), capacities.3);
     assert_eq!(scratch.interpolation_changes.capacity(), capacities.4);
+}
+
+#[test]
+fn exclusive_sync_observes_component_enable_changes() {
+    let mut world = World::new();
+    world.register_enableable_component::<Rigidbody2D>("Rigidbody2D");
+    world.register_enableable_component::<Collider2D>("Collider2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    let entity = world.spawn();
+    world.add_component(entity, Rigidbody2D::default());
+    world.add_component(entity, Collider2D::circle(0.5));
+    world.add_component(
+        entity,
+        GlobalTransform2D {
+            position: Vec2::ONE,
+            ..GlobalTransform2D::identity()
+        },
+    );
+    let mut scratch = PhysicsSyncScratch2D::default();
+    world.set_component_enabled::<Collider2D>(entity, false);
+    assert!(!world.set_instance_enabled_by_id(
+        entity,
+        acacia_core::ComponentTypeId::of::<GlobalTransform2D>(),
+        0,
+        false
+    ));
+    collect_rigidbody_snapshots_into(&world, &mut scratch.routing);
+    assert_eq!(scratch.routing.len(), 1);
+    assert!(scratch.routing[0].3.is_none());
+    assert_eq!(scratch.routing[0].2.position, Vec2::ONE);
+
+    world.set_component_enabled::<Rigidbody2D>(entity, false);
+    world.set_component_enabled::<Collider2D>(entity, true);
+    collect_rigidbody_snapshots_into(&world, &mut scratch.routing);
+    collect_child_collider_snapshots_into(&world, &mut scratch.child_colliders);
+    collect_interpolation_toggles_into(&world, &mut scratch.interpolation_changes);
+    assert!(scratch.routing.is_empty());
+    assert!(scratch.interpolation_changes.is_empty());
+    assert_eq!(scratch.child_colliders.len(), 1);
+    assert_eq!(scratch.child_colliders[0].0, entity);
+
+    world.set_component_enabled::<Rigidbody2D>(entity, true);
+    collect_rigidbody_snapshots_into(&world, &mut scratch.routing);
+    collect_child_collider_snapshots_into(&world, &mut scratch.child_colliders);
+    assert_eq!(scratch.routing.len(), 1);
+    assert_eq!(scratch.routing[0].2.position, Vec2::ONE);
+    assert!(scratch.routing[0].3.is_some());
+    assert!(scratch.child_colliders.is_empty());
 }

@@ -1,9 +1,7 @@
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
 
-use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::world::ComponentHook;
-use acacia_ecs::{ChangeReader, Disabled, DisabledByParent, Resource, World};
+use acacia_core::Entity;
+use acacia_ecs::{ChangeReader, Resource, World};
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
@@ -76,8 +74,6 @@ mod runtime;
 mod storage;
 mod sync;
 
-#[cfg(test)]
-pub(super) use runtime::hook_installation_count;
 pub(crate) use runtime::{ensure_dispatch_index, refresh_indexed_phase_activity};
 pub(crate) use runtime::{
     index_attached_script, indexed_handles_for_entity, remove_indexed_entity,

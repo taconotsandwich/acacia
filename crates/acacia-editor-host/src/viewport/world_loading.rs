@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use acacia_asset::ImportTarget;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::{GlobalTransform3D, IncludeInactive};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_loader::{AssetServer, BinaryCatalog, LocalProvider};
 use acacia_node::{load_node_file_into_world_with_sources, NodeComponentRegistry, NodeFile};
@@ -351,15 +351,17 @@ impl ViewportRenderer {
     /// the only one rendered (the world's own cameras are for play, not editing).
     fn disable_world_cameras(&mut self) {
         let mut others = Vec::new();
-        self.app.world.for_each_instance::<Camera3D>(|entity, _| {
-            if entity != self.camera {
-                others.push(entity);
-            }
-        });
+        self.app
+            .world
+            .for_each_instance::<Camera3D>(IncludeInactive, |entity, _| {
+                if entity != self.camera {
+                    others.push(entity);
+                }
+            });
         for entity in others {
-            if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(entity) {
-                camera.enabled = false;
-            }
+            self.app
+                .world
+                .set_component_enabled::<Camera3D>(entity, false);
         }
     }
 }

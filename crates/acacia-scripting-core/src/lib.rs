@@ -47,6 +47,8 @@ pub mod handle_ids;
 #[cfg(feature = "managed")]
 pub mod host_marker;
 #[cfg(feature = "managed")]
+pub mod managed_component;
+#[cfg(feature = "managed")]
 pub mod managed_control_dispatch;
 #[cfg(feature = "managed")]
 pub mod managed_dispatch;

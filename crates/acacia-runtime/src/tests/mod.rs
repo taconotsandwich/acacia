@@ -73,6 +73,17 @@ fn runtime_2d_config() -> RuntimeConfig {
     ])
 }
 
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    not(feature = "server"),
+    feature = "acacia-rendering2d",
+    feature = "acacia-rendering3d",
+    feature = "acacia-ui",
+    feature = "acacia-audio",
+    feature = "acacia-physics2d",
+    feature = "acacia-physics3d"
+))]
+mod activity_oracle;
 #[cfg(feature = "scripting")]
 mod attach_batch;
 mod execution_lifecycle;

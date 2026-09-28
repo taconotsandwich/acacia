@@ -49,7 +49,7 @@ restitution_combine = "Multiply"
 #[test]
 fn collider_2d_rejects_unknown_shapes_without_inserting_a_component() {
     let mut world = World::new();
-    world.register_component::<Collider2D>("Collider2D");
+    world.register_enableable_component::<Collider2D>("Collider2D");
     let mut registry = NodeComponentRegistry::new();
     register_collider_descriptor_2d(&mut registry);
     let descriptor = registry.get_by_name("Collider2D").unwrap();

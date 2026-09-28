@@ -14,7 +14,7 @@
 
 use acacia_app::{App, Plugin};
 use acacia_core::{AssetId, ComponentTypeId};
-use acacia_ecs::Phase;
+use acacia_ecs::{IncludeInactive, Phase};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_image::Texture;
 use acacia_loader::AssetServer;
@@ -38,11 +38,11 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
     let mut pending: Vec<(AssetId, std::sync::Arc<Texture>)> = Vec::new();
     let cache_present = world.get_resource::<SpriteAtlasTextures>().is_some();
 
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(IncludeInactive) {
         if !table.has_component(tilemap_tid) {
             continue;
         }
-        for &entity in table.entities() {
+        for (_, entity) in table.rows(IncludeInactive) {
             let Some(tilemap) = world.get_component::<Tilemap2D>(entity) else {
                 continue;
             };

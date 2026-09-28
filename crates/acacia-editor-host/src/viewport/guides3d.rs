@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::{Active, GlobalTransform3D};
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_render3d::{Camera3D, Projection};
 use glam::camera::rh::proj::directx::perspective;
@@ -148,7 +148,7 @@ impl ViewportRenderer {
 
         self.app
             .world
-            .for_each_instance::<PointLight3D>(|entity, _light| {
+            .for_each_instance::<PointLight3D>(Active, |entity, _light| {
                 let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity)
                 else {
                     return;
@@ -163,7 +163,7 @@ impl ViewportRenderer {
 
         self.app
             .world
-            .for_each_instance::<SpotLight3D>(|entity, _light| {
+            .for_each_instance::<SpotLight3D>(Active, |entity, _light| {
                 let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity)
                 else {
                     return;
@@ -179,7 +179,7 @@ impl ViewportRenderer {
 
         self.app
             .world
-            .for_each_instance::<DirectionalLight3D>(|entity, _light| {
+            .for_each_instance::<DirectionalLight3D>(Active, |entity, _light| {
                 let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity)
                 else {
                     return;

@@ -26,10 +26,8 @@ internal enum Light2DType : int
 /// <item>Offset 16 — <c>Intensity</c> (f32)</item>
 /// <item>Offset 20 — <c>Radius</c>, <c>Falloff</c> (2 × f32, PointLight2D)</item>
 /// <item>Offset 28 — <c>DirectionX</c>, <c>DirectionY</c> (2 × f32, DirectionalLight2D)</item>
-/// <item>Offset 36 — <c>Enabled</c> (u8)</item>
-/// <item>Offset 37–39 — implicit trailing padding to align the struct to 4 bytes</item>
 /// </list>
-/// Total size: 40 bytes.
+/// Total size: 36 bytes.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiLight2D
@@ -47,6 +45,4 @@ internal struct FfiLight2D
     public float DirectionX;
     /// <summary>DirectionalLight2D normalized direction Y.</summary>
     public float DirectionY;
-    /// <summary>0 = disabled, non-zero = enabled.</summary>
-    public byte Enabled;
 }

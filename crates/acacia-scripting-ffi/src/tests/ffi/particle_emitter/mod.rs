@@ -14,9 +14,9 @@ use acacia_vfx::emitter::{ParticleBackend, ParticleSystem3D};
 fn setup_world() -> World {
     let mut world = World::new();
     #[cfg(feature = "acacia-particles3d")]
-    world.register_component::<ParticleSystem3D>("ParticleSystem3D");
+    world.register_enableable_component::<ParticleSystem3D>("ParticleSystem3D");
     #[cfg(feature = "acacia-particles2d")]
-    world.register_component::<ParticleSystem2D>("ParticleSystem2D");
+    world.register_enableable_component::<ParticleSystem2D>("ParticleSystem2D");
     world
 }
 

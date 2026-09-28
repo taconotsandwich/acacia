@@ -35,34 +35,26 @@ use crate::data::{TerrainData, TileData};
 /// lifecycle, so despawning a network player cannot leave stale streaming
 /// state behind.
 ///
-/// The one key it authors is what `#[derive(NodeComponent)]` describes, so the
-/// descriptor, the encoder and the decoder all come from the field list below.
 /// This module only compiles on the `runtime` feature, which is what brings
 /// `acacia-node` into the graph, so the derive needs no condition of its own.
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Component, acacia_node::NodeComponent,
+    Debug,
+    Default,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    Component,
+    acacia_node::NodeComponent,
 )]
 #[node_component(
     key = "acacia.terrain.TerrainStreamingSource",
     category = Custom("terrain".to_string()),
     dimension = Requires3D
 )]
-pub struct TerrainStreamingSource {
-    /// Disabled sources are ignored without requiring the component to be
-    /// removed from an authored or network-spawned prefab.
-    ///
-    /// A node file carrying no `Enabled` key describes a source that streams,
-    /// not one that sits idle, so the missing-key default is spelled rather
-    /// than left to the leaf type's own `false`.
-    #[node_component(rename = "Enabled", default = true)]
-    pub enabled: bool,
-}
-
-impl Default for TerrainStreamingSource {
-    fn default() -> Self {
-        Self { enabled: true }
-    }
-}
+pub struct TerrainStreamingSource {}
 
 /// Root component placed on the terrain's parent entity. Tile children
 /// are spawned dynamically by the streaming system.
@@ -520,3 +512,7 @@ impl TexelRect {
 #[cfg(test)]
 #[path = "tests/components/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Terrain3D {}
+
+impl acacia_ecs::EnableableComponent for TerrainStreamingSource {}

@@ -77,9 +77,6 @@ impl std::ops::BitOr for DecalChannels {
 pub struct Decal {
     /// Material asset for the decal texture(s).
     pub material: AssetId,
-    /// Whether this decal participates in rendering.
-    #[node_component(default = true)]
-    pub enabled: bool,
     /// Priority for sorting overlapping decals. Lower values render first.
     pub priority: i32,
     /// Layer mask that controls which scene layers this decal can affect.
@@ -99,7 +96,6 @@ impl Default for Decal {
     fn default() -> Self {
         Self {
             material: AssetId::new(),
-            enabled: true,
             priority: 0,
             layer_mask: u32::MAX,
             channels: DecalChannels::ALL,
@@ -110,3 +106,5 @@ impl Default for Decal {
 #[cfg(test)]
 #[path = "tests/decal/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Decal {}

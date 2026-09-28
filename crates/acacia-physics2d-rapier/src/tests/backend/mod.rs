@@ -5,3 +5,5 @@ use acacia_physics2d::{PhysicsWorld2D, PhysicsWorlds2D, WorldId2D};
 use std::sync::Arc;
 
 include!("tests.rs");
+
+mod classification;

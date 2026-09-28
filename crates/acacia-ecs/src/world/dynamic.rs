@@ -3,6 +3,7 @@ use crate::column::{
     BoxedSource, ByteColumn, ByteSource, ComponentSource, OwnedSource, TypedColumn,
 };
 use crate::component::Component;
+use crate::query::ActivityPolicyKind;
 
 pub(super) fn entity_location_in(
     entities: &[EntityMeta],
@@ -439,31 +440,44 @@ impl World {
         }
     }
 
-    /// Visit every `(Entity, &T)` across all archetypes that contain a typed
-    /// column for `T`. Each archetype's column guard is held only while its
-    /// rows are visited. A dynamically registered component id panics inside
-    /// `typed_slice` rather than silently reinterpreting its bytes.
-    pub fn for_each_component<T: Component>(&self, mut f: impl FnMut(Entity, &T)) {
+    /// Visit every `(Entity, &T)` visited under `policy` across all
+    /// archetypes that contain a typed column for `T`; under `Active` a
+    /// disabled `T` is skipped. Each archetype's column guard is held only
+    /// while its rows are visited. A dynamically registered component id
+    /// panics inside `typed_slice` rather than silently reinterpreting its
+    /// bytes.
+    pub fn for_each_component<T: Component>(
+        &self,
+        policy: impl Into<ActivityPolicyKind>,
+        mut f: impl FnMut(Entity, &T),
+    ) {
+        let policy = policy.into();
         for &id in self.archetypes.active_ids() {
             let table = self.archetypes.get(id);
             let Some(values) = table.typed_slice::<T>() else {
                 continue;
             };
-            for (entity, value) in table.entities().iter().copied().zip(values.iter()) {
-                f(entity, value);
+            for (row, entity) in table.component_rows(ComponentTypeId::of::<T>(), policy) {
+                f(entity, &values[row]);
             }
         }
     }
 
-    /// Visit every typed component mutably and mark each visited row changed.
-    pub fn for_each_component_mut<T: Component>(&mut self, mut f: impl FnMut(Entity, &mut T)) {
+    /// Visit every typed component under `policy` (skipping a disabled `T`
+    /// under `Active`) mutably and mark each visited row changed.
+    pub fn for_each_component_mut<T: Component>(
+        &mut self,
+        policy: impl Into<ActivityPolicyKind>,
+        mut f: impl FnMut(Entity, &mut T),
+    ) {
+        let policy = policy.into();
         let change = self.change_clock.next();
         let active_len = self.archetypes.active_ids().len();
         for active_index in 0..active_len {
             let id = self.archetypes.active_ids()[active_index];
             let table = self.archetypes.get_mut(id);
-            let entities: Vec<Entity> = table.entities().to_vec();
             let type_id = ComponentTypeId::of::<T>();
+            let rows: Vec<(usize, Entity)> = table.component_rows(type_id, policy).collect();
             let Some((column, trackers)) = table.column_and_changes_mut(type_id) else {
                 continue;
             };
@@ -473,19 +487,22 @@ impl World {
                 .downcast_mut::<TypedColumn<T>>()
                 .expect("typed component id resolved to a non-typed column")
                 .as_mut_slice();
-            for (row, (entity, value)) in entities.into_iter().zip(values.iter_mut()).enumerate() {
+            for (row, entity) in rows {
                 trackers.mark_changed(row, change);
-                f(entity, value);
+                f(entity, &mut values[row]);
             }
         }
     }
 
-    /// Visit every byte-registered component row under its column guard.
+    /// Visit every byte-registered component row under `policy` (skipping a
+    /// disabled component under `Active`) under its column guard.
     pub fn for_each_component_bytes(
         &self,
         type_id: ComponentTypeId,
+        policy: impl Into<ActivityPolicyKind>,
         mut f: impl FnMut(Entity, &[u8]),
     ) {
+        let policy = policy.into();
         let Some(info) = self.component_registry.get(type_id) else {
             return;
         };
@@ -494,7 +511,7 @@ impl World {
         }
         for &id in self.archetypes.active_ids() {
             let table = self.archetypes.get(id);
-            for (row, entity) in table.entities().iter().copied().enumerate() {
+            for (row, entity) in table.component_rows(type_id, policy) {
                 if let Some(bytes) = table.byte_slice_by_id(type_id, row) {
                     f(entity, &bytes);
                 }
@@ -502,12 +519,16 @@ impl World {
         }
     }
 
-    /// Visit every byte-registered component row mutably and mark each visited row changed.
+    /// Visit every byte-registered component row under `policy` (skipping a
+    /// disabled component under `Active`) mutably and mark each visited row
+    /// changed.
     pub fn for_each_component_bytes_mut(
         &mut self,
         type_id: ComponentTypeId,
+        policy: impl Into<ActivityPolicyKind>,
         mut f: impl FnMut(Entity, &mut [u8]),
     ) {
+        let policy = policy.into();
         let Some(info) = self.component_registry.get(type_id) else {
             return;
         };
@@ -519,7 +540,7 @@ impl World {
         for active_index in 0..active_len {
             let id = self.archetypes.active_ids()[active_index];
             let table = self.archetypes.get_mut(id);
-            let entities: Vec<Entity> = table.entities().to_vec();
+            let rows: Vec<(usize, Entity)> = table.component_rows(type_id, policy).collect();
             let Some((column, trackers)) = table.column_and_changes_mut(type_id) else {
                 continue;
             };
@@ -528,7 +549,7 @@ impl World {
                 .as_any_mut()
                 .downcast_mut::<ByteColumn>()
                 .expect("byte-accessible component resolved to a non-byte column");
-            for (row, entity) in entities.into_iter().enumerate() {
+            for (row, entity) in rows {
                 trackers.mark_changed(row, change);
                 f(entity, values.row_mut(row));
             }

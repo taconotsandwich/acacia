@@ -1,6 +1,7 @@
 use smallvec::SmallVec;
 
 use super::*;
+use crate::change_detection::ColumnRow;
 
 impl Archetypes {
     /// Move one row into another archetype.
@@ -62,9 +63,13 @@ impl Archetypes {
 
         let new_row = target_table.entities.len();
         target_table.entities.push(entity);
+        target_table.activity.push(
+            source_table.activity.inactive(source_row),
+            source_table.activity.activation(source_row),
+        );
 
         for type_id in target_types {
-            let change = if let Some(source) = added_types
+            let column_row = if let Some(source) = added_types
                 .iter()
                 .position(|added_type| *added_type == type_id)
                 .map(|index| &mut added_components[index])
@@ -74,14 +79,19 @@ impl Archetypes {
                     .get_mut(&type_id)
                     .expect("added component must exist in target archetype");
                 source.push_into(destination.get_mut());
-                RowChange {
-                    added: added_cursor.expect("new components require an addition cursor"),
-                    changed: ChangeCursor::START,
+                ColumnRow {
+                    change: RowChange {
+                        added: added_cursor.expect("new components require an addition cursor"),
+                        changed: ChangeCursor::START,
+                    },
+                    disabled: false,
+                    activation: RowActivation::default(),
                 }
             } else {
-                let change = source_table
-                    .row_change(type_id, source_row)
-                    .expect("retained component must have change state");
+                let column_row = source_table
+                    .change_trackers(type_id)
+                    .expect("retained component must have change state")
+                    .column_row(source_row);
                 let source = source_table
                     .columns
                     .get_mut(&type_id)
@@ -93,13 +103,13 @@ impl Archetypes {
                     .expect("retained component must exist in target archetype")
                     .get_mut();
                 source.move_to(source_row, destination);
-                change
+                column_row
             };
             target_table
                 .changes
                 .get_mut(&type_id)
                 .expect("target component must have change state")
-                .push(change);
+                .push_moved(column_row);
         }
 
         for (&type_id, column) in &mut source_table.columns {
@@ -120,6 +130,7 @@ impl Archetypes {
         for trackers in source_table.changes.values_mut() {
             trackers.swap_remove(source_row);
         }
+        source_table.activity.swap_remove(source_row);
         let swapped = if source_row == last {
             None
         } else {

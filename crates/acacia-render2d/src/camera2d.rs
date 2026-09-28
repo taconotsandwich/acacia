@@ -5,7 +5,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::{Component, World};
+use acacia_ecs::{Active, Component, World};
 use acacia_render::camera::{CameraClearMode, CameraRenderType};
 pub use acacia_render::ScreenSize;
 use acacia_render::{CameraRenderSource, CameraSourceKind};
@@ -28,7 +28,6 @@ pub const DEFAULT_ZOOM: f32 = 1.0;
 /// - `background_color = [0, 0, 0, 1]` (opaque black)
 /// - `priority = 0` (active camera selected by highest priority; ties broken
 ///   by entity index)
-/// - `enabled = true`
 ///
 /// `#[repr(C)]` is required because `acacia-scripting-core::ffi::camera_2d`
 /// reinterprets pointers to this struct as `CameraLayout2D` for the FFI
@@ -59,12 +58,10 @@ pub struct Camera2D {
     pub viewport: [f32; 4],
     #[node_component(rename = "TargetTexture")]
     pub target_texture: u64,
-    #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "Flags")]
+    #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "RenderLayers")]
     pub culling_mask: u32,
     #[node_component(rename = "Priority")]
     pub priority: i32,
-    #[node_component(rename = "Enabled", default = true)]
-    pub enabled: bool,
     #[node_component(rename = "ClearMode", group = crate::camera2d_serde::ClearModeKey)]
     pub clear_mode: u8,
 }
@@ -82,8 +79,7 @@ const _: () = {
     assert!(std::mem::offset_of!(Camera2D, target_texture) == 40);
     assert!(std::mem::offset_of!(Camera2D, culling_mask) == 48);
     assert!(std::mem::offset_of!(Camera2D, priority) == 52);
-    assert!(std::mem::offset_of!(Camera2D, enabled) == 56);
-    assert!(std::mem::offset_of!(Camera2D, clear_mode) == 57);
+    assert!(std::mem::offset_of!(Camera2D, clear_mode) == 56);
 };
 
 impl Default for Camera2D {
@@ -95,7 +91,6 @@ impl Default for Camera2D {
             target_texture: 0,
             culling_mask: u32::MAX,
             priority: 0,
-            enabled: true,
             clear_mode: clear_mode_to_raw(CameraClearMode::SolidColor),
         }
     }
@@ -168,16 +163,13 @@ pub(crate) fn clear_mode_to_raw(mode: CameraClearMode) -> u8 {
 }
 
 pub fn camera2d_sources_into(world: &World, sources: &mut Vec<CameraRenderSource>) {
-    world.query_each::<(Entity, &Camera2D), ()>(|(entity, camera)| {
+    world.query_each::<(Entity, &Camera2D), Active, ()>(|(entity, camera)| {
         sources.retain(|source| source.entity != entity);
-        if !camera.enabled {
-            return;
-        }
         sources.push(CameraRenderSource {
             entity,
             kind: CameraSourceKind::Camera2D,
             priority: camera.priority,
-            enabled: camera.enabled,
+            enabled: true,
             render_type: CameraRenderType::Base,
             clear_mode: camera.clear_mode(),
             viewport: camera.viewport().sanitized(),
@@ -328,3 +320,5 @@ pub fn active_camera2d_clear_color(
 #[cfg(test)]
 #[path = "tests/camera2d/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Camera2D {}

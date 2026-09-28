@@ -336,6 +336,7 @@ type RowCloner = fn(&OwnedColumn, usize) -> OwnedValue;
 
 #[derive(Clone)]
 pub(crate) struct ColumnRegistration {
+    pub(crate) enableable: bool,
     kind: ColumnKind,
     factory: ColumnFactory,
     cloner: Option<ColumnCloner>,
@@ -345,6 +346,7 @@ pub(crate) struct ColumnRegistration {
 impl ColumnRegistration {
     pub(crate) fn typed<T: Send + Sync + 'static>() -> Self {
         Self {
+            enableable: false,
             kind: ColumnKind::Typed(TypeId::of::<T>()),
             factory: ColumnFactory::Typed(new_typed_column::<T>),
             cloner: None,
@@ -354,6 +356,7 @@ impl ColumnRegistration {
 
     pub(crate) fn typed_clonable<T: Clone + Send + Sync + 'static>() -> Self {
         Self {
+            enableable: false,
             kind: ColumnKind::Typed(TypeId::of::<T>()),
             factory: ColumnFactory::Typed(new_typed_column::<T>),
             cloner: Some(clone_typed_column::<T>),
@@ -372,6 +375,7 @@ impl ColumnRegistration {
             .then_some(clone_raw_column as ColumnCloner);
         let row_cloner = clone_fn.is_some().then_some(clone_raw_row as RowCloner);
         Self {
+            enableable: false,
             kind: ColumnKind::Raw,
             factory: ColumnFactory::Raw(Arc::new(move || {
                 OwnedColumn::new(Box::new(ByteColumn::new(

@@ -3,9 +3,12 @@ use core::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_core::Entity;
 
+use crate::archetype::{ActivityBits, RowActivation};
+
 pub(crate) const CHANGE_CHUNK_ROWS: usize = 64;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct ChangeCursor(u64);
 
 impl ChangeCursor {
@@ -118,20 +121,32 @@ pub(crate) struct RowChange {
     pub(crate) changed: ChangeCursor,
 }
 
+/// Everything a column tracks for one row, carried across archetype moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ColumnRow {
+    pub(crate) change: RowChange,
+    pub(crate) disabled: bool,
+    pub(crate) activation: RowActivation,
+}
+
+/// Per-row state of one component column: change stamps, and whether the
+/// component is enabled with the stamps of its activity flips.
 pub(crate) struct ComponentChangeTrackers {
     added: Vec<AtomicU64>,
     changed: Vec<AtomicU64>,
     chunk_added_max: Vec<AtomicU64>,
     chunk_changed_max: Vec<AtomicU64>,
+    activity: ActivityBits,
 }
 
 impl ComponentChangeTrackers {
-    pub(crate) const fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             added: Vec::new(),
             changed: Vec::new(),
             chunk_added_max: Vec::new(),
             chunk_changed_max: Vec::new(),
+            activity: ActivityBits::default(),
         }
     }
 
@@ -141,7 +156,19 @@ impl ComponentChangeTrackers {
         self.added.len()
     }
 
+    /// Push a row whose component starts enabled.
     pub(crate) fn push(&mut self, change: RowChange) {
+        self.push_moved(ColumnRow {
+            change,
+            disabled: false,
+            activation: RowActivation::default(),
+        });
+    }
+
+    /// Push a row moved from another table's column.
+    pub(crate) fn push_moved(&mut self, row: ColumnRow) {
+        self.activity.push(row.disabled, row.activation);
+        let change = row.change;
         let row = self.added.len();
         let chunk = row / CHANGE_CHUNK_ROWS;
         if chunk == self.chunk_added_max.len() {
@@ -161,12 +188,30 @@ impl ComponentChangeTrackers {
         }
     }
 
+    pub(crate) fn column_row(&self, row: usize) -> ColumnRow {
+        ColumnRow {
+            change: self.get(row),
+            disabled: self.activity.inactive(row),
+            activation: self.activity.activation(row),
+        }
+    }
+
+    /// Enable state of the component per row. A set bit means disabled.
+    pub(crate) fn activity(&self) -> &ActivityBits {
+        &self.activity
+    }
+
+    pub(crate) fn activity_mut(&mut self) -> &mut ActivityBits {
+        &mut self.activity
+    }
+
     pub(crate) fn mark_changed(&self, row: usize, cursor: ChangeCursor) {
         self.changed[row].store(cursor.0, Ordering::Release);
         self.chunk_changed_max[row / CHANGE_CHUNK_ROWS].fetch_max(cursor.0, Ordering::Release);
     }
 
     pub(crate) fn swap_remove(&mut self, row: usize) {
+        self.activity.swap_remove(row);
         self.added.swap_remove(row);
         self.changed.swap_remove(row);
         if row < self.added.len() {
@@ -222,6 +267,7 @@ impl ComponentChangeTrackers {
                 .iter()
                 .map(|value| AtomicU64::new(value.load(Ordering::Relaxed)))
                 .collect(),
+            activity: self.activity.clone(),
         }
     }
 }

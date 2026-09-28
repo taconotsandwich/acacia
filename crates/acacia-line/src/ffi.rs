@@ -19,9 +19,8 @@
 
 mod line_renderer;
 pub use line_renderer::{
-    acacia_line_renderer3d_get_enabled, acacia_line_renderer3d_get_position,
-    acacia_line_renderer3d_set_alignment, acacia_line_renderer3d_set_corner_vertices,
-    acacia_line_renderer3d_set_enabled, acacia_line_renderer3d_set_end_cap_vertices,
+    acacia_line_renderer3d_get_position, acacia_line_renderer3d_set_alignment,
+    acacia_line_renderer3d_set_corner_vertices, acacia_line_renderer3d_set_end_cap_vertices,
     acacia_line_renderer3d_set_end_color, acacia_line_renderer3d_set_end_width,
     acacia_line_renderer3d_set_point_count, acacia_line_renderer3d_set_position,
     acacia_line_renderer3d_set_positions, acacia_line_renderer3d_set_start_color,
@@ -31,8 +30,7 @@ pub use line_renderer::{
 
 mod trail_renderer;
 pub use trail_renderer::{
-    acacia_trail_renderer3d_get_enabled, acacia_trail_renderer3d_set_autodestruct,
-    acacia_trail_renderer3d_set_emitting, acacia_trail_renderer3d_set_enabled,
+    acacia_trail_renderer3d_set_autodestruct, acacia_trail_renderer3d_set_emitting,
     acacia_trail_renderer3d_set_end_color, acacia_trail_renderer3d_set_end_width,
     acacia_trail_renderer3d_set_min_vertex_distance, acacia_trail_renderer3d_set_start_color,
     acacia_trail_renderer3d_set_start_width, acacia_trail_renderer3d_set_time,
@@ -41,11 +39,9 @@ pub use trail_renderer::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "line",
     exports: [
-        acacia_line_renderer3d_get_enabled,
         acacia_line_renderer3d_get_position,
         acacia_line_renderer3d_set_alignment,
         acacia_line_renderer3d_set_corner_vertices,
-        acacia_line_renderer3d_set_enabled,
         acacia_line_renderer3d_set_end_cap_vertices,
         acacia_line_renderer3d_set_end_color,
         acacia_line_renderer3d_set_end_width,
@@ -56,10 +52,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_line_renderer3d_set_start_width,
         acacia_line_renderer3d_set_texture_mode,
         acacia_line_renderer3d_set_use_world_space,
-        acacia_trail_renderer3d_get_enabled,
         acacia_trail_renderer3d_set_autodestruct,
         acacia_trail_renderer3d_set_emitting,
-        acacia_trail_renderer3d_set_enabled,
         acacia_trail_renderer3d_set_end_color,
         acacia_trail_renderer3d_set_end_width,
         acacia_trail_renderer3d_set_min_vertex_distance,

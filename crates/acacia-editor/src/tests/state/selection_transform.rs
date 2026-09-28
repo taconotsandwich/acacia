@@ -1,22 +1,22 @@
 use super::*;
 
 #[test]
-fn set_script_enabled_on_node_is_undoable_and_hidden_from_fields() {
+fn set_section_enabled_on_node_is_undoable_and_hidden_from_fields() {
     let (mut state, node_id) = world_with_script_behaviors(&["Game.SampleBehaviour"]);
     state
         .attach_script_to_node(&node_id, "Game.SampleBehaviour")
         .unwrap();
 
     state
-        .set_script_enabled_on_node(&node_id, "Game.SampleBehaviour", false)
+        .set_section_enabled_on_node(&node_id, "script:Game.SampleBehaviour", false)
         .unwrap();
 
     let node_file = state.to_node_file().unwrap();
     let script = node_file.nodes[0].scripts["Game.SampleBehaviour"]
         .as_table()
         .expect("script table");
-    assert!(!script_table_enabled(script));
-    assert!(script.contains_key(SCRIPT_METADATA_TABLE));
+    assert!(!component_table_enabled(script));
+    assert!(script.contains_key(COMPONENT_METADATA_TABLE));
 
     let snapshot = state.snapshot();
     let section = snapshot
@@ -26,7 +26,7 @@ fn set_script_enabled_on_node_is_undoable_and_hidden_from_fields() {
         .expect("script section");
     assert!(!section.enabled);
     assert!(!snapshot.inspector_fields.iter().any(|field| {
-        field.group == "Game.SampleBehaviour" && field.name == SCRIPT_METADATA_TABLE
+        field.group == "Game.SampleBehaviour" && field.name == COMPONENT_METADATA_TABLE
     }));
 
     state.undo();
@@ -35,8 +35,8 @@ fn set_script_enabled_on_node_is_undoable_and_hidden_from_fields() {
     let script = node_file.nodes[0].scripts["Game.SampleBehaviour"]
         .as_table()
         .expect("script table");
-    assert!(script_table_enabled(script));
-    assert!(!script.contains_key(SCRIPT_METADATA_TABLE));
+    assert!(component_table_enabled(script));
+    assert!(!script.contains_key(COMPONENT_METADATA_TABLE));
 }
 
 #[test]
@@ -232,6 +232,7 @@ fn transform_section_for_2d_node_uses_native_2d_shape() {
     let mut state = EditorState::default();
     state.set_nodes(vec![Node::new("node-1", "Sprite").with_transform_2d(
         TransformData2D {
+            metadata: Default::default(),
             position: [3.0, 4.0],
             rotation: 1.5,
             scale: [2.0, 0.5],

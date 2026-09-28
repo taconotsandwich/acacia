@@ -90,7 +90,6 @@ pub fn overlay_record_mesh_renderer(
     entity: Entity,
     material: [u8; 16],
     sort_order: u16,
-    enabled: u8,
     sort_layer: u8,
     casts_shadows: u8,
 ) {
@@ -99,7 +98,6 @@ pub fn overlay_record_mesh_renderer(
         let entry = map.entry(entity).or_default();
         entry.material = Some(material);
         entry.sort_order = Some(sort_order);
-        entry.enabled = Some(enabled);
         entry.sort_layer = Some(sort_layer);
         entry.casts_shadows = Some(casts_shadows);
     });
@@ -166,4 +164,23 @@ pub fn overlay_record_blend_shape_weight(entity: Entity, name: &str, weight: f32
 #[cfg(feature = "dimension-3d")]
 pub fn overlay_get_blend_shape_weight(entity: Entity, name: &str) -> Option<f32> {
     BLEND_SHAPE_OVERLAY.with(|o| o.borrow().get(&entity).and_then(|m| m.get(name).copied()))
+}
+
+/// Record a callback-local component enable write.
+pub fn overlay_record_component_enabled(
+    entity: Entity,
+    component_id: acacia_core::ComponentTypeId,
+    enabled: bool,
+) {
+    super::COMPONENT_ENABLED_OVERLAY.with(|o| {
+        o.borrow_mut().insert((entity, component_id), enabled);
+    });
+}
+
+/// Read a pending component enable write from this callback.
+pub fn overlay_get_component_enabled(
+    entity: Entity,
+    component_id: acacia_core::ComponentTypeId,
+) -> Option<bool> {
+    super::COMPONENT_ENABLED_OVERLAY.with(|o| o.borrow().get(&(entity, component_id)).copied())
 }

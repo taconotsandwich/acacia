@@ -10,8 +10,8 @@ use crate::backend::RapierBackend3D;
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D, DEFAULT_FIXED_DELTA_SECS};
 use acacia_physics3d::{
     BodyType3D, CharacterController3D, Collider3D, ColliderProps3D, CollisionEvent3D,
-    CollisionMatrix3D, DebugDrawBuffer3D, ForceBuffer3D, PhysicsConfig3D, PhysicsDebugConfig3D,
-    PhysicsWorld3D, Rigidbody3D,
+    DebugDrawBuffer3D, ForceBuffer3D, PhysicsConfig3D, PhysicsDebugConfig3D, PhysicsWorld3D,
+    Rigidbody3D,
 };
 
 mod publish_events;
@@ -46,7 +46,6 @@ fn plugin_registers_resources() {
     assert!(app.world.get_resource::<PhysicsWorld3D>().is_some());
     assert!(app.world.get_resource::<PhysicsConfig3D>().is_some());
     assert!(app.world.get_resource::<ForceBuffer3D>().is_some());
-    assert!(app.world.get_resource::<CollisionMatrix3D>().is_some());
     assert!(app.world.get_resource::<DebugDrawBuffer3D>().is_some());
     assert!(app.world.get_resource::<PhysicsDebugConfig3D>().is_some());
 }
@@ -92,6 +91,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.add_component(
         entity,
         ColliderProps3D {
+            filter: acacia_ecs::CollisionFilter::default(),
             offset: Vec3::new(1.0, 2.0, 3.0),
             is_trigger: true,
             density: 2.5,
@@ -474,37 +474,36 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
     );
 }
 
-// -------------------------------------------------------------------
-// Collision-matrix wiring (authored matrix -> runtime filtering)
-// -------------------------------------------------------------------
-
-use acacia_ecs::tags::CollisionMatrices;
-use acacia_physics3d::Layers3D;
-
-/// Spawn a dynamic body with a sphere collider on `layer`, overlapping the
-/// origin. Two such bodies on top of each other contact unless their layer
-/// pair is disabled in the matrix.
-fn spawn_layered_body(app: &mut App, pos: Vec3, layer: u32) -> acacia_core::Entity {
+fn set_filter_3d(app: &mut App, entity: acacia_core::Entity, membership: u32, mask: u32) {
+    let mut props = app
+        .world
+        .get_component::<ColliderProps3D>(entity)
+        .map(|props| props.clone())
+        .unwrap_or_default();
+    props.filter = acacia_ecs::CollisionFilter { membership, mask };
+    app.world.insert(entity, props);
+}
+fn spawn_filtered_body_3d(
+    app: &mut App,
+    pos: Vec3,
+    membership: u32,
+    mask: u32,
+) -> acacia_core::Entity {
     let e = app.world.spawn();
     app.world.insert(
         e,
         Rigidbody3D {
             gravity_scale: 0.0,
-            ..Rigidbody3D::default()
+            ..Default::default()
         },
     );
     app.world.insert(e, Collider3D::sphere(0.5));
-    app.world.insert(e, Layers3D::single(layer));
+    set_filter_3d(app, e, membership, mask);
     app.world.insert(e, make_transform(pos));
     app.world.insert(e, make_global_transform(pos));
     e
 }
-
-/// Read the published collision event stream and return whether the two
-/// entities registered a contact pair in the events readable this frame. The
-/// ECS event buffers swap at the top of every frame, so a read after
-/// `app.update()` carries the previous update's events; callers loop.
-fn pair_in_contact(app: &App, a: acacia_core::Entity, b: acacia_core::Entity) -> bool {
+fn pair_in_contact_3d(app: &App, a: acacia_core::Entity, b: acacia_core::Entity) -> bool {
     app.world
         .read_events::<CollisionEvent3D>()
         .is_some_and(|events| {
@@ -515,88 +514,32 @@ fn pair_in_contact(app: &App, a: acacia_core::Entity, b: acacia_core::Entity) ->
 }
 
 #[test]
-fn apply_collision_matrix_system_copies_bridge_into_runtime_matrix() {
+fn collision_requires_both_masks_and_updates_at_runtime() {
     let mut app = make_app();
-    let mut bridge = CollisionMatrices::default();
-    // Disable the (1,2) pair.
-    bridge.matrix_3d[1] = !(1 << 2);
-    bridge.matrix_3d[2] = !(1 << 1);
-    app.world.insert_resource(bridge);
-
-    // One tick runs the apply system inside PhysicsCleanup before sync.
-    app.update();
-
-    let matrix = app.world.resource::<CollisionMatrix3D>();
-    assert!(!matrix.can_collide(1, 2), "(1,2) must be disabled");
-    assert!(matrix.can_collide(0, 3), "untouched pairs still collide");
-}
-
-#[test]
-fn disabled_layer_pair_produces_no_contact() {
-    let mut app = make_app();
-    // Author a matrix that disables collisions between layers 1 and 2.
-    let mut bridge = CollisionMatrices::default();
-    bridge.matrix_3d[1] = !(1 << 2);
-    bridge.matrix_3d[2] = !(1 << 1);
-    app.world.insert_resource(bridge);
-
-    let a = spawn_layered_body(&mut app, Vec3::ZERO, 1);
-    let b = spawn_layered_body(&mut app, Vec3::new(0.1, 0.0, 0.0), 2);
-
-    let mut contacted = false;
-    for _ in 0..30 {
+    let a = spawn_filtered_body_3d(&mut app, Vec3::ZERO, 2, 4);
+    let b = spawn_filtered_body_3d(&mut app, Vec3::new(0.1, 0.0, 0.0), 4, 0);
+    for _ in 0..5 {
         app.update();
-        if pair_in_contact(&app, a, b) {
-            contacted = true;
-        }
+        assert!(!pair_in_contact_3d(&app, a, b));
     }
-    assert!(
-        !contacted,
-        "bodies on a disabled layer pair must not register contact"
-    );
-}
-
-#[test]
-fn enabled_layer_pair_produces_contact() {
-    let mut app = make_app();
-    // Default bridge: all layers collide. Same two overlapping bodies.
-    app.world.insert_resource(CollisionMatrices::default());
-
-    let a = spawn_layered_body(&mut app, Vec3::ZERO, 1);
-    let b = spawn_layered_body(&mut app, Vec3::new(0.1, 0.0, 0.0), 2);
-
+    set_filter_3d(&mut app, b, 4, 2);
     let mut contacted = false;
-    for _ in 0..30 {
+    for _ in 0..10 {
         app.update();
-        if pair_in_contact(&app, a, b) {
-            contacted = true;
-            break;
-        }
+        contacted |= pair_in_contact_3d(&app, a, b);
     }
     assert!(
         contacted,
-        "bodies on an enabled layer pair must register contact"
+        "editing a live collider filter must enable its permitted pair"
     );
 }
-
 #[test]
-fn absent_bridge_keeps_default_all_collide() {
-    // No CollisionMatrices resource inserted at all -> runtime matrix stays
-    // at its all-collide default and overlapping bodies still contact.
+fn zero_membership_never_contacts() {
     let mut app = make_app();
-    let a = spawn_layered_body(&mut app, Vec3::ZERO, 1);
-    let b = spawn_layered_body(&mut app, Vec3::new(0.1, 0.0, 0.0), 2);
-
-    let mut contacted = false;
-    for _ in 0..30 {
+    let a = spawn_filtered_body_3d(&mut app, Vec3::ZERO, 0, u32::MAX);
+    let b = spawn_filtered_body_3d(&mut app, Vec3::new(0.1, 0.0, 0.0), 4, u32::MAX);
+    for _ in 0..10 {
         app.update();
-        if pair_in_contact(&app, a, b) {
-            contacted = true;
-            break;
-        }
+        assert!(!pair_in_contact_3d(&app, a, b));
     }
-    assert!(
-        contacted,
-        "with no authored matrix, all layers must collide as before"
-    );
 }

@@ -1,43 +1,4 @@
-//! Per-instance lifecycle bookkeeping for native scripts.
-//!
-//! A Rust script *is* its ECS blob column: the struct is the component, with no
-//! side store for its data (see [`crate::storage`]). Three pieces of pure
-//! lifecycle *bookkeeping*, however, have nowhere to live in that column:
-//!
-//! - **`enabled`** - the per-attachment enabled flag: authored on the node file,
-//!   runtime-toggleable through
-//!   [`ScriptCtx::set_script_enabled`](crate::ctx::ScriptCtx::set_script_enabled).
-//!   The stage runners gate every tick on `enabled && is_active_in_hierarchy`.
-//!   The managed mirror is `ScriptSlot::enabled`.
-//! - **`started`** - whether the update runner has already run this instance's
-//!   `Start` (so `Start` fires exactly once, and `FixedUpdate`/`LateUpdate` wait
-//!   for it). The managed mirror is `ScriptSlot::started`.
-//! - **`lifecycle_active`** - whether the instance's most recent
-//!   `OnEnable`/`OnDisable` transition left it enable-side, i.e. *whether an
-//!   `OnEnable` fired with no `OnDisable` since*. Seeded at attach, advanced by
-//!   the update pass's transition sub-pass whenever it diverges from the current
-//!   `enabled && is_active_in_hierarchy`, and read by teardown so its `OnDisable`
-//!   pairs exactly with the last `OnEnable`. The managed mirror is
-//!   `ManagedScriptStore`'s `lifecycle_active` / `was_lifecycle_active`.
-//!
-//! [`NativeScriptStates`] is the side table that holds them, keyed by
-//! `(entity, script column)`. The key carries the [`Entity`] generation, so a
-//! recycled entity index never reads a stale predecessor's flags. An instance
-//! with **no** entry (e.g. a runtime clone that never went through attach) reads
-//! as enabled, unstarted, and not lifecycle-active - so the next update pass
-//! fires its `OnEnable` and `Start` exactly as if it had just been attached
-//! enabled.
-//!
-//! # Deferred writes (the declared arm)
-//!
-//! A *declared* script node runs on a worker thread with no write access to this
-//! resource, so its two write paths are buffered instead of applied in place:
-//! the transition sub-pass's `lifecycle_active` advances, and any
-//! `set_script_enabled` a callback issued (pushed onto this module's
-//! worker-thread-local queue, drained by the node after its pass). The node
-//! applies both at the flush barrier via [`apply_state_writes`], before its
-//! buffered structural commands - so a same-barrier despawn's teardown reads the
-//! post-pass bits.
+//! Native-script lifecycle bookkeeping; component enable state lives in the ECS.
 
 use alloc::vec::Vec;
 use core::cell::RefCell;
@@ -49,8 +10,6 @@ use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 /// The per-instance lifecycle bookkeeping bits a script column cannot hold.
 #[derive(Clone, Copy, Debug)]
 struct InstanceState {
-    /// The per-attachment enabled flag (authored, runtime-toggleable).
-    enabled: bool,
     /// Set once the update runner has run this instance's `Start` sub-pass.
     started: bool,
     /// Whether the instance is lifecycle-active - `true` exactly when its last
@@ -59,12 +18,11 @@ struct InstanceState {
 }
 
 /// A lazily-created entry (one that never went through attach - a runtime
-/// clone) is an *enabled*, unstarted, not-yet-lifecycle-active instance: the
-/// next update pass owes it `OnEnable` and `Start`.
+/// clone) is unstarted and not yet lifecycle-active. Its ECS bit determines
+/// whether the next update pass owes it `OnEnable` and `Start`.
 impl Default for InstanceState {
     fn default() -> Self {
         Self {
-            enabled: true,
             started: false,
             lifecycle_active: false,
         }
@@ -80,6 +38,7 @@ impl Default for InstanceState {
 #[derive(Default)]
 pub struct NativeScriptStates {
     states: HashMap<(Entity, ComponentTypeId), InstanceState>,
+    pending_enables: Vec<(Entity, ComponentTypeId, bool)>,
 }
 
 impl Resource for NativeScriptStates {}
@@ -90,33 +49,20 @@ impl NativeScriptStates {
         Self::default()
     }
 
-    /// Seed an instance at attach time, before its attach callbacks fire (so a
-    /// callback's own `set_script_enabled` lands on - and persists in - this
-    /// entry). `enabled` is the authored flag; `started` and `lifecycle_active`
-    /// begin false, the latter raised by the attach pass after its `OnEnable`
-    /// gate resolves.
-    pub(crate) fn seed_attached(&mut self, entity: Entity, cid: ComponentTypeId, enabled: bool) {
+    /// Seed an instance before attach callbacks. The attach pass raises
+    /// `lifecycle_active` after its `OnEnable` gate resolves.
+    pub(crate) fn seed_attached(&mut self, entity: Entity, cid: ComponentTypeId) {
         self.states.insert(
             (entity, cid),
             InstanceState {
-                enabled,
                 started: false,
                 lifecycle_active: false,
             },
         );
     }
 
-    /// The instance's per-attachment enabled flag. Absent state reads as `true`
-    /// (the lazily-created default: see the type docs).
-    pub(crate) fn is_enabled(&self, entity: Entity, cid: ComponentTypeId) -> bool {
-        self.states.get(&(entity, cid)).is_none_or(|s| s.enabled)
-    }
-
-    /// Set the instance's per-attachment enabled flag (creating the entry if
-    /// absent). A pure bit flip: the `OnEnable`/`OnDisable` transition it
-    /// implies fires at the next update pass, not here.
-    pub(crate) fn set_enabled(&mut self, entity: Entity, cid: ComponentTypeId, enabled: bool) {
-        self.states.entry((entity, cid)).or_default().enabled = enabled;
+    pub(crate) fn queue_enable(&mut self, entity: Entity, cid: ComponentTypeId, enabled: bool) {
+        self.pending_enables.push((entity, cid, enabled));
     }
 
     /// Whether this instance's `Start` has already run.
@@ -208,16 +154,15 @@ pub(crate) fn apply_state_writes(world: &mut World, writes: Vec<DeferredStateWri
     if live.is_empty() {
         return;
     }
-    let states = states_mut(world);
     for write in live {
         match write.kind {
             StateWriteKind::Enabled(enabled) => {
-                states.set_enabled(write.entity, write.cid, enabled)
+                world.set_instance_enabled_by_id(write.entity, write.cid, 0, enabled);
             }
             StateWriteKind::LifecycleActive(active) => {
-                states.set_lifecycle_active(write.entity, write.cid, active)
+                states_mut(world).set_lifecycle_active(write.entity, write.cid, active)
             }
-            StateWriteKind::Started => states.mark_started(write.entity, write.cid),
+            StateWriteKind::Started => states_mut(world).mark_started(write.entity, write.cid),
         }
     }
 }
@@ -286,5 +231,15 @@ impl Drop for DeclaredToggleScope {
         if !self.committed {
             with_declared_toggles(|queue| queue.borrow_mut().truncate(self.checkpoint));
         }
+    }
+}
+
+pub(crate) fn flush_pending_enables(world: &mut World) {
+    let Some(states) = world.get_resource_mut::<NativeScriptStates>() else {
+        return;
+    };
+    let pending = core::mem::take(&mut states.pending_enables);
+    for (entity, cid, enabled) in pending {
+        world.set_instance_enabled_by_id(entity, cid, 0, enabled);
     }
 }

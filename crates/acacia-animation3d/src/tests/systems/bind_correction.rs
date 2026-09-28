@@ -14,7 +14,7 @@ fn sync_one_skin(skin: Handle<Skin>, matrices: Vec<Mat4>) -> Vec<Mat4> {
     let mut world = World::new();
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<SkinningData>("SkinningData");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_enableable_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     world.insert_resource(AssetServer::new());
 
     let entity = world.spawn();
@@ -26,7 +26,9 @@ fn sync_one_skin(skin: Handle<Skin>, matrices: Vec<Mat4>) -> Vec<Mat4> {
     sync.initialize(&mut world);
     sync.run(&mut world);
 
-    let renderer = world.get_component::<SkinnedMeshRenderer3D>(entity).unwrap();
+    let renderer = world
+        .get_component::<SkinnedMeshRenderer3D>(entity)
+        .unwrap();
     let matrices = renderer.skin_matrices().to_vec();
     drop(renderer);
     matrices
@@ -64,7 +66,7 @@ fn unchanged_render_skinning_reuses_component_allocations() {
     let mut world = World::new();
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<SkinningData>("SkinningData");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_enableable_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     world.insert_resource(AssetServer::new());
 
     let entity = world.spawn();
@@ -86,7 +88,9 @@ fn unchanged_render_skinning_reuses_component_allocations() {
     sync.initialize(&mut world);
     sync.run(&mut world);
     let first = {
-        let renderer = world.get_component::<SkinnedMeshRenderer3D>(entity).unwrap();
+        let renderer = world
+            .get_component::<SkinnedMeshRenderer3D>(entity)
+            .unwrap();
         (
             renderer.skin_matrices().as_ptr(),
             renderer.influences().as_ptr(),
@@ -95,7 +99,9 @@ fn unchanged_render_skinning_reuses_component_allocations() {
 
     sync.run(&mut world);
     let second = {
-        let renderer = world.get_component::<SkinnedMeshRenderer3D>(entity).unwrap();
+        let renderer = world
+            .get_component::<SkinnedMeshRenderer3D>(entity)
+            .unwrap();
         (
             renderer.skin_matrices().as_ptr(),
             renderer.influences().as_ptr(),
@@ -147,8 +153,8 @@ fn mesh_local_palette_and_draw_transform_recover_the_controller_pose_once() {
     // nodes carry this exact non-unit scale, so cancelling it again in render
     // sync shrinks and displaces those parts relative to the body.
     let node = Mat4::from_scale(Vec3::splat(1.117_754_7));
-    let controller_pose = Mat4::from_translation(Vec3::new(0.0, 1.3, 0.0))
-        * Mat4::from_rotation_y(0.4);
+    let controller_pose =
+        Mat4::from_translation(Vec3::new(0.0, 1.3, 0.0)) * Mat4::from_rotation_y(0.4);
     let mesh_local_palette = node.inverse() * controller_pose;
     let correction = Mat4::from_scale(Vec3::splat(0.9));
     let skin = loaded_skin(AssetId::new(), vec![correction]);

@@ -5,7 +5,6 @@ fn directional_light_defaults() {
     let light = DirectionalLight3D::default();
     assert_eq!(light.color, Vec3::ONE);
     assert_eq!(light.intensity, 100_000.0);
-    assert!(light.enabled);
 }
 
 #[test]
@@ -23,11 +22,9 @@ fn directional_light_custom_values() {
     let light = DirectionalLight3D {
         color: Vec3::new(1.0, 0.9, 0.8),
         intensity: 2.5,
-        enabled: false,
     };
     assert_eq!(light.color, Vec3::new(1.0, 0.9, 0.8));
     assert_eq!(light.intensity, 2.5);
-    assert!(!light.enabled);
 }
 
 #[test]
@@ -48,7 +45,6 @@ fn point_light_defaults() {
     assert_eq!(light.color, Vec3::ONE);
     assert_eq!(light.intensity, 800.0);
     assert_eq!(light.range, 20.0);
-    assert!(light.enabled);
 }
 
 #[test]
@@ -62,12 +58,10 @@ fn point_light_custom_values() {
         color: Vec3::new(1.0, 0.5, 0.0),
         intensity: 1600.0,
         range: 50.0,
-        enabled: false,
     };
     assert_eq!(light.color, Vec3::new(1.0, 0.5, 0.0));
     assert_eq!(light.intensity, 1600.0);
     assert_eq!(light.range, 50.0);
-    assert!(!light.enabled);
 }
 
 #[test]
@@ -85,7 +79,6 @@ fn spot_light_defaults() {
     assert_eq!(light.range, 30.0);
     assert_eq!(light.inner_angle, 0.3491);
     assert_eq!(light.outer_angle, std::f32::consts::FRAC_PI_6);
-    assert!(light.enabled);
 }
 
 #[test]
@@ -101,14 +94,12 @@ fn spot_light_custom_values() {
         range: 10.0,
         inner_angle: 0.2,
         outer_angle: 0.5,
-        enabled: false,
     };
     assert_eq!(light.color, Vec3::new(0.8, 0.8, 1.0));
     assert_eq!(light.intensity, 400.0);
     assert_eq!(light.range, 10.0);
     assert_eq!(light.inner_angle, 0.2);
     assert_eq!(light.outer_angle, 0.5);
-    assert!(!light.enabled);
 }
 
 #[test]

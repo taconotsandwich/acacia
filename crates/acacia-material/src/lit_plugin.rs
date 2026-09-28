@@ -84,9 +84,6 @@ pub fn prepare_lights(
 
     // Directional lights
     for (light, transform) in dir_lights.iter() {
-        if !light.enabled {
-            continue;
-        }
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
@@ -102,9 +99,6 @@ pub fn prepare_lights(
 
     // Point lights
     for (light, transform) in point_lights.iter() {
-        if !light.enabled {
-            continue;
-        }
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
@@ -124,9 +118,6 @@ pub fn prepare_lights(
 
     // Spot lights
     for (light, transform) in spot_lights.iter() {
-        if !light.enabled {
-            continue;
-        }
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }

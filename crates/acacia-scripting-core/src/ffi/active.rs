@@ -75,8 +75,8 @@ pub unsafe extern "C" fn acacia_entity_get_active_batch(
     }
 }
 
-/// Set the entity's active state. Uses `World::set_active` which handles
-/// `Disabled`/`DisabledByParent` propagation to descendants.
+/// Set the entity's active state. Uses `World::set_active` which propagates
+/// inherited activity to descendants.
 #[no_mangle]
 pub extern "C" fn acacia_entity_set_active(entity: FfiEntity, active: FfiBool) -> StatusCode {
     let e = acacia_core::Entity::from(entity);
@@ -171,8 +171,8 @@ pub unsafe extern "C" fn acacia_entity_set_active_batch(
     first_failure
 }
 
-/// Return whether the entity is active in the full hierarchy: it must not be
-/// `Disabled` itself AND must not be `DisabledByParent`.
+/// Return whether the entity is active in the full hierarchy: neither it nor
+/// any ancestor is `Disabled`.
 ///
 /// Returns `FfiBool::FALSE` if the entity is dead or no World is set.
 #[no_mangle]

@@ -56,6 +56,12 @@ impl EffectiveSpriteContributor {
     }
 
     pub fn resolve(&self, world: &World, entity: Entity) -> Option<Handle<Sprite>> {
+        if !world.has_component_by_id(entity, self.component)
+            || (world.component_is_enableable(self.component)
+                && !world.is_instance_enabled_by_id(entity, self.component, 0))
+        {
+            return None;
+        }
         (self.resolve)(world, entity)
     }
 }

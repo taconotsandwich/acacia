@@ -7,7 +7,7 @@
 //! moving body arrives at the contact stage where the body is now.
 
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{Active, GlobalTransform3D, World};
 use glam::{Affine3A, Vec3};
 
 use crate::cloth_data::{
@@ -109,12 +109,15 @@ fn resolve_cloth(world: &World, cloth: &ClothData) -> ResolvedColliders {
 fn collect(world: &World) -> Vec<(Entity, ResolvedColliders)> {
     let cloth_tid = ComponentTypeId::of::<ClothData>();
     let mut work = Vec::new();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(Active) {
         if !table.has_component(cloth_tid) {
             continue;
         }
-        for entity in table.entities() {
-            let Some(cloth) = world.get_component::<ClothData>(*entity) else {
+        for (_, entity) in table.rows(Active) {
+            if !world.is_component_enabled::<ClothData>(entity) {
+                continue;
+            }
+            let Some(cloth) = world.get_component::<ClothData>(entity) else {
                 continue;
             };
             if cloth.capsule_colliders.is_empty()
@@ -124,7 +127,7 @@ fn collect(world: &World) -> Vec<(Entity, ResolvedColliders)> {
             {
                 continue;
             }
-            work.push((*entity, resolve_cloth(world, &cloth)));
+            work.push((entity, resolve_cloth(world, &cloth)));
         }
     }
     work

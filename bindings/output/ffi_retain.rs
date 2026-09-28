@@ -28,8 +28,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_bool();
         #[cfg(feature = "acacia-animation3d")]
-        fn acacia_animator3d_get_enabled();
-        #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_float();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_int();
@@ -53,8 +51,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animator3d_play_montage();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_bool();
-        #[cfg(feature = "acacia-animation3d")]
-        fn acacia_animator3d_set_enabled();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_float();
         #[cfg(feature = "acacia-animation3d")]
@@ -563,18 +559,13 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_collider_props_get();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_collider_props_set();
-        #[cfg(feature = "acacia-physics2d")]
-        fn acacia_collision_matrix_2d_disable();
-        #[cfg(feature = "acacia-physics2d")]
-        fn acacia_collision_matrix_2d_enable();
-        #[cfg(feature = "acacia-physics2d")]
-        fn acacia_collision_matrix_2d_get();
-        #[cfg(feature = "acacia-physics2d")]
-        fn acacia_collision_matrix_2d_set();
+        fn acacia_collision_preset_get();
         fn acacia_component_at();
         fn acacia_component_count();
         fn acacia_component_exists();
         fn acacia_component_first();
+        fn acacia_component_get_enabled();
+        fn acacia_component_set_enabled();
         #[cfg(feature = "acacia-compute")]
         fn acacia_compute_buffer_create();
         #[cfg(feature = "acacia-compute")]
@@ -677,9 +668,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_get_global_transform_3d_batch();
         fn acacia_entity_get_instance();
         fn acacia_entity_get_instance_count();
-        fn acacia_entity_get_layer();
-        #[cfg(feature = "acacia-physics2d")]
-        fn acacia_entity_get_layers_2d();
         fn acacia_entity_get_name();
         fn acacia_entity_get_parent();
         fn acacia_entity_get_parent_batch();
@@ -691,11 +679,11 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_get_position_3d();
         #[cfg(feature = "dimension-3d")]
         fn acacia_entity_get_position_3d_batch();
+        fn acacia_entity_get_render_layers();
         #[cfg(feature = "dimension-2d")]
         fn acacia_entity_get_rotation_2d();
         #[cfg(feature = "dimension-2d")]
         fn acacia_entity_get_rotation_2d_batch();
-        fn acacia_entity_get_tag();
         #[cfg(feature = "dimension-2d")]
         fn acacia_entity_get_transform_2d();
         #[cfg(feature = "dimension-3d")]
@@ -709,9 +697,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_remove_parent_batch();
         fn acacia_entity_set_active();
         fn acacia_entity_set_active_batch();
-        fn acacia_entity_set_layer();
-        #[cfg(feature = "acacia-physics2d")]
-        fn acacia_entity_set_layers_2d();
         fn acacia_entity_set_name();
         fn acacia_entity_set_parent();
         fn acacia_entity_set_parent_batch();
@@ -723,11 +708,11 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_set_position_3d();
         #[cfg(feature = "dimension-3d")]
         fn acacia_entity_set_position_3d_batch();
+        fn acacia_entity_set_render_layers();
         #[cfg(feature = "dimension-2d")]
         fn acacia_entity_set_rotation_2d();
         #[cfg(feature = "dimension-2d")]
         fn acacia_entity_set_rotation_2d_batch();
-        fn acacia_entity_set_tag();
         #[cfg(feature = "dimension-2d")]
         fn acacia_entity_set_transform_2d();
         #[cfg(feature = "dimension-2d")]
@@ -737,7 +722,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "dimension-3d")]
         fn acacia_entity_set_transform_3d_batch();
         fn acacia_field_map_load();
-        fn acacia_find_entities_by_tag();
         fn acacia_find_entity_by_name();
         fn acacia_get_last_error();
         #[cfg(feature = "acacia-rendering")]
@@ -913,15 +897,11 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_light_set();
         #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_line_renderer3d_get_enabled();
-        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_line_renderer3d_get_position();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_line_renderer3d_set_alignment();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_line_renderer3d_set_corner_vertices();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_line_renderer3d_set_enabled();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_line_renderer3d_set_end_cap_vertices();
         #[cfg(feature = "acacia-rendering3d")]
@@ -1223,11 +1203,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_node_destroy();
         fn acacia_node_destroy_batch();
         fn acacia_node_destroy_deferred();
-        fn acacia_node_find_by_group();
-        fn acacia_node_find_by_group_batch();
         fn acacia_node_find_by_id();
         fn acacia_node_find_by_name();
-        fn acacia_node_find_by_tag();
+        fn acacia_node_find_tags();
+        fn acacia_node_find_tags_batch();
         fn acacia_node_get_dimension();
         fn acacia_node_get_id();
         fn acacia_node_get_loaded_count();
@@ -1235,9 +1214,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_node_get_loaded_root_id();
         fn acacia_node_get_root_count();
         fn acacia_node_get_roots();
-        fn acacia_node_group_add();
-        fn acacia_node_group_contains();
-        fn acacia_node_group_remove();
         fn acacia_node_is_loaded_root();
         fn acacia_node_is_node();
         fn acacia_node_load();
@@ -1250,6 +1226,9 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_node_load_is_complete();
         fn acacia_node_load_is_ready();
         fn acacia_node_load_progress();
+        fn acacia_node_tags_change();
+        fn acacia_node_tags_get();
+        fn acacia_node_tags_match();
         fn acacia_node_unload();
         #[cfg(feature = "acacia-persistence")]
         fn acacia_options_load();
@@ -1363,9 +1342,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_project_material_set_texture();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_project_material_set_uniform();
-        fn acacia_query_begin();
-        fn acacia_query_end();
-        fn acacia_query_next_archetype();
         #[cfg(feature = "acacia-compute")]
         fn acacia_readback_get_data();
         #[cfg(feature = "acacia-compute")]
@@ -1520,6 +1496,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_collect_handles();
         fn acacia_script_detach();
         fn acacia_script_exchange();
+        fn acacia_script_get_enabled();
         fn acacia_script_overlay_begin();
         fn acacia_script_overlay_end();
         fn acacia_script_register_type();
@@ -1707,13 +1684,9 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_time_get_scale();
         fn acacia_time_set_scale();
         #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_trail_renderer3d_get_enabled();
-        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_trail_renderer3d_set_autodestruct();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_trail_renderer3d_set_emitting();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_trail_renderer3d_set_enabled();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_trail_renderer3d_set_end_color();
         #[cfg(feature = "acacia-rendering3d")]
@@ -1922,8 +1895,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_bool as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
-    black_box(acacia_animator3d_get_enabled as *const () as usize);
-    #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_float as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_int as *const () as usize);
@@ -1947,8 +1918,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator3d_play_montage as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_bool as *const () as usize);
-    #[cfg(feature = "acacia-animation3d")]
-    black_box(acacia_animator3d_set_enabled as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_float as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
@@ -2457,18 +2426,13 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_collider_props_get as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_collider_props_set as *const () as usize);
-    #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_collision_matrix_2d_disable as *const () as usize);
-    #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_collision_matrix_2d_enable as *const () as usize);
-    #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_collision_matrix_2d_get as *const () as usize);
-    #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_collision_matrix_2d_set as *const () as usize);
+    black_box(acacia_collision_preset_get as *const () as usize);
     black_box(acacia_component_at as *const () as usize);
     black_box(acacia_component_count as *const () as usize);
     black_box(acacia_component_exists as *const () as usize);
     black_box(acacia_component_first as *const () as usize);
+    black_box(acacia_component_get_enabled as *const () as usize);
+    black_box(acacia_component_set_enabled as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_buffer_create as *const () as usize);
     #[cfg(feature = "acacia-compute")]
@@ -2571,9 +2535,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_get_global_transform_3d_batch as *const () as usize);
     black_box(acacia_entity_get_instance as *const () as usize);
     black_box(acacia_entity_get_instance_count as *const () as usize);
-    black_box(acacia_entity_get_layer as *const () as usize);
-    #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_entity_get_layers_2d as *const () as usize);
     black_box(acacia_entity_get_name as *const () as usize);
     black_box(acacia_entity_get_parent as *const () as usize);
     black_box(acacia_entity_get_parent_batch as *const () as usize);
@@ -2585,11 +2546,11 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_get_position_3d as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_entity_get_position_3d_batch as *const () as usize);
+    black_box(acacia_entity_get_render_layers as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_entity_get_rotation_2d as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_entity_get_rotation_2d_batch as *const () as usize);
-    black_box(acacia_entity_get_tag as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_entity_get_transform_2d as *const () as usize);
     #[cfg(feature = "dimension-3d")]
@@ -2603,9 +2564,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_remove_parent_batch as *const () as usize);
     black_box(acacia_entity_set_active as *const () as usize);
     black_box(acacia_entity_set_active_batch as *const () as usize);
-    black_box(acacia_entity_set_layer as *const () as usize);
-    #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_entity_set_layers_2d as *const () as usize);
     black_box(acacia_entity_set_name as *const () as usize);
     black_box(acacia_entity_set_parent as *const () as usize);
     black_box(acacia_entity_set_parent_batch as *const () as usize);
@@ -2617,11 +2575,11 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_set_position_3d as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_entity_set_position_3d_batch as *const () as usize);
+    black_box(acacia_entity_set_render_layers as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_entity_set_rotation_2d as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_entity_set_rotation_2d_batch as *const () as usize);
-    black_box(acacia_entity_set_tag as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_entity_set_transform_2d as *const () as usize);
     #[cfg(feature = "dimension-2d")]
@@ -2631,7 +2589,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_entity_set_transform_3d_batch as *const () as usize);
     black_box(acacia_field_map_load as *const () as usize);
-    black_box(acacia_find_entities_by_tag as *const () as usize);
     black_box(acacia_find_entity_by_name as *const () as usize);
     black_box(acacia_get_last_error as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
@@ -2807,15 +2764,11 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_light_set as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_line_renderer3d_get_enabled as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_line_renderer3d_get_position as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_line_renderer3d_set_alignment as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_line_renderer3d_set_corner_vertices as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_line_renderer3d_set_enabled as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_line_renderer3d_set_end_cap_vertices as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
@@ -3117,11 +3070,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_node_destroy as *const () as usize);
     black_box(acacia_node_destroy_batch as *const () as usize);
     black_box(acacia_node_destroy_deferred as *const () as usize);
-    black_box(acacia_node_find_by_group as *const () as usize);
-    black_box(acacia_node_find_by_group_batch as *const () as usize);
     black_box(acacia_node_find_by_id as *const () as usize);
     black_box(acacia_node_find_by_name as *const () as usize);
-    black_box(acacia_node_find_by_tag as *const () as usize);
+    black_box(acacia_node_find_tags as *const () as usize);
+    black_box(acacia_node_find_tags_batch as *const () as usize);
     black_box(acacia_node_get_dimension as *const () as usize);
     black_box(acacia_node_get_id as *const () as usize);
     black_box(acacia_node_get_loaded_count as *const () as usize);
@@ -3129,9 +3081,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_node_get_loaded_root_id as *const () as usize);
     black_box(acacia_node_get_root_count as *const () as usize);
     black_box(acacia_node_get_roots as *const () as usize);
-    black_box(acacia_node_group_add as *const () as usize);
-    black_box(acacia_node_group_contains as *const () as usize);
-    black_box(acacia_node_group_remove as *const () as usize);
     black_box(acacia_node_is_loaded_root as *const () as usize);
     black_box(acacia_node_is_node as *const () as usize);
     black_box(acacia_node_load as *const () as usize);
@@ -3144,6 +3093,9 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_node_load_is_complete as *const () as usize);
     black_box(acacia_node_load_is_ready as *const () as usize);
     black_box(acacia_node_load_progress as *const () as usize);
+    black_box(acacia_node_tags_change as *const () as usize);
+    black_box(acacia_node_tags_get as *const () as usize);
+    black_box(acacia_node_tags_match as *const () as usize);
     black_box(acacia_node_unload as *const () as usize);
     #[cfg(feature = "acacia-persistence")]
     black_box(acacia_options_load as *const () as usize);
@@ -3257,9 +3209,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_project_material_set_texture as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_project_material_set_uniform as *const () as usize);
-    black_box(acacia_query_begin as *const () as usize);
-    black_box(acacia_query_end as *const () as usize);
-    black_box(acacia_query_next_archetype as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_readback_get_data as *const () as usize);
     #[cfg(feature = "acacia-compute")]
@@ -3414,6 +3363,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_collect_handles as *const () as usize);
     black_box(acacia_script_detach as *const () as usize);
     black_box(acacia_script_exchange as *const () as usize);
+    black_box(acacia_script_get_enabled as *const () as usize);
     black_box(acacia_script_overlay_begin as *const () as usize);
     black_box(acacia_script_overlay_end as *const () as usize);
     black_box(acacia_script_register_type as *const () as usize);
@@ -3601,13 +3551,9 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_time_get_scale as *const () as usize);
     black_box(acacia_time_set_scale as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_trail_renderer3d_get_enabled as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_trail_renderer3d_set_autodestruct as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_trail_renderer3d_set_emitting as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_trail_renderer3d_set_enabled as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_trail_renderer3d_set_end_color as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

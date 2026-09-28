@@ -2,6 +2,7 @@ use acacia_core::Entity;
 
 use crate::component::{Health, Position, Velocity};
 use crate::query::filter::{Added, Changed};
+use crate::query::policy::Active;
 use crate::resource::Resource;
 use crate::system::param::{Query, Res, ResMut};
 
@@ -28,7 +29,7 @@ fn zero_param_system() {
 
 #[test]
 fn query_system_iterates() {
-    fn count_positions(query: Query<&Position>) {
+    fn count_positions(query: Query<&Position, Active>) {
         let mut count = 0;
         for _pos in query.iter() {
             count += 1;
@@ -90,7 +91,7 @@ fn res_mut_system_modifies_resource() {
 
 #[test]
 fn multi_param_system() {
-    fn complex_system(mut query: Query<&mut Health>, time: Res<GameTime>) {
+    fn complex_system(mut query: Query<&mut Health, Active>, time: Res<GameTime>) {
         for health in query.iter_mut() {
             assert!(time.dt > 0.0);
             assert_eq!(health.hp, 100);
@@ -108,8 +109,8 @@ fn multi_param_system() {
 
 #[test]
 fn access_conflict_between_systems() {
-    fn writer(_query: Query<&mut Position>) {}
-    fn reader(_query: Query<&Position>) {}
+    fn writer(_query: Query<&mut Position, Active>) {}
+    fn reader(_query: Query<&Position, Active>) {}
 
     let mut sys_a = writer.into_system();
     let mut sys_b = reader.into_system();
@@ -123,8 +124,8 @@ fn access_conflict_between_systems() {
 
 #[test]
 fn no_conflict_different_components() {
-    fn sys_a(_q: Query<&mut Position>) {}
-    fn sys_b(_q: Query<&mut Velocity>) {}
+    fn sys_a(_q: Query<&mut Position, Active>) {}
+    fn sys_b(_q: Query<&mut Velocity, Active>) {}
 
     let mut a = sys_a.into_system();
     let mut b = sys_b.into_system();
@@ -138,8 +139,8 @@ fn no_conflict_different_components() {
 
 #[test]
 fn changed_filter_declares_component_read_access() {
-    fn reader(_query: Query<Entity, Changed<Health>>) {}
-    fn writer(_query: Query<&mut Health>) {}
+    fn reader(_query: Query<Entity, Active, Changed<Health>>) {}
+    fn writer(_query: Query<&mut Health, Active>) {}
 
     let mut read_sys = reader.into_system();
     let mut write_sys = writer.into_system();
@@ -155,8 +156,8 @@ fn changed_filter_declares_component_read_access() {
 
 #[test]
 fn added_filter_declares_component_read_access() {
-    fn reader(_query: Query<Entity, Added<Health>>) {}
-    fn writer(_query: Query<&mut Health>) {}
+    fn reader(_query: Query<Entity, Active, Added<Health>>) {}
+    fn writer(_query: Query<&mut Health, Active>) {}
 
     let mut read_sys = reader.into_system();
     let mut write_sys = writer.into_system();
@@ -172,7 +173,7 @@ fn added_filter_declares_component_read_access() {
 
 #[test]
 fn mutable_query_can_use_added_filter_on_same_component() {
-    fn mutate_added(mut query: Query<&mut Health, Added<Health>>) {
+    fn mutate_added(mut query: Query<&mut Health, Active, Added<Health>>) {
         for health in query.iter_mut() {
             health.hp += 1;
         }

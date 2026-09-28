@@ -159,7 +159,6 @@ fn canonical_mesh_components(mesh_id: AssetId, material_id: AssetId) -> acacia_b
                 "Material",
                 acacia_binary::Value::String(material_id.to_string()),
             ),
-            ("Enabled", acacia_binary::Value::Boolean(true)),
             ("SortLayer", acacia_binary::Value::Integer(0)),
             ("SortOrder", acacia_binary::Value::Integer(0)),
             ("CastsShadows", acacia_binary::Value::Boolean(true)),

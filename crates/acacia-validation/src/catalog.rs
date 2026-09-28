@@ -386,7 +386,10 @@ fn validate_requirement(
                 | OracleClass::StructuralInspection
                 | OracleClass::RegressionSnapshot
         );
-        if weak_semantic_class && oracle.strength.qualifies_critical() {
+        if (weak_semantic_class && oracle.strength.qualifies_critical())
+            || (oracle.class == OracleClass::BoundedModelCheck
+                && oracle.strength != OracleStrength::Proof)
+        {
             issues.push(CatalogIssue::OracleStrengthContradictsClass {
                 id: requirement.id.clone(),
                 oracle_id: oracle.id.clone(),

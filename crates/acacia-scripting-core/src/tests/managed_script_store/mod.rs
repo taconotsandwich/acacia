@@ -255,7 +255,6 @@ fn reload_reconciliation_preserves_original_mutations_and_drops_new_storage() {
         .get_mut(entity, script_type_id)
         .unwrap()
         .fixed_fields_mut()[0] = 2;
-    store.set_enabled(entity, script_type_id, false).unwrap();
     set_dynamic(&mut store, entity, script_type_id, 2);
     store
         .insert(
@@ -275,7 +274,6 @@ fn reload_reconciliation_preserves_original_mutations_and_drops_new_storage() {
 
     let original = store.get(entity, script_type_id).unwrap();
     assert_eq!(original.slot().gc_handle, 0);
-    assert!(!original.slot().is_enabled());
     assert_eq!(original.fixed_fields(), &[2]);
     assert_eq!(dynamic_value(&store, entity, script_type_id), 2);
     assert!(!store.contains(added_entity, added_type_id));
@@ -303,11 +301,6 @@ fn reload_reconciliation_preserves_original_mutations_and_drops_new_storage() {
             .attachment_identity(),
         added_identity
     );
-    assert!(!store
-        .get(entity, script_type_id)
-        .unwrap()
-        .slot()
-        .is_enabled());
 }
 
 #[test]
@@ -507,22 +500,11 @@ fn dispatch_state_revision_tracks_only_cached_lifecycle_state_changes() {
     assert_eq!(store.topology_revision(), topology_revision);
     assert_eq!(store.dispatch_state_revision(), 0);
 
-    assert_eq!(store.set_enabled(entity, script_type_id, true), Some(true));
-    assert_eq!(store.dispatch_state_revision(), 0);
-    assert_eq!(store.set_enabled(entity, script_type_id, false), Some(true));
-    let disabled_revision = store.dispatch_state_revision();
-    assert_ne!(disabled_revision, 0);
-    assert_eq!(
-        store.set_enabled(entity, script_type_id, false),
-        Some(false)
-    );
-    assert_eq!(store.dispatch_state_revision(), disabled_revision);
-
     assert!(!store.mark_started(entity, script_type_id, attachment_identity + 1));
-    assert_eq!(store.dispatch_state_revision(), disabled_revision);
+    assert_eq!(store.dispatch_state_revision(), 0);
     assert!(store.mark_started(entity, script_type_id, attachment_identity));
     let started_revision = store.dispatch_state_revision();
-    assert_ne!(started_revision, disabled_revision);
+    assert_ne!(started_revision, 0);
     assert!(!store.mark_started(entity, script_type_id, attachment_identity));
     assert_eq!(store.dispatch_state_revision(), started_revision);
     assert_eq!(store.topology_revision(), topology_revision);

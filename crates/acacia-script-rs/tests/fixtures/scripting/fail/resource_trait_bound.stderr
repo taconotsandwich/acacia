@@ -18,8 +18,8 @@ help: the trait `Resource` is not implemented for `WrongType`
              acacia_app::app::native_plugins::PluginLibraryNotifier
              acacia_app::app::signals::ApplicationFocus
              acacia_app::frame_demand::FrameDemand
-             acacia_app::layer_settings::LayerSettings
-             acacia_app::player_config::PlayerConfig
+             acacia_app::layer_settings::CollisionSettings
+             acacia_app::layer_settings::RenderLayerSettings
            and $N others
 note: required by a bound in `ctx::resources::<impl ScriptCtx<'_>>::resource`
   --> src/ctx/resources.rs

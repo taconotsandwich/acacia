@@ -350,7 +350,7 @@ mod tests {
         // The upload walk must tolerate an emitter whose effect has not loaded
         // yet (or has no asset server at all) and simply ask for nothing.
         let mut world = World::new();
-        world.register_component::<ParticleSystem3D>("ParticleSystem3D");
+        world.register_enableable_component::<ParticleSystem3D>("ParticleSystem3D");
         let entity = world.spawn();
         world.add_component(
             entity,
@@ -485,52 +485,5 @@ mod tests {
             settings.hdr_format,
             "an offscreen HDR target uses hdr_format"
         );
-    }
-
-    #[test]
-    fn active_camera_picks_highest_priority() {
-        let mut world = World::new();
-        world.register_component::<Camera3D>("Camera3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-
-        let low = world.spawn();
-        world.add_component(
-            low,
-            Camera3D {
-                priority: 0,
-                ..test_camera()
-            },
-        );
-        world.add_component(low, GlobalTransform3D::identity());
-
-        let high = world.spawn();
-        world.add_component(
-            high,
-            Camera3D {
-                priority: 10,
-                ..test_camera()
-            },
-        );
-        world.add_component(high, GlobalTransform3D::identity());
-
-        let (cam, _) = active_camera(&world).expect("a camera");
-        assert_eq!(cam.priority, 10);
-    }
-
-    #[test]
-    fn active_camera_skips_disabled() {
-        let mut world = World::new();
-        world.register_component::<Camera3D>("Camera3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-        let e = world.spawn();
-        world.add_component(
-            e,
-            Camera3D {
-                enabled: false,
-                ..test_camera()
-            },
-        );
-        world.add_component(e, GlobalTransform3D::identity());
-        assert!(active_camera(&world).is_none());
     }
 }

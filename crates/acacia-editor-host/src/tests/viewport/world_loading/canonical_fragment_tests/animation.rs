@@ -34,7 +34,6 @@ fn canonical_animation_controller_components(
             &[
                 ("Graph", acacia_binary::Value::String(graph_id.to_string())),
                 ("Speed", acacia_binary::Value::Float(1.0)),
-                ("Enabled", acacia_binary::Value::Boolean(true)),
                 ("LodLevel", acacia_binary::Value::Integer(0)),
             ],
         ),

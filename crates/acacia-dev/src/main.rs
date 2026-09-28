@@ -26,6 +26,7 @@ mod formal;
 mod git_source_files;
 mod import_artifacts;
 mod inspect;
+mod kani;
 mod line_cap;
 mod managed_artifacts;
 mod managed_contract;
@@ -109,6 +110,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             None,
         ),
         "_inspect-one" => inspect::inspect_one(args),
+        "kani" => kani::run(args),
         "managed-native-ffi" => managed_artifacts::stage_managed_native_ffi(args),
         "miri" => miri::miri(args),
         "mutants" => mutants::mutants(args),

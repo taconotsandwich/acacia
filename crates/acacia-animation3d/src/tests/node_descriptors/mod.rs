@@ -213,7 +213,7 @@ fn animation_descriptors_write_runtime_components() {
     let mut world = World::new();
     world.register_component::<SkeletonRef>("SkeletonRef");
     world.register_component::<SkinRef>("SkinRef");
-    world.register_component::<Animator3D>("Animator3D");
+    world.register_enableable_component::<Animator3D>("Animator3D");
     world.register_component::<PoseOutput>("PoseOutput");
     world.register_component::<SkinningData>("SkinningData");
     world.register_component::<TransformAnimationTarget3D>("TransformAnimationTarget3D");
@@ -240,7 +240,6 @@ fn animation_descriptors_write_runtime_components() {
         acacia_binary::Value::String(graph.to_string()),
     );
     animator_table.insert("Speed".to_string(), acacia_binary::Value::Float(0.5));
-    animator_table.insert("Enabled".to_string(), acacia_binary::Value::Boolean(false));
     animator_table.insert("LodLevel".to_string(), acacia_binary::Value::Integer(2));
     (animator_descriptor.deserialize_fn)(
         &mut world,
@@ -281,7 +280,6 @@ fn animation_descriptors_write_runtime_components() {
     let animator = world.get_component::<Animator3D>(entity).unwrap();
     assert_eq!(animator.graph_instance.graph_id(), graph);
     assert_eq!(animator.speed, 0.5);
-    assert!(!animator.enabled);
     assert_eq!(animator.lod_level, 2);
     assert_eq!(
         world

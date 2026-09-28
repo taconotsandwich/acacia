@@ -19,11 +19,10 @@ pub struct ManagedScriptEntry {
 
 impl ManagedScriptEntry {
     pub fn new(slot: ScriptSlot, fixed_fields: Vec<u8>) -> Self {
-        let lifecycle_active = slot.is_enabled();
         Self {
             slot,
             fixed_fields,
-            lifecycle_active,
+            lifecycle_active: false,
             attachment_identity: 0,
             attachment_lineage: 0,
             insertion_sequence: 0,
@@ -32,12 +31,6 @@ impl ManagedScriptEntry {
 
     pub fn slot(&self) -> &ScriptSlot {
         &self.slot
-    }
-
-    fn set_enabled(&mut self, enabled: bool) -> bool {
-        let previous = self.slot.is_enabled();
-        self.slot.enabled = u8::from(enabled);
-        previous
     }
 
     fn mark_started(&mut self) {
@@ -147,7 +140,6 @@ pub struct ManagedScriptStore {
 #[derive(Debug)]
 pub struct ClonedManagedScript {
     pub script_type_id: ScriptTypeId,
-    pub enabled: bool,
     pub fixed_fields: Vec<u8>,
 }
 
@@ -264,16 +256,12 @@ impl ManagedScriptStore {
         if entry.slot.gc_handle != 0 {
             return Err(ManagedScriptStoreError::AlreadyAttached);
         }
-        let enabled = entry.slot.is_enabled();
         let attachment_identity = self.take_attachment_identity();
         let entry = self
             .get_mut(entity, script_type_id)
             .expect("neutralized entry was checked above");
-        entry.slot = ScriptSlot {
-            enabled: u8::from(enabled),
-            ..slot
-        };
-        entry.lifecycle_active = enabled;
+        entry.slot = slot;
+        entry.lifecycle_active = false;
         entry.attachment_identity = attachment_identity;
         entry.attachment_lineage = attachment_identity;
         self.bump_topology_revision();
@@ -321,19 +309,6 @@ impl ManagedScriptStore {
         script_type_id: ScriptTypeId,
     ) -> Option<&mut [u8]> {
         Some(self.get_mut(entity, script_type_id)?.fixed_fields_mut())
-    }
-
-    pub fn set_enabled(
-        &mut self,
-        entity: Entity,
-        script_type_id: ScriptTypeId,
-        enabled: bool,
-    ) -> Option<bool> {
-        let previous = self.get_mut(entity, script_type_id)?.set_enabled(enabled);
-        if previous != enabled {
-            self.bump_dispatch_state_revision();
-        }
-        Some(previous)
     }
 
     pub fn set_lifecycle_active(
@@ -444,7 +419,6 @@ impl ManagedScriptStore {
                 Some((
                     script_type_id,
                     ManagedScriptEntry::new(slot, source.fixed_fields.clone()),
-                    source.slot.is_enabled(),
                 ))
             })
             .collect::<Vec<_>>();
@@ -460,12 +434,11 @@ impl ManagedScriptStore {
             dynamic_fields,
         };
         let mut cloned_scripts = Vec::with_capacity(values.len());
-        for (script_type_id, mut entry, enabled) in values {
+        for (script_type_id, mut entry) in values {
             entry.attachment_lineage = self.take_attachment_identity();
             entry.insertion_sequence = self.take_insertion_sequence();
             cloned_scripts.push(ClonedManagedScript {
                 script_type_id,
-                enabled,
                 fixed_fields: entry.fixed_fields.clone(),
             });
             scripts.push_order(script_type_id);

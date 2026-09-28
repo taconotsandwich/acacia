@@ -73,7 +73,11 @@ impl ScriptDispatchIndex {
                         .callback_mask(script_type_id)
                         .unwrap_or(CallbackMask::ALL)
                         .0,
-                    enabled: slot.enabled,
+                    enabled: u8::from(acacia_scripting_core::managed_component::is_enabled(
+                        world,
+                        entity,
+                        script_type_id,
+                    )),
                     started: slot.started,
                     script_type_id: script_type_id.0,
                     active_in_hierarchy,
@@ -94,6 +98,7 @@ impl ScriptDispatchIndex {
         attachment_identity: u64,
         slot: &ScriptSlot,
         sort_key: DispatchSortKey,
+        enabled: bool,
         active_in_hierarchy: bool,
     ) {
         let existing_position = self.positions.get(&key).copied();
@@ -105,7 +110,7 @@ impl ScriptDispatchIndex {
                 gc_handle: slot.gc_handle,
                 entity_bits: slot.entity_bits,
                 callback_mask: slot.callback_mask,
-                enabled: slot.enabled,
+                enabled: u8::from(enabled),
                 started: slot.started,
                 script_type_id: key.script_type_id.0,
                 active_in_hierarchy,
@@ -127,13 +132,17 @@ impl ScriptDispatchIndex {
 
     pub(crate) fn upsert(
         &mut self,
-        key: DispatchIndexKey,
-        attachment_identity: u64,
+        attachment: DispatchAttachmentKey,
         insertion_sequence: u64,
         slot: &ScriptSlot,
         type_map: &ScriptTypeMap,
+        enabled: bool,
         active_in_hierarchy: bool,
     ) {
+        let DispatchAttachmentKey {
+            key,
+            attachment_identity,
+        } = attachment;
         if slot.gc_handle == 0 {
             self.remove(key);
             return;
@@ -150,6 +159,7 @@ impl ScriptDispatchIndex {
                 registration_index,
                 sequence: insertion_sequence,
             },
+            enabled,
             active_in_hierarchy,
         );
     }

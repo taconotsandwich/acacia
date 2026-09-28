@@ -7,6 +7,7 @@ use crate::managed_dispatch::{
 };
 use crate::script_packet::RetirementIdentity;
 use crate::ScriptReferenceTable;
+use acacia_ecs::IncludeInactive;
 
 pub fn fire_entity_reference_teardown(
     world: &mut World,
@@ -50,7 +51,7 @@ pub fn drain_all_reference_handles(
 ) -> Result<usize, crate::reference_table::ReferenceTableError> {
     let mut planned = Vec::new();
     let mut preflight_error = None;
-    world.for_each_component_mut::<ScriptReferenceTable>(|entity, table| {
+    world.for_each_component_mut::<ScriptReferenceTable>(IncludeInactive, |entity, table| {
         if preflight_error.is_some() {
             return;
         }
@@ -97,7 +98,7 @@ pub fn drain_all_reference_handles(
 
 pub fn discard_all_reference_handles(world: &mut World) -> usize {
     let mut tables = Vec::new();
-    world.for_each_component::<ScriptReferenceTable>(|entity, table| {
+    world.for_each_component::<ScriptReferenceTable>(IncludeInactive, |entity, table| {
         let handles = table
             .iter()
             .filter(|(_, entry)| entry.gc_handle() != crate::script_host::GCHandle(0))

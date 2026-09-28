@@ -119,6 +119,14 @@ pub(super) enum EditorCommand {
         before: WorldState,
         after: WorldState,
     },
+    TagRename {
+        transaction_id: EditorTransactionId,
+        label: String,
+        before: WorldState,
+        after: WorldState,
+        sources_before: std::collections::HashMap<String, acacia_node::NodeFile>,
+        sources_after: std::collections::HashMap<String, acacia_node::NodeFile>,
+    },
     Assets {
         transaction_id: EditorTransactionId,
         label: String,
@@ -142,6 +150,7 @@ impl EditorCommand {
             Self::Selection { transaction_id, .. }
             | Self::Tool { transaction_id, .. }
             | Self::World { transaction_id, .. }
+            | Self::TagRename { transaction_id, .. }
             | Self::Assets { transaction_id, .. }
             | Self::Settings { transaction_id, .. } => *transaction_id,
         }
@@ -152,6 +161,7 @@ impl EditorCommand {
             Self::Selection { label, .. }
             | Self::Tool { label, .. }
             | Self::World { label, .. }
+            | Self::TagRename { label, .. }
             | Self::Assets { label, .. }
             | Self::Settings { label, .. } => label,
         }
@@ -168,6 +178,14 @@ impl EditorCommand {
                 state.active_tool = before.clone();
             }
             Self::World { before, .. } => {
+                state.apply_world_state(before);
+            }
+            Self::TagRename {
+                before,
+                sources_before,
+                ..
+            } => {
+                state.node_asset_sources = sources_before.clone();
                 state.apply_world_state(before);
             }
             Self::Assets { before, .. } => {
@@ -190,6 +208,14 @@ impl EditorCommand {
                 state.active_tool = after.clone();
             }
             Self::World { after, .. } => {
+                state.apply_world_state(after);
+            }
+            Self::TagRename {
+                after,
+                sources_after,
+                ..
+            } => {
+                state.node_asset_sources = sources_after.clone();
                 state.apply_world_state(after);
             }
             Self::Assets { after, .. } => {

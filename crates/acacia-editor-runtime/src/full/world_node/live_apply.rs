@@ -18,6 +18,7 @@ struct PreparedLiveComponentUpdate {
     serialize: SerializeFn,
     deserialize: DeserializeFn,
     value: acacia_binary::Value,
+    enabled: bool,
 }
 
 struct LiveComponentSnapshot {
@@ -25,6 +26,7 @@ struct LiveComponentSnapshot {
     type_id: ComponentTypeId,
     deserialize: DeserializeFn,
     value: Option<acacia_binary::Value>,
+    enabled: bool,
 }
 
 struct LiveNodeRollback {
@@ -32,7 +34,9 @@ struct LiveNodeRollback {
     transform_3d: Option<LocalTransform3D>,
     transform_2d: Option<LocalTransform2D>,
     restore_transform_3d: bool,
+    transform_3d_enabled: bool,
     restore_transform_2d: bool,
+    transform_2d_enabled: bool,
     components: Vec<LiveComponentSnapshot>,
 }
 
@@ -73,6 +77,7 @@ impl LiveNodeRollback {
                 name: update.name.clone(),
                 type_id: update.type_id,
                 deserialize: update.deserialize.clone(),
+                enabled: world.is_instance_enabled_by_id(entity, update.type_id, 0),
                 value,
             });
         }
@@ -87,7 +92,9 @@ impl LiveNodeRollback {
                 .get_component::<LocalTransform2D>(entity)
                 .map(|transform| *transform),
             restore_transform_3d: node.transform_3d.is_some(),
+            transform_3d_enabled: world.is_component_enabled::<LocalTransform3D>(entity),
             restore_transform_2d: node.transform_2d.is_some(),
+            transform_2d_enabled: world.is_component_enabled::<LocalTransform2D>(entity),
             components,
         })
     }
@@ -97,6 +104,7 @@ impl LiveNodeRollback {
         for snapshot in self.components.into_iter().rev() {
             match snapshot.value {
                 Some(value) => {
+                    world.set_instance_enabled_by_id(entity, snapshot.type_id, 0, snapshot.enabled);
                     if let Err(error) = (snapshot.deserialize)(world, entity, &value) {
                         errors.push(format!(
                             "failed to restore component '{}': {error}",
@@ -116,7 +124,13 @@ impl LiveNodeRollback {
         }
         if self.restore_transform_3d {
             match self.transform_3d {
-                Some(transform) => world.add_component(entity, transform),
+                Some(transform) => {
+                    world.add_component(entity, transform);
+                    world.set_component_enabled::<LocalTransform3D>(
+                        entity,
+                        self.transform_3d_enabled,
+                    );
+                }
                 None => {
                     world.remove_component::<LocalTransform3D>(entity);
                 }
@@ -124,7 +138,13 @@ impl LiveNodeRollback {
         }
         if self.restore_transform_2d {
             match self.transform_2d {
-                Some(transform) => world.add_component(entity, transform),
+                Some(transform) => {
+                    world.add_component(entity, transform);
+                    world.set_component_enabled::<LocalTransform2D>(
+                        entity,
+                        self.transform_2d_enabled,
+                    );
+                }
                 None => {
                     world.remove_component::<LocalTransform2D>(entity);
                 }
@@ -172,6 +192,10 @@ pub(in crate::full) fn apply_to_live_world(
                         ))
                     })?,
                     deserialize: descriptor.deserialize_fn.clone(),
+                    enabled: node.components[name]
+                        .as_table()
+                        .map(acacia_node::component_table_enabled)
+                        .unwrap_or(true),
                     value,
                 });
             }
@@ -193,6 +217,7 @@ pub(in crate::full) fn apply_to_live_world(
                 scale: Vec3::from_array(transform.scale),
             },
         );
+        world.set_component_enabled::<LocalTransform3D>(entity, transform.metadata.enabled);
     }
     if let Some(transform) = &node.transform_2d {
         world.add_component(
@@ -203,6 +228,7 @@ pub(in crate::full) fn apply_to_live_world(
                 scale: Vec2::from_array(transform.scale),
             },
         );
+        world.set_component_enabled::<LocalTransform2D>(entity, transform.metadata.enabled);
     }
 
     for update in updates {
@@ -212,6 +238,7 @@ pub(in crate::full) fn apply_to_live_world(
                 world, entity, rollback, error, false,
             ));
         }
+        world.set_instance_enabled_by_id(entity, update.type_id, 0, update.enabled);
     }
 
     if let Err(error) = apply_script_application(world, entity, script_application) {
@@ -265,7 +292,14 @@ fn live_component_update<'a>(
             .ok()
             .and_then(|key| registry.get_by_descriptor_key(&key))
     }) {
-        return Ok(Some((descriptor, value.clone())));
+        let fields = if let Some(table) = value.as_table() {
+            acacia_node::file::validate_component_table_metadata(table)
+                .map_err(PlayError::backend)?;
+            acacia_binary::Value::Table(acacia_node::component_fields_without_metadata(table))
+        } else {
+            value.clone()
+        };
+        return Ok(Some((descriptor, fields)));
     }
     if name.parse::<DescriptorId>().is_err() {
         return Ok(None);

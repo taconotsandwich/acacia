@@ -43,6 +43,8 @@ pub type RequiredDefaultFn = Arc<dyn Fn() -> Box<dyn Any + Send + Sync> + Send +
 /// glue, and a human-readable name.
 #[derive(Clone)]
 pub struct ComponentInfo {
+    /// Whether this type supports independently disabling an instance.
+    pub(crate) enableable: bool,
     pub type_id: ComponentTypeId,
     pub layout: Layout,
     /// Byte drop glue for byte-accessible registrations. Typed components
@@ -62,12 +64,20 @@ pub struct ComponentInfo {
     pub required_components: Vec<RequiredComponent>,
 }
 
+/// Explicit capability for components whose participation can be toggled.
+pub trait EnableableComponent: Send + Sync + 'static {}
+
 impl ComponentInfo {
+    pub fn is_enableable(&self) -> bool {
+        self.enableable
+    }
+
     /// Build a `ComponentInfo` from the concrete type `T`.
     ///
     /// `clone_fn` is set to `None`; use `of_clone` when `T: Clone`.
     pub fn of<T: Send + Sync + 'static>(name: &'static str) -> Self {
         ComponentInfo {
+            enableable: false,
             type_id: ComponentTypeId::of::<T>(),
             layout: Layout::new::<T>(),
             drop_fn: None,

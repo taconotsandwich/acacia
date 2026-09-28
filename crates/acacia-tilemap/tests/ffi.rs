@@ -34,7 +34,7 @@ use glam::{UVec2, Vec2};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<Tilemap2D>("Tilemap2D");
+    world.register_enableable_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world
 }

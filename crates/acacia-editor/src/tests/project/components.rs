@@ -258,7 +258,11 @@ fn video_clip_asset_exposes_read_only_preview_metadata() {
     std::fs::create_dir_all(&source_dir).unwrap();
     std::fs::write(source_dir.join("clip.gif"), tiny_gif_bytes()).unwrap();
 
-    let fields = video_inspector_fields(project_dir, "assets/videos/clip.gif", "acacia.video.videoclip");
+    let fields = video_inspector_fields(
+        project_dir,
+        "assets/videos/clip.gif",
+        "acacia.video.videoclip",
+    );
     let row = |name: &str| {
         fields
             .iter()
@@ -352,7 +356,7 @@ fn state_with_settings() -> (tempfile::TempDir, EditorState) {
     )
     .with_scope(SettingsScope::Player);
     let layers = SettingsCategory::new(
-        "layers",
+        "render_layers",
         "Layers",
         SettingsSchema {
             sections: vec![SettingsSection {

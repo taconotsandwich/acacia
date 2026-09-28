@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::{Active, GlobalTransform3D};
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_render::ScreenSize;
 use acacia_render3d::components::MeshFilter3D;
@@ -51,7 +51,7 @@ impl ViewportRenderer {
         let mut candidates = Vec::new();
         self.app
             .world
-            .for_each_instance::<MeshFilter3D>(|entity, filter| {
+            .for_each_instance::<MeshFilter3D>(Active, |entity, filter| {
                 // The gizmo axis-handles and the ground grid carry meshes too;
                 // never pick the editor overlays.
                 if self.gizmo_axes.contains(&entity)
@@ -81,7 +81,7 @@ impl ViewportRenderer {
         {
             self.app
                 .world
-                .for_each_instance::<acacia_ui::UICanvas>(|entity, canvas| {
+                .for_each_instance::<acacia_ui::UICanvas>(Active, |entity, canvas| {
                     if canvas.mode != acacia_ui::RenderMode::WorldSpace
                         || !self.entity_to_node.contains_key(&entity)
                     {

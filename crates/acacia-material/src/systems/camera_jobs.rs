@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ecs::Active;
 
 #[derive(Clone, Copy)]
 pub(super) struct ActiveCameraSettings {
@@ -93,9 +94,8 @@ pub(super) fn overlay_camera_settings(camera: &Camera3D) -> ActiveCameraSettings
 
 pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraSettings {
     let mut best: Option<(i32, ActiveCameraSettings)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, _)| {
-        if camera.enabled
-            && camera.render_type == CameraRenderType::Base
+    world.query_each::<(&Camera3D, &GlobalTransform3D), Active, ()>(|(camera, _)| {
+        if camera.render_type == CameraRenderType::Base
             && best
                 .as_ref()
                 .is_none_or(|(priority, _)| camera.priority > *priority)
@@ -119,12 +119,8 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
 pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJob> {
     let mut base_cameras = Vec::new();
     let mut overlay_cameras = Vec::new();
-    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), ()>(
+    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
         |(entity, camera, transform)| {
-            if !camera.enabled {
-                return;
-            }
-
             let job = CameraRenderJob {
                 entity,
                 camera: camera.clone(),
@@ -220,7 +216,7 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
         .unwrap_or_default();
     visibility.clear();
 
-    let entities = world.all_entities().collect::<Vec<_>>();
+    let entities = world.entities(Active).collect::<Vec<_>>();
     for entity in entities {
         let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
             continue;
@@ -229,7 +225,7 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
             continue;
         };
         let entity_layers = world
-            .get_component::<Layers>(entity)
+            .get_component::<RenderLayers>(entity)
             .map(|layers| *layers)
             .unwrap_or_default();
         if !entity_layers.intersects(job.camera.culling_mask) {

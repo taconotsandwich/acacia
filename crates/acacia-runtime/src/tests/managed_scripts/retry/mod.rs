@@ -18,8 +18,8 @@ fn restore_preserves_retry_data_and_neutralizes_handles() {
     let entity = world.spawn();
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
     let script_type = ScriptTypeId(7);
-    let mut slot = ScriptSlot::new(GCHandle(41), entity_bits, CallbackMask::NONE);
-    slot.enabled = 0;
+    let slot = ScriptSlot::new(GCHandle(41), entity_bits, CallbackMask::NONE);
+    acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, false);
     let mut store = ManagedScriptStore::new();
     store
         .insert(
@@ -61,7 +61,11 @@ fn restore_preserves_retry_data_and_neutralizes_handles() {
     let restored = store.get(entity, script_type).unwrap();
     assert_eq!(restored.slot().gc_handle, 0);
     assert_eq!(restored.attachment_identity(), 0);
-    assert!(!restored.slot().is_enabled());
+    assert!(!acacia_scripting_core::managed_component::is_enabled(
+        &world,
+        entity,
+        script_type
+    ));
     assert_eq!(restored.fixed_fields(), [1, 2, 3]);
     assert_eq!(
         world
@@ -96,18 +100,16 @@ fn restore_preserves_retry_data_and_neutralizes_handles() {
         assert!(pending.scripts.contains_key("Game.Later"));
     }
 
-    let mut replacement = ScriptSlot::new(GCHandle(99), entity_bits, CallbackMask::NONE);
-    replacement.enabled = 1;
+    let replacement = ScriptSlot::new(GCHandle(99), entity_bits, CallbackMask::NONE);
     assert!(world
         .resource_mut::<ManagedScriptStore>()
         .adopt_neutralized(entity, script_type, replacement, 3)
         .unwrap());
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .get(entity, script_type)
-        .unwrap()
-        .slot()
-        .is_enabled());
+    assert!(!acacia_scripting_core::managed_component::is_enabled(
+        &world,
+        entity,
+        script_type
+    ));
 }
 
 #[test]
@@ -144,4 +146,54 @@ fn restore_prunes_retry_state_for_dead_entities() {
     assert!(!world
         .resource::<ManagedScriptStore>()
         .contains(entity, script_type));
+}
+
+#[test]
+fn restore_reverts_enable_bits_and_removes_new_attachments() {
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+    let original = ScriptTypeId(10);
+    let added = ScriptTypeId(11);
+    world.insert_resource(ManagedScriptStore::new());
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            entity,
+            original,
+            ManagedScriptEntry::new(
+                ScriptSlot::new(GCHandle(1), bits, CallbackMask::NONE),
+                Vec::new(),
+            ),
+            0,
+        )
+        .unwrap();
+    acacia_scripting_core::managed_component::attach(&mut world, entity, original, false);
+    let snapshot = ManagedScriptRetrySnapshot::capture(&world);
+    acacia_scripting_core::managed_component::set_enabled(&mut world, entity, original, true)
+        .unwrap();
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            entity,
+            added,
+            ManagedScriptEntry::new(
+                ScriptSlot::new(GCHandle(2), bits, CallbackMask::NONE),
+                Vec::new(),
+            ),
+            0,
+        )
+        .unwrap();
+    acacia_scripting_core::managed_component::attach(&mut world, entity, added, true);
+    let added_id = acacia_scripting_core::managed_component::component_id(&world, added).unwrap();
+
+    snapshot.restore(&mut world);
+
+    assert!(!acacia_scripting_core::managed_component::is_enabled(
+        &world, entity, original
+    ));
+    assert!(!world.has_component_by_id(entity, added_id));
+    let store = world.resource::<ManagedScriptStore>();
+    assert!(store.contains(entity, original));
+    assert!(!store.contains(entity, added));
 }

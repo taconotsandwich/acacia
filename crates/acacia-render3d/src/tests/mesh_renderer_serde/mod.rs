@@ -30,28 +30,21 @@ field 0 Material
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 1 Enabled
-  id f94957c3-4d64-58b7-aaea-deb323181ca3
-  type Bool
-  display Enabled
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 2 SortLayer
+field 1 SortLayer
   id e3658675-0045-5c02-9a6f-459111b3294e
   type U32
   display Sort Layer
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 3 SortOrder
+field 2 SortOrder
   id c2891cb3-569e-5638-b52a-b20e75eb686d
   type U32
   display Sort Order
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 4 CastsShadows
+field 3 CastsShadows
   id 128e3298-51e0-5f99-98f0-4f27677b70ea
   type Bool
   display Casts Shadows
@@ -66,7 +59,6 @@ field 4 CastsShadows
 const DEFAULT_VALUE_PIN: &str = "\
 table
   CastsShadows = bool true
-  Enabled = bool true
   Material = string \"00000000-0000-0000-0000-000000000000\"
   SortLayer = int 0
   SortOrder = int 0
@@ -91,7 +83,7 @@ fn mesh_renderer_authored_default_is_unchanged() {
 #[test]
 fn mesh_renderer_descriptor_round_trips_runtime_component() {
     let mut world = World::new();
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_enableable_component::<MeshRenderer3D>("MeshRenderer3D");
     let mut registry = NodeComponentRegistry::new();
     register_mesh_renderer_descriptor(&mut registry);
 
@@ -101,7 +93,6 @@ fn mesh_renderer_descriptor_round_trips_runtime_component() {
         entity,
         MeshRenderer3D {
             material: MaterialId(material),
-            enabled: false,
             sort_layer: 3,
             sort_order: 42,
             casts_shadows: false,
@@ -118,23 +109,22 @@ fn mesh_renderer_descriptor_round_trips_runtime_component() {
 
     let renderer = world.get_component::<MeshRenderer3D>(loaded).unwrap();
     assert_eq!(renderer.material.0, material);
-    assert!(!renderer.enabled);
     assert_eq!(renderer.sort_layer, 3);
     assert_eq!(renderer.sort_order, 42);
     assert!(!renderer.casts_shadows);
 }
 
 #[test]
-fn mesh_renderer_descriptor_rejects_integer_bool() {
+fn mesh_renderer_shadow_flag_rejects_integer() {
     let mut world = World::new();
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_enableable_component::<MeshRenderer3D>("MeshRenderer3D");
     let mut registry = NodeComponentRegistry::new();
     register_mesh_renderer_descriptor(&mut registry);
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("MeshRenderer3D").unwrap();
     let mut table = acacia_binary::Table::new();
-    table.insert("Enabled".into(), acacia_binary::Value::Integer(1));
+    table.insert("CastsShadows".into(), acacia_binary::Value::Integer(1));
 
     let result =
         (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));

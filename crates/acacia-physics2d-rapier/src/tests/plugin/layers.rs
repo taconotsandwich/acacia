@@ -1,5 +1,5 @@
 #[test]
-fn layers2d_node_round_trip() {
+fn collider_filter_node_round_trip() {
     use acacia_node::{load_node, save_node, to_toml_string, NodeComponentRegistry};
     use uuid::Uuid;
 
@@ -9,7 +9,7 @@ fn layers2d_node_round_trip() {
     app.world.add_component(entity, NodeDimension::D2);
     app.world
         .add_component(entity, LocalTransform2D::identity());
-    app.world.add_component(entity, Layers2D::from_bits(6));
+    set_filter_2d(&mut app, entity, 6, 9);
 
     let registry = app
         .world
@@ -34,19 +34,32 @@ fn layers2d_node_round_trip() {
     let loaded = load.root_entities[0];
     let layers = loaded_app
         .world
-        .get_component::<Layers2D>(loaded)
-        .expect("Layers2D should be on loaded entity");
-    assert_eq!(layers.bits, 6);
+        .get_component::<ColliderProps2D>(loaded)
+        .expect("ColliderProps2D should be on loaded entity");
+    assert_eq!(
+        layers.filter,
+        acacia_ecs::CollisionFilter {
+            membership: 6,
+            mask: 9
+        }
+    );
 }
 
-// -------------------------------------------------------------------
-// Collision-matrix wiring (authored matrix -> runtime filtering)
-// -------------------------------------------------------------------
-
-/// Spawn a dynamic body with a circle collider on `layer`, near the origin.
-/// Two such bodies on top of each other contact unless their layer pair is
-/// disabled in the matrix.
-fn spawn_layered_body_2d(app: &mut App, pos: Vec2, layer: u8) -> Entity {
+fn set_filter_2d(app: &mut App, entity: acacia_core::Entity, membership: u32, mask: u32) {
+    let mut props = app
+        .world
+        .get_component::<ColliderProps2D>(entity)
+        .map(|props| props.clone())
+        .unwrap_or_default();
+    props.filter = acacia_ecs::CollisionFilter { membership, mask };
+    app.world.insert(entity, props);
+}
+fn spawn_filtered_body_2d(
+    app: &mut App,
+    pos: Vec2,
+    membership: u32,
+    mask: u32,
+) -> acacia_core::Entity {
     let e = app.world.spawn();
     app.world.insert(
         e,
@@ -56,129 +69,47 @@ fn spawn_layered_body_2d(app: &mut App, pos: Vec2, layer: u8) -> Entity {
         },
     );
     app.world.insert(e, Collider2D::circle(0.5));
-    app.world.insert(e, Layers2D::single(layer));
+    set_filter_2d(app, e, membership, mask);
     app.world.insert(e, local(pos));
     app.world.insert(e, global(pos));
     e
 }
-
-fn pair_in_collision_events_2d(app: &App, a: Entity, b: Entity) -> bool {
+fn pair_in_contact_2d(app: &App, a: acacia_core::Entity, b: acacia_core::Entity) -> bool {
     collision_events(app)
         .iter()
         .any(|ev| (ev.entity_a == a && ev.entity_b == b) || (ev.entity_a == b && ev.entity_b == a))
 }
 
 #[test]
-fn apply_collision_matrix_2d_system_copies_bridge_into_runtime_matrix() {
-    use acacia_ecs::tags::CollisionMatrices;
+fn collision_requires_both_masks_and_updates_at_runtime() {
     let mut app = make_app();
-    let mut bridge = CollisionMatrices::default();
-    bridge.matrix_2d[1] = !(1 << 2);
-    bridge.matrix_2d[2] = !(1 << 1);
-    app.world.insert_resource(bridge);
-
-    app.update();
-
-    let matrix = app.world.resource::<CollisionMatrix2D>();
-    assert!(!matrix.can_collide(1, 2), "(1,2) must be disabled");
-    assert!(matrix.can_collide(0, 3), "untouched pairs still collide");
-}
-
-#[test]
-fn disabled_layer_pair_produces_no_contact_2d() {
-    use acacia_ecs::tags::CollisionMatrices;
-    let mut app = make_app();
-    let mut bridge = CollisionMatrices::default();
-    bridge.matrix_2d[1] = !(1 << 2);
-    bridge.matrix_2d[2] = !(1 << 1);
-    app.world.insert_resource(bridge);
-
-    let a = spawn_layered_body_2d(&mut app, Vec2::ZERO, 1);
-    let b = spawn_layered_body_2d(&mut app, Vec2::new(0.1, 0.0), 2);
-
-    let mut contacted = false;
-    for _ in 0..30 {
+    let a = spawn_filtered_body_2d(&mut app, Vec2::ZERO, 2, 4);
+    let b = spawn_filtered_body_2d(&mut app, Vec2::new(0.1, 0.0), 4, 0);
+    for _ in 0..5 {
         app.update();
-        if pair_in_collision_events_2d(&app, a, b) {
-            contacted = true;
-        }
+        assert!(!pair_in_contact_2d(&app, a, b));
     }
-    assert!(
-        !contacted,
-        "2D bodies on a disabled layer pair must not register contact"
-    );
-}
-
-#[test]
-fn enabled_layer_pair_produces_contact_2d() {
-    use acacia_ecs::tags::CollisionMatrices;
-    let mut app = make_app();
-    app.world.insert_resource(CollisionMatrices::default());
-
-    let a = spawn_layered_body_2d(&mut app, Vec2::ZERO, 1);
-    let b = spawn_layered_body_2d(&mut app, Vec2::new(0.1, 0.0), 2);
-
+    set_filter_2d(&mut app, b, 4, 2);
     let mut contacted = false;
-    for _ in 0..30 {
+    for _ in 0..10 {
         app.update();
-        if pair_in_collision_events_2d(&app, a, b) {
-            contacted = true;
-            break;
-        }
+        contacted |= pair_in_contact_2d(&app, a, b);
     }
     assert!(
         contacted,
-        "2D bodies on an enabled layer pair must register contact"
+        "editing a live collider filter must enable its permitted pair"
     );
 }
-
 #[test]
-fn absent_bridge_keeps_default_all_collide_2d() {
-    // No CollisionMatrices resource -> runtime matrix stays all-collide.
+fn zero_membership_never_contacts() {
     let mut app = make_app();
-    let a = spawn_layered_body_2d(&mut app, Vec2::ZERO, 1);
-    let b = spawn_layered_body_2d(&mut app, Vec2::new(0.1, 0.0), 2);
-
-    let mut contacted = false;
-    for _ in 0..30 {
+    let a = spawn_filtered_body_2d(&mut app, Vec2::ZERO, 0, u32::MAX);
+    let b = spawn_filtered_body_2d(&mut app, Vec2::new(0.1, 0.0), 4, u32::MAX);
+    for _ in 0..10 {
         app.update();
-        if pair_in_collision_events_2d(&app, a, b) {
-            contacted = true;
-            break;
-        }
+        assert!(!pair_in_contact_2d(&app, a, b));
     }
-    assert!(
-        contacted,
-        "with no authored matrix, 2D layers must collide as before"
-    );
 }
-
-#[test]
-fn exclusive_simulate_applies_authored_matrix_2d() {
-    use acacia_ecs::tags::CollisionMatrices;
-    use acacia_physics2d::resources::SimulationMode2D;
-
-    let mut app = make_app();
-    app.world.resource_mut::<PhysicsConfig2D>().simulation_mode = SimulationMode2D::Script;
-    let mut bridge = CollisionMatrices::default();
-    bridge.matrix_2d[1] = !(1 << 2);
-    bridge.matrix_2d[2] = !(1 << 1);
-    app.world.insert_resource(bridge);
-
-    spawn_layered_body_2d(&mut app, Vec2::ZERO, 1);
-    spawn_layered_body_2d(&mut app, Vec2::new(0.1, 0.0), 2);
-
-    // The exclusive simulate path must pull the bridge into the runtime
-    // matrix before building colliders.
-    app.physics2d_simulate(0.016);
-
-    let matrix = app.world.resource::<CollisionMatrix2D>();
-    assert!(
-        !matrix.can_collide(1, 2),
-        "exclusive path must apply the authored matrix"
-    );
-}
-
 // Silence unused-import warnings for the trait-imported-for-tests pattern.
 #[allow(dead_code)]
 fn _ext_compile_check(app: &mut App, _: PhysicsHit2D, _: OverlapHit2D) {
@@ -189,4 +120,17 @@ fn _ext_compile_check(app: &mut App, _: PhysicsHit2D, _: OverlapHit2D) {
         1.0,
         PhysicsQuery2D::default(),
     );
+}
+
+#[test]
+fn exclusive_simulate_uses_collider_filters() {
+    let mut app = make_app();
+    app.world.resource_mut::<PhysicsConfig2D>().simulation_mode =
+        acacia_physics2d::SimulationMode2D::Script;
+    let a = spawn_filtered_body_2d(&mut app, Vec2::ZERO, 2, 4);
+    let b = spawn_filtered_body_2d(&mut app, Vec2::new(0.1, 0.0), 4, 0);
+    for _ in 0..10 {
+        app.physics2d_simulate(0.016);
+        assert!(!pair_in_contact_2d(&app, a, b));
+    }
 }

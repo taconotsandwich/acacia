@@ -49,7 +49,6 @@ typedef struct acacia_intent_entry acacia_intent_entry;
 typedef struct acacia_control_value acacia_control_value;
 typedef struct acacia_joint acacia_joint;
 typedef struct acacia_joint2_d acacia_joint2_d;
-typedef struct acacia_layers2_d acacia_layers2_d;
 typedef struct acacia_light acacia_light;
 typedef struct acacia_audio_play_options acacia_audio_play_options;
 typedef struct acacia_light2_d acacia_light2_d;
@@ -239,7 +238,6 @@ struct acacia_light {
     float range;
     float inner_angle;
     float outer_angle;
-    uint8_t enabled;
 };
 
 struct acacia_b_vec3 {
@@ -268,7 +266,6 @@ struct acacia_b_vec2 {
 struct acacia_mesh_renderer {
     acacia_asset_ref_t material;
     uint16_t sort_order;
-    uint8_t enabled;
     uint8_t sort_layer;
     uint8_t casts_shadows;
 };
@@ -289,7 +286,6 @@ struct acacia_billboard_renderer {
     float size_x;
     float size_y;
     uint16_t sort_order;
-    uint8_t enabled;
     uint8_t sort_layer;
 };
 
@@ -332,10 +328,6 @@ struct acacia_spatial_handle {
 struct acacia_bvh_handle {
     uint32_t index;
     uint32_t generation;
-};
-
-struct acacia_layers2_d {
-    uint32_t bits;
 };
 
 struct acacia_nav_mesh_bake_settings_ffi {
@@ -622,7 +614,6 @@ struct acacia_camera3_d {
     int32_t priority;
     uint64_t target_texture;
     uint32_t culling_mask;
-    uint8_t enabled;
     acacia_projection_type projection_type;
     acacia_camera_clear_mode clear_mode;
     acacia_camera_render_type render_type;
@@ -694,7 +685,6 @@ struct acacia_light2_d {
     float falloff;
     float direction_x;
     float direction_y;
-    uint8_t enabled;
 };
 
 struct acacia_decal {
@@ -702,7 +692,6 @@ struct acacia_decal {
     int32_t priority;
     uint32_t layer_mask;
     uint8_t channels;
-    uint8_t enabled;
 };
 
 struct acacia_ffi_replication_bridge_lease {
@@ -722,6 +711,8 @@ struct acacia_vec2 {
 };
 
 struct acacia_collider_props2_d {
+    uint32_t collision_membership;
+    uint32_t collision_mask;
     acacia_vec2 offset;
     float density;
     float contact_skin;
@@ -763,6 +754,8 @@ struct acacia_nearest_result {
 };
 
 struct acacia_collider_props {
+    uint32_t collision_membership;
+    uint32_t collision_mask;
     acacia_vec3 offset;
     float friction;
     float restitution;
@@ -862,7 +855,6 @@ struct acacia_camera2_d {
     uint64_t target_texture;
     uint32_t culling_mask;
     int32_t priority;
-    uint8_t enabled;
     uint8_t clear_mode;
 };
 
@@ -1110,8 +1102,6 @@ acacia_status_code acacia_animator3d_set_graph(acacia_entity entity, const uint8
 acacia_status_code acacia_animator3d_graph(acacia_entity entity, uint8_t* out_asset_id_ptr);
 acacia_status_code acacia_animator3d_get_speed(acacia_entity entity, float* out);
 acacia_status_code acacia_animator3d_set_speed(acacia_entity entity, float speed);
-acacia_status_code acacia_animator3d_get_enabled(acacia_entity entity, uint8_t* out);
-acacia_status_code acacia_animator3d_set_enabled(acacia_entity entity, uint8_t enabled);
 acacia_status_code acacia_animator3d_get_root_motion_mode(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_animator3d_set_root_motion_mode(acacia_entity entity, uint8_t mode);
 acacia_status_code acacia_animator3d_get_root_motion_delta(acacia_entity entity, acacia_root_motion_delta* out);
@@ -1423,6 +1413,8 @@ acacia_status_code acacia_entity_add_instance(acacia_entity entity, acacia_compo
 int32_t acacia_entity_get_instance_count(acacia_entity entity, acacia_component_type_id type_id);
 acacia_status_code acacia_entity_get_instance(acacia_entity entity, acacia_component_type_id type_id, int32_t instance_index, uint8_t* out_buf, uint32_t buf_len);
 acacia_status_code acacia_entity_remove_instance(acacia_entity entity, acacia_component_type_id type_id, int32_t extra_index);
+acacia_status_code acacia_component_get_enabled(acacia_entity entity, uint32_t kind, uint8_t* out_enabled);
+acacia_status_code acacia_component_set_enabled(acacia_entity entity, uint32_t kind, uint8_t enabled);
 acacia_status_code acacia_compute_shader_instantiate(uint64_t asset_handle, uint64_t* out_handle);
 acacia_status_code acacia_compute_shader_find_kernel(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, int32_t* out_index);
 acacia_status_code acacia_compute_shader_set_float(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, float value);
@@ -1455,15 +1447,12 @@ acacia_status_code acacia_entity_destroy(acacia_entity entity);
 acacia_status_code acacia_entity_destroy_batch(const acacia_entity* entities, acacia_status_code* statuses, size_t count);
 uint8_t acacia_entity_is_alive(acacia_entity entity);
 acacia_status_code acacia_entity_is_alive_batch(const acacia_entity* entities, uint8_t* out_values, size_t count);
-int32_t acacia_entity_get_tag(acacia_entity entity, uint8_t* out_buf, int32_t buf_len);
-acacia_status_code acacia_entity_set_tag(acacia_entity entity, const uint8_t* tag_ptr, int32_t tag_len);
-int32_t acacia_entity_get_layer(acacia_entity entity);
-acacia_status_code acacia_entity_set_layer(acacia_entity entity, int32_t layer);
+uint32_t acacia_entity_get_render_layers(acacia_entity entity);
+acacia_status_code acacia_entity_set_render_layers(acacia_entity entity, uint32_t mask);
 acacia_status_code acacia_entity_destroy_deferred(acacia_entity entity, float delay_seconds);
 int32_t acacia_get_last_error(uint8_t* buf, int32_t buf_len);
 void acacia_clear_error(void);
 acacia_entity acacia_find_entity_by_name(const uint8_t* name_ptr, int32_t name_len);
-int32_t acacia_find_entities_by_tag(const uint8_t* tag_ptr, int32_t tag_len, acacia_entity* out_buf, int32_t buf_len);
 int32_t acacia_graphics_snapshot(uint8_t* out_buf, int32_t buf_len);
 acacia_entity acacia_entity_get_parent(acacia_entity entity);
 acacia_status_code acacia_entity_get_parent_batch(const acacia_entity* entities, acacia_entity* out_values, size_t count);
@@ -1550,18 +1539,11 @@ acacia_status_code acacia_joint_remove(acacia_entity entity);
 acacia_status_code acacia_joint_2d_get(acacia_entity entity, acacia_joint2_d* out);
 acacia_status_code acacia_joint_2d_set(acacia_entity entity, const acacia_joint2_d* data);
 acacia_status_code acacia_joint_2d_remove(acacia_entity entity);
-int32_t acacia_layer_get_by_name(const uint8_t* name_ptr, int32_t name_len);
-int32_t acacia_layer_get_name(int32_t layer, uint8_t* out_buf, int32_t buf_len);
-acacia_status_code acacia_entity_get_layers_2d(acacia_entity entity, acacia_layers2_d* out);
-acacia_status_code acacia_entity_set_layers_2d(acacia_entity entity, const acacia_layers2_d* data);
-acacia_status_code acacia_collision_matrix_2d_get(uint8_t layer_a, uint8_t layer_b, uint8_t* out);
-acacia_status_code acacia_collision_matrix_2d_set(uint8_t layer_a, uint8_t layer_b, uint8_t can_collide);
-acacia_status_code acacia_collision_matrix_2d_enable(uint8_t layer_a, uint8_t layer_b);
-acacia_status_code acacia_collision_matrix_2d_disable(uint8_t layer_a, uint8_t layer_b);
+int32_t acacia_layer_get_by_name(uint8_t domain, const uint8_t* name_ptr, int32_t name_len);
+int32_t acacia_layer_get_name(uint8_t domain, int32_t layer, uint8_t* out_buf, int32_t buf_len);
+acacia_status_code acacia_collision_preset_get(const uint8_t* ptr, int32_t len, uint32_t* membership, uint32_t* mask);
 acacia_status_code acacia_light_get(acacia_entity entity, acacia_light* out);
 acacia_status_code acacia_light_set(acacia_entity entity, const acacia_light* data);
-acacia_status_code acacia_line_renderer3d_get_enabled(acacia_entity entity, uint8_t* out);
-acacia_status_code acacia_line_renderer3d_set_enabled(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_line_renderer3d_set_point_count(acacia_entity entity, int32_t count);
 acacia_status_code acacia_line_renderer3d_set_position(acacia_entity entity, int32_t index, float x, float y, float z);
 acacia_status_code acacia_line_renderer3d_get_position(acacia_entity entity, int32_t index, float* out_x, float* out_y, float* out_z);
@@ -1787,15 +1769,9 @@ acacia_status_code acacia_node_destroy(acacia_entity entity);
 acacia_status_code acacia_node_destroy_batch(const acacia_entity* entities, acacia_status_code* statuses, size_t count);
 acacia_status_code acacia_node_destroy_deferred(acacia_entity entity, float delay_seconds);
 acacia_entity acacia_node_find_by_name(const uint8_t* name_ptr, int32_t name_len);
-int32_t acacia_node_find_by_tag(const uint8_t* tag_ptr, int32_t tag_len, acacia_entity* out_buf, int32_t buf_len);
 acacia_status_code acacia_node_find_by_id(const uint8_t* node_id_ptr, acacia_entity* out_entity);
 int32_t acacia_node_get_root_count(void);
 int32_t acacia_node_get_roots(acacia_entity* out_buf, int32_t buf_len);
-acacia_status_code acacia_node_group_add(acacia_entity entity, const uint8_t* group_ptr, int32_t group_len);
-acacia_status_code acacia_node_group_remove(acacia_entity entity, const uint8_t* group_ptr, int32_t group_len);
-uint8_t acacia_node_group_contains(acacia_entity entity, const uint8_t* group_ptr, int32_t group_len);
-int32_t acacia_node_find_by_group(const uint8_t* group_ptr, int32_t group_len, acacia_entity* out_buf, int32_t buf_len);
-acacia_status_code acacia_node_find_by_group_batch(const uint8_t* group_bytes, int32_t group_bytes_len, const int32_t* group_offsets, const int32_t* group_lens, acacia_entity* out_buf, int32_t* out_counts, int32_t nodes_per_group, size_t group_count);
 acacia_status_code acacia_node_load(const uint8_t* path_ptr, int32_t path_len, acacia_entity* out_root_entity, uint8_t* out_node_id);
 uint64_t acacia_node_load_async(const uint8_t* path_ptr, int32_t path_len);
 acacia_status_code acacia_node_unload(const uint8_t* node_id_ptr);
@@ -1810,6 +1786,11 @@ acacia_status_code acacia_node_load_dispose(uint64_t handle);
 acacia_status_code acacia_node_load_get_node_id(uint64_t handle, uint8_t* out);
 acacia_status_code acacia_node_load_get_root(const uint8_t* node_id_ptr, acacia_entity* out_root_entity);
 acacia_status_code acacia_node_clone(uint64_t source_entity, uint64_t parent_entity, uint8_t has_parent, float pos_x, float pos_y, float pos_z, float rot_x, float rot_y, float rot_z, float rot_w, uint8_t has_transform_3d, uint64_t* out_entity);
+acacia_status_code acacia_node_tags_change(acacia_entity entity, const uint8_t* ptr, int32_t len, uint8_t operation);
+int32_t acacia_node_tags_get(acacia_entity entity, uint8_t* out, int32_t capacity);
+int32_t acacia_node_tags_match(acacia_entity entity, const uint8_t* ptr, int32_t len, uint8_t mode, uint8_t matching);
+int32_t acacia_node_find_tags(const uint8_t* ptr, int32_t len, uint8_t mode, uint8_t matching, uint8_t activity, acacia_entity* out, int32_t capacity);
+acacia_status_code acacia_node_find_tags_batch(const uint8_t* bytes, int32_t len, const int32_t* offsets, const int32_t* lengths, uint8_t mode, uint8_t matching, uint8_t activity, acacia_entity* out, int32_t* counts, int32_t stride, size_t count);
 uint64_t acacia_node_asset_load_ref(const uint8_t* asset_id_ptr);
 acacia_status_code acacia_node_asset_unload(uint64_t handle);
 acacia_status_code acacia_node_asset_root_dimension(uint64_t handle, uint8_t* out_dimension);
@@ -1874,9 +1855,6 @@ acacia_status_code acacia_physics_debug_set_enabled(uint8_t enabled);
 acacia_status_code acacia_physics_debug_set_flags(uint32_t flags);
 acacia_status_code acacia_profiler_begin_scope(const uint8_t* name_ptr, uint32_t name_len);
 acacia_status_code acacia_profiler_end_scope(void);
-acacia_status_code acacia_query_begin(const acacia_component_type_id* type_ids, uint32_t type_count, uint32_t* out_handle);
-uint8_t acacia_query_next_archetype(uint32_t handle, const uint8_t** out_ptrs, uint32_t* out_sizes, uint32_t* out_count);
-void acacia_query_end(uint32_t handle);
 int32_t acacia_render_pipeline_get_feature_count(void);
 int32_t acacia_render_pipeline_get_feature_id(int32_t index, uint8_t* out_buf, int32_t buf_len);
 int32_t acacia_render_pipeline_get_feature_name(int32_t index, uint8_t* out_buf, int32_t buf_len);
@@ -1930,6 +1908,7 @@ acacia_status_code acacia_script_set_execution_order(acacia_script_type_id type_
 acacia_status_code acacia_script_set_lifecycle_descriptor(acacia_script_type_id type_id, uint16_t callback_bit, uint8_t access_mode, const uint64_t* read_keys, int32_t read_key_count, const uint64_t* write_keys, int32_t write_key_count);
 acacia_status_code acacia_script_set_required_components(acacia_script_type_id type_id, const uint64_t* component_ids, int32_t count);
 acacia_status_code acacia_field_map_load(const uint8_t* path_ptr, int32_t path_len);
+acacia_status_code acacia_script_get_enabled(acacia_entity entity, acacia_script_type_id type_id, uint64_t attachment_identity, uint8_t* out_enabled);
 acacia_status_code acacia_render2d_sprite_renderer_set_sprite(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_render2d_sprite_renderer_get_sprite(acacia_entity entity, uint8_t* out_asset_id_ptr);
 acacia_status_code acacia_render2d_sprite_renderer_set_color(acacia_entity entity, const acacia_ffi_color* color);
@@ -1992,8 +1971,6 @@ uint64_t acacia_time_get_fixed_tick_count(void);
 double acacia_time_get_elapsed(void);
 float acacia_time_get_scale(void);
 acacia_status_code acacia_time_set_scale(float scale);
-acacia_status_code acacia_trail_renderer3d_get_enabled(acacia_entity entity, uint8_t* out);
-acacia_status_code acacia_trail_renderer3d_set_enabled(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_trail_renderer3d_set_time(acacia_entity entity, float time);
 acacia_status_code acacia_trail_renderer3d_set_min_vertex_distance(acacia_entity entity, float distance);
 acacia_status_code acacia_trail_renderer3d_set_start_width(acacia_entity entity, float width);

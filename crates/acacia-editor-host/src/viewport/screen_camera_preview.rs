@@ -145,22 +145,9 @@ impl ViewportRenderer {
 
     #[cfg(feature = "editor-package-acacia-ui")]
     fn screen_camera_authoring_preview_rect_3d(&self) -> Option<(Entity, [i32; 4])> {
-        let mut active = None;
-        self.app
-            .world
-            .for_each_instance::<Camera3D>(|entity, camera| {
-                if entity != self.camera
-                    && active
-                        .as_ref()
-                        .is_none_or(|(_, priority)| camera.priority >= *priority)
-                {
-                    active = Some((entity, camera.priority));
-                }
-            });
-        active.and_then(|(entity, _)| {
-            self.screen_camera_authoring_rect_for_3d_target(entity)
-                .map(|rect| (entity, rect))
-        })
+        let (entity, _) = self.active_camera3d()?;
+        self.screen_camera_authoring_rect_for_3d_target(entity)
+            .map(|rect| (entity, rect))
     }
 
     #[cfg(feature = "editor-package-acacia-ui")]

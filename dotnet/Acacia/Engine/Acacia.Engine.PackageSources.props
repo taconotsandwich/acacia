@@ -82,13 +82,18 @@
     <Compile Include="Http/NativeHttpRequestCancellations.cs" />
     <Compile Include="Http/NativeHttpServerBackend.Pump.cs" />
     <Compile Include="Http/ServerHttp.cs" />
+    <Compile Include="IEnableableComponent.cs" />
     <Compile Include="IHandle.cs" />
     <Compile Include="ILifecycle.cs" />
     <Compile Include="InspectorNameAttribute.cs" />
     <Compile Include="InspectorOrderAttribute.cs" />
     <Compile Include="InvalidEntityException.cs" />
-    <Compile Include="LayerMask.cs" />
-    <Compile Include="LayerSettings.cs" />
+    <Compile Include="LayerNameLookup.cs" />
+    <Compile Include="RenderLayerMask.cs" />
+    <Compile Include="PhysicsLayerMask.cs" />
+    <Compile Include="CollisionFilter.cs" />
+    <Compile Include="RenderLayerSettings.cs" />
+    <Compile Include="CollisionSettings.cs" />
     <Compile Include="ManagedAbi.cs" />
     <Compile Include="ManagedComponentKinds.g.cs" />
     <Compile Include="ManagedSha256.cs" />
@@ -123,7 +128,6 @@
     <Compile Include="Profiler.cs" />
     <Compile Include="ProjectSettings.cs" />
     <Compile Include="ProjectSettingsAttribute.cs" />
-    <Compile Include="QueryEnumerator.cs" />
     <Compile Include="RangeAttribute.cs" />
     <Compile Include="ReferenceAttachment.cs" />
     <Compile Include="ReferenceAttribute.cs" />
@@ -193,7 +197,9 @@
     <Compile Include="Serialization/UuidConvert.cs" />
     <Compile Include="SerializeFieldAttribute.cs" />
     <Compile Include="SpawnOptions.cs" />
-    <Compile Include="TagAttribute.cs" />
+    <Compile Include="TagQuery.cs" />
+    <Compile Include="TagSettings.cs" />
+    <Compile Include="Node.Tags.cs" />
     <Compile Include="Time.cs" />
     <Compile Include="TooltipAttribute.cs" />
     <Compile Include="Transform2D.WorldTransform.cs" />
@@ -206,6 +212,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D'))))">
     <Compile Include="Animation2D/AnimationClip2D.cs" />
     <Compile Include="Animation2D/Animator2D.cs" />
+    <Compile Include="Enablement/Animator2D.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))))">
     <Compile Include="Animation/AnimationCurve.cs" />
@@ -215,6 +222,7 @@
     <Compile Include="Animation3D/AnimationGraph.cs" />
     <Compile Include="Animation3D/Animator3D.Graph.cs" />
     <Compile Include="Animation3D/Animator3D.cs" />
+    <Compile Include="Enablement/Animator3D.g.cs" />
     <Compile Include="Animation3D/MontageHandle.cs" />
     <Compile Include="Animation3D/RootMotionMode.cs" />
   </ItemGroup>
@@ -239,7 +247,9 @@
     <Compile Include="AudioGuards.cs" />
     <Compile Include="AudioInterop.cs" />
     <Compile Include="AudioListener2D.cs" />
+    <Compile Include="Enablement/AudioListener2D.g.cs" />
     <Compile Include="AudioListener3D.cs" />
+    <Compile Include="Enablement/AudioListener3D.g.cs" />
     <Compile Include="AudioMarker.cs" />
     <Compile Include="AudioMixer.cs" />
     <Compile Include="AudioMixerSettings.cs" />
@@ -249,7 +259,9 @@
     <Compile Include="AudioSnapshotAsset.cs" />
     <Compile Include="AudioSnapshots.cs" />
     <Compile Include="AudioSource2D.cs" />
+    <Compile Include="Enablement/AudioSource2D.g.cs" />
     <Compile Include="AudioSource3D.cs" />
+    <Compile Include="Enablement/AudioSource3D.g.cs" />
     <Compile Include="AudioSpatializer.cs" />
     <Compile Include="AudioStatus.cs" />
     <Compile Include="AudioTypes.cs" />
@@ -302,6 +314,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH'))))">
     <Compile Include="Cloth.cs" />
+    <Compile Include="Enablement/Cloth.g.cs" />
     <Compile Include="ClothSkinningCoefficient.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS'))))">
@@ -344,18 +357,25 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D'))))">
     <Compile Include="Lighting2D/AmbientLight2D.cs" />
+    <Compile Include="Enablement/AmbientLight2D.g.cs" />
     <Compile Include="Lighting2D/DirectionalLight2D.cs" />
+    <Compile Include="Enablement/DirectionalLight2D.g.cs" />
     <Compile Include="Lighting2D/FfiLight2D.cs" />
     <Compile Include="Lighting2D/NativeMethodsLight2D.cs" />
     <Compile Include="Lighting2D/PointLight2D.cs" />
+    <Compile Include="Enablement/PointLight2D.g.cs" />
     <Compile Include="Lighting2D/ShadowCaster2D.cs" />
+    <Compile Include="Enablement/ShadowCaster2D.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D'))))">
     <Compile Include="Navigation2D/NavMesh2D.cs" />
     <Compile Include="Navigation2D/NavMeshAgent2D.cs" />
+    <Compile Include="Enablement/NavMeshAgent2D.g.cs" />
     <Compile Include="Navigation2D/NavMeshHit2D.cs" />
     <Compile Include="Navigation2D/NavMeshObstacle2D.cs" />
+    <Compile Include="Enablement/NavMeshObstacle2D.g.cs" />
     <Compile Include="Navigation2D/NavMeshSurface2D.cs" />
+    <Compile Include="Enablement/NavMeshSurface2D.g.cs" />
     <Compile Include="Navigation2D/NavPath2D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D'))))">
@@ -368,9 +388,12 @@
     <Compile Include="Navigation/TiledNavMesh3D.cs" />
     <Compile Include="Navigation3D/NavMesh3D.cs" />
     <Compile Include="Navigation3D/NavMeshAgent3D.cs" />
+    <Compile Include="Enablement/NavMeshAgent3D.g.cs" />
     <Compile Include="Navigation3D/NavMeshHit3D.cs" />
     <Compile Include="Navigation3D/NavMeshObstacle3D.cs" />
+    <Compile Include="Enablement/NavMeshObstacle3D.g.cs" />
     <Compile Include="Navigation3D/NavMeshSurface3D.cs" />
+    <Compile Include="Enablement/NavMeshSurface3D.g.cs" />
     <Compile Include="Navigation3D/NavPath3D.cs" />
     <Compile Include="OffMeshLinkData.cs" />
     <Compile Include="TiledNavMeshTestHelpers.cs" />
@@ -404,6 +427,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D'))))">
     <Compile Include="Particles2D/ParticleSystem2D.cs" />
+    <Compile Include="Enablement/ParticleSystem2D.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))))">
     <Compile Include="ParticleEventNativeMethods.cs" />
@@ -412,6 +436,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))))">
     <Compile Include="Particles3D/ParticleSystem3D.cs" />
+    <Compile Include="Enablement/ParticleSystem3D.g.cs" />
     <Compile Include="Particles3D/ParticleSystemRenderer3D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE'))))">
@@ -430,28 +455,34 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D'))))">
     <Compile Include="CharacterController2D.cs" />
+    <Compile Include="Enablement/CharacterController2D.g.cs" />
     <Compile Include="Collider2D.cs" />
+    <Compile Include="Enablement/Collider2D.g.cs" />
     <Compile Include="DistanceJoint2D.cs" />
     <Compile Include="FixedJoint2D.cs" />
     <Compile Include="Joint2D.cs" />
-    <Compile Include="Layers2D.cs" />
+    <Compile Include="Enablement/Joint2D.g.cs" />
     <Compile Include="Physics2D.cs" />
     <Compile Include="PhysicsSettings2D.cs" />
     <Compile Include="PrismaticJoint2D.cs" />
     <Compile Include="RevoluteJoint2D.cs" />
     <Compile Include="Rigidbody2D.cs" />
+    <Compile Include="Enablement/Rigidbody2D.g.cs" />
     <Compile Include="SpringJoint2D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D'))))">
     <Compile Include="BoxCollider3D.cs" />
     <Compile Include="CapsuleCollider3D.cs" />
     <Compile Include="CharacterController3D.cs" />
+    <Compile Include="Enablement/CharacterController3D.g.cs" />
     <Compile Include="Collider3D.cs" />
+    <Compile Include="Enablement/Collider3D.g.cs" />
     <Compile Include="ConeCollider3D.cs" />
     <Compile Include="CylinderCollider3D.cs" />
     <Compile Include="FixedJoint3D.cs" />
     <Compile Include="HeightfieldCollider3D.cs" />
     <Compile Include="Joint3D.cs" />
+    <Compile Include="Enablement/Joint3D.g.cs" />
     <Compile Include="MeshCollider3D.cs" />
     <Compile Include="Physics3D.cs" />
     <Compile Include="PhysicsHit3D.cs" />
@@ -460,6 +491,7 @@
     <Compile Include="PrismaticJoint3D.cs" />
     <Compile Include="RevoluteJoint3D.cs" />
     <Compile Include="Rigidbody3D.cs" />
+    <Compile Include="Enablement/Rigidbody3D.g.cs" />
     <Compile Include="RopeJoint3D.cs" />
     <Compile Include="SphereCollider3D.cs" />
     <Compile Include="SphericalJoint3D.cs" />
@@ -475,10 +507,12 @@
     <Compile Include="Rendering/GraphicsRuntimeInfoJson.cs" />
     <Compile Include="Rendering/RenderTexture.cs" />
     <Compile Include="Rendering/Renderer.cs" />
+    <Compile Include="Enablement/Renderer.g.cs" />
     <Compile Include="Rendering/Texture.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D'))))">
     <Compile Include="Cameras2D/Camera2D.cs" />
+    <Compile Include="Enablement/Camera2D.g.cs" />
     <Compile Include="Rendering/Sprite.cs" />
     <Compile Include="Rendering/TextureAtlas.cs" />
     <Compile Include="Rendering2D/AcaciaRenderPipeline.RendererTypes2D.cs" />
@@ -494,9 +528,13 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
     <Compile Include="Cameras3D/Camera3D.cs" />
+    <Compile Include="Enablement/Camera3D.g.cs" />
     <Compile Include="Lighting3D/DirectionalLight3D.cs" />
+    <Compile Include="Enablement/DirectionalLight3D.g.cs" />
     <Compile Include="Lighting3D/PointLight3D.cs" />
+    <Compile Include="Enablement/PointLight3D.g.cs" />
     <Compile Include="Lighting3D/SpotLight3D.cs" />
+    <Compile Include="Enablement/SpotLight3D.g.cs" />
     <Compile Include="Rendering/AssetServerRender3DAssets.cs" />
     <Compile Include="Rendering/LitMaterial.cs" />
     <Compile Include="Rendering/Material.cs" />
@@ -510,6 +548,7 @@
     <Compile Include="Rendering3D/AcaciaRenderPipeline.RendererTypes3D.cs" />
     <Compile Include="Rendering3D/BillboardRenderer.cs" />
     <Compile Include="Rendering3D/Decal.cs" />
+    <Compile Include="Enablement/Decal.g.cs" />
     <Compile Include="Rendering3D/LineRenderer3D.cs" />
     <Compile Include="Rendering3D/MeshFilter3D.cs" />
     <Compile Include="Rendering3D/MeshRenderer3D.cs" />
@@ -528,6 +567,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP'))))">
     <Compile Include="Tilemap2D/Tilemap2D.cs" />
+    <Compile Include="Enablement/Tilemap2D.g.cs" />
     <Compile Include="Tilemap2D/TilemapAssets.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE'))))">
@@ -584,11 +624,13 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
     <Compile Include="UI/FontAsset.cs" />
     <Compile Include="UI/TextRenderer.cs" />
+    <Compile Include="Enablement/TextRenderer.g.cs" />
     <Compile Include="UI/UIActionBatch.cs" />
     <Compile Include="UI/UIActionBatchDecoder.cs" />
     <Compile Include="UI/UIActionEvent.cs" />
     <Compile Include="UI/UIAssets.cs" />
     <Compile Include="UI/UICanvas.cs" />
+    <Compile Include="Enablement/UICanvas.g.cs" />
     <Compile Include="UI/UICollectionRecord.cs" />
     <Compile Include="UI/UIIdentity.cs" />
     <Compile Include="UI/UIPresentation.cs" />

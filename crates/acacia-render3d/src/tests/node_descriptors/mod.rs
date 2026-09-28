@@ -30,28 +30,21 @@ field 0 material
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 1 enabled
-  id 6cb39c95-0f0e-5df2-b68d-98c57f838831
-  type Bool
-  display Enabled
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 2 priority
+field 1 priority
   id 74001435-df01-5ae2-af9e-4b66dfff1e11
   type I32
   display Priority
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 3 layer_mask
+field 2 layer_mask
   id 3aeccf2d-923d-5f58-9123-c2313bdfd88b
   type U32
   display Layer Mask
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 4 channels
+field 3 channels
   id b5f96965-f1bc-51c8-b8c4-eb270bc47853
   type U32
   display Channels
@@ -65,7 +58,6 @@ field 4 channels
 const DECAL_DEFAULT_VALUE_PIN: &str = "\
 table
   channels = int 7
-  enabled = bool true
   layer_mask = int 4294967295
   material = string \"00000000-0000-0000-0000-000000000000\"
   priority = int 0
@@ -124,7 +116,7 @@ fn skinned_mesh_renderer_authored_default_is_unchanged() {
 #[test]
 fn skinned_mesh_renderer_descriptor_round_trips_as_a_marker() {
     let mut world = World::new();
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_enableable_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     let mut registry = NodeComponentRegistry::new();
     register_skinned_mesh_renderer_descriptor(&mut registry);
 
@@ -152,7 +144,7 @@ fn skinned_mesh_renderer_descriptor_round_trips_as_a_marker() {
 #[test]
 fn decal_descriptor_round_trips_runtime_component() {
     let mut world = World::new();
-    world.register_component::<Decal>("Decal");
+    world.register_enableable_component::<Decal>("Decal");
     let mut registry = NodeComponentRegistry::new();
     register_decal_descriptor(&mut registry);
 
@@ -201,7 +193,7 @@ fn decal_descriptor_round_trips_runtime_component() {
 #[test]
 fn decal_channels_reject_bits_beyond_a_byte() {
     let mut world = World::new();
-    world.register_component::<Decal>("Decal");
+    world.register_enableable_component::<Decal>("Decal");
     let mut registry = NodeComponentRegistry::new();
     register_decal_descriptor(&mut registry);
 
@@ -219,6 +211,33 @@ fn decal_channels_reject_bits_beyond_a_byte() {
         "component deserialization error: Decal: field 'channels' must be between 0 and 255"
     );
     assert!(world.get_component::<Decal>(entity).is_none());
+}
+
+/// A freshly added `BillboardRenderer` starts with no material, so the
+/// authored default is the same on every call.
+#[test]
+fn billboard_renderer_authored_default_has_no_material() {
+    let mut registry = NodeComponentRegistry::new();
+    register_billboard_renderer_descriptor(&mut registry);
+    let default_fn = registry
+        .get_by_name("BillboardRenderer")
+        .unwrap()
+        .default_fn
+        .clone()
+        .expect("BillboardRenderer has an authored default");
+
+    let first = default_fn().unwrap();
+    let nil = AssetId::NIL.to_string();
+
+    assert_eq!(
+        first
+            .as_table()
+            .unwrap()
+            .get("material")
+            .and_then(acacia_binary::Value::as_str),
+        Some(nil.as_str())
+    );
+    assert_eq!(first, default_fn().unwrap());
 }
 
 #[test]

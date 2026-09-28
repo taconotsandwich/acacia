@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform2D, World};
+use acacia_ecs::{Active, GlobalTransform2D, World};
 
 use crate::camera2d::Camera2D;
 
@@ -27,9 +27,6 @@ struct CameraSelector2D<T> {
 
 impl<T> CameraSelector2D<T> {
     fn consider(&mut self, entity: Entity, camera: Camera2D, value: T) {
-        if !camera.enabled {
-            return;
-        }
         if self
             .selected
             .as_ref()
@@ -63,7 +60,7 @@ pub fn select_active_camera2d<T>(
 /// Select the active enabled `Camera2D`, without requiring a transform.
 pub fn active_camera2d(world: &World) -> Option<(Entity, Camera2D)> {
     let mut selector = CameraSelector2D { selected: None };
-    world.query_each::<(Entity, &Camera2D), ()>(|(entity, camera)| {
+    world.query_each::<(Entity, &Camera2D), Active, ()>(|(entity, camera)| {
         selector.consider(entity, *camera, ());
     });
     selector
@@ -76,7 +73,7 @@ pub fn active_camera2d_with_transform(
     world: &World,
 ) -> Option<(Entity, Camera2D, GlobalTransform2D)> {
     let mut selector = CameraSelector2D { selected: None };
-    world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), ()>(
+    world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), Active, ()>(
         |(entity, camera, transform)| selector.consider(entity, *camera, *transform),
     );
     selector.finish()

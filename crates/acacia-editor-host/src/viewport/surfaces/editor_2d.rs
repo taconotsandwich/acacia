@@ -17,8 +17,7 @@ impl ViewportRenderer {
     pub(in crate::viewport) fn editor_2d_view_active(&self) -> bool {
         self.app
             .world
-            .get_component::<acacia_render2d::Camera2D>(self.editor_camera_2d)
-            .is_some_and(|camera| camera.enabled)
+            .is_component_enabled::<acacia_render2d::Camera2D>(self.editor_camera_2d)
     }
 
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
@@ -82,12 +81,14 @@ impl ViewportRenderer {
             .map(|(_, camera, _)| camera.background_color)
             .unwrap_or(EDITOR_CAMERA_CLEAR_COLOR);
 
+        self.app
+            .world
+            .set_component_enabled::<acacia_render2d::Camera2D>(self.editor_camera_2d, true);
         if let Some(camera) = self
             .app
             .world
             .get_component_mut::<acacia_render2d::Camera2D>(self.editor_camera_2d)
         {
-            camera.enabled = true;
             camera.priority = 10_000;
             camera.zoom = zoom;
             camera.background_color = background;
@@ -108,13 +109,9 @@ impl ViewportRenderer {
 
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(in crate::viewport) fn disable_editor_camera_2d(&mut self) {
-        if let Some(camera) = self
-            .app
+        self.app
             .world
-            .get_component_mut::<acacia_render2d::Camera2D>(self.editor_camera_2d)
-        {
-            camera.enabled = false;
-        }
+            .set_component_enabled::<acacia_render2d::Camera2D>(self.editor_camera_2d, false);
     }
 
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
@@ -127,7 +124,7 @@ impl ViewportRenderer {
             .world
             .get_component::<acacia_render2d::Camera2D>(self.editor_camera_2d)
             .map(|camera| *camera)?;
-        if !camera.enabled {
+        if !self.editor_2d_view_active() {
             return None;
         }
         let position = self

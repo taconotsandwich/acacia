@@ -422,12 +422,12 @@ enabled = false
     let parsed =
         acacia_scripting_core::field_tlv::decode_value_table(&pending.scripts["EnabledAI"])
             .unwrap();
-    assert!(!parsed.contains_key(crate::file::SCRIPT_METADATA_TABLE));
+    assert!(!parsed.contains_key(crate::file::COMPONENT_METADATA_TABLE));
     let parsed =
         acacia_scripting_core::field_tlv::decode_value_table(&pending.scripts["DisabledAI"])
             .unwrap();
     assert_eq!(parsed["Speed"], acacia_binary::Value::Float(7.0));
-    assert!(!parsed.contains_key(crate::file::SCRIPT_METADATA_TABLE));
+    assert!(!parsed.contains_key(crate::file::COMPONENT_METADATA_TABLE));
 }
 
 #[cfg(feature = "scripting")]

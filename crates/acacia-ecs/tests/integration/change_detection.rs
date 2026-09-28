@@ -7,7 +7,7 @@ use acacia_ecs::resource::Resource;
 use acacia_ecs::schedule::{Phase, Schedule};
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::world::World;
-use acacia_ecs::ChangeReader;
+use acacia_ecs::{Active, ChangeReader, IncludeInactive};
 
 // ---------------------------------------------------------------------------
 // Shared test resources
@@ -30,13 +30,16 @@ impl Resource for Log {}
 #[test]
 fn later_phase_sees_earlier_phase_changes() {
     let _test_context = crate::test_context();
-    fn mutate_health(mut query: Query<&mut Health>) {
+    fn mutate_health(mut query: Query<&mut Health, Active>) {
         for h in query.iter_mut() {
             h.hp = 999;
         }
     }
 
-    fn detect_changed(query: Query<&Health, Changed<Health>>, mut counter: ResMut<Counter>) {
+    fn detect_changed(
+        query: Query<&Health, Active, Changed<Health>>,
+        mut counter: ResMut<Counter>,
+    ) {
         for _h in query.iter() {
             counter.value += 1;
         }
@@ -67,13 +70,13 @@ fn later_phase_sees_earlier_phase_changes() {
 #[test]
 fn one_reader_does_not_advance_another() {
     let _test_context = crate::test_context();
-    fn mutate_health(mut query: Query<&mut Health>) {
+    fn mutate_health(mut query: Query<&mut Health, Active>) {
         for h in query.iter_mut() {
             h.hp = 42;
         }
     }
 
-    fn first_reader(query: Query<&Health, Changed<Health>>, mut log: ResMut<Log>) {
+    fn first_reader(query: Query<&Health, Active, Changed<Health>>, mut log: ResMut<Log>) {
         let mut count = 0;
         for _h in query.iter() {
             count += 1;
@@ -81,7 +84,7 @@ fn one_reader_does_not_advance_another() {
         log.entries.push(format!("first_reader:{}", count));
     }
 
-    fn second_reader(query: Query<&Health, Changed<Health>>, mut log: ResMut<Log>) {
+    fn second_reader(query: Query<&Health, Active, Changed<Health>>, mut log: ResMut<Log>) {
         let mut count = 0;
         for _h in query.iter() {
             count += 1;
@@ -122,13 +125,13 @@ fn one_reader_does_not_advance_another() {
 #[test]
 fn changed_filter_cursor_advances_after_system_runs() {
     let _test_context = crate::test_context();
-    fn mutate_health(mut query: Query<&mut Health>) {
+    fn mutate_health(mut query: Query<&mut Health, Active>) {
         for h in query.iter_mut() {
             h.hp += 1;
         }
     }
 
-    fn count_changed(query: Query<&Health, Changed<Health>>, mut counter: ResMut<Counter>) {
+    fn count_changed(query: Query<&Health, Active, Changed<Health>>, mut counter: ResMut<Counter>) {
         for _h in query.iter() {
             counter.value += 1;
         }
@@ -175,7 +178,7 @@ fn added_filter_reader_isolation() {
         );
     }
 
-    fn first_added_reader(query: Query<&Position, Added<Position>>, mut log: ResMut<Log>) {
+    fn first_added_reader(query: Query<&Position, Active, Added<Position>>, mut log: ResMut<Log>) {
         let mut count = 0;
         for _pos in query.iter() {
             count += 1;
@@ -183,7 +186,7 @@ fn added_filter_reader_isolation() {
         log.entries.push(format!("first_added:{}", count));
     }
 
-    fn second_added_reader(query: Query<&Position, Added<Position>>, mut log: ResMut<Log>) {
+    fn second_added_reader(query: Query<&Position, Active, Added<Position>>, mut log: ResMut<Log>) {
         let mut count = 0;
         for _pos in query.iter() {
             count += 1;
@@ -219,7 +222,7 @@ fn added_filter_reader_isolation() {
 #[test]
 fn reader_sees_nothing_on_second_run_without_new_changes() {
     let _test_context = crate::test_context();
-    fn mutate_once(mut query: Query<&mut Health>, counter: ResMut<Counter>) {
+    fn mutate_once(mut query: Query<&mut Health, Active>, counter: ResMut<Counter>) {
         if counter.value == 0 {
             for h in query.iter_mut() {
                 h.hp = 42;
@@ -227,7 +230,10 @@ fn reader_sees_nothing_on_second_run_without_new_changes() {
         }
     }
 
-    fn detect_changed(query: Query<&Health, Changed<Health>>, mut counter: ResMut<Counter>) {
+    fn detect_changed(
+        query: Query<&Health, Active, Changed<Health>>,
+        mut counter: ResMut<Counter>,
+    ) {
         for _h in query.iter() {
             counter.value += 1;
         }
@@ -263,14 +269,14 @@ fn reader_sees_nothing_on_second_run_without_new_changes() {
 #[test]
 fn changed_across_multiple_archetypes() {
     let _test_context = crate::test_context();
-    fn mutate_in_early(mut query: Query<&mut Health>) {
+    fn mutate_in_early(mut query: Query<&mut Health, Active>) {
         for h in query.iter_mut() {
             h.hp += 10;
         }
     }
 
     fn count_changed_in_update(
-        query: Query<&Health, Changed<Health>>,
+        query: Query<&Health, Active, Changed<Health>>,
         mut counter: ResMut<Counter>,
     ) {
         for _h in query.iter() {
@@ -328,19 +334,19 @@ fn changed_across_multiple_archetypes() {
 #[test]
 fn three_phase_change_propagation() {
     let _test_context = crate::test_context();
-    fn mutate_in_early(mut query: Query<&mut Health>) {
+    fn mutate_in_early(mut query: Query<&mut Health, Active>) {
         for h in query.iter_mut() {
             h.hp = 1;
         }
     }
 
-    fn detect_in_update(query: Query<&Health, Changed<Health>>, mut log: ResMut<Log>) {
+    fn detect_in_update(query: Query<&Health, Active, Changed<Health>>, mut log: ResMut<Log>) {
         for _h in query.iter() {
             log.entries.push("update_saw_change".to_string());
         }
     }
 
-    fn detect_in_late(query: Query<&Health, Changed<Health>>, mut log: ResMut<Log>) {
+    fn detect_in_late(query: Query<&Health, Active, Changed<Health>>, mut log: ResMut<Log>) {
         for _h in query.iter() {
             log.entries.push("late_saw_change".to_string());
         }
@@ -379,7 +385,7 @@ fn direct_typed_mutable_access_is_observable() {
     world.get_component_mut::<Health>(entity).unwrap().hp = 50;
 
     let mut changed = Vec::new();
-    world.query_each_tracked::<(Entity, &Health), Changed<Health>>(
+    world.query_each_tracked::<(Entity, &Health), Active, Changed<Health>>(
         &mut reader,
         |(changed_entity, health)| changed.push((changed_entity, health.hp)),
     );
@@ -422,7 +428,7 @@ fn direct_dynamic_mutable_access_is_observable() {
     pointer_reader.commit(read);
 
     let mut iterator_reader = ChangeReader::from_cursor(world.change_cursor());
-    world.for_each_component_bytes_mut(type_id, |_entity, bytes| {
+    world.for_each_component_bytes_mut(type_id, IncludeInactive, |_entity, bytes| {
         let hp = u32::from_ne_bytes(bytes.try_into().expect("u32 row"));
         bytes.copy_from_slice(&(hp + 1).to_ne_bytes());
     });
@@ -467,21 +473,21 @@ fn structural_move_preserves_retained_change_and_marks_only_new_component_added(
     );
 
     let mut changed_positions = Vec::new();
-    world.query_each_tracked::<Entity, Changed<Position>>(
+    world.query_each_tracked::<Entity, Active, Changed<Position>>(
         &mut changed_position_reader,
         |changed_entity| changed_positions.push(changed_entity),
     );
     assert_eq!(changed_positions, vec![entity]);
 
     let mut added_positions = Vec::new();
-    world.query_each_tracked::<Entity, Added<Position>>(
+    world.query_each_tracked::<Entity, Active, Added<Position>>(
         &mut added_position_reader,
         |added_entity| added_positions.push(added_entity),
     );
     assert!(added_positions.is_empty());
 
     let mut added_velocities = Vec::new();
-    world.query_each_tracked::<Entity, Added<Velocity>>(
+    world.query_each_tracked::<Entity, Active, Added<Velocity>>(
         &mut added_velocity_reader,
         |added_entity| added_velocities.push(added_entity),
     );

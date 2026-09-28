@@ -31,7 +31,7 @@ fn builtin_manifest_contains_core_authoring_components() {
         "Collider3D",
         "Rigidbody3D",
         "AudioListener3D",
-        "Layers",
+        "RenderLayers",
         "UICanvas",
     ] {
         assert!(
@@ -100,7 +100,6 @@ fn builtin_manifest_contains_2d_components() {
         ("Rigidbody2D", ComponentCategory::Physics),
         ("Collider2D", ComponentCategory::Physics),
         ("ColliderProps2D", ComponentCategory::Physics),
-        ("Layers2D", ComponentCategory::Physics),
         ("CharacterController2D", ComponentCategory::Physics),
         // 2D lighting (rendering).
         ("PointLight2D", ComponentCategory::Rendering),
@@ -229,11 +228,6 @@ fn sprite_and_camera_2d_defaults_are_sane() {
 
     let camera = component(&manifest, "Camera2D");
     assert_eq!(
-        field(camera, "Enabled").default_value,
-        Some(DescriptorValue::new(true)),
-        "a fresh Camera2D must be Enabled"
-    );
-    assert_eq!(
         field(camera, "Zoom").default_value,
         Some(DescriptorValue::new(1.0_f64)),
         "a fresh Camera2D must default to unit zoom (not 0, which would be degenerate)"
@@ -269,9 +263,9 @@ fn builtin_manifest_carries_component_dimensions() {
         ("NavMeshSurface3D", ComponentDimension::Requires3D),
         ("AudioListener3D", ComponentDimension::Requires3D),
         // Dimension-agnostic components are `Any` and may attach to a general
-        // node. Layers is a bare mask; UICanvas consumes a transform only
+        // node. RenderLayers is a bare mask; UICanvas consumes a transform only
         // opportunistically (the spec precedent).
-        ("Layers", ComponentDimension::Any),
+        ("RenderLayers", ComponentDimension::Any),
     ];
 
     for (name, dimension) in expected {
@@ -422,7 +416,7 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
 
 /// Drift guard: walk every builtin descriptor and prove its package
 /// attribution is deliberate. A component may resolve to the always-enabled
-/// core package only if it is on the explicit core allowlist (`Layers` /
+/// core package only if it is on the explicit core allowlist (`RenderLayers` /
 /// `Disabled`); anything else that lands on `component_package_id`'s silent
 /// `_ => REQUIRED_ENGINE_PACKAGE` fallback turns this red. That keeps the
 /// editor's Add Component package filter aligned with the build-side authoring
@@ -431,10 +425,10 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
 #[test]
 fn every_builtin_component_has_a_deliberate_package_attribution() {
     // The authoring components genuinely owned by the always-enabled core
-    // package: `Layers` (`acacia.core.Layers`) and `Disabled`
+    // package: `RenderLayers` (`acacia.core.RenderLayers`) and `Disabled`
     // (`acacia.core.Disabled`), both registered by `NodePlugin`. Any other name
     // resolving to core means a component was misattributed to the fallback.
-    const CORE_ALLOWLIST: &[&str] = &["Layers", "Disabled"];
+    const CORE_ALLOWLIST: &[&str] = &["RenderLayers", "Tags", "Disabled"];
 
     let manifest = build_builtin_manifest();
     let drifted: Vec<&str> = manifest
@@ -483,7 +477,7 @@ fn every_resolvable_package_id_is_a_catalog_engine_package() {
 
 /// Spot-check the corrected attributions against the build-side authoring
 /// provenance: the 2D lights belong to `acacia-lighting2d` (not `acacia-rendering2d`),
-/// `GraphViewer` to `acacia-graph`, and `Layers` to the core package.
+/// `GraphViewer` to `acacia-graph`, and `RenderLayers` to the core package.
 #[test]
 fn spot_check_component_package_attributions() {
     for light in [
@@ -499,7 +493,10 @@ fn spot_check_component_package_attributions() {
         );
     }
     assert_eq!(component_package_id("GraphViewer"), "acacia-graph");
-    assert_eq!(component_package_id("Layers"), REQUIRED_ENGINE_PACKAGE);
+    assert_eq!(
+        component_package_id("RenderLayers"),
+        REQUIRED_ENGINE_PACKAGE
+    );
 }
 
 fn component<'a>(manifest: &'a DescriptorManifest, name: &str) -> &'a ComponentDescriptor {
@@ -528,43 +525,24 @@ fn field<'a>(component: &'a ComponentDescriptor, name: &str) -> &'a FieldDescrip
         .unwrap_or_else(|| panic!("`{}` missing `{name}` field", component.name))
 }
 
-/// Regression: native components must surface their real `Default` values in
-/// `FieldDescriptor.default_value`. Harvesting only the cloned
-/// `ComponentDescriptor` discarded the registry's `default_fn`, so bool
-/// fields seeded as `false` (a fresh MeshRenderer3D arrived with `Enabled`
-/// and `CastsShadows` unchecked). With the `default_fn` harvest in place
-/// these carry `true`.
 #[test]
-fn mesh_renderer_bool_defaults_are_true() {
+fn mesh_renderer_shadow_default_is_true() {
     let manifest = build_builtin_manifest();
     let mesh = component(&manifest, "MeshRenderer3D");
-
-    for field_name in ["Enabled", "CastsShadows"] {
-        let value = field(mesh, field_name)
-            .default_value
-            .as_ref()
-            .unwrap_or_else(|| panic!("MeshRenderer3D.{field_name} has no default_value"));
-        assert_eq!(
-            value,
-            &DescriptorValue::new(true),
-            "MeshRenderer3D.{field_name} default should be true"
-        );
-    }
+    assert_eq!(
+        field(mesh, "CastsShadows").default_value,
+        Some(DescriptorValue::new(true))
+    );
 }
 
-/// Lights register through `register_with_default_component_descriptor`, so
-/// their `default_fn` is `toml::Value::try_from(T::default())`. The harvest
-/// must thread that through too: `DirectionalLight3D`'s `enabled` field
-/// defaults to `true`.
 #[test]
-fn directional_light_enabled_default_is_true() {
+fn directional_light_intensity_default_is_harvested() {
     let manifest = build_builtin_manifest();
     let light = component(&manifest, "DirectionalLight3D");
-    let value = field(light, "enabled")
-        .default_value
-        .as_ref()
-        .expect("DirectionalLight3D.enabled has no default_value");
-    assert_eq!(value, &DescriptorValue::new(true));
+    assert_eq!(
+        field(light, "intensity").default_value,
+        Some(DescriptorValue::new(100_000.0_f64))
+    );
 }
 
 /// The harvested defaults must round-trip back through the editor's

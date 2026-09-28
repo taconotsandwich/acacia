@@ -124,7 +124,7 @@ fn canvases_waiting(
 ) -> (acacia_ecs::World, Vec<acacia_core::Entity>) {
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();
-    world.register_component::<UICanvas>("UICanvas");
+    world.register_enableable_component::<UICanvas>("UICanvas");
     world.insert_resource(UiDocumentStore::new());
 
     let mut server = acacia_loader::AssetServer::new();
@@ -248,7 +248,7 @@ fn a_document_no_catalog_can_name_is_reported_by_its_id() {
     let handle = refused_document_handle();
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();
-    world.register_component::<UICanvas>("UICanvas");
+    world.register_enableable_component::<UICanvas>("UICanvas");
     world.insert_resource(UiDocumentStore::new());
     let entity = world.spawn();
     world.add_component(entity, overlay_canvas(handle.clone()));

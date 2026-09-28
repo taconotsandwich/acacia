@@ -6,7 +6,7 @@ use acacia_core::Entity;
 use acacia_ecs::GlobalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::GlobalTransform3D;
-use acacia_ecs::{Active, Phase, Query, Res, ResMut, With};
+use acacia_ecs::{Active, IncludeInactive, Phase, Query, Res, ResMut, With};
 
 use crate::command::AudioCommand;
 #[cfg(feature = "dimension-2d")]
@@ -84,7 +84,7 @@ fn retain_component_instances<T>(
         .get(acacia_core::ComponentTypeId::of::<T>())
         .is_some()
     {
-        world.for_each_component_mut::<T>(|_, component| {
+        world.for_each_component_mut::<T>(IncludeInactive, |_, component| {
             component
                 .settings_mut()
                 .instances
@@ -298,12 +298,14 @@ pub(super) fn audio_source_cleanup(
     #[cfg(feature = "dimension-3d")] alive_sources_3d: Query<
         '_,
         Entity,
-        (With<AudioSource3D>, Active),
+        Active,
+        With<AudioSource3D>,
     >,
     #[cfg(feature = "dimension-2d")] alive_sources_2d: Query<
         '_,
         Entity,
-        (With<AudioSource2D>, Active),
+        Active,
+        With<AudioSource2D>,
     >,
     mut scratch: ResMut<'_, AudioCleanupScratch>,
     state: Option<ResMut<'_, AudioState>>,

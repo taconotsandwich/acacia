@@ -35,6 +35,9 @@ impl EditorState {
         field: &str,
         value: &str,
     ) -> Result<(), EditorStateError> {
+        if let Some(result) = self.edit_classification_field(node_id, component, field, value) {
+            return result;
+        }
         let segments = parse_field_path(field).ok_or_else(|| {
             invalid_component_input(component, field, value, "malformed field path")
         })?;
@@ -150,6 +153,9 @@ impl EditorState {
         path: &str,
         op: ComponentArrayOp,
     ) -> Result<(), EditorStateError> {
+        if matches!(component, "Tags" | "acacia.core.Tags") && path == "names" {
+            return self.edit_tag_array(node_id, component, op);
+        }
         let segments = parse_field_path(path)
             .ok_or_else(|| invalid_component_input(component, path, "", "malformed field path"))?;
         let FieldPathSeg::Key(root_field) = segments[0].clone() else {

@@ -95,3 +95,5 @@ pub struct PrevGlobalTransform2D {
 #[cfg(test)]
 #[path = "../tests/components/rigidbody/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Rigidbody2D {}

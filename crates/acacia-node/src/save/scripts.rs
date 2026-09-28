@@ -128,7 +128,10 @@ pub(super) fn collect_script_tables(
                 })?;
                 fields.insert(field.name.clone(), toml_value);
             }
-            set_script_table_enabled(&mut fields, script.slot().is_enabled());
+            set_component_table_enabled(
+                &mut fields,
+                acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id),
+            );
             if scripts
                 .insert(script_name.to_string(), acacia_binary::Value::Table(fields))
                 .is_some()
@@ -247,7 +250,7 @@ pub(super) fn collect_script_tables(
                         }
                     }
                 }
-                set_script_table_enabled(&mut fields, pending_enabled);
+                set_component_table_enabled(&mut fields, pending_enabled);
                 scripts.insert(script_name.to_owned(), acacia_binary::Value::Table(fields));
                 continue;
             }
@@ -266,7 +269,7 @@ pub(super) fn collect_script_tables(
             let enabled = pending_enabled
                 && value
                     .as_table()
-                    .map(crate::file::script_table_enabled)
+                    .map(crate::file::component_table_enabled)
                     .unwrap_or(true);
             let entry = field_map
                 .as_ref()
@@ -291,7 +294,7 @@ pub(super) fn collect_script_tables(
                 continue;
             }
             if let Some(table) = value.as_table_mut() {
-                set_script_table_enabled(table, enabled);
+                set_component_table_enabled(table, enabled);
             }
             scripts.insert(script_name.to_owned(), value);
         }
@@ -316,7 +319,7 @@ fn merge_active_authored_script_table(
     }
 
     for (name, value) in authored {
-        if name == SCRIPT_METADATA_TABLE {
+        if name == COMPONENT_METADATA_TABLE {
             continue;
         }
         let recognized = entry.fields.iter().any(|field| field.name == name.as_str())
@@ -333,7 +336,7 @@ fn merge_active_authored_script_table(
 #[cfg(feature = "managed-scripting")]
 fn merge_unknown_table_entries(live: &mut acacia_binary::Table, authored: &acacia_binary::Table) {
     for (name, value) in authored {
-        if name == SCRIPT_METADATA_TABLE {
+        if name == COMPONENT_METADATA_TABLE {
             continue;
         }
         live.entry(name.clone()).or_insert_with(|| value.clone());

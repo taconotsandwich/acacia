@@ -5,6 +5,7 @@ use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 
 use crate::change_detection::{ChangeCursor, RowChange};
 use crate::column::{ColumnCell, ColumnRegistration};
+use crate::query::ActivityPolicyKind;
 
 // ---------------------------------------------------------------------------
 // Archetypes
@@ -111,6 +112,18 @@ impl Archetypes {
             return;
         }
         self.column_registrations.insert(type_id, registration);
+    }
+
+    pub(crate) fn register_enablement(&mut self, type_id: ComponentTypeId) {
+        self.column_registrations
+            .get_mut(&type_id)
+            .expect("enableable component must be registered")
+            .enableable = true;
+        for table in &mut self.tables {
+            if table.has_component(type_id) && !table.enableable.contains(&type_id) {
+                table.enableable.push(type_id);
+            }
+        }
     }
 
     pub(crate) fn column_registration(&self, type_id: ComponentTypeId) -> &ColumnRegistration {
@@ -235,18 +248,21 @@ impl Archetypes {
 
     /// Return the underlying slice of all archetype tables.
     #[inline]
-    pub fn tables_slice(&self) -> &[ArchetypeTable] {
+    pub(crate) fn tables_slice(&self) -> &[ArchetypeTable] {
         &self.tables
     }
 
-    /// Iterate over all archetype tables.
-    pub fn tables_iter(&self) -> impl Iterator<Item = &ArchetypeTable> {
-        self.tables.iter()
-    }
-
-    /// Iterate over all archetype tables mutably.
-    pub fn tables_iter_mut(&mut self) -> impl Iterator<Item = &mut ArchetypeTable> {
-        self.tables.iter_mut()
+    /// Iterate over the tables that can hold rows visited under `policy`.
+    /// [`Active`](crate::Active) skips tables of entities that are disabled
+    /// themselves; walk each table with [`ArchetypeTable::rows`].
+    pub fn tables(
+        &self,
+        policy: impl Into<ActivityPolicyKind>,
+    ) -> impl Iterator<Item = &ArchetypeTable> {
+        let active_only = policy.into() == ActivityPolicyKind::Active;
+        self.tables
+            .iter()
+            .filter(move |table| !active_only || !table.is_self_disabled())
     }
 }
 
@@ -260,11 +276,13 @@ impl Default for Archetypes {
 // Tests
 // ---------------------------------------------------------------------------
 
+mod activity;
 mod clone;
 mod occupancy;
 mod table;
 mod transfer;
 
+pub(crate) use activity::{ActivityBits, RowActivation};
 pub use table::ArchetypeTable;
 
 #[cfg(test)]

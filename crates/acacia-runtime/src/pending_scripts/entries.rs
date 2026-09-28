@@ -1,5 +1,6 @@
 use super::ordering::{order_pending_script_entries, PendingScriptOrderingFailure};
 use super::ManagedScriptAttachReport;
+use acacia_ecs::IncludeInactive;
 
 #[derive(Debug)]
 pub(super) struct PendingManagedScriptEntry {
@@ -21,16 +22,19 @@ pub(super) fn collect_pending_managed_script_entries(
     Vec<PendingScriptOrderingFailure>,
 ) {
     let mut entries = Vec::new();
-    world.for_each_component::<acacia_scripting_core::PendingScriptFields>(|entity, pending| {
-        let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-        for (script_name, field_payload) in &pending.scripts {
-            entries.push(PendingManagedScriptEntry {
-                entity_bits,
-                script_name: script_name.clone(),
-                field_payload: field_payload.clone(),
-            });
-        }
-    });
+    world.for_each_component::<acacia_scripting_core::PendingScriptFields>(
+        IncludeInactive,
+        |entity, pending| {
+            let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+            for (script_name, field_payload) in &pending.scripts {
+                entries.push(PendingManagedScriptEntry {
+                    entity_bits,
+                    script_name: script_name.clone(),
+                    field_payload: field_payload.clone(),
+                });
+            }
+        },
+    );
 
     entries.sort_by(|a, b| {
         a.entity_bits

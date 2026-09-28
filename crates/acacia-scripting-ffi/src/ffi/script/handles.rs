@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::fmt;
 
-use acacia_ecs::World;
+use acacia_ecs::{IncludeInactive, World};
 use acacia_scripting_core::{ManagedScriptStore, ScriptReferenceTable};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -30,7 +30,7 @@ pub(super) fn collect_live_gc_handles(world: &World) -> Result<HashSet<u64>, Liv
         }
     }
     let mut duplicate = None;
-    world.for_each_component::<ScriptReferenceTable>(|_, table| {
+    world.for_each_component::<ScriptReferenceTable>(IncludeInactive, |_, table| {
         if duplicate.is_some() {
             return;
         }

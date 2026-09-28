@@ -197,16 +197,14 @@ pub fn writeback_2d_exclusive(world: &mut World) {
 #[doc(hidden)]
 pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapshot2D>) {
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
-    let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
     let worlds = world.resource::<PhysicsWorlds2D>();
     out.clear();
-    for table in world.archetypes().tables_iter() {
-        if !table.has_component(rb_tid) || table.has_component(disabled_tid) {
+    for table in world.archetypes().tables(Active) {
+        if !table.has_component(rb_tid) {
             continue;
         }
-        for entity in table.entities() {
-            let entity = *entity;
-            if !world.is_active_in_hierarchy(entity) {
+        for (_, entity) in table.rows(Active) {
+            if !world.is_component_enabled::<Rigidbody2D>(entity) {
                 continue;
             }
             let rb = match world.get_component::<Rigidbody2D>(entity) {
@@ -243,7 +241,10 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
                         rotation,
                         scale: prev_gt.scale,
                     }
-                } else if let Some(parent_global) = world.get_component::<GlobalTransform2D>(pe) {
+                } else if let Some(parent_global) = world
+                    .get_component::<GlobalTransform2D>(pe)
+                    .filter(|_| world.is_active_in_hierarchy(pe))
+                {
                     let (position, rotation) =
                         local_from_parent_global(&parent_global, world_pos, world_angle);
                     LocalTransform2D {

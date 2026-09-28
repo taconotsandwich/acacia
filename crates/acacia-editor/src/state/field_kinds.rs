@@ -92,10 +92,12 @@ pub(crate) const LAYER_COUNT: usize = 32;
 /// back to project-authored layer names; a C# `[Flags(names: [...])]` field
 /// carries explicit names that take precedence.
 pub fn flags_attribute_names(field: &FieldDescriptor) -> Option<Vec<String>> {
-    let attribute = field
-        .attributes
-        .iter()
-        .find(|attribute| attribute.name == "Flags")?;
+    let attribute = field.attributes.iter().find(|attribute| {
+        matches!(
+            attribute.name.as_str(),
+            "Flags" | "RenderLayers" | "PhysicsLayers"
+        )
+    })?;
     let names = attribute
         .arguments
         .get("names")
@@ -112,7 +114,7 @@ pub fn flags_attribute_names(field: &FieldDescriptor) -> Option<Vec<String>> {
 
 /// Like `editor_kind_for_field` but consults the descriptor's attributes
 /// first: a `U32` field flagged as a 32-bit bitmask (the physics layer masks,
-/// the `Layers` membership mask, and any C# `[Flags]` field) renders through
+/// the `RenderLayers` membership mask, and any C# `[Flags]` field) renders through
 /// the layer-mask checklist ("flags") rather than the digit-only integer widget.
 /// Every other field defers to the type-only mapping.
 pub fn editor_kind_for_descriptor_field(
@@ -139,17 +141,21 @@ pub fn editor_kind_for_descriptor_field(
     editor_kind_for_field(&field.ty)
 }
 
-/// Resolve the 32 layer names the mask checklist labels its rows with. Authored
-/// slots (`settings/project/layers.acaciadata`, `layer_names` CSV) win where
-/// non-empty; `attribute_names` (a C# `[Flags(names: [...])]` field) fill in
-/// next; any slot still empty falls back to `Layer N`. This keeps the checklist
-/// usable even with no `layers.acaciadata` at all.
-pub fn resolve_layer_names(project_dir: &Path, attribute_names: &[String]) -> Vec<String> {
-    let authored = settings_csv_slots(
-        read_settings_table(project_dir, acacia_app::SettingsScope::Project, "layers").as_ref(),
-        "layer_names",
-        LAYER_COUNT,
-    );
+/// Resolve mask labels from the field's explicit render or physics namespace.
+/// Generic Flags fields use their attribute names; blank slots use Layer N.
+pub fn resolve_layer_names(project_dir: &Path, field: &FieldDescriptor) -> Vec<String> {
+    let attribute_names = flags_attribute_names(field).unwrap_or_default();
+    let key = field
+        .attributes
+        .iter()
+        .find_map(|attribute| match attribute.name.as_str() {
+            "RenderLayers" => Some("render_layers"),
+            "PhysicsLayers" => Some("collision"),
+            _ => None,
+        });
+    let table = key
+        .and_then(|key| read_settings_table(project_dir, acacia_app::SettingsScope::Project, key));
+    let authored = settings_csv_slots(table.as_ref(), "layer_names", LAYER_COUNT);
     (0..LAYER_COUNT)
         .map(|index| {
             let authored = authored.get(index).map(String::as_str).unwrap_or("").trim();

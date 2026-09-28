@@ -4,7 +4,7 @@ use acacia_ecs::World;
 #[test]
 fn descriptor_round_trips() {
     let mut world = World::new();
-    world.register_component::<SpriteRenderer>("SpriteRenderer");
+    world.register_enableable_component::<SpriteRenderer>("SpriteRenderer");
     let mut registry = NodeComponentRegistry::new();
     register_sprite_renderer_descriptor(&mut registry);
 

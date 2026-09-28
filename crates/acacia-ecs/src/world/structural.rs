@@ -87,6 +87,7 @@ impl World {
             return;
         }
 
+        let was_self_disabled = self.archetypes.get(old_archetype_id).is_self_disabled();
         let (new_row, swapped) = self.archetypes.transfer_row(
             (old_archetype_id, old_row as usize),
             new_archetype_id,
@@ -97,6 +98,12 @@ impl World {
         );
         if let Some(moved_entity) = swapped {
             self.entities[moved_entity.index() as usize].row = old_row;
+        }
+        // Adding or removing `Disabled` flips effective activity unless an
+        // ancestor keeps the row inactive either way.
+        let table = self.archetypes.get(new_archetype_id);
+        if table.is_self_disabled() != was_self_disabled && !table.activity().inactive(new_row) {
+            self.stamp_activity(new_archetype_id, new_row, was_self_disabled);
         }
 
         // Update entity metadata.

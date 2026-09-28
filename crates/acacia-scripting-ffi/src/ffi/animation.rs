@@ -120,52 +120,6 @@ pub unsafe extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f
     })
 }
 
-/// Get whether the Animator3D is enabled.
-///
-/// # Safety
-///
-/// `out` must be a valid writable pointer. Writes 0 or 1.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_animator3d_get_enabled(
-    entity: FfiEntity,
-    out: *mut u8,
-) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    with_animator!(entity, |animator| {
-        unsafe { *out = animator.enabled as u8 };
-        StatusCode::Ok
-    })
-}
-
-/// Enable or disable the Animator3D.
-///
-/// # Safety
-///
-/// Caller must ensure a valid world pointer is set.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_animator3d_set_enabled(
-    entity: FfiEntity,
-    enabled: u8,
-) -> StatusCode {
-    if acacia_scripting_core::script_commands::is_deferred() {
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::AnimationCommand::SetAnimator3DEnabled {
-                entity: acacia_core::Entity::from(entity),
-                enabled: enabled != 0,
-            },
-        );
-        return StatusCode::Ok;
-    }
-
-    with_animator_mut!(entity, |animator| {
-        animator.enabled = enabled != 0;
-        StatusCode::Ok
-    })
-}
-
 /// Get the root motion mode as a RootMotionMode enum value.
 ///
 /// # Safety

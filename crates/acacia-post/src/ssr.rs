@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
     BindGroupLayoutEntry, BindingResource, BindingType, BufferBindingType, BufferInitDescriptor,
@@ -30,8 +30,8 @@ use acacia_light3d::{IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 use acacia_render::context::ComputePassContext;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
+use acacia_render3d::render_camera3d;
 use acacia_render3d::skybox::Skybox;
-use acacia_render3d::Camera3D;
 use glam::Mat4;
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};

@@ -164,6 +164,12 @@ fn live_handles_rejects_duplicate_script_slot_handles() {
             8,
         )
         .unwrap();
+    acacia_scripting_core::managed_component::attach(
+        &mut fixture.world,
+        alias_entity,
+        ScriptTypeId(TYPE_A),
+        true,
+    );
 
     let failure = live_handles(&fixture.world).unwrap_err();
     assert_eq!(failure.status, PacketStatus::Internal);

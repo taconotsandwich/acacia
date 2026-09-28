@@ -59,7 +59,7 @@ mod tests {
         use acacia_core::AssetRef;
 
         let mut world = World::new();
-        world.register_component::<ParticleSystem3D>("ParticleSystem3D");
+        world.register_enableable_component::<ParticleSystem3D>("ParticleSystem3D");
         let bare = world.spawn();
         let emitting = world.spawn();
         let mut emitter = ParticleSystem3D::from_ref(AssetRef::new(AssetId::new()));

@@ -47,7 +47,7 @@
 //! / cutoff can only be reproduced byte-identically via the group-3
 //! `MaterialParams`).
 
-use acacia_ecs::{GlobalTransform3D, Resource, World};
+use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
 use acacia_gpu::{BufferStore, GpuDevice, TextureStore};
 use acacia_mesh::VertexFormat;
 use acacia_render::feature::RenderFeature;
@@ -467,12 +467,20 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
     let mut entity_indices: Vec<u32> = Vec::new();
     let mut any_lit = false;
 
-    let entities: Vec<_> = world.all_entities().collect();
+    let entities: Vec<_> = world.entities(Active).collect();
     for entity in entities {
         let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
             continue;
         };
-        if !renderer.enabled || !visibility.test(entity.index()) {
+        if !world.is_component_enabled::<MeshRenderer3D>(entity)
+            || !world
+                .has_component_by_id(entity, acacia_core::ComponentTypeId::of::<MeshFilter3D>())
+            || !world.has_component_by_id(
+                entity,
+                acacia_core::ComponentTypeId::of::<GlobalTransform3D>(),
+            )
+            || !visibility.test(entity.index())
+        {
             continue;
         }
         let Some(material) = material_store.material(renderer.material) else {
@@ -502,6 +510,9 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
             // batch them.
             if world
                 .get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity)
+                .filter(|_| {
+                    world.is_component_enabled::<acacia_render3d::SkinnedMeshRenderer3D>(entity)
+                })
                 .is_some()
             {
                 return None;

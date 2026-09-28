@@ -2,6 +2,8 @@ use crate::{AudioError, AudioEvents, AudioMixer, AudioNotice, AudioState, BeatCl
 pub(crate) fn audio_snapshot_update(mut mixer: ResMut<'_, AudioMixer>) {
     let _ = mixer.update_snapshots();
 }
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_ecs::Active;
 use acacia_ecs::{EventWriter, Res, ResMut};
 use acacia_loader::server::AssetServer;
 
@@ -18,10 +20,12 @@ pub(crate) fn audio_event_update(
     #[cfg(feature = "dimension-3d")] positions_3d: acacia_ecs::Query<
         '_,
         (acacia_core::Entity, &'static acacia_ecs::GlobalTransform3D),
+        Active,
     >,
     #[cfg(feature = "dimension-2d")] positions_2d: acacia_ecs::Query<
         '_,
         (acacia_core::Entity, &'static acacia_ecs::GlobalTransform2D),
+        Active,
     >,
 ) {
     if let Some(listener) = listener {

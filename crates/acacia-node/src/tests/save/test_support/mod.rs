@@ -26,6 +26,8 @@ pub(super) struct Speed {
     pub(super) value: f32,
 }
 
+impl acacia_ecs::EnableableComponent for Speed {}
+
 pub(super) fn setup_world() -> World {
     let mut world = World::new();
     #[cfg(feature = "dimension-3d")]
@@ -33,7 +35,7 @@ pub(super) fn setup_world() -> World {
     world.register_component::<NodeDimension>("NodeDimension");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    world.register_component::<Speed>("Speed");
+    world.register_enableable_component::<Speed>("Speed");
     world
 }
 
@@ -55,6 +57,7 @@ pub(super) fn insert_managed_script(
     }
     let fixed_size = fixed_fields.len();
     let slot = ScriptSlot::new(GCHandle(1), FfiEntity::from(entity).0, CallbackMask::ALL);
+    acacia_scripting_core::managed_component::attach(world, entity, script_type_id, true);
     let store = world.resource_mut::<ManagedScriptStore>();
     store
         .insert(

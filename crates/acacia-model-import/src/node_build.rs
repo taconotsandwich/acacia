@@ -215,7 +215,6 @@ fn add_render_components(
                 "Material",
                 acacia_binary::Value::String(material_id.to_string()),
             ),
-            ("Enabled", acacia_binary::Value::Boolean(true)),
             ("SortLayer", acacia_binary::Value::Integer(0)),
             ("SortOrder", acacia_binary::Value::Integer(0)),
             ("CastsShadows", acacia_binary::Value::Boolean(true)),
@@ -300,7 +299,6 @@ fn add_camera_component(
     fields.extend([
         ("Near", acacia_binary::Value::Float(camera.near as f64)),
         ("Far", acacia_binary::Value::Float(camera.far as f64)),
-        ("Enabled", acacia_binary::Value::Boolean(true)),
         ("Priority", acacia_binary::Value::Integer(0)),
         (
             "ClearMode",
@@ -431,7 +429,6 @@ fn add_animation_controller_components(
                 acacia_binary::Value::String(AssetId::NIL.to_string()),
             ),
             ("Speed", acacia_binary::Value::Float(1.0)),
-            ("Enabled", acacia_binary::Value::Boolean(true)),
             ("LodLevel", acacia_binary::Value::Integer(0)),
         ],
     )?;

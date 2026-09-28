@@ -12,8 +12,8 @@ use super::reference_field_commands::{
 };
 use super::{
     asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field,
-    flags_attribute_names, reference_picker_display, reference_type_option_values,
-    resolve_layer_names, EditorState, Node, DISABLED_COMPONENT_KEY,
+    reference_picker_display, reference_type_option_values, resolve_layer_names, EditorState, Node,
+    DISABLED_COMPONENT_KEY,
 };
 
 impl EditorState {
@@ -33,6 +33,7 @@ impl EditorState {
             } else {
                 descriptor.display_name.as_str()
             };
+            let section_start = fields.len();
             let stored_table = component_value.as_table();
             let reference_roles = self
                 .component_reference_roles(node, component_name)
@@ -76,10 +77,7 @@ impl EditorState {
                 // `enum_variants` so the checklist popup can label each bit; the
                 // shell decodes the raw mask in `value` against them.
                 if editor_kind == "flags" {
-                    enum_variants = resolve_layer_names(
-                        Path::new(&self.project_path),
-                        &flags_attribute_names(field).unwrap_or_default(),
-                    );
+                    enum_variants = resolve_layer_names(Path::new(&self.project_path), field);
                 }
 
                 if field.ty.contains_reference() {
@@ -181,6 +179,40 @@ impl EditorState {
                     }
                 }
 
+                if let FieldType::Table { fields: children } = &field.ty {
+                    if field.name == "filter"
+                        && super::classification_fields::collider_component(component_name)
+                    {
+                        let presets = super::classification_fields::collision_presets(Path::new(
+                            &self.project_path,
+                        ));
+                        let selected = presets
+                            .iter()
+                            .find(|(_, value)| Some(*value) == stored)
+                            .map(|(name, _)| name.as_str())
+                            .unwrap_or("Custom");
+                        let mut row = InspectorField::new(group, "Preset", selected);
+                        row.component = component_name.clone();
+                        row.field_key = "__collision_preset".to_string();
+                        row.editor_kind = "enum".to_string();
+                        row.editable = true;
+                        row.enum_variants = std::iter::once("Custom".to_string())
+                            .chain(presets.keys().cloned())
+                            .collect();
+                        fields.push(row);
+                    }
+                    append_table_fields(
+                        &mut fields,
+                        group,
+                        component_name,
+                        &field.name,
+                        children,
+                        stored,
+                        Path::new(&self.project_path),
+                    );
+                    continue;
+                }
+
                 // An array of an inline-editable element type expands into one
                 // header row (element count) plus one editable row per element,
                 // so each element can be edited in place via `name[i]`. This is
@@ -190,10 +222,18 @@ impl EditorState {
                 // (nested arrays, tables, bytes, custom) and instance members
                 // keep the single read-only summary row below.
                 if let FieldType::Array { element } = &field.ty {
-                    let (elem_kind, elem_variants, elem_editable) = editor_kind_for_field(element);
+                    let (mut elem_kind, mut elem_variants, elem_editable) =
+                        editor_kind_for_field(element);
+                    if component_name == "acacia.core.Tags" || component_name == "Tags" {
+                        elem_kind = "enum";
+                        elem_variants = super::classification_fields::registered_tags(Path::new(
+                            &self.project_path,
+                        ));
+                    }
                     if elem_editable
                         && !element.contains_reference()
-                        && !self.expansion.contains_key(&node.id)
+                        && (!self.expansion.contains_key(&node.id)
+                            || matches!(component_name.as_str(), "Tags" | "acacia.core.Tags"))
                     {
                         let elements = stored.and_then(acacia_binary::Value::as_array);
                         let count = elements.map(Vec::len).unwrap_or(0);
@@ -292,6 +332,41 @@ impl EditorState {
                     asset_type: asset_type_for_field(&field.ty),
                 });
             }
+            if let Some(meta) = self.expansion.get(&node.id) {
+                for row in &mut fields[section_start..] {
+                    let root = if matches!(component_name.as_str(), "Tags" | "acacia.core.Tags") {
+                        Some("names")
+                    } else if super::classification_fields::collider_component(component_name)
+                        && (row.field_key.starts_with("filter.")
+                            || row.field_key == "__collision_preset")
+                    {
+                        Some("filter")
+                    } else {
+                        None
+                    };
+                    if let Some(root) = root {
+                        let baseline = meta
+                            .source_baseline_components
+                            .get(component_name)
+                            .and_then(|value| value.get(root));
+                        let current = component_value.get(root);
+                        row.is_overridden = current != baseline;
+                        row.revert_value = row
+                            .is_overridden
+                            .then(|| baseline.map(ToString::to_string).unwrap_or_default());
+                    } else if row.field_key.contains('.')
+                        && !row.editor_kind.starts_with("reference")
+                    {
+                        row.editable = false;
+                    }
+                }
+            }
+            if fields.len() == section_start {
+                let mut header = InspectorField::new(group, "", "");
+                header.component = component_name.clone();
+                header.editor_kind = "none".into();
+                fields.push(header);
+            }
         }
         fields
     }
@@ -364,4 +439,45 @@ fn meta_refs<'a>(
         .get(&node.id)
         .map(|meta| &meta.source_baseline_refs)
         .unwrap_or(&node.refs)
+}
+
+fn append_table_fields(
+    out: &mut Vec<InspectorField>,
+    group: &str,
+    component: &str,
+    path: &str,
+    fields: &[acacia_api_desc::FieldDescriptor],
+    stored: Option<&acacia_binary::Value>,
+    project: &Path,
+) {
+    for field in fields
+        .iter()
+        .filter(|field| field.visibility.editor_visible)
+    {
+        let key = format!("{path}.{}", field.name);
+        let value = stored.and_then(|value| value.get(&field.name));
+        if let FieldType::Table { fields } = &field.ty {
+            append_table_fields(out, group, component, &key, fields, value, project);
+            continue;
+        }
+        let (kind, mut variants, editable) = editor_kind_for_descriptor_field(field);
+        if kind == "flags" {
+            variants = resolve_layer_names(project, field);
+        }
+        let mut row = InspectorField::new(
+            group,
+            if field.display_name.is_empty() {
+                &field.name
+            } else {
+                &field.display_name
+            },
+            format_component_field(&field.ty, value, field.default_value.as_ref()),
+        );
+        row.component = component.to_string();
+        row.field_key = key;
+        row.editor_kind = kind.to_string();
+        row.enum_variants = variants;
+        row.editable = editable;
+        out.push(row);
+    }
 }

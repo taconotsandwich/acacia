@@ -7,8 +7,8 @@ use crate::backend::{
 };
 use acacia_ecs::GlobalTransform3D;
 use acacia_physics3d::{
-    BodyType3D, Collider3D as EcsCollider, ColliderProps3D, CollisionMatrix3D, Layers3D,
-    PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D,
+    BodyType3D, Collider3D as EcsCollider, ColliderProps3D, PhysicsBackend3D, PhysicsConfig3D,
+    Rigidbody3D,
 };
 
 fn make_transform(pos: Vec3) -> GlobalTransform3D {
@@ -24,10 +24,6 @@ fn make_dynamic_rb() -> Rigidbody3D {
         body_type: BodyType3D::Dynamic,
         ..Rigidbody3D::default()
     }
-}
-
-fn default_matrix() -> CollisionMatrix3D {
-    CollisionMatrix3D::all()
 }
 
 fn default_config() -> PhysicsConfig3D {
@@ -96,14 +92,14 @@ fn build_rapier_body_kinematic() {
 #[test]
 fn build_rapier_collider_sphere() {
     let collider = EcsCollider::sphere(1.5);
-    let rapier_col = build_rapier_collider(&collider, None, None, &default_matrix());
+    let rapier_col = build_rapier_collider(&collider, None);
     assert!((rapier_col.shape().as_ball().unwrap().radius - 1.5).abs() < 1e-6);
 }
 
 #[test]
 fn build_rapier_collider_box() {
     let collider = EcsCollider::cuboid(Vec3::new(1.0, 2.0, 3.0));
-    let rapier_col = build_rapier_collider(&collider, None, None, &default_matrix());
+    let rapier_col = build_rapier_collider(&collider, None);
     let cuboid = rapier_col.shape().as_cuboid().unwrap();
     assert!((cuboid.half_extents.x - 1.0).abs() < 1e-6);
     assert!((cuboid.half_extents.y - 2.0).abs() < 1e-6);
@@ -113,7 +109,7 @@ fn build_rapier_collider_box() {
 #[test]
 fn build_rapier_collider_capsule() {
     let collider = EcsCollider::capsule(1.0, 0.5);
-    let rapier_col = build_rapier_collider(&collider, None, None, &default_matrix());
+    let rapier_col = build_rapier_collider(&collider, None);
     assert!(rapier_col.shape().as_capsule().is_some());
 }
 
@@ -125,28 +121,30 @@ fn build_rapier_collider_with_props() {
         is_trigger: true,
         ..ColliderProps3D::default()
     };
-    let rapier_col = build_rapier_collider(&collider, Some(&props), None, &default_matrix());
+    let rapier_col = build_rapier_collider(&collider, Some(&props));
     assert!(rapier_col.is_sensor());
 }
 
 #[test]
 fn build_rapier_collider_with_layers_sets_interaction_groups() {
-    let matrix = CollisionMatrix3D::all();
-    let layers = Layers3D::single(0);
     let collider = EcsCollider::sphere(1.0);
-    let rapier_col = build_rapier_collider(&collider, None, Some(&layers), &matrix);
+    let rapier_col = build_rapier_collider(&collider, None);
     let groups = rapier_col.collision_groups();
     assert_eq!(groups.memberships, Group::GROUP_1);
     assert_eq!(groups.filter, Group::ALL);
 }
 
 #[test]
-fn build_rapier_collider_layer_filtering_respects_matrix() {
-    let mut matrix = CollisionMatrix3D::none();
-    matrix.enable(0, 1);
-    let layers = Layers3D::single(0);
+fn build_rapier_collider_layer_filtering_uses_own_mask() {
+    let props = ColliderProps3D {
+        filter: acacia_ecs::CollisionFilter {
+            membership: 1,
+            mask: 2,
+        },
+        ..Default::default()
+    };
     let collider = EcsCollider::sphere(1.0);
-    let rapier_col = build_rapier_collider(&collider, None, Some(&layers), &matrix);
+    let rapier_col = build_rapier_collider(&collider, Some(&props));
     let groups = rapier_col.collision_groups();
     assert_eq!(groups.memberships.bits(), 1 << 0);
     assert_eq!(groups.filter.bits(), 1 << 1);
@@ -176,7 +174,7 @@ fn sync_inserts_collider_with_body() {
 
     let body = build_rapier_body(&rb, &transform, &default_config());
     let body_handle = world.insert_body(entity, body);
-    let rapier_col = build_rapier_collider(&collider, None, None, &default_matrix());
+    let rapier_col = build_rapier_collider(&collider, None);
     world.insert_collider(entity, rapier_col, body_handle);
 
     assert_eq!(world.collider_count(), 1);

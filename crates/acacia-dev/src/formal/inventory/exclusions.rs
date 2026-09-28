@@ -333,6 +333,13 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-shader-aot",
+        target: "bake_player_library",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-shader-aot example `bake_player_library` is excluded as a producer of player shader artifacts; runtime GPU oracles execute the baked library and supply correctness evidence.",
+    },
+    ExclusionRow {
+        package: "acacia-shader-aot",
         target: "generate_compute_fixtures",
         target_kind: "example",
         target_class: "example",

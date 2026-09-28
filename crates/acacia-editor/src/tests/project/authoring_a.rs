@@ -168,7 +168,7 @@ fn create_project_script_asset_rejects_csharp_keywords() {
 
 #[test]
 fn script_namespace_from_project_name_is_csharp_valid() {
-    assert_eq!(project_script_namespace("123-project"), "_123Project");
+    assert_eq!(project_script_namespace("123-project"), "Project123Project");
     assert_eq!(project_script_namespace("sample-project"), "SampleProject");
 }
 

@@ -5,8 +5,6 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::script_commands::PendingBillboardRenderer;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use super::common::require_bool_byte;
-
 /// FFI-safe billboard renderer component.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -15,7 +13,6 @@ pub struct FfiBillboardRenderer {
     pub size_x: f32,
     pub size_y: f32,
     pub sort_order: u16,
-    pub enabled: u8,
     pub sort_layer: u8,
 }
 
@@ -26,7 +23,6 @@ impl From<BillboardRenderer> for FfiBillboardRenderer {
             size_x: renderer.size.x,
             size_y: renderer.size.y,
             sort_order: renderer.sort_order,
-            enabled: if renderer.enabled { 1 } else { 0 },
             sort_layer: renderer.sort_layer,
         }
     }
@@ -36,7 +32,6 @@ impl From<FfiBillboardRenderer> for BillboardRenderer {
     fn from(ffi: FfiBillboardRenderer) -> Self {
         BillboardRenderer {
             material: MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))),
-            enabled: ffi.enabled != 0,
             size: glam::Vec2::new(ffi.size_x, ffi.size_y),
             sort_layer: ffi.sort_layer,
             sort_order: ffi.sort_order,
@@ -45,7 +40,6 @@ impl From<FfiBillboardRenderer> for BillboardRenderer {
 }
 
 fn validate_billboard_renderer(data: &FfiBillboardRenderer) -> Result<(), StatusCode> {
-    require_bool_byte(data.enabled, "enabled")?;
     if !data.size_x.is_finite() || data.size_x < 0.0 {
         set_last_error("size_x must be finite and non-negative");
         return Err(StatusCode::InvalidArgument);
@@ -71,7 +65,6 @@ fn pending_billboard_renderer_from_ffi(ffi: &FfiBillboardRenderer) -> PendingBil
         size_x: ffi.size_x,
         size_y: ffi.size_y,
         sort_order: ffi.sort_order,
-        enabled: ffi.enabled,
         sort_layer: ffi.sort_layer,
     }
 }
@@ -82,7 +75,6 @@ fn ffi_from_pending_billboard_renderer(pending: &PendingBillboardRenderer) -> Ff
         size_x: pending.size_x,
         size_y: pending.size_y,
         sort_order: pending.sort_order,
-        enabled: pending.enabled,
         sort_layer: pending.sort_layer,
     }
 }

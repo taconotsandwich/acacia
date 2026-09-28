@@ -11,7 +11,6 @@ fn sample_light2d(intensity: f32) -> FfiLight2D {
         falloff: 1.5,
         direction_x: 0.0,
         direction_y: 0.0,
-        enabled: 1,
     }
 }
 
@@ -155,7 +154,6 @@ fn sample_camera_2d(zoom: f32) -> PendingCamera2D {
         viewport_width: 1.0,
         viewport_height: 1.0,
         culling_mask: u32::MAX,
-        enabled: 1,
         clear_mode: 1,
         ..Default::default()
     }

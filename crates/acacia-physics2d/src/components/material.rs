@@ -3,20 +3,7 @@
 //! `crates/acacia-physics3d/src/components/material.rs`) modulo the `2D` suffix.
 //!
 //! The 2D `CombineMode2D` enum is duplicated from the 3D `CombineMode` rather
-//! than shared, matching the precedent set by `Layers2D` vs `Layers` (plan
-//! deviation §2): the 2D physics crate intentionally does not depend on the
-//! 3D one so the two surfaces can evolve independently. Both enums map to the
-//! same rapier `CoefficientCombineRule` semantics — see `Self::priority` and
-//! the resolve helpers below for the priority-driven combine rule.
-//!
-//! Combine-rule divergence from 3D: 2D wires `CombineMode2D` into rapier's
-//! native `CoefficientCombineRule` (via the backend crate's `combine_rule_2d`
-//! free function, called from `build_rapier_collider`), which honors the data
-//! field per-contact. The rapier mapping itself lives in the backend crate
-//! (`acacia-physics2d-rapier`) so this API crate stays rapier-free. 3D
-//! currently exposes equivalent fields and `resolve_*` helpers but does not
-//! call them at collider-build time — 3D will converge to this pattern in a
-//! follow-up branch (out of scope for `feature/physics-2d-material`).
+//! than shared because each physics backend owns its material behavior.
 
 use serde::{Deserialize, Serialize};
 

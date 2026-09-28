@@ -19,8 +19,8 @@ use rapier3d::prelude::*;
 use acacia_physics3d::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
 use acacia_physics3d::{
     BodyType3D, Collider3D as EcsCollider, ColliderProps3D, CollisionEvent3D, CollisionEventKind3D,
-    CollisionMatrix3D, ForceEntry3D, Joint3D, JointAxesMask3D, JointType3D, Layers3D,
-    PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D, TriggerEvent3D, TriggerEventKind3D,
+    ForceEntry3D, Joint3D, JointAxesMask3D, JointType3D, PhysicsBackend3D, PhysicsConfig3D,
+    Rigidbody3D, TriggerEvent3D, TriggerEventKind3D,
 };
 
 use crate::conversions::{

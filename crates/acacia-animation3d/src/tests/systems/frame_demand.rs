@@ -1,7 +1,7 @@
 fn frame_demand_system() -> (World, impl System) {
     let mut world = World::new();
     world.register_component::<SkeletonRef>("SkeletonRef");
-    world.register_component::<Animator3D>("Animator3D");
+    world.register_enableable_component::<Animator3D>("Animator3D");
     world.insert_resource(FrameDemand::new(
         acacia_app::FrameUpdateMode::OnDemand,
         acacia_app::FrameRenderMode::OnDemand,
@@ -62,10 +62,7 @@ fn animator_parameter_change_requests_a_frame() {
             skeleton: loaded_handle(AssetId::new(), make_test_skeleton(1)),
         },
     );
-    world.add_component(
-        entity,
-        Animator3D::new(AssetId::NIL, 0, &layout),
-    );
+    world.add_component(entity, Animator3D::new(AssetId::NIL, 0, &layout));
 
     world.resource::<FrameDemand>().take_work();
     system.run(&mut world);
@@ -76,6 +73,43 @@ fn animator_parameter_change_requests_a_frame() {
         .set_float(&layout, "weight", 1.0);
     system.run(&mut world);
 
+    assert_eq!(
+        world.resource::<FrameDemand>().take_work(),
+        acacia_app::FrameWork {
+            update: true,
+            render: true,
+        }
+    );
+}
+
+#[test]
+fn inactive_animator_requests_no_frames_until_it_is_enabled() {
+    let (mut world, mut system) = frame_demand_system();
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), make_test_skeleton(1)),
+        },
+    );
+    world.add_component(
+        entity,
+        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
+    world.set_active(entity, false);
+
+    world.resource::<FrameDemand>().take_work();
+    system.run(&mut world);
+    assert_eq!(
+        world.resource::<FrameDemand>().take_work(),
+        acacia_app::FrameWork {
+            update: false,
+            render: false,
+        }
+    );
+
+    world.set_active(entity, true);
+    system.run(&mut world);
     assert_eq!(
         world.resource::<FrameDemand>().take_work(),
         acacia_app::FrameWork {

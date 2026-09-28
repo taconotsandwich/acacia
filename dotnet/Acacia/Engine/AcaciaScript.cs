@@ -9,7 +9,7 @@ namespace Acacia.Engine;
 /// IOnDisable, IOnDestroy, IOnApplicationQuit, IOnApplicationFocusGained,
 /// IOnApplicationFocusLost) for the callbacks you need.
 /// </summary>
-public abstract partial class AcaciaScript : Component
+public abstract partial class AcaciaScript : Component, IEnableableComponent
 {
     private static readonly System.Text.UTF8Encoding StrictUtf8 = new(false, true);
     [ThreadStatic]
@@ -136,37 +136,49 @@ public abstract partial class AcaciaScript : Component
             ScriptOwnerCache.DeferEviction(cache);
     }
 
-    public override bool Enabled
+    public bool Enabled
     {
-        get => base.Enabled;
-        set
-        {
-            if (Entity.Inner.Bits == 0)
-            {
-                base.Enabled = value;
-                return;
-            }
+        get => ReadEnabled();
+        set => WriteEnabled(value);
+    }
 
-            bool previous = base.Enabled;
-            SetManagedEnabled(value);
-            var status = NativeMethods.acacia_script_set_enabled(
-                Entity.Inner,
-                new ScriptTypeId { Id = ScriptTypeId },
-                _attachmentIdentity,
-                (byte)(value ? 1 : 0));
+    private bool _unboundEnabled = true;
+
+    internal bool ReadEnabled()
+    {
+        if (_attachmentIdentity == 0)
+            return _unboundEnabled;
+        RequirePacketFieldThread();
+        unsafe
+        {
+            byte enabled;
+            var status = NativeMethods.acacia_script_get_enabled(
+                Entity.Inner, new ScriptTypeId { Id = ScriptTypeId }, _attachmentIdentity, (nint)(&enabled));
             if (status != StatusCode.Ok)
-            {
-                SetManagedEnabled(previous);
-                throw new InvalidOperationException(
-                    NativeErrors.Describe("Script enabled-state change failed", status));
-            }
+                throw new InvalidOperationException(NativeErrors.Describe("Script enable-state read failed", status));
+            return RuntimeReferenceGuards.ReadBoolByte(enabled, nameof(Enabled));
         }
     }
 
-    internal void SetManagedEnabled(bool enabled)
+    internal void WriteEnabled(bool value)
     {
-        base.Enabled = enabled;
+        if (_attachmentIdentity == 0)
+        {
+            _unboundEnabled = value;
+            return;
+        }
+        RequirePacketFieldThread();
+        var status = NativeMethods.acacia_script_set_enabled(
+            Entity.Inner,
+            new ScriptTypeId { Id = ScriptTypeId },
+            _attachmentIdentity,
+            (byte)(value ? 1 : 0));
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Script enabled-state change failed", status));
     }
+
+    internal void SetManagedEnabled(bool enabled) => _unboundEnabled = enabled;
 
     // The cached script-type id without triggering registration. The off-thread
     // guard uses it without doing registration work.

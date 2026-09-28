@@ -2,6 +2,7 @@ pub(crate) fn quality_steps() -> Vec<Step> {
     let mut steps = crate::formal::formal_reachability_steps();
     steps.extend(crate::formal::formal_structure_steps());
     steps.extend([
+        classification_kani_step(),
         quality_toolchain_pin_step(),
         quality_dependency_contract_step(),
         quality_managed_abi_contract_step(),
@@ -50,7 +51,14 @@ fn quality_dependency_contract_step() -> Step {
     nextest_step(
         "quality.dependency-contract",
         "workspace dependency boundary contract",
-        vec!["nextest", "run", "-p", "acacia-dev", "--test", "dependency_contract"],
+        vec![
+            "nextest",
+            "run",
+            "-p",
+            "acacia-dev",
+            "--test",
+            "dependency_contract",
+        ],
         LibtestSelection::new(None, false, false),
         vec![LibtestSuite::new(
             "acacia-dev",
@@ -183,4 +191,18 @@ fn quality_nativeaot_link_step() -> Step {
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(1_800))
+}
+
+fn classification_kani_step() -> Step {
+    Step::command(
+        "kani.classification",
+        "bounded activity, tags, layers and editor proofs",
+        "cargo",
+        vec!["run", "-p", "acacia-dev", "--", "kani"],
+    )
+    .with_evidence(EvidencePolicy::KaniProof)
+    .producing_workspace_evidence(crate::kani::ARTIFACT)
+    .requiring_host(HostPlatform::UnixDesktop)
+    .no_cache()
+    .with_timeout(Duration::from_secs(14_400))
 }

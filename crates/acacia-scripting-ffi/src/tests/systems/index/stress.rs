@@ -6,7 +6,6 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
 
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     world.insert_resource(ScriptTypeMap::new());
     world.insert_resource(ManagedScriptStore::new());
     assert!(ensure_dispatch_index(&mut world));
@@ -33,6 +32,7 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
                 0,
             )
             .unwrap();
+        acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, true);
         index_attached_script(&mut world, entity, script_type, revisions_before);
         entities.push(entity);
     }
@@ -78,7 +78,7 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
 }
 
 #[test]
-fn activity_and_slot_hooks_update_only_the_affected_entity() {
+fn activity_and_slot_changes_update_only_the_affected_entity() {
     let script_type = ScriptTypeId(20);
     let mut map = ScriptTypeMap::new();
     register(
@@ -88,7 +88,8 @@ fn activity_and_slot_hooks_update_only_the_affected_entity() {
     );
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
     let entity = world.spawn();
     let script_slot = slot(
         entity,
@@ -105,6 +106,11 @@ fn activity_and_slot_hooks_update_only_the_affected_entity() {
         )
         .unwrap();
     world.insert_resource(store);
+    acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, true);
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .set_lifecycle_active(entity, script_type, true)
+        .unwrap();
     world.insert_resource(map);
     assert!(ensure_dispatch_index(&mut world));
     let attachment_identity = world
@@ -151,7 +157,9 @@ fn activity_and_slot_hooks_update_only_the_affected_entity() {
     transitions.clear();
     index.collect_active_transitions(&world, &mut transitions);
     world.insert_resource(index);
-    world.add_component(entity, DisabledByParent(false));
+    // Parenting under an active node moves the row without changing activity.
+    let parent = world.spawn();
+    world.set_parent(entity, parent);
     let mut index = world.remove_resource::<ScriptDispatchIndex>().unwrap();
     index.capture_activity_changes(&world);
     transitions.clear();
@@ -160,10 +168,7 @@ fn activity_and_slot_hooks_update_only_the_affected_entity() {
     assert!(index.transition_activity_dirty.is_empty());
     world.insert_resource(index);
 
-    world
-        .get_component_mut::<DisabledByParent>(entity)
-        .expect("stable inherited activity state")
-        .0 = true;
+    world.set_active(parent, false);
     assert!(refresh_indexed_phase_activity(&mut world));
     assert!(
         !world

@@ -160,7 +160,6 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         "ParticleSystem2D" => Some("acacia-particles2d"),
         "Rigidbody2D"
         | "CharacterController2D"
-        | "Layers2D"
         | "CircleCollider2D"
         | "BoxCollider2D"
         | "CapsuleCollider2D"
@@ -230,8 +229,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "BVec3"
         | "BodyType3D"
         | "FfiRigidbody3D" => Some("acacia-physics3d"),
-        "FfiLayers2D"
-        | "FfiColliderProps2D"
+        "FfiColliderProps2D"
         | "FfiCircleCollider2D"
         | "FfiBoxCollider2D"
         | "FfiCapsuleCollider2D"

@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
     BindingResource, BindingType, Buffer, BufferBindingType, BufferInitDescriptor,
@@ -23,7 +23,7 @@ use acacia_gpu::{
 use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render3d::Camera3D;
+use acacia_render3d::render_camera3d;
 use glam::{Mat4, UVec3, Vec2};
 
 mod uniforms;

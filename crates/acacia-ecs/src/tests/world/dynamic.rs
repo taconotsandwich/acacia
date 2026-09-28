@@ -3,6 +3,7 @@ use core::alloc::Layout;
 use acacia_core::{CloneFn, DropFn};
 
 use super::*;
+use crate::query::policy::{Active, IncludeInactive};
 
 fn register_dynamic_u32(world: &mut World, name: &'static str) -> ComponentTypeId {
     let id = ComponentTypeId::next_dynamic();
@@ -198,7 +199,7 @@ fn chunked_dynamic_changes_observe_mutable_query_writes() {
     }
     let reader = crate::change_detection::ChangeReader::from_cursor(world.change_cursor());
 
-    world.query_each_mut::<&mut Position, ()>(|position| position.y = 1.0);
+    world.query_each_mut::<&mut Position, Active, ()>(|position| position.y = 1.0);
 
     let read = world.change_read(&reader);
     let changed = world
@@ -267,7 +268,7 @@ fn iter_component_by_id_finds_all_entities() {
     );
 
     let mut results = Vec::new();
-    world.for_each_component_bytes(type_id, |entity, _| results.push(entity));
+    world.for_each_component_bytes(type_id, IncludeInactive, |entity, _| results.push(entity));
 
     assert_eq!(results.len(), 2);
     assert!(results.contains(&e1));
@@ -285,7 +286,7 @@ fn iter_component_by_id_reads_correct_data() {
         .unwrap();
 
     let mut results = Vec::new();
-    world.for_each_component_bytes(type_id, |entity, bytes| {
+    world.for_each_component_bytes(type_id, IncludeInactive, |entity, bytes| {
         results.push((
             entity,
             u32::from_ne_bytes(bytes[..4].try_into().expect("u32 row")),
@@ -311,7 +312,7 @@ fn iter_component_by_id_empty_for_missing_type() {
 
     let type_id = ComponentTypeId::next_dynamic();
     let mut results = Vec::new();
-    world.for_each_component_bytes(type_id, |entity, _| results.push(entity));
+    world.for_each_component_bytes(type_id, IncludeInactive, |entity, _| results.push(entity));
     assert!(results.is_empty());
 }
 
@@ -325,7 +326,7 @@ fn iter_component_by_id_mut_modifies_data() {
         .unwrap();
 
     let mut visits = 0;
-    world.for_each_component_bytes_mut(type_id, |entity, bytes| {
+    world.for_each_component_bytes_mut(type_id, IncludeInactive, |entity, bytes| {
         assert_eq!(entity, e);
         bytes.copy_from_slice(&42u32.to_ne_bytes());
         visits += 1;
@@ -358,7 +359,7 @@ fn iter_component_by_id_across_archetypes() {
     );
 
     let mut results = Vec::new();
-    world.for_each_component_bytes(type_id, |entity, _| results.push(entity));
+    world.for_each_component_bytes(type_id, IncludeInactive, |entity, _| results.push(entity));
 
     assert_eq!(results.len(), 2);
     assert!(results.contains(&e1));
@@ -412,7 +413,7 @@ fn iter_component_by_id_dynamic_registration() {
 
     let table = world
         .archetypes()
-        .tables_iter()
+        .tables(crate::IncludeInactive)
         .find(|table| table.has_component(comp_id))
         .expect("dynamic component table must exist");
     assert!(table
@@ -422,7 +423,7 @@ fn iter_component_by_id_dynamic_registration() {
         .is::<crate::column::ByteColumn>());
 
     let mut results = Vec::new();
-    world.for_each_component_bytes(comp_id, |entity, bytes| {
+    world.for_each_component_bytes(comp_id, IncludeInactive, |entity, bytes| {
         results.push((entity, bytes.to_vec()));
     });
     assert_eq!(results.len(), 1);
@@ -436,7 +437,7 @@ fn iter_component_by_id_dynamic_registration() {
 
     let snapshot = world.snapshot();
     let mut snapshot_results = Vec::new();
-    snapshot.for_each_component_bytes(comp_id, |entity, bytes| {
+    snapshot.for_each_component_bytes(comp_id, IncludeInactive, |entity, bytes| {
         snapshot_results.push((entity, bytes.to_vec()));
     });
     assert_eq!(snapshot_results.len(), 1);

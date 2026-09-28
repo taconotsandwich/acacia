@@ -198,13 +198,12 @@ public partial class SourceGeneratorTests
                 public sealed class LocalTransform3D : Component {}
                 public sealed class LocalTransform2D : Component {}
                 public sealed class GlobalTransform3D : Component {}
-                public sealed class Layers : Component {}
+                public sealed class RenderLayers : Component {}
                 public sealed class Parent : Component {}
                 public sealed class Children : Component {}
                 public sealed class Name : Component {}
-                public sealed class GameTag : Component {}
+                public sealed class Tags : Component {}
                 public sealed class Disabled : Component {}
-                public sealed class DisabledByParent : Component {}
                 public sealed class Tilemap2D : Component {}
                 public sealed class ColliderProps3D : Component {}
                 public sealed class ColliderProps2D : Component {}
@@ -215,13 +214,12 @@ public partial class SourceGeneratorTests
                 [RequireComponent(typeof(LocalTransform3D))]
                 [RequireComponent(typeof(LocalTransform2D))]
                 [RequireComponent(typeof(GlobalTransform3D))]
-                [RequireComponent(typeof(Layers))]
+                [RequireComponent(typeof(RenderLayers))]
                 [RequireComponent(typeof(Parent))]
                 [RequireComponent(typeof(Children))]
                 [RequireComponent(typeof(Name))]
-                [RequireComponent(typeof(GameTag))]
+                [RequireComponent(typeof(Tags))]
                 [RequireComponent(typeof(Disabled))]
-                [RequireComponent(typeof(DisabledByParent))]
                 [RequireComponent(typeof(Tilemap2D))]
                 [RequireComponent(typeof(ColliderProps3D))]
                 [RequireComponent(typeof(ColliderProps2D))]
@@ -259,13 +257,12 @@ public partial class SourceGeneratorTests
             "LocalTransform3D",
             "LocalTransform2D",
             "GlobalTransform3D",
-            "Layers",
+            "RenderLayers",
             "Parent",
             "Children",
             "Name",
-            "GameTag",
+            "Tags",
             "Disabled",
-            "DisabledByParent",
             "Tilemap2D",
             "ColliderProps3D",
             "ColliderProps2D",
@@ -280,13 +277,12 @@ public partial class SourceGeneratorTests
         string[] removedMappings =
         {
             "acacia.core.GlobalTransform3D",
-            "acacia.core.Layers",
+            "acacia.core.RenderLayers",
             "acacia.core.Parent",
             "acacia.core.Children",
             "acacia.core.Name",
-            "acacia.core.GameTag",
+            "acacia.core.Tags",
             "acacia.core.Disabled",
-            "acacia.core.DisabledByParent",
             "acacia.render2d.Tilemap2D",
             "acacia.physics3d.ColliderProps3D",
             "acacia.physics2d.ColliderProps2D",

@@ -26,6 +26,18 @@ fn pick_2d_sprite_misses_outside_bounds() {
 }
 
 #[test]
+fn pick_2d_skips_a_sprite_inactive_in_the_hierarchy() {
+    let mut r = ViewportRenderer::new(256, 256);
+    let renderer =
+        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+    let entity = spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, renderer);
+    r.app.world.set_active(entity, false);
+    r.configure_editor_camera_2d();
+
+    assert_eq!(r.pick_node_at(128.0, 128.0), None);
+}
+
+#[test]
 fn pick_2d_rotated_sprite_hits_inside_obb_and_misses_axis_aligned_corner() {
     // A tall sprite (16x128 px) rotated 90 deg becomes wide. A point that
     // would be inside the unrotated box (above center, along local +Y) ends

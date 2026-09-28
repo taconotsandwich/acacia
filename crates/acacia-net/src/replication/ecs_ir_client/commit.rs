@@ -388,6 +388,21 @@ fn commit_entity_plan(
             .resource_mut::<ManagedScriptStore>()
             .remove(entity, ScriptTypeId(removal.script_type_id))
             .expect("removed script storage disappeared after commit preflight");
+        acacia_scripting_core::managed_component::remove(
+            world,
+            entity,
+            ScriptTypeId(removal.script_type_id),
+        );
+    }
+    for storage in &entity_plan.storage_writes {
+        if storage.insert {
+            acacia_scripting_core::managed_component::attach(
+                world,
+                entity,
+                ScriptTypeId(storage.script_type_id),
+                true,
+            );
+        }
     }
     {
         let store = world.resource_mut::<ManagedScriptStore>();

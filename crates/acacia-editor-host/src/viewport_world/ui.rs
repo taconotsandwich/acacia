@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_ecs::World;
+use acacia_ecs::{IncludeInactive, World};
 use acacia_loader::{AssetLoader, HandleState, LoadContext};
 
 use super::pipeline::EditorViewportPipeline;
@@ -21,7 +21,7 @@ pub fn hydrate_ui_document_assets(
     resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
 ) -> usize {
     let mut pending = HashSet::new();
-    world.for_each_instance::<acacia_ui::UICanvas>(|_, canvas| {
+    world.for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_, canvas| {
         let id = canvas.document.id();
         if id != AssetId::NIL {
             pending.insert(id);
@@ -50,7 +50,7 @@ pub fn hydrate_ui_document_assets(
             assets.insert(asset_id, document.clone());
         }
         let mut handles = Vec::new();
-        world.for_each_instance::<acacia_ui::UICanvas>(|_, canvas| {
+        world.for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_, canvas| {
             if canvas.document.id() == asset_id {
                 handles.push(canvas.document.clone());
             }

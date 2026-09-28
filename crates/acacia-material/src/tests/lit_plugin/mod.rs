@@ -19,9 +19,9 @@ fn light_upload_world() -> Option<World> {
 
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<DirectionalLight3D>("DirectionalLight3D");
-    world.register_component::<PointLight3D>("PointLight3D");
-    world.register_component::<SpotLight3D>("SpotLight3D");
+    world.register_enableable_component::<DirectionalLight3D>("DirectionalLight3D");
+    world.register_enableable_component::<PointLight3D>("PointLight3D");
+    world.register_enableable_component::<SpotLight3D>("SpotLight3D");
     world.insert_resource(gpu);
     world.insert_resource(buffers);
     world.insert_resource(FrameUploadBatch::new());
@@ -99,7 +99,6 @@ fn gpu_light_from_directional() {
     let light = DirectionalLight3D {
         color: Vec3::new(1.0, 0.9, 0.8),
         intensity: 2.0,
-        enabled: true,
     };
     let transform = GlobalTransform3D {
         position: Vec3::ZERO,
@@ -124,7 +123,6 @@ fn gpu_light_from_point() {
         color: Vec3::ONE,
         intensity: 800.0,
         range: 20.0,
-        enabled: true,
     };
     let transform = GlobalTransform3D {
         position: Vec3::new(5.0, 10.0, 15.0),
@@ -154,7 +152,6 @@ fn gpu_light_from_spot() {
         range: 20.0,
         inner_angle: 0.436,
         outer_angle: 0.698,
-        enabled: true,
     };
     let gpu_light = GpuLight3D {
         position_range: [0.0, 0.0, 0.0, light.range],
@@ -169,14 +166,20 @@ fn gpu_light_from_spot() {
 
 #[test]
 fn disabled_lights_are_skipped() {
-    let light = DirectionalLight3D {
-        color: Vec3::ONE,
-        intensity: 1.0,
-        enabled: false,
+    let Some(mut world) = light_upload_world() else {
+        return;
     };
-    // When enabled is false, prepare_lights skips the light.
-    // This tests the logic path, not the actual system execution.
-    assert!(!light.enabled);
+    let entity = world.spawn();
+    world.add_component(entity, DirectionalLight3D::default());
+    world.add_component(entity, GlobalTransform3D::identity());
+    world.set_component_enabled::<DirectionalLight3D>(entity, false);
+    let mut system = prepare_lights.into_system();
+    system.initialize(&mut world);
+    system.run(&mut world);
+    assert_eq!(world.resource::<LightBuffer3D>().count, 0);
+    world.set_component_enabled::<DirectionalLight3D>(entity, true);
+    system.run(&mut world);
+    assert_eq!(world.resource::<LightBuffer3D>().count, 1);
 }
 
 #[test]

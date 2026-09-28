@@ -1,7 +1,7 @@
 use super::*;
 
 impl ScriptDispatchIndex {
-    pub(super) fn mark_activity_dirty(&mut self, entity: Entity) {
+    fn mark_activity_dirty(&mut self, entity: Entity) {
         if self.by_entity.contains_key(&entity) {
             self.phase_activity_dirty.insert(entity);
             self.transition_activity_dirty.insert(entity);
@@ -11,7 +11,7 @@ impl ScriptDispatchIndex {
     pub(crate) fn capture_activity_changes(&mut self, world: &World) {
         let read = world.change_read(&self.activity_changes);
         let changed = world
-            .iter_component_changes_by_id(ComponentTypeId::of::<DisabledByParent>(), read)
+            .iter_activity_changes(read)
             .map(|change| change.entity)
             .filter(|entity| self.by_entity.contains_key(entity))
             .collect::<Vec<_>>();
@@ -19,6 +19,29 @@ impl ScriptDispatchIndex {
             self.mark_activity_dirty(entity);
         }
         self.activity_changes.commit(read);
+        let store = world.get_resource::<ManagedScriptStore>();
+        let component_changes = self
+            .entries
+            .iter()
+            .filter_map(|dispatch| {
+                let entry = &dispatch.script;
+                let enabled = acacia_scripting_core::managed_component::is_enabled(
+                    world,
+                    entry.key.entity,
+                    entry.key.script_type_id,
+                );
+                let active = enabled && world.is_active_in_hierarchy(entry.key.entity);
+                let lifecycle_active = store
+                    .as_ref()
+                    .and_then(|store| store.get(entry.key.entity, entry.key.script_type_id))
+                    .is_some_and(|stored| stored.is_lifecycle_active());
+                (enabled != (entry.enabled != 0) || active != lifecycle_active)
+                    .then_some(entry.key.entity)
+            })
+            .collect::<Vec<_>>();
+        for entity in component_changes {
+            self.mark_activity_dirty(entity);
+        }
     }
 
     pub(super) fn refresh_phase_activity(&mut self, world: &World) {
@@ -34,7 +57,13 @@ impl ScriptDispatchIndex {
             };
             for key in keys {
                 if let Some(position) = self.positions.get(key).copied() {
-                    self.entries[position].script.phase_active_in_hierarchy = active;
+                    let entry = &mut self.entries[position].script;
+                    entry.phase_active_in_hierarchy = active;
+                    entry.enabled = u8::from(acacia_scripting_core::managed_component::is_enabled(
+                        world,
+                        entity,
+                        key.script_type_id,
+                    ));
                 }
             }
         }
@@ -76,7 +105,21 @@ impl ScriptDispatchIndex {
         changed.sort_unstable_by_key(|&(position, _)| position);
         for (position, active) in changed {
             let entry = &mut self.entries[position].script;
-            if active != entry.active_in_hierarchy && entry.enabled != 0 {
+            let enabled = acacia_scripting_core::managed_component::is_enabled(
+                world,
+                entry.key.entity,
+                entry.key.script_type_id,
+            );
+            let effective_active = active && enabled;
+            let lifecycle_active = world
+                .get_resource::<ManagedScriptStore>()
+                .and_then(|store| {
+                    store
+                        .get(entry.key.entity, entry.key.script_type_id)
+                        .map(|stored| stored.is_lifecycle_active())
+                })
+                .unwrap_or(false);
+            if effective_active != lifecycle_active {
                 transitions.push((
                     DispatchAttachmentKey {
                         key: entry.key,
@@ -86,9 +129,10 @@ impl ScriptDispatchIndex {
                     entry.entity_bits,
                     entry.script_type_id,
                     entry.callback_mask,
-                    active,
+                    effective_active,
                 ));
             }
+            entry.enabled = u8::from(enabled);
             entry.active_in_hierarchy = active;
             entry.phase_active_in_hierarchy = active;
         }
@@ -123,7 +167,12 @@ impl ScriptDispatchIndex {
                         entry.key.script_type_id,
                         stored.attachment_identity(),
                     )
-                    || (enabled_only && !slot.is_enabled())
+                    || (enabled_only
+                        && !acacia_scripting_core::managed_component::is_enabled(
+                            world,
+                            entry.key.entity,
+                            entry.key.script_type_id,
+                        ))
                 {
                     return None;
                 }

@@ -24,17 +24,13 @@ fn require_non_blank(value: String, field: &str) -> Result<String, StatusCode> {
 }
 
 mod clone;
-mod groups;
 mod identity;
 mod lifecycle;
 mod load;
 mod query;
+mod tags;
 
 pub use clone::acacia_node_clone;
-pub use groups::{
-    acacia_node_find_by_group, acacia_node_find_by_group_batch, acacia_node_group_add,
-    acacia_node_group_contains, acacia_node_group_remove,
-};
 pub use identity::{
     acacia_node_create_with_dimension, acacia_node_get_dimension, acacia_node_get_id,
     acacia_node_get_loaded_root_id, acacia_node_is_loaded_root, acacia_node_is_node,
@@ -48,12 +44,13 @@ pub use load::{
     acacia_node_unload,
 };
 pub use query::{
-    acacia_node_find_by_id, acacia_node_find_by_name, acacia_node_find_by_tag,
-    acacia_node_get_root_count, acacia_node_get_roots,
+    acacia_node_find_by_id, acacia_node_find_by_name, acacia_node_get_root_count,
+    acacia_node_get_roots,
 };
-
-#[cfg(test)]
-use groups::NodeGroups;
+pub use tags::{
+    acacia_node_find_tags, acacia_node_find_tags_batch, acacia_node_tags_change,
+    acacia_node_tags_get, acacia_node_tags_match,
+};
 
 #[cfg(test)]
 #[path = "../tests/ffi/node/mod.rs"]

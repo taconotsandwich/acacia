@@ -77,15 +77,15 @@ public class RuntimeReferenceApiValidationTests
 
         Assert.Throws<ArgumentException>(() => node.Name = " ");
         Assert.Throws<ArgumentException>(() => node.GetNode(default));
-        Assert.Throws<ArgumentException>(() => node.AddToGroup(" "));
-        Assert.Throws<ArgumentException>(() => node.RemoveFromGroup(" "));
-        Assert.Throws<ArgumentException>(() => node.IsInGroup(" "));
+        Assert.Throws<ArgumentException>(() => node.AddTag(" "));
+        Assert.Throws<ArgumentException>(() => node.RemoveTag(" "));
+        Assert.Throws<ArgumentException>(() => node.HasTag(" "));
         Assert.Throws<ArgumentOutOfRangeException>(() => node.Reparent(null, (ReparentMode)99));
         Assert.Throws<ArgumentOutOfRangeException>(() => node.DestroyAfter(TimeSpan.FromMilliseconds(-1)));
         Assert.Throws<InvalidEntityException>(() => node.Name);
         Assert.Throws<InvalidEntityException>(() => node.Enabled);
         Assert.Throws<InvalidEntityException>(() => node.EnabledInTree);
-        Assert.Throws<InvalidEntityException>(() => node.Layer);
+        Assert.Throws<InvalidEntityException>(() => node.RenderLayers);
         Assert.Throws<InvalidEntityException>(() => node.Parent);
         Assert.Throws<InvalidEntityException>(() => node.ChildCount);
         Assert.Throws<ArgumentException>(() => World.Spawn(AssetRef<NodeAsset>.Empty));
@@ -102,7 +102,7 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<ArgumentException>(() => World.GetNode(default));
         Assert.Throws<ArgumentException>(() => World.GetNode(NodePath.Self));
         Assert.False(World.TryGetNode(NodeId.Empty, out _));
-        Assert.Throws<ArgumentException>(() => World.GetNodesInGroup(""));
+        Assert.Throws<ArgumentException>(() => World.FindTags(new TagQuery(new[] { "" }, TagQueryMode.Any), ActivityPolicy.Active));
         Node.Destroy(ReadOnlySpan<Node>.Empty);
         Assert.Throws<ArgumentException>(() => Node.Destroy(new Node[] { null! }));
     }
@@ -148,14 +148,14 @@ public class RuntimeReferenceApiValidationTests
     [Fact]
     public void LayerMask_RejectsInvalidInputsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentNullException>(() => LayerMask.NameToLayer(null!));
-        Assert.Throws<ArgumentException>(() => LayerMask.NameToLayer(" "));
-        Assert.Throws<ArgumentOutOfRangeException>(() => LayerMask.LayerToName(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => LayerMask.LayerToName(32));
-        Assert.Throws<ArgumentOutOfRangeException>(() => LayerMask.GetMask(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => LayerMask.GetMask(32));
-        Assert.Throws<ArgumentNullException>(() => LayerMask.GetMask(null!));
-        Assert.Throws<ArgumentException>(() => LayerMask.GetMask(" "));
+        Assert.Throws<ArgumentNullException>(() => PhysicsLayerMask.NameToLayer(null!));
+        Assert.Throws<ArgumentException>(() => PhysicsLayerMask.NameToLayer(" "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PhysicsLayerMask.LayerToName(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PhysicsLayerMask.LayerToName(32));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PhysicsLayerMask.GetMask(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PhysicsLayerMask.GetMask(32));
+        Assert.Throws<ArgumentNullException>(() => PhysicsLayerMask.GetMask(null!));
+        Assert.Throws<ArgumentException>(() => PhysicsLayerMask.GetMask(" "));
     }
 
     [Fact]

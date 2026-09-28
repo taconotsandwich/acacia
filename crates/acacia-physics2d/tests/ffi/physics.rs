@@ -1,4 +1,4 @@
-//! Collider, joint, layer, collision-matrix and scene-query entry points.
+//! Collider, joint, collision-filter and scene-query entry points.
 //!
 //! None of these cases needs a live physics body, so the world is built with a
 //! backend factory that is never invoked; the gravity setter, which does create
@@ -12,22 +12,17 @@ use acacia_physics2d::ffi::colliders::{
     acacia_collider_2d_get_type, acacia_collider_props_2d_get, acacia_collider_props_2d_set,
 };
 use acacia_physics2d::ffi::joints::{acacia_joint_2d_get, acacia_joint_2d_set, FfiJoint2D};
-use acacia_physics2d::ffi::layers_and_gravity::{
-    acacia_collision_matrix_2d_disable, acacia_collision_matrix_2d_enable,
-    acacia_collision_matrix_2d_get, acacia_entity_get_layers_2d, acacia_entity_set_layers_2d,
-};
 use acacia_physics2d::ffi::queries::{
     acacia_physics_2d_overlap_box, acacia_physics_2d_raycast, acacia_physics_2d_shapecast_circle,
 };
 use acacia_physics2d::ffi::types::{
-    FfiBVec2, FfiBoxCollider2D, FfiCircleCollider2D, FfiColliderProps2D, FfiLayers2D,
-    FfiPhysicsQuery2D, FfiRaycastHit2D, FfiRigidbody2D, COLLIDER_2D_TYPE_BOX,
-    COLLIDER_2D_TYPE_CIRCLE, JOINT_TYPE_2D_DISTANCE, JOINT_TYPE_2D_PRISMATIC,
+    FfiBVec2, FfiBoxCollider2D, FfiCircleCollider2D, FfiColliderProps2D, FfiPhysicsQuery2D,
+    FfiRaycastHit2D, FfiRigidbody2D, COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CIRCLE,
+    JOINT_TYPE_2D_DISTANCE, JOINT_TYPE_2D_PRISMATIC,
 };
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
 use acacia_physics2d::{
-    Collider2D, ColliderProps2D, CollisionMatrix2D, Layers2D, PhysicsBackend2D, PhysicsConfig2D,
-    Rigidbody2D,
+    Collider2D, ColliderProps2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D,
 };
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
@@ -39,19 +34,17 @@ use glam::Vec2;
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<Rigidbody2D>("Rigidbody2D");
-    world.register_component::<Collider2D>("Collider2D");
+    world.register_enableable_component::<Rigidbody2D>("Rigidbody2D");
+    world.register_enableable_component::<Collider2D>("Collider2D");
     world.register_component::<ColliderProps2D>("ColliderProps2D");
-    world.register_component::<Layers2D>("Layers2D");
-    world.register_component::<Joint2D>("Joint2D");
-    world.register_component::<CharacterController2D>("CharacterController2D");
+    world.register_enableable_component::<Joint2D>("Joint2D");
+    world.register_enableable_component::<CharacterController2D>("CharacterController2D");
     world.insert_resource(ForceBuffer2D::default());
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
         // No case here creates a physics world, so the factory is never called.
         std::sync::Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { unreachable!() }),
         Vec2::new(0.0, -9.81),
     ));
-    world.insert_resource(CollisionMatrix2D::default());
     world.insert_resource(PhysicsConfig2D::default());
     world
 }
@@ -94,7 +87,7 @@ fn ffi_rigidbody_2d_layout() {
 
 #[test]
 fn ffi_collider_props_2d_layout() {
-    assert_eq!(std::mem::size_of::<FfiColliderProps2D>(), 20);
+    assert_eq!(std::mem::size_of::<FfiColliderProps2D>(), 28);
     assert_eq!(std::mem::align_of::<FfiColliderProps2D>(), 4);
 }
 
@@ -108,12 +101,6 @@ fn ffi_raycast_hit_2d_layout() {
 fn ffi_physics_query_2d_layout() {
     assert_eq!(std::mem::size_of::<FfiPhysicsQuery2D>(), 16);
     assert_eq!(std::mem::align_of::<FfiPhysicsQuery2D>(), 8);
-}
-
-#[test]
-fn ffi_layers_2d_layout() {
-    assert_eq!(std::mem::size_of::<FfiLayers2D>(), 4);
-    assert_eq!(std::mem::align_of::<FfiLayers2D>(), 4);
 }
 
 #[test]
@@ -183,45 +170,6 @@ fn invalid_query_2d_values_set_last_error_and_return_empty() {
 }
 
 #[test]
-fn collision_matrix_round_trip() {
-    let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-
-    let mut out: u8 = 0;
-    assert_eq!(
-        unsafe { acacia_collision_matrix_2d_get(1, 2, &mut out) },
-        StatusCode::Ok
-    );
-    assert_eq!(out, 1);
-    assert_eq!(acacia_collision_matrix_2d_disable(1, 2), StatusCode::Ok);
-    assert_eq!(
-        unsafe { acacia_collision_matrix_2d_get(1, 2, &mut out) },
-        StatusCode::Ok
-    );
-    assert_eq!(out, 0);
-    assert_eq!(acacia_collision_matrix_2d_enable(1, 2), StatusCode::Ok);
-    assert_eq!(
-        unsafe { acacia_collision_matrix_2d_get(1, 2, &mut out) },
-        StatusCode::Ok
-    );
-    assert_eq!(out, 1);
-
-    clear_world_ptr();
-}
-
-#[test]
-fn collision_matrix_layer_oob_invalid() {
-    let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-    let mut out: u8 = 0;
-    assert_eq!(
-        unsafe { acacia_collision_matrix_2d_get(32, 0, &mut out) },
-        StatusCode::InvalidArgument
-    );
-    clear_world_ptr();
-}
-
-#[test]
 fn collider_2d_set_then_get_type() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
@@ -263,6 +211,8 @@ fn collider_props_2d_round_trip() {
     let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
 
     let p = FfiColliderProps2D {
+        collision_membership: 0x80000002,
+        collision_mask: 0x80000004,
         offset: FfiVec2 { x: 1.0, y: -2.0 },
         density: 3.0,
         contact_skin: 0.05,
@@ -274,6 +224,8 @@ fn collider_props_2d_round_trip() {
     );
     let mut out = p;
     out.density = 0.0;
+    out.collision_membership = 0;
+    out.collision_mask = 0;
     assert_eq!(
         unsafe { acacia_collider_props_2d_get(e, &mut out) },
         StatusCode::Ok
@@ -281,29 +233,10 @@ fn collider_props_2d_round_trip() {
     assert_eq!(out.offset.x, 1.0);
     assert_eq!(out.offset.y, -2.0);
     assert_eq!(out.density, 3.0);
+    assert_eq!(out.collision_membership, 0x80000002);
+    assert_eq!(out.collision_mask, 0x80000004);
     assert_eq!(out.contact_skin, 0.05);
     assert_eq!(out.is_trigger, 1);
-
-    clear_world_ptr();
-}
-
-#[test]
-fn layers_round_trip() {
-    let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-    let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
-
-    let layers = FfiLayers2D { bits: 0xdead_beef };
-    assert_eq!(
-        unsafe { acacia_entity_set_layers_2d(e, &layers) },
-        StatusCode::Ok
-    );
-    let mut out = FfiLayers2D { bits: 0 };
-    assert_eq!(
-        unsafe { acacia_entity_get_layers_2d(e, &mut out) },
-        StatusCode::Ok
-    );
-    assert_eq!(out.bits, 0xdead_beef);
 
     clear_world_ptr();
 }
@@ -366,36 +299,60 @@ fn deferred_box_collider_2d_reads_through_and_flushes() {
 }
 
 #[test]
-fn deferred_layers_2d_reads_through_and_flushes() {
+fn deferred_collider_filter_2d_reads_through_and_flushes() {
     reset_dispatch_state();
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
     let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
     let e = Entity::from(entity);
-    world.add_component(e, Layers2D::from_bits(1));
+    world.add_component(e, ColliderProps2D::default());
 
     enter_deferred();
     begin_script_overlay();
 
-    let layers = FfiLayers2D { bits: 0x10 };
+    let layers = FfiColliderProps2D {
+        collision_membership: 0x10,
+        collision_mask: 0x20,
+        offset: FfiVec2 { x: 0.0, y: 0.0 },
+        density: 1.0,
+        contact_skin: 0.0,
+        is_trigger: 0,
+    };
     assert_eq!(
-        unsafe { acacia_entity_set_layers_2d(entity, &layers) },
+        unsafe { acacia_collider_props_2d_set(entity, &layers) },
         StatusCode::Ok
     );
 
-    let mut out = FfiLayers2D { bits: 0 };
+    let mut out = layers;
+    out.collision_membership = 0;
+    out.collision_mask = 0;
     assert_eq!(
-        unsafe { acacia_entity_get_layers_2d(entity, &mut out) },
+        unsafe { acacia_collider_props_2d_get(entity, &mut out) },
         StatusCode::Ok
     );
-    assert_eq!(out.bits, 0x10);
-    assert_eq!(world.get_component::<Layers2D>(e).unwrap().bits, 1);
+    assert_eq!(out.collision_membership, 0x10);
+    assert_eq!(out.collision_mask, 0x20);
+    assert_eq!(
+        world
+            .get_component::<ColliderProps2D>(e)
+            .unwrap()
+            .filter
+            .membership,
+        1
+    );
 
     end_script_overlay();
     exit_deferred();
     flush_world_commands(&mut world);
 
-    assert_eq!(world.get_component::<Layers2D>(e).unwrap().bits, 0x10);
+    assert_eq!(
+        world
+            .get_component::<ColliderProps2D>(e)
+            .unwrap()
+            .filter
+            .membership,
+        0x10
+    );
 
     reset_dispatch_state();
     clear_world_ptr();

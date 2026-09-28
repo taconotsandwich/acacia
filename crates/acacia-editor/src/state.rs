@@ -1,14 +1,15 @@
+mod classification_fields;
 #[cfg(test)]
 pub(crate) use acacia_api_desc::FieldType;
 #[cfg(test)]
 use acacia_api_desc::{ComponentDescriptor, DescriptorValue};
 use acacia_api_manifest::DescriptorManifest;
 #[cfg(test)]
-use acacia_node::script_table_enabled;
+use acacia_node::component_table_enabled;
 #[cfg(test)]
 use acacia_node::TransformData2D;
 #[cfg(test)]
-use acacia_node::SCRIPT_METADATA_TABLE;
+use acacia_node::COMPONENT_METADATA_TABLE;
 #[cfg(test)]
 use acacia_node::{NodeError, NodeInstanceResolver};
 use acacia_node::{NodeFile, NODE_FILE_FORMAT};
@@ -101,6 +102,7 @@ mod script_field_commands;
 mod script_inspector_state;
 #[path = "state/script_model.rs"]
 mod script_model;
+mod section_enable;
 #[path = "state/selection.rs"]
 mod selection;
 #[path = "state/settings_inspector_state.rs"]

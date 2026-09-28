@@ -10,7 +10,6 @@
         world.register_component::<acacia_ecs::hierarchy::Parent>("Parent");
         world.register_component::<acacia_ecs::hierarchy::Children>("Children");
         world.register_component::<acacia_ecs::disable::Disabled>("Disabled");
-        world.register_component::<acacia_ecs::disable::DisabledByParent>("DisabledByParent");
         world
     }
 

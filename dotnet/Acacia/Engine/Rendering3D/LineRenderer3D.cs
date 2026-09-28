@@ -13,20 +13,6 @@ public sealed class LineRenderer3D : Renderer3D
 {
     internal LineRenderer3D(EntityRef entity) : base(entity) { }
 
-    /// <summary>Whether this line renderer emits draw commands.</summary>
-    public override bool Enabled
-    {
-        get
-        {
-            unsafe
-            {
-                byte enabled;
-                ThrowIfFailed(NativeMethods.acacia_line_renderer3d_get_enabled(Entity.Inner, (nint)(&enabled)));
-                return ReadBoolByte(enabled, nameof(Enabled));
-            }
-        }
-        set => ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_enabled(Entity.Inner, value ? (byte)1 : (byte)0));
-    }
 
     /// <summary>Number of points in the line.</summary>
     public int PointCount

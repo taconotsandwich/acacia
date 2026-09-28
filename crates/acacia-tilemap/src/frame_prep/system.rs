@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ecs::Active;
 
 /// Per-frame collected output: every visible tilemap layer ready to draw,
 /// sorted ascending by `sort_key` so the consuming render feature can walk
@@ -227,15 +228,18 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
     scratch.prepared.clear();
     scratch.live_prepared_keys.clear();
 
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(Active) {
         if !table.has_component(tilemap_tid.raw()) || !table.has_component(transform_tid.raw()) {
             continue;
         }
-        for entity in table.entities() {
-            let Some(transform) = world.get_component_with_id(*entity, transform_tid) else {
+        for (_, entity) in table.rows(Active) {
+            if !world.is_component_enabled::<Tilemap2D>(entity) {
+                continue;
+            }
+            let Some(transform) = world.get_component_with_id(entity, transform_tid) else {
                 continue;
             };
-            scratch.candidates.push((*entity, transform.position));
+            scratch.candidates.push((entity, transform.position));
         }
     }
     // Tileset asset references the atlas through `Handle<TextureAtlas>` fields

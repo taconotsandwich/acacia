@@ -187,3 +187,9 @@ impl Default for NavMeshObstacle2D {
         }
     }
 }
+
+impl acacia_ecs::EnableableComponent for NavMeshAgent2D {}
+
+impl acacia_ecs::EnableableComponent for NavMeshObstacle2D {}
+
+impl acacia_ecs::EnableableComponent for NavMeshSurface2D {}

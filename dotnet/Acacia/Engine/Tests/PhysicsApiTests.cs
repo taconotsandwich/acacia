@@ -23,7 +23,7 @@ public class PhysicsApiTests
     public void PhysicsQuery3D_Uses_Explicit_Layer_Mask_Value()
     {
         var query = new PhysicsQuery3D(
-            (LayerMask)0x0000_0004u,
+            (PhysicsLayerMask)0x0000_0004u,
             QueryTriggerMode3D.Only,
             HitBackfaces: true);
 
@@ -47,7 +47,7 @@ public class PhysicsApiTests
     public void PhysicsQuery2D_Uses_Explicit_Layer_Mask_Value()
     {
         var query = new PhysicsQuery2D(
-            (LayerMask)0x0000_0008u,
+            (PhysicsLayerMask)0x0000_0008u,
             QueryTriggerMode2D.Ignore);
 
         Assert.Equal(0x0000_0008u, query.LayerMaskValue);

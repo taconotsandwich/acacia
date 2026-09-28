@@ -70,10 +70,10 @@ impl Plugin for VfxPlugin {
         // Emitter component registration (mirrors acacia-render / acacia-render2d).
         #[cfg(feature = "particles3d")]
         app.world
-            .register_component::<ParticleSystem3D>("ParticleSystem3D");
+            .register_enableable_component::<ParticleSystem3D>("ParticleSystem3D");
         #[cfg(feature = "particles2d")]
         app.world
-            .register_component::<ParticleSystem2D>("ParticleSystem2D");
+            .register_enableable_component::<ParticleSystem2D>("ParticleSystem2D");
 
         // Node serialization descriptors so emitters resolve under their stable
         // keys (acacia.particles3d.ParticleSystem3D / acacia.particles2d.ParticleSystem2D) when

@@ -8,9 +8,6 @@ namespace Acacia.Engine;
 /// </summary>
 public abstract class Component
 {
-    /// <summary>Whether this component is enabled when the underlying native component supports it.</summary>
-    public virtual bool Enabled { get; set; } = true;
-
     /// <summary>The advanced ECS reference for the entity this component is attached to.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public EntityRef Entity { get; internal set; }

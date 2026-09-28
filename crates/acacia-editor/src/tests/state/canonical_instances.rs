@@ -70,13 +70,6 @@ fn render3d_component_manifest() -> DescriptorManifest {
     mesh_renderer
         .fields
         .push(acacia_api_desc::field_descriptor!(
-            "Enabled",
-            "Enabled",
-            FieldType::Bool
-        ));
-    mesh_renderer
-        .fields
-        .push(acacia_api_desc::field_descriptor!(
             "SortLayer",
             "Sort Layer",
             FieldType::U32,
@@ -116,7 +109,6 @@ fn canonical_mesh_components(mesh_id: &str, material_id: &str) -> acacia_binary:
                 "Material",
                 acacia_binary::Value::String(material_id.to_string()),
             ),
-            ("Enabled", acacia_binary::Value::Boolean(true)),
             ("SortLayer", acacia_binary::Value::Integer(0)),
             ("SortOrder", acacia_binary::Value::Integer(0)),
             ("CastsShadows", acacia_binary::Value::Boolean(true)),
@@ -550,3 +542,6 @@ fn instantiate_under_explicit_parent_lands_the_subtree_and_undo_removes_it() {
         "the host node survives the undo"
     );
 }
+
+#[path = "canonical_section_enable.rs"]
+mod section_enable;

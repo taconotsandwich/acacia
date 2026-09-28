@@ -19,9 +19,7 @@ use acacia_physics2d::ffi::types::{
     rigidbody_from_ffi, FfiBVec2, FfiRigidbody2D, FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE,
 };
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
-use acacia_physics2d::{
-    Collider2D, CollisionMatrix2D, Layers2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D,
-};
+use acacia_physics2d::{Collider2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
     clear_world_commands, flush_world_commands, take_world_commands,
@@ -30,16 +28,14 @@ use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<Rigidbody2D>("Rigidbody2D");
-    world.register_component::<Collider2D>("Collider2D");
-    world.register_component::<Layers2D>("Layers2D");
+    world.register_enableable_component::<Rigidbody2D>("Rigidbody2D");
+    world.register_enableable_component::<Collider2D>("Collider2D");
     world.insert_resource(ForceBuffer2D::default());
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
         // No case here creates a physics world, so the factory is never called.
         std::sync::Arc::new(|_gravity: glam::Vec2| -> Box<dyn PhysicsBackend2D> { unreachable!() }),
         glam::Vec2::new(0.0, -9.81),
     ));
-    world.insert_resource(CollisionMatrix2D::default());
     world.insert_resource(PhysicsConfig2D::default());
     world
 }

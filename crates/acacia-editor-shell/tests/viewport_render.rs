@@ -64,7 +64,6 @@ Mesh = "00000000-0000-0000-0000-0000000000f0"
 
 [node.components.MeshRenderer3D]
 Material = "00000000-0000-0000-0000-0000000000f1"
-Enabled = true
 "#;
 
 fn cube_world() -> NodeFile {
@@ -138,7 +137,6 @@ rotation = 0.0
 scale = [1.0, 1.0]
 
 [node.components.Camera2D]
-Enabled = true
 BackgroundR = 0.0
 BackgroundG = 0.0
 BackgroundB = 0.0

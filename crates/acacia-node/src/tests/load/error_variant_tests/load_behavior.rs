@@ -152,7 +152,6 @@ fn load_node_propagates_disabled_markers() {
     crate::plugin::register_disabled_node_descriptor(&mut registry);
     let mut world = setup_world();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     let toml_str = r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
@@ -194,9 +193,6 @@ scale = [1.0, 1.0, 1.0]
         .unwrap();
 
     assert!(world.get_component::<Disabled>(parent).is_some());
-    assert!(world
-        .get_component::<DisabledByParent>(child)
-        .is_some_and(|state| state.0));
     assert!(!world.is_active_in_hierarchy(child));
 }
 
@@ -207,7 +203,6 @@ fn load_node_rejects_short_disabled_component_key() {
     crate::plugin::register_disabled_node_descriptor(&mut registry);
     let mut world = setup_world();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     let toml_str = r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"

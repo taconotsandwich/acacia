@@ -40,6 +40,7 @@ use crate::bvh::NavBvh;
 use crate::navmesh::NavMesh3D;
 use crate::obstacle::ObstacleShape3D;
 use crate::off_mesh_link::OffMeshLink;
+use acacia_ecs::Active;
 
 /// Input surface geometry for baking. Triangles defined by `vertices` /
 /// `indices`. Optional area override applies a non-default area type to the
@@ -334,7 +335,7 @@ impl NavMeshBuilder3D {
     /// triggered from editor or runtime code that has a live ECS world.
     pub fn add_off_mesh_links_from_world(&mut self, world: &acacia_ecs::world::World) {
         let mut collected: Vec<OffMeshLink> = Vec::new();
-        world.query_each::<&OffMeshLink, ()>(|link| {
+        world.query_each::<&OffMeshLink, Active, ()>(|link| {
             collected.push(link.clone());
         });
         self.off_mesh_links.extend(collected);

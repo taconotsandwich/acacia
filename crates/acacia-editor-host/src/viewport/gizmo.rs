@@ -59,7 +59,6 @@ fn spawn_gizmo_entity(
         entity,
         MeshRenderer3D {
             material,
-            enabled: false,
             ..Default::default()
         },
     );
@@ -71,6 +70,8 @@ fn spawn_gizmo_entity(
             scale: Vec3::ONE,
         },
     );
+    app.world
+        .set_component_enabled::<MeshRenderer3D>(entity, false);
     entity
 }
 
@@ -204,18 +205,14 @@ impl ViewportRenderer {
                         transform.rotation = Quat::IDENTITY;
                         transform.scale = box_scale;
                     }
-                    if let Some(renderer) =
-                        self.app.world.get_component_mut::<MeshRenderer3D>(entity)
-                    {
-                        renderer.enabled = true;
-                    }
+                    self.app
+                        .world
+                        .set_component_enabled::<MeshRenderer3D>(entity, true);
                 }
                 None => {
-                    if let Some(renderer) =
-                        self.app.world.get_component_mut::<MeshRenderer3D>(entity)
-                    {
-                        renderer.enabled = false;
-                    }
+                    self.app
+                        .world
+                        .set_component_enabled::<MeshRenderer3D>(entity, false);
                 }
             }
         }
@@ -232,18 +229,14 @@ impl ViewportRenderer {
                         transform.rotation = Quat::IDENTITY;
                         transform.scale = Vec3::splat(scale * 0.16);
                     }
-                    if let Some(renderer) =
-                        self.app.world.get_component_mut::<MeshRenderer3D>(entity)
-                    {
-                        renderer.enabled = true;
-                    }
+                    self.app
+                        .world
+                        .set_component_enabled::<MeshRenderer3D>(entity, true);
                 }
                 None => {
-                    if let Some(renderer) =
-                        self.app.world.get_component_mut::<MeshRenderer3D>(entity)
-                    {
-                        renderer.enabled = false;
-                    }
+                    self.app
+                        .world
+                        .set_component_enabled::<MeshRenderer3D>(entity, false);
                 }
             }
         }

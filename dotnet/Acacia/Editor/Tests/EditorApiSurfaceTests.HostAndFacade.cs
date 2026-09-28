@@ -308,7 +308,7 @@ public sealed partial class EditorApiSurfaceTests
                         new Acacia.Editor.Launcher.NewProjectOptions(
                             projectName,
                             projectLocation,
-                            "core")));
+                            "sample-core")));
 
                 var created = WorldNodes.CreateNode(new NodeCreateOptions(
                     "Parity Node",

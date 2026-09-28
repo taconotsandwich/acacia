@@ -19,13 +19,7 @@ pub fn prepare_vfx_render_resources_system(world: &mut World) {
     else {
         return;
     };
-    match VfxRenderResources::new(
-        &gpu,
-        &shaders,
-        color_format,
-        depth_format,
-        sample_count,
-    ) {
+    match VfxRenderResources::new(&gpu, &shaders, color_format, depth_format, sample_count) {
         Ok(resources) => world.insert_resource(resources),
         Err(error) => tracing::error!(%error, "failed to initialize VFX render resources"),
     }
@@ -63,11 +57,9 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
     };
 
     #[cfg(feature = "particles3d")]
-    if let Some((camera, transform)) = active_camera(world) {
+    if let Some((_, camera, transform)) = main_camera3d(world) {
         let uniform = build_view_uniform(&camera, &transform, max_active_stretch_3d(world));
-        if let Err(error) =
-            gpu.write_buffer(&view.buffer_3d, 0, bytemuck::bytes_of(&uniform))
-        {
+        if let Err(error) = gpu.write_buffer(&view.buffer_3d, 0, bytemuck::bytes_of(&uniform)) {
             tracing::warn!(%error, "failed to update VFX 3D view buffer");
         }
     }
@@ -90,9 +82,7 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
                 &ppu,
                 max_active_stretch_2d(world),
             );
-            if let Err(error) =
-                gpu.write_buffer(&view.buffer_2d, 0, bytemuck::bytes_of(&uniform))
-            {
+            if let Err(error) = gpu.write_buffer(&view.buffer_2d, 0, bytemuck::bytes_of(&uniform)) {
                 tracing::warn!(%error, "failed to update VFX 2D view buffer");
             }
         }
@@ -149,8 +139,8 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         .expect("GpuDevice confirmed present above")
         .clone();
     #[cfg(feature = "particles3d")]
-    let (camera_pos_3d, camera_facing_3d) = active_camera(world)
-        .map(|(_, xf)| (camera_world_position(&xf), camera_facing(&xf)))
+    let (camera_pos_3d, camera_facing_3d) = main_camera3d(world)
+        .map(|(_, _, xf)| (camera_world_position(&xf), camera_facing(&xf)))
         .unwrap_or((Vec3::ZERO, Vec3::Z));
     #[cfg(feature = "particles2d")]
     let camera_pos_2d = active_camera_2d(world)
@@ -179,11 +169,11 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     #[cfg(feature = "particles3d")]
     {
         let emitter_tid = ComponentTypeId::of::<ParticleSystem3D>();
-        for table in world.archetypes().tables_iter() {
+        for table in world.archetypes().tables(IncludeInactive) {
             if !table.has_component(emitter_tid) {
                 continue;
             }
-            for &entity in table.entities() {
+            for (_, entity) in table.rows(IncludeInactive) {
                 let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) else {
                     continue;
                 };
@@ -200,18 +190,17 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                         .existing
                         .insert(EmitterKey::three_d_sub(entity, index));
                 }
-                if emitter.state() == EmitterState::Stopped {
+                // Inactive emitters keep their cached buffers but draw nothing.
+                if emitter.state() == EmitterState::Stopped || !world.is_active_in_hierarchy(entity)
+                {
                     continue;
                 }
 
                 if emitter.particle_count() > 0 {
                     let effect = resolve_effect(world, &emitter);
                     let grid = sheet_grid(&effect);
-                    let draw = draw_for_effect(
-                        &effect,
-                        emitter.effect.id(),
-                        &mut scratch.warned_meshless,
-                    );
+                    let draw =
+                        draw_for_effect(&effect, emitter.effect.id(), &mut scratch.warned_meshless);
                     {
                         let upload = scratch.next_upload(key);
                         instance::build_instances_into(
@@ -247,11 +236,8 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                     let sub_key = EmitterKey::three_d_sub(entity, index as u32);
                     let child = resolve_effect_ref(world, sub.effect());
                     let grid = sheet_grid(&child);
-                    let draw = draw_for_effect(
-                        &child,
-                        sub.effect().id(),
-                        &mut scratch.warned_meshless,
-                    );
+                    let draw =
+                        draw_for_effect(&child, sub.effect().id(), &mut scratch.warned_meshless);
                     {
                         let upload = scratch.next_upload(sub_key);
                         instance::build_instances_into(
@@ -278,11 +264,11 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     #[cfg(feature = "particles2d")]
     {
         let emitter2d_tid = ComponentTypeId::of::<ParticleSystem2D>();
-        for table in world.archetypes().tables_iter() {
+        for table in world.archetypes().tables(IncludeInactive) {
             if !table.has_component(emitter2d_tid) {
                 continue;
             }
-            for &entity in table.entities() {
+            for (_, entity) in table.rows(IncludeInactive) {
                 let Some(emitter) = world.get_component::<ParticleSystem2D>(entity) else {
                     continue;
                 };
@@ -292,20 +278,21 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                 let key = EmitterKey::two_d(entity);
                 scratch.existing.insert(key);
                 for index in 0..emitter.sub_emitter_states().len() as u32 {
-                    scratch.existing.insert(EmitterKey::two_d_sub(entity, index));
+                    scratch
+                        .existing
+                        .insert(EmitterKey::two_d_sub(entity, index));
                 }
-                if emitter.state() == EmitterState::Stopped {
+                // Inactive emitters keep their cached buffers but draw nothing.
+                if emitter.state() == EmitterState::Stopped || !world.is_active_in_hierarchy(entity)
+                {
                     continue;
                 }
 
                 if emitter.particle_count() > 0 {
                     let effect = resolve_effect_2d(world, &emitter);
                     let grid = sheet_grid(&effect);
-                    let draw = draw_for_effect(
-                        &effect,
-                        emitter.effect.id(),
-                        &mut scratch.warned_meshless,
-                    );
+                    let draw =
+                        draw_for_effect(&effect, emitter.effect.id(), &mut scratch.warned_meshless);
                     {
                         let upload = scratch.next_upload(key);
                         instance::build_instances_into(
@@ -335,11 +322,8 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                     let sub_key = EmitterKey::two_d_sub(entity, index as u32);
                     let child = resolve_effect_ref(world, sub.effect());
                     let grid = sheet_grid(&child);
-                    let draw = draw_for_effect(
-                        &child,
-                        sub.effect().id(),
-                        &mut scratch.warned_meshless,
-                    );
+                    let draw =
+                        draw_for_effect(&child, sub.effect().id(), &mut scratch.warned_meshless);
                     {
                         let upload = scratch.next_upload(sub_key);
                         instance::build_instances_into(

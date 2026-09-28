@@ -200,42 +200,61 @@ fn enter_loads_multi_root_world() {
 }
 
 #[test]
-fn enter_hydrates_authored_layer_settings_at_play_start() {
-    use acacia_ecs::tags::{CollisionMatrices, LayerNames};
-
-    // Author a project with custom layer names and a 3D collision matrix that
-    // disables the (0,1) layer pair, exactly as the editor would write it.
+fn enter_hydrates_authored_classification_settings_at_play_start() {
+    use acacia_ecs::layers::{PhysicsLayerNames, RenderLayerNames};
     let project = tempfile::tempdir().unwrap();
     let settings_dir = project.path().join("settings/project");
     std::fs::create_dir_all(&settings_dir).unwrap();
-    let mut rows_3d = [u32::MAX; 32];
-    rows_3d[0] = !(1_u32 << 1);
-    rows_3d[1] = !1_u32;
-    let contents = format!(
-        "layer_names = \"Default,Gameplay,,UI\"\ncollision_matrix_3d = [{}]\n",
-        rows_3d
-            .iter()
-            .map(|m| m.to_string())
-            .collect::<Vec<_>>()
-            .join(", ")
-    );
-    std::fs::write(settings_dir.join("layers.acaciadata"), contents).unwrap();
-
-    let world = falling_body_world(10.0);
+    std::fs::write(
+        settings_dir.join("render_layers.acaciadata"),
+        "layer_names = \"Default,Gameplay,,UI\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        settings_dir.join("collision.acaciadata"),
+        "layer_names = \"Default,Enemy\"\n[presets.Player]\nmembership = 1\nmask = 2\n",
+    )
+    .unwrap();
+    std::fs::write(
+        settings_dir.join("tags.acaciadata"),
+        "tags = [\"Enemy.Boss\"]\n",
+    )
+    .unwrap();
+    let mut world = falling_body_world(10.0);
+    let tagged_id = world.nodes[0].id;
+    let tag_key = acacia_api_desc::DescriptorKey::new("acacia.core.Tags").unwrap();
+    world.nodes[0]
+        .components
+        .remove(&tag_key.descriptor_id().to_string());
+    let tags: acacia_binary::Table = toml::from_str("names = [\"Enemy.Boss\"]").unwrap();
+    world.nodes[0]
+        .components
+        .insert("Tags".into(), acacia_binary::Value::Table(tags));
     let mut backend = RuntimePlayBackend::new();
     backend.enter(&world, project.path()).unwrap();
-
-    // The play world picked up the authored settings at play start: layer
-    // names resolve and the collision matrix bridge carries the disabled pair.
     let world = &backend.session.as_ref().unwrap().app.world;
-    let names = world.resource::<LayerNames>();
-    assert_eq!(names.get(1), Some("Gameplay"));
-    assert_eq!(names.get(3), Some("UI"));
-    let matrices = world.resource::<CollisionMatrices>();
-    assert_eq!(matrices.matrix_3d[0] & (1 << 1), 0, "(0,1) disabled in 3D");
-    assert_eq!(matrices.matrix_3d[1] & (1 << 0), 0, "(1,0) disabled in 3D");
-    // An absent 2D matrix stays at the all-collide default.
-    assert_eq!(matrices.matrix_2d, [u32::MAX; 32]);
+    let tag = world
+        .resource::<acacia_ecs::TagRegistry>()
+        .resolve("Enemy.Boss")
+        .unwrap();
+    let entity = world.lookup_by_id(tagged_id).unwrap();
+    assert!(world
+        .get_component::<acacia_ecs::Tags>(entity)
+        .unwrap()
+        .has_tag(tag));
+    assert_eq!(
+        world.resource::<RenderLayerNames>().get(1),
+        Some("Gameplay")
+    );
+    assert_eq!(world.resource::<RenderLayerNames>().get(3), Some("UI"));
+    assert_eq!(world.resource::<PhysicsLayerNames>().get(1), Some("Enemy"));
+    assert_eq!(
+        world.resource::<acacia_app::CollisionSettings>().presets["Player"],
+        acacia_ecs::CollisionFilter {
+            membership: 1,
+            mask: 2
+        }
+    );
 }
 
 #[cfg(feature = "editor-package-acacia-input")]
@@ -296,7 +315,7 @@ path = "Mouse/LeftButton"
 
 #[test]
 fn enter_without_settings_dir_keeps_default_layers() {
-    use acacia_ecs::tags::LayerNames;
+    use acacia_ecs::layers::RenderLayerNames;
 
     // No settings/project/ at all: play still starts and the world keeps the
     // default layer names (the hydration call is a no-op for a missing dir).
@@ -306,7 +325,7 @@ fn enter_without_settings_dir_keeps_default_layers() {
     backend.enter(&world, project.path()).unwrap();
 
     let world = &backend.session.as_ref().unwrap().app.world;
-    let names = world.resource::<LayerNames>();
+    let names = world.resource::<RenderLayerNames>();
     assert_eq!(names.get(0), Some("Default"));
     assert_eq!(names.get(1), None);
 }

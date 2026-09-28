@@ -123,6 +123,12 @@ fn fixture_with_count(count: usize) -> Fixture {
                 health.len(),
             )
             .unwrap();
+        acacia_scripting_core::managed_component::attach(
+            &mut world,
+            entity,
+            ScriptTypeId(SCRIPT_TYPE_ID),
+            true,
+        );
         entities.push(entity);
     }
     let entity = entities[0];

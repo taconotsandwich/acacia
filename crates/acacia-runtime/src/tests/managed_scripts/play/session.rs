@@ -195,6 +195,12 @@ fn failed_exit_retries_then_allows_a_second_managed_generation() {
             0,
         )
         .expect("insert generation-one placeholder");
+    acacia_scripting_core::managed_component::attach(
+        &mut world,
+        placeholder_entity,
+        placeholder_type,
+        true,
+    );
 
     assert_eq!(
         teardown_managed_play(&mut world),

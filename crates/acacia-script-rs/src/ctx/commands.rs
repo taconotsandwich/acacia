@@ -27,8 +27,8 @@
 //! in the image that owns the queue.
 //!
 //! [`ScriptCtx::set_script_enabled`] sits here as the odd one out: it is not a
-//! structural mutation but a flip of the instance's own lifecycle bit, so it
-//! takes the lifecycle table's own write path rather than the command queue. See
+//! structural mutation but a flip of the instance's ECS enable bit. It buffers
+//! the write until the component borrow ends or the node flushes. See
 //! its docs for the per-arm timing.
 
 use alloc::vec;
@@ -225,53 +225,49 @@ impl ScriptCtx<'_> {
         self.enqueue(|seam| (seam.set_active)(node, enabled));
     }
 
-    /// Enable or disable **this script instance** - the mirror of the managed
-    /// `Script.enabled`, and a different axis from
-    /// [`set_enabled`](Self::set_enabled), which switches whole-*node* activeness.
-    /// The stage runners gate every callback on `enabled && node active`, so a
-    /// disabled instance stops ticking while its node, and its node's other
-    /// scripts, carry on.
-    ///
-    /// Self-targeting by construction: a native script holds no reference to
-    /// another instance's attachment, so there is no cross-script form to offer.
-    ///
-    /// The bit lands at different moments per arm, and the callback it implies at
-    /// the same moment in both:
-    ///
-    /// - **Exclusive arm** - written into [`NativeScriptStates`](crate::lifecycle)
-    ///   immediately, matching the managed FFI setter's synchronous storage flip.
-    ///   This deliberately bypasses the deferred command queue: a lifecycle bit is
-    ///   not a structural mutation (it moves no row and invalidates no pointer),
-    ///   so deferring it would buy nothing and cost same-pass observability.
-    /// - **Declared arm** - buffered on the worker's toggle queue and applied at
-    ///   the node's flush barrier, because a declared node has no write path to
-    ///   that resource. A declared script therefore does not observe its own
-    ///   toggle until the next pass.
-    ///
-    /// The implied `OnEnable` / `OnDisable` fires in neither arm here: both defer
-    /// it to the next update pass's transition sub-pass, which diffs the effective
-    /// gate against the recorded one (see [`crate::runners`]).
-    ///
-    /// # Panics
-    ///
-    /// If called on a context that was not built for a script dispatch (so no
-    /// instance is named) - unreachable from a script callback.
+    /// Toggle this script's ECS enable bit. Exclusive callbacks apply the
+    /// change when their component borrow ends; declared callbacks apply it
+    /// at the node's flush barrier. Lifecycle transitions run on the next update.
     pub fn set_script_enabled(&mut self, enabled: bool) {
         let entity = self.entity;
         let Some(cid) = self.self_cid.or(self.behavior_owner) else {
             panic!("set_script_enabled is only available inside a script callback dispatch");
         };
         match self.declared_view() {
-            // Exclusive arm: flip the shared table in place.
+            // Exclusive arm: wait until the callback releases its borrow.
             None => {
                 let mut states = self
                     .native_script_states_mut()
                     .expect("NativeScriptStates must be installed before callback dispatch");
-                states.set_enabled(entity, cid, enabled);
+                states.queue_enable(entity, cid, enabled);
             }
             // Declared arm: buffer for the flush barrier (no write access here).
             Some(_) => crate::lifecycle::push_declared_toggle(entity, cid, enabled),
         }
+    }
+
+    /// Toggle a component on a node at the callback or declared-node barrier.
+    pub fn set_component_enabled<T: acacia_ecs::Component + acacia_ecs::EnableableComponent>(
+        &mut self,
+        node: Entity,
+        enabled: bool,
+    ) -> bool {
+        let Some(cid) = self.resolve::<T>() else {
+            return false;
+        };
+        if !self.world_access().has_component_by_id(node, cid)
+            || !self.world_access().world().component_is_enableable(cid)
+        {
+            return false;
+        }
+        match self.declared_view() {
+            None => self
+                .native_script_states_mut()
+                .expect("native lifecycle state must be installed before dispatch")
+                .queue_enable(node, cid, enabled),
+            Some(_) => crate::lifecycle::push_declared_toggle(node, cid, enabled),
+        }
+        true
     }
 
     /// Route one structural command through the queue-owning image's

@@ -32,7 +32,6 @@ public sealed partial class Camera3D : Component3D
         Priority = 0,
         TargetTexture = 0,
         CullingMask = uint.MaxValue,
-        Enabled = 1,
         ProjectionType = ProjectionType.Perspective,
         ClearMode = CameraClearMode.Skybox,
         RenderType = CameraRenderType.Base,
@@ -134,11 +133,6 @@ public sealed partial class Camera3D : Component3D
         set { unsafe { var data = ReadNativeCamera(); data.Priority = value; WriteNativeCamera(data); } }
     }
 
-    public override bool Enabled
-    {
-        get { unsafe { return RuntimeReferenceGuards.ReadBoolByte(ReadNativeCamera().Enabled, nameof(Enabled)); } }
-        set { unsafe { var data = ReadNativeCamera(); data.Enabled = value ? (byte)1 : (byte)0; WriteNativeCamera(data); } }
-    }
 
     public ProjectionType ProjectionType
     {
@@ -324,7 +318,7 @@ public sealed partial class Camera3D : Component3D
     }
 
     /// <summary>Bitmask controlling which layers this camera renders.</summary>
-    public uint CullingMask
+    public RenderLayerMask CullingMask
     {
         get { unsafe { return ReadNativeCamera().CullingMask; } }
         set

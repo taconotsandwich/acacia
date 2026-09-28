@@ -3,7 +3,7 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 
 use acacia_app::{App, AppExit, ApplicationSignal, ApplicationSignalCursor};
-use acacia_ecs::{Phase, Resource, World};
+use acacia_ecs::{IncludeInactive, Phase, Resource, World};
 use acacia_script_rs::{
     attach_pending_native_scripts, install_declared_script_nodes,
     install_native_script_teardown_observer, native_script_application_signal_key,
@@ -197,7 +197,7 @@ pub fn route_pending_scripts(world: &mut World) {
     }
 
     let mut unknown = Vec::new();
-    world.for_each_component::<PendingScriptFields>(|entity, pending| {
+    world.for_each_component::<PendingScriptFields>(IncludeInactive, |entity, pending| {
         for name in pending.scripts.keys() {
             unknown.push(alloc::format!(
                 "unknown authored script '{name}' on entity {entity:?}"

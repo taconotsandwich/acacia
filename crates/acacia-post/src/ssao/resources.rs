@@ -173,26 +173,8 @@ impl SsaoPipelines {
 }
 
 fn active_camera_projection(world: &World) -> (Mat4, Mat4, Mat4) {
-    let mut selected: Option<(i32, Mat4, Mat4)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
-        if !camera.enabled {
-            return;
-        }
-        if selected
-            .as_ref()
-            .is_some_and(|(priority, _, _)| *priority >= camera.priority)
-        {
-            return;
-        }
-        selected = Some((
-            camera.priority,
-            camera.projection_matrix(),
-            camera.view_matrix(transform),
-        ));
-    });
-
-    let (proj, view) = selected
-        .map(|(_, p, v)| (p, v))
+    let (proj, view) = render_camera3d(world)
+        .map(|(_, camera, transform)| (camera.projection_matrix(), camera.view_matrix(&transform)))
         .unwrap_or((Mat4::IDENTITY, Mat4::IDENTITY));
     (proj, proj.inverse(), view)
 }

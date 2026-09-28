@@ -9,7 +9,7 @@ namespace Acacia.Engine;
 /// shaping, and glyph pipeline. SortingOrder orders world text and world UI canvases
 /// in the world UI layer; it does not interleave with SpriteRenderer batches.
 /// </remarks>
-public sealed class TextRenderer : Component
+public sealed partial class TextRenderer : Component
 {
     private static readonly System.Text.UTF8Encoding TextEncoding = new(false, true);
 
@@ -120,8 +120,6 @@ public sealed class TextRenderer : Component
         set { var data = ReadData(); data.Visible = value ? (byte)1 : (byte)0; WriteData(data); }
     }
 
-    /// <summary>Whether this component emits text.</summary>
-    public override bool Enabled { get => Visible; set => Visible = value; }
 
     /// <summary>Layout pixels per world unit. Camera zoom and DPI affect raster resolution.</summary>
     public float PixelsPerUnit

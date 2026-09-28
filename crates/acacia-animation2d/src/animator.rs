@@ -219,3 +219,5 @@ pub fn animator2d_tick_system(
 #[cfg(test)]
 #[path = "tests/animator/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Animator2D {}

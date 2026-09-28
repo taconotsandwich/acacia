@@ -1,7 +1,6 @@
 use acacia_ecs::world::World;
 use acacia_line::ffi::{
-    acacia_line_renderer3d_get_enabled, acacia_line_renderer3d_get_position,
-    acacia_line_renderer3d_set_alignment, acacia_line_renderer3d_set_enabled,
+    acacia_line_renderer3d_get_position, acacia_line_renderer3d_set_alignment,
     acacia_line_renderer3d_set_end_color, acacia_line_renderer3d_set_end_width,
     acacia_line_renderer3d_set_point_count, acacia_line_renderer3d_set_position,
     acacia_line_renderer3d_set_positions, acacia_line_renderer3d_set_start_color,
@@ -18,7 +17,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<LineRendererData>("LineRendererData");
+    world.register_enableable_component::<LineRendererData>("LineRendererData");
     world
 }
 
@@ -162,33 +161,6 @@ fn set_widths_and_colors() {
         acacia_line_renderer3d_set_end_color(entity, 0.0, 0.0, 1.0, 0.5),
         StatusCode::Ok
     );
-
-    clear_world_ptr();
-}
-
-#[test]
-fn get_set_enabled() {
-    let mut world = setup_world();
-    let entity = create_entity_with_line(&mut world);
-    let e = acacia_core::Entity::from(entity);
-
-    let mut enabled = 0;
-    assert_eq!(
-        unsafe { acacia_line_renderer3d_get_enabled(entity, &mut enabled) },
-        StatusCode::Ok
-    );
-    assert_eq!(enabled, 1);
-    assert_eq!(
-        acacia_line_renderer3d_set_enabled(entity, 0),
-        StatusCode::Ok
-    );
-    assert!(!world.get_component::<LineRendererData>(e).unwrap().enabled);
-
-    assert_eq!(
-        unsafe { acacia_line_renderer3d_get_enabled(entity, &mut enabled) },
-        StatusCode::Ok
-    );
-    assert_eq!(enabled, 0);
 
     clear_world_ptr();
 }

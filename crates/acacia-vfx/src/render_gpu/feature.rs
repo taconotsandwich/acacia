@@ -114,6 +114,9 @@ impl RenderFeature for VfxGpuRenderFeature {
                     &acacia_gpu::api::Buffer,
                 )> = Vec::new();
                 for (entity, buffers) in state.iter_emitters() {
+                    if !world.is_active_in_hierarchy(entity) {
+                        continue;
+                    }
                     let particle_buffer = buffers.read_write().1;
                     let bind_group = match res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                         label: Some("acacia.particles.gpu.billboard_storage_bg"),

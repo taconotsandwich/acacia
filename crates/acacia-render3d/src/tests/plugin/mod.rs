@@ -113,7 +113,6 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         entity,
         MeshRenderer3D {
             material: MaterialId(material),
-            enabled: false,
             sort_layer: 2,
             sort_order: 7,
             casts_shadows: false,
@@ -123,7 +122,6 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         entity,
         BillboardRenderer {
             material: MaterialId(material),
-            enabled: true,
             size: Vec2::new(2.0, 3.0),
             sort_layer: 1,
             sort_order: 5,
@@ -134,7 +132,6 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         DirectionalLight3D {
             color: Vec3::new(1.0, 0.95, 0.9),
             intensity: 2.0,
-            enabled: true,
         },
     );
     app.world.add_component(
@@ -143,7 +140,6 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             color: Vec3::new(0.2, 0.4, 1.0),
             intensity: 500.0,
             range: 12.0,
-            enabled: false,
         },
     );
     app.world.add_component(
@@ -154,10 +150,13 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             range: 20.0,
             inner_angle: 0.2,
             outer_angle: 0.6,
-            enabled: true,
         },
     );
 
+    app.world
+        .set_component_enabled::<MeshRenderer3D>(entity, false);
+    app.world
+        .set_component_enabled::<PointLight3D>(entity, false);
     let registry = app
         .world
         .remove_resource::<NodeComponentRegistry>()
@@ -194,7 +193,12 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .get_component::<MeshRenderer3D>(loaded)
         .expect("mesh renderer should load");
     assert_eq!(loaded_renderer.material.0, material);
-    assert!(!loaded_renderer.enabled);
+    assert!(!loaded_app
+        .world
+        .is_component_enabled::<MeshRenderer3D>(loaded));
+    assert!(!loaded_app
+        .world
+        .is_component_enabled::<PointLight3D>(loaded));
     assert_eq!(loaded_renderer.sort_layer, 2);
     assert_eq!(loaded_renderer.sort_order, 7);
     assert!(!loaded_renderer.casts_shadows);

@@ -7,7 +7,7 @@ use glam::Vec3;
 #[test]
 fn sync_system_adds_mesh_output_component() {
     let mut world = World::new();
-    world.register_component::<ClothData>("Cloth");
+    world.register_enableable_component::<ClothData>("Cloth");
     world.register_component::<ClothMeshOutput>("ClothMeshOutput");
     let entity = world.spawn();
     world.add_component(
@@ -31,7 +31,7 @@ fn sync_system_adds_mesh_output_component() {
 #[test]
 fn sync_system_updates_existing_mesh_output() {
     let mut world = World::new();
-    world.register_component::<ClothData>("Cloth");
+    world.register_enableable_component::<ClothData>("Cloth");
     world.register_component::<ClothMeshOutput>("ClothMeshOutput");
     let entity = world.spawn();
     world.add_component(
@@ -58,7 +58,7 @@ fn sync_system_updates_existing_mesh_output() {
 #[test]
 fn sync_system_removes_output_when_cloth_is_removed() {
     let mut world = World::new();
-    world.register_component::<ClothData>("Cloth");
+    world.register_enableable_component::<ClothData>("Cloth");
     world.register_component::<ClothMeshOutput>("ClothMeshOutput");
     let entity = world.spawn();
     world.add_component(
@@ -124,6 +124,98 @@ fn gpu_store_cleanup_destroys_stale_buffer() {
 }
 
 #[test]
+fn sync_system_skips_inactive_cloth_until_it_is_enabled() {
+    let mut world = World::new();
+    world.register_enableable_component::<ClothData>("Cloth");
+    world.register_component::<ClothMeshOutput>("ClothMeshOutput");
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        ClothData {
+            particles: vec![ClothParticle::new(Vec3::new(1.0, 2.0, 3.0), 1.0)],
+            ..Default::default()
+        },
+    );
+    world.set_active(entity, false);
+
+    run_sync_system(&mut world);
+    assert!(world.get_component::<ClothMeshOutput>(entity).is_none());
+
+    world.set_active(entity, true);
+    run_sync_system(&mut world);
+    assert!(world.get_component::<ClothMeshOutput>(entity).is_some());
+}
+
+#[test]
+fn gpu_upload_keeps_inactive_cloth_buffers_resident_without_uploading() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut world = World::new();
+    world.register_enableable_component::<ClothData>("Cloth");
+    world.register_component::<ClothMeshOutput>("ClothMeshOutput");
+    world.insert_resource(gpu);
+    world.insert_resource(BufferStore::new());
+    world.insert_resource(ClothMeshGpuStore::new());
+    world.insert_resource(MeshVertexOverrideStore::new());
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        ClothData {
+            particles: vec![ClothParticle::new(Vec3::new(1.0, 2.0, 3.0), 1.0)],
+            ..Default::default()
+        },
+    );
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    let mesh = acacia_loader::Handle::new(acacia_core::AssetId::new());
+    mesh.set_loading();
+    mesh.set_loaded(test_mesh());
+    world.add_component(
+        entity,
+        MeshFilter3D {
+            mesh,
+            lod_meshes: Vec::new(),
+        },
+    );
+    run_sync_system(&mut world);
+    run_upload_system(&mut world);
+    let handle = world.resource::<ClothMeshGpuStore>().get(entity).unwrap();
+
+    world.set_active(entity, false);
+    world
+        .get_component_mut::<ClothMeshOutput>(entity)
+        .unwrap()
+        .dirty = true;
+    run_upload_system(&mut world);
+
+    assert_eq!(
+        world.resource::<ClothMeshGpuStore>().get(entity),
+        Some(handle)
+    );
+    assert!(world.resource::<BufferStore>().get(handle).is_ok());
+    assert!(world
+        .get_component::<ClothMeshOutput>(entity)
+        .unwrap()
+        .is_dirty());
+
+    world.set_active(entity, true);
+    run_upload_system(&mut world);
+    assert!(!world
+        .get_component::<ClothMeshOutput>(entity)
+        .unwrap()
+        .is_dirty());
+    assert_eq!(
+        world.resource::<ClothMeshGpuStore>().get(entity),
+        Some(handle)
+    );
+
+    world.despawn(entity);
+    run_upload_system(&mut world);
+    assert!(world.resource::<ClothMeshGpuStore>().get(entity).is_none());
+    assert!(world.resource::<BufferStore>().get(handle).is_err());
+}
+
+#[test]
 fn cloth_vertex_bytes_always_match_pipeline_layout() {
     let mesh = Mesh {
         positions: vec![[0.0, 0.0, 0.0]],
@@ -182,6 +274,12 @@ fn read_f32(bytes: &[u8], offset: usize) -> f32 {
 fn run_sync_system(world: &mut World) {
     let mut schedule = Schedule::new();
     schedule.add_system(Phase::PreRender, cloth_mesh_output_sync_system);
+    schedule.run_once(world);
+}
+
+fn run_upload_system(world: &mut World) {
+    let mut schedule = Schedule::new();
+    schedule.add_system(Phase::PreRender, cloth_mesh_output_upload_system);
     schedule.run_once(world);
 }
 

@@ -1,3 +1,4 @@
+use acacia_ecs::Disabled;
 use acacia_scripting_core::script_host::GCHandle;
 use acacia_scripting_core::ManagedScriptEntry;
 
@@ -24,7 +25,6 @@ fn slot(entity: Entity, handle: u64, mask: CallbackMask, started: bool) -> Scrip
 fn empty_world(script_type_id: ScriptTypeId, mask: CallbackMask) -> World {
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
     let mut map = ScriptTypeMap::new();
     register(&mut map, script_type_id, mask);
     world.insert_resource(map);
@@ -50,6 +50,7 @@ fn world_with_script(
             0,
         )
         .unwrap();
+    acacia_scripting_core::managed_component::attach(&mut world, entity, script_type_id, true);
     assert!(ensure_dispatch_index(&mut world));
     let identity = world
         .resource::<ManagedScriptStore>()
@@ -76,6 +77,7 @@ fn ensure_repairs_unpaired_insert_and_remove() {
             0,
         )
         .unwrap();
+    acacia_scripting_core::managed_component::attach(&mut world, entity, script_type_id, true);
     assert!(world.resource::<ScriptDispatchIndex>().is_empty());
     assert!(ensure_dispatch_index(&mut world));
     let index = world.resource::<ScriptDispatchIndex>();
@@ -142,9 +144,12 @@ fn ensure_refreshes_unpaired_enabled_and_started_state_without_rebuild() {
     );
 
     assert_eq!(
-        world
-            .resource_mut::<ManagedScriptStore>()
-            .set_enabled(entity, script_type_id, false),
+        acacia_scripting_core::managed_component::set_enabled(
+            &mut world,
+            entity,
+            script_type_id,
+            false
+        ),
         Some(true)
     );
     assert!(ensure_dispatch_index(&mut world));
@@ -220,6 +225,7 @@ fn missed_mutation_cannot_be_hidden_by_later_paired_mutation() {
             0,
         )
         .unwrap();
+    acacia_scripting_core::managed_component::attach(&mut world, missed, script_type_id, true);
     let revisions_before = world.resource::<ManagedScriptStore>().revisions();
     world
         .resource_mut::<ManagedScriptStore>()
@@ -230,6 +236,7 @@ fn missed_mutation_cannot_be_hidden_by_later_paired_mutation() {
             0,
         )
         .unwrap();
+    acacia_scripting_core::managed_component::attach(&mut world, paired, script_type_id, true);
     index_attached_script(&mut world, paired, script_type_id, revisions_before);
     assert!(world.resource::<ScriptDispatchIndex>().is_empty());
 
@@ -262,6 +269,7 @@ fn paired_hot_mutations_acknowledge_exact_revisions_without_rebuild() {
             0,
         )
         .unwrap();
+    acacia_scripting_core::managed_component::attach(&mut world, entity, script_type_id, true);
     index_attached_script(&mut world, entity, script_type_id, revisions_before);
     assert_eq!(
         world
@@ -276,10 +284,13 @@ fn paired_hot_mutations_acknowledge_exact_revisions_without_rebuild() {
         .unwrap()
         .attachment_identity();
     let revisions_before = world.resource::<ManagedScriptStore>().revisions();
-    world
-        .resource_mut::<ManagedScriptStore>()
-        .set_enabled(entity, script_type_id, false)
-        .unwrap();
+    acacia_scripting_core::managed_component::set_enabled(
+        &mut world,
+        entity,
+        script_type_id,
+        false,
+    )
+    .unwrap();
     set_indexed_enabled(&mut world, entity, script_type_id, false, revisions_before);
 
     crate::systems::batch::mark_started(
@@ -329,9 +340,12 @@ fn no_op_state_mutations_and_repeated_ensure_are_steady() {
         .derived_rebuild_count;
 
     assert_eq!(
-        world
-            .resource_mut::<ManagedScriptStore>()
-            .set_enabled(entity, script_type_id, true),
+        acacia_scripting_core::managed_component::set_enabled(
+            &mut world,
+            entity,
+            script_type_id,
+            true
+        ),
         Some(true)
     );
     assert!(!world.resource_mut::<ManagedScriptStore>().mark_started(

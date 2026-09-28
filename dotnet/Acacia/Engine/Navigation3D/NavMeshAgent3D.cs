@@ -10,7 +10,7 @@ namespace Acacia.Engine.Navigation3D;
 /// <see cref="Velocity"/>, <see cref="HasPath"/>, and
 /// <see cref="HasReachedDestination"/> to drive animation and gameplay.
 /// </summary>
-public sealed class NavMeshAgent3D : Component3D
+public sealed partial class NavMeshAgent3D : Component3D
 {
     private static readonly System.Text.Encoding StrictUtf8 = new System.Text.UTF8Encoding(false, true);
 

@@ -12,7 +12,7 @@ use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<CharacterController3D>("CharacterController3D");
+    world.register_enableable_component::<CharacterController3D>("CharacterController3D");
     world.insert_resource(CharacterMotionBuffer3D::new());
     world
 }

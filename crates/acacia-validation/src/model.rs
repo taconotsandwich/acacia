@@ -15,6 +15,7 @@ pub enum RequirementCriticality {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum OracleClass {
+    BoundedModelCheck,
     Property,
     ReferenceModel,
     RoundTrip,
@@ -28,7 +29,8 @@ pub enum OracleClass {
 }
 
 impl OracleClass {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
+        Self::BoundedModelCheck,
         Self::Property,
         Self::ReferenceModel,
         Self::RoundTrip,
@@ -43,6 +45,7 @@ impl OracleClass {
 
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::BoundedModelCheck => "bounded-model-check",
             Self::Property => "property",
             Self::ReferenceModel => "reference-model",
             Self::RoundTrip => "round-trip",

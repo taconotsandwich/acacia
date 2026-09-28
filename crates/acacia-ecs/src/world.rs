@@ -152,6 +152,11 @@ impl ComponentRegistryMut<'_> {
         type_id
     }
 
+    pub fn register_dynamic_enablement(&mut self, type_id: ComponentTypeId) {
+        self.registry.register_dynamic_enablement(type_id);
+        self.archetypes.register_enablement(type_id);
+    }
+
     pub fn register_typed_by_id<T: Clone + Send + Sync + 'static>(
         &mut self,
         type_id: ComponentTypeId,
@@ -276,6 +281,8 @@ pub struct World {
     /// Entities whose despawn observers are currently running. Prevents an
     /// observer from dispatching the same entity's observers recursively.
     despawn_in_progress: HashSet<Entity>,
+    /// Recent despawns, reported by [`iter_activity_changes`](Self::iter_activity_changes).
+    despawn_log: activity::DespawnLog,
     /// Observers fired once per cloned entity at the end of
     /// [`clone_single_entity`](Self::clone_single_entity), after the clone's
     /// component storage is populated (with `Parent`/`Children` still unset).
@@ -304,9 +311,11 @@ pub struct World {
     structural_epoch: u64,
 }
 
+mod activity;
 mod clone;
 mod component;
 mod dynamic;
+mod enable;
 mod entity;
 mod instances;
 pub use instances::InstanceBytes;

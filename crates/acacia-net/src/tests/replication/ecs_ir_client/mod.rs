@@ -178,6 +178,12 @@ fn insert_managed_script(
             fixed_size,
         )
         .unwrap();
+    acacia_scripting_core::managed_component::attach(
+        world,
+        entity,
+        ScriptTypeId(script_type_id),
+        true,
+    );
 }
 
 fn managed_fixed_fields(world: &World, entity: Entity, script_type_id: u64) -> Vec<u8> {

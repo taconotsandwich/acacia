@@ -35,12 +35,6 @@ public sealed class SpriteRenderer : Renderer2D
             ? renderer!
             : throw new InvalidOperationException("Entity does not have a SpriteRenderer component.");
 
-    /// <summary>Whether this sprite participates in 2D sprite rendering.</summary>
-    public override bool Enabled
-    {
-        get => Visible;
-        set => Visible = value;
-    }
 
     /// <summary>sRGB tint and alpha multiplier. White preserves the sprite's original appearance.</summary>
     public unsafe Color Color

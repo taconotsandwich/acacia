@@ -35,7 +35,7 @@
 //! construction) is covered by the `#[test]` module below.
 
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::World;
+use acacia_ecs::{Active, World};
 use acacia_gpu::api::TextureFormat;
 use acacia_gpu::GpuDevice;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -207,9 +207,14 @@ fn draw_terrain_passes(
     let terrain_tid = ComponentTypeId::of::<Terrain3D>();
     let storage_tid = ComponentTypeId::of::<TerrainGpuStorage>();
     let mut terrains: Vec<Entity> = Vec::new();
-    for table in world.archetypes().tables_iter() {
+    for table in world.archetypes().tables(Active) {
         if table.has_component(terrain_tid) && table.has_component(storage_tid) {
-            terrains.extend(table.entities().iter().copied());
+            terrains.extend(
+                table
+                    .rows(Active)
+                    .map(|(_, entity)| entity)
+                    .filter(|entity| world.is_component_enabled::<Terrain3D>(*entity)),
+            );
         }
     }
     if terrains.is_empty() {

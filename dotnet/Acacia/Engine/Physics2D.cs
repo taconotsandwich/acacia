@@ -55,7 +55,7 @@ public enum QueryTriggerMode2D : byte
 /// <param name="Triggers">Controls whether trigger colliders are included.</param>
 /// <param name="Ignore">A node to exclude from the query.</param>
 public readonly record struct PhysicsQuery2D(
-    LayerMask? Layers = null,
+    PhysicsLayerMask? Layers = null,
     QueryTriggerMode2D Triggers = QueryTriggerMode2D.UseGlobal,
     Node? Ignore = null)
 {

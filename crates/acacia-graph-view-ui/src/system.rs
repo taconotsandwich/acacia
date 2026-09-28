@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_app::{App, Plugin};
 use acacia_core::Entity;
-use acacia_ecs::{Phase, World};
+use acacia_ecs::{Active, Phase, World};
 use acacia_graph_view::{
     GraphView, GraphViewElementId, GraphViewPlugin, GraphViewSelectionMode, GraphViewer,
 };
@@ -47,25 +47,26 @@ pub fn graph_view_ui_system(world: &mut World) {
     let interactions = collect_interactions(world);
     let mut projections = Vec::new();
 
-    world.query_each_mut::<(Entity, &mut GraphViewer, &mut GraphViewUi, &mut UICanvas), ()>(
-        |(entity, graph, surface, canvas)| {
-            let Some(asset) = graph.asset().get() else {
-                return;
-            };
-            graph.state_mut().retain_for_asset(&asset);
-            if surface.interactive() {
-                if let Some(events) = interactions.get(&entity) {
-                    apply_interactions(graph, &asset, events);
+    world
+        .query_each_mut::<(Entity, &mut GraphViewer, &mut GraphViewUi, &mut UICanvas), Active, ()>(
+            |(entity, graph, surface, canvas)| {
+                let Some(asset) = graph.asset().get() else {
+                    return;
+                };
+                graph.state_mut().retain_for_asset(&asset);
+                if surface.interactive() {
+                    if let Some(events) = interactions.get(&entity) {
+                        apply_interactions(graph, &asset, events);
+                    }
                 }
-            }
 
-            if canvas.document.id() != surface.document().id() {
-                surface.bind_canvas(canvas);
-            }
-            let projection = project_graph_view(&asset, graph.state());
-            projections.push((entity, projection));
-        },
-    );
+                if canvas.document.id() != surface.document().id() {
+                    surface.bind_canvas(canvas);
+                }
+                let projection = project_graph_view(&asset, graph.state());
+                projections.push((entity, projection));
+            },
+        );
 
     for (entity, projection) in projections {
         let identities = {

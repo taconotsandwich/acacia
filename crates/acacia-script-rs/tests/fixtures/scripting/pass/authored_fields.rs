@@ -25,6 +25,8 @@ struct Settings {
 }
 
 fn main() {
+    fn require_enablement<T: acacia_ecs::EnableableComponent>() {}
+    require_enablement::<Motion>();
     let payload = encode_fields(&[
         ("speed".into(), AuthoredValue::Float(2.5)),
         (

@@ -13,7 +13,7 @@
 
 use acacia_core::AssetId;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::Resource;
+use acacia_ecs::{Active, Resource};
 use acacia_loader::{AssetServer, HandleState};
 use acacia_mesh::Mesh;
 use std::collections::hash_map::Entry;
@@ -95,7 +95,7 @@ impl ClothGeometryCache {
 /// that is already up to date, so a populated cloth costs one id comparison per
 /// frame.
 pub fn cloth_geometry_system(
-    mut cloths: Query<'_, &'static mut ClothData>,
+    mut cloths: Query<'_, &'static mut ClothData, Active>,
     server: Option<Res<'_, AssetServer>>,
     cache: Option<ResMut<'_, ClothGeometryCache>>,
 ) {

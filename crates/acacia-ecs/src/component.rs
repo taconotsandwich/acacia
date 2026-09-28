@@ -100,6 +100,10 @@ pub struct Health {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct Tag;
 
+impl crate::EnableableComponent for Position {}
+impl crate::EnableableComponent for Velocity {}
+impl crate::EnableableComponent for Health {}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------

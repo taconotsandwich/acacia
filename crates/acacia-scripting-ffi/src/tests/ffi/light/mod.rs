@@ -7,9 +7,9 @@ use acacia_scripting_core::{FfiEntity, FfiLight, FfiLightType, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<acacia_light3d::DirectionalLight3D>("DirectionalLight3D");
-    world.register_component::<acacia_light3d::PointLight3D>("PointLight3D");
-    world.register_component::<acacia_light3d::SpotLight3D>("SpotLight3D");
+    world.register_enableable_component::<acacia_light3d::DirectionalLight3D>("DirectionalLight3D");
+    world.register_enableable_component::<acacia_light3d::PointLight3D>("PointLight3D");
+    world.register_enableable_component::<acacia_light3d::SpotLight3D>("SpotLight3D");
     world
 }
 
@@ -29,7 +29,6 @@ fn directional_light_round_trip() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
-        enabled: 1,
     };
 
     let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
@@ -44,7 +43,6 @@ fn directional_light_round_trip() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -53,7 +51,6 @@ fn directional_light_round_trip() {
     assert_eq!(out.color_g, 0.9);
     assert_eq!(out.color_b, 0.8);
     assert_eq!(out.intensity, 2.5);
-    assert_eq!(out.enabled, 1);
 
     clear_world_ptr();
 }
@@ -74,7 +71,6 @@ fn point_light_round_trip() {
         range: 25.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
-        enabled: 1,
     };
 
     let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
@@ -89,7 +85,6 @@ fn point_light_round_trip() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -115,7 +110,6 @@ fn spot_light_round_trip() {
         range: 15.0,
         inner_angle: 0.2,
         outer_angle: 0.5,
-        enabled: 1,
     };
 
     let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
@@ -130,7 +124,6 @@ fn spot_light_round_trip() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -157,7 +150,6 @@ fn light_set_rejects_invalid_ffi_values() {
         range: 25.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
-        enabled: 1,
     };
 
     light.light_type = FfiLightType(255);
@@ -167,13 +159,6 @@ fn light_set_rejects_invalid_ffi_values() {
     );
 
     light.light_type = FfiLightType::POINT;
-    light.enabled = 2;
-    assert_eq!(
-        unsafe { acacia_light_set(entity, &light as *const FfiLight) },
-        StatusCode::InvalidArgument
-    );
-
-    light.enabled = 1;
     light.color_r = f32::NAN;
     assert_eq!(
         unsafe { acacia_light_set(entity, &light as *const FfiLight) },
@@ -228,7 +213,6 @@ fn light_get_no_component() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::ComponentNotFound);
@@ -265,7 +249,6 @@ fn light_get_dead_entity() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::EntityDead);
@@ -285,7 +268,6 @@ fn light_get_no_world() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light_get(FfiEntity(1), &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::InternalError);
@@ -326,7 +308,6 @@ fn deferred_light_read_your_writes() {
             range: 5.0,
             inner_angle: 0.0,
             outer_angle: 0.0,
-            enabled: 1,
         },
     );
 
@@ -342,7 +323,6 @@ fn deferred_light_read_your_writes() {
         range: 20.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
-        enabled: 1,
     };
     let status = unsafe { acacia_light_set(entity, &written as *const FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -356,7 +336,6 @@ fn deferred_light_read_your_writes() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
-        enabled: 0,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);

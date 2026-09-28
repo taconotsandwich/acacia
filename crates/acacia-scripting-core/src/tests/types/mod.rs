@@ -74,19 +74,8 @@ fn ffi_bool_nonzero_is_true() {
 
 #[test]
 fn ffi_light2d_size_align() {
-    assert_eq!(mem::size_of::<FfiLight2D>(), 40);
+    assert_eq!(mem::size_of::<FfiLight2D>(), 36);
     assert_eq!(mem::align_of::<FfiLight2D>(), 4);
-}
-
-#[test]
-fn ffi_light2d_enabled_offset() {
-    use std::ptr;
-    let base = ptr::null::<FfiLight2D>() as usize;
-    let enabled_offset = unsafe {
-        let s = ptr::null::<FfiLight2D>();
-        ptr::addr_of!((*s).enabled) as usize
-    };
-    assert_eq!(enabled_offset - base, 36);
 }
 
 #[test]

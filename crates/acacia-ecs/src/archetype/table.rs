@@ -4,20 +4,25 @@ use alloc::vec::Vec;
 
 use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 
+use super::activity::{ActivityBits, RowActivation};
 use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{
     ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
+    CHANGE_CHUNK_ROWS,
 };
 use crate::column::{
     ByteColumn, ColumnCell, ColumnRegistration, ColumnSet, ComponentColumn, ComponentSlot,
     ComponentSlotMut, ComponentSource, OwnedColumn, SplitBorrow, TypedColumn,
 };
+use crate::disable::Disabled;
+use crate::query::ActivityPolicyKind;
 
 /// A table that stores all entities sharing the exact same set of component
 /// types. Storage is SoA (Structure of Arrays): each component type occupies
 /// its own contiguous column, and all columns are kept in lockstep with the
 /// `entities` vec.
 pub struct ArchetypeTable {
+    pub(super) enableable: Vec<ComponentTypeId>,
     pub(super) id: ArchetypeId,
     /// Sorted list of component types that define this archetype's identity.
     pub(super) component_types: Vec<ComponentTypeId>,
@@ -28,6 +33,8 @@ pub struct ArchetypeTable {
     /// Per-component row versions. Storage is fixed per row and does not grow
     /// with the number of systems or external change readers.
     pub(super) changes: HashMap<ComponentTypeId, ComponentChangeTrackers>,
+    /// Per-row hierarchy activity, kept in lockstep with `entities`.
+    pub(super) activity: ActivityBits,
 }
 
 impl ArchetypeTable {
@@ -62,12 +69,19 @@ impl ArchetypeTable {
             .map(|type_id| (*type_id, ComponentChangeTrackers::new()))
             .collect();
 
+        let enableable = component_types
+            .iter()
+            .copied()
+            .filter(|id| registrations.get(id).expect("registered column").enableable)
+            .collect();
         Self {
+            enableable,
             id,
             component_types,
             entities: Vec::new(),
             columns,
             changes,
+            activity: ActivityBits::default(),
         }
     }
 
@@ -97,8 +111,51 @@ impl ArchetypeTable {
 
     /// Return the slice of entity handles, indexed by row.
     #[inline]
-    pub fn entities(&self) -> &[Entity] {
+    pub(crate) fn entities(&self) -> &[Entity] {
         &self.entities
+    }
+
+    /// Iterate over the rows visited under `policy`, with their entities.
+    /// [`Active`](crate::Active) yields nothing from a table of entities that
+    /// are disabled themselves and skips rows inactive through an ancestor.
+    pub fn rows(
+        &self,
+        policy: impl Into<ActivityPolicyKind>,
+    ) -> impl Iterator<Item = (usize, Entity)> + '_ {
+        let active_only = policy.into() == ActivityPolicyKind::Active;
+        let len = if active_only && self.is_self_disabled() {
+            0
+        } else {
+            self.len()
+        };
+        (0..len.div_ceil(CHANGE_CHUNK_ROWS))
+            .filter(move |&chunk| !active_only || !self.activity.chunk_inactive(chunk))
+            .flat_map(move |chunk| {
+                let start = chunk * CHANGE_CHUNK_ROWS;
+                start..(start + CHANGE_CHUNK_ROWS).min(len)
+            })
+            .filter(move |&row| !active_only || !self.activity.inactive(row))
+            .map(move |row| (row, self.entities[row]))
+    }
+
+    /// Iterate over the rows whose `component` is visited under `policy`:
+    /// [`rows`](Self::rows), minus the rows where `component` is disabled
+    /// under [`Active`](crate::Active). Yields nothing without the column.
+    pub(crate) fn component_rows(
+        &self,
+        component: ComponentTypeId,
+        policy: impl Into<ActivityPolicyKind>,
+    ) -> impl Iterator<Item = (usize, Entity)> + '_ {
+        let policy = policy.into();
+        let active_only = policy == ActivityPolicyKind::Active;
+        let track = self
+            .changes
+            .get(&component)
+            .map(|trackers| trackers.activity());
+        track.into_iter().flat_map(move |track| {
+            self.rows(policy)
+                .filter(move |&(row, _)| !active_only || !track.inactive(row))
+        })
     }
 
     /// Push a new row: append `entity` to the entity list and push the
@@ -148,6 +205,7 @@ impl ArchetypeTable {
                 .unwrap_or_else(|| panic!("component type {:?} has no change tracker", type_id))
                 .push(*change);
         }
+        self.activity.push(false, RowActivation::default());
 
         row
     }
@@ -180,6 +238,7 @@ impl ArchetypeTable {
         for trackers in self.changes.values_mut() {
             trackers.swap_remove(row);
         }
+        self.activity.swap_remove(row);
 
         if let Some(payload) = first_panic {
             resume_unwind(payload);
@@ -475,7 +534,7 @@ impl ArchetypeTable {
     ///
     /// Panics if `row >= self.len()`.
     #[inline]
-    pub fn entity_at(&self, row: usize) -> Entity {
+    pub(crate) fn entity_at(&self, row: usize) -> Entity {
         self.entities[row]
     }
 
@@ -483,5 +542,71 @@ impl ArchetypeTable {
     #[inline]
     pub fn has_component(&self, type_id: ComponentTypeId) -> bool {
         self.columns.contains_key(&type_id)
+    }
+
+    /// Return `true` if this table stores entities whose own active state is
+    /// false.
+    #[inline]
+    pub(crate) fn is_self_disabled(&self) -> bool {
+        self.has_component(ComponentTypeId::of::<Disabled>())
+    }
+
+    /// Return `true` if the entity at `row` is active in the hierarchy.
+    #[inline]
+    pub(crate) fn row_active(&self, row: usize) -> bool {
+        !self.is_self_disabled() && !self.activity.inactive(row)
+    }
+
+    pub(crate) fn component_is_enableable(&self, component: ComponentTypeId) -> bool {
+        self.enableable.contains(&component)
+    }
+
+    /// Return whether `component` is enabled on `row`, or `None` when this
+    /// table has no such column.
+    #[inline]
+    pub(crate) fn component_enabled(&self, component: ComponentTypeId, row: usize) -> Option<bool> {
+        self.changes
+            .get(&component)
+            .map(|trackers| !trackers.activity().inactive(row))
+    }
+
+    /// Enable or disable `component` on `row`, stamping the flip with
+    /// `cursor` when the row is active. The column must exist.
+    pub(crate) fn set_component_enabled(
+        &mut self,
+        component: ComponentTypeId,
+        row: usize,
+        enabled: bool,
+        cursor: ChangeCursor,
+    ) {
+        let row_active = self.row_active(row);
+        let enableable = self.component_is_enableable(component);
+        let activity = self
+            .changes
+            .get_mut(&component)
+            .expect("component enable targets a column the table has")
+            .activity_mut();
+        activity.set_enabled(row, enabled, row_active, cursor, enableable);
+    }
+
+    /// Record that the row just became active or inactive, along with each of
+    /// its enabled components.
+    pub(crate) fn stamp_activity(&mut self, row: usize, active: bool, cursor: ChangeCursor) {
+        self.activity.stamp(row, active, cursor);
+        for trackers in self.changes.values_mut() {
+            if !trackers.activity().inactive(row) {
+                trackers.activity_mut().stamp(row, active, cursor);
+            }
+        }
+    }
+
+    #[inline]
+    pub(crate) fn activity(&self) -> &ActivityBits {
+        &self.activity
+    }
+
+    #[inline]
+    pub(crate) fn activity_mut(&mut self) -> &mut ActivityBits {
+        &mut self.activity
     }
 }

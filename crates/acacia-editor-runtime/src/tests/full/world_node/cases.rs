@@ -102,7 +102,6 @@ fn live_apply_restores_native_state_after_late_component_failure() {
     let entity = world.spawn();
     let node_id = world.assign_id(entity);
     world.register_component::<acacia_ecs::Disabled>("Disabled");
-    world.register_component::<acacia_ecs::DisabledByParent>("DisabledByParent");
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<LocalTransform2D>("LocalTransform2D");
@@ -131,11 +130,13 @@ fn live_apply_restores_native_state_after_late_component_failure() {
 
     let mut node = live_node(node_id, Table::new());
     node.transform_3d = Some(TransformData3D {
+        metadata: Default::default(),
         position: [10.0, 20.0, 30.0],
         rotation: [0.0, 0.0, 0.0, 1.0],
         scale: [4.0, 4.0, 4.0],
     });
     node.transform_2d = Some(TransformData2D {
+        metadata: Default::default(),
         position: [40.0, 50.0],
         rotation: 1.5,
         scale: [5.0, 5.0],
@@ -181,7 +182,9 @@ fn live_apply_replaces_fixed_dynamic_and_enabled_script_state() {
         f32::from_le_bytes(script.fixed_fields().try_into().unwrap()),
         7.5
     );
-    assert!(!script.slot().is_enabled());
+    assert!(!acacia_scripting_core::managed_component::is_enabled(
+        &world, entity, type_id
+    ));
     let dynamic = store
         .dynamic_fields(entity)
         .and_then(|fields| fields.get(type_id.0, "Label"))
@@ -269,5 +272,7 @@ fn live_apply_rejects_invalid_references_before_mutating_script_storage() {
         f32::from_le_bytes(script.fixed_fields().try_into().unwrap()),
         2.0
     );
-    assert!(script.slot().is_enabled());
+    assert!(acacia_scripting_core::managed_component::is_enabled(
+        &world, entity, type_id
+    ));
 }
