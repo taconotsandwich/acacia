@@ -92,6 +92,7 @@ impl AudioState {
         ducking: crate::command::DuckingRamp,
         late_policy: crate::TransitionLatePolicy,
         overlap: bool,
+        bridge_frames: Option<u64>,
     ) -> Result<
         (
             Vec<VoiceId>,
@@ -110,7 +111,8 @@ impl AudioState {
         }
         fade.validate()?;
         self.reconcile_voices();
-        let overlap = overlap && fade.duration_samples(self.clock.sample_rate()) > 0;
+        let overlap = bridge_frames.is_some()
+            || (overlap && fade.duration_samples(self.clock.sample_rate()) > 0);
         if overlap
             && self.voice_pool.virtual_count() + layers.len() > self.voice_pool.max_virtual_voices
         {
@@ -132,6 +134,7 @@ impl AudioState {
             ducking,
             late_policy,
             overlap,
+            bridge_frames,
         );
         if result.is_err() {
             self.voice_pool.virtual_voices = old_virtual;
@@ -160,6 +163,7 @@ impl AudioState {
         ducking: crate::command::DuckingRamp,
         late_policy: crate::TransitionLatePolicy,
         overlap: bool,
+        bridge_frames: Option<u64>,
     ) -> Result<
         (
             Vec<VoiceId>,
@@ -182,6 +186,14 @@ impl AudioState {
             })
             .collect();
         let start = Arc::new(crate::voice::group::GroupStart::new(signals));
+        let instrument_signals = prepared
+            .last()
+            .and_then(|voice| match &voice.command {
+                Some(AudioCommand::PlayStream { stream, .. }) => Some(stream.priming_signal()),
+                _ => None,
+            })
+            .into_iter()
+            .collect();
         let rate = self.clock.sample_rate();
         let mut voices = Vec::with_capacity(prepared.len());
         for voice in &mut prepared {
@@ -206,17 +218,32 @@ impl AudioState {
             .unwrap_or(self.clock.current_samples());
         let progress = Arc::new(crate::event::transition_status::TransitionProgress::new(
             Arc::clone(&start),
-            at,
+            at.saturating_add(bridge_frames.unwrap_or(0)),
         ));
+        let bridge = bridge_frames.map(|remaining| {
+            let slot = voices.len() - 1;
+            crate::command::TransitionBridge {
+                slot,
+                voice: voices[slot].as_ref().expect("prepared instrument").id,
+                start: Arc::new(crate::voice::group::GroupStart::new(instrument_signals)),
+                remaining,
+                last_sample: None,
+                running: false,
+                fading: false,
+            }
+        });
+        let mut sources = old.to_vec();
+        sources.extend(bridge.as_ref().map(|bridge| bridge.voice));
         let group = crate::command::VoiceTransition {
             progress: Arc::clone(&progress),
             voices: voices.into_boxed_slice(),
-            old: old.into(),
+            old: sources.into_boxed_slice(),
             start: Arc::clone(&start),
             at,
             fade,
             late_policy,
             overlap,
+            bridge,
             fade_at: None,
             fade_ready: false,
             rate,

@@ -21,6 +21,7 @@ pub(super) struct PendingTransition {
     pub start: Option<Arc<crate::voice::group::GroupStart>>,
     pub old: Vec<EventVoice>,
     pub instrument: Option<EventLayer>,
+    pub bridge_seconds: Option<f64>,
     pub pending_instrument: Option<Handle<crate::AudioClip>>,
     pub instrument_voice: Option<EventVoice>,
     pub immediate_cursor: bool,
@@ -34,6 +35,7 @@ impl PendingTransition {
         late_policy: TransitionLatePolicy,
         immediate_cursor: bool,
         instrument: Option<EventLayer>,
+        bridge_seconds: Option<f64>,
     ) -> Self {
         Self {
             cancel_requested: false,
@@ -47,6 +49,7 @@ impl PendingTransition {
             start: None,
             old: Vec::new(),
             instrument,
+            bridge_seconds,
             pending_instrument: None,
             instrument_voice: None,
             immediate_cursor,
@@ -63,7 +66,19 @@ impl PendingTransition {
     }
 
     pub fn overlaps(&self) -> bool {
-        !self.immediate_cursor && self.fade.seconds > 0.0
+        !self.immediate_cursor && (self.fade.seconds > 0.0 || self.bridge_seconds.is_some())
+    }
+
+    pub fn bridge_frames(&self, rate: u32) -> Option<u64> {
+        self.bridge_seconds
+            .map(|seconds| (seconds * f64::from(rate)).ceil().min(u64::MAX as f64) as u64)
+    }
+
+    pub fn planned_destination(&self, rate: u32) -> Option<u64> {
+        self.at.as_ref().map(|at| {
+            at.dsp_sample()
+                .saturating_add(self.bridge_frames(rate).unwrap_or(0))
+        })
     }
 }
 
@@ -109,6 +124,7 @@ impl AudioEvents {
             late_policy.unwrap_or(transition.late_policy),
             false,
             transition.instrument.clone(),
+            transition.bridge_seconds,
         );
         let instance = self.instance_mut(id)?;
         Self::request_transition(instance, request);
@@ -186,6 +202,7 @@ impl AudioEvents {
                     transition.late_policy,
                     false,
                     transition.instrument.clone(),
+                    transition.bridge_seconds,
                 ),
             );
         }
@@ -263,6 +280,7 @@ impl AudioEvents {
             request.late_policy,
             request.overlaps(),
         );
+        let bridge_frames = request.bridge_frames(beat.sample_rate());
         let layered = matches!(instance.definition.instrument, Instrument::Layered { .. });
         let mut clips: Vec<_> = if layered {
             instance
@@ -338,6 +356,7 @@ impl AudioEvents {
             ducking,
             late_policy,
             overlap,
+            bridge_frames,
         )?;
         let mut voices: Vec<_> = ids
             .into_iter()

@@ -166,6 +166,7 @@ fn independent_clock_deadlines_can_change_which_layer_controls_the_group_boundar
             Default::default(),
             TransitionLatePolicy::default(),
             false,
+            None,
         )
         .unwrap();
     h.render(16);

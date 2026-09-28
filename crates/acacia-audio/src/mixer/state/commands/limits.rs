@@ -19,7 +19,7 @@ impl MixerEngine {
             return group.rate != self.output_sample_rate
                 || group.voices.is_empty()
                 || group.voices.len() > crate::command::MAX_GROUP_VOICES + 1
-                || group.old.len() > crate::command::MAX_GROUP_VOICES
+                || group.old.len() > crate::command::MAX_GROUP_VOICES + 1
                 || group.voices.iter().any(|voice| {
                     voice.as_ref().is_none_or(|voice| {
                         voice.clip_sample_rate == 0

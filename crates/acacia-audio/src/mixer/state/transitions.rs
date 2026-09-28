@@ -1,6 +1,7 @@
 use super::*;
 use crate::command::{AudioCommand, VoiceTransition};
 use crate::{Fade, PlaybackState};
+mod bridge;
 mod timing;
 
 impl MixerEngine {
@@ -33,7 +34,7 @@ impl MixerEngine {
             .transitions
             .iter()
             .flatten()
-            .map(|group| group.voices.len())
+            .map(|group| group.voices.iter().flatten().count())
             .sum();
         let index = self
             .transitions
@@ -137,15 +138,12 @@ impl MixerEngine {
                     .iter()
                     .filter(|slot| slot.is_none())
                     .count()
-                    >= group.voices.len();
+                    >= group.admission_count();
             if !capacity_ready && group.late_policy == crate::TransitionLatePolicy::WaitForReady {
                 continue;
             }
             if group.fade_at.is_some_and(|at| at <= sample) {
-                if !group
-                    .progress
-                    .publish(crate::TransitionPhase::Fading, group.at)
-                {
+                if !group.progress.commit_fade(sample, group.at) {
                     continue;
                 }
                 timing::freeze(group, &self.active_voices, &self.scheduled_voices);
@@ -174,6 +172,15 @@ impl MixerEngine {
                     }
                 }
             }
+            if group.bridge.is_some()
+                && group.fade_at.is_none()
+                && !self.prepare_bridge_destination(index, sample)
+            {
+                continue;
+            }
+            let group = self.transitions[index]
+                .as_mut()
+                .expect("pending transition");
             if sample < group.at || !capacity_ready {
                 continue;
             }
@@ -190,7 +197,9 @@ impl MixerEngine {
                 group.report(PlaybackState::Stopped, sample);
             } else {
                 for voice in &mut group.voices {
-                    let mut voice = voice.take().expect("prepared transition member");
+                    let Some(mut voice) = voice.take() else {
+                        continue;
+                    };
                     voice.group_start = Some(Arc::clone(&group.start));
                     self.insert_active(voice, sample);
                 }

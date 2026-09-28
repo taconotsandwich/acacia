@@ -181,7 +181,7 @@ fn delayed_instrument_data_holds_the_whole_destination_group() {
     let id = begin(&mut h, data);
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
-    let mut producer = super::super::layer_stream_seek::delay_replacement(&mut h, id);
+    let mut producer = super::super::layer_stream_seek::delay_replacement(&mut h, id, 1);
     for value in h.render(256) {
         near(value, 0.5);
     }

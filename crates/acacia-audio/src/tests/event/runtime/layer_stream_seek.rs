@@ -1,15 +1,23 @@
 use super::layer_seek::{begin, layered, level};
 use super::*;
 
-pub(super) fn delay_replacement(h: &mut Harness, id: AudioEventId) -> StreamingVoiceProducer {
+pub(super) fn delay_replacement(
+    h: &mut Harness,
+    id: AudioEventId,
+    member: usize,
+) -> StreamingVoiceProducer {
     let AudioCommand::TransitionGroup(mut group) = h.receiver.recv().unwrap() else {
         panic!("prepared transition");
     };
     let (producer, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
-    let gate = Arc::new(crate::voice::group::GroupStart::new(vec![
-        stream.priming_signal(),
-    ]));
-    group.voices[1].as_mut().unwrap().sample_source =
+    let signal = stream.priming_signal();
+    let gate = Arc::new(crate::voice::group::GroupStart::new(vec![Arc::clone(
+        &signal,
+    )]));
+    if let Some(bridge) = group.bridge.as_mut().filter(|bridge| bridge.slot == member) {
+        bridge.start = Arc::new(crate::voice::group::GroupStart::new(vec![signal]));
+    }
+    group.voices[member].as_mut().unwrap().sample_source =
         crate::mixer::state::VoiceSampleSource::Stream(stream.claim());
     group.start = Arc::clone(&gate);
     group.progress = Arc::new(crate::event::transition_status::TransitionProgress::new(
@@ -53,7 +61,7 @@ fn seek_waits_for_every_decoder_and_rebases_markers_at_the_actual_start() {
     h.events.drain_notices().for_each(drop);
     h.events.set_timeline_position(id, 0.0).unwrap();
     h.tick();
-    let mut producer = delay_replacement(&mut h, id);
+    let mut producer = delay_replacement(&mut h, id, 1);
     let waiting = h.render(192);
     for value in waiting {
         level(value, 2.0);
@@ -97,7 +105,7 @@ fn a_scheduled_stop_cancels_unprimed_replacements_on_its_exact_sample() {
         h.render(48);
         h.events.set_timeline_position(id, 0.01).unwrap();
         h.tick();
-        let mut producer = delay_replacement(&mut h, id);
+        let mut producer = delay_replacement(&mut h, id, 1);
         let voice = h.events.instance(id).unwrap().voices[0].id;
         h.audio.stop_at(voice, (at).into(), Fade::NONE).unwrap();
         let output = h.render(256);
@@ -127,7 +135,7 @@ fn runtime_reset_cancels_pending_replacements_without_callback_destruction() {
     h.render(48);
     h.events.set_timeline_position(id, 0.01).unwrap();
     h.tick();
-    let mut producer = delay_replacement(&mut h, id);
+    let mut producer = delay_replacement(&mut h, id, 1);
     let operations = crate::test_allocation::measure_memory_operations(|| {
         h.engine.reset_runtime_generation();
     });

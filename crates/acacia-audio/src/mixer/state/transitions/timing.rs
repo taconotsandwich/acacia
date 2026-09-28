@@ -12,6 +12,8 @@ impl MixerEngine {
                     sample,
                     self.output_sample_rate,
                 );
+            } else if !group.stopping && group.bridge.is_some() {
+                super::bridge::refresh(group, &self.graph, sample);
             }
         }
     }
@@ -30,7 +32,7 @@ pub(super) fn refresh(
     group.fade_ready = !group.waiting_for_data();
     if group.overlap && group.late_policy == crate::TransitionLatePolicy::WaitForReady {
         group.fade_ready &=
-            active.slots().iter().filter(|slot| slot.is_none()).count() >= group.voices.len();
+            active.slots().iter().filter(|slot| slot.is_none()).count() >= group.admission_count();
     }
     let mut at = group
         .voices
@@ -58,7 +60,7 @@ pub(super) fn refresh(
     } else if sounding && at <= now && group.fade_ready {
         at = now.saturating_add(duration);
     }
-    group.at = at;
+    group.at = at.saturating_add(group.bridge.as_ref().map_or(0, |bridge| bridge.remaining));
     group.fade_at = Some(if group.overlap {
         at
     } else {
@@ -70,7 +72,7 @@ pub(super) fn refresh(
         } else {
             crate::TransitionPhase::Scheduled
         },
-        at,
+        group.at,
     );
 }
 

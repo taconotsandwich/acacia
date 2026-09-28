@@ -349,6 +349,7 @@ fn rejected_crossfade_preparation_keeps_the_original_event_playing() {
             Default::default(),
             TransitionLatePolicy::default(),
             false,
+            None,
         )
         .unwrap();
     h.events.trigger_transition(id, "to-chorus", None).unwrap();

@@ -19,7 +19,7 @@ fn authored_and_overridden_late_policies_control_whether_the_old_audio_keeps_pla
             .trigger_transition(id, "to-chorus", requested)
             .unwrap();
         h.tick();
-        let mut producer = delay_replacement(&mut h, id);
+        let mut producer = delay_replacement(&mut h, id, 1);
         let gate = h
             .events
             .instance(id)
@@ -75,7 +75,7 @@ fn superseding_a_fading_transition_with_an_unready_one_restores_the_original_sou
     h.render(48);
     h.events.set_timeline_position(id, 0.25).unwrap();
     h.tick();
-    let mut producer = delay_replacement(&mut h, id);
+    let mut producer = delay_replacement(&mut h, id, 1);
     let output = h.render(256);
     assert!(output[0] < 0.7);
     for value in &output[96 * 2..] {

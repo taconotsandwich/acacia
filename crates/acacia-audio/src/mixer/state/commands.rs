@@ -22,7 +22,7 @@ impl MixerEngine {
             AudioCommand::StopVoice { voice_id, .. } => self.transition_reclaims(*voice_id),
             AudioCommand::StopVoiceAt { voice_id, .. } => self.transition_reclaims(*voice_id) + 1,
             AudioCommand::TransitionGroup(group) => {
-                2 + group.old.len().min(crate::command::MAX_GROUP_VOICES)
+                2 + group.old.len().min(crate::command::MAX_GROUP_VOICES + 1)
             }
             AudioCommand::PlayGroup(group) => {
                 1 + 2 * group.commands.len().min(crate::command::MAX_GROUP_VOICES)

@@ -8,6 +8,7 @@ use crate::{BusId, VoiceId};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 mod transition;
+pub(crate) use transition::TransitionBridge;
 pub use transition::VoiceTransition;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -25,6 +25,7 @@ name = "chorus"
 position_seconds = 0.001
 [[timeline.transitions]]
 name = "to-chorus"
+bridge_seconds = 0.002
 [timeline.transitions.destination]
 type = "marker"
 name = "chorus"

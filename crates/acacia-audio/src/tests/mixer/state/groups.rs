@@ -216,6 +216,7 @@ fn a_decoder_priming_after_boundary_selection_does_not_skip_the_outgoing_fade() 
                 fade: Fade::linear(0.002),
                 late_policy: crate::TransitionLatePolicy::WaitForReady,
                 overlap: false,
+                bridge: None,
                 rate: 48_000,
                 stopping: false,
             },

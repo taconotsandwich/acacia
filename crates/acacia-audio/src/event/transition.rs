@@ -107,10 +107,15 @@ impl TransitionDestination {
 pub struct EventTransition {
     pub name: String,
     pub destination: TransitionDestination,
-    /// A one-shot clip that starts with the destination. It inherits the event's
+    /// A one-shot clip played during the transition. It inherits the event's
     /// routing, effects and live controls, but has no timeline markers or loop.
     #[serde(default)]
     pub instrument: Option<super::EventLayer>,
+    /// Play the instrument for this many output seconds before starting the
+    /// destination. Pausing the event or its bus pauses this duration. Without
+    /// a duration the instrument starts alongside the destination.
+    #[serde(default)]
+    pub bridge_seconds: Option<f64>,
     #[serde(default)]
     pub source_region: Option<String>,
     #[serde(default)]
@@ -174,6 +179,13 @@ impl Timeline {
                     &format!("timeline.transitions[{index}].instrument"),
                     instrument.validate(),
                 )?;
+            }
+            if transition.bridge_seconds.is_some_and(|seconds| {
+                !seconds.is_finite() || seconds <= 0.0 || transition.instrument.is_none()
+            }) {
+                return Err(invalid(format!(
+                    "[{index}].bridge_seconds requires an instrument and a finite positive duration"
+                )));
             }
             if transition.source_region.as_ref().is_some_and(|name| {
                 name.is_empty()

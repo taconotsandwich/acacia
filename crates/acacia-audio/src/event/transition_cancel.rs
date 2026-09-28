@@ -63,7 +63,7 @@ impl AudioEvents {
             // whose fade has already committed. Keep it until its timeline has
             // caught up with the output clock.
             if request_is_committed(progress) && request.progress.is_none() {
-                let at = request.at.as_ref().map(crate::ScheduledTime::dsp_sample);
+                let at = request.planned_destination(audio.clock_handle().sample_rate());
                 let previous = request.previous.take().map(|previous| *previous);
                 if let Some(observation) = &mut instance.last_transition {
                     observation.status.phase = TransitionPhase::Cancelled;
@@ -102,7 +102,7 @@ impl AudioEvents {
         if let Some(observation) = &mut instance.last_transition {
             observation.status.phase = TransitionPhase::Cancelled;
             observation.status.start_sample =
-                request.at.as_ref().map(crate::ScheduledTime::dsp_sample);
+                request.planned_destination(audio.clock_handle().sample_rate());
         }
         instance.transition = None;
         instance.seek = None;

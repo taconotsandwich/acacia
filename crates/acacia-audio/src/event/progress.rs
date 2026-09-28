@@ -100,6 +100,12 @@ impl AudioEvents {
                 .iter()
                 .all(|voice| voice.monitor.read().state.is_terminal())
         {
+            instance.retiring.extend(
+                request
+                    .instrument_voice
+                    .take()
+                    .filter(|voice| !voice.monitor.read().state.is_terminal()),
+            );
             // A superseding renderer command inherits the original source if
             // this destination never started. Carry that same source forward
             // for timeline progress, controls, and cancellation ownership.

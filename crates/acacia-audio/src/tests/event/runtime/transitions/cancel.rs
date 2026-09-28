@@ -86,7 +86,7 @@ fn cancelling_an_unready_seek_resumes_the_actual_loop_cursor_and_live_controls()
     let old = h.events.instance(id).unwrap().voices[0].id;
     h.events.set_timeline_position(id, 0.75).unwrap();
     h.tick();
-    let _producer = super::super::layer_stream_seek::delay_replacement(&mut h, id);
+    let _producer = super::super::layer_stream_seek::delay_replacement(&mut h, id, 1);
     h.render(4_800);
     h.tick();
     assert_eq!(h.events.timeline_position(id), 0.75);

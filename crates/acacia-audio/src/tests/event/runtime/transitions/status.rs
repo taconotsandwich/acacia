@@ -100,7 +100,7 @@ fn late_data_reports_waiting_or_a_committed_fade_then_the_actual_start() {
             .trigger_transition(id, "to-chorus", Some(policy))
             .unwrap();
         h.tick();
-        let mut producer = super::super::layer_stream_seek::delay_replacement(&mut h, id);
+        let mut producer = super::super::layer_stream_seek::delay_replacement(&mut h, id, 1);
         h.render(256);
         let phase = if policy == TransitionLatePolicy::WaitForReady {
             WaitingForData

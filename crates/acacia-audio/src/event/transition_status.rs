@@ -36,6 +36,7 @@ pub(crate) struct TransitionProgress {
     pub(crate) start: Arc<GroupStart>,
     phase: AtomicU8,
     sample: AtomicU64,
+    departure: AtomicU64,
 }
 
 impl TransitionProgress {
@@ -44,6 +45,7 @@ impl TransitionProgress {
             start,
             phase: AtomicU8::new(TransitionPhase::Preparing as u8),
             sample: AtomicU64::new(sample),
+            departure: AtomicU64::new(u64::MAX),
         }
     }
 
@@ -96,7 +98,16 @@ impl TransitionProgress {
 
     pub(super) fn fade_sample(&self) -> Option<u64> {
         (self.phase.load(Ordering::Acquire) == TransitionPhase::Fading as u8)
-            .then(|| self.sample.load(Ordering::Relaxed))
+            .then(|| self.departure.load(Ordering::Relaxed))
+    }
+
+    pub(crate) fn commit_fade(&self, departure: u64, destination: u64) -> bool {
+        self.departure.store(departure, Ordering::Relaxed);
+        self.publish(TransitionPhase::Fading, destination)
+    }
+
+    pub(crate) fn update_destination(&self, sample: u64) {
+        self.sample.store(sample, Ordering::Relaxed);
     }
 
     pub(crate) fn read(&self) -> (TransitionPhase, u64) {
@@ -160,7 +171,11 @@ impl AudioEvents {
         if let (Some(status), Some(request)) = (&mut status, &instance.transition) {
             status.cancellation_requested = request.cancel_requested;
             if request.start.is_none() {
-                status.start_sample = request.at.as_ref().map(crate::ScheduledTime::dsp_sample);
+                status.start_sample = request.planned_destination(
+                    self.clock
+                        .as_ref()
+                        .map_or(48_000, |clock| clock.sample_rate()),
+                );
             }
         }
         Ok(status)

@@ -1,4 +1,6 @@
 use super::*;
+#[path = "transitions/bridge.rs"]
+mod bridge;
 #[path = "transitions/cancel.rs"]
 mod cancel;
 #[path = "transitions/crossfade.rs"]
@@ -46,6 +48,7 @@ fn with_transition(layered: bool) -> AudioEventDefinition {
     definition.timeline.transitions = vec![EventTransition {
         name: "to-chorus".into(),
         instrument: None,
+        bridge_seconds: None,
         destination: TransitionDestination::Marker {
             name: "chorus".into(),
             offset_seconds: 0.0,

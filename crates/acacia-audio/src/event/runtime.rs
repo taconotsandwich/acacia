@@ -315,6 +315,7 @@ impl AudioEvents {
                     crate::TransitionLatePolicy::WaitForReady,
                     true,
                     None,
+                    None,
                 ),
             );
             instance.seek = None;

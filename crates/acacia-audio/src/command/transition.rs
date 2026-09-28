@@ -14,11 +14,35 @@ pub struct VoiceTransition {
     pub(crate) fade: Fade,
     pub(crate) late_policy: crate::TransitionLatePolicy,
     pub(crate) overlap: bool,
+    pub(crate) bridge: Option<TransitionBridge>,
     pub(crate) rate: u32,
     pub(crate) stopping: bool,
 }
 
+#[derive(Debug)]
+pub(crate) struct TransitionBridge {
+    pub slot: usize,
+    pub voice: VoiceId,
+    pub start: Arc<crate::voice::group::GroupStart>,
+    pub remaining: u64,
+    pub last_sample: Option<u64>,
+    pub running: bool,
+    pub fading: bool,
+}
+
 impl VoiceTransition {
+    pub(crate) fn admission_count(&self) -> usize {
+        if self
+            .bridge
+            .as_ref()
+            .is_some_and(|bridge| bridge.last_sample.is_none())
+        {
+            1
+        } else {
+            self.voices.iter().flatten().count()
+        }
+    }
+
     pub(crate) fn waiting_for_data(&self) -> bool {
         self.late_policy == crate::TransitionLatePolicy::WaitForReady
             && !self.start.primed()
@@ -31,6 +55,9 @@ impl VoiceTransition {
 
     pub(crate) fn report(&self, state: crate::PlaybackState, sample: u64) {
         if state.is_terminal() {
+            if let Some(bridge) = &self.bridge {
+                bridge.start.cancel();
+            }
             if state == crate::PlaybackState::Rejected {
                 self.start.reject();
             } else {
