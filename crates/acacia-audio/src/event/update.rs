@@ -199,7 +199,7 @@ impl AudioEvents {
                 instance
                     .transition
                     .iter_mut()
-                    .flat_map(|request| request.old.iter_mut()),
+                    .flat_map(|request| request.source_voices_mut()),
             )
             .filter(|voice| !voice.monitor.read().state.is_terminal())
         {

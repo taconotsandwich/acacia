@@ -23,13 +23,15 @@ pub(super) fn delay_replacement(h: &mut Harness, id: AudioEventId) -> StreamingV
         .as_mut()
         .unwrap()
         .progress = Some(Arc::clone(&group.progress));
-    h.events
+    let request = h
+        .events
         .instance_mut(id)
         .unwrap()
         .transition
         .as_mut()
-        .unwrap()
-        .start = Some(gate);
+        .unwrap();
+    request.start = Some(gate);
+    request.progress = Some(Arc::clone(&group.progress));
     h.engine
         .apply_command(AudioCommand::TransitionGroup(group))
         .unwrap();

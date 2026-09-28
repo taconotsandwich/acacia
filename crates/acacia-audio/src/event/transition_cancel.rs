@@ -17,12 +17,7 @@ impl AudioEvents {
         let Some(request) = &mut instance.transition else {
             return Ok(false);
         };
-        let progress = instance
-            .last_transition
-            .as_ref()
-            .and_then(|observation| observation.progress.as_ref())
-            .or(request.previous_progress.as_ref());
-        if progress.is_some_and(|progress| {
+        if request.progress.as_ref().is_some_and(|progress| {
             !matches!(
                 progress.read().0,
                 TransitionPhase::Preparing
@@ -52,18 +47,42 @@ impl AudioEvents {
         else {
             return false;
         };
-        let current = instance
-            .last_transition
-            .as_ref()
-            .and_then(|observation| observation.progress.as_ref());
-        let progress = current.or(request.previous_progress.as_ref());
-        if let Some(progress) = progress {
-            if progress.read().0 == TransitionPhase::Preparing
-                && request.previous_progress.is_some()
-            {
+        let superseding = request.previous.is_some();
+        let prepared = if request.progress.is_some() {
+            &mut *request
+        } else if let Some(previous) = &mut request.previous {
+            &mut **previous
+        } else {
+            &mut *request
+        };
+        if prepared.previous.is_some() {
+            return true;
+        }
+        if let Some(progress) = &prepared.progress {
+            // Cancelling an unprepared replacement must not undo a predecessor
+            // whose fade has already committed. Keep it until its timeline has
+            // caught up with the output clock.
+            if request_is_committed(progress) && request.progress.is_none() {
+                let at = request.at.as_ref().map(crate::ScheduledTime::dsp_sample);
+                let previous = request.previous.take().map(|previous| *previous);
+                if let Some(observation) = &mut instance.last_transition {
+                    observation.status.phase = TransitionPhase::Cancelled;
+                    observation.status.start_sample = at;
+                }
+                instance.transition = previous;
+                instance.seek = None;
+                return false;
+            }
+            let prepared = if request.progress.is_some() {
+                &mut *request
+            } else {
+                request.previous.as_mut().expect("prepared predecessor")
+            };
+            let progress = prepared.progress.as_ref().expect("prepared progress");
+            if progress.read().0 == TransitionPhase::Preparing && superseding {
                 return true;
             }
-            let old: Vec<_> = request.old.iter().map(|voice| voice.id).collect();
+            let old: Vec<_> = prepared.old.iter().map(|voice| voice.id).collect();
             let replacements: Vec<_> = instance.voices.iter().map(|voice| voice.id).collect();
             match audio.cancel_event_group(&old, &replacements, progress) {
                 Ok(true) => {}
@@ -73,7 +92,7 @@ impl AudioEvents {
                 }
                 Err(_) => return true,
             }
-            instance.voices = std::mem::take(&mut request.old);
+            instance.voices = std::mem::take(&mut prepared.old);
         }
         if let Some(observation) = &mut instance.last_transition {
             observation.status.phase = TransitionPhase::Cancelled;
@@ -84,4 +103,11 @@ impl AudioEvents {
         instance.seek = None;
         false
     }
+}
+
+fn request_is_committed(progress: &super::transition_status::TransitionProgress) -> bool {
+    matches!(
+        progress.read().0,
+        TransitionPhase::Fading | TransitionPhase::Started
+    )
 }

@@ -8,7 +8,8 @@ use std::sync::Arc;
 
 pub(super) struct PendingTransition {
     pub cancel_requested: bool,
-    pub previous_progress: Option<Arc<super::transition_status::TransitionProgress>>,
+    pub progress: Option<Arc<super::transition_status::TransitionProgress>>,
+    pub previous: Option<Box<PendingTransition>>,
     pub seconds: f64,
     pub quantization: Quantization,
     pub fade: Fade,
@@ -29,7 +30,8 @@ impl PendingTransition {
     ) -> Self {
         Self {
             cancel_requested: false,
-            previous_progress: None,
+            progress: None,
+            previous: None,
             seconds,
             quantization,
             fade,
@@ -39,6 +41,14 @@ impl PendingTransition {
             old: Vec::new(),
             immediate_cursor,
         }
+    }
+
+    pub fn source_voices_mut(&mut self) -> Vec<&mut EventVoice> {
+        let mut voices: Vec<_> = self.old.iter_mut().collect();
+        if let Some(previous) = &mut self.previous {
+            voices.extend(previous.source_voices_mut());
+        }
+        voices
     }
 }
 
@@ -91,12 +101,11 @@ impl AudioEvents {
 
     pub(super) fn request_transition(instance: &mut EventInstance, mut request: PendingTransition) {
         if let Some(previous) = instance.transition.take() {
-            request.previous_progress = instance
-                .last_transition
-                .as_ref()
-                .and_then(|observation| observation.progress.clone())
-                .or(previous.previous_progress);
-            request.old = previous.old;
+            request.previous = if previous.start.is_some() {
+                Some(Box::new(previous))
+            } else {
+                previous.previous
+            };
         }
         instance.last_transition = Some(super::transition_status::TransitionObservation {
             status: crate::TransitionStatus {
@@ -190,6 +199,16 @@ impl AudioEvents {
             } else {
                 beat.schedule_quantized(audio, request.quantization)?
             });
+        }
+        // Keep at most two prepared jumps whose renderer outcome has not yet
+        // reached the output clock. Further requests coalesce until it catches
+        // up, rather than retaining an unbounded chain of voice monitors.
+        if request
+            .previous
+            .as_ref()
+            .is_some_and(|previous| previous.previous.is_some())
+        {
+            return Ok(());
         }
         let at = request
             .at
@@ -286,10 +305,9 @@ impl AudioEvents {
             .collect();
         let previous = std::mem::replace(&mut instance.voices, voices);
         let request = instance.transition.as_mut().expect("prepared transition");
-        if request.old.is_empty() {
-            request.old = previous;
-        }
+        request.old = previous;
         request.start = Some(Arc::clone(&progress.start));
+        request.progress = Some(Arc::clone(&progress));
         instance
             .last_transition
             .as_mut()
