@@ -62,6 +62,7 @@ impl MixerEngine {
         let mut frame_offset = 0;
         while frame_offset < render_frames {
             let dispatch_sample = self.clock.current_samples() + frame_offset as u64;
+            self.refresh_transition_times(dispatch_sample);
             let mut chunk_frames = (render_frames - frame_offset).min(max_chunk_frames);
             let boundaries = [
                 self.scheduled_voices.next_dsp_sample(dispatch_sample),

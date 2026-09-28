@@ -1,6 +1,7 @@
 use super::*;
 use crate::command::{AudioCommand, VoiceTransition};
 use crate::{Fade, PlaybackState};
+mod timing;
 
 impl MixerEngine {
     pub(super) fn install_transition(&mut self, mut group: Box<VoiceTransition>) {
@@ -44,22 +45,13 @@ impl MixerEngine {
             return;
         };
         let duration = group.fade.duration_samples(self.output_sample_rate);
-        let mut sounding = false;
-        for &id in &group.old {
-            if let Some(scheduled) = self.scheduled_voices.get_mut(&id) {
-                group.at = group.at.max(scheduled.dsp_sample());
-            }
-            sounding |= self.active_voices.get_mut(&id).is_some_and(|voice| {
-                voice
-                    .group_start
-                    .as_ref()
-                    .is_none_or(|gate| gate.sample().is_some())
-            });
-        }
-        if sounding && group.at <= now {
-            group.at = now.saturating_add(u64::from(duration));
-        }
-        group.fade_at = Some(group.at.saturating_sub(u64::from(duration)).max(now));
+        timing::refresh(
+            &mut group,
+            &self.active_voices,
+            &self.scheduled_voices,
+            now,
+            self.output_sample_rate,
+        );
         if restoring && group.fade_at.is_some_and(|at| at > now) {
             for id in &group.old {
                 if let Some(voice) = self.active_voices.get_mut(id) {
@@ -105,6 +97,7 @@ impl MixerEngine {
                 continue;
             }
             if group.fade_at.is_some_and(|at| at <= sample) {
+                timing::freeze(group, &self.active_voices, &self.scheduled_voices);
                 group.fade_at = None;
                 let duration = group
                     .fade

@@ -1,13 +1,13 @@
 use super::instance::EventVoice;
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, EventTransition, Instrument};
-use crate::{AudioError, AudioMixer, AudioState, BeatClock, Fade, Quantization};
+use crate::{AudioError, AudioMixer, AudioState, BeatClock, Fade, Quantization, ScheduledTime};
 use std::sync::Arc;
 
 pub(super) struct PendingTransition {
     pub seconds: f64,
     pub quantization: Quantization,
     pub fade: Fade,
-    pub at: Option<u64>,
+    pub at: Option<ScheduledTime>,
     pub start: Option<Arc<crate::voice::group::GroupStart>>,
     pub old: Vec<EventVoice>,
     pub immediate_cursor: bool,
@@ -147,7 +147,7 @@ impl AudioEvents {
         instance: &mut EventInstance,
         audio: &mut AudioState,
         mixer: &AudioMixer,
-        beat: &BeatClock,
+        beat: &mut BeatClock,
         volume: f32,
         playback_rate: f32,
     ) -> Result<(), AudioError> {
@@ -161,9 +161,18 @@ impl AudioEvents {
         if instance.spawned == 0 {
             return Ok(());
         }
-        let at = *request
+        if request.at.is_none() {
+            request.at = Some(if request.quantization == Quantization::Immediate {
+                beat.clock_sample().into()
+            } else {
+                beat.schedule_quantized(audio, request.quantization)?
+            });
+        }
+        let at = request
             .at
-            .get_or_insert_with(|| beat.quantize(request.quantization));
+            .as_ref()
+            .expect("selected transition boundary")
+            .clone();
         let (seconds, fade) = (request.seconds, request.fade);
         let layered = matches!(instance.definition.instrument, Instrument::Layered { .. });
         let clips: Vec<_> = if layered {
@@ -196,7 +205,7 @@ impl AudioEvents {
             volume,
             playback_rate,
             seconds,
-            at: at.into(),
+            at,
             fade,
         };
         let prepared: Vec<_> = clips

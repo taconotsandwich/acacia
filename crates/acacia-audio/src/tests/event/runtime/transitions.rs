@@ -1,4 +1,6 @@
 use super::*;
+#[path = "transitions/musical.rs"]
+mod musical;
 
 fn with_transition(layered: bool) -> AudioEventDefinition {
     let mut definition = if layered {
