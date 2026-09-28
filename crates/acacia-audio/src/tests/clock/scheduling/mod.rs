@@ -7,6 +7,7 @@ use crate::clock::DspClock;
 
 mod notes;
 mod subdivisions;
+mod ticks;
 
 fn test_clock() -> (Arc<DspClock>, BeatClock) {
     let dsp_clock = Arc::new(DspClock::new(48_000));

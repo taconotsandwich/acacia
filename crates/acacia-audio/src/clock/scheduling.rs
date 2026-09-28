@@ -26,7 +26,7 @@ pub enum Quantization {
     NextEighthNoteTriplet,
     NextSixteenthNoteTriplet,
     NextThirtySecondNoteTriplet,
-    /// The smallest named note grid: a thirty-second note.
+    /// The grid selected by `BeatClock::ticks_per_quarter_note` (default 480).
     NextTick,
 }
 
@@ -175,7 +175,8 @@ impl BeatClock {
             Quantization::NextQuarterNote => (beat_unit, 4),
             Quantization::NextEighthNote => (beat_unit, 8),
             Quantization::NextSixteenthNote => (beat_unit, 16),
-            Quantization::NextThirtySecondNote | Quantization::NextTick => (beat_unit, 32),
+            Quantization::NextThirtySecondNote => (beat_unit, 32),
+            Quantization::NextTick => (beat_unit, 4 * u32::from(self.ticks_per_quarter_note())),
             Quantization::NextDottedWholeNote => (beat_unit * 3, 2),
             Quantization::NextDottedHalfNote => (beat_unit * 3, 4),
             Quantization::NextDottedQuarterNote => (beat_unit * 3, 8),

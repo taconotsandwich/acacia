@@ -5430,6 +5430,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read the NextTick resolution (default 480), or zero on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clock_get_ticks_per_quarter_note")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ushort acacia_audio_clock_get_ticks_per_quarter_note_native();
+
+    internal static ushort acacia_audio_clock_get_ticks_per_quarter_note()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_clock_get_ticks_per_quarter_note_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_clock_get_ticks_per_quarter_note_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clock_get_ticks_per_quarter_note", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set nonzero ticks per quarter note for future quantization. Resolved DSP samples remain fixed; ticks closer than one sample coalesce.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clock_set_ticks_per_quarter_note")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_clock_set_ticks_per_quarter_note_native(ushort ticks);
+
+    internal static StatusCode acacia_audio_clock_set_ticks_per_quarter_note(ushort ticks)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_clock_set_ticks_per_quarter_note_native(ticks);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_clock_set_ticks_per_quarter_note_native(ticks);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clock_set_ticks_per_quarter_note", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clock_get_bpm")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial double acacia_audio_clock_get_bpm_native();

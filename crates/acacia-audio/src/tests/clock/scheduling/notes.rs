@@ -23,7 +23,7 @@ fn note_grids_include_the_boundary_and_move_after_it() {
         (NextEighthNoteTriplet, 8_000),
         (NextSixteenthNoteTriplet, 4_000),
         (NextThirtySecondNoteTriplet, 2_000),
-        (NextTick, 3_000),
+        (NextTick, 50),
     ] {
         let (dsp, clock) = test_clock();
         dsp.advance(frames - 1);
@@ -45,7 +45,7 @@ fn note_values_use_the_signature_denominator_and_clock_origin() {
     assert_eq!(clock.quantize(Quantization::NextQuarterNote), 48_123);
     assert_eq!(clock.quantize(Quantization::NextDottedQuarterNote), 72_123);
     assert_eq!(clock.quantize(Quantization::NextQuarterNoteTriplet), 32_123);
-    assert_eq!(clock.quantize(Quantization::NextTick), 6_123);
+    assert_eq!(clock.quantize(Quantization::NextTick), 223);
     assert_eq!(clock.quantize(Quantization::NextBeat), 24_123);
     assert_eq!(clock.quantize(Quantization::NextBar), 168_123);
 }

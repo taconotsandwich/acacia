@@ -92,6 +92,7 @@ pub struct BeatClock {
     tempo_map: TempoMap,
     beats_per_bar: u8,
     beat_unit: u8,
+    ticks_per_quarter_note: u16,
     origin_sample: u64,
     sample_rate: u32,
     clock: Arc<DspClock>,
@@ -107,6 +108,7 @@ impl BeatClock {
             tempo_map: TempoMap::default(),
             beats_per_bar: DEFAULT_BEATS_PER_BAR,
             beat_unit: DEFAULT_BEAT_UNIT,
+            ticks_per_quarter_note: 480,
             origin_sample,
             sample_rate,
             clock,
@@ -130,6 +132,25 @@ impl BeatClock {
 
     pub fn tempo_map(&self) -> &TempoMap {
         &self.tempo_map
+    }
+
+    /// Resolution of `Quantization::NextTick`, independent of the meter's pulse.
+    pub fn ticks_per_quarter_note(&self) -> u16 {
+        self.ticks_per_quarter_note
+    }
+
+    /// Select a nonzero tick resolution (default 480). Changes affect future
+    /// quantization calls; already resolved DSP samples stay fixed. Dense ticks
+    /// that share an output sample coalesce onto that sample.
+    pub fn set_ticks_per_quarter_note(&mut self, ticks: u16) -> Result<(), crate::AudioError> {
+        if ticks == 0 {
+            return Err(crate::AudioError::InvalidParameter {
+                name: "ticks_per_quarter_note",
+                reason: "must be nonzero",
+            });
+        }
+        self.ticks_per_quarter_note = ticks;
+        Ok(())
     }
 
     pub fn origin_sample(&self) -> u64 {

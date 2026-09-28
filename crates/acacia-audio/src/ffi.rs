@@ -444,6 +444,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_event_set_position3d,
         acacia_audio_event_attach,
         acacia_audio_clock_get_bpm,
+        acacia_audio_clock_get_ticks_per_quarter_note,
+        acacia_audio_clock_set_ticks_per_quarter_note,
         acacia_audio_clock_set_bpm,
         acacia_audio_clock_get_signature,
         acacia_audio_clock_set_signature,

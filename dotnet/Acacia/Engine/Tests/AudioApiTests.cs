@@ -504,6 +504,15 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => AudioClock.OutputLatencySeconds);
     }
 
+    [Fact]
+    public void AudioClock_TickResolutionRejectsZeroAndReportsMissingRuntime()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.TicksPerQuarterNote = 0);
+        Assert.Throws<InvalidOperationException>(() => AudioClock.TicksPerQuarterNote);
+        Assert.Throws<InvalidOperationException>(() => AudioClock.TicksPerQuarterNote = 480);
+        Assert.Throws<InvalidOperationException>(() => AudioClock.TicksPerQuarterNote = ushort.MaxValue);
+    }
+
     private sealed class TestAudioAsset : AudioAsset
     {
         internal TestAudioAsset()

@@ -1728,6 +1728,20 @@ params = [
 ]
 
 [[functions]]
+name = "acacia_audio_clock_get_ticks_per_quarter_note"
+package = "acacia-audio"
+returns = "u16"
+params = []
+doc = "Read the NextTick resolution (default 480), or zero on error."
+
+[[functions]]
+name = "acacia_audio_clock_set_ticks_per_quarter_note"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "ticks", type = "u16" }]
+doc = "Set nonzero ticks per quarter note for future quantization. Resolved DSP samples remain fixed; ticks closer than one sample coalesce."
+
+[[functions]]
 name = "acacia_audio_clock_get_bpm"
 package = "acacia-audio"
 returns = "f64"

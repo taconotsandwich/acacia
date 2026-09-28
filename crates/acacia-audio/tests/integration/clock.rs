@@ -23,6 +23,39 @@ fn quantize(kind: u8, multiple: u8) -> Result<(u64, f64), StatusCode> {
 }
 
 #[test]
+fn tick_resolution_crosses_ffi_and_invalid_changes_preserve_the_grid() {
+    let (mut world, _rx) = audio_world();
+    let dsp = world.resource::<AudioClock>().0.clone();
+    world.insert_resource(BeatClock::new(dsp.clone()));
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_audio_clock_get_ticks_per_quarter_note(), 480);
+        assert_eq!(
+            acacia_audio_clock_set_ticks_per_quarter_note(24),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_audio_clock_get_ticks_per_quarter_note(), 24);
+        dsp.advance(1);
+        assert_eq!(quantize(23, 1), Ok((1_000, 1_000.0 / 48_000.0)));
+        assert_eq!(
+            acacia_audio_clock_set_ticks_per_quarter_note(0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_audio_clock_get_ticks_per_quarter_note(), 24);
+        assert_eq!(
+            acacia_audio_clock_set_ticks_per_quarter_note(u16::MAX),
+            StatusCode::Ok
+        );
+        assert_eq!(quantize(23, 1).map(|(sample, _)| sample), Ok(1));
+    })
+    .expect("no world is bound");
+    assert_eq!(acacia_audio_clock_get_ticks_per_quarter_note(), 0);
+    assert_eq!(
+        acacia_audio_clock_set_ticks_per_quarter_note(480),
+        StatusCode::InternalError
+    );
+}
+
+#[test]
 fn note_grids_cross_ffi_at_exact_sample_boundaries() {
     let (mut world, _rx) = audio_world();
     let dsp = world.resource::<AudioClock>().0.clone();
@@ -31,7 +64,7 @@ fn note_grids_cross_ffi_at_exact_sample_boundaries() {
         dsp.advance(1);
         let periods = [
             96_000, 48_000, 24_000, 12_000, 6_000, 3_000, 144_000, 72_000, 36_000, 18_000, 9_000,
-            4_500, 64_000, 32_000, 16_000, 8_000, 4_000, 2_000, 3_000,
+            4_500, 64_000, 32_000, 16_000, 8_000, 4_000, 2_000, 50,
         ];
         for (kind, expected) in (5..=23).zip(periods) {
             assert_eq!(

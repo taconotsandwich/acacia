@@ -51,6 +51,25 @@ pub extern "C" fn acacia_audio_clock_get_bpm() -> f64 {
     read(BeatClock::bpm).unwrap_or(f64::NAN)
 }
 
+/// Musical ticks per quarter note, or 0 when no beat clock is bound.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_clock_get_ticks_per_quarter_note() -> u16 {
+    read(BeatClock::ticks_per_quarter_note).unwrap_or(0)
+}
+
+/// Sets the nonzero musical tick resolution used by NextTick quantization.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_clock_set_ticks_per_quarter_note(ticks: u16) -> StatusCode {
+    if ticks == 0 {
+        return super::value::invalid("tick resolution must be nonzero");
+    }
+    change(|clock| {
+        clock
+            .set_ticks_per_quarter_note(ticks)
+            .expect("validated nonzero tick resolution");
+    })
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_set_bpm(bpm: f64) -> StatusCode {
     if !bpm.is_finite() || bpm <= 0.0 {

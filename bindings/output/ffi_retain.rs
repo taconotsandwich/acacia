@@ -187,11 +187,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_get_subdivisions();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_get_ticks_per_quarter_note();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_quantize();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_set_bpm();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_set_signature();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_set_ticks_per_quarter_note();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_subscribe_subdivision();
         #[cfg(feature = "acacia-audio")]
@@ -2991,11 +2995,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_get_subdivisions as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_get_ticks_per_quarter_note as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_quantize as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_set_bpm as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_set_signature as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_set_ticks_per_quarter_note as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_subscribe_subdivision as *const () as usize);
     #[cfg(feature = "acacia-audio")]

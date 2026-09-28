@@ -2328,6 +2328,8 @@ acacia_status_code acacia_audio_bus_set_sidechain(uint32_t bus, uint32_t key, co
 acacia_status_code acacia_audio_bus_clear_sidechain(uint32_t bus);
 acacia_status_code acacia_audio_voice_set_cone(uint32_t voice, const acacia_audio_cone* value);
 acacia_status_code acacia_audio_voice_set_occlusion(uint32_t voice, float occlusion, float obstruction);
+uint16_t acacia_audio_clock_get_ticks_per_quarter_note(void);
+acacia_status_code acacia_audio_clock_set_ticks_per_quarter_note(uint16_t ticks);
 double acacia_audio_clock_get_bpm(void);
 acacia_status_code acacia_audio_clock_set_bpm(double bpm);
 uint16_t acacia_audio_clock_get_signature(void);

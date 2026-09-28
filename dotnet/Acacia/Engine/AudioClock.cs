@@ -25,12 +25,29 @@ public enum Quantization : byte
     NextEighthNoteTriplet = 20,
     NextSixteenthNoteTriplet = 21,
     NextThirtySecondNoteTriplet = 22,
-    /// <summary>The thirty-second-note grid.</summary>
+    /// <summary>The grid selected by AudioClock.TicksPerQuarterNote (default 480).</summary>
     NextTick = 23,
 }
 
 public static class AudioClock
 {
+    /// <summary>Nonzero ticks per quarter note for NextTick, default 480. Changes affect future quantization; resolved DSP samples remain fixed. Ticks closer than one output sample coalesce.</summary>
+    public static ushort TicksPerQuarterNote
+    {
+        get
+        {
+            ushort ticks = NativeMethods.acacia_audio_clock_get_ticks_per_quarter_note();
+            if (ticks == 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Tick resolution read failed"));
+            return ticks;
+        }
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfZero(value);
+            AudioInterop.Check(NativeMethods.acacia_audio_clock_set_ticks_per_quarter_note(value), "Tick resolution change failed");
+        }
+    }
+
     public static IDisposable OnBeat(Action<AudioBeatEvent> callback) => AudioEventDispatcher.OnBeat(callback);
     public static IDisposable OnBar(Action<AudioBarEvent> callback) => AudioEventDispatcher.OnBar(callback);
     public static IDisposable OnSubdivision(Action<AudioSubdivisionEvent> callback) => AudioEventDispatcher.OnSubdivision(callback);
