@@ -38,7 +38,7 @@ pub(super) fn render_stream(
         shape.frames,
         shape.sample_rate,
         shape.dsp_sample,
-        f64::from(voice.clip_sample_rate) * f64::from(shape.max_pitch),
+        f64::from(voice.clip_sample_rate) * f64::from(shape.max_playback_rate),
     );
     let input_frames = streaming_input_frames(
         shape.frames,

@@ -253,7 +253,7 @@ fn sidechain_pitch_envelope_has_identical_audio_and_progress_across_callbacks() 
             invert: false,
         };
         let signal: Vec<_> = (0..97).map(|i| (i as f32 * 0.03).sin() * 0.1).collect();
-        let mut h = Harness::new(options(ModulationTarget::Pitch, source), &signal);
+        let mut h = Harness::new(options(ModulationTarget::PlaybackRate, source), &signal);
         let monitor = h.audio.voice_monitor(h.voice).unwrap();
         let mut output = [0.0; 1200];
         for block in output.chunks_mut(chunk) {

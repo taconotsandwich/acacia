@@ -319,23 +319,23 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
             throw new InvalidOperationException(NativeErrors.Describe("Audio voice volume change failed", status));
     }
 
-    /// <summary>Per-voice pitch multiplier.</summary>
-    public float Pitch
+    /// <summary>Coupled source speed and pitch multiplier, clamped to 1/16..4. Use Tempo and TransposeSemitones for independent control.</summary>
+    public float PlaybackRate
     {
         get
         {
             ThrowIfInvalid();
-            float pitch = NativeMethods.acacia_audio_voice_get_pitch(Id.NativeValue);
-            AudioGuards.RequirePositive(pitch, nameof(Pitch));
-            return pitch;
+            float playbackRate = NativeMethods.acacia_audio_voice_get_playback_rate(Id.NativeValue);
+            AudioGuards.RequirePositive(playbackRate, nameof(PlaybackRate));
+            return playbackRate;
         }
         set
         {
             AudioGuards.RequirePositive(value, nameof(value));
             ThrowIfInvalid();
-            StatusCode status = NativeMethods.acacia_audio_voice_set_pitch(Id.NativeValue, value);
+            StatusCode status = NativeMethods.acacia_audio_voice_set_playback_rate(Id.NativeValue, value);
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio voice pitch change failed", status));
+                throw new InvalidOperationException(NativeErrors.Describe("Audio voice playback rate change failed", status));
         }
     }
 

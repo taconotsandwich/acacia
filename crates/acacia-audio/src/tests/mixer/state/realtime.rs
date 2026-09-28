@@ -120,7 +120,7 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
                 bus: BusId(1),
                 looping: true,
                 volume: 0.01,
-                pitch: if id % 2 == 0 {
+                playback_rate: if id % 2 == 0 {
                     buffer_pitch
                 } else {
                     stream_pitch

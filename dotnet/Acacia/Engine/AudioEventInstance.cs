@@ -91,14 +91,14 @@ public sealed class AudioEventInstance : IDisposable
         }
     }
 
-    public float Pitch
+    public float PlaybackRate
     {
-        get { ThrowIfReleased(); return RequireFinite(NativeMethods.acacia_audio_event_get_pitch(Id)); }
+        get { ThrowIfReleased(); return RequireFinite(NativeMethods.acacia_audio_event_get_playback_rate(Id)); }
         set
         {
             AudioGuards.RequirePositive(value, nameof(value));
             ThrowIfReleased();
-            AudioInterop.Check(NativeMethods.acacia_audio_event_set_pitch(Id, value), "Audio event pitch change failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_playback_rate(Id, value), "Audio event playback rate change failed");
         }
     }
 

@@ -149,7 +149,7 @@ impl AudioEvents {
         mixer: &AudioMixer,
         beat: &BeatClock,
         volume: f32,
-        pitch: f32,
+        playback_rate: f32,
     ) -> Result<(), AudioError> {
         let Some(request) = instance
             .transition
@@ -193,7 +193,7 @@ impl AudioEvents {
                 .find_bus(&instance.definition.bus)
                 .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?,
             volume,
-            pitch,
+            playback_rate,
             seconds,
             at,
             fade,
@@ -234,13 +234,13 @@ impl AudioEvents {
             .map(|(index, (id, (_, options)))| EventVoice {
                 ducking_gain: ducking.target,
                 layer_volume: layers.map_or(1.0, |layers| layers[index].volume),
-                layer_pitch: layers.map_or(1.0, |layers| layers[index].pitch),
+                layer_playback_rate: layers.map_or(1.0, |layers| layers[index].playback_rate),
                 sends: instance.sends,
                 modulators: instance.modulators,
                 id,
                 monitor: audio.voice_monitor(id).expect("accepted transition voice"),
                 volume: options.volume,
-                pitch: options.pitch,
+                playback_rate: options.playback_rate,
                 paused: instance.paused(),
                 stop_sent: false,
                 key_off_sent: instance.key_off,

@@ -32,7 +32,7 @@ impl SourceGraphNodeKind {
                 pin("play", Trigger, false),
                 pin("key_off", Trigger, false),
                 pin("position", Float, false),
-                pin("pitch", Float, false),
+                pin("playback_rate", Float, false),
                 pin("density", Float, false),
             ],
             Self::Effect { effect, channels } => {

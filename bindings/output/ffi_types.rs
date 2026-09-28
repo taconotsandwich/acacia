@@ -360,7 +360,7 @@ pub struct FfiAudioCaptureStatus {
 pub struct FfiAudioSource {
     pub bus_id: u32,
     pub volume: f32,
-    pub pitch: f32,
+    pub playback_rate: f32,
     pub pan: f32,
     pub min_distance: f32,
     pub max_distance: f32,

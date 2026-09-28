@@ -55,7 +55,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             ),
             field("Bus", "Bus", desc::FieldType::U32),
             field("Volume", "Volume", desc::FieldType::F32),
-            field("Pitch", "Pitch", desc::FieldType::F32),
+            field("PlaybackRate", "Playback Rate", desc::FieldType::F32),
             field("Pan", "Pan", desc::FieldType::F32),
             field("ConeEnabled", "Directional Cone", desc::FieldType::Bool),
             field("ConeInnerAngle", "Inner Angle", desc::FieldType::F32),
@@ -87,7 +87,10 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
         }
         table.insert("Bus".to_string(), Value::Integer(value.bus.0 as i64));
         table.insert("Volume".to_string(), Value::Float(value.volume as f64));
-        table.insert("Pitch".to_string(), Value::Float(value.pitch as f64));
+        table.insert(
+            "PlaybackRate".to_string(),
+            Value::Float(value.playback_rate as f64),
+        );
         table.insert("Pan".to_string(), Value::Float(value.pan as f64));
         table.insert("ConeEnabled".into(), Value::Boolean(value.cone.is_some()));
         let cone = value.cone.unwrap_or_default();
@@ -135,7 +138,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             instances: Vec::new(),
             bus: BusId(u32_field(component, table, "Bus", 0)?),
             volume: f32_field(component, table, "Volume", 1.0)?,
-            pitch: f32_field(component, table, "Pitch", 1.0)?,
+            playback_rate: f32_field(component, table, "PlaybackRate", 1.0)?,
             pan: f32_field(component, table, "Pan", 0.0)?,
             min_distance: f32_field(component, table, "MinDistance", 1.0)?,
             max_distance: f32_field(component, table, "MaxDistance", 100.0)?,

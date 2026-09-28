@@ -250,7 +250,10 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
         );
         release_asset_handle(clip).unwrap();
         assert_eq!(acacia_audio_event_set_volume(id, 0.4), StatusCode::Ok);
-        assert_eq!(acacia_audio_event_set_pitch(id, 1.5), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_event_set_playback_rate(id, 1.5),
+            StatusCode::Ok
+        );
         assert_eq!(acacia_audio_event_pause(id), StatusCode::Ok);
         assert_eq!(acacia_audio_event_get_paused(id), 1);
         scope.with_mut(tick);
@@ -264,7 +267,7 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
             panic!("play voice");
         };
         assert_eq!(start.volume, 0.4);
-        assert_eq!(start.pitch, 1.5);
+        assert_eq!(start.playback_rate, 1.5);
         assert_eq!(start.start_at, Some(0));
         assert_eq!(clip_data.len(), 4);
         assert_eq!(acacia_audio_event_key_off(id), StatusCode::Ok);
@@ -358,10 +361,10 @@ fn ffi_event_parameters_share_globals_validate_labels_and_keep_values_on_failed_
             assert!(acacia_audio_get_global_parameter(b"missing".as_ptr(), 7).is_nan());
         }
         assert_eq!(
-            acacia_audio_event_set_pitch(first, f32::INFINITY),
+            acacia_audio_event_set_playback_rate(first, f32::INFINITY),
             StatusCode::InvalidArgument
         );
-        assert_eq!(acacia_audio_event_get_pitch(first), 1.0);
+        assert_eq!(acacia_audio_event_get_playback_rate(first), 1.0);
         assert_eq!(
             acacia_audio_event_stop(first, 0, 255),
             StatusCode::InvalidArgument

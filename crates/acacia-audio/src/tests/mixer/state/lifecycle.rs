@@ -299,7 +299,7 @@ fn warmed_render_reuses_scratch_capacity() {
         clip_channels: 1,
         start: VoiceStart {
             start_at: Some(64),
-            pitch: 0.5,
+            playback_rate: 0.5,
             looping: true,
             ..VoiceStart::default()
         },

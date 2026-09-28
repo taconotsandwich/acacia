@@ -8,7 +8,7 @@ public sealed class AudioPresetTests
     [Fact]
     public void EmptyModulatorSlotsPreserveTheIndicesOfLaterSlots()
     {
-        var modulator = new AudioRandomModulator(0.25f, 0.5f, 2, 123) { Target = AudioModulationTarget.Pitch };
+        var modulator = new AudioRandomModulator(0.25f, 0.5f, 2, 123) { Target = AudioModulationTarget.PlaybackRate };
         using var scope = new AudioPresetScope(new AudioVoicePreset { Modulators = [null, modulator] });
         var preset = Marshal.PtrToStructure<FfiAudioVoicePreset>(scope.Pointer);
         Assert.Equal(2u, preset.ModulatorCount);

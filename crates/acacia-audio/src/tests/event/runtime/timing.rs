@@ -41,7 +41,7 @@ fn pitched_event_repeats_loop_markers_then_plays_the_outro_after_key_off() {
     let mut h = Harness::new(32);
     h.clip("tone", 480);
     let id = h.events.create(Arc::new(loop_definition())).unwrap();
-    h.events.set_pitch(id, 2.0).unwrap();
+    h.events.set_playback_rate(id, 2.0).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     h.render(150);
@@ -85,7 +85,7 @@ fn callback_timeline_and_markers_freeze_with_the_bus_and_follow_pitch_changes() 
     assert!((h.events.timeline_position(id) - 0.01).abs() < 1e-9);
     assert!(markers(&mut h).is_empty());
     h.mixer.set_bus_paused(master, false).unwrap();
-    h.events.set_pitch(id, 2.0).unwrap();
+    h.events.set_playback_rate(id, 2.0).unwrap();
     h.tick();
     h.render(481);
     h.tick();

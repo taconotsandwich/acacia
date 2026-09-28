@@ -107,7 +107,7 @@ fn markers_crossed_on_the_last_pitched_stride_arrive_at_the_callback_boundary_on
             clip_channels: 1,
             start: VoiceStart {
                 monitor: Some(monitor.clone()),
-                pitch: 2.0,
+                playback_rate: 2.0,
                 ..Default::default()
             },
         })

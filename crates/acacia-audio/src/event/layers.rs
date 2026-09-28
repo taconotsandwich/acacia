@@ -13,7 +13,7 @@ impl AudioEvents {
         beat: &BeatClock,
         resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
         volume: f32,
-        pitch: f32,
+        playback_rate: f32,
     ) -> Result<(), AudioError> {
         if instance.spawned != 0 || instance.paused() {
             return Ok(());
@@ -51,7 +51,7 @@ impl AudioEvents {
         let options = super::voice_options::EventVoiceOptions {
             bus,
             volume,
-            pitch,
+            playback_rate,
             seconds: seek,
             at: start,
             fade: instance.definition.fade_in,
@@ -76,7 +76,7 @@ impl AudioEvents {
             instance.voices.push(EventVoice {
                 ducking_gain: ducking.target,
                 layer_volume: layer.volume,
-                layer_pitch: layer.pitch,
+                layer_playback_rate: layer.playback_rate,
                 sends: instance.sends,
                 modulators: instance.modulators,
                 id,
@@ -84,7 +84,7 @@ impl AudioEvents {
                     .voice_monitor(id)
                     .expect("accepted layer has a monitor"),
                 volume: options.volume,
-                pitch: options.pitch,
+                playback_rate: options.playback_rate,
                 paused: instance.paused(),
                 stop_sent: false,
                 key_off_sent: instance.key_off,

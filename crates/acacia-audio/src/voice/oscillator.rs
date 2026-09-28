@@ -2,7 +2,7 @@ use crate::{AudioError, Waveform};
 use serde::{Deserialize, Serialize};
 
 /// A live oscillator rendered at the mixer rate. The nominal peak is 0.5,
-/// matching generated reference clips. Voice pitch changes its frequency;
+/// matching generated reference clips. Voice playback rate changes its frequency;
 /// effective frequencies are limited below Nyquist. Noise ignores frequency.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -61,9 +61,9 @@ impl Oscillator {
         self.options = options;
     }
 
-    pub(crate) fn sample(&mut self, sample_rate: u32, pitch: f32) -> f32 {
-        let step =
-            (self.options.frequency * f64::from(pitch) / f64::from(sample_rate)).clamp(0.0, 0.499);
+    pub(crate) fn sample(&mut self, sample_rate: u32, playback_rate: f32) -> f32 {
+        let step = (self.options.frequency * f64::from(playback_rate) / f64::from(sample_rate))
+            .clamp(0.0, 0.499);
         let mut value = self.options.waveform.sample(self.phase, &mut self.noise);
         // Correct the discontinuities of saw/square waves over one sample on
         // each side of an edge. Sine, triangle, and white noise use their

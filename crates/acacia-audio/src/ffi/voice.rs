@@ -73,8 +73,11 @@ pub extern "C" fn acacia_audio_voice_set_volume(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_set_pitch(voice_id: u32, pitch: f32) -> StatusCode {
-    with_audio_state_mut(|state| state.set_pitch(VoiceId(voice_id), pitch))
+pub extern "C" fn acacia_audio_voice_set_playback_rate(
+    voice_id: u32,
+    playback_rate: f32,
+) -> StatusCode {
+    with_audio_state_mut(|state| state.set_playback_rate(VoiceId(voice_id), playback_rate))
 }
 
 #[unsafe(no_mangle)]
@@ -104,8 +107,12 @@ pub extern "C" fn acacia_audio_voice_get_volume(voice_id: u32) -> f32 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_get_pitch(voice_id: u32) -> f32 {
-    read_voice_value(voice_id, AudioState::voice_pitch, "audio voice not found")
+pub extern "C" fn acacia_audio_voice_get_playback_rate(voice_id: u32) -> f32 {
+    read_voice_value(
+        voice_id,
+        AudioState::voice_playback_rate,
+        "audio voice not found",
+    )
 }
 
 #[unsafe(no_mangle)]

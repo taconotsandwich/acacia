@@ -62,7 +62,7 @@ public class AudioApiTests
         Assert.True(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Bus));
         Assert.True(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Volume));
         Assert.True(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Loop));
-        Assert.False(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Pitch));
+        Assert.False(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.PlaybackRate));
         Assert.Equal(AudioBusId.Sfx.Value, ffi.BusId);
         Assert.Equal(0.5f, ffi.Volume);
         Assert.Equal(0, ffi.LoopEnabled);
@@ -76,7 +76,7 @@ public class AudioApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             FfiAudioPlayOptions.From(new AudioPlayOptions { Volume = -0.01f }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            FfiAudioPlayOptions.From(new AudioPlayOptions { Pitch = 0f }));
+            FfiAudioPlayOptions.From(new AudioPlayOptions { PlaybackRate = 0f }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             FfiAudioPlayOptions.From(new AudioPlayOptions { Pan = 1.01f }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -139,8 +139,8 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => voice.Resume());
         Assert.Throws<InvalidOperationException>(() => voice.Volume);
         Assert.Throws<InvalidOperationException>(() => voice.Volume = 0.5f);
-        Assert.Throws<InvalidOperationException>(() => voice.Pitch);
-        Assert.Throws<InvalidOperationException>(() => voice.Pitch = 1.5f);
+        Assert.Throws<InvalidOperationException>(() => voice.PlaybackRate);
+        Assert.Throws<InvalidOperationException>(() => voice.PlaybackRate = 1.5f);
         Assert.Throws<InvalidOperationException>(() => voice.Pan);
         Assert.Throws<InvalidOperationException>(() => voice.Position);
         Assert.Throws<InvalidOperationException>(() => voice.Pan = 0.25f);
@@ -159,7 +159,7 @@ public class AudioApiTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.Stop(float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.Volume = -0.01f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => voice.Pitch = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.PlaybackRate = 0f);
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.Pan = -1.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.Seek(-1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.Seek(float.NaN));
@@ -226,8 +226,8 @@ public class AudioApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => source2D.StopAll(float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => source3D.Volume = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => source2D.Volume = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(() => source3D.Pitch = 0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => source2D.Pitch = float.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => source3D.PlaybackRate = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => source2D.PlaybackRate = float.PositiveInfinity);
         Assert.Throws<ArgumentOutOfRangeException>(() => source3D.Pan = 1.1f);
         Assert.Throws<ArgumentOutOfRangeException>(() => source2D.Pan = -1.1f);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -262,7 +262,7 @@ public class AudioApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Audio.Spawn3D(sound, new AudioSpawnOptions
             {
-                Playback = new AudioPlayOptions { Pitch = 0f },
+                Playback = new AudioPlayOptions { PlaybackRate = 0f },
             }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Audio.SpawnAt3D(sound, new Vector3(0f, float.NaN, 0f)));
@@ -298,7 +298,7 @@ public class AudioApiTests
         Assert.Equal(0, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Flags)).ToInt32());
         Assert.Equal(4, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.BusId)).ToInt32());
         Assert.Equal(8, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Volume)).ToInt32());
-        Assert.Equal(12, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Pitch)).ToInt32());
+        Assert.Equal(12, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.PlaybackRate)).ToInt32());
         Assert.Equal(16, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Pan)).ToInt32());
         Assert.Equal(20, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.StartTime)).ToInt32());
         Assert.Equal(24, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.LoopEnabled)).ToInt32());

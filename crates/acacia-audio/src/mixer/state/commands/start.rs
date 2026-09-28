@@ -16,7 +16,7 @@ impl MixerEngine {
             clip_channels,
             start,
             self.output_sample_rate,
-            self.render_limits.max_pitch,
+            self.render_limits.max_playback_rate,
         )
     }
 }
@@ -37,9 +37,9 @@ impl ActiveVoice {
         clip_channels: u16,
         start: VoiceStart,
         output_sample_rate: u32,
-        max_pitch: f32,
+        max_playback_rate: f32,
     ) -> Self {
-        let pitch = clamp_pitch(start.pitch, max_pitch);
+        let playback_rate = clamp_playback_rate(start.playback_rate, max_playback_rate);
         let volume = sanitize_volume(start.volume);
         let mut voice = ActiveVoice {
             time_stretch: start.time_stretch,
@@ -83,7 +83,7 @@ impl ActiveVoice {
             ),
             ducking_sample: start.ducking.dsp_sample,
             fade_points: Default::default(),
-            pitch,
+            playback_rate,
             tape: FadeState::new_instant(1.0),
             pan: sanitize_pan(start.pan),
             looping: start.looping,

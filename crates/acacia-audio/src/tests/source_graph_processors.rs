@@ -7,7 +7,7 @@ fn graph_clip_uses_the_same_resampler_as_clip_voices() {
             .flat_map(|i| (0..channels).map(move |c| ((i * (c + 1)) as f32 * 0.1).sin() * 0.25))
             .collect();
         let clip = AudioClip::buffered(data.into(), 44_100, channels as u16, 128, 128.0 / 44_100.0);
-        for pitch in [0.5, 1.0, 1.5, 4.0] {
+        for playback_rate in [0.5, 1.0, 1.5, 4.0] {
             let mut definition = SourceGraphDefinition::default();
             definition
                 .node(
@@ -30,7 +30,7 @@ fn graph_clip_uses_the_same_resampler_as_clip_voices() {
                     .play(
                         source,
                         &PlayOptions {
-                            pitch,
+                            playback_rate,
                             looping: outputs.is_empty(),
                             ..Default::default()
                         },
@@ -51,7 +51,7 @@ fn graph_clip_uses_the_same_resampler_as_clip_voices() {
                 .fold(0.0, f32::max);
             assert!(
                 error < 1e-5,
-                "channels {channels}, pitch {pitch}, error {error}"
+                "channels {channels}, playback_rate {playback_rate}, error {error}"
             );
         }
     }

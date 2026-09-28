@@ -9,7 +9,7 @@ fn make_voice_at(position: Vec3, priority: u8) -> VirtualVoice {
         position,
         velocity: Vec3::ZERO,
         volume: 1.0,
-        pitch: 1.0,
+        playback_rate: 1.0,
         pan: 0.0,
         priority,
         min_distance: 1.0,

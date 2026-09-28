@@ -2,9 +2,9 @@
 //! getters return when the voice is gone.
 
 use acacia_audio::ffi::{
-    acacia_audio_voice_get_pitch, acacia_audio_voice_get_volume, acacia_audio_voice_is_finished,
-    acacia_audio_voice_pause, acacia_audio_voice_resume, acacia_audio_voice_set_pitch,
-    acacia_audio_voice_set_volume, acacia_audio_voice_stop,
+    acacia_audio_voice_get_playback_rate, acacia_audio_voice_get_volume,
+    acacia_audio_voice_is_finished, acacia_audio_voice_pause, acacia_audio_voice_resume,
+    acacia_audio_voice_set_playback_rate, acacia_audio_voice_set_volume, acacia_audio_voice_stop,
 };
 use acacia_audio::{
     AttenuationModel, AudioCommand, AudioState, BusId, Fade, VirtualVoice, VoiceId, VoiceState,
@@ -16,13 +16,13 @@ use glam::Vec3;
 
 use super::support::voice_world;
 
-fn virtual_voice(volume: f32, pitch: f32) -> VirtualVoice {
+fn virtual_voice(volume: f32, playback_rate: f32) -> VirtualVoice {
     VirtualVoice {
         id: VoiceId(0),
         position: Vec3::ZERO,
         velocity: Vec3::ZERO,
         volume,
-        pitch,
+        playback_rate,
         pan: 0.0,
         priority: 128,
         min_distance: 1.0,
@@ -107,15 +107,15 @@ fn voice_set_volume_sends_command() {
 }
 
 #[test]
-fn voice_set_pitch_sends_command() {
+fn voice_set_playback_rate_sends_command() {
     let (mut world, rx) = voice_world();
     enter_world(&mut world, |_| {
-        let status = acacia_audio_voice_set_pitch(5, 1.5);
+        let status = acacia_audio_voice_set_playback_rate(5, 1.5);
         assert_eq!(status, StatusCode::Ok);
         let cmd = rx.try_recv().unwrap();
         assert!(matches!(
             cmd,
-            AudioCommand::SetVoicePitch {
+            AudioCommand::SetVoicePlaybackRate {
                 voice_id: VoiceId(5),
                 ..
             }
@@ -211,14 +211,14 @@ fn disconnected_queue_returns_pool_full() {
         let status = acacia_audio_voice_set_volume(1, 0.5, 0, 0);
         assert_eq!(status, StatusCode::PoolFull);
 
-        let status = acacia_audio_voice_set_pitch(1, 1.5);
+        let status = acacia_audio_voice_set_playback_rate(1, 1.5);
         assert_eq!(status, StatusCode::PoolFull);
     })
     .expect("no world is bound");
 }
 
 #[test]
-fn voice_get_pitch_returns_value() {
+fn voice_get_playback_rate_returns_value() {
     let (mut world, _rx) = voice_world();
     enter_world(&mut world, |_| {
         let allocated_id = with_world_mut(|world| {
@@ -227,7 +227,7 @@ fn voice_get_pitch_returns_value() {
         })
         .unwrap()
         .unwrap();
-        assert!((acacia_audio_voice_get_pitch(allocated_id.0) - 2.0).abs() < f32::EPSILON);
+        assert!((acacia_audio_voice_get_playback_rate(allocated_id.0) - 2.0).abs() < f32::EPSILON);
     })
     .expect("no world is bound");
 }

@@ -18,7 +18,7 @@ pub enum GrainEnvelope {
     Trapezoid,
 }
 
-/// Grain controls are captured when a grain starts. Voice pitch also bends
+/// Grain controls are captured when a grain starts. Voice playback rate also bends
 /// existing grains. The playhead advances independently of grain pitch;
 /// zero playback rate scrubs a fixed position, and negative rates scan backward.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

@@ -156,7 +156,7 @@ fn unknown_instrument_type_names_the_field() {
 fn automation_of_an_unknown_parameter_names_the_field() {
     let mut definition = footstep_event();
     definition.automation.push(
-        Automation::new("Altitude", AutomationTarget::Pitch, vec![(0.0, 1.0)])
+        Automation::new("Altitude", AutomationTarget::PlaybackRate, vec![(0.0, 1.0)])
             .expect("one point is valid"),
     );
     let text = invalid_event_text(definition.validate().unwrap_err());

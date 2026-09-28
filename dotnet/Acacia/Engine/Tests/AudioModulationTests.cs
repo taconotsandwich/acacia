@@ -74,7 +74,7 @@ public class AudioModulationTests
         AudioModulator[] values = [
             new AudioSidechainModulator(new AudioBusId(42), -50, 6, 0.01f, 0.2f, 0.1f, 0.9f, true),
             new AudioLfoModulator(AudioLfoWaveform.Sine, 2, -1, 1) { Target = AudioModulationTarget.EffectParameter(7, AudioEffectType.Gain, 0, -12) },
-            new AudioLfoModulator(AudioLfoWaveform.Triangle, 2, 0.25f, 0.75f, 0.5f) { Target = AudioModulationTarget.Pitch },
+            new AudioLfoModulator(AudioLfoWaveform.Triangle, 2, 0.25f, 0.75f, 0.5f) { Target = AudioModulationTarget.PlaybackRate },
             new AudioRandomModulator(0.1f, 0.9f) { Target = AudioModulationTarget.SendLevel(new AudioBusId(42), true) },
             new AudioRandomModulator(0.1f, 0.9f) { Target = AudioModulationTarget.SendLevel(new AudioBusId(42)) },
             new AudioAhdsrModulator(0.01f, 0.02f, 0.03f, 0.5f, 0.04f),
@@ -107,7 +107,7 @@ public class AudioModulationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioModulationTarget.EffectParameter(0, AudioEffectType.Limiter, 1, 1));
         foreach (float amount in new[] { float.NaN, float.PositiveInfinity })
             Assert.Throws<ArgumentOutOfRangeException>(() => AudioModulationTarget.EffectParameter(0, AudioEffectType.Gain, 0, amount));
-        foreach (AudioModulationTarget target in new[] { AudioModulationTarget.Volume, AudioModulationTarget.Pitch,
+        foreach (AudioModulationTarget target in new[] { AudioModulationTarget.Volume, AudioModulationTarget.PlaybackRate,
             AudioModulationTarget.SendLevel(new AudioBusId(9)) })
             Assert.Throws<ArgumentOutOfRangeException>(() => new AudioRandomModulator(-1, 1) { Target = target }.ToNative());
     }

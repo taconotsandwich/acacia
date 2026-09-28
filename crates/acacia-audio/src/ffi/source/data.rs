@@ -70,7 +70,7 @@ pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(
                     obstruction: source.occlusion.obstruction,
                     bus_id: source.bus.0,
                     volume: source.volume,
-                    pitch: source.pitch,
+                    playback_rate: source.playback_rate,
                     pan: source.pan,
                     min_distance: source.min_distance,
                     max_distance: source.max_distance,
@@ -102,7 +102,7 @@ pub(super) fn apply_source_data(source: &mut AudioSourceSettings, data: FfiAudio
     };
     source.volume = data.volume;
     source.bus = crate::BusId(data.bus_id);
-    source.pitch = data.pitch;
+    source.playback_rate = data.playback_rate;
     source.pan = data.pan;
     source.min_distance = data.min_distance;
     source.max_distance = data.max_distance;

@@ -26,7 +26,7 @@ impl Harness {
             .play(
                 &clip,
                 &PlayOptions {
-                    pitch: 1.5,
+                    playback_rate: 1.5,
                     start_at,
                     ..Default::default()
                 },
@@ -94,7 +94,7 @@ fn tape_stop_holds_fractional_cursor_and_start_preserves_pitch() {
         h.render(&mut output, 7);
         assert_eq!(output, [0.0; 48]);
         assert!((h.monitor.position_seconds() * 48_000.0 - 35.25).abs() < 1e-5);
-        assert_eq!(h.audio.voice_pitch(h.voice), Some(1.5));
+        assert_eq!(h.audio.voice_playback_rate(h.voice), Some(1.5));
         assert_eq!(h.audio.voice_volume(h.voice), Some(1.0));
         assert_eq!(h.audio.tape_speed(h.voice).unwrap(), 0.0);
         h.speed(1.0, 48);

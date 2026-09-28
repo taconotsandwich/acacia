@@ -214,7 +214,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
                 instances: vec![VoiceId(7)],
                 bus: crate::BusId(2),
                 volume: 0.7,
-                pitch: 1.25,
+                playback_rate: 1.25,
                 pan: -0.2,
                 min_distance: 2.0,
                 max_distance: 30.0,
@@ -275,7 +275,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert!(component.instances.is_empty());
     assert_eq!(component.bus, crate::BusId(2));
     assert_eq!(component.volume, 0.7);
-    assert_eq!(component.pitch, 1.25);
+    assert_eq!(component.playback_rate, 1.25);
     assert_eq!(component.pan, -0.2);
     assert_eq!(component.cone.unwrap().inner_angle, 60.0);
     assert_eq!(component.cone.unwrap().outer_gain, 0.2);
@@ -380,7 +380,7 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
             position: glam::Vec3::ZERO,
             velocity: glam::Vec3::ZERO,
             volume: 1.0,
-            pitch: 1.0,
+            playback_rate: 1.0,
             pan: 0.0,
             priority: 128,
             min_distance: 1.0,
@@ -470,7 +470,7 @@ fn spatial_update_sends_component_runtime_properties() {
             settings: AudioSourceSettings {
                 instances: vec![VoiceId(17)],
                 volume: 0.45,
-                pitch: 1.35,
+                playback_rate: 1.35,
                 pan: -0.25,
                 min_distance: 4.0,
                 max_distance: 64.0,
@@ -493,7 +493,7 @@ fn spatial_update_sends_component_runtime_properties() {
     let AudioCommand::UpdateVoice {
         voice_id,
         volume,
-        pitch,
+        playback_rate,
         pan,
         spatial: Some(spatial),
     } = command
@@ -502,7 +502,7 @@ fn spatial_update_sends_component_runtime_properties() {
     };
     assert_eq!(voice_id, VoiceId(17));
     assert_eq!(volume, 0.45);
-    assert_eq!(pitch, 1.35);
+    assert_eq!(playback_rate, 1.35);
     assert_eq!(pan, -0.25);
     assert_eq!(spatial.position, glam::Vec3::new(5.0, 6.0, 7.0));
     assert_eq!(spatial.min_distance, 4.0);
@@ -560,7 +560,7 @@ fn component_cleanup_frees_voices() {
             position: glam::Vec3::ZERO,
             velocity: glam::Vec3::ZERO,
             volume: 1.0,
-            pitch: 1.0,
+            playback_rate: 1.0,
             pan: 0.0,
             priority: 128,
             min_distance: 1.0,

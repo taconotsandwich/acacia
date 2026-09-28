@@ -144,8 +144,8 @@ public readonly record struct AudioPlayOptions
     public AudioBusId? Bus { get; init; }
     /// <summary>Linear volume override.</summary>
     public float? Volume { get; init; }
-    /// <summary>Pitch multiplier override.</summary>
-    public float? Pitch { get; init; }
+    /// <summary>Coupled source speed and pitch multiplier, clamped to 1/16..4. Use TimeStretch for independent control.</summary>
+    public float? PlaybackRate { get; init; }
     /// <summary>Stereo pan override, from -1.0 left to 1.0 right.</summary>
     public float? Pan { get; init; }
     /// <summary>Start position in seconds.</summary>
@@ -190,7 +190,7 @@ internal enum FfiAudioPlayOptionFlags : uint
     None = 0,
     Bus = 1u << 0,
     Volume = 1u << 1,
-    Pitch = 1u << 2,
+    PlaybackRate = 1u << 2,
     Pan = 1u << 3,
     StartTime = 1u << 4,
     Loop = 1u << 5,
@@ -212,7 +212,7 @@ internal struct FfiAudioPlayOptions
     public uint Flags;
     public uint BusId;
     public float Volume;
-    public float Pitch;
+    public float PlaybackRate;
     public float Pan;
     public float StartTime;
     public byte LoopEnabled;
@@ -274,10 +274,10 @@ internal struct FfiAudioPlayOptions
             ffi.Volume = volume;
         }
 
-        if (options.Pitch is { } pitch)
+        if (options.PlaybackRate is { } playbackRate)
         {
-            flags |= FfiAudioPlayOptionFlags.Pitch;
-            ffi.Pitch = pitch;
+            flags |= FfiAudioPlayOptionFlags.PlaybackRate;
+            ffi.PlaybackRate = playbackRate;
         }
 
         if (options.Pan is { } pan)

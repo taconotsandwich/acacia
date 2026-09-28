@@ -14,7 +14,7 @@ public readonly record struct AudioModulationTarget
     public int Parameter { get; }
     public float Amount { get; }
     public static AudioModulationTarget Volume => default;
-    public static AudioModulationTarget Pitch => new(1);
+    public static AudioModulationTarget PlaybackRate => new(1);
     public static AudioModulationTarget SendLevel(AudioBusId bus, bool preFader = false) => new(2, bus, preFader);
     public static AudioModulationTarget EffectParameter(int slot, AudioEffectType effect, int parameter, float amount)
     {
@@ -27,14 +27,14 @@ public readonly record struct AudioModulationTarget
     }
     internal static AudioModulationTarget FromNative(FfiAudioModulator value) => value.Target switch {
         0 => Volume,
-        1 => Pitch,
+        1 => PlaybackRate,
         2 when value.TargetPreFader <= 1 => SendLevel(new AudioBusId(value.TargetBus), value.TargetPreFader == 1),
         3 => EffectParameter(value.TargetSlot, (AudioEffectType)value.TargetEffect, value.TargetParameter, value.Amount),
         _ => throw new InvalidOperationException("Invalid native audio modulation target."),
     };
 }
 
-/// <summary>A control signal evaluated once per output sample. Volume, pitch and sends multiply their base values; effect parameters add Amount times the signal in the parameter's units. Voice and bus pause freeze its phase; seeking does not reset it. Pitch is clamped to the supported playback ratio after modulation.</summary>
+/// <summary>A control signal evaluated once per output sample. Volume, playback rate and sends multiply their base values; effect parameters add Amount times the signal in the parameter's units. Voice and bus pause freeze its phase; seeking does not reset it. PlaybackRate is clamped to the supported playback ratio after modulation.</summary>
 public abstract record AudioModulator
 {
     private protected AudioModulator() { }

@@ -6,12 +6,12 @@ fn layered() -> AudioEventDefinition {
             EventLayer {
                 clip: "short".into(),
                 volume: 0.25,
-                pitch: 1.0,
+                playback_rate: 1.0,
             },
             EventLayer {
                 clip: "long".into(),
                 volume: 0.5,
-                pitch: 2.0,
+                playback_rate: 2.0,
             },
         ],
     })
@@ -67,14 +67,14 @@ fn layered_definition_roundtrips_validates_and_rewrites_assets() {
                 EventLayer {
                     clip: "tone".into(),
                     volume: 1.0,
-                    pitch: 1.0
+                    playback_rate: 1.0
                 };
                 count
             ],
         };
         assert!(invalid.validate().is_err());
     }
-    for (volume, pitch) in [
+    for (volume, playback_rate) in [
         (f32::NAN, 1.0),
         (-1.0, 1.0),
         (1.0, 0.0),
@@ -86,7 +86,7 @@ fn layered_definition_roundtrips_validates_and_rewrites_assets() {
             unreachable!()
         };
         layers[0].volume = volume;
-        layers[0].pitch = pitch;
+        layers[0].playback_rate = playback_rate;
         assert!(invalid.validate().is_err());
     }
 }
@@ -118,7 +118,7 @@ fn queue_saturation_retries_the_whole_group_without_partial_starts() {
             < 1e-8
     );
     h.events.set_volume(id, 0.5).unwrap();
-    h.events.set_pitch(id, 0.5).unwrap();
+    h.events.set_playback_rate(id, 0.5).unwrap();
     for _ in 0..4 {
         h.tick();
         h.render(1);
@@ -340,7 +340,7 @@ fn group_admission_and_render_neither_allocate_nor_free_memory() {
             EventLayer {
                 clip: "short".into(),
                 volume: 0.1,
-                pitch: 1.0
+                playback_rate: 1.0
             };
             16
         ],

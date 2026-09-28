@@ -7,7 +7,7 @@ use crate::error::AudioError;
 #[serde(rename_all = "snake_case")]
 pub enum AutomationTarget {
     Volume,
-    Pitch,
+    PlaybackRate,
     EffectParam { slot: u8, index: u8 },
     SendLevel { target_bus: String },
 }

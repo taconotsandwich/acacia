@@ -31,7 +31,7 @@ fn tempo_changes_duration_and_transposition_changes_pitch_in_the_mixer() {
         let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
         let monitor = VoiceMonitor::new(&[0.0, 0.1], 48_000, 0.0, 0.0);
         let mut start = start(options(tempo, transpose), &monitor);
-        start.pitch = playback;
+        start.playback_rate = playback;
         let clip = tone(12_000, 440.0);
         play_ramp(&mut engine, &clip, start);
         let expected = (12_000.0 / f64::from(tempo * playback)).ceil() as usize;

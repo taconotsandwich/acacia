@@ -10,7 +10,7 @@ enum Source {
 }
 
 fn fixed(value: f32) -> Modulator {
-    Modulator::pitch(ModulatorSource::Random {
+    Modulator::playback_rate(ModulatorSource::Random {
         min: value,
         max: value,
         rate_hz: 0.0,
@@ -19,7 +19,7 @@ fn fixed(value: f32) -> Modulator {
 }
 
 fn ramp() -> Modulator {
-    Modulator::pitch(ModulatorSource::Lfo {
+    Modulator::playback_rate(ModulatorSource::Lfo {
         waveform: LfoWaveform::Saw,
         frequency_hz: 1000.0,
         phase: 0.0,
@@ -30,14 +30,14 @@ fn ramp() -> Modulator {
 
 fn engine(
     source: Source,
-    pitch: f32,
+    playback_rate: f32,
     modulator: Option<Modulator>,
 ) -> (MixerEngine, VoiceMonitor, Option<StreamingVoiceProducer>) {
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     let data: Arc<[f32]> = (0..8192).map(|frame| (frame as f32 * 0.03).sin()).collect();
     let monitor = VoiceMonitor::new(&[72.0 / 48_000.0], 48_000, 0.0, 0.0);
     let mut start = VoiceStart {
-        pitch,
+        playback_rate,
         monitor: Some(monitor.clone()),
         ..Default::default()
     };
@@ -91,8 +91,13 @@ fn engine(
     (mixer, monitor, producer)
 }
 
-fn rendered(source: Source, pitch: f32, modulator: Option<Modulator>, chunk: usize) -> Vec<f32> {
-    let (mut mixer, _, _producer) = engine(source, pitch, modulator);
+fn rendered(
+    source: Source,
+    playback_rate: f32,
+    modulator: Option<Modulator>,
+    chunk: usize,
+) -> Vec<f32> {
+    let (mut mixer, _, _producer) = engine(source, playback_rate, modulator);
     let mut output = vec![0.0; 1200];
     let operations = crate::test_allocation::measure_memory_operations(|| {
         for block in output.chunks_mut(chunk) {
@@ -107,17 +112,17 @@ fn rendered(source: Source, pitch: f32, modulator: Option<Modulator>, chunk: usi
 }
 
 #[test]
-fn constant_pitch_modulation_matches_base_pitch_for_all_sources_and_obeys_limits() {
+fn constant_playback_rate_modulation_matches_base_playback_rate_for_all_sources_and_obeys_limits() {
     for source in [
         Source::Buffer,
         Source::Stream,
         Source::Oscillator,
         Source::Granular,
     ] {
-        for (base, multiplier, expected_pitch) in
+        for (base, multiplier, expected_playback_rate) in
             [(1.0, 1.5, 1.5), (2.0, 16.0, 4.0), (1.0, 0.0, 1.0 / 16.0)]
         {
-            let expected = rendered(source, expected_pitch, None, 64);
+            let expected = rendered(source, expected_playback_rate, None, 64);
             let actual = rendered(source, base, Some(fixed(multiplier)), 64);
             assert!(
                 actual
@@ -130,7 +135,7 @@ fn constant_pitch_modulation_matches_base_pitch_for_all_sources_and_obeys_limits
 }
 
 #[test]
-fn sample_rate_pitch_is_callback_independent_without_render_allocations() {
+fn sample_rate_playback_rate_is_callback_independent_without_render_allocations() {
     for source in [
         Source::Buffer,
         Source::Stream,
@@ -148,7 +153,7 @@ fn sample_rate_pitch_is_callback_independent_without_render_allocations() {
 }
 
 #[test]
-fn source_position_and_markers_follow_integrated_pitch_and_pause_preserves_phase() {
+fn source_position_and_markers_follow_integrated_playback_rate_and_pause_preserves_phase() {
     for source in [Source::Buffer, Source::Stream] {
         let (mut mixer, monitor, _producer) = engine(source, 1.0, Some(ramp()));
         let mut output = [0.0; 48];
@@ -181,7 +186,7 @@ fn source_position_and_markers_follow_integrated_pitch_and_pause_preserves_phase
 }
 
 #[test]
-fn gain_and_pitch_slots_advance_independently_and_removing_pitch_restores_base() {
+fn gain_and_playback_rate_slots_advance_independently_and_removing_playback_rate_restores_base() {
     let (mut mixer, _, _) = engine(Source::Buffer, 1.0, Some(fixed(2.0)));
     mixer
         .apply_command(AudioCommand::SetVoiceModulator {
@@ -231,7 +236,7 @@ fn gain_and_pitch_slots_advance_independently_and_removing_pitch_restores_base()
 }
 
 #[test]
-fn variable_pitch_wraps_source_loops_without_resetting_modulator_phase() {
+fn variable_playback_rate_wraps_source_loops_without_resetting_modulator_phase() {
     let render = |chunk: usize| {
         let (mut mixer, _, _) = engine(Source::Buffer, 1.0, Some(ramp()));
         mixer
@@ -269,7 +274,7 @@ fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
             .play(
                 &clip,
                 &PlayOptions {
-                    pitch: if modulated { 1.0 } else { 2.0 },
+                    playback_rate: if modulated { 1.0 } else { 2.0 },
                     preset: Some(VoicePreset {
                         modulators: vec![modulated.then(|| fixed(2.0))],
                         effects: vec![
@@ -306,8 +311,8 @@ fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
 }
 
 #[test]
-#[ignore = "pitch callback cost measurement: run explicitly on the build host"]
-fn measure_pitch_modulation_callback_cost() {
+#[ignore = "playback_rate callback cost measurement: run explicitly on the build host"]
+fn measure_playback_rate_modulation_callback_cost() {
     for voices in [1, 16, 64] {
         let config = AudioConfig {
             physical_voices: voices,
@@ -318,11 +323,11 @@ fn measure_pitch_modulation_callback_cost() {
         let data: Arc<[f32]> = (0..48_000).map(|i| (i as f32 * 0.03).sin()).collect();
         for id in 1..=voices {
             let mut start = VoiceStart {
-                pitch: 1.1,
+                playback_rate: 1.1,
                 looping: true,
                 ..Default::default()
             };
-            start.modulators[0] = Some(Modulator::pitch(ModulatorSource::Lfo {
+            start.modulators[0] = Some(Modulator::playback_rate(ModulatorSource::Lfo {
                 waveform: LfoWaveform::Sine,
                 frequency_hz: 5.0,
                 phase: 0.0,
@@ -357,21 +362,21 @@ fn measure_pitch_modulation_callback_cost() {
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
         times.sort_by(f64::total_cmp);
         println!(
-            "PITCH_CALLBACK voices={voices} channels=1 frames=512 rate=48000 median_us={:.1} p95_us={:.1}",
+            "PLAYBACK_RATE_CALLBACK voices={voices} channels=1 frames=512 rate=48000 median_us={:.1} p95_us={:.1}",
             times[64], times[121]
         );
     }
 }
 
 #[test]
-fn maximum_rate_and_channel_pitch_blocks_keep_fixed_render_capacity() {
+fn maximum_rate_and_channel_playback_rate_blocks_keep_fixed_render_capacity() {
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     mixer.prepare_render(crate::mixer::RenderLimits::new(512, 8), 48_000);
     let mut start = VoiceStart {
         looping: true,
         ..Default::default()
     };
-    start.modulators[0] = Some(Modulator::pitch(ModulatorSource::Lfo {
+    start.modulators[0] = Some(Modulator::playback_rate(ModulatorSource::Lfo {
         waveform: LfoWaveform::Square,
         frequency_hz: 1000.0,
         phase: 0.0,

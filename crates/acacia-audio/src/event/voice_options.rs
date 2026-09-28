@@ -4,7 +4,7 @@ use crate::{AudioClip, BusId, Fade, PlayOptions};
 pub(super) struct EventVoiceOptions {
     pub bus: BusId,
     pub volume: f32,
-    pub pitch: f32,
+    pub playback_rate: f32,
     pub seconds: f64,
     pub at: u64,
     pub fade: Fade,
@@ -19,7 +19,8 @@ impl EventVoiceOptions {
         offset: glam::Vec3,
         markers: bool,
     ) -> PlayOptions {
-        let pitch = (self.pitch * layer.map_or(1.0, |layer| layer.pitch)).clamp(1.0 / 16.0, 4.0);
+        let playback_rate = (self.playback_rate * layer.map_or(1.0, |layer| layer.playback_rate))
+            .clamp(1.0 / 16.0, 4.0);
         PlayOptions {
             preset: Some(crate::VoicePreset {
                 effects: instance.effects.clone(),
@@ -31,10 +32,10 @@ impl EventVoiceOptions {
             bus: self.bus,
             volume: (f64::from(self.volume) * f64::from(layer.map_or(1.0, |layer| layer.volume)))
                 .min(f64::from(f32::MAX)) as f32,
-            pitch,
+            playback_rate,
             start_seconds: (self.seconds
                 * if layer.is_some() {
-                    f64::from(pitch)
+                    f64::from(playback_rate)
                 } else {
                     1.0
                 })

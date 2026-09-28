@@ -103,7 +103,7 @@ impl Scratch {
         self.ready.fill(false);
         if ratio > 16.0 {
             // Only worker/import conversions exceed the callback's admitted
-            // 4x source rate and 4x pitch. Use the same kernel at their cutoff.
+            // 4x source rate and 4x playback rate. Use the same kernel at their cutoff.
             self.half = HALF;
             return;
         }

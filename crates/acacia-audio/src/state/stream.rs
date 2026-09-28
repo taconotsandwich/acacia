@@ -100,7 +100,7 @@ impl AudioState {
             position: Vec3::ZERO,
             velocity: Vec3::ZERO,
             volume: play.volume,
-            pitch: 1.0,
+            playback_rate: 1.0,
             pan: 0.0,
             priority: play.priority,
             min_distance: 1.0,
@@ -134,7 +134,7 @@ impl AudioState {
             loop_region: None,
             fade_in: play.fade_in,
             volume: play.volume,
-            pitch: 1.0,
+            playback_rate: 1.0,
             pan: 0.0,
             spatial: None,
         };

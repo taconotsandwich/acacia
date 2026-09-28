@@ -20,7 +20,7 @@ pub(super) struct NestedState {
 pub(super) struct InheritedControls {
     pub ducking: super::ducking::DuckEnvelope,
     pub volume: f32,
-    pub pitch: f32,
+    pub playback_rate: f32,
     pub paused: bool,
     pub placement: Option<Placement>,
 }
@@ -30,7 +30,7 @@ impl Default for InheritedControls {
         Self {
             ducking: Default::default(),
             volume: 1.0,
-            pitch: 1.0,
+            playback_rate: 1.0,
             paused: false,
             placement: None,
         }
@@ -137,7 +137,7 @@ impl AudioEvents {
             self.set_timeline_position(child_id, seconds)?;
             instance.seek = None;
         }
-        let (volume, pitch) = self.apply_automation(instance, mixer)?;
+        let (volume, playback_rate) = self.apply_automation(instance, mixer)?;
         let child = self
             .instances
             .get_mut(&child_id)
@@ -149,7 +149,7 @@ impl AudioEvents {
                     .map_or(0, |clock| clock.current_samples()),
             ),
             volume,
-            pitch,
+            playback_rate,
             paused: instance.paused(),
             placement: instance.inherited.placement.or(instance.placement),
         };

@@ -150,7 +150,7 @@ fn oscillator_voice_supports_scheduling_pause_retune_and_stop() {
 }
 
 #[test]
-fn oscillator_render_has_no_callback_allocation_and_pitch_keeps_elapsed_time() {
+fn oscillator_render_has_no_callback_allocation_and_playback_rate_keeps_elapsed_time() {
     let (mut audio, mut mixer, rx) = controls();
     let voice = audio
         .play_oscillator(
@@ -159,7 +159,7 @@ fn oscillator_render_has_no_callback_allocation_and_pitch_keeps_elapsed_time() {
                 ..Default::default()
             },
             &PlayOptions {
-                pitch: 2.0,
+                playback_rate: 2.0,
                 ..Default::default()
             },
         )

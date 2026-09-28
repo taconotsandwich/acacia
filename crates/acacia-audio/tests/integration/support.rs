@@ -111,7 +111,7 @@ pub fn blank_source_data() -> FfiAudioSource {
     FfiAudioSource {
         bus_id: 0,
         volume: 0.0,
-        pitch: 0.0,
+        playback_rate: 0.0,
         pan: 0.0,
         min_distance: 0.0,
         max_distance: 0.0,

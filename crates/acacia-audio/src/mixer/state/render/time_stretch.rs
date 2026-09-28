@@ -57,9 +57,9 @@ fn render_prepared(
         shape.frames
     };
     let channels = usize::from(voice.clip_channels);
-    let pitch = (voice.pitch * voice_doppler(voice, listener, speed_of_sound))
-        .clamp(1.0 / 16.0, shape.max_pitch);
-    let base_rate = effective_source_rate(voice.clip_sample_rate, pitch);
+    let playback_rate = (voice.playback_rate * voice_doppler(voice, listener, speed_of_sound))
+        .clamp(1.0 / 16.0, shape.max_playback_rate);
+    let base_rate = effective_source_rate(voice.clip_sample_rate, playback_rate);
     let mut underruns = 0;
     let mut publication = progress::Publication::default();
     for frame in 0..frames {
@@ -77,7 +77,7 @@ fn render_prepared(
                 1,
                 shape.sample_rate,
                 shape.dsp_sample + frame as u64,
-                f64::from(voice.clip_sample_rate) * f64::from(shape.max_pitch),
+                f64::from(voice.clip_sample_rate) * f64::from(shape.max_playback_rate),
             );
         }
         let requested = streaming_input_frames(1, voice.resample_phase, rate, shape.sample_rate);

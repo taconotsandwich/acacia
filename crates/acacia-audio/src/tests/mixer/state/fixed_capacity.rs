@@ -11,7 +11,7 @@ fn fixed_capacity_voice(
     start_at: Option<u64>,
     sample_rate: u32,
     channels: u16,
-    pitch: f32,
+    playback_rate: f32,
 ) -> AudioCommand {
     let sample_count = usize::from(channels).max(1) * 16;
     AudioCommand::PlayVoice {
@@ -23,7 +23,7 @@ fn fixed_capacity_voice(
         start: VoiceStart {
             priority,
             start_at,
-            pitch,
+            playback_rate,
             ..VoiceStart::default()
         },
     }
@@ -109,7 +109,7 @@ fn play_preflight_rejects_unsupported_or_misaligned_sources() {
 }
 
 #[test]
-fn voice_pitch_is_clamped_for_start_and_update_commands() {
+fn voice_playback_rate_is_clamped_for_start_and_update_commands() {
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
     let voice_id = VoiceId(7);
 
@@ -121,20 +121,20 @@ fn voice_pitch_is_clamped_for_start_and_update_commands() {
             .active_voices
             .get(&voice_id)
             .expect("voice starts")
-            .pitch,
+            .playback_rate,
         1.0 / 16.0
     );
 
-    mixer.apply_command(AudioCommand::SetVoicePitch {
+    mixer.apply_command(AudioCommand::SetVoicePlaybackRate {
         voice_id,
-        pitch: 8.0,
+        playback_rate: 8.0,
     }).unwrap();
     assert_eq!(
         mixer
             .active_voices
             .get(&voice_id)
             .expect("voice remains active")
-            .pitch,
+            .playback_rate,
         4.0
     );
 }
@@ -162,7 +162,7 @@ fn update_voice_defers_replaced_spatial_storage() {
         mixer.apply_command(AudioCommand::UpdateVoice {
             voice_id,
             volume: 0.5,
-            pitch: 2.0,
+            playback_rate: 2.0,
             pan: -0.25,
             spatial: None,
         }).unwrap();
@@ -172,7 +172,7 @@ fn update_voice_defers_replaced_spatial_storage() {
     assert_eq!(operations.deallocations, 0);
     let voice = mixer.active_voices.get(&voice_id).expect("voice remains active");
     assert_eq!(voice.volume, 0.5);
-    assert_eq!(voice.pitch, 2.0);
+    assert_eq!(voice.playback_rate, 2.0);
     assert_eq!(voice.pan, -0.25);
     assert!(voice.spatial.is_none());
     assert_eq!(mixer.drain_reclaims(), 1);
@@ -194,7 +194,7 @@ fn update_voice_changes_a_voice_waiting_for_its_scheduled_start() {
     mixer.apply_command(AudioCommand::UpdateVoice {
         voice_id,
         volume: 0.4,
-        pitch: 2.0,
+        playback_rate: 2.0,
         pan: -0.5,
         spatial: Some(SpatialParams::default()),
     }).unwrap();
@@ -206,7 +206,7 @@ fn update_voice_changes_a_voice_waiting_for_its_scheduled_start() {
         .expect("the voice remains scheduled")
         .voice;
     assert_eq!(voice.volume, 0.4);
-    assert_eq!(voice.pitch, 2.0);
+    assert_eq!(voice.playback_rate, 2.0);
     assert_eq!(voice.pan, -0.5);
     assert!(voice.spatial.is_some());
 }

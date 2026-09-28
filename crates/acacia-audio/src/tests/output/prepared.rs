@@ -108,7 +108,7 @@ fn consumer_copies_prepared_pitch_conversion_and_delivers_completion_after_consu
         vec![0.25; 16],
         24_000,
         VoiceStart {
-            pitch: 2.0,
+            playback_rate: 2.0,
             monitor: Some(monitor.clone()),
             ..Default::default()
         },
@@ -241,9 +241,9 @@ fn streaming_pitch_changes_publish_only_the_pcm_consumed_by_the_device() {
     sender
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
-            command: AudioCommand::SetVoicePitch {
+            command: AudioCommand::SetVoicePlaybackRate {
                 voice_id: VoiceId(1),
-                pitch: 1.5,
+                playback_rate: 1.5,
             },
         })
         .unwrap();

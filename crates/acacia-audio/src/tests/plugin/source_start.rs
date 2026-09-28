@@ -39,7 +39,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
                 sound: Some(handle.clone()),
                 play_on_start: true,
                 volume: 0.3,
-                pitch: 1.5,
+                playback_rate: 1.5,
                 pan: -0.25,
                 loop_enabled: true,
                 min_distance: 3.0,
@@ -59,7 +59,10 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
     else {
         panic!("play command")
     };
-    assert_eq!((start.volume, start.pitch, start.pan), (0.3, 1.5, -0.25));
+    assert_eq!(
+        (start.volume, start.playback_rate, start.pan),
+        (0.3, 1.5, -0.25)
+    );
     assert!(start.looping);
     let spatial = start.spatial.unwrap();
     assert_eq!((spatial.min_distance, spatial.max_distance), (3.0, 42.0));

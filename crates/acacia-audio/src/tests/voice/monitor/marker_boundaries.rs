@@ -2,7 +2,7 @@ use super::*;
 
 fn render_markers(
     source_rate: u32,
-    pitch: f32,
+    playback_rate: f32,
     chunk: usize,
     streamed: bool,
     imported: bool,
@@ -33,7 +33,7 @@ fn render_markers(
         .play(
             &clip,
             &PlayOptions {
-                pitch,
+                playback_rate,
                 loop_region: Some(7..19),
                 marker_positions: if imported {
                     Vec::new()
@@ -81,8 +81,8 @@ fn render_markers(
     std::iter::from_fn(|| monitor.poll_marker()).collect()
 }
 
-fn expected_markers(rate: u32, pitch: f32) -> Vec<crate::VoiceMarker> {
-    let effective_rate = (f64::from(rate) * f64::from(pitch)).max(1.0) as u64;
+fn expected_markers(rate: u32, playback_rate: f32) -> Vec<crate::VoiceMarker> {
+    let effective_rate = (f64::from(rate) * f64::from(playback_rate)).max(1.0) as u64;
     let mut occurrences = vec![(0, 0)];
     for (index, position) in [(1, 7), (2, 9), (3, 18)] {
         let mut frame = position;
@@ -104,15 +104,15 @@ fn expected_markers(rate: u32, pitch: f32) -> Vec<crate::VoiceMarker> {
 #[test]
 fn fractional_loop_markers_match_source_frame_crossings_for_every_callback_size() {
     for rate in [8_000, 44_100, 48_000] {
-        for pitch in [0.7, 1.0, 1.3] {
-            let expected = expected_markers(rate, pitch);
+        for playback_rate in [0.7, 1.0, 1.3] {
+            let expected = expected_markers(rate, playback_rate);
             for imported in [false, true] {
                 for streamed in [false, true] {
                     for chunk in [1, 3, 7, 32, 128] {
                         assert_eq!(
-                            render_markers(rate, pitch, chunk, streamed, imported),
+                            render_markers(rate, playback_rate, chunk, streamed, imported),
                             expected,
-                            "rate={rate}, pitch={pitch}, chunk={chunk}, streamed={streamed}, imported={imported}"
+                            "rate={rate}, playback_rate={playback_rate}, chunk={chunk}, streamed={streamed}, imported={imported}"
                         );
                     }
                 }

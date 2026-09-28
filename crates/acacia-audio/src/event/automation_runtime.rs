@@ -11,7 +11,7 @@ impl AudioEvents {
         mixer: &mut AudioMixer,
     ) -> Result<(f32, f32), AudioError> {
         let mut volume = instance.volume;
-        let mut pitch = instance.pitch;
+        let mut playback_rate = instance.playback_rate;
         for automation in &instance.definition.automation {
             let value = if let Some((index, definition)) =
                 instance.parameter_definition(&automation.parameter)
@@ -32,7 +32,7 @@ impl AudioEvents {
             let value = automation.evaluate(value);
             match &automation.target {
                 AutomationTarget::Volume => volume *= value.max(0.0),
-                AutomationTarget::Pitch => pitch *= value.max(1.0 / 16.0),
+                AutomationTarget::PlaybackRate => playback_rate *= value.max(1.0 / 16.0),
                 AutomationTarget::EffectParam { slot, index } => {
                     let bus = mixer
                         .find_bus(&instance.definition.bus)
@@ -75,7 +75,7 @@ impl AudioEvents {
         Ok((
             (f64::from(volume) * f64::from(instance.inherited.volume)).min(f64::from(f32::MAX))
                 as f32,
-            (pitch * instance.inherited.pitch).clamp(1.0 / 16.0, 4.0),
+            (playback_rate * instance.inherited.playback_rate).clamp(1.0 / 16.0, 4.0),
         ))
     }
 

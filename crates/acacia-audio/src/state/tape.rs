@@ -4,7 +4,7 @@ use crate::{AudioCommand, AudioError, Fade, VoiceId};
 impl AudioState {
     /// Ramp buffered/encoded clip transport from its current speed to 0..=1.
     /// Zero holds the source cursor; one restores normal transport. This
-    /// multiplies pitch and source amplitude independently of voice controls.
+    /// multiplies playback rate and source amplitude independently of voice controls.
     /// Pause and scheduled starts hold the ramp; source effects can ring out.
     pub fn set_tape_speed(
         &mut self,

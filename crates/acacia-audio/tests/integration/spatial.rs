@@ -142,7 +142,7 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
             let data = FfiAudioSource {
                 bus_id: 0,
                 volume: 0.25,
-                pitch: 1.0,
+                playback_rate: 1.0,
                 pan: 0.0,
                 min_distance: 1.0,
                 max_distance: 10.0,

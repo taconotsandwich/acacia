@@ -254,7 +254,7 @@ pub(super) fn update_source_spatial(
     }
     let desired = CachedVoiceUpdate {
         volume: source.volume,
-        pitch: source.pitch,
+        playback_rate: source.playback_rate,
         pan: source.pan,
         spatial: Some(spatial),
     };
@@ -283,7 +283,7 @@ fn send_voice_update(
     let command = AudioCommand::UpdateVoice {
         voice_id,
         volume: desired.volume,
-        pitch: desired.pitch,
+        playback_rate: desired.playback_rate,
         pan: desired.pan,
         spatial: desired.spatial.clone(),
     };

@@ -76,7 +76,7 @@ fn ffi_source_data() -> FfiAudioSource {
     FfiAudioSource {
         bus_id: 2,
         volume: 0.8,
-        pitch: 1.2,
+        playback_rate: 1.2,
         pan: -0.25,
         min_distance: 4.0,
         max_distance: 40.0,
@@ -257,7 +257,7 @@ fn source3d_play_tracks_domain_and_world_position() {
                 AudioSource3D {
                     settings: AudioSourceSettings {
                         volume: 0.35,
-                        pitch: 1.25,
+                        playback_rate: 1.25,
                         pan: 0.4,
                         min_distance: 3.0,
                         max_distance: 42.0,
@@ -304,7 +304,7 @@ fn source3d_play_tracks_domain_and_world_position() {
         match command {
             AudioCommand::PlayVoice { start, .. } => {
                 assert_eq!(start.volume, 0.35);
-                assert_eq!(start.pitch, 1.25);
+                assert_eq!(start.playback_rate, 1.25);
                 assert_eq!(start.pan, 0.4);
                 assert!(start.looping);
                 let spatial = start.spatial.unwrap();
@@ -334,7 +334,7 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
                 AudioSource2D {
                     settings: AudioSourceSettings {
                         volume: 0.45,
-                        pitch: 0.9,
+                        playback_rate: 0.9,
                         pan: -0.2,
                         min_distance: 2.0,
                         max_distance: 24.0,
@@ -380,7 +380,7 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
         match command {
             AudioCommand::PlayVoice { start, .. } => {
                 assert_eq!(start.volume, 0.45);
-                assert_eq!(start.pitch, 0.9);
+                assert_eq!(start.playback_rate, 0.9);
                 assert_eq!(start.pan, -0.2);
                 let spatial = start.spatial.unwrap();
                 assert_eq!(spatial.position, Vec3::new(5.0, 6.0, 0.0));

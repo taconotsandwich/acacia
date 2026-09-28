@@ -4,7 +4,7 @@ pub struct RenderLimits {
     pub out_channels: usize,
     pub max_source_channels: u16,
     pub max_rate_ratio: f32,
-    pub max_pitch: f32,
+    pub max_playback_rate: f32,
 }
 
 impl RenderLimits {
@@ -14,7 +14,7 @@ impl RenderLimits {
             out_channels: out_channels.max(1),
             max_source_channels: 8,
             max_rate_ratio: 4.0,
-            max_pitch: 4.0,
+            max_playback_rate: 4.0,
         }
     }
 
@@ -24,7 +24,8 @@ impl RenderLimits {
             out_channels: self.out_channels.max(1),
             max_source_channels: self.max_source_channels.clamp(1, 8),
             max_rate_ratio: finite_positive_or(self.max_rate_ratio, 4.0).min(4.0),
-            max_pitch: finite_positive_or(self.max_pitch, 4.0).clamp(1.0 / 16.0, 4.0),
+            max_playback_rate: finite_positive_or(self.max_playback_rate, 4.0)
+                .clamp(1.0 / 16.0, 4.0),
         }
     }
 
@@ -33,9 +34,10 @@ impl RenderLimits {
     }
 
     pub(crate) fn decoded_capacity(self) -> usize {
-        let frames =
-            (self.max_frames as f64 * f64::from(self.max_rate_ratio) * f64::from(self.max_pitch))
-                .ceil() as usize;
+        let frames = (self.max_frames as f64
+            * f64::from(self.max_rate_ratio)
+            * f64::from(self.max_playback_rate))
+        .ceil() as usize;
         frames
             .saturating_add(crate::resample::MAX_FILTER_LOOKAHEAD + 1)
             .saturating_mul(usize::from(self.max_source_channels))

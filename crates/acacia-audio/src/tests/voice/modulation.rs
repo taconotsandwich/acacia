@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 #[path = "effect_modulation.rs"]
 mod effects;
-#[path = "pitch_modulation.rs"]
-mod pitch;
+#[path = "playback_rate_modulation.rs"]
+mod playback_rate;
 #[path = "send_modulation.rs"]
 mod sends;
 #[path = "sidechain_modulation.rs"]

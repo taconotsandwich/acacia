@@ -96,7 +96,7 @@ fn prefetched_loops_key_off_into_the_outro_without_allocating_or_using_an_extra_
 
 #[test]
 fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_rate() {
-    for (source_rate, output_rate, pitch) in [
+    for (source_rate, output_rate, playback_rate) in [
         (44_100, 48_000, 0.7),
         (48_000, 44_100, 1.3),
         (8_000, 48_000, 1.1),
@@ -114,7 +114,7 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                 let AudioCommand::PlayStream { start: options, .. } = &mut command else {
                     unreachable!()
                 };
-                options.pitch = pitch;
+                options.playback_rate = playback_rate;
                 buffer
                     .apply_command(AudioCommand::PlayVoice {
                         voice_id: VoiceId(1),
@@ -123,7 +123,7 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                         clip_sample_rate: source_rate,
                         clip_channels: 1,
                         start: VoiceStart {
-                            pitch,
+                            playback_rate,
                             start_frame: start,
                             looping: true,
                             loop_region: Some(region.clone()),
@@ -155,7 +155,7 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                     assert_eq!(operations.deallocations, 0);
                     assert_eq!(
                         actual, expected,
-                        "rate={source_rate}/{output_rate} pitch={pitch} region={region:?} start={start} callback={callback}"
+                        "rate={source_rate}/{output_rate} playback_rate={playback_rate} region={region:?} start={start} callback={callback}"
                     );
                     set.pump(1_024);
                     stream.drain_reclaims();

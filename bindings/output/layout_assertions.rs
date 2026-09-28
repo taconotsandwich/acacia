@@ -196,7 +196,7 @@ const _: () = {
     assert!(std::mem::size_of::<FfiAudioSource>() == 48);
     assert!(std::mem::offset_of!(FfiAudioSource, bus_id) == 0);
     assert!(std::mem::offset_of!(FfiAudioSource, volume) == 4);
-    assert!(std::mem::offset_of!(FfiAudioSource, pitch) == 8);
+    assert!(std::mem::offset_of!(FfiAudioSource, playback_rate) == 8);
     assert!(std::mem::offset_of!(FfiAudioSource, pan) == 12);
     assert!(std::mem::offset_of!(FfiAudioSource, min_distance) == 16);
     assert!(std::mem::offset_of!(FfiAudioSource, max_distance) == 20);
@@ -689,7 +689,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, flags) == 0);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, bus_id) == 4);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, volume) == 8);
-    assert!(std::mem::offset_of!(FfiAudioPlayOptions, pitch) == 12);
+    assert!(std::mem::offset_of!(FfiAudioPlayOptions, playback_rate) == 12);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, pan) == 16);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, start_time) == 20);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, loop_enabled) == 24);

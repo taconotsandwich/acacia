@@ -356,7 +356,7 @@ internal struct FfiAudioSource
 {
     public uint BusId;
     public float Volume;
-    public float Pitch;
+    public float PlaybackRate;
     public float Pan;
     public float MinDistance;
     public float MaxDistance;

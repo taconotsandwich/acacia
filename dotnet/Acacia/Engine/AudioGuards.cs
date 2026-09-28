@@ -85,8 +85,8 @@ internal static class AudioGuards
         options.Occlusion?.Validate();
         if (options.Volume is { } volume)
             RequireNonNegative(volume, $"{name}.{nameof(AudioPlayOptions.Volume)}");
-        if (options.Pitch is { } pitch)
-            RequirePositive(pitch, $"{name}.{nameof(AudioPlayOptions.Pitch)}");
+        if (options.PlaybackRate is { } playbackRate)
+            RequirePositive(playbackRate, $"{name}.{nameof(AudioPlayOptions.PlaybackRate)}");
         if (options.Pan is { } pan)
             RequirePan(pan, $"{name}.{nameof(AudioPlayOptions.Pan)}");
         if (options.StartTime is { } startTime)
@@ -109,7 +109,7 @@ internal static class AudioGuards
     internal static void RequireSourceData(in FfiAudioSource data, string name)
     {
         RequireNonNegative(data.Volume, $"{name}.{nameof(FfiAudioSource.Volume)}");
-        RequirePositive(data.Pitch, $"{name}.{nameof(FfiAudioSource.Pitch)}");
+        RequirePositive(data.PlaybackRate, $"{name}.{nameof(FfiAudioSource.PlaybackRate)}");
         RequirePan(data.Pan, $"{name}.{nameof(FfiAudioSource.Pan)}");
         RequireAttenuation(
             new AudioAttenuation

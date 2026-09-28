@@ -3848,25 +3848,25 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Set voice pitch multiplier.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_pitch")]
+    /// <summary>Set coupled source speed and pitch multiplier, clamped to 1/16..4. Use time stretch for independent tempo and transposition.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_playback_rate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_voice_set_pitch_native(uint voice_id, float pitch);
+    private static partial StatusCode acacia_audio_voice_set_playback_rate_native(uint voice_id, float playback_rate);
 
-    internal static StatusCode acacia_audio_voice_set_pitch(uint voice_id, float pitch)
+    internal static StatusCode acacia_audio_voice_set_playback_rate(uint voice_id, float playback_rate)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_voice_set_pitch_native(voice_id, pitch);
+            return acacia_audio_voice_set_playback_rate_native(voice_id, playback_rate);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_voice_set_pitch_native(voice_id, pitch);
+            return acacia_audio_voice_set_playback_rate_native(voice_id, playback_rate);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_pitch", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_playback_rate", __ffiStart);
         }
     }
 
@@ -3896,25 +3896,25 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Get voice pitch multiplier.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_pitch")]
+    /// <summary>Get coupled source speed and pitch multiplier.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_playback_rate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial float acacia_audio_voice_get_pitch_native(uint voice_id);
+    private static partial float acacia_audio_voice_get_playback_rate_native(uint voice_id);
 
-    internal static float acacia_audio_voice_get_pitch(uint voice_id)
+    internal static float acacia_audio_voice_get_playback_rate(uint voice_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_voice_get_pitch_native(voice_id);
+            return acacia_audio_voice_get_playback_rate_native(voice_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_voice_get_pitch_native(voice_id);
+            return acacia_audio_voice_get_playback_rate_native(voice_id);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_get_pitch", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_get_playback_rate", __ffiStart);
         }
     }
 
@@ -5966,47 +5966,47 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_pitch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_playback_rate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial float acacia_audio_event_get_pitch_native(uint id);
+    private static partial float acacia_audio_event_get_playback_rate_native(uint id);
 
-    internal static float acacia_audio_event_get_pitch(uint id)
+    internal static float acacia_audio_event_get_playback_rate(uint id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_event_get_pitch_native(id);
+            return acacia_audio_event_get_playback_rate_native(id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_event_get_pitch_native(id);
+            return acacia_audio_event_get_playback_rate_native(id);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_pitch", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_playback_rate", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_pitch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_playback_rate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_event_set_pitch_native(uint id, float pitch);
+    private static partial StatusCode acacia_audio_event_set_playback_rate_native(uint id, float playback_rate);
 
-    internal static StatusCode acacia_audio_event_set_pitch(uint id, float pitch)
+    internal static StatusCode acacia_audio_event_set_playback_rate(uint id, float playback_rate)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_event_set_pitch_native(id, pitch);
+            return acacia_audio_event_set_playback_rate_native(id, playback_rate);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_event_set_pitch_native(id, pitch);
+            return acacia_audio_event_set_playback_rate_native(id, playback_rate);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_pitch", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_playback_rate", __ffiStart);
         }
     }
 
@@ -9002,7 +9002,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3/4 are LFO/AHDSR/random/sidechain. Sidechain uses source_bus, floor_db, ceiling_db, attack/release seconds, and source_inverted (0/1). Target 0 is volume, 1 is pitch, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Target 3 adds amount * source to an effect parameter selected by target_slot/effect/parameter; limiter lookahead is excluded. Replacement restarts phase.</summary>
+    /// <summary>Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3/4 are LFO/AHDSR/random/sidechain. Sidechain uses source_bus, floor_db, ceiling_db, attack/release seconds, and source_inverted (0/1). Target 0 is volume, 1 is playback rate, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Target 3 adds amount * source to an effect parameter selected by target_slot/effect/parameter; limiter lookahead is excluded. Replacement restarts phase.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_modulator")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_voice_set_modulator_native(uint voice, uint slot, IntPtr modulator);
@@ -9407,7 +9407,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Ramp clip transport and source amplitude to a speed in 0..1, independently of voice pitch and volume. Zero holds the cursor; pause holds the ramp.</summary>
+    /// <summary>Ramp clip transport and source amplitude to a speed in 0..1, independently of voice playback rate and volume. Zero holds the cursor; pause holds the ramp.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_tape_speed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_voice_set_tape_speed_native(uint voice, float speed, float seconds, byte shape);

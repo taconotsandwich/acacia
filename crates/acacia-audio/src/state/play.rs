@@ -17,8 +17,8 @@ mod transition;
 
 const MAX_SOURCE_CHANNELS: u16 = 8;
 const MAX_RATE_RATIO: f32 = 4.0;
-const MIN_PITCH: f32 = 1.0 / 16.0;
-const MAX_PITCH: f32 = 4.0;
+const MIN_PLAYBACK_RATE: f32 = 1.0 / 16.0;
+const MAX_PLAYBACK_RATE: f32 = 4.0;
 
 impl AudioState {
     pub fn play(
@@ -168,12 +168,21 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn set_pitch(&mut self, voice_id: VoiceId, pitch: f32) -> Result<(), AudioError> {
-        validate_positive(pitch, "pitch")?;
-        let pitch = pitch.clamp(MIN_PITCH, MAX_PITCH);
-        self.send_control(AudioCommand::SetVoicePitch { voice_id, pitch })?;
+    /// Change source speed and pitch together, clamped to 1/16..=4.
+    /// Independent tempo and transposition are controlled by `set_time_stretch`.
+    pub fn set_playback_rate(
+        &mut self,
+        voice_id: VoiceId,
+        playback_rate: f32,
+    ) -> Result<(), AudioError> {
+        validate_positive(playback_rate, "playback_rate")?;
+        let playback_rate = playback_rate.clamp(MIN_PLAYBACK_RATE, MAX_PLAYBACK_RATE);
+        self.send_control(AudioCommand::SetVoicePlaybackRate {
+            voice_id,
+            playback_rate,
+        })?;
         if let Some(voice) = self.find_voice_mut(voice_id) {
-            voice.pitch = pitch;
+            voice.playback_rate = playback_rate;
         }
         Ok(())
     }
@@ -251,8 +260,8 @@ impl AudioState {
         self.find_voice(voice_id).map(|voice| voice.volume)
     }
 
-    pub fn voice_pitch(&self, voice_id: VoiceId) -> Option<f32> {
-        self.find_voice(voice_id).map(|voice| voice.pitch)
+    pub fn voice_playback_rate(&self, voice_id: VoiceId) -> Option<f32> {
+        self.find_voice(voice_id).map(|voice| voice.playback_rate)
     }
 
     pub fn voice_pan(&self, voice_id: VoiceId) -> Option<f32> {
@@ -360,7 +369,7 @@ fn validate_options(options: &PlayOptions) -> Result<(), AudioError> {
         .map_or(Ok(()), crate::DirectionalCone::validate)?;
     options.occlusion.validate()?;
     validate_non_negative(options.volume, "volume")?;
-    validate_positive(options.pitch, "pitch")?;
+    validate_positive(options.playback_rate, "playback_rate")?;
     if !options.pan.is_finite() || !(-1.0..=1.0).contains(&options.pan) {
         return Err(AudioError::InvalidParameter {
             name: "pan",

@@ -1,7 +1,7 @@
 use super::source::{SourceRenderResult, effective_source_rate, render_source, voice_doppler};
 use super::*;
 
-pub(super) fn render_pitch_source(
+pub(super) fn render_playback_rate_source(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
     listener: &ListenerState,
@@ -9,15 +9,15 @@ pub(super) fn render_pitch_source(
     scratch: &mut RenderScratch,
 ) -> SourceRenderResult {
     if !matches!(voice.sample_source, VoiceSampleSource::Stream(_)) {
-        return render_pitch_block(voice, shape, listener, speed_of_sound, scratch);
+        return render_playback_rate_block(voice, shape, listener, speed_of_sound, scratch);
     }
-    scratch.pitch_source.clear();
+    scratch.playback_rate_source.clear();
     let frames = if voice.state == VoiceState::Stopping {
         shape.frames.min(voice.fade.remaining_samples() as usize)
     } else {
         shape.frames
     };
-    let base_pitch = voice.pitch;
+    let base_playback_rate = voice.playback_rate;
     let doppler = voice_doppler(voice, listener, speed_of_sound);
     let mut finished = false;
     let mut underruns = 0;
@@ -30,7 +30,7 @@ pub(super) fn render_pitch_source(
             .iter_mut()
             .enumerate()
             .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
-            .filter(|(_, m)| m.target() == crate::ModulationTarget::Pitch)
+            .filter(|(_, m)| m.target() == crate::ModulationTarget::PlaybackRate)
             .map(|(slot, m)| {
                 m.next(
                     shape.sample_rate,
@@ -38,8 +38,10 @@ pub(super) fn render_pitch_source(
                 )
             })
             .product();
-        let pitch = (base_pitch * ratio * doppler).clamp(1.0 / 16.0, shape.max_pitch);
-        let rates = [effective_source_rate(voice.clip_sample_rate, pitch) * f64::from(tape)];
+        let playback_rate =
+            (base_playback_rate * ratio * doppler).clamp(1.0 / 16.0, shape.max_playback_rate);
+        let rates =
+            [effective_source_rate(voice.clip_sample_rate, playback_rate) * f64::from(tape)];
         let result = render_source(
             voice,
             RenderCallbackShape {
@@ -75,7 +77,7 @@ pub(super) fn render_pitch_source(
                 finished = ended;
                 underruns += underrun_frames;
                 scratch
-                    .pitch_source
+                    .playback_rate_source
                     .extend(scratch.channel_matched.iter().map(|sample| sample * tape));
                 if finished {
                     break;
@@ -83,24 +85,27 @@ pub(super) fn render_pitch_source(
             }
         }
         scratch
-            .pitch_source
+            .playback_rate_source
             .resize((frame + 1) * shape.channels, 0.0);
     }
-    std::mem::swap(&mut scratch.pitch_source, &mut scratch.channel_matched);
+    std::mem::swap(
+        &mut scratch.playback_rate_source,
+        &mut scratch.channel_matched,
+    );
     SourceRenderResult::Rendered {
         finished,
         underrun_frames: underruns,
     }
 }
 
-fn render_pitch_block(
+fn render_playback_rate_block(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
     listener: &ListenerState,
     speed_of_sound: f32,
     scratch: &mut RenderScratch,
 ) -> SourceRenderResult {
-    let mut rates = std::mem::take(&mut scratch.pitch_rates);
+    let mut rates = std::mem::take(&mut scratch.playback_rates);
     rates.clear();
     scratch.tape_gains.clear();
     let doppler = voice_doppler(voice, listener, speed_of_sound);
@@ -115,7 +120,7 @@ fn render_pitch_block(
             .iter_mut()
             .enumerate()
             .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
-            .filter(|(_, m)| m.target() == crate::ModulationTarget::Pitch)
+            .filter(|(_, m)| m.target() == crate::ModulationTarget::PlaybackRate)
             .map(|(slot, m)| {
                 m.next(
                     shape.sample_rate,
@@ -123,10 +128,11 @@ fn render_pitch_block(
                 )
             })
             .product();
-        let pitch = (voice.pitch * ratio * doppler).clamp(1.0 / 16.0, shape.max_pitch);
+        let playback_rate =
+            (voice.playback_rate * ratio * doppler).clamp(1.0 / 16.0, shape.max_playback_rate);
         let tape = voice.tape.advance();
         scratch.tape_gains.push(tape);
-        rates.push(effective_source_rate(voice.clip_sample_rate, pitch) * f64::from(tape));
+        rates.push(effective_source_rate(voice.clip_sample_rate, playback_rate) * f64::from(tape));
     }
     let result = render_source(
         voice,
@@ -146,6 +152,6 @@ fn render_pitch_block(
             *sample *= gain;
         }
     }
-    scratch.pitch_rates = rates;
+    scratch.playback_rates = rates;
     result
 }

@@ -94,7 +94,7 @@ fn nested_chain_resolves_in_one_update_and_reports_completion_together() {
     h.tick();
     let middle = h.events.child(root).unwrap().unwrap();
     let leaf = h.events.child(middle).unwrap().unwrap();
-    h.events.set_pitch(root, 2.0).unwrap();
+    h.events.set_playback_rate(root, 2.0).unwrap();
     h.tick();
     h.render(480);
     h.tick();

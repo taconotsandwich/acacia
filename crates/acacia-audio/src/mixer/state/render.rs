@@ -6,7 +6,7 @@ use crate::spatial::panning::constant_power_pan;
 use crate::spatial::voice::SpatialVoiceState;
 mod gains;
 pub(crate) mod graph_clip;
-mod pitch;
+mod playback_rate;
 mod routing;
 mod source;
 mod stream;
@@ -32,7 +32,7 @@ struct RenderCallbackShape {
     channels: usize,
     sample_rate: u32,
     sample_count: usize,
-    max_pitch: f32,
+    max_playback_rate: f32,
     dsp_sample: u64,
     compensation_tail: usize,
 }
@@ -117,7 +117,7 @@ impl MixerEngine {
         }
         let listener = self.listener.clone();
         let speed_of_sound = self.speed_of_sound;
-        let max_pitch = self.render_limits.max_pitch;
+        let max_playback_rate = self.render_limits.max_playback_rate;
         let paused: [bool; 64] = std::array::from_fn(|i| {
             self.graph
                 .buses
@@ -136,7 +136,7 @@ impl MixerEngine {
             channels,
             sample_rate,
             sample_count,
-            max_pitch,
+            max_playback_rate,
             dsp_sample: dispatch_sample,
             compensation_tail: 0,
         };
@@ -335,9 +335,9 @@ fn render_voice_to_scratch(
             .modulators
             .iter()
             .flatten()
-            .any(|m| m.target() == crate::ModulationTarget::Pitch)
+            .any(|m| m.target() == crate::ModulationTarget::PlaybackRate)
     {
-        pitch::render_pitch_source(voice, shape, listener, speed_of_sound, scratch)
+        playback_rate::render_playback_rate_source(voice, shape, listener, speed_of_sound, scratch)
     } else {
         source::render_source(voice, shape, listener, speed_of_sound, scratch, None)
     };

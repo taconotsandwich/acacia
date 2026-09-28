@@ -25,7 +25,9 @@ pub struct PlayOptions {
     pub spatializer: Option<String>,
     pub bus: BusId,
     pub volume: f32,
-    pub pitch: f32,
+    /// Coupled source speed and pitch multiplier, clamped to 1/16..=4.
+    /// Use `time_stretch` for independent tempo and transposition.
+    pub playback_rate: f32,
     pub pan: f32,
     pub start_seconds: f32,
     pub looping: bool,
@@ -50,7 +52,7 @@ impl Default for PlayOptions {
             bus: BusId(0),
             spatializer: None,
             volume: 1.0,
-            pitch: 1.0,
+            playback_rate: 1.0,
             pan: 0.0,
             start_seconds: 0.0,
             looping: false,

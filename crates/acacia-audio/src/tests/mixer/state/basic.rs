@@ -299,7 +299,7 @@ fn source_frames_consumed_for_velocity(velocity: Vec3) -> u64 {
 #[test]
 fn doppler_approaching_source_consumes_more_source_frames() {
     // Source at (100,0,0) moving toward the listener at the origin. The
-    // doppler shift raises the effective pitch, so more source frames are
+    // doppler shift raises the effective playback rate, so more source frames are
     // consumed in a single callback than at rest.
     let at_rest = source_frames_consumed_for_velocity(Vec3::ZERO);
     let approaching = source_frames_consumed_for_velocity(Vec3::new(-100.0, 0.0, 0.0));

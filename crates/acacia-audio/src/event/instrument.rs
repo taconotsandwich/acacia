@@ -11,7 +11,7 @@ pub enum SelectionMode {
     RandomNoRepeat,
 }
 
-/// One clip in a synchronized layered instrument. Volume and pitch multiply
+/// One clip in a synchronized layered instrument. Volume and playback rate multiply
 /// the event controls. All layers start on the same DSP sample.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EventLayer {
@@ -19,7 +19,7 @@ pub struct EventLayer {
     #[serde(default = "unity")]
     pub volume: f32,
     #[serde(default = "unity")]
-    pub pitch: f32,
+    pub playback_rate: f32,
 }
 
 fn unity() -> f32 {
@@ -47,7 +47,7 @@ pub enum Instrument {
         duration_seconds: Option<f32>,
     },
     /// Own one instance of another event asset. The child keeps its own bus,
-    /// effects and timeline; parent gain, pitch, pause and placement are inherited.
+    /// effects and timeline; parent gain, playback rate, pause and placement are inherited.
     Nested {
         event: String,
         #[serde(default)]
@@ -58,7 +58,7 @@ pub enum Instrument {
     /// All layers wait for stream priming. The timeline begins at their actual
     /// output start; rejecting a member before that start cancels the group.
     /// Seeking restarts each clip at the requested output time multiplied by
-    /// its current effective pitch, including layers that already finished.
+    /// its current effective playback rate, including layers that already finished.
     Layered {
         layers: Vec<EventLayer>,
     },
@@ -113,9 +113,11 @@ impl Instrument {
                             "layers[{index}].volume: must be finite and non-negative"
                         )));
                     }
-                    if !layer.pitch.is_finite() || !(1.0 / 16.0..=4.0).contains(&layer.pitch) {
+                    if !layer.playback_rate.is_finite()
+                        || !(1.0 / 16.0..=4.0).contains(&layer.playback_rate)
+                    {
                         return Err(AudioError::InvalidEvent(format!(
-                            "layers[{index}].pitch: must be between 1/16 and 4"
+                            "layers[{index}].playback_rate: must be between 1/16 and 4"
                         )));
                     }
                 }

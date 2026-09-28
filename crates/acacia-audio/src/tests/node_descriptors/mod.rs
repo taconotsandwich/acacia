@@ -17,7 +17,7 @@ fn full_source_table(sound_id: AssetId) -> Table {
     table.insert("Sound".to_string(), Value::String(sound_id.to_string()));
     table.insert("Bus".to_string(), Value::Integer(7));
     table.insert("Volume".to_string(), Value::Float(0.75));
-    table.insert("Pitch".to_string(), Value::Float(1.25));
+    table.insert("PlaybackRate".to_string(), Value::Float(1.25));
     table.insert("Pan".to_string(), Value::Float(-0.5));
     table.insert("MinDistance".to_string(), Value::Float(2.0));
     table.insert("MaxDistance".to_string(), Value::Float(64.0));
@@ -44,7 +44,7 @@ fn default_source_table() -> Table {
     let mut table = Table::new();
     table.insert("Bus".to_string(), Value::Integer(0));
     table.insert("Volume".to_string(), Value::Float(1.0));
-    table.insert("Pitch".to_string(), Value::Float(1.0));
+    table.insert("PlaybackRate".to_string(), Value::Float(1.0));
     table.insert("Pan".to_string(), Value::Float(0.0));
     table.insert("MinDistance".to_string(), Value::Float(1.0));
     table.insert("MaxDistance".to_string(), Value::Float(100.0));
@@ -92,7 +92,7 @@ fn assert_full_round_trip<T>(
     assert!(settings.instances.is_empty());
     assert_eq!(settings.bus, BusId(7));
     assert_eq!(settings.volume, 0.75);
-    assert_eq!(settings.pitch, 1.25);
+    assert_eq!(settings.playback_rate, 1.25);
     assert_eq!(settings.pan, -0.5);
     assert_eq!(settings.min_distance, 2.0);
     assert_eq!(settings.max_distance, 64.0);
@@ -127,7 +127,7 @@ where
     assert!(settings.instances.is_empty());
     assert_eq!(settings.bus, BusId(0));
     assert_eq!(settings.volume, 1.0);
-    assert_eq!(settings.pitch, 1.0);
+    assert_eq!(settings.playback_rate, 1.0);
     assert_eq!(settings.pan, 0.0);
     assert_eq!(settings.min_distance, 1.0);
     assert_eq!(settings.max_distance, 100.0);

@@ -15,7 +15,7 @@ fn matrix_voice_command(
     clip_data: Arc<[f32]>,
     source_rate: u32,
     source_channels: u16,
-    pitch: f32,
+    playback_rate: f32,
 ) -> AudioCommand {
     AudioCommand::PlayVoice {
         voice_id: VoiceId(id),
@@ -25,7 +25,7 @@ fn matrix_voice_command(
         clip_channels: source_channels,
         start: VoiceStart {
             monitor: Some(crate::VoiceMonitor::default()),
-            pitch,
+            playback_rate,
             looping: true,
             ..VoiceStart::default()
         },
@@ -41,10 +41,10 @@ fn prepared_apply_and_render_have_no_allocations_or_deallocations_across_matrix(
 
     for channels in source_channels {
         for source_rate in source_rates {
-            for pitch in pitches {
+            for playback_rate in pitches {
                 let source_frames = (MATRIX_MAX_FRAMES as f64 * source_rate as f64
                     / MATRIX_OUTPUT_RATE as f64
-                    * f64::from(pitch))
+                    * f64::from(playback_rate))
                 .ceil() as usize;
                 let clip_data: Arc<[f32]> =
                     vec![0.25; source_frames.max(1) * usize::from(channels)].into();
@@ -67,7 +67,7 @@ fn prepared_apply_and_render_have_no_allocations_or_deallocations_across_matrix(
                             Arc::clone(&clip_data),
                             source_rate,
                             channels,
-                            pitch,
+                            playback_rate,
                         );
                         let apply_operations = measure_memory_operations(|| {
                             mixer.apply_command(command).unwrap();

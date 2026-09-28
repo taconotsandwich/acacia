@@ -11,7 +11,7 @@ pub struct VirtualVoice {
     pub position: Vec3,
     pub velocity: Vec3,
     pub volume: f32,
-    pub pitch: f32,
+    pub playback_rate: f32,
     pub pan: f32,
     pub priority: u8,
     pub min_distance: f32,

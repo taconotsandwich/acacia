@@ -14,7 +14,7 @@ fn component_default_has_playback_properties() {
     assert!(e.sound.is_none());
     assert_eq!(e.bus, BusId(0));
     assert_eq!(e.volume, 1.0);
-    assert_eq!(e.pitch, 1.0);
+    assert_eq!(e.playback_rate, 1.0);
     assert_eq!(e.pan, 0.0);
     assert_eq!(e.min_distance, 1.0);
     assert_eq!(e.max_distance, 100.0);

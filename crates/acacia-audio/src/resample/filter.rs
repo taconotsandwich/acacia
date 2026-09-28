@@ -124,7 +124,7 @@ impl<'a> Filter<'a> {
         blend: f32,
     ) -> [f32; 8] {
         // Only materialize the window being sampled. Rebuilding both padded
-        // clip edges for every changing pitch value dominates callback cost.
+        // clip edges for every changing playback rate value dominates callback cost.
         let mut window = [[0.0; CHANNELS]; TAPS];
         let frames = self.input.len() / CHANNELS;
         let history_frames = self.history.len() / CHANNELS;

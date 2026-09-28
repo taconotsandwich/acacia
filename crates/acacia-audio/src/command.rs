@@ -55,7 +55,7 @@ pub struct VoiceStart {
     pub loop_region: Option<std::ops::Range<u64>>,
     pub fade_in: Fade,
     pub volume: f32,
-    pub pitch: f32,
+    pub playback_rate: f32,
     pub pan: f32,
     pub spatial: Option<SpatialParams>,
 }
@@ -99,7 +99,7 @@ impl Default for VoiceStart {
             loop_region: None,
             fade_in: Fade::NONE,
             volume: 1.0,
-            pitch: 1.0,
+            playback_rate: 1.0,
             pan: 0.0,
             spatial: None,
         }
@@ -284,9 +284,9 @@ pub enum AudioCommand {
         speed: f32,
         ramp: Fade,
     },
-    SetVoicePitch {
+    SetVoicePlaybackRate {
         voice_id: VoiceId,
-        pitch: f32,
+        playback_rate: f32,
     },
     SetVoicePan {
         voice_id: VoiceId,
@@ -311,7 +311,7 @@ pub enum AudioCommand {
     UpdateVoice {
         voice_id: VoiceId,
         volume: f32,
-        pitch: f32,
+        playback_rate: f32,
         pan: f32,
         spatial: Option<SpatialParams>,
     },
@@ -416,7 +416,7 @@ pub enum AudioCommand {
     SetMasterVolume {
         volume: f32,
     },
-    /// Speed of sound in m/s used by the doppler pitch calculation.
+    /// Speed of sound in m/s used by the Doppler pitch calculation.
     SetSpeedOfSound {
         speed: f32,
     },

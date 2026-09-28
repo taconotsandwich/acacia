@@ -91,16 +91,16 @@ impl GraphVoice {
         }
     }
 
-    pub(crate) fn sample(&mut self, sample: u64, pitch: f32) -> ([f32; 2], bool, u64) {
+    pub(crate) fn sample(&mut self, sample: u64, playback_rate: f32) -> ([f32; 2], bool, u64) {
         let Some(replacement) = &mut self.replacement else {
-            return self.current.sample(sample, pitch);
+            return self.current.sample(sample, playback_rate);
         };
         if replacement.complete {
-            return self.current.sample(sample, pitch);
+            return self.current.sample(sample, playback_rate);
         }
         if !replacement.started {
             if sample < replacement.at {
-                let (audio, _, missing) = self.current.sample(sample, pitch);
+                let (audio, _, missing) = self.current.sample(sample, playback_rate);
                 return (audio, false, missing);
             }
             std::mem::swap(&mut self.current, &mut replacement.renderer);
@@ -113,8 +113,8 @@ impl GraphVoice {
         if !replacement.fade.active {
             replacement.renderer.begin_tail();
         }
-        let (old, old_ended, old_missing) = replacement.renderer.sample(sample, pitch);
-        let (new, new_ended, new_missing) = self.current.sample(sample, pitch);
+        let (old, old_ended, old_missing) = replacement.renderer.sample(sample, playback_rate);
+        let (new, new_ended, new_missing) = self.current.sample(sample, playback_rate);
         replacement.complete = !replacement.fade.active && old_ended;
         let audio =
             std::array::from_fn(|channel| old[channel] * (1.0 - weight) + new[channel] * weight);

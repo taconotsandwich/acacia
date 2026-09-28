@@ -207,11 +207,15 @@ impl AudioEvents {
         self.instance_mut(id)?.volume = volume;
         Ok(())
     }
-    pub fn set_pitch(&mut self, id: AudioEventId, pitch: f32) -> Result<(), AudioError> {
-        if !pitch.is_finite() || pitch <= 0.0 {
-            return Err(invalid("pitch must be finite and positive"));
+    pub fn set_playback_rate(
+        &mut self,
+        id: AudioEventId,
+        playback_rate: f32,
+    ) -> Result<(), AudioError> {
+        if !playback_rate.is_finite() || playback_rate <= 0.0 {
+            return Err(invalid("playback_rate must be finite and positive"));
         }
-        self.instance_mut(id)?.pitch = pitch.clamp(1.0 / 16.0, 4.0);
+        self.instance_mut(id)?.playback_rate = playback_rate.clamp(1.0 / 16.0, 4.0);
         Ok(())
     }
     pub fn set_placement(

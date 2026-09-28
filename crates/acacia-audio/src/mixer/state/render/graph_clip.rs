@@ -94,7 +94,7 @@ impl GraphClip {
                 channels,
                 sample_rate: self.sample_rate,
                 sample_count: channels,
-                max_pitch: 4.0,
+                max_playback_rate: 4.0,
                 dsp_sample,
                 compensation_tail: 0,
             },

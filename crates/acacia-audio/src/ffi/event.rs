@@ -166,13 +166,13 @@ pub extern "C" fn acacia_audio_event_set_volume(id: u32, volume: f32) -> StatusC
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_get_pitch(id: u32) -> f32 {
-    read(|events| Ok(instance(events, id)?.pitch())).unwrap_or(f32::NAN)
+pub extern "C" fn acacia_audio_event_get_playback_rate(id: u32) -> f32 {
+    read(|events| Ok(instance(events, id)?.playback_rate())).unwrap_or(f32::NAN)
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_set_pitch(id: u32, pitch: f32) -> StatusCode {
-    mutate(|events| events.set_pitch(AudioEventId(id), pitch))
+pub extern "C" fn acacia_audio_event_set_playback_rate(id: u32, playback_rate: f32) -> StatusCode {
+    mutate(|events| events.set_playback_rate(AudioEventId(id), playback_rate))
 }
 
 #[unsafe(no_mangle)]

@@ -14,7 +14,7 @@ public readonly partial struct AudioVoice
         }
     }
 
-    /// <summary>Ramp a buffered or encoded clip's speed and source amplitude together. Zero holds the cursor, one restores transport; voice pitch/volume stay unchanged. Pause holds the ramp.</summary>
+    /// <summary>Ramp a buffered or encoded clip's speed and source amplitude together. Zero holds the cursor, one restores transport; voice playback rate/volume stay unchanged. Pause holds the ramp.</summary>
     public void SetTapeSpeed(float speed, AudioFade ramp = default)
     {
         if (!float.IsFinite(speed) || speed < 0 || speed > 1) throw new ArgumentOutOfRangeException(nameof(speed));

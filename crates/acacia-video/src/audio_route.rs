@@ -179,7 +179,7 @@ fn start_stream_voice(
             loop_region: None,
             fade_in: Fade::NONE,
             volume,
-            pitch: speed,
+            playback_rate: speed,
             pan: 0.0,
             spatial: None,
         },

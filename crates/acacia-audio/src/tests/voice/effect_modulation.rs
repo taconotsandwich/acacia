@@ -314,7 +314,7 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
     }
     for target in [
         ModulationTarget::Volume,
-        ModulationTarget::Pitch,
+        ModulationTarget::PlaybackRate,
         ModulationTarget::SendLevel {
             bus: BusId(0),
             tap: SendTap::PostFader,

@@ -20,13 +20,13 @@ pub enum EventState {
 pub(super) struct EventVoice {
     pub ducking_gain: f32,
     pub layer_volume: f32,
-    pub layer_pitch: f32,
+    pub layer_playback_rate: f32,
     pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub id: VoiceId,
     pub monitor: VoiceMonitor,
     pub volume: f32,
-    pub pitch: f32,
+    pub playback_rate: f32,
     pub paused: bool,
     pub stop_sent: bool,
     pub key_off_sent: bool,
@@ -54,7 +54,7 @@ pub struct EventInstance {
     pub(super) builtins: [f32; 4],
     pub(super) voices: Vec<EventVoice>,
     pub(super) volume: f32,
-    pub(super) pitch: f32,
+    pub(super) playback_rate: f32,
     pub(super) placement: Option<Placement>,
     pub(super) paused: bool,
     pub(super) released: bool,
@@ -118,7 +118,7 @@ impl EventInstance {
             builtins: [0.0; 4],
             voices: Vec::new(),
             volume: 1.0,
-            pitch: 1.0,
+            playback_rate: 1.0,
             placement: None,
             paused: false,
             released: false,
@@ -175,8 +175,8 @@ impl EventInstance {
     pub fn volume(&self) -> f32 {
         self.volume
     }
-    pub fn pitch(&self) -> f32 {
-        self.pitch
+    pub fn playback_rate(&self) -> f32 {
+        self.playback_rate
     }
     pub fn paused(&self) -> bool {
         self.paused || self.inherited.paused

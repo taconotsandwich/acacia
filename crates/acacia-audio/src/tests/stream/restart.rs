@@ -222,14 +222,14 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
     };
     let (streamed, samples) = clip(2000, 44_100);
     let buffered = AudioClip::buffered(samples.into(), 44_100, 1, 2000, 2000.0 / 44_100.0);
-    for pitch in [0.5, 1.0, 1.5, 4.0] {
+    for playback_rate in [0.5, 1.0, 1.5, 4.0] {
         let mut streamed = GraphClip::new(&streamed, 48_000, false, true, Some(context)).unwrap();
         let mut buffered = GraphClip::new(&buffered, 48_000, false, true, None).unwrap();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         let mut rendered = 0;
         loop {
             assert!(std::time::Instant::now() < deadline);
-            let (actual, ended, missing) = streamed.sample(rendered, pitch);
+            let (actual, ended, missing) = streamed.sample(rendered, playback_rate);
             // The offline loop may outrun the worker. This fixture is strictly
             // positive, so silence identifies a missing output frame even when
             // a sub-unity rate has not accumulated one whole missing source frame.
@@ -237,10 +237,10 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
                 std::thread::sleep(std::time::Duration::from_millis(1));
                 continue;
             }
-            let (expected, expected_end, _) = buffered.sample(rendered, pitch);
+            let (expected, expected_end, _) = buffered.sample(rendered, playback_rate);
             assert!(
                 (actual[0] - expected[0]).abs() < 1e-6,
-                "pitch {pitch}, frame {rendered}: {actual:?} vs {expected:?}"
+                "playback_rate {playback_rate}, frame {rendered}: {actual:?} vs {expected:?}"
             );
             assert_eq!(ended, expected_end);
             rendered += 1;

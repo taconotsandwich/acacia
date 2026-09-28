@@ -7,7 +7,7 @@ public readonly record struct AudioOscillatorOptions
 {
     public AudioOscillatorOptions() { }
     public AudioWaveform Waveform { get; init; } = AudioWaveform.Sine;
-    /// <summary>Base frequency in Hz, below half the mixer sample rate. Voice pitch multiplies it.</summary>
+    /// <summary>Base frequency in Hz, below half the mixer sample rate. Voice playback rate multiplies it.</summary>
     public double Frequency { get; init; } = 440;
     public uint NoiseSeed { get; init; } = 0x9E3779B9;
 

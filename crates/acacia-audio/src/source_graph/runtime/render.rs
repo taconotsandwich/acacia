@@ -8,7 +8,7 @@ impl GraphRenderer {
         self.rate
     }
 
-    pub(crate) fn sample(&mut self, dsp_sample: u64, pitch: f32) -> ([f32; 2], bool, u64) {
+    pub(crate) fn sample(&mut self, dsp_sample: u64, playback_rate: f32) -> ([f32; 2], bool, u64) {
         if self.tail_remaining == Some(0) {
             return ([0.0; 2], true, 0);
         }
@@ -32,7 +32,7 @@ impl GraphRenderer {
                 &self.input_values,
                 self.rate,
                 dsp_sample,
-                pitch,
+                playback_rate,
                 draining,
             );
             underruns = underruns.saturating_add(missing);
@@ -89,7 +89,7 @@ fn execute(
     inputs: &[Sample],
     rate: u32,
     dsp_sample: u64,
-    pitch: f32,
+    playback_rate: f32,
     draining: bool,
 ) -> (Sample, Sample, u64) {
     let read = |index: usize, default: Sample| {
@@ -114,7 +114,7 @@ fn execute(
             let mut current = *options;
             current.frequency = f64::from(float(0, options.frequency as f32).max(0.0));
             source.set_options(current);
-            let value = source.sample(rate, pitch);
+            let value = source.sample(rate, playback_rate);
             finished = Sample::Float(value);
             Sample::Audio([if draining { 0.0 } else { value }, 0.0])
         }
@@ -125,7 +125,8 @@ fn execute(
             if trigger(1) {
                 clip.stop();
             }
-            let (value, ended, missing) = clip.sample(dsp_sample, float(2, 1.0).max(0.0) * pitch);
+            let (value, ended, missing) =
+                clip.sample(dsp_sample, float(2, 1.0).max(0.0) * playback_rate);
             underruns = missing;
             finished = Sample::Trigger(ended);
             Sample::Audio(value)
@@ -152,7 +153,7 @@ fn execute(
             options.grain_pitch = float(3, options.grain_pitch).clamp(-4.0, 4.0);
             options.grains_per_second = float(4, options.grains_per_second).clamp(0.0, 1000.0);
             source.set_options(options);
-            let value = source.sample(rate, pitch);
+            let value = source.sample(rate, playback_rate);
             let ended = source.finished();
             *playing &= !ended;
             finished = Sample::Trigger(ended);

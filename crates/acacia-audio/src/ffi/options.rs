@@ -5,7 +5,7 @@ use acacia_scripting_core::error_buffer::report;
 
 const PLAY_OPT_BUS: u32 = 1 << 0;
 const PLAY_OPT_VOLUME: u32 = 1 << 1;
-const PLAY_OPT_PITCH: u32 = 1 << 2;
+const PLAY_OPT_PLAYBACK_RATE: u32 = 1 << 2;
 const PLAY_OPT_PAN: u32 = 1 << 3;
 const PLAY_OPT_START_TIME: u32 = 1 << 4;
 const PLAY_OPT_LOOP: u32 = 1 << 5;
@@ -29,7 +29,7 @@ pub struct FfiAudioPlayOptions {
     pub flags: u32,
     pub bus_id: u32,
     pub volume: f32,
-    pub pitch: f32,
+    pub playback_rate: f32,
     pub pan: f32,
     pub start_time: f32,
     pub loop_enabled: u8,
@@ -96,7 +96,7 @@ pub(crate) fn resolve_play_options(
     if let Some(defaults) = defaults {
         resolved.bus = defaults.bus;
         resolved.volume = defaults.volume;
-        resolved.pitch = defaults.pitch;
+        resolved.playback_rate = defaults.playback_rate;
         resolved.pan = defaults.pan;
         resolved.cone = defaults.cone;
         resolved.occlusion = defaults.occlusion;
@@ -152,8 +152,8 @@ pub(crate) fn resolve_play_options(
     if ffi.flags & PLAY_OPT_VOLUME != 0 {
         resolved.volume = ffi.volume;
     }
-    if ffi.flags & PLAY_OPT_PITCH != 0 {
-        resolved.pitch = ffi.pitch;
+    if ffi.flags & PLAY_OPT_PLAYBACK_RATE != 0 {
+        resolved.playback_rate = ffi.playback_rate;
     }
     if ffi.flags & PLAY_OPT_PAN != 0 {
         resolved.pan = ffi.pan;

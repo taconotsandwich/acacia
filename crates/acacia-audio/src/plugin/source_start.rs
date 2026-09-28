@@ -136,7 +136,7 @@ fn update_source(
     let options = PlayOptions {
         bus: source.bus,
         volume: source.volume,
-        pitch: source.pitch,
+        playback_rate: source.playback_rate,
         pan: source.pan,
         looping: source.loop_enabled,
         attenuation: Some(Attenuation {

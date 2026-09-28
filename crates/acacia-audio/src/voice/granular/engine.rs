@@ -116,7 +116,7 @@ impl Granulator {
         });
     }
 
-    pub(crate) fn sample(&mut self, output_rate: u32, voice_pitch: f32) -> [f32; 2] {
+    pub(crate) fn sample(&mut self, output_rate: u32, voice_playback_rate: f32) -> [f32; 2] {
         let frames = self.frames();
         if self.options.looping && self.seek_left == 0 {
             self.position = self.position.rem_euclid(frames);
@@ -153,7 +153,7 @@ impl Granulator {
                 ) * grain.gains[channel]
                     * window;
             }
-            grain.position += grain.step * f64::from(voice_pitch);
+            grain.position += grain.step * f64::from(voice_playback_rate);
             if grain.looping {
                 grain.position = grain.position.rem_euclid(frames);
             }

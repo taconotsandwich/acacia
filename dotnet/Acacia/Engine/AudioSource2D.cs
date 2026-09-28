@@ -116,15 +116,15 @@ public sealed partial class AudioSource2D : Component2D
         }
     }
 
-    /// <summary>Default pitch multiplier for new voices played by this component.</summary>
-    public float Pitch
+    /// <summary>Default playback rate multiplier for new voices played by this component.</summary>
+    public float PlaybackRate
     {
-        get => ReadData().Pitch;
+        get => ReadData().PlaybackRate;
         set
         {
             AudioGuards.RequirePositive(value, nameof(value));
             FfiAudioSource data = ReadData();
-            data.Pitch = value;
+            data.PlaybackRate = value;
             WriteData(in data);
         }
     }

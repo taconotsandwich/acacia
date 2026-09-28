@@ -41,10 +41,10 @@ pub(super) fn render_source(
         (voice.state == VoiceState::Stopping).then_some(voice.fade.remaining_samples() as usize);
     let clip_channels = usize::from(voice.clip_channels);
     let doppler = voice_doppler(voice, listener, speed_of_sound);
-    let pitch = (voice.pitch * doppler).clamp(1.0 / 16.0, shape.max_pitch);
+    let playback_rate = (voice.playback_rate * doppler).clamp(1.0 / 16.0, shape.max_playback_rate);
     let mut effective_src_rate = rates
         .and_then(|rates| rates.first().copied())
-        .unwrap_or_else(|| effective_source_rate(voice.clip_sample_rate, pitch));
+        .unwrap_or_else(|| effective_source_rate(voice.clip_sample_rate, playback_rate));
     let frame_channels = u64::from(voice.clip_channels);
     let progress_start = (voice.playback_position / frame_channels) as f64 + voice.resample_phase;
     let progress_loop = voice.loop_region.clone().or_else(|| {
@@ -65,11 +65,11 @@ pub(super) fn render_source(
             let mut finished = false;
             let mut underruns = 0u64;
             for frame in 0..source_frames {
-                let pitch = rates.map_or(pitch, |rates| {
+                let playback_rate = rates.map_or(playback_rate, |rates| {
                     (rates[frame] / f64::from(voice.clip_sample_rate)) as f32
                 });
                 let (sample, ended, missing) =
-                    graph.sample(shape.dsp_sample.saturating_add(frame as u64), pitch);
+                    graph.sample(shape.dsp_sample.saturating_add(frame as u64), playback_rate);
                 underruns = underruns.saturating_add(missing);
                 if graph.channels() == 1 {
                     scratch
@@ -102,10 +102,10 @@ pub(super) fn render_source(
                 if granular.finished() {
                     break;
                 }
-                let pitch = rates.map_or(pitch, |rates| {
+                let playback_rate = rates.map_or(playback_rate, |rates| {
                     (rates[frame] / f64::from(voice.clip_sample_rate)) as f32
                 });
-                let stereo = granular.sample(shape.sample_rate, pitch);
+                let stereo = granular.sample(shape.sample_rate, playback_rate);
                 if shape.channels == 1 {
                     scratch
                         .channel_matched
@@ -124,14 +124,14 @@ pub(super) fn render_source(
             (granular.finished(), 0)
         }
         VoiceSampleSource::Oscillator(oscillator) => {
-            // Oscillators run directly at the output rate; pitch changes their
+            // Oscillators run directly at the output rate; playback rate changes their
             // frequency without changing elapsed playback time or resampling.
             effective_src_rate = f64::from(shape.sample_rate);
             for frame in 0..source_frames {
-                let pitch = rates.map_or(pitch, |rates| {
+                let playback_rate = rates.map_or(playback_rate, |rates| {
                     (rates[frame] / f64::from(voice.clip_sample_rate)) as f32
                 });
-                let value = oscillator.sample(shape.sample_rate, pitch);
+                let value = oscillator.sample(shape.sample_rate, playback_rate);
                 scratch
                     .channel_matched
                     .extend(std::iter::repeat_n(value, shape.channels));
@@ -257,7 +257,7 @@ pub(super) fn render_source(
         if let Some(rates) =
             rates.filter(|_| matches!(voice.sample_source, VoiceSampleSource::Buffer(_)))
         {
-            record_pitch_progress(
+            record_playback_rate_progress(
                 monitor,
                 progress,
                 rates,
@@ -310,11 +310,11 @@ fn copy_buffer_frames(
     }
 }
 
-pub(super) fn effective_source_rate(clip_sample_rate: u32, pitch: f32) -> f64 {
-    (f64::from(clip_sample_rate) * f64::from(pitch)).clamp(1.0, f64::from(u32::MAX))
+pub(super) fn effective_source_rate(clip_sample_rate: u32, playback_rate: f32) -> f64 {
+    (f64::from(clip_sample_rate) * f64::from(playback_rate)).clamp(1.0, f64::from(u32::MAX))
 }
 
-fn record_pitch_progress(
+fn record_playback_rate_progress(
     monitor: &crate::VoiceMonitor,
     progress: crate::voice::monitor::RenderProgress,
     rates: &[f64],

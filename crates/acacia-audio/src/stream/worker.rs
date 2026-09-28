@@ -226,7 +226,7 @@ fn run(
     let mut refilled = false;
     while !stopped.load(Ordering::Acquire) {
         // Keep filling while decoders make progress. A fixed wait after
-        // every refill cannot sustain many high-pitch streams.
+        // every refill cannot sustain many high-playback rate streams.
         let request = if refilled {
             receiver.try_recv().map_err(|error| match error {
                 TryRecvError::Empty => RecvTimeoutError::Timeout,

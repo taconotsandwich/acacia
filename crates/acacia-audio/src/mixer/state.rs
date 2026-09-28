@@ -60,7 +60,7 @@ pub struct ActiveVoice {
     pub ducking_fade: FadeState,
     pub ducking_sample: u64,
     pub(crate) fade_points: crate::FadeCurve,
-    pub pitch: f32,
+    pub playback_rate: f32,
     pub(crate) tape: FadeState,
     pub pan: f32,
     pub looping: bool,
@@ -131,8 +131,8 @@ struct RenderScratch {
     channel_matched: Vec<f32>,
     processed: Vec<f32>,
     pre_fader: Vec<f32>,
-    pitch_source: Vec<f32>,
-    pitch_rates: Vec<f64>,
+    playback_rate_source: Vec<f32>,
+    playback_rates: Vec<f64>,
     tape_gains: Vec<f32>,
     send_gains: Vec<[f32; crate::voice::routing::MAX_VOICE_SENDS]>,
     send_modulated: [bool; crate::voice::routing::MAX_VOICE_SENDS],
@@ -147,13 +147,13 @@ impl RenderScratch {
         reserve_vec_capacity(&mut self.channel_matched, limits.sample_capacity());
         reserve_vec_capacity(&mut self.processed, limits.sample_capacity());
         reserve_vec_capacity(&mut self.pre_fader, limits.sample_capacity());
-        reserve_vec_capacity(&mut self.pitch_source, limits.sample_capacity());
-        reserve_vec_capacity(&mut self.pitch_rates, limits.max_frames);
+        reserve_vec_capacity(&mut self.playback_rate_source, limits.sample_capacity());
+        reserve_vec_capacity(&mut self.playback_rates, limits.max_frames);
         reserve_vec_capacity(&mut self.tape_gains, limits.max_frames);
-        self.pitch_rates.clear();
+        self.playback_rates.clear();
         reserve_vec_capacity(&mut self.send_gains, limits.max_frames);
         reserve_vec_capacity(&mut self.send_buffer, limits.sample_capacity());
-        self.pitch_source.clear();
+        self.playback_rate_source.clear();
         self.clear();
     }
 

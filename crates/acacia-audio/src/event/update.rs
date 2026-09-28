@@ -154,7 +154,7 @@ impl AudioEvents {
             return Ok(());
         }
         self.evaluate_transitions(instance);
-        let (volume, pitch) = self.apply_automation(instance, mixer)?;
+        let (volume, playback_rate) = self.apply_automation(instance, mixer)?;
         let ducking = instance
             .ducking_envelope(sample)
             .snapshot(sample, beat.sample_rate());
@@ -174,7 +174,7 @@ impl AudioEvents {
         {
             let volume =
                 (f64::from(volume) * f64::from(voice.layer_volume)).min(f64::from(f32::MAX)) as f32;
-            let pitch = (pitch * voice.layer_pitch).clamp(1.0 / 16.0, 4.0);
+            let playback_rate = (playback_rate * voice.layer_playback_rate).clamp(1.0 / 16.0, 4.0);
             if voice.ducking_gain != ducking.target {
                 audio.set_event_ducking(voice.id, ducking)?;
                 voice.ducking_gain = ducking.target;
@@ -208,9 +208,9 @@ impl AudioEvents {
                 audio.set_volume(voice.id, volume, Fade::NONE)?;
                 voice.volume = volume;
             }
-            if voice.pitch != pitch {
-                audio.set_pitch(voice.id, pitch)?;
-                voice.pitch = pitch;
+            if voice.playback_rate != playback_rate {
+                audio.set_playback_rate(voice.id, playback_rate)?;
+                voice.playback_rate = playback_rate;
             }
             let placement = offset_placement(placement, instance.position, voice.offset);
             if voice.placement != placement {
@@ -223,9 +223,9 @@ impl AudioEvents {
         if !layered && !instance.voices.is_empty() {
             instance.seek = None;
         }
-        self.prepare_transition(instance, audio, mixer, beat, volume, pitch)?;
+        self.prepare_transition(instance, audio, mixer, beat, volume, playback_rate)?;
         if layered {
-            self.start_layers(instance, audio, mixer, beat, resolve, volume, pitch)?;
+            self.start_layers(instance, audio, mixer, beat, resolve, volume, playback_rate)?;
             if instance.spawned != 0 && instance.voices.is_empty() && instance.transition.is_none()
             {
                 self.finish_instance(id, instance);
@@ -258,7 +258,7 @@ impl AudioEvents {
             let options = super::voice_options::EventVoiceOptions {
                 bus,
                 volume,
-                pitch,
+                playback_rate,
                 seconds: instance.seek.unwrap_or(0.0),
                 at: start.saturating_add((instance.next_spawn * rate) as u64),
                 fade: instance.definition.fade_in,
@@ -274,7 +274,7 @@ impl AudioEvents {
             instance.voices.push(EventVoice {
                 ducking_gain: ducking.target,
                 layer_volume: 1.0,
-                layer_pitch: 1.0,
+                layer_playback_rate: 1.0,
                 sends: instance.sends,
                 modulators: instance.modulators,
                 id: voice,
@@ -282,7 +282,7 @@ impl AudioEvents {
                     .voice_monitor(voice)
                     .expect("accepted voice has a monitor"),
                 volume,
-                pitch,
+                playback_rate,
                 paused: false,
                 stop_sent: false,
                 key_off_sent: instance.key_off,

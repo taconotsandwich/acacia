@@ -552,7 +552,7 @@ struct acacia_audio_input_format {
 struct acacia_audio_source {
     uint32_t bus_id;
     float volume;
-    float pitch;
+    float playback_rate;
     float pan;
     float min_distance;
     float max_distance;
@@ -1132,7 +1132,7 @@ struct acacia_audio_play_options {
     uint32_t flags;
     uint32_t bus_id;
     float volume;
-    float pitch;
+    float playback_rate;
     float pan;
     float start_time;
     uint8_t loop_enabled;
@@ -2237,9 +2237,9 @@ acacia_status_code acacia_audio_voice_stop(uint32_t voice_id, uint32_t fade_ms, 
 acacia_status_code acacia_audio_voice_pause(uint32_t voice_id);
 acacia_status_code acacia_audio_voice_resume(uint32_t voice_id);
 acacia_status_code acacia_audio_voice_set_volume(uint32_t voice_id, float volume, uint32_t fade_ms, uint8_t shape);
-acacia_status_code acacia_audio_voice_set_pitch(uint32_t voice_id, float pitch);
+acacia_status_code acacia_audio_voice_set_playback_rate(uint32_t voice_id, float playback_rate);
 float acacia_audio_voice_get_volume(uint32_t voice_id);
-float acacia_audio_voice_get_pitch(uint32_t voice_id);
+float acacia_audio_voice_get_playback_rate(uint32_t voice_id);
 double acacia_audio_voice_get_position(uint32_t voice_id);
 acacia_status_code acacia_audio_voice_set_time_stretch(uint32_t voice_id, float tempo, float transpose_semitones, uint8_t quality);
 acacia_status_code acacia_audio_voice_get_time_stretch(uint32_t voice_id, float* tempo, float* transpose_semitones, uint8_t* quality);
@@ -2328,8 +2328,8 @@ uint8_t acacia_audio_event_is_runtime_owned(uint32_t id);
 uint8_t acacia_audio_event_get_paused(uint32_t id);
 float acacia_audio_event_get_volume(uint32_t id);
 acacia_status_code acacia_audio_event_set_volume(uint32_t id, float volume);
-float acacia_audio_event_get_pitch(uint32_t id);
-acacia_status_code acacia_audio_event_set_pitch(uint32_t id, float pitch);
+float acacia_audio_event_get_playback_rate(uint32_t id);
+acacia_status_code acacia_audio_event_set_playback_rate(uint32_t id, float playback_rate);
 double acacia_audio_event_get_timeline_position(uint32_t id);
 acacia_status_code acacia_audio_event_set_timeline_position(uint32_t id, double seconds);
 int32_t acacia_audio_event_get_error(uint32_t id, uint8_t* out, int32_t capacity);

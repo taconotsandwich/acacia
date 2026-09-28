@@ -19,7 +19,7 @@ volume = 0.25
 [[instrument.layers]]
 clip = "tone"
 volume = 0.5
-pitch = 2.0
+playback_rate = 2.0
 [[timeline.markers]]
 name = "chorus"
 position_seconds = 0.001
@@ -66,7 +66,10 @@ destination = "chorus"
         let id = create(asset);
         release_asset_handle(asset).unwrap();
         assert_eq!(acacia_audio_event_set_volume(id, 0.5), StatusCode::Ok);
-        assert_eq!(acacia_audio_event_set_pitch(id, 0.5), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_event_set_playback_rate(id, 0.5),
+            StatusCode::Ok
+        );
         assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
         scope.with_mut(update);
         assert_eq!(receiver.len(), 1);

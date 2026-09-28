@@ -370,7 +370,7 @@ impl acacia_ecs::Resource for AudioState {}
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct CachedVoiceUpdate {
     pub(crate) volume: f32,
-    pub(crate) pitch: f32,
+    pub(crate) playback_rate: f32,
     pub(crate) pan: f32,
     pub(crate) spatial: Option<SpatialParams>,
 }

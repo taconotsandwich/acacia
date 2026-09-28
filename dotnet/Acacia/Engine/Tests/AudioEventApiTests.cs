@@ -10,7 +10,7 @@ public class AudioEventApiTests
     {
         var asset = new AudioEventAsset(AssetId.New(), 1);
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Volume = float.NaN }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Pitch = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { PlaybackRate = 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Quantize = (Quantization)255 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Quantize = Quantization.NextBeatMultiple, QuantizeBeatMultiple = 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEventAt3D(asset, new Vector3(float.NaN, 0, 0)));

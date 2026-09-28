@@ -102,7 +102,9 @@ impl AudioState {
                 100.0,
                 crate::spatial::attenuation::AttenuationModel::Linear,
             ));
-        let pitch = options.pitch.clamp(MIN_PITCH, MAX_PITCH);
+        let playback_rate = options
+            .playback_rate
+            .clamp(MIN_PLAYBACK_RATE, MAX_PLAYBACK_RATE);
         let mut start_frame =
             (f64::from(options.start_seconds) * f64::from(sample_rate)).round() as u64;
         let loop_region = options
@@ -129,7 +131,7 @@ impl AudioState {
             position: voice_position,
             velocity: Vec3::ZERO,
             volume: options.volume,
-            pitch,
+            playback_rate,
             pan: options.pan,
             priority: options.priority,
             min_distance,
@@ -207,7 +209,7 @@ impl AudioState {
             loop_region,
             fade_in: options.fade_in,
             volume: options.volume,
-            pitch,
+            playback_rate,
             pan: options.pan,
             spatial,
         };

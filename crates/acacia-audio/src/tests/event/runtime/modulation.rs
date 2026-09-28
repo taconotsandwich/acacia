@@ -44,7 +44,7 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
             crate::SendTap::PreFader,
             gain(0.25).source,
         ),
-        Modulator::pitch(envelope(0.01, 0.2).source),
+        Modulator::playback_rate(envelope(0.01, 0.2).source),
         Modulator::volume(ModulatorSource::Sidechain {
             key_bus: BusId(42),
             attack: 0.01,
@@ -113,21 +113,24 @@ fn authored_modulation_starts_atomically_and_multiplies_parameter_automation() {
 fn event_pitch_modulation_reaches_new_and_existing_voices() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
-    let pitch = Modulator::pitch(gain(2.0).source);
-    let id = h.events.create(Arc::new(event(vec![pitch]))).unwrap();
+    let playback_rate = Modulator::playback_rate(gain(2.0).source);
+    let id = h
+        .events
+        .create(Arc::new(event(vec![playback_rate])))
+        .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     assert_level(&h.render(48), 1.0);
     h.tick();
     assert!((h.events.timeline_position(id) - 96.0 / 48_000.0).abs() < 1e-8);
     h.events
-        .set_modulator(id, 0, Some(Modulator::pitch(gain(0.5).source)))
+        .set_modulator(id, 0, Some(Modulator::playback_rate(gain(0.5).source)))
         .unwrap();
     h.tick();
     h.render(48);
     h.tick();
     assert!((h.events.timeline_position(id) - 120.0 / 48_000.0).abs() < 1e-8);
-    assert_eq!(h.events.instance(id).unwrap().pitch(), 1.0);
+    assert_eq!(h.events.instance(id).unwrap().playback_rate(), 1.0);
 }
 
 #[test]

@@ -12,14 +12,14 @@ pub enum LfoWaveform {
     Square,
 }
 
-/// Volume, pitch and sends multiply their base value. Effect parameters add
+/// Volume, playback rate and sends multiply their base value. Effect parameters add
 /// `amount * source` to their base value, clamped to the parameter's range.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum ModulationTarget {
     Volume,
-    Pitch,
+    PlaybackRate,
     /// Slots follow replacements of the same effect kind; a different kind or
     /// empty slot leaves the modulator running without changing an effect.
     EffectParameter {
@@ -50,9 +50,9 @@ impl Modulator {
         }
     }
 
-    pub fn pitch(source: ModulatorSource) -> Self {
+    pub fn playback_rate(source: ModulatorSource) -> Self {
         Self {
-            target: ModulationTarget::Pitch,
+            target: ModulationTarget::PlaybackRate,
             source,
         }
     }
@@ -106,7 +106,7 @@ impl Modulator {
             _ if self.source.bounds().0 < 0.0 => {
                 return Err(crate::AudioError::InvalidParameter {
                     name: "modulator",
-                    reason: "volume, pitch and send multipliers must be non-negative",
+                    reason: "volume, playback_rate and send multipliers must be non-negative",
                 });
             }
             _ => {}

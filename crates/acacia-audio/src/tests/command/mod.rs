@@ -129,14 +129,18 @@ fn audio_command_pause_resume_voice_fields() {
 }
 
 #[test]
-fn audio_command_set_voice_pitch_fields() {
-    let cmd = AudioCommand::SetVoicePitch {
+fn audio_command_set_voice_playback_rate_fields() {
+    let cmd = AudioCommand::SetVoicePlaybackRate {
         voice_id: VoiceId(3),
-        pitch: 1.5,
+        playback_rate: 1.5,
     };
-    if let AudioCommand::SetVoicePitch { voice_id, pitch } = cmd {
+    if let AudioCommand::SetVoicePlaybackRate {
+        voice_id,
+        playback_rate,
+    } = cmd
+    {
         assert_eq!(voice_id, VoiceId(3));
-        assert!((pitch - 1.5).abs() < f32::EPSILON);
+        assert!((playback_rate - 1.5).abs() < f32::EPSILON);
     } else {
         panic!("unexpected variant");
     }

@@ -11,7 +11,7 @@ mod modulation;
 mod start;
 mod time_stretch;
 
-const MIN_PITCH: f32 = 1.0 / 16.0;
+const MIN_PLAYBACK_RATE: f32 = 1.0 / 16.0;
 
 impl MixerEngine {
     #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
@@ -221,10 +221,13 @@ impl MixerEngine {
             | AudioCommand::SetVoiceModulator { .. }) => {
                 self.apply_voice_modulation_command(command)
             }
-            AudioCommand::SetVoicePitch { voice_id, pitch } => {
-                let max_pitch = self.render_limits.max_pitch;
+            AudioCommand::SetVoicePlaybackRate {
+                voice_id,
+                playback_rate,
+            } => {
+                let max_playback_rate = self.render_limits.max_playback_rate;
                 if let Some(voice) = self.voice_mut(&voice_id) {
-                    voice.pitch = clamp_pitch(pitch, max_pitch);
+                    voice.playback_rate = clamp_playback_rate(playback_rate, max_playback_rate);
                 }
             }
             AudioCommand::SetVoiceFadePoints {
@@ -287,18 +290,18 @@ impl MixerEngine {
             AudioCommand::UpdateVoice {
                 voice_id,
                 volume,
-                pitch,
+                playback_rate,
                 pan,
                 spatial,
             } => {
-                let max_pitch = self.render_limits.max_pitch;
+                let max_playback_rate = self.render_limits.max_playback_rate;
                 if let Some(voice) = self.voice_mut(&voice_id) {
                     let volume = sanitize_volume(volume);
                     if voice.volume != volume {
                         voice.volume = volume;
                         voice.volume_fade = FadeState::new_instant(volume);
                     }
-                    voice.pitch = clamp_pitch(pitch, max_pitch);
+                    voice.playback_rate = clamp_playback_rate(playback_rate, max_playback_rate);
                     voice.pan = sanitize_pan(pan);
                     let replaced = std::mem::replace(&mut voice.spatial, spatial);
                     if let Some(spatial) = replaced {
@@ -498,9 +501,9 @@ impl MixerEngine {
     }
 }
 
-fn clamp_pitch(pitch: f32, max_pitch: f32) -> f32 {
-    if pitch.is_finite() {
-        pitch.clamp(MIN_PITCH, max_pitch)
+fn clamp_playback_rate(playback_rate: f32, max_playback_rate: f32) -> f32 {
+    if playback_rate.is_finite() {
+        playback_rate.clamp(MIN_PLAYBACK_RATE, max_playback_rate)
     } else {
         1.0
     }
