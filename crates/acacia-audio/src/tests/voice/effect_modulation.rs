@@ -307,7 +307,7 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
         (8, DspEffectKind::Gain, 0, 1.0),
         (0, DspEffectKind::Gain, 1, 1.0),
         (0, DspEffectKind::Gain, 0, f32::NAN),
-        (0, DspEffectKind::Custom, 0, 1.0),
+        (0, DspEffectKind::Custom, 64, 1.0),
         (0, DspEffectKind::Limiter, dsp::Limiter::LOOKAHEAD_MS, 1.0),
     ] {
         assert!(

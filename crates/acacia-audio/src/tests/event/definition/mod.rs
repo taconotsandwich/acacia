@@ -95,6 +95,26 @@ fn invalid_event_text(error: AudioError) -> String {
 }
 
 #[test]
+fn custom_modulation_requires_installed_descriptors_not_event_templates() {
+    let mut event = footstep_event();
+    event.modulators.push(crate::Modulator::effect_parameter(
+        0,
+        crate::DspEffectKind::Custom,
+        0,
+        1.0,
+        crate::ModulatorSource::Random {
+            min: 1.0,
+            max: 1.0,
+            rate_hz: 0.0,
+            seed: 0,
+        },
+    ));
+    let error = invalid_event_text(event.validate().unwrap_err());
+    assert!(error.contains("modulators[0]"));
+    assert!(error.contains("installed custom effect"));
+}
+
+#[test]
 fn footstep_event_round_trips_through_the_binary_value_form() {
     let definition = footstep_event();
     let value = to_value(&definition).expect("definition serializes");

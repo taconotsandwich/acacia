@@ -147,7 +147,7 @@ public class AudioModulationTests
     {
         foreach (int slot in new[] { -1, 8, int.MaxValue })
             Assert.Throws<ArgumentOutOfRangeException>(() => AudioModulationTarget.EffectParameter(slot, AudioEffectType.Gain, 0, 1));
-        foreach (AudioEffectType kind in new[] { (AudioEffectType)255, AudioEffectType.Custom })
+        foreach (AudioEffectType kind in new[] { (AudioEffectType)255 })
             Assert.Throws<ArgumentOutOfRangeException>(() => AudioModulationTarget.EffectParameter(0, kind, 0, 1));
         foreach (int parameter in new[] { -1, 65536 })
             Assert.Throws<ArgumentOutOfRangeException>(() => AudioModulationTarget.EffectParameter(0, AudioEffectType.Gain, parameter, 1));
@@ -157,6 +157,20 @@ public class AudioModulationTests
         foreach (AudioModulationTarget target in new[] { AudioModulationTarget.Volume, AudioModulationTarget.PlaybackRate,
             AudioModulationTarget.SendLevel(new AudioBusId(9)) })
             Assert.Throws<ArgumentOutOfRangeException>(() => new AudioRandomModulator(-1, 1) { Target = target }.ToNative());
+    }
+
+    [Fact]
+    public void CustomEffectTargetsPreserveDynamicFloatParameterIndices()
+    {
+        AudioModulator definition = new AudioLfoModulator(AudioLfoWaveform.Saw, 2, -1, 1)
+        { Target = AudioModulationTarget.EffectParameter(7, AudioEffectType.Custom, 63, 0.5f), Combination = AudioModulationCombination.Add };
+        var native = definition.ToNative();
+        Assert.Equal((byte)AudioEffectType.Custom, native.TargetEffect);
+        Assert.Equal((ushort)63, native.TargetParameter);
+        Assert.Equal(definition, AudioModulator.FromNative(native));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioModulationTarget.EffectParameter(0, AudioEffectType.Custom, 64, 1));
+        Assert.Throws<InvalidOperationException>(() => new AudioVoice(42).SetModulator(0, definition));
+        Assert.Throws<InvalidOperationException>(() => new AudioBus(AudioBusId.Master).SetModulator(0, definition));
     }
 
     [Fact]

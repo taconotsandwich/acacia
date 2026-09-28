@@ -97,6 +97,12 @@ impl AudioState {
         self.modulator_voice(voice)?;
         if let Some(modulator) = modulator {
             modulator.validate()?;
+            modulator.validate_custom_target(|slot| {
+                self.tracked_voices[&voice].effects[slot]
+                    .as_ref()
+                    .filter(|effect| effect.kind == crate::DspEffectKind::Custom)
+                    .map(|effect| effect.parameters.as_ref())
+            })?;
             if let Some(action) = initial_control {
                 action.validate(modulator)?;
             }

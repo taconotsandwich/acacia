@@ -156,6 +156,10 @@ impl AudioEventDefinition {
         }
         for (index, modulator) in self.modulators.iter().enumerate() {
             nested_field(&format!("modulators[{index}]"), modulator.validate())?;
+            nested_field(
+                &format!("modulators[{index}]"),
+                modulator.validate_custom_target(|_| None),
+            )?;
         }
         self.initial_sends()?;
         if self.effects.len() > crate::dsp::chain::MAX_EFFECTS {

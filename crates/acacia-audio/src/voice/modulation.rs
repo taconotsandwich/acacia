@@ -167,13 +167,17 @@ impl Modulator {
             } => {
                 if slot >= crate::dsp::chain::MAX_EFFECTS
                     || !amount.is_finite()
-                    || kind.params().get(index).is_none()
+                    || if kind == crate::DspEffectKind::Custom {
+                        index >= crate::dsp::MAX_DSP_PARAMETERS
+                    } else {
+                        kind.params().get(index).is_none()
+                    }
                     || (kind == crate::DspEffectKind::Limiter
                         && index == crate::dsp::Limiter::LOOKAHEAD_MS)
                 {
                     return Err(crate::AudioError::InvalidParameter {
                         name: "effect modulator",
-                        reason: "requires slot 0..8, finite amount and a built-in parameter; latency-changing lookahead is not modulatable",
+                        reason: "requires slot 0..8, finite amount and a valid parameter index; latency-changing lookahead is not modulatable",
                     });
                 }
             }
@@ -184,6 +188,29 @@ impl Modulator {
                 });
             }
             _ => {}
+        }
+        Ok(())
+    }
+
+    pub(crate) fn validate_custom_target<'a>(
+        &self,
+        parameters: impl FnOnce(usize) -> Option<&'a [crate::DspParam]>,
+    ) -> Result<(), crate::AudioError> {
+        if let ModulationTarget::EffectParameter {
+            slot,
+            kind: crate::DspEffectKind::Custom,
+            index,
+            ..
+        } = self.target
+            && parameters(slot)
+                .and_then(|parameters| parameters.get(index))
+                .and_then(crate::DspParam::float_bounds)
+                .is_none()
+        {
+            return Err(crate::AudioError::InvalidParameter {
+                name: "custom effect modulator",
+                reason: "requires a float parameter on an installed custom effect",
+            });
         }
         Ok(())
     }

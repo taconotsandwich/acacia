@@ -34,6 +34,7 @@ impl AudioState {
         for (slot, modulator) in preset.modulators.iter().enumerate() {
             if let Some(modulator) = modulator {
                 modulator.validate()?;
+                modulator.validate_custom_target(|_| None)?;
             }
             prepared.modulators[slot] = *modulator;
         }

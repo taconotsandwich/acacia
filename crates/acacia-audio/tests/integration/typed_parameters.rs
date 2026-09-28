@@ -22,8 +22,8 @@ const BLANK: FfiAudioDspParam = FfiAudioDspParam {
     bool_default: 0,
 };
 
-#[path = "../support/typed_effect.rs"]
-mod fixture;
+#[path = "../../src/tests/support/typed_effect.rs"]
+pub(super) mod fixture;
 use fixture::TypedEffect;
 
 #[test]

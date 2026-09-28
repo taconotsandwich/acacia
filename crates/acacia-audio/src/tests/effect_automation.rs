@@ -7,6 +7,9 @@ mod order;
 #[path = "effect_automation/modulation_lifetime.rs"]
 mod modulation_lifetime;
 
+#[path = "effect_automation/custom_modulation.rs"]
+mod custom_modulation;
+
 struct Harness {
     audio: AudioState,
     mixer: AudioMixer,

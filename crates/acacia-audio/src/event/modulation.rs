@@ -78,6 +78,7 @@ impl AudioEvents {
         validate_slot(slot)?;
         if let Some(modulator) = modulator {
             modulator.validate()?;
+            modulator.validate_custom_target(|_| None)?;
         }
         let value = modulator.map(ModulatorSlot::new);
         self.voice_instance_mut(event)?.modulators[slot] = value;

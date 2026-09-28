@@ -100,6 +100,9 @@ mod bus;
 #[path = "modulation_lifetime.rs"]
 mod lifetime;
 
+#[path = "modulation_custom.rs"]
+mod custom;
+
 #[test]
 fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
     let (mut world, receiver) = super::support::voice_world();

@@ -1,8 +1,6 @@
 use super::*;
 
-#[path = "../../../tests/support/typed_effect.rs"]
-mod fixture;
-use fixture::TypedEffect;
+use crate::test_effect::TypedEffect;
 
 #[test]
 fn typed_updates_render_without_allocation_and_reclaim_data_off_thread() {

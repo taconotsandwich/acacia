@@ -29,8 +29,9 @@ public readonly record struct AudioModulationTarget
     public static AudioModulationTarget EffectParameter(int slot, AudioEffectType effect, int parameter, float amount)
     {
         AudioModulator.ValidateSlot(slot);
-        if (!Enum.IsDefined(effect) || effect == AudioEffectType.Custom) throw new ArgumentOutOfRangeException(nameof(effect));
-        if (parameter < 0 || parameter > ushort.MaxValue || (effect == AudioEffectType.Limiter && parameter == 1))
+        if (!Enum.IsDefined(effect)) throw new ArgumentOutOfRangeException(nameof(effect));
+        if (parameter < 0 || parameter > ushort.MaxValue || (effect == AudioEffectType.Limiter && parameter == 1)
+            || (effect == AudioEffectType.Custom && parameter >= 64))
             throw new ArgumentOutOfRangeException(nameof(parameter));
         RuntimeReferenceGuards.RequireFinite(amount, nameof(amount));
         return new(3, slot: slot, effect: effect, parameter: parameter, amount: amount);
