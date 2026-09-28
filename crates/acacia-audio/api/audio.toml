@@ -1269,7 +1269,9 @@ fields = [
     { name = "cone_outer_gain", type = "f32" },
     { name = "occlusion", type = "f32" },
     { name = "obstruction", type = "f32" },
-
+    { name = "tempo", type = "f32" },
+    { name = "transpose_semitones", type = "f32" },
+    { name = "time_stretch_quality", type = "u8" },
 ]
 
 [[functions]]

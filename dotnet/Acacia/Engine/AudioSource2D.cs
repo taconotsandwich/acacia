@@ -129,6 +129,25 @@ public sealed partial class AudioSource2D : Component2D
         }
     }
 
+    /// <summary>Initial tempo, transposition and quality for new voices. Change the returned voice to control an existing playback.</summary>
+    public AudioTimeStretchOptions TimeStretch
+    {
+        get
+        {
+            FfiAudioSource data = ReadData();
+            return new(data.Tempo, data.TransposeSemitones, (AudioTimeStretchQuality)data.TimeStretchQuality);
+        }
+        set
+        {
+            value.Validate();
+            FfiAudioSource data = ReadData();
+            data.Tempo = value.Tempo;
+            data.TransposeSemitones = value.TransposeSemitones;
+            data.TimeStretchQuality = (byte)value.Quality;
+            WriteData(in data);
+        }
+    }
+
     /// <summary>Default stereo pan for new voices played by this component.</summary>
     public float Pan
     {

@@ -565,6 +565,9 @@ struct acacia_audio_source {
     float cone_outer_gain;
     float occlusion;
     float obstruction;
+    float tempo;
+    float transpose_semitones;
+    uint8_t time_stretch_quality;
 };
 
 struct acacia_audio_bus_info {

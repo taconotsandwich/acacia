@@ -451,7 +451,9 @@ public class AudioApiTests
         Assert.Equal(0.4f, ffi.Occlusion);
         Assert.Equal(0.6f, ffi.Obstruction);
         Assert.Equal(24, Marshal.SizeOf<FfiAudioCone>());
-        Assert.Equal(48, Marshal.SizeOf<FfiAudioSource>());
+        Assert.Equal(60, Marshal.SizeOf<FfiAudioSource>());
+        Assert.Equal(48, Marshal.OffsetOf<FfiAudioSource>(nameof(FfiAudioSource.Tempo)).ToInt32());
+        Assert.Equal(56, Marshal.OffsetOf<FfiAudioSource>(nameof(FfiAudioSource.TimeStretchQuality)).ToInt32());
         Assert.Equal(27, Marshal.OffsetOf<FfiAudioSource>(nameof(FfiAudioSource.ConeEnabled)).ToInt32());
         Assert.Equal(40, Marshal.OffsetOf<FfiAudioSource>(nameof(FfiAudioSource.Occlusion)).ToInt32());
         Assert.Equal(40, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.ConeInnerAngle)).ToInt32());

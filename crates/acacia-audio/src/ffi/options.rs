@@ -97,6 +97,7 @@ pub(crate) fn resolve_play_options(
         resolved.bus = defaults.bus;
         resolved.volume = defaults.volume;
         resolved.playback_rate = defaults.playback_rate;
+        resolved.time_stretch = defaults.time_stretch;
         resolved.pan = defaults.pan;
         resolved.cone = defaults.cone;
         resolved.occlusion = defaults.occlusion;

@@ -13,6 +13,9 @@ pub struct AudioSourceSettings {
     pub bus: BusId,
     pub volume: f32,
     pub playback_rate: f32,
+    /// Initial processing settings for new voices. Live voices keep their
+    /// own tempo, transposition and prepared quality.
+    pub time_stretch: crate::TimeStretchOptions,
     pub pan: f32,
     pub min_distance: f32,
     pub max_distance: f32,
@@ -33,6 +36,7 @@ impl Default for AudioSourceSettings {
             bus: BusId(0),
             volume: 1.0,
             playback_rate: 1.0,
+            time_stretch: Default::default(),
             pan: 0.0,
             min_distance: 1.0,
             max_distance: 100.0,

@@ -1,11 +1,10 @@
-//! Audio sources: the 2D and 3D halves stay independent, and the deferred
-//! writes read through before they flush.
+//! Audio sources: the 2D and 3D halves stay independent. Settings writes live
+//! in `source_settings.rs`.
 
 use acacia_audio::ffi::{
-    acacia_audio_source2d_add, acacia_audio_source2d_get, acacia_audio_source2d_play,
-    acacia_audio_source2d_set, acacia_audio_source2d_stop_all, acacia_audio_source3d_add,
-    acacia_audio_source3d_get, acacia_audio_source3d_pause_all, acacia_audio_source3d_play,
-    acacia_audio_source3d_resume_all, acacia_audio_source3d_set, acacia_audio_source3d_stop_all,
+    acacia_audio_source2d_add, acacia_audio_source2d_play, acacia_audio_source2d_stop_all,
+    acacia_audio_source3d_add, acacia_audio_source3d_pause_all, acacia_audio_source3d_play,
+    acacia_audio_source3d_resume_all, acacia_audio_source3d_stop_all,
 };
 use acacia_audio::{
     AttenuationModel, AudioCommand, AudioSource2D, AudioSource3D, AudioSourceDomain,
@@ -13,18 +12,16 @@ use acacia_audio::{
 };
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_scripting_core::abi::Out;
-use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
-};
-use acacia_scripting_core::{FfiAudioSource, FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode};
 use glam::{Vec2, Vec3};
 
 use super::support::{
-    blank_source_data, kept, make_audio_handle, reset_dispatch_state, source_world,
-    source_world_with_queue_capacity, written,
+    kept, make_audio_handle, source_world, source_world_with_queue_capacity, written,
 };
+
+#[path = "source_settings.rs"]
+mod settings;
 
 /// Starts the entity's 3D source for `asset` with no spatializer, preset or markers.
 fn start3d(entity: FfiEntity, asset: u64, out: Out<'_, u32>) -> StatusCode {
@@ -72,26 +69,6 @@ fn play2d(entity: FfiEntity, asset: u64) -> Result<u32, StatusCode> {
     written(|out| start2d(entity, asset, out))
 }
 
-fn ffi_source_data() -> FfiAudioSource {
-    FfiAudioSource {
-        bus_id: 2,
-        volume: 0.8,
-        playback_rate: 1.2,
-        pan: -0.25,
-        min_distance: 4.0,
-        max_distance: 40.0,
-        falloff_model: 2,
-        loop_enabled: 1,
-        is_playing: 0,
-        cone_enabled: 0,
-        cone_inner_angle: 360.0,
-        cone_outer_angle: 360.0,
-        cone_outer_gain: 1.0,
-        occlusion: 0.0,
-        obstruction: 0.0,
-    }
-}
-
 fn key(entity: acacia_core::Entity, domain: AudioSourceDomain) -> AudioSourceKey {
     AudioSourceKey { entity, domain }
 }
@@ -111,136 +88,6 @@ fn source_add_creates_only_requested_domain() {
         assert_eq!(acacia_audio_source3d_add(source3d_entity), StatusCode::Ok);
         scope.with_mut(|world| assert!(world.get_component::<AudioSource3D>(source3d).is_some()));
         scope.with_mut(|world| assert!(world.get_component::<AudioSource2D>(source3d).is_none()));
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn source_set_missing_component_returns_not_found_for_both_domains() {
-    let (mut world, _rx) = source_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
-        let data = ffi_source_data();
-
-        assert_eq!(
-            acacia_audio_source3d_set(entity, Some(&data)),
-            StatusCode::ComponentNotFound
-        );
-        assert_eq!(
-            acacia_audio_source2d_set(entity, Some(&data)),
-            StatusCode::ComponentNotFound
-        );
-        assert_eq!(
-            acacia_audio_source3d_set(entity, None),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(peek_last_error(), "data: null pointer");
-        assert_eq!(
-            acacia_audio_source2d_get(entity, Out::null()),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(peek_last_error(), "out: null pointer");
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn deferred_source3d_set_reads_through_and_flushes() {
-    reset_dispatch_state();
-    let (mut world, _rx) = source_world();
-    enter_world(&mut world, |scope| {
-        let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
-        let e = acacia_core::Entity::from(entity);
-        let source = AudioSource3D {
-            settings: AudioSourceSettings {
-                volume: 0.2,
-                instances: vec![VoiceId(3)],
-                ..AudioSourceSettings::default()
-            },
-        };
-        scope.with_mut(|world| world.add_component(e, source));
-
-        enter_deferred();
-        begin_script_overlay();
-
-        let data = ffi_source_data();
-        assert_eq!(
-            acacia_audio_source3d_set(entity, Some(&data)),
-            StatusCode::Ok
-        );
-
-        let (status, out) = kept(blank_source_data(), |out| {
-            acacia_audio_source3d_get(entity, out)
-        });
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(out.volume, 0.8);
-        scope.with_mut(|world| {
-            assert_eq!(world.get_component::<AudioSource3D>(e).unwrap().volume, 0.2)
-        });
-
-        end_script_overlay();
-        exit_deferred();
-        scope.with_mut(flush_core_commands);
-
-        scope.with_mut(|world| {
-            let flushed = world.get_component::<AudioSource3D>(e).unwrap();
-            assert_eq!(flushed.volume, 0.8);
-            assert_eq!(flushed.instances, vec![VoiceId(3)]);
-        });
-
-        reset_dispatch_state();
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn deferred_source2d_set_reads_through_and_flushes() {
-    reset_dispatch_state();
-    let (mut world, _rx) = source_world();
-    enter_world(&mut world, |scope| {
-        let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
-        let e = acacia_core::Entity::from(entity);
-        let source = AudioSource2D {
-            settings: AudioSourceSettings {
-                volume: 0.25,
-                instances: vec![VoiceId(4)],
-                ..AudioSourceSettings::default()
-            },
-        };
-        scope.with_mut(|world| world.add_component(e, source));
-
-        enter_deferred();
-        begin_script_overlay();
-
-        let data = ffi_source_data();
-        assert_eq!(
-            acacia_audio_source2d_set(entity, Some(&data)),
-            StatusCode::Ok
-        );
-
-        let (status, out) = kept(blank_source_data(), |out| {
-            acacia_audio_source2d_get(entity, out)
-        });
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(out.volume, 0.8);
-        scope.with_mut(|world| {
-            assert_eq!(
-                world.get_component::<AudioSource2D>(e).unwrap().volume,
-                0.25
-            );
-        });
-
-        end_script_overlay();
-        exit_deferred();
-        scope.with_mut(flush_core_commands);
-
-        scope.with_mut(|world| {
-            let flushed = world.get_component::<AudioSource2D>(e).unwrap();
-            assert_eq!(flushed.volume, 0.8);
-            assert_eq!(flushed.instances, vec![VoiceId(4)]);
-        });
-
-        reset_dispatch_state();
     })
     .expect("no world is bound");
 }

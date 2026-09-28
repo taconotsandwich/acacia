@@ -143,3 +143,31 @@ fn playback_time_stretch_options_have_explicit_flags_and_validate_the_quality() 
         TimeStretchOptions::default()
     );
 }
+
+#[test]
+fn source_processing_defaults_can_be_overridden_with_explicit_unity_options() {
+    let source = crate::AudioSourceSettings {
+        time_stretch: TimeStretchOptions {
+            tempo: 0.75,
+            transpose_semitones: 7.0,
+            quality: TimeStretchQuality::LowLatency,
+        },
+        ..Default::default()
+    };
+    let inherited = resolve_play_options(None, &[], None, &[], Some(&source), false).unwrap();
+    assert_eq!(inherited.time_stretch, source.time_stretch);
+    let mut explicit = FfiAudioPlayOptions::default();
+    assert_eq!(
+        resolve_play_options(Some(&explicit), &[], None, &[], Some(&source), false)
+            .unwrap()
+            .time_stretch,
+        source.time_stretch
+    );
+    explicit.flags = 1 << 15;
+    explicit.tempo = 1.0;
+    explicit.time_stretch_quality = 1;
+    let override_options =
+        resolve_play_options(Some(&explicit), &[], None, &[], Some(&source), false).unwrap();
+    assert_eq!(override_options.time_stretch, TimeStretchOptions::default());
+    assert_eq!(source.time_stretch.tempo, 0.75);
+}

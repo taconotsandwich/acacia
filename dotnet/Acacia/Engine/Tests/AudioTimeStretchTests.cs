@@ -6,6 +6,23 @@ namespace Acacia.Engine.Tests;
 public sealed class AudioTimeStretchTests
 {
     [Fact]
+    public void SourceDefaultsRejectInvalidProcessingBeforeNativeAccess()
+    {
+        var entity = new EntityRef(new Entity { Bits = 1 });
+        var source2D = new AudioSource2D(entity);
+        var source3D = new AudioSource3D(entity);
+        foreach (var options in new[] {
+            new AudioTimeStretchOptions(0, 0, AudioTimeStretchQuality.Balanced),
+            new AudioTimeStretchOptions(1, float.NaN, AudioTimeStretchQuality.Balanced),
+            new AudioTimeStretchOptions(1, 0, (AudioTimeStretchQuality)255),
+        })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => source2D.TimeStretch = options);
+            Assert.Throws<ArgumentOutOfRangeException>(() => source3D.TimeStretch = options);
+        }
+    }
+
+    [Fact]
     public void PlayOptionsMarshalIndependentTempoTranspositionAndQuality()
     {
         var defaults = new AudioTimeStretchOptions();

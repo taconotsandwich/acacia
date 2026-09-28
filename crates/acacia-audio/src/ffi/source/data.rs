@@ -14,6 +14,18 @@ fn source_cone(data: FfiAudioSource) -> Option<crate::DirectionalCone> {
     })
 }
 
+fn source_time_stretch(
+    data: FfiAudioSource,
+) -> Result<crate::TimeStretchOptions, crate::AudioError> {
+    let options = crate::TimeStretchOptions {
+        tempo: data.tempo,
+        transpose_semitones: data.transpose_semitones,
+        quality: crate::TimeStretchQuality::try_from(data.time_stretch_quality)?,
+    };
+    options.validate()?;
+    Ok(options)
+}
+
 fn attenuation_model_to_ffi(model: &AttenuationModel) -> u8 {
     match model {
         AttenuationModel::Linear => 0,
@@ -71,6 +83,9 @@ pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(
                     bus_id: source.bus.0,
                     volume: source.volume,
                     playback_rate: source.playback_rate,
+                    tempo: source.time_stretch.tempo,
+                    transpose_semitones: source.time_stretch.transpose_semitones,
+                    time_stretch_quality: source.time_stretch.quality as u8,
                     pan: source.pan,
                     min_distance: source.min_distance,
                     max_distance: source.max_distance,
@@ -103,6 +118,7 @@ pub(super) fn apply_source_data(source: &mut AudioSourceSettings, data: FfiAudio
     source.volume = data.volume;
     source.bus = crate::BusId(data.bus_id);
     source.playback_rate = data.playback_rate;
+    source.time_stretch = source_time_stretch(data).expect("validated source processing options");
     source.pan = data.pan;
     source.min_distance = data.min_distance;
     source.max_distance = data.max_distance;
@@ -121,6 +137,9 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
     };
     if data.cone_enabled > 1 {
         return crate::ffi::value::invalid("source cone_enabled must be 0 or 1");
+    }
+    if let Err(error) = source_time_stretch(data) {
+        return crate::ffi::status_from_audio_error(error);
     }
     if let Err(error) = source_cone(data)
         .map_or(Ok(()), crate::DirectionalCone::validate)

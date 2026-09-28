@@ -369,6 +369,9 @@ internal struct FfiAudioSource
     public float ConeOuterGain;
     public float Occlusion;
     public float Obstruction;
+    public float Tempo;
+    public float TransposeSemitones;
+    public byte TimeStretchQuality;
 }
 
 #endif

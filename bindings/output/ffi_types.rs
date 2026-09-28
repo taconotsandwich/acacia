@@ -373,6 +373,9 @@ pub struct FfiAudioSource {
     pub cone_outer_gain: f32,
     pub occlusion: f32,
     pub obstruction: f32,
+    pub tempo: f32,
+    pub transpose_semitones: f32,
+    pub time_stretch_quality: u8,
 }
 
 #[repr(C)]

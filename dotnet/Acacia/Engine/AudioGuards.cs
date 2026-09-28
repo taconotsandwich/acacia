@@ -110,6 +110,7 @@ internal static class AudioGuards
     {
         RequireNonNegative(data.Volume, $"{name}.{nameof(FfiAudioSource.Volume)}");
         RequirePositive(data.PlaybackRate, $"{name}.{nameof(FfiAudioSource.PlaybackRate)}");
+        new AudioTimeStretchOptions(data.Tempo, data.TransposeSemitones, (AudioTimeStretchQuality)data.TimeStretchQuality).Validate();
         RequirePan(data.Pan, $"{name}.{nameof(FfiAudioSource.Pan)}");
         RequireAttenuation(
             new AudioAttenuation

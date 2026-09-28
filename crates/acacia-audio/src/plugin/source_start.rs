@@ -137,6 +137,7 @@ fn update_source(
         bus: source.bus,
         volume: source.volume,
         playback_rate: source.playback_rate,
+        time_stretch: source.time_stretch,
         pan: source.pan,
         looping: source.loop_enabled,
         attenuation: Some(Attenuation {

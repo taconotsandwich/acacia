@@ -56,6 +56,21 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             field("Bus", "Bus", desc::FieldType::U32),
             field("Volume", "Volume", desc::FieldType::F32),
             field("PlaybackRate", "Playback Rate", desc::FieldType::F32),
+            field("Tempo", "Tempo", desc::FieldType::F32),
+            field(
+                "TransposeSemitones",
+                "Transpose Semitones",
+                desc::FieldType::F32,
+            ),
+            field(
+                "TimeStretchQuality",
+                "Time Stretch Quality",
+                desc::enum_field_type!(vec![
+                    "LowLatency".to_string(),
+                    "Balanced".to_string(),
+                    "HighQuality".to_string(),
+                ]),
+            ),
             field("Pan", "Pan", desc::FieldType::F32),
             field("ConeEnabled", "Directional Cone", desc::FieldType::Bool),
             field("ConeInnerAngle", "Inner Angle", desc::FieldType::F32),
@@ -92,6 +107,25 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             Value::Float(value.playback_rate as f64),
         );
         table.insert("Pan".to_string(), Value::Float(value.pan as f64));
+        table.insert(
+            "Tempo".into(),
+            Value::Float(f64::from(value.time_stretch.tempo)),
+        );
+        table.insert(
+            "TransposeSemitones".into(),
+            Value::Float(f64::from(value.time_stretch.transpose_semitones)),
+        );
+        table.insert(
+            "TimeStretchQuality".into(),
+            Value::String(
+                match value.time_stretch.quality {
+                    crate::TimeStretchQuality::LowLatency => "LowLatency",
+                    crate::TimeStretchQuality::Balanced => "Balanced",
+                    crate::TimeStretchQuality::HighQuality => "HighQuality",
+                }
+                .into(),
+            ),
+        );
         table.insert("ConeEnabled".into(), Value::Boolean(value.cone.is_some()));
         let cone = value.cone.unwrap_or_default();
         for (key, value) in [
@@ -139,6 +173,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             bus: BusId(u32_field(component, table, "Bus", 0)?),
             volume: f32_field(component, table, "Volume", 1.0)?,
             playback_rate: f32_field(component, table, "PlaybackRate", 1.0)?,
+            time_stretch: time_stretch_field(component, table)?,
             pan: f32_field(component, table, "Pan", 0.0)?,
             min_distance: f32_field(component, table, "MinDistance", 1.0)?,
             max_distance: f32_field(component, table, "MaxDistance", 100.0)?,
@@ -169,6 +204,32 @@ fn field(
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
+}
+
+fn time_stretch_field(
+    component: &str,
+    table: &Table,
+) -> Result<crate::TimeStretchOptions, NodeError> {
+    let quality = match string_field(component, table, "TimeStretchQuality", "Balanced")? {
+        "LowLatency" => crate::TimeStretchQuality::LowLatency,
+        "Balanced" => crate::TimeStretchQuality::Balanced,
+        "HighQuality" => crate::TimeStretchQuality::HighQuality,
+        other => {
+            return Err(component_error(
+                component,
+                format!("invalid TimeStretchQuality '{other}'"),
+            ));
+        }
+    };
+    let options = crate::TimeStretchOptions {
+        tempo: f32_field(component, table, "Tempo", 1.0)?,
+        transpose_semitones: f32_field(component, table, "TransposeSemitones", 0.0)?,
+        quality,
+    };
+    options
+        .validate()
+        .map_err(|error| component_error(component, error.to_string()))?;
+    Ok(options)
 }
 
 fn attenuation_model_to_str(model: &AttenuationModel) -> &'static str {

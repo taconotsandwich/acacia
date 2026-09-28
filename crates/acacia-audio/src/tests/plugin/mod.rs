@@ -215,6 +215,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
                 bus: crate::BusId(2),
                 volume: 0.7,
                 playback_rate: 1.25,
+                time_stretch: Default::default(),
                 pan: -0.2,
                 min_distance: 2.0,
                 max_distance: 30.0,

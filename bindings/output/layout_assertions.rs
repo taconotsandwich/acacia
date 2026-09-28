@@ -193,7 +193,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioCaptureStatus, finished) == 16);
     assert!(std::mem::offset_of!(FfiAudioCaptureStatus, has_error) == 17);
     assert!(std::mem::offset_of!(FfiAudioCaptureStatus, paused) == 18);
-    assert!(std::mem::size_of::<FfiAudioSource>() == 48);
+    assert!(std::mem::size_of::<FfiAudioSource>() == 60);
     assert!(std::mem::offset_of!(FfiAudioSource, bus_id) == 0);
     assert!(std::mem::offset_of!(FfiAudioSource, volume) == 4);
     assert!(std::mem::offset_of!(FfiAudioSource, playback_rate) == 8);
@@ -209,6 +209,9 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioSource, cone_outer_gain) == 36);
     assert!(std::mem::offset_of!(FfiAudioSource, occlusion) == 40);
     assert!(std::mem::offset_of!(FfiAudioSource, obstruction) == 44);
+    assert!(std::mem::offset_of!(FfiAudioSource, tempo) == 48);
+    assert!(std::mem::offset_of!(FfiAudioSource, transpose_semitones) == 52);
+    assert!(std::mem::offset_of!(FfiAudioSource, time_stretch_quality) == 56);
     assert!(std::mem::size_of::<FfiAudioBusInfo>() == 16);
     assert!(std::mem::offset_of!(FfiAudioBusInfo, id) == 0);
     assert!(std::mem::offset_of!(FfiAudioBusInfo, parent) == 4);

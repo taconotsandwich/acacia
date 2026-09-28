@@ -40,6 +40,11 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
                 play_on_start: true,
                 volume: 0.3,
                 playback_rate: 1.5,
+                time_stretch: crate::TimeStretchOptions {
+                    tempo: 0.75,
+                    transpose_semitones: 7.0,
+                    quality: crate::TimeStretchQuality::LowLatency,
+                },
                 pan: -0.25,
                 loop_enabled: true,
                 min_distance: 3.0,
@@ -64,6 +69,14 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
         (0.3, 1.5, -0.25)
     );
     assert!(start.looping);
+    assert_eq!(
+        start.time_stretch.as_ref().unwrap().options,
+        crate::TimeStretchOptions {
+            tempo: 0.75,
+            transpose_semitones: 7.0,
+            quality: crate::TimeStretchQuality::LowLatency,
+        }
+    );
     let spatial = start.spatial.unwrap();
     assert_eq!((spatial.min_distance, spatial.max_distance), (3.0, 42.0));
     assert_eq!(
