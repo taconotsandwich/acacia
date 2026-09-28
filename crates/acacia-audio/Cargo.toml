@@ -131,6 +131,10 @@ objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["A
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "=0.22.4"
 
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "=0.62.2", features = ["Win32_Media_Audio", "Win32_System_Com"] }
+windows-core = "=0.62.2"
+
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 cpal = { workspace = true, features = ["wasm-bindgen"] }
 wasm-bindgen.workspace = true

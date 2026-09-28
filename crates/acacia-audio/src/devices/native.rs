@@ -140,6 +140,10 @@ impl Watcher {
                 let _notifications = super::macos::Notifications::new(std::thread::current())
                     .map_err(|error| eprintln!("{error}; using device polling"))
                     .ok();
+                #[cfg(target_os = "windows")]
+                let _notifications = super::windows::Notifications::new(std::thread::current())
+                    .map_err(|error| eprintln!("{error}; using device polling"))
+                    .ok();
                 while !stopping.load(Ordering::Acquire) {
                     // A host that fails to answer keeps the last good list.
                     if let Ok(devices) = enumerate() {

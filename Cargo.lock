@@ -316,6 +316,8 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+ "windows",
+ "windows-core 0.62.2",
 ]
 
 [[package]]
