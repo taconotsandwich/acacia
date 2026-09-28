@@ -5,9 +5,11 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{NSObjectProtocol, ProtocolObject};
 use objc2_avf_audio::{
-    AVAudioSession, AVAudioSessionInterruptionNotification, AVAudioSessionInterruptionOptionKey,
-    AVAudioSessionInterruptionOptions, AVAudioSessionInterruptionType,
-    AVAudioSessionInterruptionTypeKey,
+    AVAudioSession, AVAudioSessionCategoryOptions, AVAudioSessionInterruptionNotification,
+    AVAudioSessionInterruptionOptionKey, AVAudioSessionInterruptionOptions,
+    AVAudioSessionInterruptionType, AVAudioSessionInterruptionTypeKey,
+    AVAudioSessionMediaServicesWereLostNotification,
+    AVAudioSessionMediaServicesWereResetNotification,
 };
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSNumber, NSString};
 
@@ -29,17 +31,14 @@ impl Controller {
             "acacia-audio-session",
             move || Ok((Observer::new(session, resume_requests)?, (), incoming)),
             |_, (): ()| {},
-            move |_, revision| {
+            move |observer, revision| {
                 let Some(session) = active.upgrade() else {
                     return;
                 };
-                if !session.resume_pending(revision) {
+                let Some(reset) = session.resume_pending(revision) else {
                     return;
-                }
-                // SAFETY: AVAudioSession's shared instance and activation are
-                // thread-safe. Activation stays off the game and render threads.
-                let result = unsafe { AVAudioSession::sharedInstance().setActive_error(true) }
-                    .map_err(|error| format!("audio session activation: {error}"));
+                };
+                let result = observer.activate(reset);
                 session.complete_resume(revision, result);
             },
         )?;
@@ -76,18 +75,35 @@ fn queue_activation(
     })
 }
 
-struct Observer(Retained<ProtocolObject<dyn NSObjectProtocol>>);
+struct Observer {
+    tokens: Vec<Retained<ProtocolObject<dyn NSObjectProtocol>>>,
+    category: Retained<NSString>,
+    mode: Retained<NSString>,
+    options: AVAudioSessionCategoryOptions,
+}
 
 impl Observer {
     fn new(
         session: Weak<Session>,
         requests: crossbeam_channel::Sender<u64>,
     ) -> Result<Self, String> {
+        // SAFETY: the shared session and its configuration getters are thread-safe.
+        let audio = unsafe { AVAudioSession::sharedInstance() };
+        // SAFETY: the configuration getters only read the thread-safe shared session.
+        let (category, mode, options) =
+            unsafe { (audio.category(), audio.mode(), audio.categoryOptions()) };
+        let mut observer = Self {
+            tokens: Vec::new(),
+            category,
+            mode,
+            options,
+        };
+        let interrupted_session = session.clone();
         // SAFETY: the framework owns notification constants for the process lifetime.
         let name = unsafe { AVAudioSessionInterruptionNotification }
             .ok_or("audio session interruption notification unavailable")?;
-        let callback = RcBlock::new(move |notification: NonNull<NSNotification>| {
-            let Some(session) = session.upgrade() else {
+        observer.observe(name, move |notification| {
+            let Some(session) = interrupted_session.upgrade() else {
                 return;
             };
             // SAFETY: NotificationCenter supplies a live notification for this call.
@@ -113,16 +129,60 @@ impl Observer {
                 _ => {}
             }
         });
+        let lost_session = session.clone();
+        // SAFETY: the framework owns notification constants for the process lifetime.
+        let lost = unsafe { AVAudioSessionMediaServicesWereLostNotification }
+            .ok_or("audio media-service loss notification unavailable")?;
+        observer.observe(lost, move |_| {
+            if let Some(session) = lost_session.upgrade() {
+                session.media_services_lost();
+            }
+        });
+        // SAFETY: the framework owns notification constants for the process lifetime.
+        let reset = unsafe { AVAudioSessionMediaServicesWereResetNotification }
+            .ok_or("audio media-service reset notification unavailable")?;
+        observer.observe(reset, move |_| {
+            if let Some(session) = session.upgrade() {
+                session.media_services_reset();
+            }
+        });
+        Ok(observer)
+    }
+
+    fn observe(&mut self, name: &NSString, callback: impl Fn(NonNull<NSNotification>) + 'static) {
+        let callback = RcBlock::new(callback);
         // SAFETY: the center copies the block. Its captures are thread-safe and
         // retain only a weak session reference; the observer is removed on drop.
-        Ok(Self(unsafe {
+        self.tokens.push(unsafe {
             NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
                 Some(name),
                 None,
                 None,
                 &callback,
             )
-        }))
+        });
+    }
+
+    fn activate(&self, reset: bool) -> Result<(), String> {
+        // SAFETY: configuration and activation run on the session owner thread.
+        let audio = unsafe { AVAudioSession::sharedInstance() };
+        if reset {
+            if crate::input::ios::processing::restore_session()
+                .map_err(|error| error.to_string())?
+            {
+                return Ok(());
+            }
+            // SAFETY: restoring the configuration read at startup runs on the
+            // session owner thread.
+            unsafe {
+                audio.setCategory_mode_options_error(&self.category, &self.mode, self.options)
+            }
+            .map_err(|error| format!("audio session restoration: {error}"))?;
+        }
+        // SAFETY: activation runs on the session owner thread, off the game and
+        // render threads.
+        unsafe { audio.setActive_error(true) }
+            .map_err(|error| format!("audio session activation: {error}"))
     }
 }
 
@@ -133,7 +193,9 @@ fn number(notification: &NSNotification, key: Option<&NSString>) -> Option<usize
 
 impl Drop for Observer {
     fn drop(&mut self) {
-        // SAFETY: this is the opaque token returned by this notification center.
-        unsafe { NSNotificationCenter::defaultCenter().removeObserver(self.0.as_ref()) };
+        for token in &self.tokens {
+            // SAFETY: this is an opaque token returned by this notification center.
+            unsafe { NSNotificationCenter::defaultCenter().removeObserver(token.as_ref()) };
+        }
     }
 }

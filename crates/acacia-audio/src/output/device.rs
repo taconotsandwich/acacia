@@ -21,6 +21,8 @@ pub(super) fn report_current_error() {
 pub(super) struct DeviceConsumer {
     consumer: Mutex<Playback>,
     active: AtomicU64,
+    device_epoch: AtomicU64,
+    session: Arc<crate::session::Session>,
     pub(super) format: crate::AudioPcmFormat,
     diagnostics: AudioDiagnostics,
 }
@@ -34,6 +36,7 @@ impl DeviceConsumer {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn has_error(&self) -> bool {
         self.active.load(Ordering::Acquire) & 1 != 0
+            || self.device_epoch.load(Ordering::Acquire) != self.session.device_epoch()
     }
 
     #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -45,6 +48,7 @@ impl DeviceConsumer {
         consumer: prepared::PreparedConsumer,
         format: crate::AudioPcmFormat,
         diagnostics: AudioDiagnostics,
+        session: Arc<crate::session::Session>,
     ) -> Arc<Self> {
         Arc::new(Self {
             consumer: Mutex::new(Playback {
@@ -52,6 +56,8 @@ impl DeviceConsumer {
                 cursor: convert::OutputCursor::new(format.channels),
             }),
             active: AtomicU64::new(0),
+            device_epoch: AtomicU64::new(session.device_epoch()),
+            session,
             format,
             diagnostics,
         })
@@ -59,7 +65,7 @@ impl DeviceConsumer {
 
     fn render(&self, port: u64, adapter: &mut convert::FormatAdapter, output: &mut [f32]) -> usize {
         output.fill(0.0);
-        if self.active.load(Ordering::Acquire) >> 1 != port {
+        if !self.current(port) {
             return 0;
         }
         let mut consumer = match self.consumer.try_lock() {
@@ -69,15 +75,21 @@ impl DeviceConsumer {
                 return output.len() / usize::from(adapter.destination.channels);
             }
         };
-        if self.active.load(Ordering::Acquire) >> 1 != port {
+        if !self.current(port) {
             return 0;
         }
         let Playback { consumer, cursor } = &mut *consumer;
         adapter.render(consumer, cursor, output)
     }
 
-    fn activate(&self, port: u64) {
+    fn current(&self, port: u64) -> bool {
+        self.active.load(Ordering::Acquire) == port << 1
+            && self.device_epoch.load(Ordering::Acquire) == self.session.device_epoch()
+    }
+
+    fn activate(&self, port: u64, epoch: u64) {
         let _consumer = self.consumer.lock().unwrap_or_else(PoisonError::into_inner);
+        self.device_epoch.store(epoch, Ordering::Release);
         self.active.store(port << 1, Ordering::Release);
     }
 
@@ -111,14 +123,33 @@ impl DeviceConsumer {
 }
 
 pub(super) struct DeviceStream {
-    pub(super) stream: OutputStream,
+    stream: Option<OutputStream>,
     port: u64,
+    pub(super) epoch: u64,
     failed: Arc<AtomicBool>,
     #[cfg(not(target_arch = "wasm32"))]
     source_frames: usize,
 }
 
 impl DeviceStream {
+    pub(super) fn pause(&self) {
+        if let Some(stream) = &self.stream {
+            let _ = stream.pause();
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn stream(&self) -> &cpal::Stream {
+        self.stream.as_ref().expect("web streams are never retired")
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn retire(&mut self, consumer: &DeviceConsumer) {
+        self.failed.store(true, Ordering::Release);
+        consumer.report_error(self.port);
+        self.stream.take();
+    }
+
     #[cfg(target_arch = "wasm32")]
     pub(super) fn has_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
@@ -129,10 +160,11 @@ impl DeviceStream {
         if self.failed.load(Ordering::Acquire) {
             return;
         }
+        let Some(stream) = &self.stream else { return };
         let result = if suspended {
-            self.stream.pause()
+            stream.pause()
         } else {
-            self.stream.play()
+            stream.play()
         };
         if let Err(error) = result {
             eprintln!("audio stream lifecycle error: {error}");
@@ -142,14 +174,19 @@ impl DeviceStream {
     }
 
     pub(super) fn start(&self, consumer: &DeviceConsumer) -> Result<(), String> {
+        if self.epoch != consumer.session.device_epoch() || consumer.session.suspended() {
+            return Err("audio session changed while opening output".into());
+        }
         #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         self.stream
+            .as_ref()
+            .ok_or("audio output has been retired")?
             .play()
             .map_err(|e| format!("failed to start audio stream: {e}"))?;
         if self.failed.load(Ordering::Acquire) {
             return Err("audio stream failed during startup".into());
         }
-        consumer.activate(self.port);
+        consumer.activate(self.port, self.epoch);
         ACTIVE_OUTPUT.store(self.port << 1, Ordering::Release);
         if self.failed.load(Ordering::Acquire) {
             consumer.report_error(self.port);
@@ -165,6 +202,7 @@ pub(super) fn build_stream(
     config: cpal::StreamConfig,
     consumer: Arc<DeviceConsumer>,
 ) -> Result<DeviceStream, cpal::Error> {
+    let epoch = consumer.session.device_epoch();
     let port = NEXT_PORT
         .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
             value.checked_add(1).filter(|next| *next <= u64::MAX >> 1)
@@ -214,8 +252,9 @@ pub(super) fn build_stream(
         },
     )?;
     Ok(DeviceStream {
-        stream,
+        stream: Some(stream),
         port,
+        epoch,
         failed,
         #[cfg(not(target_arch = "wasm32"))]
         source_frames,
@@ -325,6 +364,9 @@ impl AudioOutputStream {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
             let previous = previous | u64::from(self._stream.failed.load(Ordering::Acquire));
+            self.consumer
+                .device_epoch
+                .store(self._stream.epoch, Ordering::Release);
             self.consumer.active.store(previous, Ordering::Release);
             ACTIVE_OUTPUT.store(previous, Ordering::Release);
             return Err(error);

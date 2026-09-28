@@ -278,6 +278,7 @@ fn build_output_attempt(
             channels: channels as u16,
         },
         diagnostics,
+        clock.session.clone(),
     );
     #[cfg(not(target_arch = "wasm32"))]
     let renderer = RenderWorker::start(producer, consumer.clone())?;
@@ -536,7 +537,7 @@ fn web_output_host(default: cpal::Host) -> cpal::Host {
 
 impl Drop for AudioOutputStream {
     fn drop(&mut self) {
-        let _ = self._stream.stream.pause();
+        self._stream.pause();
         self.renderer.shutdown();
     }
 }

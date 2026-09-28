@@ -6,7 +6,7 @@ use objc2_avf_audio::{
 
 use crate::AudioError;
 
-pub(super) mod processing;
+pub(crate) mod processing;
 
 /// Switch the shared audio session to a category that permits recording.
 ///
@@ -18,7 +18,7 @@ pub(super) mod processing;
 /// receiver, and Bluetooth headsets may supply the microphone. cpal reports
 /// any route change iOS posts for the new category as a stream error, so an
 /// output stream that is already running may rebuild itself once.
-pub(super) fn prepare_session() -> Result<(), AudioError> {
+pub(super) fn configure_session() -> Result<(), AudioError> {
     // SAFETY: the shared session is a process-wide singleton owned by
     // AVFoundation, and both calls are thread-safe Objective-C messages whose
     // only pointer argument is the category constant the framework exports.
@@ -32,9 +32,6 @@ pub(super) fn prepare_session() -> Result<(), AudioError> {
         session
             .setCategory_withOptions_error(category, options)
             .map_err(|error| AudioError::Device(format!("audio session category: {error}")))?;
-        session
-            .setActive_error(true)
-            .map_err(|error| AudioError::Device(format!("audio session activation: {error}")))?;
     }
     Ok(())
 }

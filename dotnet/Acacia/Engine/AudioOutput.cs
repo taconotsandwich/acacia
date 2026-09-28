@@ -7,6 +7,8 @@ public enum AudioSessionState : byte
     Interrupted = 1,
     ResumeRequired = 2,
     Resuming = 3,
+    /// <summary>The platform media service is unavailable; wait for ResumeRequired before requesting activation.</summary>
+    Unavailable = 4,
 }
 
 /// <summary>The device an open output runs on and the format it delivers; <see cref="DeviceId"/> is empty when the host reports none.</summary>
@@ -22,7 +24,7 @@ public static unsafe partial class Audio
         get
         {
             int state = NativeMethods.acacia_audio_get_session_state();
-            if (state < 0 || state > (int)AudioSessionState.Resuming)
+            if (state < 0 || state > (int)AudioSessionState.Unavailable)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio session state read failed"));
             return (AudioSessionState)state;
         }

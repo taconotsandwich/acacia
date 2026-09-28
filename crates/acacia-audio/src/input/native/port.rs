@@ -9,8 +9,9 @@ use super::super::timestamp::CaptureTimestamp;
 pub(super) struct CapturePort {
     writer: Mutex<(CaptureWriter, u64)>,
     pub(super) shared: Arc<CaptureShared>,
-    session: Arc<crate::session::Session>,
+    pub(super) session: Arc<crate::session::Session>,
     active: AtomicU64,
+    device_epoch: AtomicU64,
     next: AtomicU64,
     errors: crossbeam_channel::Sender<(u64, cpal::Error)>,
     pending_errors: crossbeam_channel::Receiver<(u64, cpal::Error)>,
@@ -27,6 +28,7 @@ impl CapturePort {
         Arc::new(Self {
             shared: writer.shared(),
             writer: Mutex::new((writer, session.capture_epoch())),
+            device_epoch: AtomicU64::new(session.device_epoch()),
             session,
             active: AtomicU64::new(0),
             next: AtomicU64::new(1),
@@ -44,9 +46,10 @@ impl CapturePort {
             .expect("capture port identity space exhausted")
     }
 
-    pub(super) fn activate(&self, id: u64) {
+    pub(super) fn activate(&self, id: u64, epoch: u64) {
         let _writer = self.writer.lock().unwrap_or_else(PoisonError::into_inner);
         self.take_error();
+        self.device_epoch.store(epoch, Ordering::Release);
         self.active.store(id << 2, Ordering::Release);
     }
 
@@ -61,6 +64,11 @@ impl CapturePort {
 
     pub(super) fn invalidated(&self) -> bool {
         self.active.load(Ordering::Acquire) & 1 != 0
+            || self.device_epoch() != self.session.device_epoch()
+    }
+
+    pub(super) fn device_epoch(&self) -> u64 {
+        self.device_epoch.load(Ordering::Acquire)
     }
 
     pub(super) fn terminal(&self) -> bool {
@@ -81,14 +89,18 @@ impl CapturePort {
     }
 
     pub(super) fn write(&self, id: u64, samples: &[f32], timestamp: CaptureTimestamp) {
-        if self.active.load(Ordering::Acquire) != id << 2 {
+        if self.active.load(Ordering::Acquire) != id << 2
+            || self.device_epoch() != self.session.device_epoch()
+        {
             return;
         }
         let Ok(mut writer) = self.writer.try_lock() else {
             self.shared.report_discontinuity(true);
             return;
         };
-        if self.active.load(Ordering::Acquire) != id << 2 {
+        if self.active.load(Ordering::Acquire) != id << 2
+            || self.device_epoch() != self.session.device_epoch()
+        {
             return;
         }
         let (writer, epoch) = &mut *writer;
@@ -96,15 +108,18 @@ impl CapturePort {
     }
 
     pub(super) fn error(&self, id: u64, error: cpal::Error) {
-        if self.active.load(Ordering::Acquire) >> 2 != id {
+        if self.active.load(Ordering::Acquire) >> 2 != id
+            || self.device_epoch() != self.session.device_epoch()
+        {
             return;
         }
         if crate::output::requires_rebuild(error.kind()) {
-            let flag = if error.kind() == cpal::ErrorKind::StreamInvalidated {
-                1
-            } else {
-                2
-            };
+            let flag =
+                if error.kind() == cpal::ErrorKind::StreamInvalidated || self.session.suspended() {
+                    1
+                } else {
+                    2
+                };
             // Compare both identity and failure bits. Only the first failure
             // from the active stream wakes recovery; later old errors are inert.
             if self

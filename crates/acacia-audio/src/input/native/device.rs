@@ -49,6 +49,7 @@ fn build(
     capture: Arc<port::CapturePort>,
 ) -> Result<Stream, cpal::Error> {
     let id = capture.next_id();
+    let epoch = capture.session.device_epoch();
     let writer = capture.clone();
     let errors = capture.clone();
     let failed = Arc::new(AtomicBool::new(false));
@@ -84,9 +85,12 @@ fn build(
         capture,
         id,
     };
-    stream.capture.activate(id);
+    stream.capture.activate(id, epoch);
     stream.stream.play()?;
-    if failed.load(Ordering::Acquire) {
+    if failed.load(Ordering::Acquire)
+        || epoch != stream.capture.session.device_epoch()
+        || stream.capture.session.suspended()
+    {
         return Err(cpal::Error::with_message(
             cpal::ErrorKind::StreamInvalidated,
             "input stream failed during activation",

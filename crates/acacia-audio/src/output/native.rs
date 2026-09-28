@@ -25,11 +25,17 @@ pub(crate) struct OutputLifetime {
 struct NativeOutput {
     stream: AudioOutputStream,
     session: Arc<crate::session::Session>,
+    device_epoch: u64,
     _watch: crate::session::Watch,
 }
 
 impl NativeOutput {
-    fn apply_session(&self) {
+    fn apply_session(&mut self) {
+        let epoch = self.session.device_epoch();
+        if self.device_epoch != epoch {
+            self.stream._stream.retire(&self.stream.consumer);
+            self.device_epoch = epoch;
+        }
         self.stream
             ._stream
             .set_suspended(self.session.suspended(), &self.stream.consumer);
@@ -55,7 +61,8 @@ impl OutputLifetime {
                     .ensure_platform()
                     .map_err(|error| error.to_string())?;
                 let events = watch.events.clone();
-                let output = NativeOutput {
+                let mut output = NativeOutput {
+                    device_epoch: output._stream.epoch,
                     stream: output,
                     session,
                     _watch: watch,
@@ -64,6 +71,7 @@ impl OutputLifetime {
                 Ok((output, (resources, consumer), events))
             },
             |output: &mut NativeOutput, request: SwitchRequest| {
+                output.apply_session();
                 match request {
                     SwitchRequest::Switch { config, reply } => {
                         let result = if output.session.suspended() {

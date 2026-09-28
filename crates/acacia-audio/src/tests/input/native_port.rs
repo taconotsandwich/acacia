@@ -12,6 +12,58 @@ fn timestamp() -> CaptureTimestamp {
 }
 
 #[test]
+fn reset_rejects_old_capture_even_if_the_owner_has_not_serviced_its_wakeup() {
+    let clock = Arc::new(crate::DspClock::new(48_000));
+    let (writer, mut reader) = capture_ring(32, 1, 48_000, clock.clone());
+    let (wake, _) = crossbeam_channel::bounded(1);
+    let port = CapturePort::new(writer, clock.session.clone(), wake);
+    let old = port.next_id();
+    port.activate(old, port.session.device_epoch());
+    port.write(old, &[0.1, 0.2], timestamp());
+    port.session.media_services_reset();
+    let revision = port.session.begin_resume().unwrap().unwrap();
+    port.session.complete_resume(revision, Ok(()));
+    let operations = measure_memory_operations(|| port.write(old, &[0.3, 0.4], timestamp()));
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert!(port.invalidated());
+    assert!(!port.terminal());
+    let next = port.next_id();
+    port.activate(next, port.session.device_epoch());
+    port.write(next, &[0.5, 0.6], timestamp());
+    let mut samples = [0.0; 4];
+    assert_eq!(reader.pop_frames(&mut samples).frames, 2);
+    assert_eq!(&samples[..2], &[0.1, 0.2]);
+    let resumed = reader.pop_frames(&mut samples);
+    assert_eq!(resumed.frames, 2);
+    assert!(resumed.discontinuous);
+    assert_eq!(&samples[..2], &[0.5, 0.6]);
+    assert!(!port.shared.lost());
+}
+
+#[test]
+fn capture_failure_during_interruption_is_recoverable_but_live_unplug_is_terminal() {
+    for interrupted in [false, true] {
+        let clock = Arc::new(crate::DspClock::new(48_000));
+        let (writer, _) = capture_ring(32, 1, 48_000, clock.clone());
+        let (wake, events) = crossbeam_channel::bounded(1);
+        let port = CapturePort::new(writer, clock.session.clone(), wake);
+        let id = port.next_id();
+        port.activate(id, port.session.device_epoch());
+        if interrupted {
+            port.session.interrupted();
+        }
+        port.error(
+            id,
+            cpal::Error::with_message(cpal::ErrorKind::DeviceNotAvailable, "device stopped"),
+        );
+        assert_eq!(port.invalidated(), interrupted);
+        assert_eq!(port.terminal(), !interrupted);
+        assert!(events.try_recv().is_ok());
+        assert!(!port.shared.lost());
+    }
+}
+
+#[test]
 fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
     let clock = Arc::new(crate::DspClock::new(48_000));
     let (writer, mut reader) = capture_ring(32, 1, 48_000, clock.clone());
@@ -39,7 +91,7 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
         crate::voice::stream::streaming_voice_with_latency(48_000, 1, 10).unwrap();
     port.shared.install_monitor(producer);
     let old = port.next_id();
-    port.activate(old);
+    port.activate(old, port.session.device_epoch());
     port.write(old, &[0.1, 0.2], timestamp());
     port.error(
         old,
@@ -52,7 +104,7 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
     port.retire(old);
     let replacement = port.next_id();
     port.shared.report_discontinuity(false);
-    port.activate(replacement);
+    port.activate(replacement, port.session.device_epoch());
     let operations = measure_memory_operations(|| {
         port.write(old, &[0.4], timestamp());
         port.write(replacement, &[0.5, 0.6], timestamp());
@@ -100,7 +152,7 @@ fn callback_never_waits_for_a_replacement_and_marks_the_gap() {
     let (wake, _) = crossbeam_channel::bounded(1);
     let port = CapturePort::new(writer, clock.session.clone(), wake);
     let id = port.next_id();
-    port.activate(id);
+    port.activate(id, port.session.device_epoch());
     let guard = port.writer.lock().unwrap();
     let operations = measure_memory_operations(|| port.write(id, &[0.1], timestamp()));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

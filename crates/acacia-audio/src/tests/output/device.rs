@@ -52,6 +52,7 @@ fn bridge() -> (
             channels: 1,
         },
         diagnostics,
+        clock.session.clone(),
     );
     (producer, consumer, sender, control, clock)
 }
@@ -96,7 +97,7 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
             .unwrap();
     }
     producer.pump();
-    consumer.activate(10);
+    consumer.activate(10, clock.session.device_epoch());
     let mut first = [0.0; 3];
     consumer.render(10, &mut adapter, &mut first);
     assert_eq!(first, [0.0, 1.0 / 128.0, 2.0 / 128.0]);
@@ -104,7 +105,7 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
 
     let mut retired = [1.0; 5];
     let mut next = [0.0; 5];
-    consumer.activate(11);
+    consumer.activate(11, clock.session.device_epoch());
     let operations = measure_memory_operations(|| {
         assert_eq!(consumer.render(10, &mut adapter, &mut retired), 0);
         assert_eq!(consumer.render(11, &mut adapter, &mut next), 0);
@@ -151,7 +152,7 @@ fn device_callback_never_waits_for_activation_or_advances_an_inactive_clock() {
     let (mut producer, consumer, _sender, _control, clock) = bridge();
     let mut adapter = convert::FormatAdapter::new(consumer.format, consumer.format).unwrap();
     producer.pump();
-    consumer.activate(20);
+    consumer.activate(20, clock.session.device_epoch());
     let held = consumer.consumer.lock().unwrap();
     let mut output = [1.0; 8];
     let operations =
@@ -162,6 +163,36 @@ fn device_callback_never_waits_for_activation_or_advances_an_inactive_clock() {
     drop(held);
     assert_eq!(consumer.render(20, &mut adapter, &mut output), 0);
     assert_eq!(clock.current_samples(), 8);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn failed_or_reset_devices_cannot_consume_queued_pcm_before_replacement() {
+    for reset in [false, true] {
+        let (mut producer, consumer, _sender, _control, clock) = bridge();
+        let mut adapter = convert::FormatAdapter::new(consumer.format, consumer.format).unwrap();
+        producer.pump();
+        consumer.activate(40, clock.session.device_epoch());
+        if reset {
+            clock.session.media_services_reset();
+            let revision = clock.session.begin_resume().unwrap().unwrap();
+            clock.session.complete_resume(revision, Ok(()));
+        } else {
+            consumer.report_error(40);
+        }
+        assert!(consumer.has_error());
+        let mut output = [1.0; 8];
+        let operations = measure_memory_operations(|| {
+            assert_eq!(consumer.render(40, &mut adapter, &mut output), 0);
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        assert_eq!(output, [0.0; 8]);
+        assert_eq!(clock.current_samples(), 0);
+        consumer.activate(41, clock.session.device_epoch());
+        assert!(!consumer.has_error());
+        consumer.render(41, &mut adapter, &mut output);
+        assert_eq!(clock.current_samples(), 8);
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -183,11 +214,11 @@ fn larger_device_buffers_preserve_partial_blocks_without_growing_the_dsp_block()
         .unwrap();
     let mut adapter = convert::FormatAdapter::new(consumer.format, consumer.format).unwrap();
     producer.pump();
-    consumer.activate(30);
+    consumer.activate(30, clock.session.device_epoch());
     consumer.render(30, &mut adapter, &mut [0.0; 3]);
     consumer.suspend();
     consumer.prepare_callback(&mut producer, 40);
-    consumer.activate(31);
+    consumer.activate(31, clock.session.device_epoch());
     for start in [3, 43] {
         let mut block = [0.0; 40];
         let operations = measure_memory_operations(|| {

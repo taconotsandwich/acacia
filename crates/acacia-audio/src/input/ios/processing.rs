@@ -98,7 +98,7 @@ impl Lease {
                 .map(|(_, mode)| *mode)
                 .chain(std::iter::once(options.echo_cancellation)),
         )?;
-        super::prepare_session()?;
+        super::configure_session()?;
         // SAFETY: session configuration is serialized with all capture leases.
         let session = unsafe { AVAudioSession::sharedInstance() };
         // SAFETY: supported() found this iOS 18.2 selector on the session.
@@ -162,7 +162,10 @@ impl Lease {
 
 fn configure(session: &AVAudioSession, preference: bool) -> Result<(), AudioError> {
     if !supported(session) {
-        return Ok(());
+        // SAFETY: activation runs on a capture owner with configuration
+        // serialized, never on the render thread.
+        return unsafe { session.setActive_error(true) }
+            .map_err(|error| AudioError::Device(format!("audio session activation: {error}")));
     }
     // SAFETY: guarded above for iOS <18.2. Calls run on a capture owner with
     // configuration serialized; none execute on the render thread.
@@ -185,6 +188,29 @@ fn configure(session: &AVAudioSession, preference: bool) -> Result<(), AudioErro
             .map_err(|error| AudioError::Device(format!("audio session activation: {error}")))?;
     }
     Ok(())
+}
+
+/// Reapply all live capture requirements after the OS resets its shared session.
+pub(crate) fn restore_session() -> Result<bool, AudioError> {
+    let requests = REQUESTS.lock().unwrap();
+    if requests.captures.is_empty() {
+        return Ok(false);
+    }
+    let preference = shared_echo_preference(requests.captures.iter().map(|(_, mode)| *mode))?;
+    super::configure_session()?;
+    // SAFETY: the held `REQUESTS` lock serializes session configuration with
+    // all capture leases.
+    let session = unsafe { AVAudioSession::sharedInstance() };
+    configure(&session, preference)?;
+    let status = read_status(&session);
+    for (_, mode) in &requests.captures {
+        AudioInputProcessingOptions {
+            echo_cancellation: *mode,
+            ..Default::default()
+        }
+        .verify(status)?;
+    }
+    Ok(true)
 }
 
 impl Drop for Lease {

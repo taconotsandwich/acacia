@@ -27,6 +27,8 @@ struct NativeInput {
     session: Arc<crate::session::Session>,
     capture: Arc<port::CapturePort>,
     device_id: String,
+    device_epoch: u64,
+    resume_epoch: u64,
     config: cpal::StreamConfig,
     last_rebuild: Option<std::time::Instant>,
     consecutive_rebuilds: u8,
@@ -40,33 +42,53 @@ impl NativeInput {
         if self.capture.shared.lost() {
             return;
         }
+        let epoch = self.session.device_epoch();
+        if epoch != self.device_epoch {
+            self.stream.take();
+            self.device_epoch = epoch;
+        }
+        if self.session.suspended() {
+            if let Some(stream) = &self.stream {
+                stream.apply_session(true);
+            }
+            return;
+        }
+        let resume_epoch = self.session.capture_epoch();
+        let resumed = self.resume_epoch != resume_epoch;
+        self.resume_epoch = resume_epoch;
         #[cfg(target_os = "ios")]
-        if !self.session.suspended()
-            && let Err(error) = self.processing.verify()
-        {
+        if let Err(error) = self.processing.verify() {
             self.stream.take();
             self.capture.shared.report_lost(error.to_string());
             return;
         }
-        if self.capture.terminal() {
-            self.capture.shared.report_lost(
-                self.capture
-                    .take_error()
-                    .unwrap_or_else(|| "input device stopped".into()),
-            );
+        if self.capture.terminal() && !resumed {
+            let error = self
+                .capture
+                .take_error()
+                .unwrap_or_else(|| "input device stopped".into());
+            #[cfg(target_os = "ios")]
+            {
+                self.session.device_unavailable(error);
+                self.stream.take();
+            }
+            #[cfg(not(target_os = "ios"))]
+            self.capture.shared.report_lost(error);
             return;
         }
-        if self.capture.invalidated()
-            && !self.session.suspended()
+        if (self.stream.is_none() || self.capture.invalidated() || self.capture.terminal())
             && let Err(error) = self.rebuild()
         {
+            if self.session.suspended() || self.device_epoch != self.session.device_epoch() {
+                return;
+            }
             self.capture
                 .shared
                 .report_lost(format!("input stream recovery: {error}"));
             return;
         }
         if let Some(stream) = &self.stream {
-            stream.apply_session(self.session.suspended());
+            stream.apply_session(false);
         }
     }
 
@@ -130,6 +152,8 @@ pub(super) fn open(
             let events = watch.events.clone();
             let mut input = NativeInput {
                 stream: Some(stream),
+                device_epoch: capture.device_epoch(),
+                resume_epoch: session.capture_epoch(),
                 session,
                 capture,
                 device_id: device.id.clone(),

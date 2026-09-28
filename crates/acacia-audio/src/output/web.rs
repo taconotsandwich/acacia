@@ -73,7 +73,7 @@ impl OutputLifetime {
             owned.listeners.push((event, listener));
         }
         let closing = Arc::clone(&closed);
-        let mut previous = output._stream.stream.now();
+        let mut previous = output._stream.stream().now();
         let observer = Closure::<dyn FnMut()>::new(move || {
             if closing.load(Ordering::Acquire) {
                 release(id);
@@ -81,7 +81,7 @@ impl OutputLifetime {
             }
             if super::observe_web_output_clock(
                 &mut previous,
-                output._stream.stream.now(),
+                output._stream.stream().now(),
                 &output.web_autoplay_resumed,
             ) {
                 web_sys::console::info_1(
@@ -117,7 +117,7 @@ fn output_error(output: &AudioOutputStream) -> Option<String> {
     }
     #[cfg(not(target_feature = "atomics"))]
     {
-        let cpal::platform::StreamInner::WebAudio(stream) = output._stream.stream.as_inner();
+        let cpal::platform::StreamInner::WebAudio(stream) = output._stream.stream().as_inner();
         if stream.audio_context().state() == web_sys::AudioContextState::Closed {
             return Some("browser audio output context is closed".into());
         }
@@ -139,7 +139,7 @@ pub(crate) fn resume_session(
         || {
             output
                 ._stream
-                .stream
+                .stream()
                 .play()
                 .map_err(|error| error.to_string())
         },

@@ -153,15 +153,17 @@ public class AudioEventDispatcherTests : IDisposable
         var notices = new FfiAudioNotice[] {
             new() { Kind = 11, Index = 1 }, new() { Kind = 11, Index = 2 },
             new() { Kind = 11, Index = 3 }, new() { Kind = 11, Index = 0 },
+            new() { Kind = 11, Index = 4 }, new() { Kind = 11, Index = 2 },
         };
         AudioEventDispatcher.DispatchNative(notices, NoMarker);
         Assert.Equal(new[] { AudioSessionState.Interrupted, AudioSessionState.ResumeRequired,
-            AudioSessionState.Resuming, AudioSessionState.Active }, states);
+            AudioSessionState.Resuming, AudioSessionState.Active,
+            AudioSessionState.Unavailable, AudioSessionState.ResumeRequired }, states);
         Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 11, Index = 256 } }, NoMarker));
         Assert.Throws<ArgumentNullException>(() => Audio.OnSessionStateChanged(null!));
         AudioEventDispatcher.ResetForPlayExit();
         AudioEventDispatcher.DispatchNative(notices, NoMarker);
-        Assert.Equal(4, states.Count);
+        Assert.Equal(6, states.Count);
     }
 
     private static FfiAudioNotice Beat() => new() { Kind = 1, Beat = 1, Bar = 1, Index = 2, DspSample = 24_000, SampleRate = 48_000 };

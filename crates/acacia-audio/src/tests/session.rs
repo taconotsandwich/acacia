@@ -1,4 +1,7 @@
 use super::*;
+
+#[path = "session/media_services.rs"]
+mod media_services;
 use crate::{AudioConfig, AudioNoOutputSink, AudioPlugin, DspClock};
 
 fn resume(session: &Session) {
@@ -341,6 +344,10 @@ fn session_queries_and_ordered_notices_cross_the_c_abi() {
         let count = unsafe { acacia_audio_get_session_error(message.as_mut_ptr(), 64) };
         assert_eq!(&message[..count as usize], b"session denied");
         assert_eq!(acacia_audio_get_session_state(), 2);
+        clock.session.media_services_lost();
+        assert_eq!(acacia_audio_get_session_state(), 4);
+        clock.session.media_services_reset();
+        assert_eq!(acacia_audio_get_session_state(), 2);
     })
     .expect("no world is bound");
     app.update();
@@ -361,13 +368,13 @@ fn session_queries_and_ordered_notices_cross_the_c_abi() {
         unsafe { acacia_audio_poll_notices(notices.as_mut_ptr(), 8) }
     })
     .expect("no world is bound");
-    assert_eq!(count, 4);
+    assert_eq!(count, 6);
     assert_eq!(
         notices[..count as usize]
             .iter()
             .map(|n| (n.kind, n.index))
             .collect::<Vec<_>>(),
-        [(11, 1), (11, 2), (11, 3), (11, 2)]
+        [(11, 1), (11, 2), (11, 3), (11, 2), (11, 4), (11, 2)]
     );
     assert_eq!(acacia_audio_get_session_state(), -1);
     assert_eq!(

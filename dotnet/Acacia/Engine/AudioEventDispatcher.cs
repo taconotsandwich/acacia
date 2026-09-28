@@ -167,7 +167,7 @@ internal static class AudioEventDispatcher
                     Invoke(OutputDeviceFailures);
                     break;
                 case 11:
-                    if (notice.Index > (uint)AudioSessionState.Resuming)
+                    if (notice.Index > (uint)AudioSessionState.Unavailable)
                         throw new InvalidOperationException($"Unknown native audio session state {notice.Index}.");
                     foreach (var callback in SessionStateChanges.ToArray())
                         callback.Invoke((AudioSessionState)notice.Index);
