@@ -18,6 +18,7 @@ pub enum EventState {
 }
 
 pub(super) struct EventVoice {
+    pub time_stretch: crate::TimeStretchOptions,
     pub ducking_gain: f32,
     pub layer_volume: f32,
     pub layer_playback_rate: f32,
@@ -36,6 +37,7 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
+    pub(super) time_stretch: crate::TimeStretchOptions,
     pub(super) ducking: super::ducking::DuckingState,
     pub(super) concurrency_owner: u64,
     pub(super) transition: Option<super::transition_runtime::PendingTransition>,
@@ -84,6 +86,7 @@ pub struct EventInstance {
 impl EventInstance {
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
+            time_stretch: definition.time_stretch,
             ducking: Default::default(),
             concurrency_owner: 0,
             transition: None,

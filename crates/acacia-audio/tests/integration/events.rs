@@ -19,6 +19,8 @@ mod effects;
 mod layers;
 #[path = "event_snapshots.rs"]
 mod snapshots;
+#[path = "event_time_stretch.rs"]
+mod time_stretch;
 
 fn asset() -> u64 {
     asset_with_effects(Vec::new())
@@ -26,6 +28,7 @@ fn asset() -> u64 {
 
 fn asset_with_effects(effects: Vec<EffectPreset>) -> u64 {
     let definition = AudioEventDefinition {
+        time_stretch: Default::default(),
         concurrency: Vec::new(),
         effects,
         sends: Vec::new(),

@@ -5,6 +5,7 @@ use acacia_core::AssetId;
 
 fn event() -> AudioEventDefinition {
     AudioEventDefinition {
+        time_stretch: Default::default(),
         concurrency: Vec::new(),
         effects: vec![acacia_audio::DspEffectConfig::Gain { gain_db: -6.0 }.into()],
         sends: vec![acacia_audio::VoiceSend {

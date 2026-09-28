@@ -284,6 +284,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_event_get_send();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_state();
+        fn acacia_audio_event_get_time_stretch();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_timeline_position();
         #[cfg(feature = "acacia-audio")]
@@ -324,8 +325,11 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_event_set_programmer_clip();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_set_send();
+        fn acacia_audio_event_set_tempo();
+        fn acacia_audio_event_set_time_stretch();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_set_timeline_position();
+        fn acacia_audio_event_set_transpose_semitones();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_set_volume();
         #[cfg(feature = "acacia-audio")]
@@ -3054,6 +3058,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_event_get_send as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_state as *const () as usize);
+    black_box(acacia_audio_event_get_time_stretch as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_timeline_position as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -3094,8 +3099,11 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_event_set_programmer_clip as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_set_send as *const () as usize);
+    black_box(acacia_audio_event_set_tempo as *const () as usize);
+    black_box(acacia_audio_event_set_time_stretch as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_set_timeline_position as *const () as usize);
+    black_box(acacia_audio_event_set_transpose_semitones as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_set_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]

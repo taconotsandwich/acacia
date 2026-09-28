@@ -102,6 +102,47 @@ public sealed class AudioEventInstance : IDisposable
         }
     }
 
+    /// <summary>Desired local processing controls. Parent tempo multiplies and transposition adds; leaf quality remains fixed while running. Updates retry on queue backpressure.</summary>
+    public unsafe AudioTimeStretchOptions TimeStretch
+    {
+        get
+        {
+            ThrowIfReleased();
+            float tempo = 0, transpose = 0;
+            byte quality = 0;
+            AudioInterop.Check(NativeMethods.acacia_audio_event_get_time_stretch(Id, (IntPtr)(&tempo), (IntPtr)(&transpose), (IntPtr)(&quality)), "Time stretch read failed");
+            return new(tempo, transpose, (AudioTimeStretchQuality)quality);
+        }
+        set
+        {
+            value.Validate();
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_time_stretch(Id, value.Tempo, value.TransposeSemitones, (byte)value.Quality), "Time stretch update failed");
+        }
+    }
+
+    public float Tempo
+    {
+        get => TimeStretch.Tempo;
+        set
+        {
+            if (!float.IsFinite(value) || value < 0.25f || value > 4) throw new ArgumentOutOfRangeException(nameof(value));
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_tempo(Id, value), "Tempo update failed");
+        }
+    }
+
+    public float TransposeSemitones
+    {
+        get => TimeStretch.TransposeSemitones;
+        set
+        {
+            if (!float.IsFinite(value) || value < -24 || value > 24) throw new ArgumentOutOfRangeException(nameof(value));
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_transpose_semitones(Id, value), "Transposition update failed");
+        }
+    }
+
     public bool IsPaused
     {
         get { ThrowIfReleased(); return AudioInterop.ReadBool(NativeMethods.acacia_audio_event_get_paused(Id), "Audio event pause state read failed"); }

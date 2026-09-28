@@ -23,6 +23,10 @@ pub enum StealingMode {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioEventDefinition {
+    /// Initial independent tempo and transposition; nested quality is selected
+    /// by the leaf event. Layered/scatterer scheduling stays on the DSP clock.
+    #[serde(default)]
+    pub time_stretch: crate::TimeStretchOptions,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub concurrency: Vec<String>,
     #[serde(default)]
@@ -95,6 +99,10 @@ impl AudioEventDefinition {
     }
 
     pub fn validate(&self) -> Result<(), AudioError> {
+        nested_field(
+            "time_stretch",
+            super::time_stretch::validate(&self.instrument, self.time_stretch),
+        )?;
         if self.concurrency.len() > 8 {
             return Err(AudioError::InvalidEvent(
                 "an event can join at most eight concurrency groups".into(),

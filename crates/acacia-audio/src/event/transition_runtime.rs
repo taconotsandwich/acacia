@@ -232,6 +232,7 @@ impl AudioEvents {
             .zip(prepared)
             .enumerate()
             .map(|(index, (id, (_, options)))| EventVoice {
+                time_stretch: options.time_stretch,
                 ducking_gain: ducking.target,
                 layer_volume: layers.map_or(1.0, |layers| layers[index].volume),
                 layer_playback_rate: layers.map_or(1.0, |layers| layers[index].playback_rate),

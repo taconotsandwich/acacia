@@ -21,6 +21,8 @@ pub(super) struct InheritedControls {
     pub ducking: super::ducking::DuckEnvelope,
     pub volume: f32,
     pub playback_rate: f32,
+    pub tempo: f32,
+    pub transpose_semitones: f32,
     pub paused: bool,
     pub placement: Option<Placement>,
 }
@@ -31,6 +33,8 @@ impl Default for InheritedControls {
             ducking: Default::default(),
             volume: 1.0,
             playback_rate: 1.0,
+            tempo: 1.0,
+            transpose_semitones: 0.0,
             paused: false,
             placement: None,
         }
@@ -150,6 +154,8 @@ impl AudioEvents {
             ),
             volume,
             playback_rate,
+            tempo: instance.effective_time_stretch().tempo,
+            transpose_semitones: instance.effective_time_stretch().transpose_semitones,
             paused: instance.paused(),
             placement: instance.inherited.placement.or(instance.placement),
         };

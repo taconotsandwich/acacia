@@ -30,6 +30,7 @@ mod selection;
 pub mod snapshot;
 mod snapshot_runtime;
 pub(crate) mod systems;
+mod time_stretch;
 pub mod timeline;
 mod transition;
 mod transition_runtime;

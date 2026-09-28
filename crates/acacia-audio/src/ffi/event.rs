@@ -14,6 +14,7 @@ mod nested;
 mod parameters;
 mod placement;
 mod routing;
+mod time_stretch;
 pub use concurrency::*;
 pub use effects::*;
 pub use modulation::*;
@@ -21,6 +22,7 @@ pub use nested::*;
 pub use parameters::*;
 pub use placement::*;
 pub use routing::*;
+pub use time_stretch::*;
 
 pub(super) fn change<T>(
     operation: impl FnOnce(&mut AudioEvents) -> Result<T, AudioError>,

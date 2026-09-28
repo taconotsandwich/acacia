@@ -6,6 +6,7 @@ public readonly record struct AudioEventPlayOptions
 {
     public float? Volume { get; init; }
     public float? PlaybackRate { get; init; }
+    public AudioTimeStretchOptions? TimeStretch { get; init; }
     public ulong ConcurrencyOwner { get; init; }
     public Quantization Quantize { get; init; }
     public byte? QuantizeBeatMultiple { get; init; }
@@ -17,6 +18,7 @@ public readonly record struct AudioEventPlayOptions
         if (PlaybackRate is { } playbackRate)
             AudioGuards.RequirePositive(playbackRate, nameof(PlaybackRate));
         AudioClock.Validate(Quantize, QuantizeBeatMultiple ?? 1);
+        TimeStretch?.Validate();
     }
 }
 
@@ -84,6 +86,8 @@ public static partial class Audio
             if (options.PlaybackRate is { } playbackRate)
                 instance.PlaybackRate = playbackRate;
             instance.ConcurrencyOwner = options.ConcurrencyOwner;
+            if (options.TimeStretch is { } timeStretch)
+                instance.TimeStretch = timeStretch;
             place?.Invoke(instance);
             instance.Start(options.Quantize, options.QuantizeBeatMultiple ?? 1);
             return instance;

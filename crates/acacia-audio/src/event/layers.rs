@@ -74,6 +74,7 @@ impl AudioEvents {
         instance.voices.clear();
         for ((id, (_, options)), layer) in voices.into_iter().zip(prepared).zip(layers) {
             instance.voices.push(EventVoice {
+                time_stretch: options.time_stretch,
                 ducking_gain: ducking.target,
                 layer_volume: layer.volume,
                 layer_playback_rate: layer.playback_rate,

@@ -29,6 +29,8 @@ mod nested;
 mod routing;
 #[path = "runtime/snapshots.rs"]
 mod snapshots;
+#[path = "runtime/time_stretch.rs"]
+mod time_stretch;
 #[path = "runtime/timing.rs"]
 mod timing;
 #[path = "runtime/transition_schedule.rs"]
@@ -124,6 +126,7 @@ impl Harness {
 
 fn definition(instrument: Instrument) -> AudioEventDefinition {
     AudioEventDefinition {
+        time_stretch: Default::default(),
         concurrency: Vec::new(),
         effects: Vec::new(),
         sends: Vec::new(),

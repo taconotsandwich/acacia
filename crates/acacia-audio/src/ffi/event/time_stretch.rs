@@ -1,0 +1,65 @@
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_scripting_core::error_buffer::report;
+
+use super::{instance, mutate, read};
+use crate::{AudioEventId, TimeStretchOptions, TimeStretchQuality};
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_set_time_stretch(
+    id: u32,
+    tempo: f32,
+    transpose_semitones: f32,
+    quality: u8,
+) -> StatusCode {
+    mutate(|events| {
+        events.set_time_stretch(
+            AudioEventId(id),
+            TimeStretchOptions {
+                tempo,
+                transpose_semitones,
+                quality: TimeStretchQuality::try_from(quality)?,
+            },
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_get_time_stretch(
+    id: u32,
+    tempo: Out<'_, f32>,
+    transpose_semitones: Out<'_, f32>,
+    quality: Out<'_, u8>,
+) -> StatusCode {
+    if tempo.is_null() {
+        return report("tempo", ArgError::Null { len: None });
+    }
+    if transpose_semitones.is_null() {
+        return report("transpose_semitones", ArgError::Null { len: None });
+    }
+    if quality.is_null() {
+        return report("quality", ArgError::Null { len: None });
+    }
+    match read(|events| Ok(instance(events, id)?.time_stretch())) {
+        Ok(options) => {
+            tempo.write(options.tempo);
+            transpose_semitones.write(options.transpose_semitones);
+            quality.write(options.quality as u8);
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_set_tempo(id: u32, tempo: f32) -> StatusCode {
+    mutate(|events| events.set_tempo(AudioEventId(id), tempo))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_set_transpose_semitones(
+    id: u32,
+    semitones: f32,
+) -> StatusCode {
+    mutate(|events| events.set_transpose_semitones(AudioEventId(id), semitones))
+}

@@ -4037,6 +4037,92 @@ internal static partial class NativeMethods
     }
 
 #endif
+    /// <summary>Set independent tempo (0.25..4) and transposition (-24..24 semitones). Choose quality 0/1/2 before starting; nested events retain leaf quality. Updates retry on queue backpressure.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_time_stretch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_set_time_stretch_native(uint id, float tempo, float transpose_semitones, byte quality);
+
+    internal static StatusCode acacia_audio_event_set_time_stretch(uint id, float tempo, float transpose_semitones, byte quality)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_set_time_stretch_native(id, tempo, transpose_semitones, quality);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_set_time_stretch_native(id, tempo, transpose_semitones, quality);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_time_stretch", __ffiStart);
+        }
+    }
+
+    /// <summary>Read desired local event processing options, before nested inheritance.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_time_stretch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_get_time_stretch_native(uint id, IntPtr tempo, IntPtr transpose_semitones, IntPtr quality);
+
+    internal static StatusCode acacia_audio_event_get_time_stretch(uint id, IntPtr tempo, IntPtr transpose_semitones, IntPtr quality)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_time_stretch_native(id, tempo, transpose_semitones, quality);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_time_stretch_native(id, tempo, transpose_semitones, quality);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_time_stretch", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_tempo")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_set_tempo_native(uint id, float tempo);
+
+    internal static StatusCode acacia_audio_event_set_tempo(uint id, float tempo)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_set_tempo_native(id, tempo);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_set_tempo_native(id, tempo);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_tempo", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_transpose_semitones")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_set_transpose_semitones_native(uint id, float semitones);
+
+    internal static StatusCode acacia_audio_event_set_transpose_semitones(uint id, float semitones)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_set_transpose_semitones_native(id, semitones);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_set_transpose_semitones_native(id, semitones);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_transpose_semitones", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Maximum native source frames read ahead by enabled tempo processing; zero when disabled. Buffered clips do not acquire an output delay.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_time_stretch_lookahead")]

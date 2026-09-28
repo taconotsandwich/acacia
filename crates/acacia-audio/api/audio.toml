@@ -1087,6 +1087,38 @@ returns = "StatusCode"
 params = [{ name = "voice_id", type = "u32" }, { name = "semitones", type = "f32" }]
 
 [[functions]]
+name = "acacia_audio_event_set_time_stretch"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "tempo", type = "f32" },
+    { name = "transpose_semitones", type = "f32" },
+    { name = "quality", type = "u8" },
+]
+doc = "Set independent tempo (0.25..4) and transposition (-24..24 semitones). Choose quality 0/1/2 before starting; nested events retain leaf quality. Updates retry on queue backpressure."
+
+[[functions]]
+name = "acacia_audio_event_get_time_stretch"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "tempo", type = "*mut f32" },
+    { name = "transpose_semitones", type = "*mut f32" },
+    { name = "quality", type = "*mut u8" },
+]
+doc = "Read desired local event processing options, before nested inheritance."
+
+[[functions]]
+name = "acacia_audio_event_set_tempo"
+returns = "StatusCode"
+params = [{ name = "id", type = "u32" }, { name = "tempo", type = "f32" }]
+
+[[functions]]
+name = "acacia_audio_event_set_transpose_semitones"
+returns = "StatusCode"
+params = [{ name = "id", type = "u32" }, { name = "semitones", type = "f32" }]
+
+[[functions]]
 name = "acacia_audio_voice_get_time_stretch_lookahead"
 returns = "StatusCode"
 params = [{ name = "voice_id", type = "u32" }, { name = "out_frames", type = "*mut u32" }]

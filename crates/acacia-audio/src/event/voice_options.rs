@@ -21,7 +21,9 @@ impl EventVoiceOptions {
     ) -> PlayOptions {
         let playback_rate = (self.playback_rate * layer.map_or(1.0, |layer| layer.playback_rate))
             .clamp(1.0 / 16.0, 4.0);
+        let time_stretch = instance.effective_time_stretch();
         PlayOptions {
+            time_stretch,
             preset: Some(crate::VoicePreset {
                 effects: instance.effects.clone(),
                 sends: instance.sends.iter().flatten().copied().collect(),
@@ -35,7 +37,7 @@ impl EventVoiceOptions {
             playback_rate,
             start_seconds: (self.seconds
                 * if layer.is_some() {
-                    f64::from(playback_rate)
+                    f64::from(playback_rate) * f64::from(time_stretch.tempo)
                 } else {
                     1.0
                 })

@@ -3,6 +3,11 @@ source: crates/acacia-audio/src/event/../tests/event/definition/mod.rs
 expression: round_tripped
 ---
 AudioEventDefinition {
+    time_stretch: TimeStretchOptions {
+        tempo: 1.0,
+        transpose_semitones: 0.0,
+        quality: Balanced,
+    },
     concurrency: [],
     spatializer: None,
     name: "Footstep",

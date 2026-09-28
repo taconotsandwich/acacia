@@ -160,6 +160,7 @@ impl AudioEvents {
             .snapshot(sample, beat.sample_rate());
         let layered = matches!(instance.definition.instrument, Instrument::Layered { .. });
         let paused = instance.paused();
+        let time_stretch = instance.effective_time_stretch();
         let placement = instance.inherited.placement.or(instance.placement);
         for voice in instance
             .voices
@@ -211,6 +212,10 @@ impl AudioEvents {
             if voice.playback_rate != playback_rate {
                 audio.set_playback_rate(voice.id, playback_rate)?;
                 voice.playback_rate = playback_rate;
+            }
+            if voice.time_stretch != time_stretch {
+                audio.set_time_stretch(voice.id, time_stretch)?;
+                voice.time_stretch = time_stretch;
             }
             let placement = offset_placement(placement, instance.position, voice.offset);
             if voice.placement != placement {
@@ -272,6 +277,7 @@ impl AudioEvents {
             );
             let voice = audio.play_event_voice(&clip, &options, instance.key_off, ducking)?;
             instance.voices.push(EventVoice {
+                time_stretch: options.time_stretch,
                 ducking_gain: ducking.target,
                 layer_volume: 1.0,
                 layer_playback_rate: 1.0,
