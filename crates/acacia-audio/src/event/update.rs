@@ -11,7 +11,7 @@ impl AudioEvents {
         &mut self,
         audio: &mut AudioState,
         mixer: &mut AudioMixer,
-        beat: &BeatClock,
+        beat: &mut BeatClock,
         mut resolve_clip: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
         mut resolve_event: impl FnMut(&str) -> Result<Handle<super::AudioEventDefinition>, AudioError>,
         mut resolve_snapshot: impl FnMut(&str) -> Result<Handle<super::SnapshotData>, AudioError>,
@@ -140,7 +140,7 @@ impl AudioEvents {
         instance: &mut EventInstance,
         audio: &mut AudioState,
         mixer: &mut AudioMixer,
-        beat: &BeatClock,
+        beat: &mut BeatClock,
         resolvers: (
             &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
             &mut impl FnMut(&str) -> Result<Handle<super::AudioEventDefinition>, AudioError>,
@@ -258,19 +258,13 @@ impl AudioEvents {
             if instance.spawned >= count || (instance.key_off && instance.spawned > 0) {
                 break;
             }
-            if instance.start_sample.is_some() && instance.next_spawn > instance.timeline + 0.05 {
+            if instance.start_at.is_some() && instance.next_spawn > instance.timeline + 0.05 {
                 break;
             }
             let Some(clip) = self.resolve_instrument(id, instance, sample, resolve)? else {
                 break;
             };
-            let start = instance.start_sample.unwrap_or_else(|| {
-                beat.quantize(
-                    instance
-                        .requested_start
-                        .unwrap_or(crate::Quantization::Immediate),
-                )
-            });
+            let start = instance.scheduled_start(audio, beat)?;
             let bus = mixer
                 .find_bus(instance.bus())
                 .ok_or_else(|| AudioError::InvalidBus(instance.bus().to_owned()))?;
@@ -280,7 +274,7 @@ impl AudioEvents {
                 volume,
                 playback_rate,
                 seconds: instance.seek.unwrap_or(0.0),
-                at: start.saturating_add((instance.next_spawn * rate) as u64),
+                at: start.offset_frames((instance.next_spawn * rate) as u64),
                 fade: instance.definition.fade_in,
             }
             .build(
@@ -311,7 +305,7 @@ impl AudioEvents {
                 placement: options.placement,
                 offset: instance.pending_offset,
             });
-            instance.start_sample = Some(start);
+            instance.start_at = Some(start);
             instance.requested_start = None;
             if matches!(instance.definition.instrument, Instrument::Scatterer { .. }) {
                 instance.pending_clip = None;
@@ -407,6 +401,7 @@ impl AudioEvents {
         instance.pending_clip = None;
         instance.pending_layers.clear();
         instance.layer_start = None;
+        instance.start_at = None;
         instance.nested.pending = None;
         instance.snapshot.reset();
         instance.timeline_actions.clear();
@@ -424,7 +419,12 @@ impl AudioEvents {
         sample: u64,
         rate: f64,
     ) {
-        if instance.paused() || instance.start_sample.is_none_or(|start| start > sample) {
+        if instance.paused()
+            || instance
+                .start_at
+                .as_ref()
+                .is_none_or(|start| start.dsp_sample() > sample)
+        {
             return;
         }
         for (index, marker) in instance.definition.timeline.markers.iter().enumerate() {

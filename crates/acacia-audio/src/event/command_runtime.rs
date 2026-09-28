@@ -54,14 +54,15 @@ impl AudioEvents {
             None
         };
         if !matches!(command, EventCommand::StartEvent { .. }) {
-            let start = *instance.start_sample.get_or_insert_with(|| {
+            let start = instance.start_at.get_or_insert_with(|| {
                 beat.quantize(instance.requested_start.unwrap_or(Quantization::Immediate))
+                    .into()
             });
-            if start > beat.clock_sample() {
+            if start.dsp_sample() > beat.clock_sample() {
                 return Ok(());
             }
         }
-        self.execute_event_command(instance, command, definition, instance.start_sample)?;
+        self.execute_event_command(instance, command, definition, instance.start_at.clone())?;
         self.finish_instance(id, instance);
         Ok(())
     }
@@ -71,7 +72,7 @@ impl AudioEvents {
         instance: &mut EventInstance,
         command: &EventCommand,
         definition: Option<Arc<AudioEventDefinition>>,
-        start_sample: Option<u64>,
+        start_at: Option<crate::ScheduledTime>,
     ) -> Result<(), AudioError> {
         if let EventCommand::StartEvent { event, parameters } = command {
             let launched = self.start_referenced(
@@ -79,7 +80,7 @@ impl AudioEvents {
                 definition.expect("resolved event"),
                 event,
                 parameters,
-                start_sample,
+                start_at,
             )?;
             self.instances
                 .get_mut(&launched)

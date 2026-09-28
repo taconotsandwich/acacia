@@ -338,7 +338,9 @@ impl AudioState {
             .as_ref()
             .is_some_and(|control| control.autoplay_resumed.load(Ordering::Acquire))
     }
-    pub(crate) fn clock_handle(&self) -> Arc<DspClock> {
+    /// Shared DSP clock for constructing a matching `BeatClock` when managing
+    /// an `AudioState` directly, outside `AudioPlugin`.
+    pub fn clock_handle(&self) -> Arc<DspClock> {
         Arc::clone(&self.clock)
     }
 

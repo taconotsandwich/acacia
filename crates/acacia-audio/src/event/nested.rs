@@ -139,7 +139,13 @@ impl AudioEvents {
             let Some(definition) = handle.get() else {
                 return Ok(());
             };
-            let child = self.start_referenced(instance, definition, event, parameters, None)?;
+            let child = self.start_referenced(
+                instance,
+                definition,
+                event,
+                parameters,
+                instance.start_at.clone(),
+            )?;
             let child_instance = self.instances.get_mut(&child).expect("created child");
             child_instance.nested.parent = Some(id);
             instance.nested.child = Some(child);
@@ -190,7 +196,7 @@ impl AudioEvents {
         };
         let state = child.state;
         instance.timeline = child.timeline;
-        instance.start_sample = child.start_sample;
+        instance.start_at = child.start_at.clone();
         let delta = (child.played_seconds - instance.played_seconds).max(0.0);
         instance.played_seconds = child.played_seconds;
         for value in &mut instance.parameters {

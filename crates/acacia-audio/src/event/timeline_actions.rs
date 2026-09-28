@@ -91,7 +91,7 @@ impl AudioEvents {
             } else {
                 None
             };
-            self.execute_event_command(instance, command, definition, Some(sample))?;
+            self.execute_event_command(instance, command, definition, Some(sample.into()))?;
             *budget -= 1;
             instance.timeline_actions.pending.pop_front();
             instance.timeline_actions.asset = None;

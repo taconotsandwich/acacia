@@ -1,9 +1,16 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioConfig, AudioNoOutputSink, AudioPlugin, AudioState, PlaybackState, VoiceId, ffi::*,
+    AudioConfig, AudioEventDefinition, AudioNoOutputSink, AudioPlugin, AudioState, PlaybackState,
+    VoiceId, ffi::*,
 };
-use acacia_loader::AssetLoaderPlugin;
-use acacia_scripting_core::{StatusCode, abi::Out, ffi::world_ptr::enter_world};
+use acacia_core::AssetId;
+use acacia_loader::{AssetLoaderPlugin, Handle, UntypedHandle};
+use acacia_scripting_core::{
+    StatusCode,
+    abi::Out,
+    assets::{alloc_asset_handle, release_asset_handle},
+    ffi::world_ptr::enter_world,
+};
 
 use super::support::{kept, make_audio_handle, play, written};
 
@@ -177,6 +184,59 @@ fn quantized_schedule_drives_playback_after_handle_release_and_tempo_edit() {
         assert_eq!(monitor.read().state, PlaybackState::Scheduled);
         scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(1));
         assert_eq!(monitor.read().state, PlaybackState::Playing);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn quantized_programmer_event_follows_tempo_through_the_runtime_and_existing_abi() {
+    let mut app = app();
+    app.world.resource_mut::<AudioNoOutputSink>().render(1);
+    let definition: AudioEventDefinition = toml::from_str(
+        r#"
+name = "quantized"
+bus = "Master"
+priority = 128
+max_instances = 1
+stealing = "none"
+[instrument]
+type = "programmer"
+name = "speech"
+"#,
+    )
+    .unwrap();
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(definition);
+    let event = enter_world(&mut app.world, |_| {
+        let asset = alloc_asset_handle(UntypedHandle::from_typed(&handle));
+        let event = written(|out| acacia_audio_event_create(asset, out)).unwrap();
+        release_asset_handle(asset).unwrap();
+        assert_eq!(acacia_audio_event_start(event, 23, 1), StatusCode::Ok);
+        let clip = make_audio_handle();
+        assert_eq!(
+            acacia_audio_event_set_programmer_clip(event, clip),
+            StatusCode::Ok
+        );
+        release_asset_handle(clip).unwrap();
+        event
+    })
+    .expect("no world is bound");
+    app.update();
+    enter_world(&mut app.world, |_| {
+        assert_eq!(acacia_audio_clock_set_bpm(240.0), StatusCode::Ok);
+    })
+    .expect("no world is bound");
+    app.world.resource_mut::<AudioNoOutputSink>().render(24);
+    app.update();
+    enter_world(&mut app.world, |_| {
+        assert_eq!(acacia_audio_event_get_timeline_position(event), 0.0);
+    })
+    .expect("no world is bound");
+    app.world.resource_mut::<AudioNoOutputSink>().render(1);
+    app.update();
+    enter_world(&mut app.world, |_| {
+        assert!((acacia_audio_event_get_timeline_position(event) - 1.0 / 48_000.0).abs() < 1e-9);
     })
     .expect("no world is bound");
 }

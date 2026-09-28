@@ -7,7 +7,7 @@ pub(super) struct EventVoiceOptions {
     pub playback_rate: f32,
     pub time_stretch: crate::TimeStretchOptions,
     pub seconds: f64,
-    pub at: u64,
+    pub at: crate::ScheduledTime,
     pub fade: Fade,
 }
 
@@ -83,7 +83,7 @@ impl EventVoiceOptions {
                 instance.position,
                 offset,
             ),
-            start_at: Some(self.at.into()),
+            start_at: Some(self.at.clone()),
             ..Default::default()
         }
     }

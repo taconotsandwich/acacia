@@ -24,7 +24,7 @@ impl AudioEvents {
         definition: Arc<AudioEventDefinition>,
         reference: &str,
         parameters: &BTreeMap<String, f32>,
-        start_sample: Option<u64>,
+        start_at: Option<crate::ScheduledTime>,
     ) -> Result<AudioEventId, AudioError> {
         if source.nested.ancestors.len() >= 15
             || Arc::ptr_eq(&definition, &source.definition)
@@ -106,7 +106,7 @@ impl AudioEvents {
             .get_mut(&child)
             .expect("created referenced event");
         child_instance.nested.reference = reference.into();
-        child_instance.start_sample = start_sample;
+        child_instance.start_at = start_at;
         child_instance.nested.ancestors = source.nested.ancestors.clone();
         child_instance
             .nested

@@ -96,10 +96,10 @@ impl AudioEvents {
         let last = instance.last_sample.replace(sample).unwrap_or(sample);
         if !instance.paused()
             && instance.state != EventState::Stopping
-            && let Some(start) = instance.start_sample
+            && let Some(start) = &instance.start_at
         {
-            let delta =
-                sample.saturating_sub(last.max(start)) as f64 / f64::from(beat.sample_rate());
+            let delta = sample.saturating_sub(last.max(start.dsp_sample())) as f64
+                / f64::from(beat.sample_rate());
             instance.timeline += delta;
             instance.played_seconds += delta;
             for value in &mut instance.parameters {
@@ -174,7 +174,7 @@ impl AudioEvents {
             instance.snapshot.fade_out = Fade::linear(data.fade_out_seconds);
             instance.snapshot.pending = None;
             instance.snapshot.pending_fade = None;
-            instance.start_sample = Some(start);
+            instance.start_at = Some(start.into());
             instance.requested_start = None;
             instance.spawned = 1;
         }
@@ -194,7 +194,11 @@ impl AudioEvents {
         }
         self.apply_automation(instance, mixer)?;
         mixer.update_snapshots()?;
-        instance.state = if instance.start_sample.is_some_and(|start| start > sample) {
+        instance.state = if instance
+            .start_at
+            .as_ref()
+            .is_some_and(|start| start.dsp_sample() > sample)
+        {
             EventState::Playing
         } else {
             EventState::Sustaining

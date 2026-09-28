@@ -12,7 +12,7 @@ pub(crate) fn audio_event_update(
     mut events: ResMut<'_, AudioEvents>,
     mut state: ResMut<'_, AudioState>,
     mut mixer: ResMut<'_, AudioMixer>,
-    beat: Res<'_, BeatClock>,
+    mut beat: ResMut<'_, BeatClock>,
     assets: Res<'_, AssetServer>,
     mut notices: EventWriter<'_, AudioNotice>,
     listener: Option<Res<'_, crate::spatial::ListenerState>>,
@@ -64,7 +64,7 @@ pub(crate) fn audio_event_update(
     events.update(
         &mut state,
         &mut mixer,
-        &beat,
+        &mut beat,
         |path| resolve(&assets, path),
         |path| resolve(&assets, path),
         |path| resolve(&assets, path),

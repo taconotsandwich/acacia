@@ -23,6 +23,8 @@ mod layer_stream_seek;
 mod layers;
 #[path = "runtime/modulation.rs"]
 mod modulation;
+#[path = "runtime/musical_starts.rs"]
+mod musical_starts;
 #[path = "runtime/nested.rs"]
 mod nested;
 #[path = "runtime/routing.rs"]
@@ -95,7 +97,7 @@ impl Harness {
         self.events.update(
             &mut self.audio,
             &mut self.mixer,
-            &self.beat,
+            &mut self.beat,
             |path| {
                 self.clips
                     .get(path)

@@ -91,11 +91,13 @@ fn tick(world: &mut World) {
     let mut events = world.remove_resource::<AudioEvents>().unwrap();
     let mut audio = world.remove_resource::<AudioState>().unwrap();
     let mut mixer = world.remove_resource::<AudioMixer>().unwrap();
-    let beat = BeatClock::new(world.resource::<AudioClock>().0.clone());
+    let mut beat = world
+        .remove_resource::<BeatClock>()
+        .unwrap_or_else(|| BeatClock::new(world.resource::<AudioClock>().0.clone()));
     events.update(
         &mut audio,
         &mut mixer,
-        &beat,
+        &mut beat,
         |_| panic!("programmer clip must not require a catalog lookup"),
         |_| panic!("programmer event has no child"),
         |_| panic!("no snapshot instrument"),
@@ -103,6 +105,7 @@ fn tick(world: &mut World) {
     world.insert_resource(events);
     world.insert_resource(audio);
     world.insert_resource(mixer);
+    world.insert_resource(beat);
 }
 
 #[test]
@@ -163,7 +166,10 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
         };
         assert_eq!(start.volume, 0.4);
         assert_eq!(start.playback_rate, 1.5);
-        assert_eq!(start.start_at, Some((0).into()));
+        assert_eq!(
+            start.start_at.as_ref().map(ScheduledTime::dsp_sample),
+            Some(0)
+        );
         assert_eq!(clip_data.len(), 4);
         assert_eq!(acacia_audio_event_key_off(id), StatusCode::Ok);
         scope.with_mut(tick);

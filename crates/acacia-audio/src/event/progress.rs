@@ -46,7 +46,7 @@ impl AudioEvents {
         if let Some(start) = start {
             instance.timeline = request.seconds;
             instance.last_sample = Some(start);
-            instance.start_sample = Some(start);
+            instance.start_at = Some(start.into());
             instance.layer_start = request.start;
             instance.played_seconds = 0.0;
             instance.initial_markers_sent = false;
@@ -77,7 +77,7 @@ impl AudioEvents {
             return;
         }
         if let Some(start) = &instance.layer_start {
-            instance.start_sample = start.sample();
+            instance.start_at = start.sample().map(Into::into);
         }
         let delta = if matches!(
             instance.definition.instrument,
@@ -116,8 +116,9 @@ impl AudioEvents {
                 paused |= control.paused;
                 bus = control.parent;
             }
-            if let Some(start) = instance.start_sample.filter(|_| !paused) {
-                instance.timeline += endpoint.saturating_sub(last.max(start)) as f64 / rate;
+            if let Some(start) = instance.start_at.as_ref().filter(|_| !paused) {
+                instance.timeline +=
+                    endpoint.saturating_sub(last.max(start.dsp_sample())) as f64 / rate;
             }
             self.emit_markers(id, instance, previous, endpoint, rate);
             instance.played_seconds += instance.timeline - previous;

@@ -10,7 +10,7 @@ impl AudioEvents {
         instance: &mut EventInstance,
         audio: &mut AudioState,
         mixer: &AudioMixer,
-        beat: &BeatClock,
+        beat: &mut BeatClock,
         resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
         volume: f32,
         playback_rate: f32,
@@ -42,11 +42,7 @@ impl AudioEvents {
         let bus = mixer
             .find_bus(instance.bus())
             .ok_or_else(|| AudioError::InvalidBus(instance.bus().to_owned()))?;
-        let start = beat.quantize(
-            instance
-                .requested_start
-                .unwrap_or(crate::Quantization::Immediate),
-        );
+        let start = instance.scheduled_start(audio, beat)?;
         let seek = instance.seek.unwrap_or(0.0);
         let options = super::voice_options::EventVoiceOptions {
             time_stretch: self.effective_time_stretch(instance),
@@ -97,7 +93,7 @@ impl AudioEvents {
         }
         instance.spawned = 1;
         instance.layer_start = Some(group_start);
-        instance.start_sample = None;
+        instance.start_at = None;
         instance.requested_start = None;
         instance.seek = None;
         instance.timeline = seek;

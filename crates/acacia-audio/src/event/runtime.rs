@@ -130,7 +130,7 @@ impl AudioEvents {
         let instance = self.instance_mut(id)?;
         instance.state = EventState::Playing;
         instance.requested_start = Some(quantization);
-        instance.start_sample = None;
+        instance.start_at = None;
         instance.last_sample = None;
         instance.timeline = instance.seek.unwrap_or(0.0);
         instance.played_seconds = 0.0;

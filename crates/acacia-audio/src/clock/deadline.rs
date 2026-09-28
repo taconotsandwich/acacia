@@ -19,24 +19,38 @@ impl ScheduledTime {
     pub fn dsp_sample(&self) -> u64 {
         match self {
             Self::DspSample(sample) => *sample,
-            Self::Musical(time) => time.0.sample.load(Ordering::Acquire),
+            Self::Musical(time) => time
+                .point
+                .sample
+                .load(Ordering::Acquire)
+                .saturating_add(time.offset_frames),
         }
     }
 
     pub(crate) fn trigger(&self) {
         if let Self::Musical(time) = self {
-            time.0.triggered.store(true, Ordering::Release);
+            time.point.triggered.store(true, Ordering::Release);
         }
     }
 
     pub(crate) fn validate(&self, state: &AudioState) -> Result<(), AudioError> {
         if let Self::Musical(time) = self
-            && (!Arc::ptr_eq(&time.0.clock, &state.clock_handle())
-                || time.0.generation != state.schedule_generation())
+            && (!Arc::ptr_eq(&time.point.clock, &state.clock_handle())
+                || time.point.generation != state.schedule_generation())
         {
             return Err(invalid("belongs to another audio runtime"));
         }
         Ok(())
+    }
+
+    pub(crate) fn offset_frames(&self, frames: u64) -> Self {
+        match self {
+            Self::DspSample(sample) => Self::DspSample(sample.saturating_add(frames)),
+            Self::Musical(time) => Self::Musical(MusicalTime {
+                point: Arc::clone(&time.point),
+                offset_frames: time.offset_frames.saturating_add(frames),
+            }),
+        }
     }
 }
 
@@ -50,11 +64,14 @@ impl From<u64> for ScheduledTime {
 /// its first rendered use freezes it for all consumers. Dropping the clock
 /// freezes outstanding boundaries at their last accepted deadlines.
 #[derive(Clone, Debug)]
-pub struct MusicalTime(Arc<Deadline>);
+pub struct MusicalTime {
+    point: Arc<Deadline>,
+    offset_frames: u64,
+}
 
 impl PartialEq for MusicalTime {
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
+        Arc::ptr_eq(&self.point, &other.point) && self.offset_frames == other.offset_frames
     }
 }
 
@@ -194,7 +211,10 @@ impl BeatClock {
         });
         self.deadlines.sink = Some(sink);
         self.deadlines.points.push(Arc::downgrade(&point));
-        Ok(ScheduledTime::Musical(MusicalTime(point)))
+        Ok(ScheduledTime::Musical(MusicalTime {
+            point,
+            offset_frames: 0,
+        }))
     }
 }
 

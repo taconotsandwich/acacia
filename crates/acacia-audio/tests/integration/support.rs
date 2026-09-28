@@ -16,7 +16,7 @@ use acacia_audio::AudioCodec;
 use acacia_audio::ffi::{FfiAudioPlayOptions, acacia_audio_play};
 use acacia_audio::{
     AudioClip, AudioClock, AudioCommand, AudioConfig, AudioMixer, AudioSource2D, AudioSource3D,
-    AudioState, DspClock,
+    AudioState,
 };
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
@@ -64,7 +64,8 @@ pub fn audio_world_with_queue_capacity(capacity: usize) -> (World, Receiver<Audi
     let (mut world, rx) = world_with_audio_state(&config);
     let mixer = AudioMixer::new(&world.resource::<AudioState>(), &config).unwrap();
     world.insert_resource(mixer);
-    world.insert_resource(AudioClock(Arc::new(DspClock::new(config.sample_rate))));
+    let clock = world.resource::<AudioState>().clock_handle();
+    world.insert_resource(AudioClock(clock));
     world.insert_resource(config);
     (world, rx)
 }

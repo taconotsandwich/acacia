@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use super::parameter_value::ParameterValue;
 use super::{AudioEventDefinition, ParameterDefinition, ParameterFlags};
-use crate::{AudioClip, Fade, Placement, Quantization, VoiceId, VoiceMonitor};
+use crate::{AudioClip, AudioError, Fade, Placement, Quantization, VoiceId, VoiceMonitor};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct AudioEventId(pub u32);
@@ -65,7 +65,7 @@ pub struct EventInstance {
     pub(super) released: bool,
     pub(super) key_off: bool,
     pub(super) requested_start: Option<Quantization>,
-    pub(super) start_sample: Option<u64>,
+    pub(super) start_at: Option<crate::ScheduledTime>,
     pub(super) last_sample: Option<u64>,
     pub(super) timeline: f64,
     /// A timeline position the game asked for, applied to the voices on the
@@ -87,6 +87,20 @@ pub struct EventInstance {
 }
 
 impl EventInstance {
+    pub(super) fn scheduled_start(
+        &self,
+        audio: &crate::AudioState,
+        beat: &mut crate::BeatClock,
+    ) -> Result<crate::ScheduledTime, AudioError> {
+        if let Some(at) = &self.start_at {
+            return Ok(at.clone());
+        }
+        match self.requested_start.unwrap_or(Quantization::Immediate) {
+            Quantization::Immediate => Ok(beat.clock_sample().into()),
+            grid => beat.schedule_quantized(audio, grid),
+        }
+    }
+
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
             timeline_actions: Default::default(),
@@ -153,7 +167,7 @@ impl EventInstance {
             released: false,
             key_off: false,
             requested_start: None,
-            start_sample: None,
+            start_at: None,
             last_sample: None,
             timeline: 0.0,
             seek: None,

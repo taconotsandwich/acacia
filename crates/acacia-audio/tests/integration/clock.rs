@@ -127,7 +127,7 @@ fn musical_subscriptions_and_catchup_loss_cross_ffi_with_their_grid_identity() {
         }
     })
     .expect("no world is bound");
-    let beat = world.remove_resource::<BeatClock>().unwrap();
+    let mut beat = world.remove_resource::<BeatClock>().unwrap();
     let mut audio = world.remove_resource::<AudioState>().unwrap();
     let mut mixer = world.remove_resource::<AudioMixer>().unwrap();
     let mut events = AudioEvents::default();
@@ -135,7 +135,7 @@ fn musical_subscriptions_and_catchup_loss_cross_ffi_with_their_grid_identity() {
     events.update(
         &mut audio,
         &mut mixer,
-        &beat,
+        &mut beat,
         |_| panic!("no clips"),
         |_| panic!("no events"),
         |_| panic!("no snapshots"),

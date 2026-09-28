@@ -196,7 +196,7 @@ impl AudioEvents {
             volume,
             playback_rate,
             seconds,
-            at,
+            at: at.into(),
             fade,
         };
         let prepared: Vec<_> = clips
