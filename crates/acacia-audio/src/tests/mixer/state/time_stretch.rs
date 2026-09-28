@@ -2,6 +2,9 @@ use super::*;
 use crate::voice::time_stretch::PreparedTimeStretch;
 use crate::{TimeStretchOptions, TimeStretchQuality, VoiceMonitor};
 
+#[path = "time_stretch_cost.rs"]
+mod cost;
+
 fn options(tempo: f32, transpose: f32) -> TimeStretchOptions {
     TimeStretchOptions {
         tempo,
