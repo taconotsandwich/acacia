@@ -24,6 +24,27 @@ pub use placement::*;
 pub use routing::*;
 pub use time_stretch::*;
 
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_get_snapshot_intensity(id: u32) -> f32 {
+    read(|events| events.snapshot_intensity(AudioEventId(id))).unwrap_or(f32::NAN)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_set_snapshot_intensity(
+    id: u32,
+    intensity: f32,
+    seconds: f32,
+    shape: u8,
+) -> StatusCode {
+    mutate(|events| {
+        events.set_snapshot_intensity(
+            AudioEventId(id),
+            intensity,
+            super::options::resolve_fade(seconds, shape)?,
+        )
+    })
+}
+
 pub(super) fn change<T>(
     operation: impl FnOnce(&mut AudioEvents) -> Result<T, AudioError>,
 ) -> Result<T, StatusCode> {

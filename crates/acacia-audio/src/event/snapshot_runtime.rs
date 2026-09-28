@@ -3,15 +3,84 @@ use acacia_loader::{Handle, HandleState};
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, Instrument, SnapshotData};
 use crate::{AudioError, AudioMixer, BeatClock, Fade};
 
-#[derive(Default)]
 pub(super) struct SnapshotState {
     pending: Option<Handle<SnapshotData>>,
     name: Option<String>,
     fade_out: Fade,
     release_at: Option<u64>,
+    intensity: f32,
+    pending_fade: Option<Fade>,
+}
+
+impl Default for SnapshotState {
+    fn default() -> Self {
+        Self {
+            pending: None,
+            name: None,
+            fade_out: Fade::NONE,
+            release_at: None,
+            intensity: 1.0,
+            pending_fade: None,
+        }
+    }
+}
+
+impl SnapshotState {
+    pub(super) fn reset(&mut self) {
+        *self = Self {
+            intensity: self.intensity,
+            ..Self::default()
+        };
+    }
 }
 
 impl AudioEvents {
+    /// Desired local weight of a snapshot instrument, in 0..=1. Independent
+    /// instances of the same snapshot contribute their maximum current weight.
+    pub fn snapshot_intensity(&self, id: AudioEventId) -> Result<f32, AudioError> {
+        let instance = self
+            .instance(id)
+            .filter(|instance| !instance.released)
+            .ok_or_else(|| super::parameter_value::invalid("unknown or released event"))?;
+        if !matches!(instance.definition.instrument, Instrument::Snapshot { .. }) {
+            return Err(super::parameter_value::invalid(
+                "event is not a snapshot instrument",
+            ));
+        }
+        Ok(instance.snapshot.intensity)
+    }
+
+    /// Set this instance's weight without affecting other snapshot owners.
+    /// Applied on the next update, no earlier than its quantized start. A
+    /// pre-start call overrides the asset's attack with this fade. Fades follow
+    /// the DSP clock even while paused. The target survives stop/restart; the
+    /// next restart uses the asset's attack unless another fade is requested.
+    pub fn set_snapshot_intensity(
+        &mut self,
+        id: AudioEventId,
+        intensity: f32,
+        fade: Fade,
+    ) -> Result<(), AudioError> {
+        if !(0.0..=1.0).contains(&intensity) {
+            return Err(super::parameter_value::invalid(
+                "snapshot intensity must be finite and in 0..=1",
+            ));
+        }
+        fade.validate()?;
+        let instance = self.instance_mut(id)?;
+        if !matches!(instance.definition.instrument, Instrument::Snapshot { .. }) {
+            return Err(super::parameter_value::invalid(
+                "event is not a snapshot instrument",
+            ));
+        }
+        if instance.state == EventState::Stopping {
+            return Err(super::parameter_value::invalid("snapshot is stopping"));
+        }
+        instance.snapshot.intensity = intensity;
+        instance.snapshot.pending_fade = Some(fade);
+        Ok(())
+    }
+
     pub(super) fn update_snapshot_instrument(
         &mut self,
         id: AudioEventId,
@@ -95,14 +164,33 @@ impl AudioEvents {
                 id,
                 data.clone(),
                 start,
-                Fade::linear(data.fade_in_seconds),
+                instance.snapshot.intensity,
+                instance
+                    .snapshot
+                    .pending_fade
+                    .unwrap_or(Fade::linear(data.fade_in_seconds)),
             )?;
             instance.snapshot.name = Some(data.name.clone());
             instance.snapshot.fade_out = Fade::linear(data.fade_out_seconds);
             instance.snapshot.pending = None;
+            instance.snapshot.pending_fade = None;
             instance.start_sample = Some(start);
             instance.requested_start = None;
             instance.spawned = 1;
+        }
+        if let Some(fade) = instance.snapshot.pending_fade {
+            mixer.set_snapshot_event_intensity(
+                id,
+                instance
+                    .snapshot
+                    .name
+                    .as_deref()
+                    .expect("active snapshot name"),
+                sample,
+                instance.snapshot.intensity,
+                fade,
+            )?;
+            instance.snapshot.pending_fade = None;
         }
         self.apply_automation(instance, mixer)?;
         mixer.update_snapshots()?;

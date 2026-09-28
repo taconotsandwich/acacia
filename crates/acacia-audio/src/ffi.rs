@@ -419,6 +419,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_event_get_child,
         acacia_audio_event_get_parent,
         acacia_audio_event_get_inherit_parameters,
+        acacia_audio_event_get_snapshot_intensity,
+        acacia_audio_event_set_snapshot_intensity,
         acacia_audio_event_set_inherit_parameters,
         acacia_audio_event_get_bus,
         acacia_audio_event_get_inherit_bus,

@@ -127,6 +127,23 @@ public sealed class AudioEventInstance : IDisposable
         }
     }
 
+    /// <summary>Desired local weight in 0..1 for a snapshot instrument. Same-name instances contribute their maximum current weight; zero keeps the instance owned. The target survives restarts.</summary>
+    public float SnapshotIntensity
+    {
+        get { ThrowIfReleased(); return RequireFinite(NativeMethods.acacia_audio_event_get_snapshot_intensity(Id)); }
+        set => SetSnapshotIntensity(value, AudioFade.Immediate);
+    }
+
+    /// <summary>Apply on the next event update, no earlier than the scheduled start. Before starting, this overrides the asset attack. Fades follow the DSP clock while paused; stopping instances reject edits.</summary>
+    public void SetSnapshotIntensity(float intensity, AudioFade fade)
+    {
+        if (!float.IsFinite(intensity) || intensity < 0 || intensity > 1)
+            throw new ArgumentOutOfRangeException(nameof(intensity));
+        AudioGuards.RequireFade(fade, nameof(fade));
+        ThrowIfReleased();
+        AudioInterop.Check(NativeMethods.acacia_audio_event_set_snapshot_intensity(Id, intensity, fade.Seconds, (byte)fade.Shape), "Snapshot intensity change failed");
+    }
+
     public float PlaybackRate
     {
         get { ThrowIfReleased(); return RequireFinite(NativeMethods.acacia_audio_event_get_playback_rate(Id)); }

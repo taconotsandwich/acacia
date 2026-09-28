@@ -6,6 +6,23 @@ namespace Acacia.Engine.Tests;
 public class AudioEventApiTests
 {
     [Fact]
+    public void SnapshotIntensityValidatesInputAndReportsUnavailableOrReleasedInstances()
+    {
+        Assert.True(float.IsNaN(NativeMethods.acacia_audio_event_get_snapshot_intensity(1)));
+        Assert.NotEqual(0, (int)NativeMethods.acacia_audio_event_set_snapshot_intensity(1, 0.5f, 0.1f, 0));
+        var instance = new AudioEventInstance(1);
+        foreach (var intensity in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity, -0.1f, 1.1f })
+            Assert.Throws<ArgumentOutOfRangeException>(() => instance.SnapshotIntensity = intensity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetSnapshotIntensity(0.5f, new AudioFade { Seconds = -1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetSnapshotIntensity(0.5f, new AudioFade { Shape = (FadeShape)255 }));
+        Assert.Throws<InvalidOperationException>(() => instance.SnapshotIntensity);
+        Assert.Throws<InvalidOperationException>(() => instance.SetSnapshotIntensity(0.5f, AudioFade.SCurve(0.1f)));
+        instance.Invalidate();
+        Assert.Throws<ObjectDisposedException>(() => instance.SnapshotIntensity);
+        Assert.Throws<ObjectDisposedException>(() => instance.SnapshotIntensity = 0.5f);
+    }
+
+    [Fact]
     public void BusInheritanceReportsUnavailableAndReleasedInstances()
     {
         Assert.Equal(byte.MaxValue, NativeMethods.acacia_audio_event_get_inherit_bus(1));

@@ -383,7 +383,7 @@ impl AudioEvents {
         instance.pending_layers.clear();
         instance.layer_start = None;
         instance.nested.pending = None;
-        instance.snapshot = Default::default();
+        instance.snapshot.reset();
         instance.seek = None;
         instance.programmer_clip = None;
         instance.reset_parameters();

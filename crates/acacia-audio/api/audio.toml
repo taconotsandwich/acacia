@@ -3594,6 +3594,25 @@ params = [{ name = "id", type = "u32" }]
 doc = "Read nested parameter inheritance (0/1), or 255 on error."
 
 [[functions]]
+name = "acacia_audio_event_get_snapshot_intensity"
+package = "acacia-audio"
+returns = "f32"
+params = [{ name = "id", type = "u32" }]
+doc = "Desired local intensity of a snapshot instrument, or NaN on error."
+
+[[functions]]
+name = "acacia_audio_event_set_snapshot_intensity"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "intensity", type = "f32" },
+    { name = "seconds", type = "f32" },
+    { name = "shape", type = "u8" },
+]
+doc = "Fade this snapshot instance to a finite weight in 0..1 on the next update, no earlier than its quantized start. Pre-start edits override the asset attack. Fades follow the DSP clock while paused. Same-name instances contribute their maximum current weight. Zero weight preserves ownership; the desired target survives restarts. Stopping, released and non-snapshot instances reject the edit."
+
+[[functions]]
 name = "acacia_audio_event_set_inherit_parameters"
 package = "acacia-audio"
 returns = "StatusCode"

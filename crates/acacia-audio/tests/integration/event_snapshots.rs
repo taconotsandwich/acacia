@@ -56,6 +56,30 @@ snapshot = "duck.audiosnapshot"
     enter_world(&mut world, |scope| {
         let first = create(asset);
         let second = create(asset);
+        assert_eq!(acacia_audio_event_get_snapshot_intensity(first), 1.0);
+        assert_eq!(
+            acacia_audio_event_set_snapshot_intensity(first, 0.25, 0.0, 0),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_audio_event_set_snapshot_intensity(second, 0.75, 0.0, 0),
+            StatusCode::Ok
+        );
+        for value in [f32::NAN, f32::INFINITY, -0.01, 1.01] {
+            assert_eq!(
+                acacia_audio_event_set_snapshot_intensity(first, value, 0.0, 0),
+                StatusCode::InvalidArgument
+            );
+        }
+        assert_eq!(
+            acacia_audio_event_set_snapshot_intensity(first, 0.5, -1.0, 0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_event_set_snapshot_intensity(first, 0.5, 0.0, 255),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_audio_event_get_snapshot_intensity(first), 0.25);
         release_asset_handle(asset).unwrap();
         assert_eq!(acacia_audio_event_start(first, 0, 1), StatusCode::Ok);
         assert_eq!(acacia_audio_event_start(second, 0, 1), StatusCode::Ok);
@@ -65,10 +89,14 @@ snapshot = "duck.audiosnapshot"
             EventState::Sustaining as u8
         );
         assert_eq!(active(), 1);
-        assert!(matches!(
-            receiver.recv().unwrap(),
-            AudioCommand::SetBusSnapshot { .. }
-        ));
+        let commands: Vec<_> = receiver.try_iter().collect();
+        let Some(AudioCommand::SetBusSnapshot { mix, .. }) = commands.last() else {
+            panic!("missing snapshot mix");
+        };
+        let ramps = &mix.layers[0].ramps;
+        assert_eq!(ramps.len(), 2);
+        assert_eq!(ramps[0].to_weight, 0.25);
+        assert_eq!(ramps[1].to_weight, 0.75);
         assert_eq!(acacia_audio_event_stop(first, 0, 0), StatusCode::Ok);
         scope.with_mut(update);
         assert_eq!(
@@ -76,7 +104,12 @@ snapshot = "duck.audiosnapshot"
             EventState::Stopped as u8
         );
         assert_eq!(active(), 1);
-        assert!(receiver.is_empty());
+        let commands: Vec<_> = receiver.try_iter().collect();
+        let Some(AudioCommand::SetBusSnapshot { mix, .. }) = commands.last() else {
+            panic!("missing remaining owner");
+        };
+        assert_eq!(mix.layers[0].ramps.len(), 1);
+        assert_eq!(mix.layers[0].ramps[0].to_weight, 0.75);
         assert_eq!(acacia_audio_event_key_off(second), StatusCode::Ok);
         scope.with_mut(update);
         assert_eq!(
@@ -90,6 +123,11 @@ snapshot = "duck.audiosnapshot"
         ));
         assert_eq!(acacia_audio_event_release(first), StatusCode::Ok);
         assert_eq!(acacia_audio_event_release(second), StatusCode::Ok);
+        assert!(acacia_audio_event_get_snapshot_intensity(first).is_nan());
+        assert_ne!(
+            acacia_audio_event_set_snapshot_intensity(first, 0.5, 0.0, 0),
+            StatusCode::Ok
+        );
     })
     .expect("no world is bound");
 }

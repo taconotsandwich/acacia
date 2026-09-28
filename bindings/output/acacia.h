@@ -2517,6 +2517,8 @@ int32_t acacia_audio_event_get_bus(uint32_t id, uint8_t* out, int32_t capacity);
 uint8_t acacia_audio_event_get_inherit_bus(uint32_t id);
 acacia_status_code acacia_audio_event_set_inherit_bus(uint32_t id, uint8_t enabled);
 uint8_t acacia_audio_event_get_inherit_parameters(uint32_t id);
+float acacia_audio_event_get_snapshot_intensity(uint32_t id);
+acacia_status_code acacia_audio_event_set_snapshot_intensity(uint32_t id, float intensity, float seconds, uint8_t shape);
 acacia_status_code acacia_audio_event_set_inherit_parameters(uint32_t id, uint8_t enabled);
 acacia_status_code acacia_audio_event_get_child(uint32_t id, uint32_t* out);
 acacia_status_code acacia_audio_event_get_parent(uint32_t id, uint32_t* out);

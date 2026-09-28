@@ -37,10 +37,10 @@ pub enum Instrument {
     Command {
         command: super::EventCommand,
     },
-    /// Hold a shared snapshot until stopped, keyed off, or the optional duration
-    /// elapses. Each event owns a claim; only the last release fades the mix out.
-    /// Concurrent claims share the first activation's timing. Pause freezes the
-    /// event duration; the shared mix continues to follow the DSP clock.
+    /// Hold an independent snapshot contribution until stopped, keyed off, or
+    /// the optional duration elapses. Same-name contributions use their maximum
+    /// current weight. Each event has its own fade and completion boundary.
+    /// Pause freezes duration; fades continue to follow the DSP clock.
     Snapshot {
         snapshot: String,
         #[serde(default)]

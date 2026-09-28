@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "snapshots/owners.rs"]
+mod owners;
+
 fn asset(h: &mut Harness, path: &str, fade_in: f32, fade_out: f32) -> SnapshotData {
     let data = SnapshotData {
         name: "duck".into(),
@@ -55,7 +58,7 @@ fn snapshot_event_holds_shared_mix_until_last_owner_releases() {
     level(&h.render(8), -12.0);
     h.events.key_off(first).unwrap();
     h.tick();
-    assert_eq!(h.events.state(first), EventState::Stopped);
+    assert_eq!(h.events.state(first), EventState::Stopping);
     assert_eq!(h.events.state(second), EventState::Sustaining);
     level(&h.render(8), -12.0);
     h.events.key_off(second).unwrap();
@@ -65,6 +68,7 @@ fn snapshot_event_holds_shared_mix_until_last_owner_releases() {
     assert!(ramp[0] < ramp[ramp.len() - 1]);
     h.tick();
     assert_eq!(h.events.state(second), EventState::Stopped);
+    assert_eq!(h.events.state(first), EventState::Stopped);
     assert!(!h.mixer.snapshot_active("duck"));
     level(&h.render(8), 0.0);
     h.events.start(first, Quantization::Immediate).unwrap();

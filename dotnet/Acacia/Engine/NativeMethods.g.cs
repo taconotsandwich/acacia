@@ -9806,6 +9806,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Desired local intensity of a snapshot instrument, or NaN on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_snapshot_intensity")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial float acacia_audio_event_get_snapshot_intensity_native(uint id);
+
+    internal static float acacia_audio_event_get_snapshot_intensity(uint id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_snapshot_intensity_native(id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_snapshot_intensity_native(id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_snapshot_intensity", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Fade this snapshot instance to a finite weight in 0..1 on the next update, no earlier than its quantized start. Pre-start edits override the asset attack. Fades follow the DSP clock while paused. Same-name instances contribute their maximum current weight. Zero weight preserves ownership; the desired target survives restarts. Stopping, released and non-snapshot instances reject the edit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_snapshot_intensity")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_set_snapshot_intensity_native(uint id, float intensity, float seconds, byte shape);
+
+    internal static StatusCode acacia_audio_event_set_snapshot_intensity(uint id, float intensity, float seconds, byte shape)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_set_snapshot_intensity_native(id, intensity, seconds, shape);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_set_snapshot_intensity_native(id, intensity, seconds, shape);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_snapshot_intensity", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Enable or disable inheritance on the next event update. Matching local parameters follow the parent; explicit overrides and read-only child parameters are excluded.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_inherit_parameters")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

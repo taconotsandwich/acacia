@@ -1,33 +1,62 @@
 use super::snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp};
 use crate::event::{ActiveSnapshot, BlendedMix, SnapshotData, blend};
-use crate::{AudioError, Fade, FadeShape};
-use std::collections::{BTreeMap, BTreeSet};
+use crate::{AudioError, Fade};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 struct SnapshotActivation {
     data: Arc<SnapshotData>,
-    manual: bool,
-    owners: BTreeSet<crate::AudioEventId>,
-    from: f32,
-    target: f32,
-    started: u64,
-    duration: u64,
+    manual: Option<SnapshotClaim>,
+    owners: BTreeMap<crate::AudioEventId, SnapshotClaim>,
     order: u64,
-    shape: FadeShape,
 }
 
 impl SnapshotActivation {
-    fn weight(&self, sample: u64) -> f32 {
-        self.ramp().weight_at(sample)
+    fn claims(&self) -> impl Iterator<Item = &SnapshotClaim> {
+        self.manual.iter().chain(self.owners.values())
     }
 
-    fn ramp(&self) -> SnapshotRamp {
-        SnapshotRamp {
-            from_weight: self.from,
-            to_weight: self.target,
-            start_sample: self.started,
-            duration_samples: self.duration,
-            shape: self.shape,
+    fn weight(&self, sample: u64) -> f32 {
+        self.claims()
+            .map(|claim| claim.ramp.weight_at(sample))
+            .fold(0.0, f32::max)
+    }
+
+    fn audible(&self, sample: u64) -> bool {
+        self.claims().any(|claim| claim.audible(sample))
+    }
+}
+
+struct SnapshotClaim {
+    held: bool,
+    ramp: SnapshotRamp,
+}
+
+impl SnapshotClaim {
+    fn new(from: f32, target: f32, sample: u64, rate: u32, fade: Fade) -> Self {
+        Self {
+            held: true,
+            ramp: SnapshotRamp {
+                from_weight: from,
+                to_weight: target,
+                start_sample: sample,
+                duration_samples: (f64::from(fade.seconds) * f64::from(rate)).round() as u64,
+                shape: fade.shape,
+            },
+        }
+    }
+
+    fn audible(&self, sample: u64) -> bool {
+        self.ramp.to_weight > 0.0 || self.ramp.weight_at(sample) > 0.0
+    }
+
+    fn release(&mut self, sample: u64, rate: u32, fade: Fade) -> u64 {
+        *self = Self::new(self.ramp.weight_at(sample), 0.0, sample, rate, fade);
+        self.held = false;
+        if self.ramp.from_weight == 0.0 {
+            sample
+        } else {
+            sample.saturating_add(self.ramp.duration_samples)
         }
     }
 }
@@ -54,7 +83,7 @@ impl Snapshots {
     pub fn is_active(&self, name: &str, sample: u64) -> bool {
         self.active
             .get(name)
-            .is_some_and(|active| active.target != 0.0 || active.weight(sample) > 0.0)
+            .is_some_and(|active| active.audible(sample))
     }
 
     pub fn activate(
@@ -69,7 +98,7 @@ impl Snapshots {
             .get(name)
             .cloned()
             .ok_or_else(|| AudioError::InvalidEvent(format!("unknown snapshot '{name}'")))?;
-        self.activate_data(data, None, sample, rate, fade)
+        self.activate_data(data, None, sample, rate, 1.0, fade)
     }
 
     pub fn acquire(
@@ -78,9 +107,10 @@ impl Snapshots {
         owner: crate::AudioEventId,
         sample: u64,
         rate: u32,
+        intensity: f32,
         fade: Fade,
     ) -> Result<(), AudioError> {
-        self.activate_data(data, Some(owner), sample, rate, fade)
+        self.activate_data(data, Some(owner), sample, rate, intensity, fade)
     }
 
     fn activate_data(
@@ -89,51 +119,45 @@ impl Snapshots {
         owner: Option<crate::AudioEventId>,
         sample: u64,
         rate: u32,
+        intensity: f32,
         fade: Fade,
     ) -> Result<(), AudioError> {
-        if let Some(active) = self.active.get_mut(&data.name) {
-            if !active.owners.is_empty() && active.data != data {
-                return Err(AudioError::InvalidEvent(
-                    "active snapshot owners use a different definition".into(),
-                ));
-            }
-            if let Some(owner) = owner.filter(|_| active.target != 0.0) {
-                if active.data != data {
-                    return Err(AudioError::InvalidEvent(
-                        "snapshot definition differs from the active mix".into(),
-                    ));
-                }
-                active.owners.insert(owner);
-                return Ok(());
-            }
+        if let Some(active) = self.active.get(&data.name)
+            && active.data != data
+            && (!active.owners.is_empty() || (owner.is_some() && active.manual.is_some()))
+        {
+            return Err(AudioError::InvalidEvent(
+                "snapshot definition differs from the active mix".into(),
+            ));
         }
         self.next_order = self.next_order.saturating_add(1);
-        let from = self
+        let active = self
             .active
-            .get(&data.name)
-            .map_or(0.0, |active| active.weight(sample));
-        let previous = self.active.remove(&data.name);
-        let mut owners = previous
-            .as_ref()
-            .map_or_else(BTreeSet::new, |active| active.owners.clone());
-        if let Some(owner) = owner {
-            owners.insert(owner);
-        }
-        let manual = owner.is_none() || previous.is_some_and(|active| active.manual);
-        self.active.insert(
-            data.name.clone(),
-            SnapshotActivation {
-                data,
-                manual,
-                owners,
-                from,
-                target: 1.0,
-                started: sample,
-                duration: (f64::from(fade.seconds) * f64::from(rate)).round() as u64,
+            .entry(data.name.clone())
+            .or_insert_with(|| SnapshotActivation {
+                data: data.clone(),
+                manual: None,
+                owners: BTreeMap::new(),
                 order: self.next_order,
-                shape: fade.shape,
-            },
-        );
+            });
+        active.data = data;
+        if let Some(owner) = owner {
+            let from = active
+                .owners
+                .get(&owner)
+                .map_or(0.0, |claim| claim.ramp.weight_at(sample));
+            active.owners.insert(
+                owner,
+                SnapshotClaim::new(from, intensity, sample, rate, fade),
+            );
+        } else {
+            let from = active
+                .manual
+                .as_ref()
+                .map_or(0.0, |claim| claim.ramp.weight_at(sample));
+            active.manual = Some(SnapshotClaim::new(from, 1.0, sample, rate, fade));
+            active.order = self.next_order;
+        }
         Ok(())
     }
 
@@ -148,11 +172,9 @@ impl Snapshots {
             .active
             .get_mut(name)
             .ok_or_else(|| AudioError::InvalidEvent(format!("unknown active snapshot '{name}'")))?;
-        active.manual = false;
-        if !active.owners.is_empty() {
-            return Ok(());
+        if let Some(manual) = &mut active.manual {
+            manual.release(sample, rate, fade);
         }
-        Self::fade_out(active, sample, rate, fade);
         Ok(())
     }
 
@@ -164,30 +186,33 @@ impl Snapshots {
         rate: u32,
         fade: Fade,
     ) -> Result<u64, AudioError> {
-        let active = self
+        let claim = self
             .active
             .get_mut(name)
+            .and_then(|active| active.owners.get_mut(&owner))
+            .filter(|claim| claim.held)
             .ok_or_else(|| AudioError::InvalidEvent("snapshot owner is missing".into()))?;
-        if !active.owners.remove(&owner) {
-            return Err(AudioError::InvalidEvent("snapshot owner is missing".into()));
-        }
-        if active.manual || !active.owners.is_empty() {
-            return Ok(sample);
-        }
-        Self::fade_out(active, sample, rate, fade);
-        Ok(if active.from == 0.0 {
-            sample
-        } else {
-            sample.saturating_add(active.duration)
-        })
+        Ok(claim.release(sample, rate, fade))
     }
 
-    fn fade_out(active: &mut SnapshotActivation, sample: u64, rate: u32, fade: Fade) {
-        active.from = active.weight(sample);
-        active.target = 0.0;
-        active.started = sample;
-        active.duration = (f64::from(fade.seconds) * f64::from(rate)).round() as u64;
-        active.shape = fade.shape;
+    pub fn set_intensity(
+        &mut self,
+        name: &str,
+        owner: crate::AudioEventId,
+        sample: u64,
+        rate: u32,
+        intensity: f32,
+        fade: Fade,
+    ) -> Result<(), AudioError> {
+        let claim = self
+            .active
+            .get_mut(name)
+            .and_then(|active| active.owners.get_mut(&owner))
+            .filter(|claim| claim.held)
+            .ok_or_else(|| AudioError::InvalidEvent("snapshot owner is missing".into()))?;
+        let start = sample.max(claim.ramp.start_sample);
+        *claim = SnapshotClaim::new(claim.ramp.weight_at(sample), intensity, start, rate, fade);
+        Ok(())
     }
 
     pub fn mix(&self, sample: u64) -> BlendedMix {
@@ -212,7 +237,7 @@ impl Snapshots {
         let mut ordered: Vec<_> = self
             .active
             .values()
-            .filter(|active| active.target != 0.0 || active.weight(sample) > 0.0)
+            .filter(|active| active.audible(sample))
             .collect();
         ordered.sort_by_key(|active| (active.data.priority, active.order));
         let mut layers = BTreeMap::<String, Vec<SnapshotLayer>>::new();
@@ -220,7 +245,11 @@ impl Snapshots {
             for (bus, db) in &active.data.bus_volumes {
                 layers.entry(bus.clone()).or_default().push(SnapshotLayer {
                     volume_db: *db,
-                    ramps: vec![active.ramp()],
+                    ramps: active
+                        .claims()
+                        .filter(|claim| claim.audible(sample))
+                        .map(|claim| claim.ramp)
+                        .collect(),
                 });
             }
         }
@@ -231,8 +260,19 @@ impl Snapshots {
     }
 
     pub fn retire_finished(&mut self, sample: u64) {
-        self.active
-            .retain(|_, active| active.target != 0.0 || active.weight(sample) > 0.0);
+        self.active.retain(|_, active| {
+            if active
+                .manual
+                .as_ref()
+                .is_some_and(|claim| !claim.held && !claim.audible(sample))
+            {
+                active.manual = None;
+            }
+            active
+                .owners
+                .retain(|_, claim| claim.held || claim.audible(sample));
+            active.manual.is_some() || !active.owners.is_empty()
+        });
     }
 }
 
