@@ -66,14 +66,32 @@ impl AudioMixer {
         &self,
         target: ClockAutomationTarget,
     ) -> Result<&AutomationTrack, AudioError> {
-        let bus = target.bus()?;
-        Ok(&self
-            .bus(bus)
-            .ok_or(AudioError::InvalidParameter {
-                name: "bus",
-                reason: "unknown bus",
-            })?
-            .automation)
+        match target {
+            ClockAutomationTarget::BusGain(bus) => Ok(&self
+                .bus(bus)
+                .ok_or(AudioError::InvalidParameter {
+                    name: "bus",
+                    reason: "unknown bus",
+                })?
+                .automation),
+            ClockAutomationTarget::BusSend {
+                source,
+                destination,
+                tap,
+            } => {
+                let slot = self.layout.send_index(source, destination, tap).ok_or(
+                    AudioError::InvalidParameter {
+                        name: "send",
+                        reason: "automation requires an existing send",
+                    },
+                )?;
+                Ok(&self.send_automation[slot])
+            }
+            _ => Err(AudioError::InvalidParameter {
+                name: "automation",
+                reason: "use AudioState for voice automation",
+            }),
+        }
     }
 
     fn install_automation(
@@ -91,12 +109,27 @@ impl AudioMixer {
             handle: (!cancel).then_some(handle),
             curve,
         };
-        let bus = handle.target.bus()?;
-        self.buses
-            .iter_mut()
-            .find(|info| info.id == bus)
-            .expect("validated bus")
-            .automation = track;
+        match handle.target {
+            ClockAutomationTarget::BusGain(bus) => {
+                self.buses
+                    .iter_mut()
+                    .find(|info| info.id == bus)
+                    .expect("validated bus")
+                    .automation = track
+            }
+            ClockAutomationTarget::BusSend {
+                source,
+                destination,
+                tap,
+            } => {
+                let slot = self
+                    .layout
+                    .send_index(source, destination, tap)
+                    .expect("validated send");
+                self.send_automation[slot] = track;
+            }
+            _ => unreachable!("validated bus automation"),
+        }
         Ok(())
     }
 }

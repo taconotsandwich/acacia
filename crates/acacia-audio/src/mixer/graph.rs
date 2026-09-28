@@ -21,6 +21,8 @@ pub struct BusGraph {
     pub buses: Box<[Bus]>,
     pub vcas: Box<[Vca]>,
     pub(crate) layout: GraphLayout,
+    pub(crate) send_automation: Box<[crate::AutomationCurve]>,
+    send_buffer: Box<[f32]>,
     pub(crate) solo: super::solo::SoloRouting,
     pub(crate) profile: super::profile::RenderProfile,
     default_layout: GraphLayout,
@@ -90,6 +92,10 @@ impl BusGraph {
             sample_rate: config.sample_rate,
             defaults: buses.iter().map(|bus| bus.volume).collect(),
             vca_defaults: vcas.iter().map(|vca| vca.volume).collect(),
+            send_automation: (0..layout.sends.len())
+                .map(|_| Default::default())
+                .collect(),
+            send_buffer: vec![0.0; limits.sample_capacity()].into_boxed_slice(),
             default_layout: layout.clone(),
             layout,
             buses: buses.into_boxed_slice(),
@@ -98,6 +104,9 @@ impl BusGraph {
     }
 
     pub(crate) fn prepare(&mut self, limits: RenderLimits, sample_rate: u32) {
+        if self.send_buffer.len() != limits.sample_capacity() {
+            self.send_buffer = vec![0.0; limits.sample_capacity()].into_boxed_slice();
+        }
         if self.duck_gains.len() != limits.max_frames {
             self.duck_gains = vec![1.0; limits.max_frames].into_boxed_slice();
         }
@@ -212,6 +221,8 @@ impl BusGraph {
             self.route_sends(
                 index,
                 samples,
+                channels,
+                start_sample,
                 SendTap::PreFader,
                 compensation.as_deref_mut(),
             );
@@ -247,6 +258,8 @@ impl BusGraph {
             self.route_sends(
                 index,
                 samples,
+                channels,
+                start_sample,
                 SendTap::PostFader,
                 compensation.as_deref_mut(),
             );
@@ -264,10 +277,13 @@ impl BusGraph {
                         source: index,
                         target: parent as usize,
                         samples,
+                        channels,
+                        start_sample,
                         gain: 1.0,
                         route: index,
                         tap: 0,
                     },
+                    None,
                     compensation.as_deref_mut(),
                 );
             }
@@ -280,6 +296,8 @@ impl BusGraph {
         &mut self,
         source: usize,
         samples: usize,
+        channels: usize,
+        start_sample: u64,
         tap: SendTap,
         mut compensation: Option<&mut LatencyCompensation>,
     ) {
@@ -300,10 +318,15 @@ impl BusGraph {
                         source,
                         target: send.target as usize,
                         samples,
+                        channels,
+                        start_sample,
                         gain: send.level,
                         route: self.layout.routes.len() + slot,
                         tap: if tap == SendTap::PreFader { 1 } else { 2 },
                     },
+                    self.send_automation[slot]
+                        .bounds()
+                        .map(|_| (&self.send_automation[slot], &mut *self.send_buffer)),
                     compensation.as_deref_mut(),
                 );
             }
@@ -311,6 +334,9 @@ impl BusGraph {
     }
 
     pub(crate) fn reset(&mut self) {
+        for curve in &mut self.send_automation {
+            curve.disable();
+        }
         self.solo = Default::default();
         self.layout
             .routes
@@ -348,12 +374,19 @@ struct BusMix {
     source: usize,
     target: usize,
     samples: usize,
+    channels: usize,
+    start_sample: u64,
     gain: f32,
     route: usize,
     tap: u8,
 }
 
-fn add_bus(buses: &mut [Bus], mix: BusMix, compensation: Option<&mut LatencyCompensation>) {
+fn add_bus(
+    buses: &mut [Bus],
+    mix: BusMix,
+    automation: Option<(&crate::AutomationCurve, &mut [f32])>,
+    compensation: Option<&mut LatencyCompensation>,
+) {
     let BusMix {
         source,
         target,
@@ -370,6 +403,24 @@ fn add_bus(buses: &mut [Bus], mix: BusMix, compensation: Option<&mut LatencyComp
     } else {
         return;
     };
+    let (input, gain) = if let Some((curve, buffer)) = automation {
+        for (frame, (input, output)) in source[..samples]
+            .chunks_exact(mix.channels)
+            .zip(buffer[..samples].chunks_exact_mut(mix.channels))
+            .enumerate()
+        {
+            let gain = gain
+                * curve
+                    .value_at(mix.start_sample.saturating_add(frame as u64))
+                    .unwrap_or(1.0);
+            for (output, input) in output.iter_mut().zip(input) {
+                *output = input * gain;
+            }
+        }
+        (&buffer[..samples], 1.0)
+    } else {
+        (&source[..samples], gain)
+    };
     if let Some(compensation) = compensation {
         compensation.mix_bus(
             mix.route,
@@ -377,13 +428,13 @@ fn add_bus(buses: &mut [Bus], mix: BusMix, compensation: Option<&mut LatencyComp
             mix.target,
             mix.tap,
             MixBuffers {
-                input: &source[..samples],
+                input,
                 output: &mut target[..samples],
                 gain,
             },
         );
     } else {
-        for (target, source) in target[..samples].iter_mut().zip(&source[..samples]) {
+        for (target, source) in target[..samples].iter_mut().zip(input) {
             *target += source * gain;
         }
     }

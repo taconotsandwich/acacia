@@ -28,7 +28,7 @@ pub struct VcaConfig {
     pub volume_db: f32,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SendTap {
     PreFader,
     #[default]

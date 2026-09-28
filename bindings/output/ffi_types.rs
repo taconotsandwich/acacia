@@ -147,6 +147,15 @@ pub struct FfiAudioAutomationPoint {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioAutomationTarget {
+    pub owner: u32,
+    pub destination: u32,
+    pub kind: u8,
+    pub tap: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioEffectParameter {
     pub index: u32,
     pub value: f32,

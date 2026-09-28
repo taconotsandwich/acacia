@@ -3,7 +3,7 @@ use acacia_audio::ffi::*;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiAudioAutomationPoint, StatusCode};
+use acacia_scripting_core::{FfiAudioAutomationPoint, FfiAudioAutomationTarget, StatusCode};
 
 use super::support::{audio_world_with_queue_capacity, make_audio_handle, play};
 
@@ -17,8 +17,7 @@ fn schedule(
     // SAFETY: `points` holds `points.len()` readable elements.
     unsafe {
         acacia_audio_automation_schedule(
-            target,
-            owner,
+            Some(&ffi_target(target, owner)),
             points.as_ptr(),
             points.len() as i32,
             out_id,
@@ -30,7 +29,12 @@ fn schedule(
 fn replace(target: u8, owner: u32, id: u64, points: &[FfiAudioAutomationPoint]) -> StatusCode {
     // SAFETY: `points` holds `points.len()` readable elements.
     unsafe {
-        acacia_audio_automation_replace(target, owner, id, points.as_ptr(), points.len() as i32)
+        acacia_audio_automation_replace(
+            Some(&ffi_target(target, owner)),
+            id,
+            points.as_ptr(),
+            points.len() as i32,
+        )
     }
 }
 
@@ -38,14 +42,35 @@ fn replace(target: u8, owner: u32, id: u64, points: &[FfiAudioAutomationPoint]) 
 fn get(target: u8, owner: u32, id: u64, out: &mut [FfiAudioAutomationPoint]) -> i32 {
     // SAFETY: `out` holds `out.len()` writable elements.
     unsafe {
-        acacia_audio_automation_get_points(target, owner, id, out.as_mut_ptr(), out.len() as i32)
+        acacia_audio_automation_get_points(
+            Some(&ffi_target(target, owner)),
+            id,
+            out.as_mut_ptr(),
+            out.len() as i32,
+        )
     }
 }
 
 /// A handle's point count, queried with a null buffer, or -1.
 fn count(target: u8, owner: u32, id: u64) -> i32 {
     // SAFETY: a null buffer is never written.
-    unsafe { acacia_audio_automation_get_points(target, owner, id, std::ptr::null_mut(), 0) }
+    unsafe {
+        acacia_audio_automation_get_points(
+            Some(&ffi_target(target, owner)),
+            id,
+            std::ptr::null_mut(),
+            0,
+        )
+    }
+}
+
+fn ffi_target(kind: u8, owner: u32) -> FfiAudioAutomationTarget {
+    FfiAudioAutomationTarget {
+        owner,
+        destination: 0,
+        kind,
+        tap: 0,
+    }
 }
 
 fn point(dsp_sample: u64, value: f32, shape: u8) -> FfiAudioAutomationPoint {
@@ -70,7 +95,13 @@ fn automation_cross_ffi_and_queue_rejection_preserves_the_curve() {
                 StatusCode::Ok
             );
             assert_eq!(
-                acacia_audio_automation_add_point(target, id, handle, (1 << 40) + 16, 0.2, 1),
+                acacia_audio_automation_add_point(
+                    Some(&ffi_target(target, id)),
+                    handle,
+                    (1 << 40) + 16,
+                    0.2,
+                    1
+                ),
                 StatusCode::PoolFull
             );
             let curve = match rx.recv().unwrap() {
@@ -86,8 +117,7 @@ fn automation_cross_ffi_and_queue_rejection_preserves_the_curve() {
             assert_eq!(out[1].shape, 3);
             assert_eq!(
                 acacia_audio_automation_add_point(
-                    target,
-                    id,
+                    Some(&ffi_target(target, id)),
                     handle,
                     points[0].dsp_sample,
                     0.25,
@@ -101,8 +131,7 @@ fn automation_cross_ffi_and_queue_rejection_preserves_the_curve() {
             assert_eq!(out[0].shape, 2);
             assert_eq!(
                 acacia_audio_automation_remove_points(
-                    target,
-                    id,
+                    Some(&ffi_target(target, id)),
                     handle,
                     points[0].dsp_sample,
                     points[0].dsp_sample
@@ -116,12 +145,12 @@ fn automation_cross_ffi_and_queue_rejection_preserves_the_curve() {
             rx.recv().unwrap();
             assert_eq!(count(target, id, handle), 0);
             assert_eq!(
-                acacia_audio_automation_cancel(target, id, handle),
+                acacia_audio_automation_cancel(Some(&ffi_target(target, id)), handle),
                 StatusCode::Ok
             );
             rx.recv().unwrap();
             assert_eq!(
-                acacia_audio_automation_cancel(target, id, handle),
+                acacia_audio_automation_cancel(Some(&ffi_target(target, id)), handle),
                 StatusCode::InvalidArgument
             );
             assert_eq!(count(target, id, handle), -1);
@@ -138,7 +167,7 @@ fn automation_cross_ffi_and_queue_rejection_preserves_the_curve() {
             );
             assert_eq!(rejected, 999);
             assert_eq!(
-                acacia_audio_automation_cancel(target, id, next),
+                acacia_audio_automation_cancel(Some(&ffi_target(target, id)), next),
                 StatusCode::PoolFull
             );
             assert_eq!(count(target, id, next), 2);
@@ -150,7 +179,7 @@ fn automation_cross_ffi_and_queue_rejection_preserves_the_curve() {
             rx.recv().unwrap();
             assert_ne!(next, handle);
             assert_eq!(
-                acacia_audio_automation_cancel(target, id, next),
+                acacia_audio_automation_cancel(Some(&ffi_target(target, id)), next),
                 StatusCode::InvalidArgument
             );
             assert_eq!(
@@ -190,8 +219,7 @@ fn invalid_automation_never_queues_a_partial_update() {
             // SAFETY: a null array is never read.
             let status = unsafe {
                 acacia_audio_automation_schedule(
-                    2,
-                    0,
+                    Some(&ffi_target(2, 0)),
                     std::ptr::null(),
                     length,
                     Out::from(&mut handle),
@@ -217,23 +245,28 @@ fn invalid_automation_never_queues_a_partial_update() {
         );
         rx.recv().unwrap();
         assert_eq!(
-            acacia_audio_automation_remove_points(2, 0, handle, 10, 9),
+            acacia_audio_automation_remove_points(Some(&ffi_target(2, 0)), handle, 10, 9),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_audio_automation_add_point(2, 0, handle, 4, -1.0, 0),
+            acacia_audio_automation_add_point(Some(&ffi_target(2, 0)), handle, 4, -1.0, 0),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_audio_automation_cancel(0, 0, handle),
+            acacia_audio_automation_cancel(Some(&ffi_target(0, 0)), handle),
             StatusCode::InvalidArgument
         );
+        assert_eq!(
+            acacia_audio_automation_cancel(None, handle),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "target: null pointer");
         assert!(rx.is_empty());
         handle
     })
     .expect("no world is bound");
     assert_eq!(
-        acacia_audio_automation_add_point(2, 0, handle, 1, 0.5, 0),
+        acacia_audio_automation_add_point(Some(&ffi_target(2, 0)), handle, 1, 0.5, 0),
         StatusCode::InternalError
     );
     assert_eq!(count(0, 1, handle), -1);
@@ -261,7 +294,7 @@ fn automation_handles_do_not_survive_recreated_runtime_resources() {
         rx.recv().unwrap();
         assert_ne!(old, current);
         assert_eq!(
-            acacia_audio_automation_cancel(2, 0, old),
+            acacia_audio_automation_cancel(Some(&ffi_target(2, 0)), old),
             StatusCode::InvalidArgument
         );
         assert_eq!(count(2, 0, old), -1);

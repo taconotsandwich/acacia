@@ -11,19 +11,34 @@ public readonly record struct AudioAutomationPoint(ulong DspSample, float Value,
     }
 }
 
-public enum AudioAutomationTargetKind : byte { VoiceGain, VoicePan, BusGain }
+public enum AudioAutomationTargetKind : byte { VoiceGain, VoicePan, BusGain, VoiceSend, BusSend }
 
 public readonly record struct AudioAutomationTarget
 {
-    private AudioAutomationTarget(AudioAutomationTargetKind kind, uint owner) { Kind = kind; OwnerId = owner; }
+    private AudioAutomationTarget(AudioAutomationTargetKind kind, uint owner, uint destination = 0, bool preFader = false) { Kind = kind; OwnerId = owner; DestinationId = destination; PreFader = preFader; }
     public AudioAutomationTargetKind Kind { get; }
     internal uint OwnerId { get; }
+    internal uint DestinationId { get; }
+    public bool PreFader { get; }
+    internal FfiAudioAutomationTarget ToNative() => new() { Owner = OwnerId, Destination = DestinationId, Kind = (byte)Kind, Tap = PreFader ? (byte)1 : (byte)0 };
     public static AudioAutomationTarget VoiceGain(AudioVoice voice) => new(AudioAutomationTargetKind.VoiceGain, voice.Id.NativeValue);
     public static AudioAutomationTarget VoicePan(AudioVoice voice) => new(AudioAutomationTargetKind.VoicePan, voice.Id.NativeValue);
     public static AudioAutomationTarget BusGain(AudioBus bus)
     {
         ArgumentNullException.ThrowIfNull(bus);
         return new(AudioAutomationTargetKind.BusGain, bus.Id.Value);
+    }
+
+    public static AudioAutomationTarget VoiceSend(AudioVoice voice, AudioBus destination, bool preFader = false)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        return new(AudioAutomationTargetKind.VoiceSend, voice.Id.NativeValue, destination.Id.Value, preFader);
+    }
+    public static AudioAutomationTarget BusSend(AudioBus source, AudioBus destination, bool preFader = false)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(destination);
+        return new(AudioAutomationTargetKind.BusSend, source.Id.Value, destination.Id.Value, preFader);
     }
 
     internal FfiAudioAutomationPoint Resolve(AudioAutomationPoint point)
@@ -62,38 +77,46 @@ public readonly record struct AudioAutomation
 
     public unsafe void ReplacePoints(ReadOnlySpan<AudioAutomationPoint> points)
     {
+        FfiAudioAutomationTarget target = Target.ToNative();
         FfiAudioAutomationPoint[] native = Target.Resolve(points);
         fixed (FfiAudioAutomationPoint* pointer = native)
-            AudioInterop.Check(NativeMethods.acacia_audio_automation_replace((byte)Target.Kind, Target.OwnerId, _id, (IntPtr)pointer, native.Length), "Automation replacement failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_automation_replace((IntPtr)(&target), _id, (IntPtr)pointer, native.Length), "Automation replacement failed");
     }
 
-    public void AddPoint(AudioAutomationPoint point)
+    public unsafe void AddPoint(AudioAutomationPoint point)
     {
+        FfiAudioAutomationTarget target = Target.ToNative();
         FfiAudioAutomationPoint native = Target.Resolve(point);
-        AudioInterop.Check(NativeMethods.acacia_audio_automation_add_point((byte)Target.Kind, Target.OwnerId, _id, native.DspSample, native.Value, native.Shape), "Automation point change failed");
+        AudioInterop.Check(NativeMethods.acacia_audio_automation_add_point((IntPtr)(&target), _id, native.DspSample, native.Value, native.Shape), "Automation point change failed");
     }
 
-    public void RemovePoints(ulong first, ulong last)
+    public unsafe void RemovePoints(ulong first, ulong last)
     {
+        FfiAudioAutomationTarget target = Target.ToNative();
         ArgumentOutOfRangeException.ThrowIfLessThan(last, first);
-        AudioInterop.Check(NativeMethods.acacia_audio_automation_remove_points((byte)Target.Kind, Target.OwnerId, _id, first, last), "Automation point removal failed");
+        AudioInterop.Check(NativeMethods.acacia_audio_automation_remove_points((IntPtr)(&target), _id, first, last), "Automation point removal failed");
     }
 
     /// <summary>Remove the curve and expose the current base control, including fades and snapshots.</summary>
-    public void Cancel() => AudioInterop.Check(NativeMethods.acacia_audio_automation_cancel((byte)Target.Kind, Target.OwnerId, _id), "Automation cancellation failed");
+    public unsafe void Cancel()
+    {
+        FfiAudioAutomationTarget target = Target.ToNative();
+        AudioInterop.Check(NativeMethods.acacia_audio_automation_cancel((IntPtr)(&target), _id), "Automation cancellation failed");
+    }
 
     public unsafe AudioAutomationPoint[] Points
     {
         get
         {
-            int count = NativeMethods.acacia_audio_automation_get_points((byte)Target.Kind, Target.OwnerId, _id, IntPtr.Zero, 0);
+            FfiAudioAutomationTarget target = Target.ToNative();
+            int count = NativeMethods.acacia_audio_automation_get_points((IntPtr)(&target), _id, IntPtr.Zero, 0);
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 if (count < 0 || count > MaxPoints) throw new InvalidOperationException("Automation point read failed");
                 var native = new FfiAudioAutomationPoint[count];
                 int actual;
                 fixed (FfiAudioAutomationPoint* pointer = native)
-                    actual = NativeMethods.acacia_audio_automation_get_points((byte)Target.Kind, Target.OwnerId, _id, (IntPtr)pointer, native.Length);
+                    actual = NativeMethods.acacia_audio_automation_get_points((IntPtr)(&target), _id, (IntPtr)pointer, native.Length);
                 if (actual < 0 || actual > MaxPoints) throw new InvalidOperationException("Automation point read failed");
                 if (actual <= count)
                 {
@@ -113,10 +136,11 @@ public static partial class Audio
     /// <summary>Replace the target's curve and invalidate its prior handle. Gain multiplies base gain and snapshots; pan overrides base pan. Endpoint values are held.</summary>
     public static unsafe AudioAutomation ScheduleAutomation(AudioAutomationTarget target, ReadOnlySpan<AudioAutomationPoint> points)
     {
+        FfiAudioAutomationTarget nativeTarget = target.ToNative();
         FfiAudioAutomationPoint[] native = target.Resolve(points);
         ulong id;
         fixed (FfiAudioAutomationPoint* pointer = native)
-            AudioInterop.Check(NativeMethods.acacia_audio_automation_schedule((byte)target.Kind, target.OwnerId, (IntPtr)pointer, native.Length, (IntPtr)(&id)), "Automation scheduling failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_automation_schedule((IntPtr)(&nativeTarget), (IntPtr)pointer, native.Length, (IntPtr)(&id)), "Automation scheduling failed");
         return new AudioAutomation(target, id);
     }
 }

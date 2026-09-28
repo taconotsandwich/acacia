@@ -77,6 +77,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioAutomationPoint, dsp_sample) == 0);
     assert!(std::mem::offset_of!(FfiAudioAutomationPoint, value) == 8);
     assert!(std::mem::offset_of!(FfiAudioAutomationPoint, shape) == 12);
+    assert!(std::mem::size_of::<FfiAudioAutomationTarget>() == 12);
+    assert!(std::mem::offset_of!(FfiAudioAutomationTarget, owner) == 0);
+    assert!(std::mem::offset_of!(FfiAudioAutomationTarget, destination) == 4);
+    assert!(std::mem::offset_of!(FfiAudioAutomationTarget, kind) == 8);
+    assert!(std::mem::offset_of!(FfiAudioAutomationTarget, tap) == 9);
     assert!(std::mem::size_of::<FfiAudioEffectParameter>() == 8);
     assert!(std::mem::offset_of!(FfiAudioEffectParameter, index) == 0);
     assert!(std::mem::offset_of!(FfiAudioEffectParameter, value) == 4);

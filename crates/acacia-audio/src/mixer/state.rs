@@ -33,6 +33,7 @@ pub struct ActiveVoice {
         [Option<crate::voice::modulation::ModulatorState>; crate::MAX_MODULATORS],
     pub(crate) pcm:
         [Option<Box<dyn crate::mixer::analysis::AudioAnalyzer>>; crate::pcm::MAX_SUBSCRIPTIONS],
+    pub(crate) send_automation: [crate::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
     pub(crate) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub(crate) effects: crate::dsp::chain::EffectChain,
     pub(crate) tail_remaining: Option<usize>,

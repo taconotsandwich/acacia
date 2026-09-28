@@ -20,9 +20,7 @@ pub(crate) fn update_send(
             reason: "must be finite and non-negative",
         });
     }
-    let existing = sends.iter().position(|entry| {
-        entry.is_some_and(|entry| entry.bus == send.bus && entry.tap == send.tap)
-    });
+    let existing = send_slot(sends, send.bus, send.tap);
     if send.level == 0.0 {
         if let Some(slot) = existing {
             sends[slot] = None;
@@ -37,4 +35,10 @@ pub(crate) fn update_send(
         })?;
     sends[slot] = Some(send);
     Ok(())
+}
+
+pub(crate) fn send_slot(sends: &[Option<VoiceSend>], bus: BusId, tap: SendTap) -> Option<usize> {
+    sends
+        .iter()
+        .position(|send| send.is_some_and(|send| send.bus == bus && send.tap == tap))
 }

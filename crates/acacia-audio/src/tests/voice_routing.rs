@@ -190,3 +190,6 @@ fn routing_and_rendering_voice_sends_are_allocation_free() {
         assert!((sample - 2.0).abs() < 1e-5);
     }
 }
+
+#[path = "send_automation.rs"]
+mod automation;

@@ -30,6 +30,7 @@ impl AudioState {
     ) -> Result<(), AudioError> {
         self.validate_send_voice(voice, target)?;
         let mut sends = self.tracked_voices[&voice].sends;
+        let previous = crate::voice::routing::send_slot(&sends, target, tap);
         let send = VoiceSend {
             bus: target,
             level,
@@ -40,10 +41,16 @@ impl AudioState {
             voice_id: voice,
             send,
         })?;
-        self.tracked_voices
+        let tracked = self
+            .tracked_voices
             .get_mut(&voice)
-            .expect("validated voice")
-            .sends = sends;
+            .expect("validated voice");
+        tracked.sends = sends;
+        if level == 0.0
+            && let Some(slot) = previous
+        {
+            tracked.automation[slot + 2] = Default::default();
+        }
         Ok(())
     }
 

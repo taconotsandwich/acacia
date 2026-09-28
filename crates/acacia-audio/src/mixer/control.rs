@@ -140,6 +140,7 @@ pub struct AudioMixer {
     buses: Box<[BusInfo]>,
     vcas: Box<[VcaInfo]>,
     layout: GraphLayout,
+    send_automation: Box<[crate::clock::automation::AutomationTrack]>,
     sender: CommandSink,
     resources: RenderResources,
 }
@@ -244,6 +245,9 @@ impl AudioMixer {
             clock: state.clock_handle(),
             buses,
             vcas,
+            send_automation: (0..layout.sends.len())
+                .map(|_| Default::default())
+                .collect(),
             layout,
             sender: state.command_sink(),
             resources,

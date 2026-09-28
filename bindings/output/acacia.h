@@ -27,6 +27,7 @@ typedef struct acacia_audio_oscillator_options acacia_audio_oscillator_options;
 typedef struct acacia_audio_pcm_stream_options acacia_audio_pcm_stream_options;
 typedef struct acacia_audio_pcm_stream_status acacia_audio_pcm_stream_status;
 typedef struct acacia_audio_automation_point acacia_audio_automation_point;
+typedef struct acacia_audio_automation_target acacia_audio_automation_target;
 typedef struct acacia_audio_effect_parameter acacia_audio_effect_parameter;
 typedef struct acacia_audio_effect_preset acacia_audio_effect_preset;
 typedef struct acacia_audio_voice_send acacia_audio_voice_send;
@@ -497,6 +498,13 @@ struct acacia_audio_pcm_stream_options {
     uint16_t channels;
     uint8_t priority;
     uint8_t fade_shape;
+};
+
+struct acacia_audio_automation_target {
+    uint32_t owner;
+    uint32_t destination;
+    uint8_t kind;
+    uint8_t tap;
 };
 
 struct acacia_audio_effect_parameter {
@@ -2205,12 +2213,12 @@ acacia_status_code acacia_audio_pcm_stream_get_status(uint64_t id, acacia_audio_
 acacia_status_code acacia_audio_pcm_stream_flush(uint64_t id, uint64_t* generation);
 acacia_status_code acacia_audio_pcm_stream_finish(uint64_t id);
 acacia_status_code acacia_audio_pcm_stream_release(uint64_t id);
-acacia_status_code acacia_audio_automation_schedule(uint8_t target, uint32_t owner, const acacia_audio_automation_point* pointer, int32_t count, uint64_t* out_id);
-acacia_status_code acacia_audio_automation_replace(uint8_t target, uint32_t owner, uint64_t id, const acacia_audio_automation_point* pointer, int32_t count);
-int32_t acacia_audio_automation_get_points(uint8_t target, uint32_t owner, uint64_t id, acacia_audio_automation_point* out, int32_t capacity);
-acacia_status_code acacia_audio_automation_add_point(uint8_t target, uint32_t owner, uint64_t id, uint64_t dsp_sample, float value, uint8_t shape);
-acacia_status_code acacia_audio_automation_remove_points(uint8_t target, uint32_t owner, uint64_t id, uint64_t first, uint64_t last);
-acacia_status_code acacia_audio_automation_cancel(uint8_t target, uint32_t owner, uint64_t id);
+acacia_status_code acacia_audio_automation_schedule(const acacia_audio_automation_target* target, const acacia_audio_automation_point* pointer, int32_t count, uint64_t* out_id);
+acacia_status_code acacia_audio_automation_replace(const acacia_audio_automation_target* target, uint64_t id, const acacia_audio_automation_point* pointer, int32_t count);
+int32_t acacia_audio_automation_get_points(const acacia_audio_automation_target* target, uint64_t id, acacia_audio_automation_point* out, int32_t capacity);
+acacia_status_code acacia_audio_automation_add_point(const acacia_audio_automation_target* target, uint64_t id, uint64_t dsp_sample, float value, uint8_t shape);
+acacia_status_code acacia_audio_automation_remove_points(const acacia_audio_automation_target* target, uint64_t id, uint64_t first, uint64_t last);
+acacia_status_code acacia_audio_automation_cancel(const acacia_audio_automation_target* target, uint64_t id);
 acacia_status_code acacia_audio_voice_apply_preset(uint32_t voice, const acacia_audio_voice_preset* preset);
 acacia_status_code acacia_audio_bus_get_effect(uint32_t bus, uint32_t slot, acacia_audio_effect_handle* out);
 acacia_status_code acacia_audio_clip_generated(uint8_t waveform, double hz, double seconds, uint32_t sample_rate, uint8_t* out_id, uint64_t* out_handle);

@@ -3028,21 +3028,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Schedule voice gain (0), voice pan (1) or bus gain (2). Replaces the prior target handle. Gain multiplies base gain and snapshots; pan overrides base pan. Endpoints are held.</summary>
+    /// <summary>Schedule voice gain (0), voice pan (1), bus gain (2), voice send (3) or bus send (4). Sends must exist; tap 0 is post-fader, 1 is pre-fader. Replaces the prior target handle. Gain multiplies base gain and snapshots; send curves multiply base send levels; pan overrides base pan. Endpoints are held.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_automation_schedule")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_automation_schedule_native(byte target, uint owner, IntPtr pointer, int count, IntPtr out_id);
+    private static partial StatusCode acacia_audio_automation_schedule_native(IntPtr target, IntPtr pointer, int count, IntPtr out_id);
 
-    internal static StatusCode acacia_audio_automation_schedule(byte target, uint owner, IntPtr pointer, int count, IntPtr out_id)
+    internal static StatusCode acacia_audio_automation_schedule(IntPtr target, IntPtr pointer, int count, IntPtr out_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_automation_schedule_native(target, owner, pointer, count, out_id);
+            return acacia_audio_automation_schedule_native(target, pointer, count, out_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_automation_schedule_native(target, owner, pointer, count, out_id);
+            return acacia_audio_automation_schedule_native(target, pointer, count, out_id);
         }
         finally
         {
@@ -3055,18 +3055,18 @@ internal static partial class NativeMethods
     /// <summary>Replace points while preserving the handle. Empty points expose the underlying control.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_automation_replace")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_automation_replace_native(byte target, uint owner, ulong id, IntPtr pointer, int count);
+    private static partial StatusCode acacia_audio_automation_replace_native(IntPtr target, ulong id, IntPtr pointer, int count);
 
-    internal static StatusCode acacia_audio_automation_replace(byte target, uint owner, ulong id, IntPtr pointer, int count)
+    internal static StatusCode acacia_audio_automation_replace(IntPtr target, ulong id, IntPtr pointer, int count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_automation_replace_native(target, owner, id, pointer, count);
+            return acacia_audio_automation_replace_native(target, id, pointer, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_automation_replace_native(target, owner, id, pointer, count);
+            return acacia_audio_automation_replace_native(target, id, pointer, count);
         }
         finally
         {
@@ -3079,18 +3079,18 @@ internal static partial class NativeMethods
     /// <summary>Return point count or -1 on error. A null or short buffer is untouched.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_automation_get_points")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_automation_get_points_native(byte target, uint owner, ulong id, IntPtr @out, int capacity);
+    private static partial int acacia_audio_automation_get_points_native(IntPtr target, ulong id, IntPtr @out, int capacity);
 
-    internal static int acacia_audio_automation_get_points(byte target, uint owner, ulong id, IntPtr @out, int capacity)
+    internal static int acacia_audio_automation_get_points(IntPtr target, ulong id, IntPtr @out, int capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_automation_get_points_native(target, owner, id, @out, capacity);
+            return acacia_audio_automation_get_points_native(target, id, @out, capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_automation_get_points_native(target, owner, id, @out, capacity);
+            return acacia_audio_automation_get_points_native(target, id, @out, capacity);
         }
         finally
         {
@@ -3103,18 +3103,18 @@ internal static partial class NativeMethods
     /// <summary>Insert or replace a point at a DSP sample. Shape controls the outgoing transition.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_automation_add_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_automation_add_point_native(byte target, uint owner, ulong id, ulong dsp_sample, float value, byte shape);
+    private static partial StatusCode acacia_audio_automation_add_point_native(IntPtr target, ulong id, ulong dsp_sample, float value, byte shape);
 
-    internal static StatusCode acacia_audio_automation_add_point(byte target, uint owner, ulong id, ulong dsp_sample, float value, byte shape)
+    internal static StatusCode acacia_audio_automation_add_point(IntPtr target, ulong id, ulong dsp_sample, float value, byte shape)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_automation_add_point_native(target, owner, id, dsp_sample, value, shape);
+            return acacia_audio_automation_add_point_native(target, id, dsp_sample, value, shape);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_automation_add_point_native(target, owner, id, dsp_sample, value, shape);
+            return acacia_audio_automation_add_point_native(target, id, dsp_sample, value, shape);
         }
         finally
         {
@@ -3127,18 +3127,18 @@ internal static partial class NativeMethods
     /// <summary>Remove points in the inclusive DSP sample range.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_automation_remove_points")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_automation_remove_points_native(byte target, uint owner, ulong id, ulong first, ulong last);
+    private static partial StatusCode acacia_audio_automation_remove_points_native(IntPtr target, ulong id, ulong first, ulong last);
 
-    internal static StatusCode acacia_audio_automation_remove_points(byte target, uint owner, ulong id, ulong first, ulong last)
+    internal static StatusCode acacia_audio_automation_remove_points(IntPtr target, ulong id, ulong first, ulong last)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_automation_remove_points_native(target, owner, id, first, last);
+            return acacia_audio_automation_remove_points_native(target, id, first, last);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_automation_remove_points_native(target, owner, id, first, last);
+            return acacia_audio_automation_remove_points_native(target, id, first, last);
         }
         finally
         {
@@ -3151,18 +3151,18 @@ internal static partial class NativeMethods
     /// <summary>Invalidate the handle and restore the underlying control. Stale handles are rejected.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_automation_cancel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_automation_cancel_native(byte target, uint owner, ulong id);
+    private static partial StatusCode acacia_audio_automation_cancel_native(IntPtr target, ulong id);
 
-    internal static StatusCode acacia_audio_automation_cancel(byte target, uint owner, ulong id)
+    internal static StatusCode acacia_audio_automation_cancel(IntPtr target, ulong id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_automation_cancel_native(target, owner, id);
+            return acacia_audio_automation_cancel_native(target, id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_automation_cancel_native(target, owner, id);
+            return acacia_audio_automation_cancel_native(target, id);
         }
         finally
         {

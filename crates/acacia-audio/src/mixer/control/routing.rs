@@ -62,6 +62,11 @@ impl AudioMixer {
             level,
             tap,
         })?;
+        if level == 0.0
+            && let Some(slot) = self.layout.send_index(source, target, tap)
+        {
+            self.send_automation[slot] = Default::default();
+        }
         self.layout = proposed;
         Ok(())
     }

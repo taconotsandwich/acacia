@@ -111,4 +111,20 @@ pub(super) fn prepare_send_modulation(
             }
         }
     }
+    for (route, curve) in voice.send_automation.iter().enumerate() {
+        if voice.sends[route].is_none() || curve.bounds().is_none() {
+            continue;
+        }
+        if scratch.send_gains.is_empty() {
+            scratch
+                .send_gains
+                .resize(shape.frames, [1.0; crate::voice::routing::MAX_VOICE_SENDS]);
+        }
+        scratch.send_modulated[route] = true;
+        for (frame, gains) in scratch.send_gains.iter_mut().enumerate() {
+            gains[route] *= curve
+                .value_at(shape.dsp_sample.saturating_add(frame as u64))
+                .unwrap_or(1.0);
+        }
+    }
 }

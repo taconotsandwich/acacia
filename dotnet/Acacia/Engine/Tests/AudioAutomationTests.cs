@@ -1,4 +1,5 @@
 using Xunit;
+using System.Runtime.InteropServices;
 
 namespace Acacia.Engine.Tests;
 
@@ -42,7 +43,7 @@ public class AudioAutomationTests
     [Fact]
     public void CurveOperationsRequireAnActiveWorld()
     {
-        foreach (var target in new[] { AudioAutomationTarget.VoiceGain(new AudioVoice(42)), AudioAutomationTarget.VoicePan(new AudioVoice(42)), AudioAutomationTarget.BusGain(AudioMixer.MasterBus) })
+        foreach (var target in new[] { AudioAutomationTarget.VoiceGain(new AudioVoice(42)), AudioAutomationTarget.VoicePan(new AudioVoice(42)), AudioAutomationTarget.BusGain(AudioMixer.MasterBus), AudioAutomationTarget.VoiceSend(new AudioVoice(42), AudioMixer.MasterBus), AudioAutomationTarget.BusSend(new AudioBus(new AudioBusId(11)), AudioMixer.MasterBus, true) })
         {
             var handle = new AudioAutomation(target, 1);
             Assert.Equal(target, handle.Target);
@@ -55,4 +56,28 @@ public class AudioAutomationTests
         }
         Assert.Throws<InvalidOperationException>(() => default(AudioAutomation).Cancel());
     }
+    [Fact]
+    public void SendTargetsPreserveRoutingAndNativeLayout()
+    {
+        Assert.Equal(12, Marshal.SizeOf<FfiAudioAutomationTarget>());
+        Assert.Equal(4, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Destination)).ToInt32());
+        Assert.Equal(8, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Kind)).ToInt32());
+        Assert.Equal(9, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Tap)).ToInt32());
+        var destination = new AudioBus(new AudioBusId(29));
+        foreach (bool preFader in new[] { false, true })
+        {
+            foreach (var target in new[] { AudioAutomationTarget.VoiceSend(new AudioVoice(42), destination, preFader), AudioAutomationTarget.BusSend(new AudioBus(new AudioBusId(42)), destination, preFader) })
+            {
+                var native = target.ToNative();
+                Assert.Equal(42u, native.Owner);
+                Assert.Equal(29u, native.Destination);
+                Assert.Equal((byte)target.Kind, native.Kind);
+                Assert.Equal(preFader ? (byte)1 : (byte)0, native.Tap);
+                Assert.Throws<ArgumentOutOfRangeException>(() => Audio.ScheduleAutomation(target, new[] { new AudioAutomationPoint(0, -1) }));
+            }
+        }
+        Assert.Throws<ArgumentNullException>(() => AudioAutomationTarget.VoiceSend(new AudioVoice(1), null!));
+        Assert.Throws<ArgumentNullException>(() => AudioAutomationTarget.BusSend(null!, destination));
+    }
+
 }

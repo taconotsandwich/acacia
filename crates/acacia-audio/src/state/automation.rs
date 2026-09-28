@@ -66,8 +66,8 @@ impl AudioState {
         &self,
         target: ClockAutomationTarget,
     ) -> Result<&AutomationTrack, AudioError> {
-        let (voice, slot) = target.voice_slot()?;
-        Ok(&self.tracked(voice)?.automation[slot])
+        let tracked = self.tracked(target.voice()?)?;
+        Ok(&tracked.automation[target.voice_slot(&tracked.sends)?])
     }
 
     fn install_automation(
@@ -77,6 +77,8 @@ impl AudioState {
         cancel: bool,
     ) -> Result<(), AudioError> {
         handle.target.validate(&curve)?;
+        let voice = handle.target.voice()?;
+        let slot = handle.target.voice_slot(&self.tracked(voice)?.sends)?;
         self.send_control(AudioCommand::SetAutomation {
             target: handle.target,
             curve: curve.clone(),
@@ -85,7 +87,6 @@ impl AudioState {
             handle: (!cancel).then_some(handle),
             curve,
         };
-        let (voice, slot) = handle.target.voice_slot()?;
         self.tracked_voices
             .get_mut(&voice)
             .expect("validated voice")

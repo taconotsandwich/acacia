@@ -446,26 +446,36 @@ fields = [
     { name = "shape", type = "u8" },
 ]
 
+[[types]]
+name = "AudioAutomationTarget"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioAutomationTarget"
+fields = [
+    { name = "owner", type = "u32" },
+    { name = "destination", type = "u32" },
+    { name = "kind", type = "u8" },
+    { name = "tap", type = "u8" },
+]
+
 [[functions]]
 name = "acacia_audio_automation_schedule"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [
-    { name = "target", type = "u8" },
-    { name = "owner", type = "u32" },
+    { name = "target", type = "*const AudioAutomationTarget", web_single_value = true },
     { name = "pointer", type = "*const AudioAutomationPoint" },
     { name = "count", type = "i32" },
     { name = "out_id", type = "*mut u64" },
 ]
-doc = "Schedule voice gain (0), voice pan (1) or bus gain (2). Replaces the prior target handle. Gain multiplies base gain and snapshots; pan overrides base pan. Endpoints are held."
+doc = "Schedule voice gain (0), voice pan (1), bus gain (2), voice send (3) or bus send (4). Sends must exist; tap 0 is post-fader, 1 is pre-fader. Replaces the prior target handle. Gain multiplies base gain and snapshots; send curves multiply base send levels; pan overrides base pan. Endpoints are held."
 
 [[functions]]
 name = "acacia_audio_automation_replace"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [
-    { name = "target", type = "u8" },
-    { name = "owner", type = "u32" },
+    { name = "target", type = "*const AudioAutomationTarget", web_single_value = true },
     { name = "id", type = "u64" },
     { name = "pointer", type = "*const AudioAutomationPoint" },
     { name = "count", type = "i32" },
@@ -477,8 +487,7 @@ name = "acacia_audio_automation_get_points"
 package = "acacia-audio"
 returns = "i32"
 params = [
-    { name = "target", type = "u8" },
-    { name = "owner", type = "u32" },
+    { name = "target", type = "*const AudioAutomationTarget", web_single_value = true },
     { name = "id", type = "u64" },
     { name = "out", type = "*mut AudioAutomationPoint" },
     { name = "capacity", type = "i32" },
@@ -490,8 +499,7 @@ name = "acacia_audio_automation_add_point"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [
-    { name = "target", type = "u8" },
-    { name = "owner", type = "u32" },
+    { name = "target", type = "*const AudioAutomationTarget", web_single_value = true },
     { name = "id", type = "u64" },
     { name = "dsp_sample", type = "u64" },
     { name = "value", type = "f32" },
@@ -504,8 +512,7 @@ name = "acacia_audio_automation_remove_points"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [
-    { name = "target", type = "u8" },
-    { name = "owner", type = "u32" },
+    { name = "target", type = "*const AudioAutomationTarget", web_single_value = true },
     { name = "id", type = "u64" },
     { name = "first", type = "u64" },
     { name = "last", type = "u64" },
@@ -517,8 +524,7 @@ name = "acacia_audio_automation_cancel"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [
-    { name = "target", type = "u8" },
-    { name = "owner", type = "u32" },
+    { name = "target", type = "*const AudioAutomationTarget", web_single_value = true },
     { name = "id", type = "u64" },
 ]
 doc = "Invalidate the handle and restore the underlying control. Stale handles are rejected."

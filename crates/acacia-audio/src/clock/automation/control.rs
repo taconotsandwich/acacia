@@ -1,5 +1,5 @@
 use super::AutomationCurve;
-use crate::{AudioError, BusId, VoiceId};
+use crate::{AudioError, BusId, SendTap, VoiceId};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -10,28 +10,52 @@ pub enum ClockAutomationTarget {
     VoicePan(VoiceId),
     /// Multiplies bus gain, fades, snapshots and VCA gain.
     BusGain(BusId),
+    /// Multiplies an existing voice send's base level and modulation.
+    VoiceSend {
+        voice: VoiceId,
+        bus: BusId,
+        tap: SendTap,
+    },
+    /// Multiplies an existing bus send's base level at the source bus's DSP
+    /// sample. Downstream latency delays the gain change together with audio.
+    BusSend {
+        source: BusId,
+        destination: BusId,
+        tap: SendTap,
+    },
 }
 
 impl ClockAutomationTarget {
     pub(crate) fn validate(self, curve: &AutomationCurve) -> Result<(), AudioError> {
         match self {
-            Self::VoiceGain(_) | Self::BusGain(_) => curve.validate_range(0.0, f32::MAX),
+            Self::VoiceGain(_)
+            | Self::BusGain(_)
+            | Self::VoiceSend { .. }
+            | Self::BusSend { .. } => curve.validate_range(0.0, f32::MAX),
             Self::VoicePan(_) => curve.validate_range(-1.0, 1.0),
         }
     }
 
-    pub(crate) fn voice_slot(self) -> Result<(VoiceId, usize), AudioError> {
+    pub(crate) fn voice(self) -> Result<VoiceId, AudioError> {
         match self {
-            Self::VoiceGain(voice) => Ok((voice, 0)),
-            Self::VoicePan(voice) => Ok((voice, 1)),
+            Self::VoiceGain(voice) | Self::VoicePan(voice) | Self::VoiceSend { voice, .. } => {
+                Ok(voice)
+            }
             _ => Err(invalid("use AudioMixer for bus automation")),
         }
     }
 
-    pub(crate) fn bus(self) -> Result<BusId, AudioError> {
+    pub(crate) fn voice_slot(
+        self,
+        sends: &[Option<crate::VoiceSend>],
+    ) -> Result<usize, AudioError> {
         match self {
-            Self::BusGain(bus) => Ok(bus),
-            _ => Err(invalid("use AudioState for voice automation")),
+            Self::VoiceGain(_) => Ok(0),
+            Self::VoicePan(_) => Ok(1),
+            Self::VoiceSend { bus, tap, .. } => crate::voice::routing::send_slot(sends, bus, tap)
+                .map(|slot| slot + 2)
+                .ok_or_else(|| invalid("automation requires an existing send")),
+            _ => Err(invalid("use AudioMixer for bus automation")),
         }
     }
 }

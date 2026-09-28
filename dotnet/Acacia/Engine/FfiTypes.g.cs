@@ -123,6 +123,15 @@ internal struct FfiAudioAutomationPoint
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioAutomationTarget
+{
+    public uint Owner;
+    public uint Destination;
+    public byte Kind;
+    public byte Tap;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioEffectParameter
 {
     public uint Index;

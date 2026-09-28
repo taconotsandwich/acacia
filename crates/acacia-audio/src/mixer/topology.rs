@@ -232,6 +232,16 @@ impl GraphLayout {
         true
     }
 
+    pub(crate) fn send_index(&self, source: BusId, target: BusId, tap: SendTap) -> Option<usize> {
+        let source = self.index(source)? as u16;
+        let target = self.index(target)? as u16;
+        self.sends.iter().position(|send| {
+            send.is_some_and(|send| {
+                send.source == source && send.target == target && send.tap == tap
+            })
+        })
+    }
+
     pub fn set_send(&mut self, source: BusId, target: BusId, level: f32, tap: SendTap) -> bool {
         if !level.is_finite() || level < 0.0 {
             return false;

@@ -365,3 +365,65 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
         1
     );
 }
+
+#[test]
+fn compensation_delays_clock_send_automation_with_its_audio() {
+    for voice_send in [false, true] {
+        for tap in [SendTap::PreFader, SendTap::PostFader] {
+            let mut h = Harness::new();
+            h.mixer.set_latency_compensation(8).unwrap();
+            let voice = h.play(&[0.25; 32], 11, false);
+            // The dry bus receives audio after five padding frames; its wet
+            // route has three frames remaining. Voice sends run before padding.
+            // Each curve uses the absolute clock at its own processing stage.
+            let origin = if voice_send { 0 } else { 5 };
+            let points = [
+                AutomationPoint {
+                    dsp_sample: origin,
+                    value: 0.0,
+                    shape: FadeShape::Linear,
+                },
+                AutomationPoint {
+                    dsp_sample: origin + 16,
+                    value: 1.0,
+                    shape: FadeShape::Linear,
+                },
+            ];
+            if voice_send {
+                h.audio.set_send(voice, BusId(29), 1.0, tap).unwrap();
+                h.audio
+                    .schedule_automation(
+                        ClockAutomationTarget::VoiceSend {
+                            voice,
+                            bus: BusId(29),
+                            tap,
+                        },
+                        &points,
+                    )
+                    .unwrap();
+            } else {
+                h.mixer.set_send(BusId(11), BusId(29), 1.0, tap).unwrap();
+                h.mixer
+                    .schedule_automation(
+                        ClockAutomationTarget::BusSend {
+                            source: BusId(11),
+                            destination: BusId(29),
+                            tap,
+                        },
+                        &points,
+                    )
+                    .unwrap();
+            }
+            let output = h.render::<48>();
+            assert_eq!(output[..8], [0.0; 8]);
+            for (frame, sample) in output[8..40].iter().enumerate() {
+                let expected = 0.25 + 0.25 * (frame as f32 / 16.0).min(1.0);
+                assert!(
+                    (sample - expected).abs() < 1e-6,
+                    "voice={voice_send} tap={tap:?} frame={frame}: {sample} != {expected}"
+                );
+            }
+            assert!(output[40..].iter().all(|sample| sample.abs() < 1e-6));
+        }
+    }
+}

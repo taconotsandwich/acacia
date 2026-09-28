@@ -53,6 +53,7 @@ impl ActiveVoice {
                 .map(|m| m.map(crate::voice::modulation::ModulatorState::new)),
             pcm: std::array::from_fn(|_| None),
             sends: start.sends,
+            send_automation: Default::default(),
             effects: start.effects,
             tail_remaining: None,
             routing_epoch: 0,
