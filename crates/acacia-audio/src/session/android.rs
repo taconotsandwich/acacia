@@ -7,7 +7,7 @@ use jni::{EnvUnowned, NativeMethod};
 
 use super::Session;
 use crate::AudioError;
-use crate::android::{call, with_activity};
+use crate::android::{call, load_class, with_activity};
 
 type Sessions = HashMap<u64, Weak<Session>>;
 static SESSIONS: OnceLock<Mutex<Sessions>> = OnceLock::new();
@@ -47,26 +47,7 @@ impl Controller {
             .insert(id, session);
         let object = with_activity(|env, activity| {
             Ok(call(env, |env| {
-                // Attached native workers need the application's loader; FindClass
-                // on those threads only searches the boot class path.
-                let loader = env
-                    .call_method(
-                        activity,
-                        jni::jni_str!("getClassLoader"),
-                        jni::jni_sig!("()Ljava/lang/ClassLoader;"),
-                        &[],
-                    )?
-                    .l()?;
-                let name = env.new_string("com.acacia.audio.AudioFocus")?;
-                let class = env
-                    .call_method(
-                        &loader,
-                        jni::jni_str!("loadClass"),
-                        jni::jni_sig!("(Ljava/lang/String;)Ljava/lang/Class;"),
-                        &[(&name).into()],
-                    )?
-                    .l()?;
-                let class = JClass::cast_local(env, class)?;
+                let class = load_class(env, activity, "com.acacia.audio.AudioFocus")?;
                 // SAFETY: native_state is a static JNI method with the (JI)V signature.
                 unsafe {
                     env.register_native_methods(

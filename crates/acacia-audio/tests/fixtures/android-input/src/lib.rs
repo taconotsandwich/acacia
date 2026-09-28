@@ -1,6 +1,6 @@
 #![cfg(target_os = "android")]
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
@@ -8,27 +8,57 @@ use acacia_audio::{
     AudioInputProcessingMode as Mode, AudioInputProcessingOptions,
     AudioInputProcessingState as State, AudioInputSession, DspClock,
 };
-use jni::objects::{JClass, JObject, JString};
+use jni::objects::{Global, JClass, JObject, JString};
 use jni::{errors::ThrowRuntimeExAndDefault, EnvUnowned};
 
+mod devices;
 mod focus;
+
+static APPLICATION: OnceLock<Global<JObject<'static>>> = OnceLock::new();
 
 #[no_mangle]
 pub extern "system" fn Java_com_acacia_audio_input_ProbeActivity_runChecks<'local>(
     mut unowned: EnvUnowned<'local>,
     _class: JClass<'local>,
     activity: JObject<'local>,
+    devices_only: jni::sys::jboolean,
 ) -> JString<'local> {
     unowned
         .with_env(|env| -> jni::errors::Result<_> {
             let activity = env.new_global_ref(activity)?;
             let vm = env.get_java_vm()?;
+            let application = env
+                .call_method(
+                    &activity,
+                    jni::jni_str!("getApplicationContext"),
+                    jni::jni_sig!("()Landroid/content/Context;"),
+                    &[],
+                )?
+                .l()?;
+            let application = env.new_global_ref(application)?;
+            APPLICATION.get_or_init(|| {
+                // SAFETY: CPAL uses the process-lifetime application reference.
+                // This fixture has no NativeActivity to install it automatically.
+                unsafe {
+                    ndk_context::initialize_android_context(
+                        vm.get_raw().cast(),
+                        application.as_raw().cast(),
+                    )
+                };
+                application
+            });
             // SAFETY: the global activity reference and VM outlive every session
             // in check(); all capture workers have joined before they are cleared.
             unsafe {
                 acacia_audio::set_android_activity(vm.get_raw().cast(), activity.as_raw().cast());
             }
-            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(env)));
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                if devices_only {
+                    devices::check(env)
+                } else {
+                    check(env)
+                }
+            }));
             // SAFETY: null pointers clear the registration; every session in
             // check() has stopped and its capture workers have joined.
             unsafe {

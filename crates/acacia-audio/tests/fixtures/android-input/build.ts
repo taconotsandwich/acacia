@@ -28,9 +28,12 @@ async function run(command: string[], cwd = root): Promise<void> {
   if (await child.exited !== 0) throw new Error(`Failed: ${command[0]}`);
 }
 
-await run(["cargo", "build", "--locked", "--offline", "--target", "aarch64-linux-android"]);
+if (!process.argv.includes("--package-only")) {
+  await run(["cargo", "build", "--locked", "--offline", "--target", "aarch64-linux-android"]);
+}
 copyFileSync(join(target, "aarch64-linux-android", "debug", "libacacia_audio_android_input.so"), join(libraries, "libacacia_audio_android_input.so"));
-await run([join(java, "bin", "javac"), "--release", "8", "-classpath", androidJar, "-d", classes, "ProbeActivity.java", resolve(root, "../../../platform/android/com/acacia/audio/AudioFocus.java")]);
+const audioJava = [...new Bun.Glob("*.java").scanSync({ cwd: resolve(root, "../../../platform/android/com/acacia/audio"), absolute: true })];
+await run([join(java, "bin", "javac"), "--release", "8", "-classpath", androidJar, "-d", classes, "ProbeActivity.java", "DeviceConnection.java", ...audioJava]);
 const compiled = [...new Bun.Glob("**/*.class").scanSync({ cwd: classes, absolute: true })];
 await run([join(buildTools, "d8"), "--min-api", "26", "--lib", androidJar, "--output", payload, ...compiled]);
 const unsigned = join(build, "unsigned.apk");

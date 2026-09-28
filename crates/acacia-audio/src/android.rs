@@ -3,7 +3,7 @@
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
-use jni::objects::{JObject, JString};
+use jni::objects::{JClass, JObject, JString};
 use jni::{Env, JavaVM};
 
 /// The process's JavaVM and a JNI reference to the activity, handed over
@@ -77,4 +77,31 @@ pub(crate) fn call<'local, T>(
             detail.unwrap_or_else(|| error.to_string())
         )
     })
+}
+
+/// Attached native workers must use the application's class loader because
+/// JNI FindClass on those threads only searches the boot class path.
+pub(crate) fn load_class<'local>(
+    env: &mut Env<'local>,
+    activity: &JObject<'_>,
+    name: &str,
+) -> jni::errors::Result<JClass<'local>> {
+    let loader = env
+        .call_method(
+            activity,
+            jni::jni_str!("getClassLoader"),
+            jni::jni_sig!("()Ljava/lang/ClassLoader;"),
+            &[],
+        )?
+        .l()?;
+    let name = env.new_string(name)?;
+    let class = env
+        .call_method(
+            loader,
+            jni::jni_str!("loadClass"),
+            jni::jni_sig!("(Ljava/lang/String;)Ljava/lang/Class;"),
+            &[(&name).into()],
+        )?
+        .l()?;
+    JClass::cast_local(env, class)
 }

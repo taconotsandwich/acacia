@@ -12,6 +12,7 @@ crate-type = ["cdylib"]
 [dependencies]
 acacia-audio = { path = "../../.." }
 jni = "=0.22.4"
+ndk-context = "=0.1.1"
 
 [profile.dev]
 opt-level = 2
