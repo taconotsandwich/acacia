@@ -4,6 +4,9 @@ use std::sync::Arc;
 #[path = "effect_automation/order.rs"]
 mod order;
 
+#[path = "effect_automation/modulation_lifetime.rs"]
+mod modulation_lifetime;
+
 struct Harness {
     audio: AudioState,
     mixer: AudioMixer,

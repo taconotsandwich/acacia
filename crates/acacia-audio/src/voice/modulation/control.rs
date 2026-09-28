@@ -45,7 +45,7 @@ pub enum ModulatorOwner {
     Bus(crate::BusId),
 }
 
-/// An installed modulator. Replacement, removal, preset application or owner
+/// An installed modulator. Replacement, removal, target effect retirement, preset application or owner
 /// retirement invalidates it, even when a replacement has the same definition.
 /// Event handles survive stop/start while the instance retains its slots.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

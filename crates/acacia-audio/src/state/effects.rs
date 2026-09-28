@@ -255,6 +255,14 @@ impl AudioState {
             .get_mut(&voice)
             .expect("validated voice");
         tracked.effect_order.install(slot, control.is_some());
+        if let Some(previous) = &tracked.effects[slot] {
+            crate::voice::effect_modulation::retire_effect(
+                &mut tracked.modulators,
+                slot,
+                previous.kind,
+                |value| value.definition.target,
+            );
+        }
         tracked.effects[slot] = control;
         Ok(())
     }

@@ -27,8 +27,10 @@ pub enum LfoWaveform {
 pub enum ModulationTarget {
     Volume,
     PlaybackRate,
-    /// Slots follow replacements of the same effect kind; a different kind or
-    /// empty slot leaves the modulator running without changing an effect.
+    /// Binds the current matching effect, or the first matching installation.
+    /// Removing or replacing that effect retires this modulator and its handle.
+    /// Moving, bypassing or reloading its impulse response preserves the binding.
+    /// A different kind or empty slot leaves an unbound modulator running.
     EffectParameter {
         slot: usize,
         kind: crate::DspEffectKind,

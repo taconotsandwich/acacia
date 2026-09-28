@@ -25,6 +25,7 @@ public readonly record struct AudioModulationTarget
         return new(5, amount: amount);
     }
     public static AudioModulationTarget SendLevel(AudioBusId bus, bool preFader = false) => new(2, bus, preFader);
+    /// <summary>Bind the current matching effect, or the first matching installation. Removing or replacing it retires the voice or bus modulator. Moving, bypassing and impulse reloads preserve the binding.</summary>
     public static AudioModulationTarget EffectParameter(int slot, AudioEffectType effect, int parameter, float amount)
     {
         AudioModulator.ValidateSlot(slot);

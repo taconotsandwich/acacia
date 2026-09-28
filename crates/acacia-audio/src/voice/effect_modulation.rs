@@ -4,6 +4,22 @@ use crate::{MAX_MODULATORS, ModulationTarget};
 
 pub(crate) type Modulators = [Option<ModulatorState>; MAX_MODULATORS];
 
+pub(crate) fn retire_effect<T>(
+    modulators: &mut [Option<T>],
+    slot: usize,
+    kind: DspEffectKind,
+    target: impl Fn(&T) -> ModulationTarget,
+) {
+    for modulator in modulators {
+        if modulator.as_ref().is_some_and(|value| {
+            matches!(target(value), ModulationTarget::EffectParameter { slot: target_slot, kind: target_kind, .. }
+                if target_slot == slot && target_kind == kind)
+        }) {
+            *modulator = None;
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Target {
     pub(super) slot: usize,

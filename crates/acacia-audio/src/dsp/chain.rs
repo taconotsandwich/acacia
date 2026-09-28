@@ -150,6 +150,24 @@ impl EffectChain {
         std::mem::replace(&mut self.slots[slot], next)
     }
 
+    pub(crate) fn retire_modulators(
+        &self,
+        slot: usize,
+        next: Option<&PreparedEffect>,
+        modulators: &mut crate::voice::effect_modulation::Modulators,
+    ) {
+        if let Some(previous) = &self.slots[slot]
+            && next.is_none_or(|next| !next.preserves_identity_of(previous))
+        {
+            crate::voice::effect_modulation::retire_effect(
+                modulators,
+                slot,
+                previous.processor.kind(),
+                |value| value.target(),
+            );
+        }
+    }
+
     pub(crate) fn sync_modulation(
         &mut self,
         modulators: &crate::voice::effect_modulation::Modulators,

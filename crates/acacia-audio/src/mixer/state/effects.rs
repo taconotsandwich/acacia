@@ -75,6 +75,8 @@ impl MixerEngine {
                 {
                     bus.effects.bypass[slot] = bypass;
                     bus.meter.effects[slot].reset();
+                    bus.effects
+                        .retire_modulators(slot, effect.as_ref(), &mut bus.modulators);
                     let retired = bus.effects.install(slot, effect);
                     bus.effects.sync_modulation(&bus.modulators);
                     retired
@@ -96,6 +98,9 @@ impl MixerEngine {
                     .filter(|_| slot < crate::dsp::chain::MAX_EFFECTS)
                 {
                     voice.effects.bypass[slot] = bypass;
+                    voice
+                        .effects
+                        .retire_modulators(slot, effect.as_ref(), &mut voice.modulators);
                     if let Some(monitor) = &voice.monitor {
                         monitor.effect_meters()[slot].reset();
                     }

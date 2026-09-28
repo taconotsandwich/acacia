@@ -228,6 +228,7 @@ fn dormant_and_bypassed_effects_keep_phase_while_voice_and_bus_pause_freeze_it()
     h.audio.set_effect_bypass(handle, false).unwrap();
     assert!((h.sample() - 0.1 * db(3.0)).abs() < 1e-6);
     h.audio.remove_effect(handle).unwrap();
+    assert_eq!(h.audio.modulator_handle(h.voice, 0).unwrap(), None);
     let other = h
         .audio
         .add_effect(h.voice, &DspEffectConfig::Pan { pan: 0.0 })
@@ -237,7 +238,7 @@ fn dormant_and_bypassed_effects_keep_phase_while_voice_and_bus_pause_freeze_it()
     h.audio
         .add_effect(h.voice, &DspEffectConfig::Gain { gain_db: -1.0 })
         .unwrap();
-    assert!((h.sample() - 0.1 * db(5.0)).abs() < 1e-6);
+    assert!((h.sample() - 0.1 * db(-1.0)).abs() < 1e-6);
 }
 
 #[test]

@@ -63,6 +63,15 @@ impl AudioMixer {
         self.buses[index]
             .effect_order
             .install(slot, mirror.is_some());
+        if let Some(previous) = &self.buses[index].effects[slot] {
+            let kind = previous.kind;
+            crate::voice::effect_modulation::retire_effect(
+                &mut self.buses[index].modulators,
+                slot,
+                kind,
+                |value| value.definition.target,
+            );
+        }
         self.buses[index].effects[slot] = mirror;
         #[cfg(feature = "convolution")]
         self.queue_impulse_response(bus, slot, config);

@@ -50,11 +50,14 @@ impl PreparedEffect {
         }
     }
 
-    pub(super) fn inherit_automation(&mut self, previous: &mut Self) {
-        if self.reload
+    pub(super) fn preserves_identity_of(&self, previous: &Self) -> bool {
+        self.reload
             && self.processor.kind() == previous.processor.kind()
             && self.processor.params() == previous.processor.params()
-        {
+    }
+
+    pub(super) fn inherit_automation(&mut self, previous: &mut Self) {
+        if self.preserves_identity_of(previous) {
             for (next, previous) in self.parameters.iter_mut().zip(&mut previous.parameters) {
                 std::mem::swap(&mut next.curve, &mut previous.curve);
             }

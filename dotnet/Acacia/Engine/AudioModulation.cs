@@ -2,7 +2,7 @@ namespace Acacia.Engine;
 
 public enum AudioModulatorOwner : byte { Voice, Event, Bus }
 
-/// <summary>An installed modulator. Replacing or clearing its slot, applying a voice preset or retiring its owner invalidates it. Event handles survive stop/start.</summary>
+/// <summary>An installed modulator. Replacing or clearing its slot, retiring its target effect, applying a voice preset or retiring its owner invalidates it. Event handles survive stop/start.</summary>
 public readonly struct AudioModulation : IEquatable<AudioModulation>
 {
     private readonly FfiAudioModulatorHandle _handle;
