@@ -3,7 +3,7 @@ use crate::{AudioError, Fade};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, HashMap},
-    sync::Arc,
+    sync::{Arc, Mutex, MutexGuard},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,7 +59,7 @@ impl Default for ConcurrencySettings {
     }
 }
 
-pub(super) struct Member {
+pub(crate) struct Member {
     pub definition: Arc<AudioEventDefinition>,
     pub owner: u64,
     pub order: u64,
@@ -67,19 +67,55 @@ pub(super) struct Member {
     pub distance: f32,
 }
 
-#[derive(Default)]
-pub(super) struct Concurrency {
-    pub(super) settings: HashMap<String, ConcurrencySettings>,
+#[derive(Clone)]
+pub(crate) struct SharedConcurrency(Arc<Mutex<Concurrency>>);
+
+impl SharedConcurrency {
+    pub fn new(clock: Arc<crate::DspClock>) -> Self {
+        Self(Arc::new(Mutex::new(Concurrency {
+            clock,
+            settings: HashMap::new(),
+            members: BTreeMap::new(),
+            forced_stops: HashMap::new(),
+            history: HashMap::new(),
+            next_order: 0,
+            next_event: 1,
+        })))
+    }
+
+    pub fn lock(&self) -> MutexGuard<'_, Concurrency> {
+        self.0.lock().expect("audio concurrency registry")
+    }
+
+    pub fn is_same(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+pub(crate) struct Concurrency {
+    pub clock: Arc<crate::DspClock>,
+    pub settings: HashMap<String, ConcurrencySettings>,
     pub members: BTreeMap<AudioEventId, Member>,
+    pub forced_stops: HashMap<AudioEventId, Fade>,
     history: HashMap<(String, u64), u64>,
     next_order: u64,
+    next_event: u32,
 }
 
 impl Concurrency {
+    pub fn event_id(&mut self) -> Result<AudioEventId, AudioError> {
+        let id = AudioEventId(self.next_event);
+        self.next_event = self
+            .next_event
+            .checked_add(1)
+            .ok_or_else(|| invalid("event IDs exhausted"))?;
+        Ok(id)
+    }
+
     pub fn rebase_clock(&mut self, previous: u64, previous_rate: u32, now: u64, rate: u32) {
-        for last in self.history.values_mut() {
-            let elapsed = previous.saturating_sub(*last) as f64 / f64::from(previous_rate);
-            *last = now.saturating_sub((elapsed * f64::from(rate)).round() as u64);
+        for deadline in self.history.values_mut() {
+            let remaining = deadline.saturating_sub(previous) as f64 / f64::from(previous_rate);
+            *deadline = now.saturating_add((remaining * f64::from(rate)).ceil() as u64);
         }
     }
 
@@ -142,10 +178,8 @@ impl Concurrency {
     ) -> Result<BTreeMap<AudioEventId, Fade>, AudioError> {
         let retained_history = self
             .history
-            .iter()
-            .filter(|((name, _), last)| {
-                now.saturating_sub(**last) < retrigger_frames(self.settings[name], rate)
-            })
+            .values()
+            .filter(|deadline| now < **deadline)
             .count();
         let mut added_history = 0;
         for name in &incoming.definition.concurrency {
@@ -162,7 +196,7 @@ impl Concurrency {
             if self
                 .history
                 .get(&(name.clone(), owner))
-                .is_some_and(|last| now.saturating_sub(*last) < wait)
+                .is_some_and(|deadline| now < *deadline)
             {
                 return Err(invalid("concurrency retrigger delay has not elapsed"));
             }
@@ -204,11 +238,7 @@ impl Concurrency {
         for victim in victims.keys() {
             self.members.remove(victim);
         }
-        self.history.retain(|(name, _), last| {
-            self.settings.get(name).is_some_and(|settings| {
-                now.saturating_sub(*last) < retrigger_frames(*settings, rate)
-            })
-        });
+        self.history.retain(|_, deadline| now < *deadline);
         for name in &member.definition.concurrency {
             let settings = self.settings[name];
             if settings.retrigger_seconds > 0.0 {
@@ -221,7 +251,7 @@ impl Concurrency {
                             0
                         },
                     ),
-                    now,
+                    now.saturating_add(retrigger_frames(settings, rate)),
                 );
             }
         }

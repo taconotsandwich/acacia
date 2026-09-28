@@ -3,7 +3,8 @@ use super::*;
 #[test]
 fn parameter_ffi_drives_authored_transposition_without_changing_base_controls() {
     let (mut world, rx) = audio_world();
-    world.insert_resource(AudioEvents::default());
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+    world.insert_resource(events);
     let voice_id = enter_world(&mut world, |scope| {
         let asset = configured_asset(|definition| {
             definition.automation.push(
@@ -76,7 +77,8 @@ fn parameter_ffi_drives_authored_transposition_without_changing_base_controls() 
 #[test]
 fn event_processing_ffi_validates_preserves_and_reaches_prepared_voices() {
     let (mut world, rx) = audio_world();
-    world.insert_resource(AudioEvents::default());
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+    world.insert_resource(events);
     let (id, voice_id) = enter_world(&mut world, |scope| {
         let definition = asset();
         let id = create(definition);

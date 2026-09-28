@@ -3,7 +3,8 @@ use super::*;
 #[test]
 fn snapshot_instrument_uses_event_lifecycle_and_named_mix_queries_through_ffi() {
     let (mut world, receiver) = audio_world();
-    world.insert_resource(AudioEvents::default());
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+    world.insert_resource(events);
     let definition: AudioEventDefinition = toml::from_str(
         r#"
 name = "duck-event"

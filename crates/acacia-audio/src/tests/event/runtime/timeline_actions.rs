@@ -378,7 +378,10 @@ fn managed_abi_pause_and_seek_control_action_delivery() {
     h.tick();
     for paused in [true, false] {
         let mut world = acacia_ecs::World::new();
-        world.insert_resource(std::mem::take(&mut h.events));
+        world.insert_resource(std::mem::replace(
+            &mut h.events,
+            AudioEvents::new(&h.audio, 512, 0x6163_6163_6961),
+        ));
         enter_world(&mut world, |_| {
             if paused {
                 assert_eq!(acacia_audio_event_pause(id.0), StatusCode::Ok);

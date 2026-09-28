@@ -16,9 +16,7 @@ pub(super) struct GlobalParameter {
 }
 
 pub struct AudioEvents {
-    pub(super) concurrency: super::concurrency::Concurrency,
-    pub(super) forced_stops: HashMap<AudioEventId, Fade>,
-    pub(super) clock: Option<Arc<crate::DspClock>>,
+    pub(super) concurrency: super::concurrency::SharedConcurrency,
     pub(super) listener_position: glam::Vec3,
     pub(super) instances: BTreeMap<AudioEventId, EventInstance>,
     pub(super) retired_definitions: BTreeMap<AudioEventId, Arc<AudioEventDefinition>>,
@@ -35,18 +33,11 @@ pub struct AudioEvents {
 
 impl acacia_ecs::Resource for AudioEvents {}
 
-impl Default for AudioEvents {
-    fn default() -> Self {
-        Self::new(512, 0x6163_6163_6961)
-    }
-}
-
 impl AudioEvents {
-    pub fn new(capacity: usize, seed: u64) -> Self {
+    /// Create an event controller bound to this engine. Update it with the same `AudioState`.
+    pub fn new(audio: &crate::AudioState, capacity: usize, seed: u64) -> Self {
         Self {
-            concurrency: Default::default(),
-            forced_stops: HashMap::new(),
-            clock: None,
+            concurrency: audio.concurrency.clone(),
             listener_position: glam::Vec3::ZERO,
             instances: BTreeMap::new(),
             retired_definitions: BTreeMap::new(),
@@ -78,11 +69,8 @@ impl AudioEvents {
                 return Err(invalid("conflicting global parameter definitions"));
             }
         }
-        let id = AudioEventId(self.next_id);
-        self.next_id = self
-            .next_id
-            .checked_add(1)
-            .ok_or_else(|| invalid("event IDs exhausted"))?;
+        let id = self.concurrency.lock().event_id()?;
+        self.next_id = id.0 + 1;
         for parameter in &definition.parameters {
             if parameter.flags.contains(ParameterFlags::GLOBAL) {
                 self.globals
@@ -153,9 +141,13 @@ impl AudioEvents {
         instance.programmer_requested = false;
         instance.error = None;
         instance.ducking = Default::default();
-        let (sample, rate) = self.clock.as_ref().map_or((0, 48_000), |clock| {
-            (clock.current_samples(), clock.sample_rate())
-        });
+        let (sample, rate) = {
+            let concurrency = self.concurrency.lock();
+            (
+                concurrency.clock.current_samples(),
+                concurrency.clock.sample_rate(),
+            )
+        };
         self.refresh_ducking(sample, rate);
         Ok(())
     }
@@ -170,7 +162,9 @@ impl AudioEvents {
             instance.stop_fade = fade;
             instance.reset_parameters();
         }
-        self.concurrency.members.remove(&id);
+        let mut concurrency = self.concurrency.lock();
+        concurrency.members.remove(&id);
+        concurrency.forced_stops.remove(&id);
         Ok(())
     }
     pub fn stop_all(&mut self, fade: Fade) -> Result<(), AudioError> {
@@ -182,7 +176,11 @@ impl AudioEvents {
                 instance.reset_parameters();
             }
         }
-        self.concurrency.members.clear();
+        let mut concurrency = self.concurrency.lock();
+        for id in self.instances.keys() {
+            concurrency.members.remove(id);
+            concurrency.forced_stops.remove(id);
+        }
         Ok(())
     }
     pub fn key_off(&mut self, id: AudioEventId) -> Result<(), AudioError> {
@@ -222,6 +220,7 @@ impl AudioEvents {
             return Err(invalid("volume must be finite and non-negative"));
         }
         self.instance_mut(id)?.volume = volume;
+        self.refresh_concurrency_members();
         Ok(())
     }
     pub fn set_playback_rate(
@@ -256,6 +255,7 @@ impl AudioEvents {
             return Err(invalid("event position must be finite"));
         }
         self.instance_mut(id)?.placement = Some(placement);
+        self.refresh_concurrency_members();
         Ok(())
     }
     pub fn set_programmer_clip(

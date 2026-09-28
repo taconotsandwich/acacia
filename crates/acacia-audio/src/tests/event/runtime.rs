@@ -69,8 +69,7 @@ impl Harness {
         let mut engine = MixerEngine::new_from_config(&config);
         engine.clock = audio.clock_handle();
         let beat = BeatClock::new(engine.clock_handle());
-        let mut events = AudioEvents::default();
-        events.bind_clock(audio.clock_handle());
+        let events = AudioEvents::new(&audio, 512, 0x6163_6163_6961);
         Self {
             events,
             audio,

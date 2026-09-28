@@ -281,12 +281,10 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
     spatial_systems::ensure_resources(app);
 
     if app.world.get_resource::<crate::AudioEvents>().is_none() {
-        app.add_resource(crate::AudioEvents::default());
+        let events =
+            crate::AudioEvents::new(&app.world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+        app.add_resource(events);
     }
-    let clock = app.world.resource::<AudioState>().clock_handle();
-    app.world
-        .resource_mut::<crate::AudioEvents>()
-        .bind_clock(clock);
     if app.schedule.insert_marker::<AudioSystemsRegistered>() {
         app.add_event::<crate::AudioNotice>();
         app.add_system(

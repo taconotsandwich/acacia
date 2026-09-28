@@ -1,7 +1,7 @@
 use super::*;
 
 fn configure(h: &mut Harness, group: &str, mode: DuckingMode, recover: bool) {
-    h.events
+    h.audio
         .configure_concurrency(
             group,
             ConcurrencySettings {
@@ -158,7 +158,7 @@ fn distance_ranking_updates_when_sources_move() {
 fn failed_admission_never_ducks_existing_members() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
-    h.events
+    h.audio
         .configure_concurrency(
             "shared",
             ConcurrencySettings {
@@ -244,9 +244,9 @@ fn dsp_clock_pause_freezes_ducking_and_owner_scopes_stay_independent() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
     configure(&mut h, "shared", DuckingMode::Age, true);
-    let mut options = h.events.concurrency_settings("shared").unwrap();
+    let mut options = h.audio.concurrency_settings("shared").unwrap();
     options.limit_to_owner = true;
-    h.events.configure_concurrency("shared", options).unwrap();
+    h.audio.configure_concurrency("shared", options).unwrap();
     let a = begin(&mut h, "a", &["shared"]);
     h.render(8);
     let other = create(&mut h, "other", &["shared"], 128);
@@ -310,7 +310,7 @@ fn nested_ducking_controls_the_child_without_overwriting_parent_or_child_volume(
 fn quietest_stealing_uses_gain_before_ducking_to_avoid_feedback() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
-    h.events
+    h.audio
         .configure_concurrency(
             "shared",
             ConcurrencySettings {

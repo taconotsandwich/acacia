@@ -165,11 +165,7 @@ impl AudioEvents {
             .expect("parent retains its child");
         parameters::apply(instance, child);
         child.inherited = InheritedControls {
-            ducking: instance.ducking_envelope(
-                self.clock
-                    .as_ref()
-                    .map_or(0, |clock| clock.current_samples()),
-            ),
+            ducking: instance.ducking_envelope(self.concurrency.lock().clock.current_samples()),
             volume,
             playback_rate,
             tempo: time_stretch.tempo,

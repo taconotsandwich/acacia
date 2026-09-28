@@ -2,6 +2,8 @@ use super::*;
 
 #[path = "concurrency_lifecycle.rs"]
 mod lifecycle;
+#[path = "concurrency_shared.rs"]
+mod shared;
 
 fn event(name: &str, groups: &[&str]) -> AudioEventDefinition {
     let mut definition = definition(Instrument::Programmer {
@@ -31,7 +33,7 @@ fn settings(rule: ConcurrencyRule) -> ConcurrencySettings {
 fn shared_groups_count_pending_paused_scheduled_and_released_instances() {
     for mode in 0..4 {
         let mut h = Harness::new(8);
-        h.events
+        h.audio
             .configure_concurrency("dialogue", ConcurrencySettings::default())
             .unwrap();
         let first = create(&mut h, "line-a", &["dialogue"]);
@@ -62,7 +64,7 @@ fn shared_groups_count_pending_paused_scheduled_and_released_instances() {
 fn oldest_uses_admission_order_and_quietest_refreshes_live_volume() {
     for rule in [ConcurrencyRule::StopOldest, ConcurrencyRule::StopQuietest] {
         let mut h = Harness::new(8);
-        h.events
+        h.audio
             .configure_concurrency(
                 "shared",
                 ConcurrencySettings {
@@ -99,7 +101,7 @@ fn priority_rules_reject_lower_priority_and_resolve_equal_priorities() {
     ] {
         for priority in [127, 128, 129] {
             let mut h = Harness::new(8);
-            h.events
+            h.audio
                 .configure_concurrency("shared", settings(rule))
                 .unwrap();
             let a = create(&mut h, "a", &["shared"]);
@@ -131,7 +133,7 @@ fn distance_rules_use_current_positions_and_reject_more_distant_incoming_sounds(
     ] {
         for distance in [1.0, 2.0, 3.0] {
             let mut h = Harness::new(8);
-            h.events
+            h.audio
                 .configure_concurrency("shared", settings(rule))
                 .unwrap();
             let a = create(&mut h, "a", &["shared"]);
@@ -169,13 +171,13 @@ fn distance_rules_use_current_positions_and_reject_more_distant_incoming_sounds(
 #[test]
 fn rejection_by_a_later_group_does_not_steal_from_earlier_groups_or_reset_cooldown() {
     let mut h = Harness::new(8);
-    h.events
+    h.audio
         .configure_concurrency("steal", settings(ConcurrencyRule::StopOldest))
         .unwrap();
-    h.events
+    h.audio
         .configure_concurrency("reject", ConcurrencySettings::default())
         .unwrap();
-    h.events
+    h.audio
         .configure_concurrency(
             "cooldown",
             ConcurrencySettings {
@@ -201,7 +203,7 @@ fn rejection_by_a_later_group_does_not_steal_from_earlier_groups_or_reset_cooldo
 fn several_groups_can_steal_distinct_victims_in_one_admission() {
     let mut h = Harness::new(8);
     for name in ["a", "b"] {
-        h.events
+        h.audio
             .configure_concurrency(name, settings(ConcurrencyRule::StopOldest))
             .unwrap();
     }
@@ -221,7 +223,7 @@ fn several_groups_can_steal_distinct_victims_in_one_admission() {
 #[test]
 fn owner_limits_and_cooldowns_use_the_dsp_clock_even_after_stop_and_release() {
     let mut h = Harness::new(8);
-    h.events
+    h.audio
         .configure_concurrency(
             "shared",
             ConcurrencySettings {
@@ -262,7 +264,7 @@ fn owner_limits_and_cooldowns_use_the_dsp_clock_even_after_stop_and_release() {
 fn stealing_fades_survive_command_backpressure_and_release_the_reservation_immediately() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
-    h.events
+    h.audio
         .configure_concurrency(
             "shared",
             ConcurrencySettings {
@@ -317,11 +319,11 @@ fn configuration_and_authored_groups_validate_before_mutation() {
             ..Default::default()
         },
     ] {
-        assert!(h.events.configure_concurrency("shared", invalid).is_err());
-        assert!(h.events.concurrency_settings("shared").is_none());
+        assert!(h.audio.configure_concurrency("shared", invalid).is_err());
+        assert!(h.audio.concurrency_settings("shared").is_none());
     }
     assert!(
-        h.events
+        h.audio
             .configure_concurrency(" ", ConcurrencySettings::default())
             .is_err()
     );
@@ -330,22 +332,22 @@ fn configuration_and_authored_groups_validate_before_mutation() {
             .create(Arc::new(event("duplicate", &["shared", "shared"])))
             .is_err()
     );
-    h.events
+    h.audio
         .configure_concurrency("shared", ConcurrencySettings::default())
         .unwrap();
     start(&mut h, a);
-    h.events
+    h.audio
         .configure_concurrency("shared", ConcurrencySettings::default())
         .unwrap();
     assert!(
-        h.events
+        h.audio
             .configure_concurrency("shared", settings(ConcurrencyRule::StopOldest))
             .is_err()
     );
-    assert!(h.events.remove_concurrency("shared").is_err());
+    assert!(h.audio.remove_concurrency("shared").is_err());
     h.events.stop(a, Fade::NONE).unwrap();
-    h.events.remove_concurrency("shared").unwrap();
-    assert!(h.events.concurrency_settings("shared").is_none());
+    h.audio.remove_concurrency("shared").unwrap();
+    assert!(h.audio.concurrency_settings("shared").is_none());
     let definition = event("roundtrip", &["dialogue", "ambience"]);
     assert_eq!(
         toml::from_str::<AudioEventDefinition>(&toml::to_string(&definition).unwrap()).unwrap(),

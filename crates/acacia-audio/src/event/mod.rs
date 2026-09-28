@@ -6,7 +6,7 @@ pub mod automation;
 mod automation_runtime;
 mod command;
 mod command_runtime;
-mod concurrency;
+pub(crate) mod concurrency;
 mod concurrency_runtime;
 mod ducking;
 pub use ducking::{ConcurrencyDucking, DuckingMode};

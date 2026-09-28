@@ -3,7 +3,8 @@ use super::*;
 #[test]
 fn event_effect_ffi_validates_ownership_and_updates_the_initial_voice_preset() {
     let (mut world, receiver) = audio_world();
-    world.insert_resource(AudioEvents::default());
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+    world.insert_resource(events);
     let asset = asset_with_effects(vec![DspEffectConfig::Gain { gain_db: -6.0 }.into()]);
     let handle = Handle::new(AssetId::new());
     handle.set_loading();

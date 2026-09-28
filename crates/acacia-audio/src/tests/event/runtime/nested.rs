@@ -124,7 +124,7 @@ fn nested_chain_resolves_in_one_update_and_reports_completion_together() {
 fn nested_cycles_and_capacity_exhaustion_do_not_start_or_leak_voices() {
     for capacity in [2, 16] {
         let mut h = Harness::new(8);
-        h.events = AudioEvents::new(capacity, 0);
+        h.events = AudioEvents::new(&h.audio, capacity, 0);
         asset(&mut h, "a", reference("a", "b"));
         asset(&mut h, "b", reference("b", "a"));
         let root = begin(&mut h, reference("root", "a"));
@@ -287,7 +287,10 @@ fn nested_ffi_ownership_and_final_markers_survive_child_cleanup() {
     h.tick();
     let child = h.events.child(root).unwrap().unwrap();
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(std::mem::take(&mut h.events));
+    world.insert_resource(std::mem::replace(
+        &mut h.events,
+        AudioEvents::new(&h.audio, 512, 0x6163_6163_6961),
+    ));
     world.insert_resource(BeatClock::new(h.engine.clock_handle()));
     enter_world(&mut world, |_| {
         let mut id = 0;
@@ -332,7 +335,10 @@ fn nested_ffi_ownership_and_final_markers_survive_child_cleanup() {
             .drain_notices()
             .any(|notice| matches!(notice, AudioNotice::Marker { event, .. } if event == child))
     );
-    world.insert_resource(std::mem::take(&mut h.events));
+    world.insert_resource(std::mem::replace(
+        &mut h.events,
+        AudioEvents::new(&h.audio, 512, 0x6163_6163_6961),
+    ));
     let empty = FfiAudioNotice {
         input_session: 0,
         kind: 0,

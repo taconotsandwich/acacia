@@ -2,9 +2,52 @@ use super::*;
 use acacia_scripting_core::FfiAudioConcurrencySettings;
 
 #[test]
+fn concurrency_configuration_requires_only_the_audio_engine_and_checks_missing_resources() {
+    let (mut world, _) = audio_world();
+    assert!(world.get_resource::<AudioEvents>().is_none());
+    let settings = FfiAudioConcurrencySettings::from(acacia_audio::ConcurrencySettings::default());
+    let mut output = settings;
+    enter_world(&mut world, |_| {
+        // SAFETY: `b"s"` is readable for one byte and every settings argument
+        // is a live reference.
+        let (configured, stored) = unsafe {
+            (
+                acacia_audio_configure_concurrency(b"s".as_ptr(), 1, Some(&settings)),
+                acacia_audio_get_concurrency(b"s".as_ptr(), 1, Out::from(&mut output)),
+            )
+        };
+        assert_eq!(configured, StatusCode::Ok);
+        assert_eq!(stored, 1);
+        assert_eq!(output, settings);
+        // SAFETY: `b"s"` is readable for one byte.
+        let removed = unsafe { acacia_audio_remove_concurrency(b"s".as_ptr(), 1) };
+        assert_eq!(removed, StatusCode::Ok);
+    })
+    .expect("no world is bound");
+    world.remove_resource::<AudioState>();
+    enter_world(&mut world, |_| {
+        // SAFETY: `b"s"` is readable for one byte and every settings argument
+        // is a live reference.
+        let (configured, removed, stored) = unsafe {
+            (
+                acacia_audio_configure_concurrency(b"s".as_ptr(), 1, Some(&settings)),
+                acacia_audio_remove_concurrency(b"s".as_ptr(), 1),
+                acacia_audio_get_concurrency(b"s".as_ptr(), 1, Out::from(&mut output)),
+            )
+        };
+        assert_eq!(configured, StatusCode::InternalError);
+        assert_eq!(removed, StatusCode::InternalError);
+        assert_eq!(stored, -1);
+        assert_eq!(output, settings);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn concurrency_ffi_roundtrips_owner_and_settings_and_preserves_state_on_errors() {
     let (mut world, _) = audio_world();
-    world.insert_resource(AudioEvents::default());
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+    world.insert_resource(events);
     let name = "對話".as_bytes();
     let len = name.len() as i32;
     let initial = FfiAudioConcurrencySettings {

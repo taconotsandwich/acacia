@@ -64,6 +64,7 @@ pub(crate) struct TrackedVoice {
 }
 
 pub struct AudioState {
+    pub(crate) concurrency: crate::event::concurrency::SharedConcurrency,
     #[cfg(feature = "convolution")]
     pending_voice_impulses: std::collections::BTreeMap<
         (u32, usize),
@@ -257,6 +258,7 @@ impl AudioState {
         voice_pool.max_virtual_voices = config.virtual_voices as usize;
         Self {
             command_tx,
+            concurrency: crate::event::concurrency::SharedConcurrency::new(Arc::clone(&clock)),
             tracked_voices: HashMap::new(),
             #[cfg(feature = "convolution")]
             pending_voice_impulses: Default::default(),
@@ -294,6 +296,16 @@ impl AudioState {
         self.retire_monitors();
         self.streams = None;
         self.command_tx = AudioCommandSender::Runtime(command_tx);
+        {
+            let mut concurrency = self.concurrency.lock();
+            concurrency.rebase_clock(
+                self.clock.current_samples(),
+                self.clock.sample_rate(),
+                clock.current_samples(),
+                clock.sample_rate(),
+            );
+            concurrency.clock = Arc::clone(&clock);
+        }
         self.clock = clock;
         self.diagnostics = diagnostics;
         self.reclaim_rx = reclaim_rx;
@@ -407,6 +419,7 @@ pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
 }
 
 mod automation;
+mod concurrency;
 mod effects;
 mod granular;
 mod modulation;

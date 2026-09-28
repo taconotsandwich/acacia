@@ -241,7 +241,10 @@ fn nested_bus_inheritance_ffi_reports_effective_route_and_rejects_active_changes
     asset(&mut h, "leaf", leaf());
     let root = h.events.create(Arc::new(parent("leaf"))).unwrap();
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(std::mem::take(&mut h.events));
+    world.insert_resource(std::mem::replace(
+        &mut h.events,
+        AudioEvents::new(&h.audio, 512, 0x6163_6163_6961),
+    ));
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_event_get_inherit_bus(root.0), 1);
         assert_eq!(
@@ -263,7 +266,10 @@ fn nested_bus_inheritance_ffi_reports_effective_route_and_rejects_active_changes
     h.events.start(root, Quantization::Immediate).unwrap();
     h.tick();
     let child = h.events.child(root).unwrap().unwrap();
-    world.insert_resource(std::mem::take(&mut h.events));
+    world.insert_resource(std::mem::replace(
+        &mut h.events,
+        AudioEvents::new(&h.audio, 512, 0x6163_6163_6961),
+    ));
     enter_world(&mut world, |_| {
         assert_eq!(
             acacia_audio_event_set_inherit_bus(root.0, 0),

@@ -74,11 +74,7 @@ impl AudioEvents {
             child.nested.inherited_bus = source.nested.inherit_bus.then(|| source.bus().to_owned());
             super::nested::parameters::apply(source, child);
             child.inherited = super::nested::InheritedControls {
-                ducking: source.ducking_envelope(
-                    self.clock
-                        .as_ref()
-                        .map_or(0, |clock| clock.current_samples()),
-                ),
+                ducking: source.ducking_envelope(self.concurrency.lock().clock.current_samples()),
                 volume: (f64::from(source.volume) * f64::from(source.inherited.volume))
                     .min(f64::from(f32::MAX)) as f32,
                 playback_rate: (source.playback_rate * source.inherited.playback_rate)

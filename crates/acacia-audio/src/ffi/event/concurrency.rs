@@ -7,6 +7,18 @@ use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioConcurrencySettings, StatusCode};
 
+fn change(operation: impl FnOnce(&mut crate::AudioState) -> Result<(), AudioError>) -> StatusCode {
+    match acacia_scripting_core::ffi::access::write_resource::<crate::AudioState, _>(operation) {
+        Ok(result) => result.map_or_else(status_from_audio_error, |()| StatusCode::Ok),
+        Err(status) => {
+            acacia_scripting_core::error_buffer::set_last_error(
+                "AudioState resource or world not found",
+            );
+            status
+        }
+    }
+}
+
 impl TryFrom<FfiAudioConcurrencySettings> for ConcurrencySettings {
     type Error = AudioError;
 
@@ -95,7 +107,7 @@ pub unsafe extern "C" fn acacia_audio_configure_concurrency(
         Ok(settings) => settings,
         Err(error) => return status_from_audio_error(error),
     };
-    mutate(|events| events.configure_concurrency(name, settings))
+    change(|audio| audio.configure_concurrency(name, settings))
 }
 
 /// Returns 1 when configured, 0 when absent, and -1 on error.
@@ -116,7 +128,7 @@ pub unsafe extern "C" fn acacia_audio_get_concurrency(
     };
     value::write_optional(
         out,
-        read(|events| Ok(events.concurrency_settings(name).map(Into::into))),
+        crate::ffi::status::read(|audio| audio.concurrency_settings(name).map(Into::into)),
     )
 }
 
@@ -130,7 +142,7 @@ pub unsafe extern "C" fn acacia_audio_remove_concurrency(name: *const u8, len: i
         Ok(name) => name,
         Err(status) => return status,
     };
-    mutate(|events| events.remove_concurrency(name))
+    change(|audio| audio.remove_concurrency(name))
 }
 
 #[unsafe(no_mangle)]

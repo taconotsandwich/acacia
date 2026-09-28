@@ -112,5 +112,6 @@ impl AudioEvents {
                 speed,
             ];
         }
+        self.refresh_concurrency_members();
     }
 }

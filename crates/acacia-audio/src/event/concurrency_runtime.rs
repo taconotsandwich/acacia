@@ -1,50 +1,11 @@
 use super::concurrency::Member;
-use super::{
-    AudioEventId, AudioEvents, ConcurrencySettings, EventInstance, EventState, StealingMode,
-};
+use super::{AudioEventId, AudioEvents, EventInstance, EventState, StealingMode};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::Placement;
 use crate::{AudioError, Fade};
 use std::{collections::BTreeMap, sync::Arc};
 
 impl AudioEvents {
-    pub(crate) fn bind_clock(&mut self, clock: Arc<crate::DspClock>) {
-        if self
-            .clock
-            .as_ref()
-            .is_some_and(|current| Arc::ptr_eq(current, &clock))
-        {
-            return;
-        }
-        self.concurrency.rebase_clock(
-            self.clock
-                .as_ref()
-                .map_or(0, |clock| clock.current_samples()),
-            self.clock
-                .as_ref()
-                .map_or(48_000, |clock| clock.sample_rate()),
-            clock.current_samples(),
-            clock.sample_rate(),
-        );
-        self.clock = Some(clock);
-    }
-
-    pub fn configure_concurrency(
-        &mut self,
-        name: &str,
-        settings: ConcurrencySettings,
-    ) -> Result<(), AudioError> {
-        self.concurrency.configure(name, settings)
-    }
-
-    pub fn concurrency_settings(&self, name: &str) -> Option<ConcurrencySettings> {
-        self.concurrency.settings(name)
-    }
-
-    pub fn remove_concurrency(&mut self, name: &str) -> Result<(), AudioError> {
-        self.concurrency.remove(name)
-    }
-
     /// Owner zero represents unowned playback. Ownership can be set before
     /// starting or after stopping, and is inherited by referenced events.
     pub fn set_concurrency_owner(
@@ -66,13 +27,19 @@ impl AudioEvents {
     }
 
     pub(super) fn refresh_concurrency_members(&mut self) {
-        self.concurrency.members.retain(|id, _| {
+        let mut concurrency = self.concurrency.lock();
+        for (id, instance) in &mut self.instances {
+            if let Some(fade) = concurrency.forced_stops.remove(id) {
+                mark_stopping(instance, fade);
+            }
+        }
+        concurrency.members.retain(|id, _| {
             self.instances.get(id).is_none_or(|instance| {
                 matches!(instance.state, EventState::Playing | EventState::Sustaining)
             })
         });
         for (id, instance) in &self.instances {
-            if let Some(current) = self.concurrency.members.get_mut(id) {
+            if let Some(current) = concurrency.members.get_mut(id) {
                 let order = current.order;
                 *current = member(instance, self.listener_position);
                 current.order = order;
@@ -85,8 +52,8 @@ impl AudioEvents {
             .instances
             .get(&id)
             .ok_or_else(|| invalid("unknown event"))?;
-        let mut playing: Vec<_> = self
-            .concurrency
+        let mut concurrency = self.concurrency.lock();
+        let mut playing: Vec<_> = concurrency
             .members
             .iter()
             .filter(|(_, candidate)| candidate.definition.name == incoming.definition.name)
@@ -104,23 +71,17 @@ impl AudioEvents {
             victims.insert(playing[0].0, incoming.definition.fade_out);
         }
         let incoming = member(incoming, self.listener_position);
-        let now = self
-            .clock
-            .as_ref()
-            .map_or(0, |clock| clock.current_samples());
-        let rate = self
-            .clock
-            .as_ref()
-            .map_or(48_000, |clock| clock.sample_rate());
-        let victims = self.concurrency.plan(&incoming, now, rate, victims)?;
-        self.concurrency.admit(id, incoming, &victims, now, rate);
+        let now = concurrency.clock.current_samples();
+        let rate = concurrency.clock.sample_rate();
+        let victims = concurrency.plan(&incoming, now, rate, victims)?;
+        concurrency.admit(id, incoming, &victims, now, rate);
         for (id, fade) in victims {
             if let Some(victim) = self.instances.get_mut(&id) {
                 mark_stopping(victim, fade);
             } else {
                 // A command instrument can start an independent event during
                 // its own update. Its reservation still participates in limits.
-                self.forced_stops.insert(id, fade);
+                concurrency.forced_stops.insert(id, fade);
             }
         }
         Ok(())
@@ -131,12 +92,13 @@ impl AudioEvents {
         id: AudioEventId,
         instance: &mut EventInstance,
     ) {
-        if let Some(fade) = self.forced_stops.remove(&id) {
+        let mut concurrency = self.concurrency.lock();
+        if let Some(fade) = concurrency.forced_stops.remove(&id) {
             mark_stopping(instance, fade);
         }
         if !matches!(instance.state, EventState::Playing | EventState::Sustaining) {
-            self.concurrency.members.remove(&id);
-        } else if let Some(current) = self.concurrency.members.get_mut(&id) {
+            concurrency.members.remove(&id);
+        } else if let Some(current) = concurrency.members.get_mut(&id) {
             let order = current.order;
             *current = member(instance, self.listener_position);
             current.order = order;
@@ -178,4 +140,14 @@ fn mark_stopping(instance: &mut EventInstance, fade: Fade) {
 
 fn invalid(message: &str) -> AudioError {
     AudioError::InvalidEvent(message.into())
+}
+
+impl Drop for AudioEvents {
+    fn drop(&mut self) {
+        let mut concurrency = self.concurrency.lock();
+        for id in self.instances.keys() {
+            concurrency.members.remove(id);
+            concurrency.forced_stops.remove(id);
+        }
+    }
 }

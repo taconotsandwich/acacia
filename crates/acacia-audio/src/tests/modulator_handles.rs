@@ -42,7 +42,11 @@ fn modulator_handles_reject_replacements_presets_and_retired_voices() {
     assert_eq!(first.owner(), ModulatorOwner::Voice(voice));
     assert_eq!(first.slot(), 0);
     assert_eq!(audio.modulator(first).unwrap(), definition());
-    assert!(crate::AudioEvents::default().modulator(first).is_err());
+    assert!(
+        crate::AudioEvents::new(&audio, 512, 0x6163_6163_6961)
+            .modulator(first)
+            .is_err()
+    );
     let second = audio
         .set_modulator(voice, 0, Some(definition()))
         .unwrap()

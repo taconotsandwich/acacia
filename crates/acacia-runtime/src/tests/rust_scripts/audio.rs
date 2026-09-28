@@ -24,7 +24,8 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     app.add_resource(mixer);
     app.add_resource(AudioClock(clock.clone()));
     app.add_resource(BeatClock::new(clock));
-    app.add_resource(AudioEvents::default());
+    let events = AudioEvents::new(&app.world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+    app.add_resource(events);
     app.add_resource(config);
     app.add_resource(AudioInput::new());
     app.add_resource(AudioDevices::new());

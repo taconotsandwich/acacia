@@ -129,11 +129,12 @@ impl EventInstance {
 impl AudioEvents {
     pub(super) fn refresh_ducking(&mut self, sample: u64, rate: u32) {
         self.refresh_concurrency_members();
+        let concurrency = self.concurrency.lock();
         let mut gains: BTreeMap<AudioEventId, Vec<(&str, f32, ConcurrencyDucking)>> =
             BTreeMap::new();
-        for (name, settings) in &self.concurrency.settings {
+        for (name, settings) in &concurrency.settings {
             let mut owners: BTreeMap<u64, Vec<_>> = BTreeMap::new();
-            for (id, member) in &self.concurrency.members {
+            for (id, member) in &concurrency.members {
                 if member.definition.concurrency.contains(name) {
                     owners
                         .entry(if settings.limit_to_owner {

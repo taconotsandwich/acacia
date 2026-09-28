@@ -130,7 +130,7 @@ fn musical_subscriptions_and_catchup_loss_cross_ffi_with_their_grid_identity() {
     let mut beat = world.remove_resource::<BeatClock>().unwrap();
     let mut audio = world.remove_resource::<AudioState>().unwrap();
     let mut mixer = world.remove_resource::<AudioMixer>().unwrap();
-    let mut events = AudioEvents::default();
+    let mut events = AudioEvents::new(&audio, 512, 0x6163_6163_6961);
     dsp.advance(240_000);
     events.update(
         &mut audio,

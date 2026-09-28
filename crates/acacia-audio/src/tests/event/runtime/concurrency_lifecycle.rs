@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn cooldown_history_is_bounded_and_expired_owners_free_capacity() {
     let mut h = Harness::new(8);
-    h.events
+    h.audio
         .configure_concurrency(
             "shared",
             ConcurrencySettings {
@@ -38,7 +38,7 @@ fn cooldown_history_is_bounded_and_expired_owners_free_capacity() {
 #[test]
 fn nested_children_inherit_owner_before_admission_and_rejection_cleans_up() {
     let mut h = Harness::new(8);
-    h.events
+    h.audio
         .configure_concurrency(
             "shared",
             ConcurrencySettings {
@@ -88,7 +88,7 @@ fn nested_children_inherit_owner_before_admission_and_rejection_cleans_up() {
 fn a_command_in_flight_retains_its_reservation_until_execution_finishes() {
     for rule in [ConcurrencyRule::PreventNew, ConcurrencyRule::StopOldest] {
         let mut h = Harness::new(8);
-        h.events
+        h.audio
             .configure_concurrency("shared", settings(rule))
             .unwrap();
         let handle = Handle::new(AssetId::new());
@@ -128,7 +128,7 @@ fn a_command_in_flight_retains_its_reservation_until_execution_finishes() {
 #[test]
 fn stopping_a_parent_stolen_by_its_child_does_not_leave_orphaned_reservations() {
     let mut h = Harness::new(8);
-    h.events
+    h.audio
         .configure_concurrency("shared", settings(ConcurrencyRule::StopOldest))
         .unwrap();
     let handle = Handle::new(AssetId::new());
@@ -149,14 +149,14 @@ fn stopping_a_parent_stolen_by_its_child_does_not_leave_orphaned_reservations() 
     }
     assert_eq!(h.events.state(parent), EventState::Stopped);
     assert_eq!(h.events.instances.len(), 1);
-    h.events.remove_concurrency("shared").unwrap();
+    h.audio.remove_concurrency("shared").unwrap();
 }
 
 #[test]
 #[cfg(feature = "dimension-3d")]
 fn a_nested_child_uses_inherited_position_for_its_initial_admission() {
     let mut h = Harness::new(8);
-    h.events
+    h.audio
         .configure_concurrency(
             "shared",
             settings(ConcurrencyRule::StopFarthestThenPreventNew),

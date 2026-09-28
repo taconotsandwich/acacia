@@ -204,7 +204,8 @@ fn released_events_discard_undelivered_managed_markers_and_mark_the_terminal_not
 fn device_permission_output_and_subdivision_notices_cross_with_their_kinds_and_fields() {
     use crate::AudioInputPermission::{Denied, Granted, Pending, Undetermined};
     let mut world = World::new();
-    world.insert_resource(AudioEvents::default());
+    let h = Harness::new(1);
+    world.insert_resource(h.events);
     {
         let events = world.resource_mut::<AudioEvents>();
         events.push_managed_notice(AudioNotice::DeviceListChanged(Default::default()));
@@ -268,7 +269,8 @@ fn device_permission_output_and_subdivision_notices_cross_with_their_kinds_and_f
 #[test]
 fn managed_only_notices_share_the_queue_cap_and_the_drop_count() {
     use crate::event::notices::MAX_PENDING_NOTICES;
-    let mut events = AudioEvents::default();
+    let h = Harness::new(1);
+    let mut events = h.events;
     for _ in 0..=MAX_PENDING_NOTICES {
         events.push_managed_notice(AudioNotice::DeviceListChanged(Default::default()));
     }

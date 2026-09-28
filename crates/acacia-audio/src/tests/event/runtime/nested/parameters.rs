@@ -319,7 +319,10 @@ fn nested_parameter_inheritance_ffi_validates_flags_and_applies_live_changes() {
     h.tick();
     let child = h.events.child(root).unwrap().unwrap();
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(std::mem::take(&mut h.events));
+    world.insert_resource(std::mem::replace(
+        &mut h.events,
+        AudioEvents::new(&h.audio, 512, 0x6163_6163_6961),
+    ));
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_event_get_inherit_parameters(root.0), 1);
         assert_eq!(

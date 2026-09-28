@@ -386,7 +386,7 @@ gain = 0.5
 #[test]
 fn command_capacity_failure_and_snapshot_stop_release_runtime_resources() {
     let mut h = Harness::new(8);
-    h.events = AudioEvents::new(1, 123);
+    h.events = AudioEvents::new(&h.audio, 1, 123);
     asset(
         &mut h,
         "target",
@@ -407,7 +407,7 @@ fn command_capacity_failure_and_snapshot_stop_release_runtime_resources() {
     );
     assert_eq!(h.events.instances.len(), 1);
     h.events.release(source).unwrap();
-    h.events = AudioEvents::default();
+    h.events = AudioEvents::new(&h.audio, 512, 0x6163_6163_6961);
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(SnapshotData {
@@ -469,7 +469,10 @@ fn command_launched_programmer_remains_accessible_through_ffi_until_completion()
         |notice| matches!(notice, AudioNotice::ProgrammerRequest { event, .. } if event == target)
     ));
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(std::mem::take(&mut h.events));
+    world.insert_resource(std::mem::replace(
+        &mut h.events,
+        AudioEvents::new(&h.audio, 512, 0x6163_6163_6961),
+    ));
     world.insert_resource(BeatClock::new(h.engine.clock_handle()));
     let empty = FfiAudioNotice {
         input_session: 0,
@@ -520,7 +523,10 @@ fn command_launched_programmer_remains_accessible_through_ffi_until_completion()
     h.render(96);
     h.tick();
     assert!(h.events.instance(target).is_none());
-    world.insert_resource(std::mem::take(&mut h.events));
+    world.insert_resource(std::mem::replace(
+        &mut h.events,
+        AudioEvents::new(&h.audio, 512, 0x6163_6163_6961),
+    ));
     let mut marker = [0; 3];
     let (count, copied, owned) = enter_world(&mut world, |_| {
         // SAFETY: `notices` holds 16 writable notices and `marker` 3

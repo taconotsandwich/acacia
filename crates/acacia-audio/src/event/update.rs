@@ -16,7 +16,10 @@ impl AudioEvents {
         mut resolve_event: impl FnMut(&str) -> Result<Handle<super::AudioEventDefinition>, AudioError>,
         mut resolve_snapshot: impl FnMut(&str) -> Result<Handle<super::SnapshotData>, AudioError>,
     ) {
-        self.bind_clock(audio.clock_handle());
+        assert!(
+            self.concurrency.is_same(&audio.concurrency),
+            "AudioEvents must update with its owning AudioState"
+        );
         let pending: std::collections::HashSet<_> = self.notices.pending_marker_events().collect();
         self.retired_definitions
             .retain(|id, _| pending.contains(id));
@@ -72,6 +75,7 @@ impl AudioEvents {
             let Some(mut instance) = self.instances.remove(&id) else {
                 continue;
             };
+            self.update_concurrency_member(id, &mut instance);
             self.updating += 1;
             let first_new_id = self.next_id;
             let result = if matches!(instance.definition.instrument, Instrument::Command { .. }) {
@@ -414,8 +418,11 @@ impl AudioEvents {
     }
 
     pub(super) fn finish_instance(&mut self, id: AudioEventId, instance: &mut EventInstance) {
-        self.concurrency.members.remove(&id);
-        self.forced_stops.remove(&id);
+        {
+            let mut concurrency = self.concurrency.lock();
+            concurrency.members.remove(&id);
+            concurrency.forced_stops.remove(&id);
+        }
         instance.state = EventState::Stopped;
         if let Some(observation) = instance
             .last_transition

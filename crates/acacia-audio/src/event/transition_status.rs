@@ -171,11 +171,8 @@ impl AudioEvents {
         if let (Some(status), Some(request)) = (&mut status, &instance.transition) {
             status.cancellation_requested = request.cancel_requested;
             if request.start.is_none() {
-                status.start_sample = request.planned_destination(
-                    self.clock
-                        .as_ref()
-                        .map_or(48_000, |clock| clock.sample_rate()),
-                );
+                status.start_sample =
+                    request.planned_destination(self.concurrency.lock().clock.sample_rate());
             }
         }
         Ok(status)
