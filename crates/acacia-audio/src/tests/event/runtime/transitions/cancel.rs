@@ -4,6 +4,12 @@ fn phase(h: &Harness, id: AudioEventId) -> TransitionPhase {
     h.events.transition_status(id).unwrap().unwrap().phase
 }
 
+fn cut() -> AudioEventDefinition {
+    let mut definition = with_transition(true);
+    definition.timeline.transitions[0].fade = Fade::NONE;
+    definition
+}
+
 #[test]
 fn cancelling_before_preparation_or_before_install_keeps_original_voices_and_slots() {
     for prepared in [false, true] {
@@ -15,7 +21,7 @@ fn cancelling_before_preparation_or_before_install_keeps_original_voices_and_slo
             },
             16,
         );
-        let id = begin(&mut h, with_transition(true));
+        let id = begin(&mut h, cut());
         let old: Vec<_> = h
             .events
             .instance(id)
@@ -123,7 +129,7 @@ fn superseded_queued_requests_cancel_after_install_without_touching_unrelated_ad
             },
             16,
         );
-        let id = begin(&mut h, with_transition(true));
+        let id = begin(&mut h, cut());
         let old: Vec<_> = h
             .events
             .instance(id)
@@ -176,8 +182,8 @@ fn a_committed_fade_wins_even_when_cancellation_was_requested_before_the_game_up
         if request_first {
             assert!(h.events.cancel_transition(id).unwrap());
         }
-        h.render(24_000 - 96 + 1 - 16);
-        assert_eq!(phase(&h, id), TransitionPhase::Fading);
+        h.render(24_000 + 1 - 16);
+        assert_eq!(phase(&h, id), TransitionPhase::Started);
         assert!(!h.events.cancel_transition(id).unwrap());
         h.tick();
         h.render(256);
@@ -203,7 +209,7 @@ fn cancellation_does_not_exceed_capacity_when_other_voices_take_replacement_slot
         },
         16,
     );
-    let id = begin(&mut h, with_transition(true));
+    let id = begin(&mut h, cut());
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
     h.render(1);
@@ -257,7 +263,7 @@ fn a_cancellation_retries_when_voice_capacity_becomes_available() {
         },
         16,
     );
-    let id = begin(&mut h, with_transition(true));
+    let id = begin(&mut h, cut());
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
     h.render(1);

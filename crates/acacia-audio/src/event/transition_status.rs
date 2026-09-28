@@ -94,6 +94,11 @@ impl TransitionProgress {
         self.phase.load(Ordering::Acquire) == TransitionPhase::Cancelled as u8
     }
 
+    pub(super) fn fade_sample(&self) -> Option<u64> {
+        (self.phase.load(Ordering::Acquire) == TransitionPhase::Fading as u8)
+            .then(|| self.sample.load(Ordering::Relaxed))
+    }
+
     pub(crate) fn read(&self) -> (TransitionPhase, u64) {
         let phase = match self.phase.load(Ordering::Acquire) {
             1 => TransitionPhase::WaitingForData,

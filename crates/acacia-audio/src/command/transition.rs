@@ -13,6 +13,7 @@ pub struct VoiceTransition {
     pub(crate) fade_ready: bool,
     pub(crate) fade: Fade,
     pub(crate) late_policy: crate::TransitionLatePolicy,
+    pub(crate) overlap: bool,
     pub(crate) rate: u32,
     pub(crate) stopping: bool,
 }

@@ -70,6 +70,7 @@ pub struct ActiveVoice {
     pub state: VoiceState,
     pub fade: FadeState,
     pub(crate) seek_ramp: FadeState,
+    pub(crate) transition_out: bool,
     pub(crate) pending_seek: Option<playhead::PendingSeek>,
     pub(crate) start_at: Option<crate::ScheduledTime>,
     pub(crate) pending_stop: Option<stop::PendingStop>,

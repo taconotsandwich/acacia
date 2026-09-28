@@ -50,6 +50,10 @@ impl PendingTransition {
         }
         voices
     }
+
+    pub fn overlaps(&self) -> bool {
+        !self.immediate_cursor && self.fade.seconds > 0.0
+    }
 }
 
 impl AudioEvents {
@@ -200,6 +204,10 @@ impl AudioEvents {
                 beat.schedule_quantized(audio, request.quantization)?
             });
         }
+        if request.overlaps() && !super::transition_cancel::cancel_predecessor(instance, audio)? {
+            return Ok(());
+        }
+        let request = instance.transition.as_mut().expect("pending transition");
         // Keep at most two prepared jumps whose renderer outcome has not yet
         // reached the output clock. Further requests coalesce until it catches
         // up, rather than retaining an unbounded chain of voice monitors.
@@ -215,7 +223,12 @@ impl AudioEvents {
             .as_ref()
             .expect("selected transition boundary")
             .clone();
-        let (seconds, fade, late_policy) = (request.seconds, request.fade, request.late_policy);
+        let (seconds, fade, late_policy, overlap) = (
+            request.seconds,
+            request.fade,
+            request.late_policy,
+            request.overlaps(),
+        );
         let layered = matches!(instance.definition.instrument, Instrument::Layered { .. });
         let clips: Vec<_> = if layered {
             instance
@@ -279,6 +292,7 @@ impl AudioEvents {
             fade,
             ducking,
             late_policy,
+            overlap,
         )?;
         let voices: Vec<_> = ids
             .into_iter()

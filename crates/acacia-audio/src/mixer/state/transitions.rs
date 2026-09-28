@@ -43,8 +43,10 @@ impl MixerEngine {
         let Some(index) = index else {
             group.report(PlaybackState::Rejected, now);
             self.diagnostics.reject_voice();
-            for &id in &group.old {
-                self.stop_voice(id, Fade::NONE, now);
+            if !group.overlap {
+                for &id in &group.old {
+                    self.stop_voice(id, Fade::NONE, now);
+                }
             }
             self.reclaimer
                 .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
@@ -61,6 +63,7 @@ impl MixerEngine {
         if restoring && (group.fade_at.is_some_and(|at| at > now) || !group.fade_ready) {
             for id in &group.old {
                 if let Some(voice) = self.active_voices.get_mut(id) {
+                    voice.transition_out = false;
                     voice.seek_ramp = FadeState::new_transition(
                         voice.seek_ramp.current,
                         1.0,
@@ -127,6 +130,17 @@ impl MixerEngine {
             if group.fade_at.is_some() && !group.fade_ready {
                 continue;
             }
+            let capacity_ready = !group.overlap
+                || self
+                    .active_voices
+                    .slots()
+                    .iter()
+                    .filter(|slot| slot.is_none())
+                    .count()
+                    >= group.voices.len();
+            if !capacity_ready && group.late_policy == crate::TransitionLatePolicy::WaitForReady {
+                continue;
+            }
             if group.fade_at.is_some_and(|at| at <= sample) {
                 if !group
                     .progress
@@ -136,30 +150,41 @@ impl MixerEngine {
                 }
                 timing::freeze(group, &self.active_voices, &self.scheduled_voices);
                 group.fade_at = None;
-                let duration = group
-                    .fade
-                    .duration_samples(self.output_sample_rate)
-                    .min(group.at.saturating_sub(sample).min(u64::from(u32::MAX)) as u32);
+                let mut duration = group.fade.duration_samples(self.output_sample_rate);
+                if !group.overlap {
+                    duration = duration
+                        .min(group.at.saturating_sub(sample).min(u64::from(u32::MAX)) as u32);
+                }
                 for id in &group.old {
                     if let Some(voice) = self.active_voices.get_mut(id) {
+                        if group.overlap
+                            && let Some(start) = &voice.group_start
+                        {
+                            // An inaudible source must not start later as a
+                            // retiring tail when its decoder finally primes.
+                            start.cancel();
+                        }
                         voice.seek_ramp = FadeState::new_transition(
                             voice.seek_ramp.current,
                             0.0,
                             duration,
                             group.fade.shape,
                         );
+                        voice.transition_out = group.overlap;
                     }
                 }
             }
-            if sample < group.at {
+            if sample < group.at || !capacity_ready {
                 continue;
             }
             if !group.start.primed() && !group.start.cancelled() {
                 continue;
             }
             let mut group = self.transitions[index].take().expect("ready transition");
-            for &id in &group.old {
-                self.stop_voice(id, Fade::NONE, sample);
+            if !group.overlap {
+                for &id in &group.old {
+                    self.stop_voice(id, Fade::NONE, sample);
+                }
             }
             if group.start.cancelled() {
                 group.report(PlaybackState::Stopped, sample);

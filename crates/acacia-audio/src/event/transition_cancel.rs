@@ -111,3 +111,28 @@ fn request_is_committed(progress: &super::transition_status::TransitionProgress)
         TransitionPhase::Fading | TransitionPhase::Started
     )
 }
+
+/// A crossfade needs actual source ownership before reserving additional voices.
+/// Cancel an uncommitted predecessor first; a committed jump must reach the
+/// output clock before a later authored transition can replace its destination.
+pub(super) fn cancel_predecessor(
+    instance: &mut EventInstance,
+    audio: &mut AudioState,
+) -> Result<bool, AudioError> {
+    let request = instance.transition.as_mut().expect("pending transition");
+    let Some(previous) = &mut request.previous else {
+        return Ok(true);
+    };
+    if previous.previous.is_some() {
+        return Ok(false);
+    }
+    let progress = previous.progress.as_ref().expect("prepared predecessor");
+    let old: Vec<_> = previous.old.iter().map(|voice| voice.id).collect();
+    let replacements: Vec<_> = instance.voices.iter().map(|voice| voice.id).collect();
+    if !audio.cancel_event_group(&old, &replacements, progress)? {
+        return Ok(false);
+    }
+    instance.voices = std::mem::take(&mut previous.old);
+    request.previous = None;
+    Ok(true)
+}

@@ -22,6 +22,7 @@ fn replace(
             fade,
             crate::command::DuckingRamp::default(),
             TransitionLatePolicy::default(),
+            false,
         )
         .map(|(ids, progress)| (ids, Arc::clone(&progress.start)))
         .unwrap()

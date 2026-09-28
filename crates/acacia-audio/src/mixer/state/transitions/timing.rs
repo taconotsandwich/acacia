@@ -28,6 +28,10 @@ pub(super) fn refresh(
     // Use one readiness decision for boundary selection and fade dispatch. A
     // worker priming between those steps must wait until the next render chunk.
     group.fade_ready = !group.waiting_for_data();
+    if group.overlap && group.late_policy == crate::TransitionLatePolicy::WaitForReady {
+        group.fade_ready &=
+            active.slots().iter().filter(|slot| slot.is_none()).count() >= group.voices.len();
+    }
     let mut at = group
         .voices
         .iter()
@@ -49,11 +53,17 @@ pub(super) fn refresh(
                 .is_none_or(|gate| gate.sample().is_some())
         })
     });
-    if sounding && at <= now && group.fade_ready {
+    if group.overlap {
+        at = at.max(now);
+    } else if sounding && at <= now && group.fade_ready {
         at = now.saturating_add(duration);
     }
     group.at = at;
-    group.fade_at = Some(at.saturating_sub(duration).max(now));
+    group.fade_at = Some(if group.overlap {
+        at
+    } else {
+        at.saturating_sub(duration).max(now)
+    });
     group.progress.publish(
         if !group.start.primed() {
             crate::TransitionPhase::WaitingForData

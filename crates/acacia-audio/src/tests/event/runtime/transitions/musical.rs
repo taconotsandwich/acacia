@@ -28,7 +28,13 @@ fn tempo_edits_move_the_transition_fade_and_all_destination_layers() {
     for layered in [false, true] {
         for bpm in [60.0, 240.0] {
             let mut h = Harness::new(16);
-            let id = begin(&mut h, with_transition(layered));
+            h.clip("short", 96_000);
+            h.clip("long", 96_000);
+            let id = h.events.create(Arc::new(with_transition(layered))).unwrap();
+            h.events.start(id, Quantization::Immediate).unwrap();
+            h.tick();
+            h.render(16);
+            h.tick();
             h.events.trigger_transition(id, "to-chorus", None).unwrap();
             h.tick();
             h.render(32);
@@ -38,12 +44,13 @@ fn tempo_edits_move_the_transition_fade_and_all_destination_layers() {
             let output = h.render(frames + 128);
             let expected = 0.5 * std::f32::consts::FRAC_1_SQRT_2 * if layered { 2.0 } else { 1.0 };
             assert!(
-                output[..(frames - 96) * 2]
+                output.iter().all(|value| (*value - expected).abs() < 1e-6),
+                "layered={layered} bpm={bpm} boundary={at} first mismatch={:?}",
+                output
                     .iter()
-                    .all(|value| (*value - expected).abs() < 1e-6)
+                    .enumerate()
+                    .find(|(_, value)| (**value - expected).abs() >= 1e-6)
             );
-            assert!(output[(frames - 1) * 2].abs() < 1e-6);
-            assert!((output[(frames + 127) * 2] - expected).abs() < 1e-6);
             assert_eq!(boundary(&h, id).dsp_sample(), at);
             marker(&mut h, id, at);
         }
@@ -65,7 +72,7 @@ fn starting_the_outgoing_fade_freezes_the_deadline_even_for_a_delayed_tempo_comm
         } else {
             None
         };
-        h.render((24_000 - 96 + 1 - h.beat.clock_sample()) as usize);
+        h.render((24_000 + 1 - h.beat.clock_sample()) as usize);
         if let Some(command) = delayed {
             h.engine.apply_command(command).unwrap();
         } else {
@@ -158,6 +165,7 @@ fn independent_clock_deadlines_can_change_which_layer_controls_the_group_boundar
             Fade::linear(0.002),
             Default::default(),
             TransitionLatePolicy::default(),
+            false,
         )
         .unwrap();
     h.render(16);

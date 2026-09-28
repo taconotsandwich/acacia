@@ -37,8 +37,6 @@ pub(super) fn render_source(
     if voice.time_stretch.is_some() {
         return super::time_stretch::render(voice, shape, listener, speed_of_sound, scratch, rates);
     }
-    let stop_frame =
-        (voice.state == VoiceState::Stopping).then_some(voice.fade.remaining_samples() as usize);
     let clip_channels = usize::from(voice.clip_channels);
     let doppler = voice_doppler(voice, listener, speed_of_sound);
     let playback_rate = (voice.playback_rate * doppler).clamp(1.0 / 16.0, shape.max_playback_rate);
@@ -56,7 +54,7 @@ pub(super) fn render_source(
             None
         }
     });
-    let source_frames = shape.frames.min(stop_frame.unwrap_or(usize::MAX));
+    let source_frames = source_frame_limit(voice, shape.frames);
     scratch.clear();
 
     let (source_finished, underrun_frames) = match &mut voice.sample_source {
@@ -242,7 +240,9 @@ pub(super) fn render_source(
     if source_finished {
         voice.resample_phase = 0.0;
     }
-    if let Some(monitor) = &voice.monitor {
+    // After the event transport leaves this source, its remaining PCM is only
+    // a fade tail. Do not advance the departed timeline or fire its markers.
+    if let Some(monitor) = voice.monitor.as_ref().filter(|_| !voice.transition_out) {
         let rate = f64::from(voice.clip_sample_rate);
         let progress = crate::voice::monitor::RenderProgress {
             start: progress_start / rate,

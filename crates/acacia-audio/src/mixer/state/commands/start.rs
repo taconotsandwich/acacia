@@ -96,6 +96,7 @@ impl ActiveVoice {
                 start.fade_in.shape,
             ),
             seek_ramp: FadeState::new_instant(1.0),
+            transition_out: false,
             pending_seek: None,
             pending_stop: None,
             start_at: start.start_at,

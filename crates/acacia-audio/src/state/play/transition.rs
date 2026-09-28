@@ -18,6 +18,14 @@ impl AudioState {
         }
         let mut restoring = 0;
         for id in old {
+            if self
+                .voice_pool
+                .virtual_voices
+                .iter()
+                .any(|voice| voice.id == *id && voice.state != VoiceState::Inactive)
+            {
+                continue;
+            }
             let Some(tracked) = self
                 .tracked_voices
                 .get(id)
@@ -50,6 +58,14 @@ impl AudioState {
             self.voice_pool.free(*id);
         }
         for id in old {
+            if self
+                .voice_pool
+                .virtual_voices
+                .iter()
+                .any(|voice| voice.id == *id && voice.state != VoiceState::Inactive)
+            {
+                continue;
+            }
             if let Some(tracked) = self
                 .tracked_voices
                 .get_mut(id)
@@ -75,6 +91,7 @@ impl AudioState {
         fade: Fade,
         ducking: crate::command::DuckingRamp,
         late_policy: crate::TransitionLatePolicy,
+        overlap: bool,
     ) -> Result<
         (
             Vec<VoiceId>,
@@ -92,17 +109,33 @@ impl AudioState {
         }
         fade.validate()?;
         self.reconcile_voices();
+        let overlap = overlap && fade.duration_samples(self.clock.sample_rate()) > 0;
+        if overlap
+            && self.voice_pool.virtual_count() + layers.len() > self.voice_pool.max_virtual_voices
+        {
+            return Err(AudioError::NoVoiceSlot);
+        }
         let old_virtual = self.voice_pool.virtual_voices.clone();
         let old_physical = self.voice_pool.physical_slots.clone();
-        for &id in old {
-            self.voice_pool.free(id);
+        if !overlap {
+            for &id in old {
+                self.voice_pool.free(id);
+            }
         }
-        let result =
-            self.prepare_transition(old, layers, key_off, paused, fade, ducking, late_policy);
+        let result = self.prepare_transition(
+            old,
+            layers,
+            key_off,
+            paused,
+            fade,
+            ducking,
+            late_policy,
+            overlap,
+        );
         if result.is_err() {
             self.voice_pool.virtual_voices = old_virtual;
             self.voice_pool.physical_slots = old_physical;
-        } else {
+        } else if !overlap {
             for voice in old_virtual
                 .into_iter()
                 .filter(|voice| old.contains(&voice.id))
@@ -125,6 +158,7 @@ impl AudioState {
         fade: Fade,
         ducking: crate::command::DuckingRamp,
         late_policy: crate::TransitionLatePolicy,
+        overlap: bool,
     ) -> Result<
         (
             Vec<VoiceId>,
@@ -135,7 +169,7 @@ impl AudioState {
         let mut prepared = Vec::with_capacity(layers.len());
         for (clip, options) in layers {
             let mut voice =
-                self.prepare_source_mode(StartSource::Clip(clip), options, key_off, true)?;
+                self.prepare_source_mode(StartSource::Clip(clip), options, key_off, !overlap)?;
             voice.set_ducking(ducking);
             prepared.push(voice);
         }
@@ -181,6 +215,7 @@ impl AudioState {
             at,
             fade,
             late_policy,
+            overlap,
             fade_at: None,
             fade_ready: false,
             rate,

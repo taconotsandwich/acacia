@@ -12,11 +12,7 @@ pub(super) fn render_playback_rate_source(
         return render_playback_rate_block(voice, shape, listener, speed_of_sound, scratch);
     }
     scratch.playback_rate_source.clear();
-    let frames = if voice.state == VoiceState::Stopping {
-        shape.frames.min(voice.fade.remaining_samples() as usize)
-    } else {
-        shape.frames
-    };
+    let frames = source_frame_limit(voice, shape.frames);
     let base_playback_rate = voice.playback_rate;
     let doppler = voice_doppler(voice, listener, speed_of_sound);
     let mut finished = false;
@@ -106,11 +102,7 @@ fn render_playback_rate_block(
     rates.clear();
     scratch.tape_gains.clear();
     let doppler = voice_doppler(voice, listener, speed_of_sound);
-    let frames = if voice.state == VoiceState::Stopping {
-        shape.frames.min(voice.fade.remaining_samples() as usize)
-    } else {
-        shape.frames
-    };
+    let frames = source_frame_limit(voice, shape.frames);
     for frame in 0..frames {
         let modulated = crate::voice::modulation::evaluate(
             &mut voice.modulators,

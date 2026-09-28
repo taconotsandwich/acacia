@@ -14,12 +14,13 @@ pub struct TransitionCondition {
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum TransitionLatePolicy {
-    /// Keep the source playing until all destination streams are primed. When
-    /// the deadline has passed, allow the full outgoing fade before the jump.
+    /// Keep the source playing until destination data and voice capacity are
+    /// available, then crossfade both groups for the full authored duration.
     #[default]
     WaitForReady = 0,
-    /// Render the scheduled outgoing fade even if destination streams are late.
-    /// The destination starts once ready, so late data can leave a silent gap.
+    /// Begin the outgoing fade on the scheduled boundary even if destination
+    /// data or capacity is late. The destination starts once ready, so lateness
+    /// can leave a silent gap. Live seeks fade out before the jump instead.
     KeepDeadline = 1,
 }
 
@@ -116,6 +117,7 @@ pub struct EventTransition {
     #[serde(default = "immediate")]
     pub quantization: Quantization,
     #[serde(default = "jump_fade")]
+    /// Source fade-out and destination fade-in run together from the boundary.
     pub fade: Fade,
     #[serde(default)]
     pub late_policy: TransitionLatePolicy,

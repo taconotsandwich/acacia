@@ -51,11 +51,7 @@ fn render_prepared(
             }
         }
     }
-    let frames = if voice.state == VoiceState::Stopping {
-        shape.frames.min(voice.fade.remaining_samples() as usize)
-    } else {
-        shape.frames
-    };
+    let frames = source_frame_limit(voice, shape.frames);
     let channels = usize::from(voice.clip_channels);
     let playback_rate = (voice.playback_rate * voice_doppler(voice, listener, speed_of_sound))
         .clamp(1.0 / 16.0, shape.max_playback_rate);

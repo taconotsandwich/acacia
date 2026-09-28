@@ -170,14 +170,21 @@ impl AudioEvents {
         instance
             .voices
             .retain(|voice| !voice.monitor.read().state.is_terminal());
+        instance
+            .retiring
+            .retain(|voice| !voice.monitor.read().state.is_terminal());
         if instance.state == EventState::Stopping {
-            for voice in &mut instance.voices {
+            for voice in instance
+                .voices
+                .iter_mut()
+                .chain(instance.retiring.iter_mut())
+            {
                 if !voice.stop_sent {
                     audio.stop(voice.id, instance.stop_fade)?;
                     voice.stop_sent = true;
                 }
             }
-            if instance.voices.is_empty() {
+            if instance.voices.is_empty() && instance.retiring.is_empty() {
                 self.finish_instance(id, instance);
             }
             return Ok(());
@@ -195,6 +202,7 @@ impl AudioEvents {
         for voice in instance
             .voices
             .iter_mut()
+            .chain(instance.retiring.iter_mut())
             .chain(
                 instance
                     .transition
@@ -255,6 +263,7 @@ impl AudioEvents {
             self.start_layers(instance, audio, mixer, beat, resolve, volume, playback_rate)?;
             if instance.spawned != 0
                 && instance.voices.is_empty()
+                && instance.retiring.is_empty()
                 && instance.transition.is_none()
                 && instance.timeline_actions.is_empty()
             {
@@ -333,6 +342,7 @@ impl AudioEvents {
         }
         if (instance.spawned >= count || instance.key_off)
             && instance.voices.is_empty()
+            && instance.retiring.is_empty()
             && instance.transition.is_none()
             && instance.timeline_actions.is_empty()
         {
@@ -422,6 +432,7 @@ impl AudioEvents {
             }
         }
         instance.transition = None;
+        instance.retiring.clear();
         instance.transition_matches.fill(false);
         instance.pending_clip = None;
         instance.pending_layers.clear();

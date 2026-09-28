@@ -114,7 +114,7 @@ impl Publication {
         let Some(span) = self.pending.take() else {
             return;
         };
-        if let Some(monitor) = &voice.monitor {
+        if let Some(monitor) = voice.monitor.as_ref().filter(|_| !voice.transition_out) {
             let rate = f64::from(voice.clip_sample_rate);
             monitor.record_progress(
                 RenderProgress {

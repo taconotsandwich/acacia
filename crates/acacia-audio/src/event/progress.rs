@@ -23,13 +23,29 @@ impl AudioEvents {
             .as_ref()
             .and_then(|gate| gate.sample())
             .filter(|start| *start <= sample);
+        let source_end = if request.overlaps() {
+            request
+                .progress
+                .as_ref()
+                .and_then(|progress| progress.fade_sample())
+                .filter(|end| *end <= sample)
+        } else {
+            start
+        };
         let had_previous = request.previous.is_some();
         if let Some(previous) = request.previous.take() {
             if request.start.is_some() {
                 std::mem::swap(&mut instance.voices, &mut request.old);
             }
             instance.transition = Some(*previous);
-            self.update_progress(id, instance, mixer, start.unwrap_or(sample), rate, count);
+            self.update_progress(
+                id,
+                instance,
+                mixer,
+                source_end.unwrap_or(sample),
+                rate,
+                count,
+            );
             request.previous = instance.transition.take().map(Box::new);
             if request.start.is_some() {
                 std::mem::swap(&mut instance.voices, &mut request.old);
@@ -44,13 +60,13 @@ impl AudioEvents {
             instance.seek = Some(request.seconds);
         }
         if !had_previous && !request.old.is_empty() {
-            instance.timeline_actions.before_sample = start;
+            instance.timeline_actions.before_sample = source_end;
             std::mem::swap(&mut instance.voices, &mut request.old);
             self.update_progress_inner(
                 id,
                 instance,
                 mixer,
-                start.unwrap_or(sample).min(sample),
+                source_end.unwrap_or(sample).min(sample),
                 rate,
                 count,
                 true,
@@ -62,6 +78,14 @@ impl AudioEvents {
         }
         instance.seek = saved_seek;
         if let Some(start) = start {
+            if request.overlaps() {
+                instance.retiring.extend(
+                    request
+                        .old
+                        .into_iter()
+                        .filter(|voice| !voice.monitor.read().state.is_terminal()),
+                );
+            }
             instance.timeline = request.seconds;
             instance.last_sample = Some(start);
             instance.start_at = Some(start.into());
@@ -78,12 +102,14 @@ impl AudioEvents {
             // A superseding renderer command inherits the original source if
             // this destination never started. Carry that same source forward
             // for timeline progress, controls, and cancellation ownership.
-            if request.start.as_ref().is_some_and(|gate| {
-                matches!(
-                    gate.state(),
-                    crate::voice::group::GroupStartState::Cancelled
-                )
-            }) {
+            if request.overlaps()
+                || request.start.as_ref().is_some_and(|gate| {
+                    matches!(
+                        gate.state(),
+                        crate::voice::group::GroupStartState::Cancelled
+                    )
+                })
+            {
                 instance.voices = request.old;
             }
         } else {
@@ -174,6 +200,13 @@ impl AudioEvents {
                 }
                 played = voice.monitor.played_seconds();
                 while let Some(marker) = voice.monitor.poll_marker() {
+                    if instance
+                        .timeline_actions
+                        .before_sample
+                        .is_some_and(|end| marker.dsp_sample >= end)
+                    {
+                        continue;
+                    }
                     let action = (marker.index as usize)
                         .checked_sub(instance.definition.timeline.markers.len());
                     if let Some(action) = action {

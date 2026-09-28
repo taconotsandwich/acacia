@@ -27,6 +27,15 @@ enum VoiceRenderResult {
     Skipped,
 }
 
+fn source_frame_limit(voice: &ActiveVoice, frames: usize) -> usize {
+    let stop =
+        (voice.state == VoiceState::Stopping).then_some(voice.fade.remaining_samples() as usize);
+    let transition = voice
+        .transition_out
+        .then_some(voice.seek_ramp.remaining_samples() as usize);
+    stop.into_iter().chain(transition).fold(frames, usize::min)
+}
+
 #[derive(Clone, Copy)]
 struct RenderCallbackShape {
     frames: usize,
@@ -268,7 +277,7 @@ impl MixerEngine {
             if let Some(frame) = finished {
                 let voice = slot.take().expect("rendered slot still contains its voice");
                 voice.report(
-                    if voice.state == VoiceState::Stopping {
+                    if voice.state == VoiceState::Stopping || voice.transition_out {
                         crate::PlaybackState::Stopped
                     } else {
                         crate::PlaybackState::Finished
@@ -429,9 +438,14 @@ fn process_voice(
         Some(&scratch.effect_modulation),
     );
     scratch.processed.resize(shape.sample_count, 0.0);
-    let fade_end = (voice.state == VoiceState::Stopping)
+    let stop_end = (voice.state == VoiceState::Stopping)
         .then_some(voice.fade.remaining_samples() as usize)
         .filter(|frame| *frame <= shape.frames);
+    let transition_end = voice
+        .transition_out
+        .then_some(voice.seek_ramp.remaining_samples() as usize)
+        .filter(|frame| *frame <= shape.frames);
+    let fade_end = stop_end.into_iter().chain(transition_end).min();
     apply_voice_gains(voice, shape, listener, scratch, spatial_state);
     routing::prepare_send_modulation(voice, shape, scratch);
     let finished = match (source_end, fade_end) {

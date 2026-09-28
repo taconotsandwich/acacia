@@ -30,9 +30,8 @@ fn status_follows_renderer_commit_and_retains_the_actual_start_after_completion(
     let at = h.beat.sample_for_beat(1.0);
     h.render(1);
     assert_eq!(status(&h, id).start_sample, Some(at));
-    h.render((at - 96 + 1 - h.beat.clock_sample()) as usize);
-    assert_eq!(status(&h, id).phase, Fading);
-    h.beat.set_bpm(240.0).unwrap();
+    h.render((at - 1 - h.beat.clock_sample()) as usize);
+    assert_eq!(status(&h, id).phase, Scheduled);
     while let Ok(command) = h.receiver.try_recv() {
         h.engine.apply_command(command).unwrap();
     }
@@ -44,6 +43,7 @@ fn status_follows_renderer_commit_and_retains_the_actual_start_after_completion(
     assert!(h.beat.clock_sample() < at);
     assert_eq!(status(&h, id).phase, Started);
     assert_eq!(status(&h, id).start_sample, Some(at));
+    h.beat.set_bpm(240.0).unwrap();
     h.engine.advance_clock(256);
     h.engine.drain_reclaims();
     h.tick();
@@ -112,21 +112,16 @@ fn late_data_reports_waiting_or_a_committed_fade_then_the_actual_start() {
         producer.write_interleaved(&[0.5; 1_200]);
         h.render(192);
         assert_eq!(status(&h, id).phase, Started);
-        assert_eq!(
-            status(&h, id).start_sample,
-            Some(if policy == TransitionLatePolicy::WaitForReady {
-                368
-            } else {
-                272
-            })
-        );
+        assert_eq!(status(&h, id).start_sample, Some(272));
     }
 }
 
 #[test]
 fn a_rejected_replacement_never_reports_started_and_survives_event_cleanup() {
     let mut h = Harness::new(16);
-    let id = begin(&mut h, with_transition(true));
+    let mut data = with_transition(true);
+    data.timeline.transitions[0].fade = Fade::NONE;
+    let id = begin(&mut h, data);
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
     let mut engine = MixerEngine::new_from_config(&AudioConfig {
