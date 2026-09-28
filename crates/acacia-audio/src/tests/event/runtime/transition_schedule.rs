@@ -21,6 +21,7 @@ fn replace(
             false,
             fade,
             crate::command::DuckingRamp::default(),
+            TransitionLatePolicy::default(),
         )
         .unwrap()
 }

@@ -1922,10 +1922,12 @@ params = [
 name = "acacia_audio_event_trigger_transition"
 package = "acacia-audio"
 returns = "StatusCode"
+doc = "Trigger a named transition. Late policy: 0 waits for prepared audio, 1 keeps the fade deadline, 255 uses the authored policy."
 params = [
     { name = "id", type = "u32" },
     { name = "name", type = "*const u8" },
     { name = "len", type = "i32" },
+    { name = "late_policy", type = "u8" },
 ]
 
 [[functions]]

@@ -115,14 +115,21 @@ pub unsafe extern "C" fn acacia_audio_event_trigger_transition(
     id: u32,
     name: *const u8,
     len: i32,
+    late_policy: u8,
 ) -> StatusCode {
+    let late_policy = match late_policy {
+        0 => Some(crate::TransitionLatePolicy::WaitForReady),
+        1 => Some(crate::TransitionLatePolicy::KeepDeadline),
+        u8::MAX => None,
+        _ => return value::invalid("unknown transition late policy"),
+    };
     // SAFETY: the caller passes `name` as null or readable for `len` bytes,
     // as this export's contract states.
     let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
         Ok(name) => name,
         Err(status) => return status,
     };
-    mutate(|events| events.trigger_transition(AudioEventId(id), name))
+    mutate(|events| events.trigger_transition(AudioEventId(id), name, late_policy))
 }
 
 #[unsafe(no_mangle)]

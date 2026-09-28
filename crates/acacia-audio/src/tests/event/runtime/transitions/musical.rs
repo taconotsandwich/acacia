@@ -13,7 +13,7 @@ fn boundary(h: &Harness, id: AudioEventId) -> crate::ScheduledTime {
         .clone()
 }
 
-fn marker(h: &mut Harness, id: AudioEventId, sample: u64) {
+pub(super) fn marker(h: &mut Harness, id: AudioEventId, sample: u64) {
     h.tick();
     assert!(h.events.drain_notices().any(|notice| notice
         == AudioNotice::Marker {
@@ -29,7 +29,7 @@ fn tempo_edits_move_the_transition_fade_and_all_destination_layers() {
         for bpm in [60.0, 240.0] {
             let mut h = Harness::new(16);
             let id = begin(&mut h, with_transition(layered));
-            h.events.trigger_transition(id, "to-chorus").unwrap();
+            h.events.trigger_transition(id, "to-chorus", None).unwrap();
             h.tick();
             h.render(32);
             h.beat.set_bpm(bpm).unwrap();
@@ -55,7 +55,7 @@ fn starting_the_outgoing_fade_freezes_the_deadline_even_for_a_delayed_tempo_comm
     for delay_command in [false, true] {
         let mut h = Harness::new(16);
         let id = begin(&mut h, with_transition(true));
-        h.events.trigger_transition(id, "to-chorus").unwrap();
+        h.events.trigger_transition(id, "to-chorus", None).unwrap();
         h.tick();
         let time = boundary(&h, id);
         h.render(1);
@@ -81,7 +81,7 @@ fn starting_the_outgoing_fade_freezes_the_deadline_even_for_a_delayed_tempo_comm
 fn cancellation_before_a_retimed_fade_releases_the_retained_grid() {
     let mut h = Harness::new(16);
     let id = begin(&mut h, with_transition(true));
-    h.events.trigger_transition(id, "to-chorus").unwrap();
+    h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
     h.render(32);
     h.beat.set_bpm(60.0).unwrap();
@@ -157,6 +157,7 @@ fn independent_clock_deadlines_can_change_which_layer_controls_the_group_boundar
             false,
             Fade::linear(0.002),
             Default::default(),
+            TransitionLatePolicy::default(),
         )
         .unwrap();
     h.render(16);

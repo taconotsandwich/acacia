@@ -271,11 +271,12 @@ fn transitioning_tail_cannot_dispatch_commands_after_the_jump() {
         automatic: false,
         quantization: Quantization::NextBeat,
         fade: Fade::linear(0.1),
+        late_policy: TransitionLatePolicy::default(),
     });
     let id = begin(&mut h, data);
     h.render(1);
     h.tick();
-    h.events.trigger_transition(id, "jump").unwrap();
+    h.events.trigger_transition(id, "jump", None).unwrap();
     h.tick();
     h.render(24_100);
     h.tick();

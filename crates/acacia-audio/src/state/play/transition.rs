@@ -11,6 +11,7 @@ impl AudioState {
         paused: bool,
         fade: Fade,
         ducking: crate::command::DuckingRamp,
+        late_policy: crate::TransitionLatePolicy,
     ) -> Result<(Vec<VoiceId>, Arc<crate::voice::group::GroupStart>), AudioError> {
         if layers.is_empty()
             || layers.len() > crate::command::MAX_GROUP_VOICES
@@ -27,7 +28,8 @@ impl AudioState {
         for &id in old {
             self.voice_pool.free(id);
         }
-        let result = self.prepare_transition(old, layers, key_off, paused, fade, ducking);
+        let result =
+            self.prepare_transition(old, layers, key_off, paused, fade, ducking, late_policy);
         if result.is_err() {
             self.voice_pool.virtual_voices = old_virtual;
             self.voice_pool.physical_slots = old_physical;
@@ -44,6 +46,7 @@ impl AudioState {
         paused: bool,
         fade: Fade,
         ducking: crate::command::DuckingRamp,
+        late_policy: crate::TransitionLatePolicy,
     ) -> Result<(Vec<VoiceId>, Arc<crate::voice::group::GroupStart>), AudioError> {
         let mut prepared = Vec::with_capacity(layers.len());
         for (clip, options) in layers {
@@ -87,7 +90,9 @@ impl AudioState {
                 .max()
                 .unwrap_or(self.clock.current_samples()),
             fade,
+            late_policy,
             fade_at: None,
+            fade_ready: false,
             rate,
             stopping: false,
         };

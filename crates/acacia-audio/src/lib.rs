@@ -117,7 +117,7 @@ pub use event::{
     ConcurrencyRule, ConcurrencySettings, DuckingMode, EffectParamMix, EventCommand, EventInstance,
     EventLayer, EventState, EventTransition, Instrument, Marker, ParameterDefinition,
     ParameterFlags, ParameterKind, Region, SelectionMode, SnapshotData, StealingMode, Timeline,
-    TimelineAction, TransitionCondition, blend,
+    TimelineAction, TransitionCondition, TransitionLatePolicy, blend,
 };
 #[cfg(all(not(test), target_os = "android"))]
 pub use input::set_android_activity;

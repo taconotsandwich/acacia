@@ -10,6 +10,19 @@ pub struct TransitionCondition {
     pub max: f32,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[repr(u8)]
+pub enum TransitionLatePolicy {
+    /// Keep the source playing until all destination streams are primed. When
+    /// the deadline has passed, allow the full outgoing fade before the jump.
+    #[default]
+    WaitForReady = 0,
+    /// Render the scheduled outgoing fade even if destination streams are late.
+    /// The destination starts once ready, so late data can leave a silent gap.
+    KeepDeadline = 1,
+}
+
 /// A named jump to a timeline marker. Conditions are sampled on event updates;
 /// the fade and jump run on the DSP clock after all replacement clips are ready.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -27,6 +40,8 @@ pub struct EventTransition {
     pub quantization: Quantization,
     #[serde(default = "jump_fade")]
     pub fade: Fade,
+    #[serde(default)]
+    pub late_policy: TransitionLatePolicy,
 }
 
 fn immediate() -> Quantization {

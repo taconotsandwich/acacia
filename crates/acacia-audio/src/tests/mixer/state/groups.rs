@@ -176,3 +176,61 @@ fn stopping_one_member_after_the_group_starts_keeps_other_members_playing() {
     );
     assert!(!gate.cancelled());
 }
+
+#[test]
+fn a_decoder_priming_after_boundary_selection_does_not_skip_the_outgoing_fade() {
+    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    engine
+        .apply_command(AudioCommand::PlayVoice {
+            voice_id: VoiceId(3),
+            source: VoiceSource::Buffer,
+            clip_data: vec![0.25; 4_800].into(),
+            clip_sample_rate: 48_000,
+            clip_channels: 1,
+            start: VoiceStart::default(),
+        })
+        .unwrap();
+    render(&mut engine, 16);
+    let (AudioCommand::PlayGroup(group), mut producer, gate, _) = group(Some(0)) else {
+        unreachable!();
+    };
+    let voices = group
+        .commands
+        .into_vec()
+        .into_iter()
+        .map(|command| Some(ActiveVoice::from_prepared(command.unwrap(), 48_000).unwrap()))
+        .collect();
+    engine
+        .apply_command(AudioCommand::TransitionGroup(Box::new(
+            crate::command::VoiceTransition {
+                voices,
+                old: Box::new([VoiceId(3)]),
+                start: group.start,
+                at: 0,
+                fade_at: None,
+                fade_ready: false,
+                fade: Fade::linear(0.002),
+                late_policy: crate::TransitionLatePolicy::WaitForReady,
+                rate: 48_000,
+                stopping: false,
+            },
+        )))
+        .unwrap();
+    engine.refresh_transition_times(16);
+    producer.write_interleaved(&[0.5; 1_400]);
+    engine.apply_transitions_at(16);
+    assert_eq!(engine.active_voices.len(), 1);
+    assert_eq!(
+        engine
+            .active_voices
+            .get(&VoiceId(3))
+            .unwrap()
+            .seek_ramp
+            .target,
+        1.0
+    );
+    let output = render(&mut engine, 128);
+    assert!(output[0] > 0.0);
+    assert!(output[95 * 2].abs() < 1e-6);
+    assert_eq!(gate.sample(), Some(112));
+}

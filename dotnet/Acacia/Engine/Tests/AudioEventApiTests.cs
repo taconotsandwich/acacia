@@ -72,7 +72,10 @@ public class AudioEventApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetParameter("mood", float.NaN));
         Assert.Throws<ArgumentException>(() => instance.GetParameter(" "));
         Assert.Throws<ArgumentException>(() => instance.TriggerTransition(" "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.TriggerTransition("chorus", (AudioTransitionLatePolicy)255));
         Assert.Throws<InvalidOperationException>(() => instance.TriggerTransition("chorus"));
+        Assert.Throws<InvalidOperationException>(() => instance.TriggerTransition("chorus", AudioTransitionLatePolicy.WaitForReady));
+        Assert.Throws<InvalidOperationException>(() => instance.TriggerTransition("chorus", AudioTransitionLatePolicy.KeepDeadline));
         Assert.Throws<ArgumentException>(() => instance.SetParameterLabel("mood", ""));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Start(Quantization.NextBeatMultiple, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Stop(-1));

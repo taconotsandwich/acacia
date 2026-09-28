@@ -5942,20 +5942,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Trigger a named transition. Late policy: 0 waits for prepared audio, 1 keeps the fade deadline, 255 uses the authored policy.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_trigger_transition")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_event_trigger_transition_native(uint id, IntPtr name, int len);
+    private static partial StatusCode acacia_audio_event_trigger_transition_native(uint id, IntPtr name, int len, byte late_policy);
 
-    internal static StatusCode acacia_audio_event_trigger_transition(uint id, IntPtr name, int len)
+    internal static StatusCode acacia_audio_event_trigger_transition(uint id, IntPtr name, int len, byte late_policy)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_event_trigger_transition_native(id, name, len);
+            return acacia_audio_event_trigger_transition_native(id, name, len, late_policy);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_event_trigger_transition_native(id, name, len);
+            return acacia_audio_event_trigger_transition_native(id, name, len, late_policy);
         }
         finally
         {

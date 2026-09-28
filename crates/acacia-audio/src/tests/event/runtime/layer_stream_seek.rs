@@ -1,7 +1,7 @@
 use super::layer_seek::{begin, layered, level};
 use super::*;
 
-fn delay_replacement(h: &mut Harness, id: AudioEventId) -> StreamingVoiceProducer {
+pub(super) fn delay_replacement(h: &mut Harness, id: AudioEventId) -> StreamingVoiceProducer {
     let AudioCommand::TransitionGroup(mut group) = h.receiver.recv().unwrap() else {
         panic!("prepared transition");
     };
@@ -41,9 +41,10 @@ fn seek_waits_for_every_decoder_and_rebases_markers_at_the_actual_start() {
     h.events.set_timeline_position(id, 0.0).unwrap();
     h.tick();
     let mut producer = delay_replacement(&mut h, id);
-    let fading = h.render(192);
-    assert!(fading[0] > 0.0);
-    assert!(fading[95 * 2..].iter().all(|value| *value == 0.0));
+    let waiting = h.render(192);
+    for value in waiting {
+        level(value, 2.0);
+    }
     h.tick();
     assert_eq!(h.events.timeline_position(id), 0.0);
     assert!(
@@ -54,12 +55,12 @@ fn seek_waits_for_every_decoder_and_rebases_markers_at_the_actual_start() {
     h.events.set_volume(id, 0.25).unwrap();
     h.events.set_effect_param(id, 0, 0, -6.0).unwrap();
     h.tick();
-    assert!(h.render(48).iter().all(|value| *value == 0.0));
+    assert!(h.render(48).iter().all(|value| *value > 0.0));
     producer.write_interleaved(&[0.5; 1200]);
     let output = h.render(192);
-    level(output[95 * 2], 0.5 * 10.0_f32.powf(-6.0 / 20.0));
+    level(output[191 * 2], 0.5 * 10.0_f32.powf(-6.0 / 20.0));
     h.tick();
-    assert!((h.events.timeline_position(id) - 192.0 / 48_000.0).abs() < 1e-8);
+    assert!((h.events.timeline_position(id) - 96.0 / 48_000.0).abs() < 1e-8);
     let markers: Vec<_> = h
         .events
         .drain_notices()
@@ -70,7 +71,7 @@ fn seek_waits_for_every_decoder_and_rebases_markers_at_the_actual_start() {
             _ => None,
         })
         .collect();
-    assert_eq!(markers, [(0, 288), (1, 336)]);
+    assert_eq!(markers, [(0, 384), (1, 432)]);
 }
 
 #[test]

@@ -9,12 +9,20 @@ pub struct VoiceTransition {
     pub(crate) start: Arc<crate::voice::group::GroupStart>,
     pub(crate) at: u64,
     pub(crate) fade_at: Option<u64>,
+    pub(crate) fade_ready: bool,
     pub(crate) fade: Fade,
+    pub(crate) late_policy: crate::TransitionLatePolicy,
     pub(crate) rate: u32,
     pub(crate) stopping: bool,
 }
 
 impl VoiceTransition {
+    pub(crate) fn waiting_for_data(&self) -> bool {
+        self.late_policy == crate::TransitionLatePolicy::WaitForReady
+            && !self.start.primed()
+            && !self.start.cancelled()
+    }
+
     pub(crate) fn contains(&self, id: VoiceId) -> bool {
         self.voices.iter().flatten().any(|voice| voice.id == id)
     }

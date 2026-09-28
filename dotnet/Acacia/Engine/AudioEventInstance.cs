@@ -11,6 +11,14 @@ public enum EventState : byte
     Stopped = 4,
 }
 
+public enum AudioTransitionLatePolicy : byte
+{
+    /// <summary>Keep the old source playing until destination streams are primed.</summary>
+    WaitForReady = 0,
+    /// <summary>Keep the outgoing fade deadline; late destination data can leave a silent gap.</summary>
+    KeepDeadline = 1,
+}
+
 public sealed class AudioEventInstance : IDisposable
 {
     private bool _released;
@@ -255,13 +263,16 @@ public sealed class AudioEventInstance : IDisposable
 
     public void Stop(float fadeSeconds = 0.1f) => Stop(AudioFade.Linear(fadeSeconds));
 
-    /// <summary>Trigger a named transition whose region and parameter conditions currently match.</summary>
-    public unsafe void TriggerTransition(string name)
+    /// <summary>Trigger a matching named transition. A null policy uses the event definition.</summary>
+    public unsafe void TriggerTransition(string name, AudioTransitionLatePolicy? latePolicy = null)
     {
+        if (latePolicy is { } policy && !Enum.IsDefined(policy))
+            throw new ArgumentOutOfRangeException(nameof(latePolicy));
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         ThrowIfReleased();
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_event_trigger_transition(Id, (IntPtr)data, bytes.Length), "Audio event transition failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_event_trigger_transition(Id, (IntPtr)data, bytes.Length,
+                latePolicy is { } value ? (byte)value : byte.MaxValue), "Audio event transition failed");
     }
 
     public void Stop(AudioFade fade)

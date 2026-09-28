@@ -1,4 +1,6 @@
 use super::*;
+#[path = "transitions/late.rs"]
+mod late;
 #[path = "transitions/musical.rs"]
 mod musical;
 
@@ -37,6 +39,7 @@ fn with_transition(layered: bool) -> AudioEventDefinition {
         automatic: false,
         quantization: Quantization::NextBeat,
         fade: Fade::linear(0.002),
+        late_policy: TransitionLatePolicy::default(),
     }];
     definition
 }
@@ -57,7 +60,7 @@ fn named_quantized_jump_preserves_the_old_timeline_and_both_marker_sequences() {
     for layered in [false, true] {
         let mut h = Harness::new(32);
         let id = begin(&mut h, with_transition(layered));
-        h.events.trigger_transition(id, "to-chorus").unwrap();
+        h.events.trigger_transition(id, "to-chorus", None).unwrap();
         h.tick();
         h.render(100);
         h.tick();
@@ -81,7 +84,7 @@ fn named_quantized_jump_preserves_the_old_timeline_and_both_marker_sequences() {
             })
             .collect();
         assert_eq!(markers, [(0, 4800), (1, 24000), (2, 24048)]);
-        assert!(h.events.trigger_transition(id, "to-chorus").is_err());
+        assert!(h.events.trigger_transition(id, "to-chorus", None).is_err());
     }
 }
 
@@ -109,7 +112,7 @@ fn automatic_parameter_transition_triggers_once_per_condition_entry() {
     });
     let mut h = Harness::new(16);
     let id = begin(&mut h, definition);
-    assert!(h.events.trigger_transition(id, "to-chorus").is_err());
+    assert!(h.events.trigger_transition(id, "to-chorus", None).is_err());
     h.events.set_global_parameter("mode", 1.0).unwrap();
     h.tick();
     h.render(48);
@@ -166,7 +169,7 @@ fn transition_definitions_roundtrip_and_reject_broken_routes_and_conditions() {
 fn immediate_seek_supersedes_a_quantized_jump_and_stopping_cancels_it() {
     let mut h = Harness::new(16);
     let id = begin(&mut h, with_transition(false));
-    h.events.trigger_transition(id, "to-chorus").unwrap();
+    h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
     h.render(32);
     h.events.set_timeline_position(id, 0.125).unwrap();
@@ -174,7 +177,7 @@ fn immediate_seek_supersedes_a_quantized_jump_and_stopping_cancels_it() {
     h.render(256);
     h.tick();
     assert!((h.events.timeline_position(id) - (0.125 + 160.0 / 48_000.0)).abs() < 1e-8);
-    h.events.trigger_transition(id, "to-chorus").unwrap();
+    h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
     h.events.stop(id, Fade::NONE).unwrap();
     h.tick();
@@ -190,7 +193,7 @@ fn a_full_queue_retries_without_requantizing_or_moving_the_visible_cursor() {
     h.audio
         .try_send(AudioCommand::SetMasterVolume { volume: 1.0 })
         .unwrap();
-    h.events.trigger_transition(id, "to-chorus").unwrap();
+    h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
     assert!(
         h.events
@@ -218,7 +221,7 @@ fn spatial_updates_reach_the_original_voice_while_a_replacement_waits() {
     h.events
         .set_placement(id, Placement::At3D(glam::Vec3::Z))
         .unwrap();
-    h.events.trigger_transition(id, "to-chorus").unwrap();
+    h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
     h.render(16);
     h.events
@@ -258,7 +261,7 @@ fn spatial_updates_reach_the_original_voice_while_a_replacement_waits() {
 fn a_rendered_future_start_does_not_publish_the_jump_before_the_output_clock() {
     let mut h = Harness::new(8);
     let id = begin(&mut h, with_transition(true));
-    h.events.trigger_transition(id, "to-chorus").unwrap();
+    h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
     while let Ok(command) = h.receiver.try_recv() {
         h.engine.apply_command(command).unwrap();

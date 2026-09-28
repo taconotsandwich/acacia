@@ -1,12 +1,16 @@
 use super::instance::EventVoice;
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, EventTransition, Instrument};
-use crate::{AudioError, AudioMixer, AudioState, BeatClock, Fade, Quantization, ScheduledTime};
+use crate::{
+    AudioError, AudioMixer, AudioState, BeatClock, Fade, Quantization, ScheduledTime,
+    TransitionLatePolicy,
+};
 use std::sync::Arc;
 
 pub(super) struct PendingTransition {
     pub seconds: f64,
     pub quantization: Quantization,
     pub fade: Fade,
+    pub late_policy: TransitionLatePolicy,
     pub at: Option<ScheduledTime>,
     pub start: Option<Arc<crate::voice::group::GroupStart>>,
     pub old: Vec<EventVoice>,
@@ -18,12 +22,14 @@ impl PendingTransition {
         seconds: f64,
         quantization: Quantization,
         fade: Fade,
+        late_policy: TransitionLatePolicy,
         immediate_cursor: bool,
     ) -> Self {
         Self {
             seconds,
             quantization,
             fade,
+            late_policy,
             at: None,
             start: None,
             old: Vec::new(),
@@ -34,15 +40,20 @@ impl PendingTransition {
 
 impl AudioEvents {
     /// Trigger an authored transition while its source region and conditions
-    /// match. A later request supersedes the pending jump. Stream readiness may
-    /// delay the shared start beyond the selected grid sample.
-    pub fn trigger_transition(&mut self, id: AudioEventId, name: &str) -> Result<(), AudioError> {
+    /// match. A later request supersedes the pending jump. None uses the authored
+    /// late-stream policy; an explicit policy overrides it for this request.
+    pub fn trigger_transition(
+        &mut self,
+        id: AudioEventId,
+        name: &str,
+        late_policy: Option<TransitionLatePolicy>,
+    ) -> Result<(), AudioError> {
         let instance = self
             .instance(id)
             .filter(|instance| !instance.released)
             .ok_or_else(|| invalid("unknown or released event"))?;
         if let Some(child) = instance.nested.child {
-            return self.trigger_transition(child, name);
+            return self.trigger_transition(child, name, late_policy);
         }
         if !matches!(instance.state, EventState::Playing | EventState::Sustaining) {
             return Err(invalid("transitions require a playing event"));
@@ -71,6 +82,7 @@ impl AudioEvents {
             f64::from(seconds),
             transition.quantization,
             transition.fade,
+            late_policy.unwrap_or(transition.late_policy),
             false,
         );
         let instance = self.instance_mut(id)?;
@@ -136,6 +148,7 @@ impl AudioEvents {
                     f64::from(seconds),
                     transition.quantization,
                     transition.fade,
+                    transition.late_policy,
                     false,
                 ),
             );
@@ -173,7 +186,7 @@ impl AudioEvents {
             .as_ref()
             .expect("selected transition boundary")
             .clone();
-        let (seconds, fade) = (request.seconds, request.fade);
+        let (seconds, fade, late_policy) = (request.seconds, request.fade, request.late_policy);
         let layered = matches!(instance.definition.instrument, Instrument::Layered { .. });
         let clips: Vec<_> = if layered {
             instance
@@ -236,6 +249,7 @@ impl AudioEvents {
             instance.paused(),
             fade,
             ducking,
+            late_policy,
         )?;
         let voices: Vec<_> = ids
             .into_iter()

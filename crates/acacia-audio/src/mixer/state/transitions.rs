@@ -52,7 +52,7 @@ impl MixerEngine {
             now,
             self.output_sample_rate,
         );
-        if restoring && group.fade_at.is_some_and(|at| at > now) {
+        if restoring && (group.fade_at.is_some_and(|at| at > now) || !group.fade_ready) {
             for id in &group.old {
                 if let Some(voice) = self.active_voices.get_mut(id) {
                     voice.seek_ramp = FadeState::new_transition(
@@ -96,6 +96,22 @@ impl MixerEngine {
             if group.stopping {
                 continue;
             }
+            if let Some((id, stop)) = group.voices.iter().flatten().find_map(|voice| {
+                voice
+                    .pending_stop
+                    .as_ref()
+                    .filter(|stop| !stop.started && stop.at.dsp_sample() <= sample)
+                    .map(|stop| {
+                        stop.at.trigger();
+                        (voice.id, stop.fade)
+                    })
+            }) {
+                self.stop_transition(id, stop, sample);
+                continue;
+            }
+            if group.fade_at.is_some() && !group.fade_ready {
+                continue;
+            }
             if group.fade_at.is_some_and(|at| at <= sample) {
                 timing::freeze(group, &self.active_voices, &self.scheduled_voices);
                 group.fade_at = None;
@@ -113,19 +129,6 @@ impl MixerEngine {
                         );
                     }
                 }
-            }
-            if let Some((id, stop)) = group.voices.iter().flatten().find_map(|voice| {
-                voice
-                    .pending_stop
-                    .as_ref()
-                    .filter(|stop| !stop.started && stop.at.dsp_sample() <= sample)
-                    .map(|stop| {
-                        stop.at.trigger();
-                        (voice.id, stop.fade)
-                    })
-            }) {
-                self.stop_transition(id, stop, sample);
-                continue;
             }
             if sample < group.at {
                 continue;

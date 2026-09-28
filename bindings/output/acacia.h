@@ -2356,7 +2356,7 @@ acacia_status_code acacia_audio_remove_concurrency(const uint8_t* name, int32_t 
 acacia_status_code acacia_audio_event_get_concurrency_owner(uint32_t id, uint64_t* out);
 acacia_status_code acacia_audio_event_set_concurrency_owner(uint32_t id, uint64_t owner);
 acacia_status_code acacia_audio_event_start(uint32_t id, uint8_t quantization, uint8_t beat_multiple);
-acacia_status_code acacia_audio_event_trigger_transition(uint32_t id, const uint8_t* name, int32_t len);
+acacia_status_code acacia_audio_event_trigger_transition(uint32_t id, const uint8_t* name, int32_t len, uint8_t late_policy);
 acacia_status_code acacia_audio_event_stop(uint32_t id, uint32_t fade_ms, uint8_t shape);
 acacia_status_code acacia_audio_event_key_off(uint32_t id);
 acacia_status_code acacia_audio_event_pause(uint32_t id);

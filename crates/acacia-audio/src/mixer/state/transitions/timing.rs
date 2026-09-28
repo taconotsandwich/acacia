@@ -25,6 +25,9 @@ pub(super) fn refresh(
     rate: u32,
 ) {
     let duration = u64::from(group.fade.duration_samples(rate));
+    // Use one readiness decision for boundary selection and fade dispatch. A
+    // worker priming between those steps must wait until the next render chunk.
+    group.fade_ready = !group.waiting_for_data();
     let mut at = group
         .voices
         .iter()
@@ -46,7 +49,7 @@ pub(super) fn refresh(
                 .is_none_or(|gate| gate.sample().is_some())
         })
     });
-    if sounding && at <= now {
+    if sounding && at <= now && group.fade_ready {
         at = now.saturating_add(duration);
     }
     group.at = at;

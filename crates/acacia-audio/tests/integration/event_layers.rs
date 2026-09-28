@@ -121,16 +121,23 @@ destination = "chorus"
         }
         // SAFETY: each name pointer is null with length 0 or a byte string
         // literal of exactly `len` bytes.
-        let (empty, missing, chorus) = unsafe {
+        let (empty, missing, unknown_policy) = unsafe {
             (
-                acacia_audio_event_trigger_transition(id, std::ptr::null(), 0),
-                acacia_audio_event_trigger_transition(id, b"missing".as_ptr(), 7),
-                acacia_audio_event_trigger_transition(id, b"to-chorus".as_ptr(), 9),
+                acacia_audio_event_trigger_transition(id, std::ptr::null(), 0, u8::MAX),
+                acacia_audio_event_trigger_transition(id, b"missing".as_ptr(), 7, u8::MAX),
+                acacia_audio_event_trigger_transition(id, b"to-chorus".as_ptr(), 9, 2),
             )
         };
         assert_ne!(empty, StatusCode::Ok);
         assert_ne!(missing, StatusCode::Ok);
-        assert_eq!(chorus, StatusCode::Ok);
+        assert_ne!(unknown_policy, StatusCode::Ok);
+        for policy in [0, 1, u8::MAX] {
+            // SAFETY: the name is a byte string literal of exactly `len` bytes.
+            let status = unsafe {
+                acacia_audio_event_trigger_transition(id, b"to-chorus".as_ptr(), 9, policy)
+            };
+            assert_eq!(status, StatusCode::Ok);
+        }
         scope.with_mut(update);
         assert!(matches!(
             receiver.recv().unwrap(),

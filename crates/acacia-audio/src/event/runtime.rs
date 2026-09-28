@@ -311,6 +311,7 @@ impl AudioEvents {
                     seconds,
                     Quantization::Immediate,
                     Fade::linear(0.002),
+                    crate::TransitionLatePolicy::WaitForReady,
                     true,
                 ),
             );
