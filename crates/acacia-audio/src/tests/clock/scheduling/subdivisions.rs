@@ -154,7 +154,7 @@ fn the_origin_is_not_a_grid_line() {
 #[test]
 fn seven_eight_sixteenths_and_quarters_follow_the_eighth_note_beat() {
     let (dsp_clock, mut clock) = test_clock();
-    clock.set_bpm(140.0);
+    clock.set_bpm(140.0).unwrap();
     clock.set_signature(7, 8);
     clock
         .subscribe_subdivision(Quantization::NextNoteDivision(4))
@@ -255,7 +255,7 @@ proptest! {
         steps in prop::collection::vec(1u64..=30_000, 1..=12),
     ) {
         let (dsp_clock, mut clock) = test_clock();
-        clock.set_bpm(bpm);
+        clock.set_bpm(bpm).unwrap();
         clock.set_signature(beats_per_bar, beat_unit);
         clock.subscribe_subdivision(Quantization::NextNoteDivision(division)).unwrap();
         let mut tracker = BeatTracker::new();

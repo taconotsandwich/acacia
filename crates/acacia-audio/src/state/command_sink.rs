@@ -58,6 +58,10 @@ pub(super) fn send_command(
 }
 
 impl AudioState {
+    pub(crate) fn schedule_generation(&self) -> u64 {
+        self.runtime_generation
+    }
+
     pub(crate) fn command_sink(&self) -> CommandSink {
         CommandSink {
             sender: self.command_tx.clone(),

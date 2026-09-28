@@ -132,11 +132,17 @@ impl VoiceTable {
 
 #[derive(Debug)]
 pub struct ScheduledVoice {
-    pub dsp_sample: u64,
     pub voice: ActiveVoice,
 }
 
 impl ScheduledVoice {
+    pub fn dsp_sample(&self) -> u64 {
+        self.voice
+            .start_at
+            .as_ref()
+            .map_or(0, crate::ScheduledTime::dsp_sample)
+    }
+
     fn priority(&self) -> u8 {
         self.voice.priority
     }
@@ -215,7 +221,8 @@ impl ScheduledTable {
             .enumerate()
             .filter_map(|(index, slot)| {
                 let scheduled = slot.as_ref()?;
-                (scheduled.dsp_sample <= current_sample).then_some((index, scheduled.dsp_sample))
+                (scheduled.dsp_sample() <= current_sample)
+                    .then_some((index, scheduled.dsp_sample()))
             })
             .min_by_key(|(index, dsp_sample)| (*dsp_sample, *index))?
             .0;
@@ -223,11 +230,22 @@ impl ScheduledTable {
         self.slots[index].take()
     }
 
-    pub(crate) fn next_dsp_sample(&self) -> Option<u64> {
+    pub(crate) fn next_dsp_sample(&self, now: u64) -> Option<u64> {
         self.slots
             .iter()
-            .filter_map(|slot| slot.as_ref().map(|scheduled| scheduled.dsp_sample))
+            .filter_map(|slot| slot.as_ref().map(|scheduled| scheduled.dsp_sample()))
+            .filter(|sample| *sample > now)
             .min()
+    }
+
+    pub(crate) fn take_next_stopped(&mut self, sample: u64) -> Option<ScheduledVoice> {
+        let index = self.slots.iter().position(|slot| {
+            slot.as_ref()
+                .and_then(|entry| entry.voice.pending_stop.as_ref())
+                .is_some_and(|stop| !stop.started && stop.at.dsp_sample() <= sample)
+        })?;
+        self.len -= 1;
+        self.slots[index].take()
     }
 
     pub(crate) fn slots(&self) -> &[Option<ScheduledVoice>] {

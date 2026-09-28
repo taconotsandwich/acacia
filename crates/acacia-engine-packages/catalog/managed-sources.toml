@@ -304,6 +304,7 @@ files = [
   "AudioClipAnalysis.cs",
   "AudioAutomation.cs",
   "AudioClock.cs",
+  "AudioSchedule.cs",
   "AudioCone.cs",
   "AudioDevices.cs",
   "AudioDeviceListChange.cs",

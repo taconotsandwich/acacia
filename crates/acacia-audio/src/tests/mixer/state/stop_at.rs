@@ -2,7 +2,7 @@ fn stop_at(mixer: &mut MixerEngine, dsp_sample: u64, fade: Fade) {
     mixer
         .apply_command(AudioCommand::StopVoiceAt {
             voice_id: VoiceId(1),
-            dsp_sample,
+            at: dsp_sample.into(),
             fade,
         })
         .unwrap();
@@ -12,7 +12,7 @@ fn pending_stop(mixer: &MixerEngine) -> Option<u64> {
     mixer
         .active_voices
         .get(&VoiceId(1))
-        .and_then(|voice| voice.pending_stop.map(|pending| pending.at))
+        .and_then(|voice| voice.pending_stop.as_ref().filter(|pending| !pending.started).map(|pending| pending.at.dsp_sample()))
 }
 
 fn monitored_ramp(
@@ -26,7 +26,7 @@ fn monitored_ramp(
         clip,
         VoiceStart {
             monitor: Some(monitor.clone()),
-            start_at,
+            start_at: start_at.map(Into::into),
             ..VoiceStart::default()
         },
     );

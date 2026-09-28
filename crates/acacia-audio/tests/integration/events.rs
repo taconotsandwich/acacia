@@ -163,7 +163,7 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
         };
         assert_eq!(start.volume, 0.4);
         assert_eq!(start.playback_rate, 1.5);
-        assert_eq!(start.start_at, Some(0));
+        assert_eq!(start.start_at, Some((0).into()));
         assert_eq!(clip_data.len(), 4);
         assert_eq!(acacia_audio_event_key_off(id), StatusCode::Ok);
         scope.with_mut(tick);

@@ -235,7 +235,7 @@ fn explicit_start_sample_crosses_ffi_without_truncation_or_confusion_with_absenc
             let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
                 panic!("scheduled play")
             };
-            assert_eq!(start.start_at, Some(at));
+            assert_eq!(start.start_at, Some(at.into()));
         }
         let options = FfiAudioPlayOptions {
             start_sample: 100,

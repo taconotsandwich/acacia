@@ -83,7 +83,7 @@ impl EventVoiceOptions {
                 instance.position,
                 offset,
             ),
-            start_at: Some(self.at),
+            start_at: Some(self.at.into()),
             ..Default::default()
         }
     }

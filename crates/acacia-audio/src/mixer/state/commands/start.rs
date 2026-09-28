@@ -98,6 +98,7 @@ impl ActiveVoice {
             seek_ramp: FadeState::new_instant(1.0),
             pending_seek: None,
             pending_stop: None,
+            start_at: start.start_at,
             spatial: start.spatial,
         };
         if let Some(processor) = &mut voice.time_stretch {
@@ -113,15 +114,22 @@ impl ActiveVoice {
 }
 
 impl MixerEngine {
-    pub(super) fn start_voice_at(&mut self, voice: ActiveVoice, start_at: Option<u64>) {
-        if let Some(dsp_sample) = start_at.filter(|sample| *sample > self.clock.current_samples()) {
-            self.insert_scheduled(ScheduledVoice { dsp_sample, voice });
+    pub(super) fn start_voice(&mut self, voice: ActiveVoice) {
+        if voice
+            .start_at
+            .as_ref()
+            .is_some_and(|at| at.dsp_sample() > self.clock.current_samples())
+        {
+            self.insert_scheduled(ScheduledVoice { voice });
         } else {
             self.insert_active(voice, self.clock.current_samples());
         }
     }
 
     pub(in crate::mixer::state) fn insert_active(&mut self, voice: ActiveVoice, sample: u64) {
+        if let Some(at) = &voice.start_at {
+            at.trigger();
+        }
         voice.report(
             if voice.state == VoiceState::Paused {
                 PlaybackState::Paused

@@ -19,8 +19,8 @@ impl MixerEngine {
     pub fn apply_command(&mut self, mut command: AudioCommand) -> Result<(), AudioCommand> {
         let objects = match &command {
             AudioCommand::ReplaceStream { .. } => 3,
-            AudioCommand::StopVoice { voice_id, .. }
-            | AudioCommand::StopVoiceAt { voice_id, .. } => self.transition_reclaims(*voice_id),
+            AudioCommand::StopVoice { voice_id, .. } => self.transition_reclaims(*voice_id),
+            AudioCommand::StopVoiceAt { voice_id, .. } => self.transition_reclaims(*voice_id) + 1,
             AudioCommand::TransitionGroup(group) => {
                 2 + group.old.len().min(crate::command::MAX_GROUP_VOICES)
             }
@@ -54,6 +54,13 @@ impl MixerEngine {
 
     fn apply_prepared_command(&mut self, command: AudioCommand) {
         match command {
+            AudioCommand::UpdateMusicalDeadlines(update) => {
+                update.apply();
+                self.reclaimer
+                    .defer(Reclaim::Command(AudioCommand::UpdateMusicalDeadlines(
+                        update,
+                    )));
+            }
             AudioCommand::SetVoiceTimeStretch {
                 voice_id,
                 options,
@@ -121,7 +128,6 @@ impl MixerEngine {
                 clip_channels,
                 start,
             } => {
-                let start_at = start.start_at;
                 let voice = self.new_active_voice(
                     voice_id,
                     VoiceSampleSource::Buffer(clip_data),
@@ -129,7 +135,7 @@ impl MixerEngine {
                     clip_channels,
                     start,
                 );
-                self.start_voice_at(voice, start_at);
+                self.start_voice(voice);
             }
             AudioCommand::PlayStream {
                 voice_id,
@@ -140,7 +146,6 @@ impl MixerEngine {
                 let stream = stream.claim();
                 let sample_rate = stream.sample_rate();
                 let channels = stream.channels();
-                let start_at = start.start_at;
                 let mut voice = self.new_active_voice(
                     voice_id,
                     VoiceSampleSource::Stream(stream),
@@ -149,7 +154,7 @@ impl MixerEngine {
                     start,
                 );
                 voice.release_source = release.map(|release| release.claim());
-                self.start_voice_at(voice, start_at);
+                self.start_voice(voice);
             }
             AudioCommand::KeyOffVoice { voice_id } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {
@@ -160,12 +165,8 @@ impl MixerEngine {
                 let sample = self.clock.current_samples();
                 self.stop_voice(voice_id, fade, sample);
             }
-            AudioCommand::StopVoiceAt {
-                voice_id,
-                dsp_sample,
-                fade,
-            } => {
-                self.stop_voice_at(voice_id, dsp_sample, fade);
+            AudioCommand::StopVoiceAt { voice_id, at, fade } => {
+                self.stop_voice_at(voice_id, at, fade);
             }
             AudioCommand::PauseVoice { voice_id } => {
                 self.pause_transition_sources(voice_id, true);

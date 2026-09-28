@@ -72,7 +72,7 @@ fn note_grid_crosses_a_tempo_change_without_resetting_its_phase() {
 #[test]
 fn tiny_grids_at_large_clock_values_still_make_forward_progress() {
     let (dsp, mut clock) = test_clock();
-    clock.set_bpm(1_440_000.0);
+    clock.set_bpm(1_440_000.0).unwrap();
     dsp.advance(u64::MAX - 4096);
     for quantization in [
         Quantization::NextTick,
@@ -86,7 +86,7 @@ proptest! {
     #[test]
     fn fractional_triplet_boundaries_never_skip_the_current_grid_line(index in 1u32..100_000) {
         let (dsp, mut clock) = test_clock();
-        clock.set_bpm(137.0);
+        clock.set_bpm(137.0).unwrap();
         let at = (f64::from(index) * 48_000.0 * 60.0 / (137.0 * 3.0)).floor() as u64;
         dsp.advance(at);
         prop_assert_eq!(clock.quantize(Quantization::NextEighthNoteTriplet), at);

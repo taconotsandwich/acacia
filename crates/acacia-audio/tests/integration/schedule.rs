@@ -1,0 +1,140 @@
+use acacia_app::App;
+use acacia_audio::{
+    AudioConfig, AudioNoOutputSink, AudioPlugin, AudioState, PlaybackState, VoiceId, ffi::*,
+};
+use acacia_loader::AssetLoaderPlugin;
+use acacia_scripting_core::{StatusCode, abi::Out, ffi::world_ptr::enter_world};
+
+use super::support::{kept, make_audio_handle, play, written};
+
+fn app() -> App {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_resource(AudioConfig::default());
+    app.add_plugin(AudioPlugin::without_output());
+    app
+}
+
+fn schedule(beat: f64) -> u64 {
+    written(|out| acacia_audio_clock_schedule_beat(beat, out)).unwrap()
+}
+
+fn sample(handle: u64) -> u64 {
+    let (status, sample) = kept(u64::MAX, |out| acacia_audio_schedule_read(handle, out));
+    assert_eq!(status, StatusCode::Ok);
+    sample
+}
+
+/// The status `acacia_audio_play` returned and the voice output it left,
+/// starting from 99.
+fn play_kept(asset: u64, options: &FfiAudioPlayOptions) -> (StatusCode, u32) {
+    kept(99, |out| {
+        // SAFETY: the spatializer name and the markers are null with zero lengths.
+        unsafe {
+            acacia_audio_play(
+                asset,
+                Some(options),
+                std::ptr::null(),
+                0,
+                None,
+                std::ptr::null(),
+                0,
+                out,
+            )
+        }
+    })
+}
+
+#[test]
+fn retained_schedule_handles_drive_play_and_stop_after_release() {
+    let mut app = app();
+    enter_world(&mut app.world, |scope| {
+        let start = schedule(0.001);
+        let stop = schedule(0.002);
+        assert_eq!(sample(start), 24);
+        let asset = make_audio_handle();
+        let options = FfiAudioPlayOptions {
+            flags: (1 << 11) | (1 << 16) | (1 << 5),
+            start_sample: start,
+            loop_enabled: 1,
+            ..Default::default()
+        };
+        let voice = play(asset, Some(&options)).unwrap();
+        let monitor = scope.with_mut(|world| {
+            world
+                .resource::<AudioState>()
+                .voice_monitor(VoiceId(voice))
+                .unwrap()
+        });
+        assert_eq!(
+            acacia_audio_voice_stop_at(voice, 1, stop, 0, 0),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_audio_clock_set_bpm(60.0), StatusCode::Ok);
+        assert_eq!(sample(start), 24);
+        assert_eq!(acacia_audio_schedule_release(start), StatusCode::Ok);
+        assert_eq!(acacia_audio_schedule_release(stop), StatusCode::Ok);
+        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(48));
+        assert_eq!(monitor.read().state, PlaybackState::Scheduled);
+        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(1));
+        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(48));
+        assert_eq!(monitor.read().state, PlaybackState::Stopped);
+        assert_eq!(monitor.read().dsp_sample, 96);
+        assert_eq!(
+            play_kept(asset, &options),
+            (StatusCode::InvalidArgument, 99)
+        );
+        assert_eq!(
+            acacia_audio_schedule_release(start),
+            StatusCode::InvalidArgument
+        );
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn schedule_rejects_invalid_input_and_cross_world_handles() {
+    let mut first = app();
+    let handle = enter_world(&mut first.world, |_| {
+        for beat in [f64::NAN, f64::INFINITY, -1.0] {
+            assert_eq!(
+                kept(99, |out| acacia_audio_clock_schedule_beat(beat, out)),
+                (StatusCode::InvalidArgument, 99)
+            );
+        }
+        assert_eq!(
+            acacia_audio_clock_schedule_beat(1.0, Out::null()),
+            StatusCode::InvalidArgument
+        );
+        schedule(1.0)
+    })
+    .expect("no world is bound");
+    drop(first);
+    let mut second = app();
+    enter_world(&mut second.world, |_| {
+        assert_eq!(
+            acacia_audio_voice_stop_at(1, 1, handle, 0, 0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_voice_stop_at(1, 2, handle, 0, 0),
+            StatusCode::InvalidArgument
+        );
+        let asset = make_audio_handle();
+        let options = FfiAudioPlayOptions {
+            flags: (1 << 11) | (1 << 16),
+            start_sample: handle,
+            ..Default::default()
+        };
+        assert_eq!(
+            play_kept(asset, &options),
+            (StatusCode::InvalidArgument, 99)
+        );
+        assert_eq!(acacia_audio_schedule_release(handle), StatusCode::Ok);
+    })
+    .expect("no world is bound");
+    let (status, out) = kept(99, |out| acacia_audio_clock_schedule_beat(1.0, out));
+    assert_ne!(status, StatusCode::Ok);
+    assert_eq!(out, 99);
+}

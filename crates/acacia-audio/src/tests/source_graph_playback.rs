@@ -115,7 +115,7 @@ fn graph_controls_land_on_exact_samples_with_bounded_credits_and_no_callback_all
         .play(
             &graph,
             &PlayOptions {
-                start_at: Some(3),
+                start_at: Some((3).into()),
                 ..Default::default()
             },
         )

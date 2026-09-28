@@ -22,7 +22,7 @@ fn group(
             clip_sample_rate: 48_000,
             clip_channels: 1,
             start: VoiceStart {
-                start_at,
+                start_at: start_at.map(Into::into),
                 pan: -1.0,
                 monitor: Some(monitors[0].clone()),
                 ..Default::default()
@@ -33,7 +33,7 @@ fn group(
             stream,
             release: None,
             start: VoiceStart {
-                start_at,
+                start_at: start_at.map(Into::into),
                 pan: 1.0,
                 monitor: Some(monitors[1].clone()),
                 ..Default::default()

@@ -21,7 +21,7 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
             clip_channels: 1,
             start: VoiceStart {
                 monitor: Some(monitor.clone()),
-                start_at: Some(4),
+                start_at: Some((4).into()),
                 ..Default::default()
             },
         })

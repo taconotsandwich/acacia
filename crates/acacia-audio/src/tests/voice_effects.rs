@@ -195,7 +195,7 @@ fn pause_freezes_an_effect_tail_and_stop_cuts_it() {
     let monitor = h.audio.voice_monitor(voice).unwrap();
     h.audio.add_effect(voice, &delay(6.0)).unwrap();
     h.render::<2>();
-    h.audio.stop_at(voice, 19, Fade::NONE).unwrap();
+    h.audio.stop_at(voice, (19).into(), Fade::NONE).unwrap();
     assert_eq!(h.render::<8>(), [0.0; 8]);
     assert_eq!(
         monitor.read(),
@@ -214,7 +214,7 @@ fn scheduled_voices_accept_effects_before_their_first_sample() {
         .play(
             &clip(&[1.0]),
             &PlayOptions {
-                start_at: Some(3),
+                start_at: Some((3).into()),
                 ..Default::default()
             },
         )

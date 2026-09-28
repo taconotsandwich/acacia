@@ -33,7 +33,7 @@ fn subscriptions_named_grids_match_quantization_across_odd_meter_bars() {
         let (dsp, _) = test_clock();
         dsp.advance(123);
         let mut clock = BeatClock::new(dsp.clone());
-        clock.set_bpm(137.0);
+        clock.set_bpm(137.0).unwrap();
         clock.set_signature(7, 8);
         clock.subscribe_subdivision(grid).unwrap();
         let mut tracker = BeatTracker::new();
@@ -70,7 +70,7 @@ fn subscriptions_follow_tick_resolution_tempo_and_meter_edits_without_replaying_
         .collect();
     assert_eq!(samples, [50, 100]);
     clock.set_ticks_per_quarter_note(240).unwrap();
-    clock.set_bpm(60.0);
+    clock.set_bpm(60.0).unwrap();
     clock.set_signature(7, 8);
     assert_eq!(tracker.poll(&clock).count(), 0);
     dsp.advance(300);
@@ -123,7 +123,7 @@ fn subscriptions_keep_latest_notices_and_report_exact_catchup_loss() {
 fn subscriptions_saturated_and_dense_clocks_have_bounded_catchup_and_saturating_loss_counts() {
     let (dsp, mut clock) = test_clock();
     clock.set_ticks_per_quarter_note(u16::MAX).unwrap();
-    clock.set_bpm(1_440_000.0);
+    clock.set_bpm(1_440_000.0).unwrap();
     for grid in [
         Quantization::NextTick,
         Quantization::NextNoteDivision(255),
@@ -172,7 +172,7 @@ proptest! {
         steps in prop::collection::vec(1u64..20_000, 1..10),
     ) {
         let (dsp, mut clock) = test_clock();
-        clock.set_bpm(bpm);
+        clock.set_bpm(bpm).unwrap();
         clock.set_signature(signature, 8);
         clock.subscribe_subdivision(Quantization::NextNoteDivision(division)).unwrap();
         clock.subscribe_subdivision(Quantization::NextDottedEighthNote).unwrap();

@@ -59,7 +59,7 @@ impl Fixture {
                 ),
                 &PlayOptions {
                     preset,
-                    start_at: Some(ORIGIN + start),
+                    start_at: Some((ORIGIN + start).into()),
                     time_stretch: TimeStretchOptions {
                         quality: TimeStretchQuality::LowLatency,
                         ..Default::default()

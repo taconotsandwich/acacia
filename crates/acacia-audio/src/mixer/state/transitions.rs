@@ -47,7 +47,7 @@ impl MixerEngine {
         let mut sounding = false;
         for &id in &group.old {
             if let Some(scheduled) = self.scheduled_voices.get_mut(&id) {
-                group.at = group.at.max(scheduled.dsp_sample);
+                group.at = group.at.max(scheduled.dsp_sample());
             }
             sounding |= self.active_voices.get_mut(&id).is_some_and(|voice| {
                 voice
@@ -83,11 +83,13 @@ impl MixerEngine {
             .filter(|group| !group.stopping)
             .flat_map(|group| {
                 std::iter::once(group.at).chain(group.fade_at).chain(
-                    group
-                        .voices
-                        .iter()
-                        .flatten()
-                        .filter_map(|voice| voice.pending_stop.map(|stop| stop.at)),
+                    group.voices.iter().flatten().filter_map(|voice| {
+                        voice
+                            .pending_stop
+                            .as_ref()
+                            .filter(|stop| !stop.started)
+                            .map(|stop| stop.at.dsp_sample())
+                    }),
                 )
             })
             .filter(|sample| *sample > now)
@@ -122,10 +124,14 @@ impl MixerEngine {
             if let Some((id, stop)) = group.voices.iter().flatten().find_map(|voice| {
                 voice
                     .pending_stop
-                    .filter(|stop| stop.at <= sample)
-                    .map(|stop| (voice.id, stop))
+                    .as_ref()
+                    .filter(|stop| !stop.started && stop.at.dsp_sample() <= sample)
+                    .map(|stop| {
+                        stop.at.trigger();
+                        (voice.id, stop.fade)
+                    })
             }) {
-                self.stop_transition(id, stop.fade, sample);
+                self.stop_transition(id, stop, sample);
                 continue;
             }
             if sample < group.at {

@@ -197,7 +197,7 @@ fn scheduled_subscriber_starts_on_the_voice_boundary_and_keeps_the_final_partial
     let voice = h.play(
         2,
         PlayOptions {
-            start_at: Some(3),
+            start_at: Some((3).into()),
             ..Default::default()
         },
     );

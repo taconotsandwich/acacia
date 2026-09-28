@@ -24,7 +24,7 @@ fn play_scheduled_queues_and_dispatches() {
         clip_sample_rate: 48000,
         clip_channels: 1,
         start: VoiceStart {
-            start_at: Some(1000),
+            start_at: Some((1000).into()),
             ..VoiceStart::default()
         },
     }).unwrap();
@@ -63,7 +63,7 @@ fn play_scheduled_dispatches_by_dsp_sample() {
             clip_sample_rate: 48000,
             clip_channels: 1,
             start: VoiceStart {
-                start_at: Some(sample),
+                start_at: Some((sample).into()),
                 ..VoiceStart::default()
             },
         }).unwrap();
@@ -72,7 +72,7 @@ fn play_scheduled_dispatches_by_dsp_sample() {
     let mut scheduled_samples: Vec<_> = mixer
         .scheduled_voices
         .iter()
-        .map(|scheduled| scheduled.dsp_sample)
+        .map(|scheduled| scheduled.dsp_sample())
         .collect();
     scheduled_samples.sort_unstable();
     assert_eq!(scheduled_samples, [1000, 2000, 3000]);
@@ -102,7 +102,7 @@ fn play_scheduled_dispatches_during_render() {
         clip_sample_rate: 48000,
         clip_channels: 1,
         start: VoiceStart {
-            start_at: Some(100),
+            start_at: Some((100).into()),
             ..VoiceStart::default()
         },
     }).unwrap();
@@ -133,7 +133,7 @@ fn render_dispatches_all_due_scheduled_voices() {
             clip_sample_rate: 48000,
             clip_channels: 1,
             start: VoiceStart {
-                start_at: Some(100),
+                start_at: Some((100).into()),
                 looping: true,
                 ..VoiceStart::default()
             },
@@ -298,7 +298,7 @@ fn warmed_render_reuses_scratch_capacity() {
         clip_sample_rate: 22050,
         clip_channels: 1,
         start: VoiceStart {
-            start_at: Some(64),
+            start_at: Some((64).into()),
             playback_rate: 0.5,
             looping: true,
             ..VoiceStart::default()

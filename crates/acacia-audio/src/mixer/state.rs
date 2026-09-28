@@ -71,6 +71,7 @@ pub struct ActiveVoice {
     pub fade: FadeState,
     pub(crate) seek_ramp: FadeState,
     pub(crate) pending_seek: Option<playhead::PendingSeek>,
+    pub(crate) start_at: Option<crate::ScheduledTime>,
     pub(crate) pending_stop: Option<stop::PendingStop>,
     pub spatial: Option<SpatialParams>,
 }

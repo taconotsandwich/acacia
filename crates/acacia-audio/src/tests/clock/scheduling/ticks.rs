@@ -47,7 +47,7 @@ fn tick_resolution_preserves_musical_phase_across_a_tempo_edit() {
     dsp.advance(1);
     let absolute = clock.quantize(Quantization::NextTick);
     dsp.advance(499);
-    clock.set_bpm(60.0);
+    clock.set_bpm(60.0).unwrap();
     // Half of the first tick elapsed at 120 BPM; its remaining half now takes
     // 1,000 samples. Previously returned absolute deadlines do not move.
     assert_eq!(clock.quantize(Quantization::NextTick), 1_500);
@@ -69,7 +69,7 @@ fn tick_resolution_coalesces_subsample_ticks_and_handles_large_clocks() {
             dsp.current_samples()
         );
     }
-    clock.set_bpm(1_440_000.0);
+    clock.set_bpm(1_440_000.0).unwrap();
     dsp.advance(u64::MAX - dsp.current_samples() - 4096);
     assert!(clock.quantize(Quantization::NextTick) >= dsp.current_samples());
 }
@@ -82,7 +82,7 @@ proptest! {
     ) {
         let (dsp, mut clock) = test_clock();
         clock.set_ticks_per_quarter_note(ticks).unwrap();
-        clock.set_bpm(137.0);
+        clock.set_bpm(137.0).unwrap();
         let at = (f64::from(index) * 48_000.0 * 60.0 / (137.0 * f64::from(ticks))).floor() as u64;
         dsp.advance(at);
         prop_assert_eq!(clock.quantize(Quantization::NextTick), at);

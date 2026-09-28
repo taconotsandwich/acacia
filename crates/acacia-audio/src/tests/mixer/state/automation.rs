@@ -116,7 +116,7 @@ fn constant_voice(start_at: Option<u64>) -> MixerEngine {
             clip_sample_rate: 48_000,
             clip_channels: 1,
             start: VoiceStart {
-                start_at,
+                start_at: start_at.map(Into::into),
                 volume: 0.5,
                 ..Default::default()
             },
@@ -238,7 +238,7 @@ fn clock_pause_keeps_scheduled_starts_and_stops_pending_across_large_callbacks()
     mixer
         .apply_command(AudioCommand::StopVoiceAt {
             voice_id: VoiceId(1),
-            dsp_sample: 16,
+            at: crate::ScheduledTime::DspSample(16),
             fade: Fade::NONE,
         })
         .unwrap();

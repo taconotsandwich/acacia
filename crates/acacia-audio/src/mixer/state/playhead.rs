@@ -327,12 +327,13 @@ impl MixerEngine {
 
     /// The next DSP sample at which a voice jumps, so the render splits its
     /// block there.
-    pub(super) fn next_transport_sample(&self) -> Option<u64> {
+    pub(super) fn next_transport_sample(&self, now: u64) -> Option<u64> {
         self.active_voices
             .slots()
             .iter()
             .flatten()
             .filter_map(|voice| voice.pending_seek.as_ref().map(|pending| pending.at))
+            .filter(|sample| *sample > now)
             .min()
     }
 

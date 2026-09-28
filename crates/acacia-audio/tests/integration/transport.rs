@@ -147,22 +147,22 @@ fn stop_at_sends_the_sample_and_the_resolved_fade() {
     enter_world(&mut world, |_| {
         let at = (1_u64 << 40) + 7;
         assert_eq!(
-            acacia_audio_voice_stop_at(voice, at, 100, 2),
+            acacia_audio_voice_stop_at(voice, 0, at, 100, 2),
             StatusCode::Ok
         );
         let AudioCommand::StopVoiceAt {
             voice_id,
-            dsp_sample,
+            at: dsp_sample,
             fade,
         } = rx.try_recv().unwrap()
         else {
             panic!("expected a scheduled stop");
         };
-        assert_eq!((voice_id, dsp_sample), (VoiceId(voice), at));
+        assert_eq!((voice_id, dsp_sample.dsp_sample()), (VoiceId(voice), at));
         assert_eq!(fade, Fade::ease_out(0.1));
 
         assert_eq!(
-            acacia_audio_voice_stop_at(voice, at, 100, 4),
+            acacia_audio_voice_stop_at(voice, 0, at, 100, 4),
             StatusCode::InvalidArgument
         );
         assert!(rx.is_empty());
@@ -189,7 +189,7 @@ fn every_transport_call_fails_without_a_world() {
     );
     assert_eq!(acacia_audio_voice_get_looping(1), FFI_ERROR_BOOL);
     assert_eq!(
-        acacia_audio_voice_stop_at(1, 0, 0, 0),
+        acacia_audio_voice_stop_at(1, 0, 0, 0, 0),
         StatusCode::InternalError
     );
 }

@@ -1218,7 +1218,8 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "voice_id", type = "u32" },
-    { name = "dsp_sample", type = "u64" },
+    { name = "time_kind", type = "u8" },
+    { name = "time_value", type = "u64" },
     { name = "fade_ms", type = "u32" },
     { name = "shape", type = "u8" },
 ]
@@ -4006,3 +4007,27 @@ params = [
     { name = "out", type = "*mut u8" },
     { name = "capacity", type = "i32" },
 ]
+
+[[functions]]
+name = "acacia_audio_clock_schedule_beat"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "beat", type = "f64" },
+    { name = "out", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_audio_schedule_read"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_audio_schedule_release"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]

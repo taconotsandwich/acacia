@@ -205,7 +205,7 @@ fn pending_transitions_retire_with_scheduled_voices_even_when_reclaims_are_full(
             .play(
                 &h.clips["short"].get().unwrap(),
                 &PlayOptions {
-                    start_at: Some(144),
+                    start_at: Some((144).into()),
                     ..Default::default()
                 },
             )

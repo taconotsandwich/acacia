@@ -203,7 +203,7 @@ fn scheduled_pause_seek_key_off_and_reclaim_allocate_nothing_on_callback() {
                 ..Default::default()
             },
             &PlayOptions {
-                start_at: Some(10),
+                start_at: Some((10).into()),
                 ..Default::default()
             },
         )

@@ -15,6 +15,7 @@ const PLAY_OPT_ATTENUATION: u32 = 1 << 8;
 const PLAY_OPT_CONE: u32 = 1 << 9;
 const PLAY_OPT_OCCLUSION: u32 = 1 << 10;
 const PLAY_OPT_START_SAMPLE: u32 = 1 << 11;
+const PLAY_OPT_MUSICAL_START: u32 = 1 << 16;
 const PLAY_OPT_SPATIALIZER: u32 = 1 << 12;
 const PLAY_OPT_IGNORE_CLIP_MARKERS: u32 = 1 << 13;
 const PLAY_OPT_LOOP_REGION: u32 = 1 << 14;
@@ -207,8 +208,17 @@ pub(crate) fn resolve_play_options(
         occlusion.validate()?;
         resolved.occlusion = occlusion;
     }
+    if ffi.flags & PLAY_OPT_MUSICAL_START != 0 && ffi.flags & PLAY_OPT_START_SAMPLE == 0 {
+        return Err(crate::AudioError::InvalidParameter {
+            name: "start time",
+            reason: "musical kind requires a start value",
+        });
+    }
     if ffi.flags & PLAY_OPT_START_SAMPLE != 0 {
-        resolved.start_at = Some(ffi.start_sample);
+        resolved.start_at = Some(super::schedule::resolve(
+            u8::from(ffi.flags & PLAY_OPT_MUSICAL_START != 0),
+            ffi.start_sample,
+        )?);
     }
     if ffi.flags & PLAY_OPT_SPATIALIZER != 0 {
         let invalid = || crate::AudioError::InvalidParameter {

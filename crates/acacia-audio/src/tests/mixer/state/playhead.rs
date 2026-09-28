@@ -146,7 +146,7 @@ fn seek_on_a_scheduled_voice_moves_the_start_without_a_ramp() {
         &clip,
         VoiceStart {
             monitor: Some(monitor.clone()),
-            start_at: Some(1_000),
+            start_at: Some((1_000).into()),
             ..VoiceStart::default()
         },
     );

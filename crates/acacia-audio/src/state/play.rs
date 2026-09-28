@@ -116,20 +116,18 @@ impl AudioState {
         Ok(())
     }
 
-    /// Stop the voice once the output clock reaches `dsp_sample`, fading out
-    /// from there. With `PlayOptions::start_at` this bounds a voice to a
-    /// sample-accurate window; a stop at or before the start cancels it.
+    /// Fade out at an absolute sample or retained musical position. Fixed
+    /// stops at/before fixed starts cancel immediately; musical deadlines wait
+    /// until due, allowing tempo edits to change their order before playback.
     pub fn stop_at(
         &self,
         voice_id: VoiceId,
-        dsp_sample: u64,
+        at: crate::ScheduledTime,
         fade: Fade,
     ) -> Result<(), AudioError> {
-        self.send_control(AudioCommand::StopVoiceAt {
-            voice_id,
-            dsp_sample,
-            fade,
-        })
+        at.validate(self)?;
+        fade.validate()?;
+        self.send_control(AudioCommand::StopVoiceAt { voice_id, at, fade })
     }
 
     pub fn pause(&mut self, voice_id: VoiceId) -> Result<(), AudioError> {

@@ -80,19 +80,19 @@ pub extern "C" fn acacia_audio_voice_get_looping(voice_id: u32) -> u8 {
     read(|state| u8::from(state.voice_looping(VoiceId(voice_id)))).unwrap_or(FFI_ERROR_BOOL)
 }
 
-/// Stop the voice once the output clock reaches `dsp_sample`, fading out
-/// from there.
+/// Stop at a DSP sample (kind 0) or retained schedule handle (kind 1).
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_stop_at(
     voice_id: u32,
-    dsp_sample: u64,
+    time_kind: u8,
+    time_value: u64,
     fade_ms: u32,
     shape: u8,
 ) -> StatusCode {
     with_audio_state_mut(|state| {
         state.stop_at(
             VoiceId(voice_id),
-            dsp_sample,
+            super::schedule::resolve(time_kind, time_value)?,
             super::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
         )
     })

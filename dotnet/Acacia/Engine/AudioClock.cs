@@ -35,6 +35,16 @@ public readonly record struct AudioQuantization(Quantization Kind, byte Multiple
 
 public static class AudioClock
 {
+    /// <summary>Retain a beat position that follows tempo changes until its
+    /// first rendered use. Absolute sample schedules remain fixed.</summary>
+    public static unsafe AudioSchedule ScheduleBeat(double beat)
+    {
+        AudioGuards.RequireNonNegative(beat, nameof(beat));
+        ulong handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_clock_schedule_beat(beat, (IntPtr)(&handle)), "Musical schedule creation failed");
+        return new AudioSchedule(handle);
+    }
+
     /// <summary>Nonzero ticks per quarter note for NextTick, default 480. Changes affect future quantization and subscriptions; resolved DSP samples remain fixed. Dense ticks can share a DSP sample.</summary>
     public static ushort TicksPerQuarterNote
     {

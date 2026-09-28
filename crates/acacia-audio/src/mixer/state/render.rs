@@ -64,9 +64,9 @@ impl MixerEngine {
             let dispatch_sample = self.clock.current_samples() + frame_offset as u64;
             let mut chunk_frames = (render_frames - frame_offset).min(max_chunk_frames);
             let boundaries = [
-                self.scheduled_voices.next_dsp_sample(),
-                self.next_transport_sample(),
-                self.next_stop_sample(),
+                self.scheduled_voices.next_dsp_sample(dispatch_sample),
+                self.next_transport_sample(dispatch_sample),
+                self.next_stop_sample(dispatch_sample),
                 self.next_transition_sample(dispatch_sample),
             ];
             for next_sample in boundaries.into_iter().flatten() {

@@ -96,7 +96,7 @@ pub use clip::{
 };
 pub use clock::{
     AutomationCurve, AutomationHandle, AutomationPoint, BeatClock, ClockAutomationTarget, DspClock,
-    Quantization,
+    MusicalTime, Quantization, ScheduledTime,
 };
 pub use command::{AudioCommand, SpatialParams, VoiceStart};
 pub use components::{

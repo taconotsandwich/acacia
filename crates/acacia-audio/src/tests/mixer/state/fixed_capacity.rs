@@ -22,7 +22,7 @@ fn fixed_capacity_voice(
         clip_channels: channels,
         start: VoiceStart {
             priority,
-            start_at,
+            start_at: start_at.map(Into::into),
             playback_rate,
             ..VoiceStart::default()
         },
@@ -317,7 +317,7 @@ fn scheduled_voice_starts_at_its_exact_sample_inside_a_callback() {
         clip_sample_rate: 48_000,
         clip_channels: 1,
         start: VoiceStart {
-            start_at: Some(100),
+            start_at: Some((100).into()),
             ..VoiceStart::default()
         },
     }).unwrap();

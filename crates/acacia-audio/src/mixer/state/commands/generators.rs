@@ -32,7 +32,6 @@ impl MixerEngine {
                 if start.key_off {
                     graph.begin_tail();
                 }
-                let at = start.start_at;
                 let channels = graph.channels() as u16;
                 let voice = self.new_active_voice(
                     voice_id,
@@ -41,14 +40,13 @@ impl MixerEngine {
                     channels,
                     start,
                 );
-                self.start_voice_at(voice, at);
+                self.start_voice(voice);
             }
             AudioCommand::PlayOscillator {
                 voice_id,
                 oscillator,
                 start,
             } => {
-                let start_at = start.start_at;
                 let voice = self.new_active_voice(
                     voice_id,
                     VoiceSampleSource::Oscillator(crate::voice::oscillator::Oscillator::new(
@@ -58,7 +56,7 @@ impl MixerEngine {
                     1,
                     start,
                 );
-                self.start_voice_at(voice, start_at);
+                self.start_voice(voice);
             }
             AudioCommand::SetOscillator {
                 voice_id,
@@ -78,7 +76,6 @@ impl MixerEngine {
                 if start.key_off {
                     granular.key_off();
                 }
-                let at = start.start_at;
                 let voice = self.new_active_voice(
                     voice_id,
                     VoiceSampleSource::Granular(granular),
@@ -86,7 +83,7 @@ impl MixerEngine {
                     1,
                     start,
                 );
-                self.start_voice_at(voice, at);
+                self.start_voice(voice);
             }
             AudioCommand::SetGranular { voice_id, options } => {
                 if let Some(voice) = self.voice_mut(&voice_id)

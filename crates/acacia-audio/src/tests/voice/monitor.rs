@@ -37,7 +37,7 @@ fn scheduled_completion_reports_actual_samples_within_a_callback() {
         1,
         5,
         VoiceStart {
-            start_at: Some(3),
+            start_at: Some((3).into()),
             ..Default::default()
         },
     );
@@ -176,7 +176,7 @@ fn generation_reset_retires_active_and_scheduled_voices() {
         2,
         20,
         VoiceStart {
-            start_at: Some(100),
+            start_at: Some((100).into()),
             ..Default::default()
         },
     );

@@ -166,7 +166,7 @@ public readonly record struct AudioPlayOptions
     public AudioAttenuation? Attenuation { get; init; }
     public AudioCone? Cone { get; init; }
     public AudioOcclusion? Occlusion { get; init; }
-    public ulong? StartAtDspSample { get; init; }
+    public AudioScheduledTime? StartAt { get; init; }
     public Quantization? Quantize { get; init; }
     public byte? QuantizeBeatMultiple { get; init; }
 }
@@ -200,6 +200,7 @@ internal enum FfiAudioPlayOptionFlags : uint
     Cone = 1u << 9,
     Occlusion = 1u << 10,
     StartSample = 1u << 11,
+    MusicalStart = 1u << 16,
     Spatializer = 1u << 12,
     IgnoreClipMarkers = 1u << 13,
     LoopRegion = 1u << 14,
@@ -336,13 +337,15 @@ internal struct FfiAudioPlayOptions
             ffi.Occlusion = occlusion.Occlusion;
             ffi.Obstruction = occlusion.Obstruction;
         }
-        ulong? at = options.StartAtDspSample;
+        AudioScheduledTime? at = options.StartAt;
         if (options.Quantize is { } quantization)
-            at = AudioClock.Resolve(quantization, options.QuantizeBeatMultiple ?? 1).Sample;
-        if (at is { } sample)
+            at = AudioScheduledTime.AtSample(AudioClock.Resolve(quantization, options.QuantizeBeatMultiple ?? 1).Sample);
+        if (at is { } time)
         {
+            var (kind, value) = time.Native;
             flags |= FfiAudioPlayOptionFlags.StartSample;
-            ffi.StartSample = sample;
+            if (kind == 1) flags |= FfiAudioPlayOptionFlags.MusicalStart;
+            ffi.StartSample = value;
         }
         ffi.Flags = (uint)flags;
         return ffi;

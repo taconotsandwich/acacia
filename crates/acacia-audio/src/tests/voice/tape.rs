@@ -27,7 +27,7 @@ impl Harness {
                 &clip,
                 &PlayOptions {
                     playback_rate: 1.5,
-                    start_at,
+                    start_at: start_at.map(Into::into),
                     ..Default::default()
                 },
             )

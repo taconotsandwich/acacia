@@ -33,6 +33,7 @@ mod placement;
 mod playback;
 mod preset;
 mod routing;
+mod schedule;
 mod snapshots;
 mod source;
 mod source_graph;

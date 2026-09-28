@@ -173,7 +173,7 @@ fn rendered(chunk: usize) -> Vec<f32> {
         .play(
             &clip,
             &PlayOptions {
-                start_at: Some(17),
+                start_at: Some((17).into()),
                 ..Default::default()
             },
         )

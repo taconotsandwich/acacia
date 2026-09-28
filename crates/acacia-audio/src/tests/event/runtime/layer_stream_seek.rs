@@ -85,7 +85,7 @@ fn a_scheduled_stop_cancels_unprimed_replacements_on_its_exact_sample() {
         h.tick();
         let mut producer = delay_replacement(&mut h, id);
         let voice = h.events.instance(id).unwrap().voices[0].id;
-        h.audio.stop_at(voice, at, Fade::NONE).unwrap();
+        h.audio.stop_at(voice, (at).into(), Fade::NONE).unwrap();
         let output = h.render(256);
         assert!(output[0] > 0.0);
         assert!(

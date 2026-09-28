@@ -207,7 +207,7 @@ fn buffered_play_command(
         clip_sample_rate: 48_000,
         clip_channels: 1,
         start: crate::VoiceStart {
-            start_at,
+            start_at: start_at.map(Into::into),
             ..crate::VoiceStart::default()
         },
     }

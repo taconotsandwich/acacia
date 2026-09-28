@@ -149,7 +149,7 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => voice.LoopRegion = null);
         Assert.Throws<InvalidOperationException>(() => voice.Looping);
         Assert.Throws<InvalidOperationException>(() => voice.Looping = true);
-        Assert.Throws<InvalidOperationException>(() => voice.StopAt(0, AudioFade.Immediate));
+        Assert.Throws<InvalidOperationException>(() => voice.StopAt(AudioScheduledTime.AtSample(0), AudioFade.Immediate));
     }
 
     [Fact]
@@ -165,8 +165,8 @@ public class AudioApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.Seek(float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.LoopRegion = new AudioLoopRegion(200, 100));
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.LoopRegion = new AudioLoopRegion(100, 100));
-        Assert.Throws<ArgumentOutOfRangeException>(() => voice.StopAt(0, new AudioFade { Seconds = float.NaN }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => voice.StopAt(0, new AudioFade { Shape = (FadeShape)9 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.StopAt(AudioScheduledTime.AtSample(0), new AudioFade { Seconds = float.NaN }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.StopAt(AudioScheduledTime.AtSample(0), new AudioFade { Shape = (FadeShape)9 }));
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => AudioMixer.LatencyCompensation);
         Assert.Throws<InvalidOperationException>(() => voice.LoopRegion = new AudioLoopRegion(0, 10));
         Assert.Throws<InvalidOperationException>(() => voice.Looping);
-        Assert.Throws<InvalidOperationException>(() => voice.StopAt(48_000, AudioFade.Linear(0.1f)));
+        Assert.Throws<InvalidOperationException>(() => voice.StopAt(AudioScheduledTime.AtSample(48_000), AudioFade.Linear(0.1f)));
     }
 
     [Fact]
@@ -479,12 +479,12 @@ public class AudioApiTests
     {
         foreach (ulong sample in new ulong[] { 0, (1UL << 40) + 123 })
         {
-            var ffi = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAtDspSample = sample });
+            var ffi = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = AudioScheduledTime.AtSample(sample) });
             Assert.Equal(1u << 11, ffi.Flags);
             Assert.Equal(sample, ffi.StartSample);
         }
         Assert.Equal(72, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.StartSample)).ToInt32());
-        Assert.Throws<ArgumentException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { StartAtDspSample = 0, Quantize = Quantization.NextBeat }));
+        Assert.Throws<ArgumentException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = AudioScheduledTime.AtSample(0), Quantize = Quantization.NextBeat }));
         Assert.Throws<ArgumentOutOfRangeException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { Quantize = (Quantization)255 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { Quantize = Quantization.NextBeatMultiple, QuantizeBeatMultiple = 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.BPM = double.NaN);

@@ -49,7 +49,7 @@ pub struct VoiceStart {
     pub monitor: Option<crate::VoiceMonitor>,
     pub bus: BusId,
     pub priority: u8,
-    pub start_at: Option<u64>,
+    pub start_at: Option<crate::ScheduledTime>,
     pub start_frame: u64,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
@@ -175,6 +175,7 @@ impl AudioCommand {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum AudioCommand {
+    UpdateMusicalDeadlines(crate::clock::deadline::DeadlineUpdate),
     SetVoiceTimeStretch {
         voice_id: VoiceId,
         options: crate::TimeStretchOptions,
@@ -241,12 +242,11 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         fade: Fade,
     },
-    /// Stop the voice once the output clock reaches `dsp_sample`, fading
-    /// out from there. A sample already passed stops the voice now; one at
-    /// or before a scheduled start cancels the voice.
+    /// Stop at an absolute sample or retained musical boundary. Past deadlines
+    /// apply immediately; future musical positions follow accepted tempo edits.
     StopVoiceAt {
         voice_id: VoiceId,
-        dsp_sample: u64,
+        at: crate::ScheduledTime,
         fade: Fade,
     },
     PauseVoice {

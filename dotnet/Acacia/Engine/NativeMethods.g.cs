@@ -4337,18 +4337,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_stop_at")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_voice_stop_at_native(uint voice_id, ulong dsp_sample, uint fade_ms, byte shape);
+    private static partial StatusCode acacia_audio_voice_stop_at_native(uint voice_id, byte time_kind, ulong time_value, uint fade_ms, byte shape);
 
-    internal static StatusCode acacia_audio_voice_stop_at(uint voice_id, ulong dsp_sample, uint fade_ms, byte shape)
+    internal static StatusCode acacia_audio_voice_stop_at(uint voice_id, byte time_kind, ulong time_value, uint fade_ms, byte shape)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_voice_stop_at_native(voice_id, dsp_sample, fade_ms, shape);
+            return acacia_audio_voice_stop_at_native(voice_id, time_kind, time_value, fade_ms, shape);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_voice_stop_at_native(voice_id, dsp_sample, fade_ms, shape);
+            return acacia_audio_voice_stop_at_native(voice_id, time_kind, time_value, fade_ms, shape);
         }
         finally
         {
@@ -10596,6 +10596,75 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_effect_get_param_data", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clock_schedule_beat")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_clock_schedule_beat_native(double beat, IntPtr @out);
+
+    internal static StatusCode acacia_audio_clock_schedule_beat(double beat, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_clock_schedule_beat_native(beat, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_clock_schedule_beat_native(beat, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clock_schedule_beat", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_schedule_read")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_schedule_read_native(ulong handle, IntPtr @out);
+
+    internal static StatusCode acacia_audio_schedule_read(ulong handle, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_schedule_read_native(handle, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_schedule_read_native(handle, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_schedule_read", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_schedule_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_schedule_release_native(ulong handle);
+
+    internal static StatusCode acacia_audio_schedule_release(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_schedule_release_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_schedule_release_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_schedule_release", __ffiStart);
         }
     }
 

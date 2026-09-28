@@ -193,6 +193,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_quantize();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_schedule_beat();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_set_bpm();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_set_signature();
@@ -690,6 +692,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_remove_concurrency();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_resume_session();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_schedule_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_schedule_release();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_default_spatializer();
         #[cfg(feature = "acacia-audio")]
@@ -3007,6 +3013,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_quantize as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_schedule_beat as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_set_bpm as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_set_signature as *const () as usize);
@@ -3504,6 +3512,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_remove_concurrency as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_resume_session as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_schedule_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_schedule_release as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_default_spatializer as *const () as usize);
     #[cfg(feature = "acacia-audio")]

@@ -117,7 +117,7 @@ fn oscillator_voice_supports_scheduling_pause_retune_and_stop() {
                 ..Default::default()
             },
             &PlayOptions {
-                start_at: Some(3),
+                start_at: Some((3).into()),
                 ..Default::default()
             },
         )

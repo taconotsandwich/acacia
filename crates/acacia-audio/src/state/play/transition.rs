@@ -78,7 +78,12 @@ impl AudioState {
             start: Arc::clone(&start),
             at: layers
                 .iter()
-                .filter_map(|(_, options)| options.start_at)
+                .filter_map(|(_, options)| {
+                    options
+                        .start_at
+                        .as_ref()
+                        .map(crate::ScheduledTime::dsp_sample)
+                })
                 .max()
                 .unwrap_or(self.clock.current_samples()),
             fade,

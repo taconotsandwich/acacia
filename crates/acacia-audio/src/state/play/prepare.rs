@@ -43,6 +43,9 @@ impl AudioState {
             .inspect_err(|_| self.diagnostics.reject_voice())?;
         let (sample_rate, total_frames) = source.format(output_sample_rate);
         validate_options(options)?;
+        if let Some(at) = &options.start_at {
+            at.validate(self)?;
+        }
         options.time_stretch.validate()?;
         let time_stretch_format = source.clip().map(|clip| (clip.sample_rate, clip.channels));
         let requires_transposition = options
@@ -215,7 +218,7 @@ impl AudioState {
             monitor: Some(monitor),
             bus: options.bus,
             priority: options.priority,
-            start_at: options.start_at,
+            start_at: options.start_at.clone(),
             start_frame,
             looping: loop_region.is_some(),
             loop_region,

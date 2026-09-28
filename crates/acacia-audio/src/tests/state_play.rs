@@ -35,7 +35,7 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
                     cone: Some(cone),
                     occlusion,
                     attenuation: Some(attenuation.clone()),
-                    start_at,
+                    start_at: start_at.map(Into::into),
                     ..Default::default()
                 },
             )
@@ -209,16 +209,18 @@ fn stop_at_sends_the_clock_sample_and_leaves_the_mirror_playing() {
     let voice = state.play(&clip, &PlayOptions::default()).unwrap();
     while receiver.try_recv().is_ok() {}
 
-    state.stop_at(voice, 96_000, Fade::linear(0.5)).unwrap();
+    state
+        .stop_at(voice, (96_000).into(), Fade::linear(0.5))
+        .unwrap();
 
     match receiver.recv().unwrap() {
         AudioCommand::StopVoiceAt {
             voice_id,
-            dsp_sample,
+            at: dsp_sample,
             fade,
         } => {
             assert_eq!(voice_id, voice);
-            assert_eq!(dsp_sample, 96_000);
+            assert_eq!(dsp_sample.dsp_sample(), 96_000);
             assert_eq!(fade, Fade::linear(0.5));
         }
         _ => panic!("expected a scheduled stop"),

@@ -293,7 +293,7 @@ fn a_replacement_on_a_scheduled_voice_swaps_before_it_starts_without_a_ramp() {
         &clip,
         VoiceStart {
             monitor: Some(monitor.clone()),
-            start_at: Some(1_000),
+            start_at: Some((1_000).into()),
             ..VoiceStart::default()
         },
     );

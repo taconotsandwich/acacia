@@ -41,7 +41,7 @@ pub struct PlayOptions {
     pub cone: Option<crate::DirectionalCone>,
     pub occlusion: crate::OcclusionParams,
     pub placement: Option<Placement>,
-    pub start_at: Option<u64>,
+    pub start_at: Option<crate::ScheduledTime>,
 }
 
 impl Default for PlayOptions {
