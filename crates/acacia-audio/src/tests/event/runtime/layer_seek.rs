@@ -219,7 +219,9 @@ fn pending_transitions_retire_with_scheduled_voices_even_when_reclaims_are_full(
             voice_id: VoiceId(u32::MAX),
             slot: 0,
             bypass: false,
-            effect: Some(DspEffectConfig::Gain { gain_db: 0.0 }.build(64, 2, 48_000)),
+            effect: Some(crate::dsp::chain::PreparedEffect::new(
+                DspEffectConfig::Gain { gain_db: 0.0 }.build(64, 2, 48_000),
+            )),
         };
         if h.engine.apply_command(command).is_err() {
             break;

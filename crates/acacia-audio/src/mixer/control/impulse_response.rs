@@ -171,14 +171,14 @@ impl AudioMixer {
             .try_send(AudioCommand::SetBusEffect {
                 bus,
                 slot,
-                effect: Some(effect),
+                effect: Some(crate::dsp::chain::PreparedEffect::new(effect)),
                 bypass: control.bypass,
             })
             .map_err(|command| match command {
                 AudioCommand::SetBusEffect {
                     effect: Some(effect),
                     ..
-                } => effect,
+                } => effect.into_effect(),
                 _ => unreachable!("refused command preserves its payload"),
             })
     }

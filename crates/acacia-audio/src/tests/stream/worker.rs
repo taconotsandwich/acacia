@@ -47,7 +47,9 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
         .unwrap();
     let first_generation = control.begin_generation();
     reclaim_tx
-        .push(Reclaim::Effect(Box::new(DropNotice(notice_tx.clone()))))
+        .push(Reclaim::Effect(crate::dsp::chain::PreparedEffect::new(
+            Box::new(DropNotice(notice_tx.clone())),
+        )))
         .unwrap();
     let worker_thread = notice_rx.recv_timeout(Duration::from_secs(5)).unwrap();
     assert_ne!(worker_thread, std::thread::current().id());
@@ -56,7 +58,9 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
     control.retire(first_generation);
 
     reclaim_tx
-        .push(Reclaim::Effect(Box::new(DropNotice(notice_tx.clone()))))
+        .push(Reclaim::Effect(crate::dsp::chain::PreparedEffect::new(
+            Box::new(DropNotice(notice_tx.clone())),
+        )))
         .unwrap();
     assert_eq!(
         notice_rx.recv_timeout(Duration::from_secs(5)).unwrap(),
@@ -68,7 +72,9 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
     let next = control.stream_driver(2, diagnostics, reclaim_rx).unwrap();
     assert!(Arc::ptr_eq(&weak.upgrade().unwrap(), &next));
     reclaim_tx
-        .push(Reclaim::Effect(Box::new(DropNotice(notice_tx))))
+        .push(Reclaim::Effect(crate::dsp::chain::PreparedEffect::new(
+            Box::new(DropNotice(notice_tx)),
+        )))
         .unwrap();
     assert_eq!(
         notice_rx.recv_timeout(Duration::from_secs(5)).unwrap(),

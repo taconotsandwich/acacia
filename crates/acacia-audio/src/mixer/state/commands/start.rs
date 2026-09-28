@@ -45,7 +45,6 @@ impl ActiveVoice {
             time_stretch: start.time_stretch,
             time_stretch_routes: [None, None],
             group_start: None,
-            effect_modulation: Default::default(),
             effect_tail: 0,
             key_off: false,
             modulators: start
@@ -104,9 +103,7 @@ impl ActiveVoice {
             processor.read_frame = start.start_frame;
             processor.emitted_position = start.start_frame as f64;
         }
-        voice
-            .effect_modulation
-            .sync(&mut voice.effects, &voice.modulators);
+        voice.effects.sync_modulation(&voice.modulators);
         if start.key_off {
             voice.key_off();
         }

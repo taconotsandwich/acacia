@@ -34,7 +34,7 @@ pub(crate) enum Reclaim {
         effects: crate::dsp::chain::EffectChain,
         send_automation: [crate::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
     },
-    Effect(Box<dyn crate::dsp::DspEffect>),
+    Effect(crate::dsp::chain::PreparedEffect),
     Analyzer(Box<dyn crate::mixer::analysis::AudioAnalyzer>),
     Graph(Box<crate::mixer::graph::BusGraph>),
     SourceGraph(Box<crate::source_graph::runtime::replacement::GraphReplacement>),

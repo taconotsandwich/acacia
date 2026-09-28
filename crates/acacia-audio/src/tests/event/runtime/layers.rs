@@ -372,7 +372,9 @@ fn group_backpressure_leaves_every_start_pending_until_reclamation_catches_up() 
             voice_id: VoiceId(u32::MAX),
             slot: 0,
             bypass: false,
-            effect: Some(DspEffectConfig::Gain { gain_db: 0.0 }.build(64, 2, 48_000)),
+            effect: Some(crate::dsp::chain::PreparedEffect::new(
+                DspEffectConfig::Gain { gain_db: 0.0 }.build(64, 2, 48_000),
+            )),
         };
         if h.engine.apply_command(command).is_err() {
             break;

@@ -57,7 +57,7 @@ impl AudioMixer {
         self.sender.send(AudioCommand::SetBusEffect {
             bus,
             slot,
-            effect,
+            effect: effect.map(crate::dsp::chain::PreparedEffect::new),
             bypass: false,
         })?;
         self.buses[index].effects[slot] = mirror;

@@ -223,7 +223,7 @@ impl AudioState {
         self.command_sink().send(AudioCommand::SetVoiceEffect {
             voice_id: voice,
             slot,
-            effect,
+            effect: effect.map(crate::dsp::chain::PreparedEffect::new),
             bypass: false,
         })?;
         self.tracked_voices

@@ -63,7 +63,7 @@ impl AudioState {
             let mut control = EffectControl::from_effect(effect.as_ref());
             control.bypass = preset.bypass;
             prepared.controls[slot] = Some(control);
-            prepared.chain.slots[slot] = Some(effect);
+            prepared.chain.slots[slot] = Some(crate::dsp::chain::PreparedEffect::new(effect));
             prepared.chain.bypass[slot] = preset.bypass;
         }
         Ok(prepared)

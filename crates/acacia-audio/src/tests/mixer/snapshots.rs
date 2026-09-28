@@ -169,6 +169,7 @@ fn effect_value(h: &Harness) -> f32 {
     h.engine.graph.buses[0].effects.slots[0]
         .as_ref()
         .unwrap()
+        .effect()
         .param(0)
         .and_then(|value| value.float())
         .unwrap()
@@ -191,6 +192,7 @@ fn snapshots_drive_and_restore_the_last_multiband_parameter() {
         h.engine.graph.buses[0].effects.slots[handle.slot]
             .as_ref()
             .unwrap()
+            .effect()
             .param(usize::from(index))
             .and_then(|value| value.float())
             .unwrap()

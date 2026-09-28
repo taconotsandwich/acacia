@@ -375,9 +375,7 @@ fn process_voice(
         shape.sample_rate,
         &scratch.sidechain_inputs,
     );
-    let effect_tail = voice
-        .effect_modulation
-        .tail_frames(&voice.effects, &voice.modulators);
+    let effect_tail = voice.effects.tail_frames(&voice.modulators);
     if let Some(remaining) = &mut voice.tail_remaining {
         *remaining = remaining.saturating_add(effect_tail.saturating_sub(voice.effect_tail));
         voice.effect_tail = voice.effect_tail.max(effect_tail);
@@ -415,7 +413,7 @@ fn process_voice(
             .monitor
             .as_ref()
             .map(crate::VoiceMonitor::effect_meters),
-        Some((&voice.effect_modulation, &scratch.effect_modulation)),
+        Some(&scratch.effect_modulation),
     );
     scratch.processed.resize(shape.sample_count, 0.0);
     let fade_end = (voice.state == VoiceState::Stopping)

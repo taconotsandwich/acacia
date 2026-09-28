@@ -50,6 +50,7 @@ fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
         assert!(effect.set_param(index, value));
         assert_eq!(
             effect
+                .effect()
                 .param(MultibandDynamics::HIGH_GAIN_DB)
                 .and_then(|value| value.float()),
             Some(-9.0)

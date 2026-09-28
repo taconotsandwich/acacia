@@ -96,7 +96,9 @@ pub fn delay_producer() -> Result<(), JsValue> {
                 bus: BusId(0),
                 slot: 0,
                 bypass: false,
-                effect: Some(Box::new(deadline::DeadlineProbe(true))),
+                effect: Some(acacia_audio::dsp::chain::PreparedEffect::new(Box::new(
+                    deadline::DeadlineProbe(true),
+                ))),
             })
             .map_err(|_| JsValue::from_str("audio command rejected"))
     })

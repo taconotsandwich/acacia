@@ -65,7 +65,7 @@ fn configured_impulse_waits_for_loading_then_installs_audible_convolution() {
         panic!("prepared effect command")
     };
     let mut signal = [1.0, 1.0, 0.0, 0.0];
-    effect.process(&mut signal, 2, 2, 48_000);
+    effect.processor.process(&mut signal, 2, 2, 48_000);
     for (actual, expected) in signal.into_iter().zip([0.5, 0.5, 0.25, 0.25]) {
         assert!((actual - expected).abs() < 1e-5);
     }
@@ -84,7 +84,7 @@ fn impulse_is_resampled_to_the_output_rate_before_preparation() {
         panic!("prepared effect")
     };
     let mut signal = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-    effect.process(&mut signal, 5, 2, 48_000);
+    effect.processor.process(&mut signal, 5, 2, 48_000);
     for (actual, expected) in signal
         .into_iter()
         .zip([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.0, 0.0])
@@ -128,7 +128,10 @@ fn prepared_impulse_survives_queue_backpressure_and_keeps_parameter_edits() {
     else {
         panic!("prepared effect")
     };
-    assert_eq!(effect.param(0).and_then(|value| value.float()), Some(0.5));
+    assert_eq!(
+        effect.effect().param(0).and_then(|value| value.float()),
+        Some(0.5)
+    );
 }
 
 #[test]
@@ -183,7 +186,7 @@ fn direct_impulse_assignment_respects_backpressure_and_cancels_pending_asset_loa
     };
     let mut signal = [1.0, 1.0, 0.0, 0.0];
     let operations = crate::test_allocation::measure_memory_operations(|| {
-        effect.process(&mut signal, 2, 2, 48_000)
+        effect.processor.process(&mut signal, 2, 2, 48_000)
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     for (actual, expected) in signal.into_iter().zip([0.5, 0.5, 0.25, 0.25]) {
@@ -210,7 +213,10 @@ fn direct_impulse_assignment_preserves_parameters_bypass_and_rejects_other_effec
         panic!("prepared effect")
     };
     assert!(bypass);
-    assert_eq!(effect.param(0).and_then(|value| value.float()), Some(0.25));
+    assert_eq!(
+        effect.effect().param(0).and_then(|value| value.float()),
+        Some(0.25)
+    );
     let other = mixer
         .add_effect(BusId(0), &DspEffectConfig::Gain { gain_db: 0.0 })
         .unwrap();

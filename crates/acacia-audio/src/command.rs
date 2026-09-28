@@ -333,7 +333,7 @@ pub enum AudioCommand {
     SetVoiceEffect {
         voice_id: VoiceId,
         slot: usize,
-        effect: Option<Box<dyn crate::dsp::DspEffect>>,
+        effect: Option<crate::dsp::chain::PreparedEffect>,
         bypass: bool,
     },
     SetVoiceAnalyzer {
@@ -356,7 +356,7 @@ pub enum AudioCommand {
         bus: BusId,
         slot: usize,
         bypass: bool,
-        effect: Option<Box<dyn crate::dsp::DspEffect>>,
+        effect: Option<crate::dsp::chain::PreparedEffect>,
     },
     SetBusEffectParam {
         bus: BusId,

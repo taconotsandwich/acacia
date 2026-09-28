@@ -29,11 +29,8 @@ impl MixerEngine {
                             cost.reset();
                         }
                     }
-                    voice.effect_modulation = Default::default();
                     let retired = std::mem::replace(&mut voice.effects, effects);
-                    voice
-                        .effect_modulation
-                        .sync(&mut voice.effects, &voice.modulators);
+                    voice.effects.sync_modulation(&voice.modulators);
                     retired
                 } else {
                     effects
@@ -78,11 +75,8 @@ impl MixerEngine {
                     if let Some(monitor) = &voice.monitor {
                         monitor.effect_meters()[slot].reset();
                     }
-                    voice.effect_modulation.forget_slot(slot);
                     let retired = std::mem::replace(&mut voice.effects.slots[slot], effect);
-                    voice
-                        .effect_modulation
-                        .sync(&mut voice.effects, &voice.modulators);
+                    voice.effects.sync_modulation(&voice.modulators);
                     retired
                 } else {
                     effect
@@ -116,12 +110,7 @@ impl MixerEngine {
                 ref value,
             } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {
-                    voice.effect_modulation.set_param(
-                        &mut voice.effects,
-                        slot,
-                        index,
-                        value.borrowed(),
-                    );
+                    voice.effects.set_param(slot, index, value.borrowed());
                 }
                 if matches!(value, crate::dsp::DspValue::Data(_)) {
                     self.reclaimer.defer(Reclaim::Command(command));
