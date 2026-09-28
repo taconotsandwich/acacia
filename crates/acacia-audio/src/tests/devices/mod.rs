@@ -10,6 +10,8 @@ use super::{AudioDeviceInfo, AudioDeviceKind, AudioDevices, DeviceCache, audio_d
 use crate::AudioNotice;
 
 mod changes;
+#[cfg(target_os = "macos")]
+mod macos;
 
 fn direction(channels: u16, sample_rate: u32) -> Direction {
     Direction {

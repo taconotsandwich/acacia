@@ -117,7 +117,7 @@ pub(super) fn refresh(cache: &Arc<DeviceCache>) -> Result<(), AudioError> {
     Ok(())
 }
 
-/// A thread that polls the host and stores what it finds.
+/// A thread that responds to native notifications and polls as a fallback.
 pub(super) struct Watcher {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
@@ -136,6 +136,10 @@ impl Watcher {
         let thread = std::thread::Builder::new()
             .name("acacia-audio-devices".into())
             .spawn(move || {
+                #[cfg(target_os = "macos")]
+                let _notifications = super::macos::Notifications::new(std::thread::current())
+                    .map_err(|error| eprintln!("{error}; using device polling"))
+                    .ok();
                 while !stopping.load(Ordering::Acquire) {
                     // A host that fails to answer keeps the last good list.
                     if let Ok(devices) = enumerate() {

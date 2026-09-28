@@ -1,8 +1,9 @@
 //! Audio device enumeration.
 //!
 //! [`AudioDevices`] holds a snapshot of the input and output devices the host
-//! reports. cpal has no change notification on native hosts, so a watcher
-//! thread polls at the interval the game picks; the browser has
+//! reports. A native watcher enumerates on a separate thread, with CoreAudio
+//! notifications waking it immediately on macOS and an explicit polling
+//! interval as fallback. The browser has
 //! `devicechange` and needs no polling. Every change moves a generation, and
 //! the plugin turns that into one `AudioNotice::DeviceListChanged` per change.
 
@@ -19,6 +20,8 @@ pub use change::{AudioDefaultDeviceChange, AudioDeviceListChange, AudioDeviceUpd
 
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "unknown")))]
 mod browser;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 mod native;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
@@ -186,8 +189,9 @@ impl AudioDevices {
         platform::refresh(&self.cache)
     }
 
-    /// Keep the list current. Native hosts are polled every `interval`,
-    /// starting now, on a thread of their own; the browser listens for
+    /// Keep the list current. CoreAudio changes wake enumeration immediately;
+    /// native hosts also poll every `interval` as a fallback, starting now,
+    /// on a thread of their own. The browser listens for
     /// `devicechange` and ignores the interval. Calling it again restarts
     /// the watcher.
     pub fn watch(&mut self, interval: Duration) -> Result<(), AudioError> {
