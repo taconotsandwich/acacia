@@ -1,7 +1,7 @@
 fn frame_demand_system() -> (World, impl System) {
     let mut world = World::new();
     world.register_component::<SkeletonRef>("SkeletonRef");
-    world.register_component::<Animator3D>("Animator3D");
+    world.register_enableable_component::<Animator3D>("Animator3D");
     world.insert_resource(FrameDemand::new(
         acacia_app::FrameUpdateMode::OnDemand,
         acacia_app::FrameRenderMode::OnDemand,
@@ -62,10 +62,7 @@ fn animator_parameter_change_requests_a_frame() {
             skeleton: loaded_handle(AssetId::new(), make_test_skeleton(1)),
         },
     );
-    world.add_component(
-        entity,
-        Animator3D::new(AssetId::NIL, 0, &layout),
-    );
+    world.add_component(entity, Animator3D::new(AssetId::NIL, 0, &layout));
 
     world.resource::<FrameDemand>().take_work();
     system.run(&mut world);

@@ -77,8 +77,6 @@ pub(super) fn collect_draw_lists_for_camera(
                 continue;
             }
             if !world.is_component_enabled::<MeshRenderer3D>(entity)
-                || !world.is_component_enabled::<MeshFilter3D>(entity)
-                || !world.is_component_enabled::<GlobalTransform3D>(entity)
                 || !visibility.test(entity.index())
             {
                 continue;
@@ -108,7 +106,6 @@ pub(super) fn collect_draw_lists_for_camera(
 
             let lod_level = world
                 .get_component::<LodIndex>(entity)
-                .filter(|_| world.is_component_enabled::<LodIndex>(entity))
                 .map(|l| l.0)
                 .unwrap_or(0);
             let selected_mesh = mesh_filter.lod_mesh(lod_level);
@@ -151,7 +148,6 @@ pub(super) fn collect_draw_lists_for_camera(
 
             let crossfade = world
                 .get_component::<LodCrossfade>(entity)
-                .filter(|_| world.is_component_enabled::<LodCrossfade>(entity))
                 .map(|c| c.0 != 0.0)
                 .unwrap_or(false);
             let camera_distance = transform.position.distance(job.transform.position);
@@ -230,8 +226,6 @@ pub(super) fn collect_draw_lists_for_camera(
                     continue;
                 };
                 if !world.is_component_enabled::<MeshRenderer3D>(entity)
-                    || !world.is_component_enabled::<MeshFilter3D>(entity)
-                    || !world.is_component_enabled::<GlobalTransform3D>(entity)
                     || !visibility.test(entity.index())
                 {
                     continue;
@@ -310,7 +304,6 @@ pub(super) fn collect_draw_lists_for_camera(
 
                 let crossfade = world
                     .get_component::<LodCrossfade>(entity)
-                    .filter(|_| world.is_component_enabled::<LodCrossfade>(entity))
                     .map(|c| c.0 != 0.0)
                     .unwrap_or(false);
                 let camera_distance = transform.position.distance(job.transform.position);
@@ -380,14 +373,11 @@ pub(super) fn collect_draw_lists_for_camera(
             let Some(renderer) = world.get_component::<BillboardRenderer>(entity) else {
                 continue;
             };
-            if !world.is_component_enabled::<BillboardRenderer>(entity)
-                || !world.is_component_enabled::<GlobalTransform3D>(entity)
-            {
+            if !world.is_component_enabled::<BillboardRenderer>(entity) {
                 continue;
             }
             let entity_layers = world
                 .get_component::<RenderLayers>(entity)
-                .filter(|_| world.is_component_enabled::<RenderLayers>(entity))
                 .map(|layers| *layers)
                 .unwrap_or_default();
             if !entity_layers.intersects(job.camera.culling_mask) {
@@ -442,7 +432,6 @@ pub(super) fn collect_draw_lists_for_camera(
 
             let crossfade = world
                 .get_component::<LodCrossfade>(entity)
-                .filter(|_| world.is_component_enabled::<LodCrossfade>(entity))
                 .map(|c| c.0 != 0.0)
                 .unwrap_or(false);
             let camera_distance = transform.position.distance(job.transform.position);

@@ -260,3 +260,5 @@ pub(crate) fn active_camera_position(
 #[cfg(test)]
 #[path = "tests/line_renderer/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for LineRendererData {}

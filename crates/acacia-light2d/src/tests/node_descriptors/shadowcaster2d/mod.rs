@@ -32,7 +32,7 @@ fn assert_exact_encoded_keys(value: &Value) {
 
 fn assert_decode_error(value: Value, expected_message: &str) {
     let mut world = World::new();
-    world.register_component::<ShadowCaster2D>(SCHEMA_NAME);
+    world.register_enableable_component::<ShadowCaster2D>(SCHEMA_NAME);
     let registry = registry();
     let entity = world.spawn();
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
@@ -52,7 +52,7 @@ fn assert_decode_error(value: Value, expected_message: &str) {
 #[test]
 fn descriptor_round_trips_empty_shape() {
     let mut world = World::new();
-    world.register_component::<ShadowCaster2D>("ShadowCaster2D");
+    world.register_enableable_component::<ShadowCaster2D>("ShadowCaster2D");
     let mut registry = NodeComponentRegistry::new();
     register_shadow_caster2d_descriptor(&mut registry);
 
@@ -73,7 +73,7 @@ fn descriptor_round_trips_empty_shape() {
 #[test]
 fn descriptor_round_trips_polygon() {
     let mut world = World::new();
-    world.register_component::<ShadowCaster2D>("ShadowCaster2D");
+    world.register_enableable_component::<ShadowCaster2D>("ShadowCaster2D");
     let mut registry = NodeComponentRegistry::new();
     register_shadow_caster2d_descriptor(&mut registry);
 
@@ -108,7 +108,7 @@ fn descriptor_round_trips_the_complete_authored_value() {
         point(Value::Float(0.0), Value::Float(-4.0)),
     ]));
     let mut world = World::new();
-    world.register_component::<ShadowCaster2D>(SCHEMA_NAME);
+    world.register_enableable_component::<ShadowCaster2D>(SCHEMA_NAME);
     let registry = registry();
     let entity = world.spawn();
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
@@ -131,7 +131,7 @@ fn descriptor_round_trips_the_complete_authored_value() {
 #[test]
 fn empty_table_decodes_to_the_exact_authored_default() {
     let mut world = World::new();
-    world.register_component::<ShadowCaster2D>(SCHEMA_NAME);
+    world.register_enableable_component::<ShadowCaster2D>(SCHEMA_NAME);
     let registry = registry();
     let entity = world.spawn();
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
@@ -155,7 +155,7 @@ fn integer_coordinates_decode_as_floats() {
         Value::Integer(3),
     )]));
     let mut world = World::new();
-    world.register_component::<ShadowCaster2D>(SCHEMA_NAME);
+    world.register_enableable_component::<ShadowCaster2D>(SCHEMA_NAME);
     let registry = registry();
     let entity = world.spawn();
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();

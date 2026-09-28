@@ -434,3 +434,5 @@ pub struct RagdollMapping {
 #[cfg(test)]
 #[path = "tests/components/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Animator3D {}

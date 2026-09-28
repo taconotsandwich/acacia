@@ -329,3 +329,5 @@ mod exposure_tests;
 #[cfg(test)]
 #[path = "tests/camera3d/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Camera3D {}

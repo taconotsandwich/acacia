@@ -16,7 +16,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<TrailRendererData>("TrailRendererData");
+    world.register_enableable_component::<TrailRendererData>("TrailRendererData");
     world
 }
 

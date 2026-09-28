@@ -89,3 +89,5 @@ impl Default for ColliderProps2D {
 #[cfg(test)]
 #[path = "../tests/components/collider/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Collider2D {}

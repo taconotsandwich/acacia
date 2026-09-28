@@ -83,3 +83,5 @@ impl Default for CharacterController2D {
 #[cfg(test)]
 #[path = "../tests/components/character/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for CharacterController2D {}

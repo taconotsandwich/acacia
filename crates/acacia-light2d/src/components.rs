@@ -190,3 +190,11 @@ pub struct LightViewport2D {
 }
 
 impl Resource for LightViewport2D {}
+
+impl acacia_ecs::EnableableComponent for AmbientLight2D {}
+
+impl acacia_ecs::EnableableComponent for DirectionalLight2D {}
+
+impl acacia_ecs::EnableableComponent for PointLight2D {}
+
+impl acacia_ecs::EnableableComponent for ShadowCaster2D {}

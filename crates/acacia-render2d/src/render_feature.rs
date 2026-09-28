@@ -237,13 +237,9 @@ pub(crate) fn collect_sprites_into(
         );
 
         for (_, entity) in table.rows(Active) {
-            if !world.is_component_enabled::<SpriteRenderer>(entity)
-                || !world.is_component_enabled::<GlobalTransform2D>(entity)
-            {
+            if !world.is_component_enabled::<SpriteRenderer>(entity) {
                 continue;
             }
-            let has_ysort = has_ysort && world.is_component_enabled::<YSort>(entity);
-            let has_iso = has_iso && world.is_component_enabled::<IsometricSort>(entity);
             let Some(renderer) = world
                 .get_component_with_id(entity, renderer_tid)
                 .map(|renderer| renderer.clone())
@@ -272,7 +268,7 @@ pub(crate) fn collect_sprites_into(
             };
 
             // Effective world position (with parallax offset, if present).
-            let parallax = if has_parallax && world.is_component_enabled::<ParallaxOffset>(entity) {
+            let parallax = if has_parallax {
                 world
                     .get_component_with_id(entity, parallax_tid)
                     .map(|offset| *offset)

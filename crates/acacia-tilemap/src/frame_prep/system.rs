@@ -233,9 +233,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
             continue;
         }
         for (_, entity) in table.rows(Active) {
-            if !world.is_component_enabled::<Tilemap2D>(entity)
-                || !world.is_component_enabled::<GlobalTransform2D>(entity)
-            {
+            if !world.is_component_enabled::<Tilemap2D>(entity) {
                 continue;
             }
             let Some(transform) = world.get_component_with_id(entity, transform_tid) else {

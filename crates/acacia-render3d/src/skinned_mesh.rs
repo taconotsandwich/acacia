@@ -214,3 +214,5 @@ fn collect_used_joints(influences: &[SkinInfluence]) -> Vec<u16> {
 #[cfg(test)]
 #[path = "tests/skinned_mesh/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for SkinnedMeshRenderer3D {}

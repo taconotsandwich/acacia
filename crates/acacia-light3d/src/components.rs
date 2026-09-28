@@ -90,3 +90,9 @@ impl Default for SpotLight3D {
 #[cfg(test)]
 #[path = "tests/components/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for DirectionalLight3D {}
+
+impl acacia_ecs::EnableableComponent for PointLight3D {}
+
+impl acacia_ecs::EnableableComponent for SpotLight3D {}

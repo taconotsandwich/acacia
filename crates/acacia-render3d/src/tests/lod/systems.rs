@@ -8,7 +8,7 @@ fn make_lod_world() -> acacia_ecs::World {
     use crate::visibility::VisibilityBitset3D;
 
     let mut world = acacia_ecs::World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<LodIndex>("LodIndex");
@@ -128,8 +128,8 @@ fn run_lod_select(world: &mut acacia_ecs::World) {
 /// requested pixel size.
 #[cfg(test)]
 fn insert_frame_target(world: &mut acacia_ecs::World, width: u32, height: u32) {
-    use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
     use acacia_gpu::TextureHandle;
+    use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
 
     world.insert_resource(FrameTarget::imported(
         FrameTargetKind::Swapchain,

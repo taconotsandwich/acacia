@@ -139,15 +139,16 @@ fn install_render3d_domain(app: &mut App) {
         app.add_resource(LodConfig::default());
     }
 
-    app.world.register_component::<Camera3D>("Camera3D");
+    app.world
+        .register_enableable_component::<Camera3D>("Camera3D");
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
     app.world
-        .register_component::<MeshRenderer3D>("MeshRenderer3D");
+        .register_enableable_component::<MeshRenderer3D>("MeshRenderer3D");
     app.world
-        .register_component::<BillboardRenderer>("BillboardRenderer");
+        .register_enableable_component::<BillboardRenderer>("BillboardRenderer");
     app.world
-        .register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
-    app.world.register_component::<Decal>("Decal");
+        .register_enableable_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    app.world.register_enableable_component::<Decal>("Decal");
     app.world.register_component::<LodIndex>("LodIndex");
     app.world.register_component::<LodCrossfade>("LodCrossfade");
 

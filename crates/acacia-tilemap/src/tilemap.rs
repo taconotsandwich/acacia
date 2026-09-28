@@ -419,3 +419,5 @@ fn cell_count(size: UVec2) -> usize {
 #[cfg(test)]
 #[path = "tests/tilemap/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Tilemap2D {}

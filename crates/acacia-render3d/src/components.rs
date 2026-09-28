@@ -230,3 +230,7 @@ fn billboard_indices(quad_count: usize) -> Vec<u32> {
 #[cfg(test)]
 #[path = "tests/components/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for BillboardRenderer {}
+
+impl acacia_ecs::EnableableComponent for MeshRenderer3D {}

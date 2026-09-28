@@ -172,14 +172,8 @@ pub(crate) fn collect_interpolation_toggles_into(
                 Some(r) => *r,
                 None => continue,
             };
-            if table.has_component(prev_tid)
-                && !world.is_component_enabled::<PrevGlobalTransform2D>(entity)
-            {
-                continue;
-            }
             let gt = world
                 .get_component::<GlobalTransform2D>(entity)
-                .filter(|_| world.is_component_enabled::<GlobalTransform2D>(entity))
                 .map(|transform| *transform)
                 .unwrap_or_else(GlobalTransform2D::identity);
             if needs_init || rb.interpolation == Interpolation2D::Interpolate {

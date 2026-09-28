@@ -28,8 +28,8 @@ use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<Rigidbody2D>("Rigidbody2D");
-    world.register_component::<Collider2D>("Collider2D");
+    world.register_enableable_component::<Rigidbody2D>("Rigidbody2D");
+    world.register_enableable_component::<Collider2D>("Collider2D");
     world.insert_resource(ForceBuffer2D::default());
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
         // No case here creates a physics world, so the factory is never called.

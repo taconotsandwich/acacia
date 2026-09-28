@@ -220,7 +220,7 @@ fn trail_update_clears_partial_when_boundary_reaches_oldest_point() {
 #[test]
 fn system_autodestructs_after_recorded_points_expire() {
     let mut world = World::new();
-    world.register_component::<TrailRendererData>("TrailRenderer3D");
+    world.register_enableable_component::<TrailRendererData>("TrailRenderer3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.insert_resource(Time::default());
     std::thread::sleep(std::time::Duration::from_millis(2));
@@ -257,7 +257,7 @@ fn system_autodestructs_after_recorded_points_expire() {
 #[test]
 fn system_skips_disabled_trails() {
     let mut world = World::new();
-    world.register_component::<TrailRendererData>("TrailRenderer3D");
+    world.register_enableable_component::<TrailRendererData>("TrailRenderer3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.insert_resource(Time::default());
     let entity = world.spawn();
@@ -296,7 +296,7 @@ fn clear_removes_ring_and_partial_points() {
 #[test]
 fn system_samples_transform_position() {
     let mut world = World::new();
-    world.register_component::<TrailRendererData>("TrailRenderer3D");
+    world.register_enableable_component::<TrailRendererData>("TrailRenderer3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let entity = world.spawn();
     world.add_component(entity, TrailRendererData::default());
@@ -320,7 +320,7 @@ fn system_samples_transform_position() {
 #[test]
 fn system_autodestructs_empty_non_emitting_trail() {
     let mut world = World::new();
-    world.register_component::<TrailRendererData>("TrailRenderer3D");
+    world.register_enableable_component::<TrailRendererData>("TrailRenderer3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let entity = world.spawn();
     world.add_component(
@@ -525,7 +525,7 @@ fn clear_resets_subframe_sampling_state() {
 #[test]
 fn deactivation_drops_recorded_points_and_inactive_trails_stop_sampling() {
     let mut world = World::new();
-    world.register_component::<TrailRendererData>("TrailRenderer3D");
+    world.register_enableable_component::<TrailRendererData>("TrailRenderer3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let entity = world.spawn();
     world.add_component(entity, TrailRendererData::default());

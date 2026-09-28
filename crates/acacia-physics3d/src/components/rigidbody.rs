@@ -40,3 +40,5 @@ impl Default for Rigidbody3D {
 #[cfg(test)]
 #[path = "../tests/components/rigidbody/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Rigidbody3D {}

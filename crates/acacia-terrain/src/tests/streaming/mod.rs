@@ -30,7 +30,7 @@ fn terrain_with(grid: UVec2, tile_world_size: f32, config: StreamingConfig) -> T
 }
 
 fn register(world: &mut World) {
-    world.register_component::<Terrain3D>("Terrain3D");
+    world.register_enableable_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<Children>("Children");
     world.register_component::<acacia_ecs::hierarchy::Parent>("Parent");

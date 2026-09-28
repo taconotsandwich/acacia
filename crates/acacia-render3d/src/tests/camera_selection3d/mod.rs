@@ -3,7 +3,7 @@ use acacia_render::camera::CameraRenderType;
 
 fn world() -> World {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world
 }
@@ -116,8 +116,11 @@ fn render_camera_falls_back_when_drawn_components_are_disabled() {
     world.set_component_enabled::<Camera3D>(drawn, false);
     assert_eq!(render_entity(&world), Some(main));
     world.set_component_enabled::<Camera3D>(drawn, true);
-    world.set_component_enabled::<GlobalTransform3D>(drawn, false);
-    assert_eq!(render_entity(&world), Some(main));
-    world.set_component_enabled::<GlobalTransform3D>(drawn, true);
+    assert!(!world.set_instance_enabled_by_id(
+        drawn,
+        acacia_core::ComponentTypeId::of::<GlobalTransform3D>(),
+        0,
+        false
+    ));
     assert_eq!(render_entity(&world), Some(drawn));
 }

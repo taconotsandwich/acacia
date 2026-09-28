@@ -9,7 +9,7 @@ fn material_artifact(source: &str) -> Vec<u8> {
 
 fn world_with_material_renderer(material_id: AssetId) -> World {
     let mut world = World::new();
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_enableable_component::<MeshRenderer3D>("MeshRenderer3D");
     world.insert_resource(MaterialStore::new());
     let entity = world.spawn();
     world.add_component(

@@ -100,3 +100,5 @@ pub struct Joint2D {
 #[cfg(test)]
 #[path = "../tests/components/joint/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Joint2D {}

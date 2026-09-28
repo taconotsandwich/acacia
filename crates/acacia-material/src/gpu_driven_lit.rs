@@ -473,8 +473,12 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
             continue;
         };
         if !world.is_component_enabled::<MeshRenderer3D>(entity)
-            || !world.is_component_enabled::<MeshFilter3D>(entity)
-            || !world.is_component_enabled::<GlobalTransform3D>(entity)
+            || !world
+                .has_component_by_id(entity, acacia_core::ComponentTypeId::of::<MeshFilter3D>())
+            || !world.has_component_by_id(
+                entity,
+                acacia_core::ComponentTypeId::of::<GlobalTransform3D>(),
+            )
             || !visibility.test(entity.index())
         {
             continue;
@@ -527,7 +531,6 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
 
             let level = world
                 .get_component::<LodIndex>(entity)
-                .filter(|_| world.is_component_enabled::<LodIndex>(entity))
                 .map(|l| l.0)
                 .unwrap_or(0);
             let gpu_mesh = cached_lod_gpu_mesh(&mesh_filter, level, &mesh_gpu_store)?;

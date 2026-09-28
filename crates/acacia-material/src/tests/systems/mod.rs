@@ -101,7 +101,7 @@ fn render3d_pipeline_system_noop_without_gpu() {
 #[test]
 fn active_camera_viewport_uses_highest_priority_camera() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let low = world.spawn();
@@ -151,7 +151,7 @@ fn active_camera_viewport_uses_highest_priority_camera() {
 #[test]
 fn active_camera_output_carries_render_texture_handle() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let camera = world.spawn();
@@ -171,7 +171,7 @@ fn active_camera_output_carries_render_texture_handle() {
 #[test]
 fn camera_render_jobs_are_sorted_by_priority() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     for priority in [5, -1, 10] {
@@ -196,7 +196,7 @@ fn camera_render_jobs_are_sorted_by_priority() {
 #[test]
 fn camera_render_jobs_render_overlay_stack_after_base() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let base = world.spawn();
@@ -241,7 +241,7 @@ fn camera_render_jobs_render_overlay_stack_after_base() {
 #[test]
 fn camera_render_jobs_skip_unstacked_overlay_camera() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let overlay = world.spawn();
@@ -262,7 +262,7 @@ fn camera_render_jobs_skip_unstacked_overlay_camera() {
 #[test]
 fn active_camera_output_uses_solid_clear_color() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let camera = world.spawn();
@@ -293,7 +293,7 @@ fn active_camera_output_uses_solid_clear_color() {
 #[test]
 fn active_camera_output_draws_skybox_only_for_skybox_clear() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let camera = world.spawn();
@@ -318,7 +318,7 @@ fn active_camera_output_draws_skybox_only_for_skybox_clear() {
 #[test]
 fn active_camera_output_honors_depth_only_and_dont_clear() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let depth_only = world.spawn();

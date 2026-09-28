@@ -10,7 +10,7 @@ mod tests {
     use acacia_loader::Handle;
 
     fn register(world: &mut World) {
-        world.register_component::<Terrain3D>("Terrain3D");
+        world.register_enableable_component::<Terrain3D>("Terrain3D");
         world.register_component::<TerrainTile>("TerrainTile");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
@@ -54,13 +54,8 @@ mod tests {
             detail_density: vec![0u8; (resolution * resolution) as usize],
             normal_map: Vec::new(),
         };
-        rebuild_derived_tile_data(
-            &mut tile,
-            HeightmapFormat::R16Unorm,
-            (0.0, 10.0),
-            64.0,
-        )
-        .expect("derive fixture data");
+        rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, (0.0, 10.0), 64.0)
+            .expect("derive fixture data");
         tile
     }
 
@@ -218,7 +213,8 @@ mod tests {
             let prefix = dir.path().join("tile").to_string_lossy().into_owned();
             let mut world = World::new();
             register(&mut world);
-            let terrain_entity = spawn_terrain(&mut world, prefix.clone(), /* auto_save */ true);
+            let terrain_entity =
+                spawn_terrain(&mut world, prefix.clone(), /* auto_save */ true);
             let original = small_tile(UVec2::new(0, 0), u16::MAX / 2);
             spawn_active_tile(
                 &mut world,

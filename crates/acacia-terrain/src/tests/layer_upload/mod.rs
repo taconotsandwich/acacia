@@ -3,7 +3,7 @@ use acacia_core::AssetId;
 use acacia_ecs::world::World;
 
 fn register_components(world: &mut World) {
-    world.register_component::<Terrain3D>("Terrain3D");
+    world.register_enableable_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
 }
 

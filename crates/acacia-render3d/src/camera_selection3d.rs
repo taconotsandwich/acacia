@@ -58,9 +58,7 @@ pub fn render_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransfo
         .get_resource::<CurrentRenderCamera>()
         .and_then(|current| current.entity)
         .filter(|&entity| {
-            world.is_active_in_hierarchy(entity)
-                && world.is_component_enabled::<Camera3D>(entity)
-                && world.is_component_enabled::<GlobalTransform3D>(entity)
+            world.is_active_in_hierarchy(entity) && world.is_component_enabled::<Camera3D>(entity)
         })
         .and_then(|entity| {
             let camera = world.get_component::<Camera3D>(entity)?;

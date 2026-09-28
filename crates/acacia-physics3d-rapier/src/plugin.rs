@@ -65,12 +65,14 @@ impl Plugin for PhysicsPlugin3D {
             return;
         }
 
-        app.world.register_component::<Collider3D>("Collider3D");
+        app.world
+            .register_enableable_component::<Collider3D>("Collider3D");
         app.world
             .register_component::<ColliderProps3D>("ColliderProps3D");
-        app.world.register_component::<Rigidbody3D>("Rigidbody3D");
         app.world
-            .register_component::<CharacterController3D>("CharacterController3D");
+            .register_enableable_component::<Rigidbody3D>("Rigidbody3D");
+        app.world
+            .register_enableable_component::<CharacterController3D>("CharacterController3D");
 
         if let Err(err) = Self::try_register_node_components(app) {
             tracing::warn!("{err}");

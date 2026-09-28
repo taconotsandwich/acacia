@@ -218,11 +218,6 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
 
     let entities = world.entities(Active).collect::<Vec<_>>();
     for entity in entities {
-        if !world.is_component_enabled::<GlobalTransform3D>(entity)
-            || !world.is_component_enabled::<MeshFilter3D>(entity)
-        {
-            continue;
-        }
         let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
             continue;
         };
@@ -231,7 +226,6 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
         };
         let entity_layers = world
             .get_component::<RenderLayers>(entity)
-            .filter(|_| world.is_component_enabled::<RenderLayers>(entity))
             .map(|layers| *layers)
             .unwrap_or_default();
         if !entity_layers.intersects(job.camera.culling_mask) {

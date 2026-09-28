@@ -155,7 +155,7 @@ fn staged_boot_app(script_name: &str) -> (App, acacia_core::Entity, tempfile::Te
     // here is a physics world. `register_component` is idempotent.
     #[cfg(all(feature = "scripting-rs", feature = "acacia-physics3d"))]
     app.world
-        .register_component::<acacia_physics3d::Rigidbody3D>("Rigidbody3D");
+        .register_enableable_component::<acacia_physics3d::Rigidbody3D>("Rigidbody3D");
     acacia_scripting_core::PendingScriptFields::register(&mut app.world);
     let entity = app.world.spawn();
     let mut pending = acacia_scripting_core::PendingScriptFields::default();

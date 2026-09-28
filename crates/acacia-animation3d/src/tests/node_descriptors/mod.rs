@@ -213,7 +213,7 @@ fn animation_descriptors_write_runtime_components() {
     let mut world = World::new();
     world.register_component::<SkeletonRef>("SkeletonRef");
     world.register_component::<SkinRef>("SkinRef");
-    world.register_component::<Animator3D>("Animator3D");
+    world.register_enableable_component::<Animator3D>("Animator3D");
     world.register_component::<PoseOutput>("PoseOutput");
     world.register_component::<SkinningData>("SkinningData");
     world.register_component::<TransformAnimationTarget3D>("TransformAnimationTarget3D");

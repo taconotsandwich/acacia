@@ -100,3 +100,5 @@ impl Component for Joint3D {
 #[cfg(test)]
 #[path = "../tests/components/joint/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Joint3D {}

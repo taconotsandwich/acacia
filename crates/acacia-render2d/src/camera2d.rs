@@ -320,3 +320,5 @@ pub fn active_camera2d_clear_color(
 #[cfg(test)]
 #[path = "tests/camera2d/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Camera2D {}

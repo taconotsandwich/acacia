@@ -4,7 +4,7 @@ use std::f32::consts::FRAC_PI_2;
 
 fn cloth_world() -> World {
     let mut world = World::new();
-    world.register_component::<ClothData>("Cloth");
+    world.register_enableable_component::<ClothData>("Cloth");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world
 }

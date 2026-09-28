@@ -270,9 +270,7 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
         let Some(decal) = world.get_component::<Decal>(entity) else {
             continue;
         };
-        if !world.is_component_enabled::<Decal>(entity)
-            || !world.is_component_enabled::<GlobalTransform3D>(entity)
-        {
+        if !world.is_component_enabled::<Decal>(entity) {
             continue;
         }
         if decal.layer_mask == 0 {
@@ -280,7 +278,6 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
         }
         let entity_layers = world
             .get_component::<RenderLayers>(entity)
-            .filter(|_| world.is_component_enabled::<RenderLayers>(entity))
             .map(|layers| *layers)
             .unwrap_or_default();
         if !entity_layers.intersects(decal.layer_mask)

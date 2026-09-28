@@ -216,7 +216,7 @@ fn camera_authored_default_is_unchanged() {
 #[test]
 fn camera_orthographic_framing_round_trips() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
@@ -275,7 +275,7 @@ fn camera_orthographic_framing_round_trips() {
 #[test]
 fn camera_rejects_invalid_priority() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
@@ -322,7 +322,7 @@ fn culling_mask_field_uses_render_layer_metadata() {
 #[test]
 fn camera_clear_mode_rejects_unknown_value() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
@@ -344,7 +344,7 @@ fn camera_clear_mode_rejects_unknown_value() {
 #[test]
 fn camera_projection_type_rejects_unknown_value() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
@@ -366,7 +366,7 @@ fn camera_projection_type_rejects_unknown_value() {
 #[test]
 fn camera_output_metadata_round_trips() {
     let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 

@@ -239,3 +239,11 @@ impl acacia_ecs::Component for AudioListener2D {
 #[cfg(test)]
 #[path = "tests/components/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for AudioListener2D {}
+
+impl acacia_ecs::EnableableComponent for AudioListener3D {}
+
+impl acacia_ecs::EnableableComponent for AudioSource2D {}
+
+impl acacia_ecs::EnableableComponent for AudioSource3D {}

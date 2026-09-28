@@ -163,7 +163,7 @@ fn disabled_camera_not_selected() {
     };
 
     let mut world = acacia_ecs::World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let entity = world.spawn();
     world.add_component(entity, camera);
@@ -222,7 +222,7 @@ fn cull_world() -> (acacia_ecs::World, acacia_core::Entity, acacia_core::Entity)
     use crate::components::MeshFilter3D;
 
     let mut world = acacia_ecs::World::new();
-    world.register_component::<Camera3D>("Camera3D");
+    world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.insert_resource(VisibilityBitset3D::new());

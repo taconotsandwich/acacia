@@ -350,7 +350,7 @@ mod tests {
         // The upload walk must tolerate an emitter whose effect has not loaded
         // yet (or has no asset server at all) and simply ask for nothing.
         let mut world = World::new();
-        world.register_component::<ParticleSystem3D>("ParticleSystem3D");
+        world.register_enableable_component::<ParticleSystem3D>("ParticleSystem3D");
         let entity = world.spawn();
         world.add_component(
             entity,

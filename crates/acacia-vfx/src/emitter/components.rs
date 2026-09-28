@@ -124,6 +124,8 @@ macro_rules! define_emitter {
             sub_emitters: Vec<crate::sub_emitter::SubEmitterState<$vec>>,
         }
 
+        impl acacia_ecs::EnableableComponent for $name {}
+
         impl Default for $name {
             fn default() -> Self {
                 Self::from_authored(

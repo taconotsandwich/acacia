@@ -27,7 +27,7 @@ fn default_constants_match_spec() {
 #[test]
 fn camera2d_sources_into_collects_enabled_camera_sources() {
     let mut world = acacia_ecs::World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     let disabled = world.spawn();
     let enabled = world.spawn();
     world.add_component(
@@ -64,7 +64,7 @@ fn camera2d_sources_into_collects_enabled_camera_sources() {
 #[test]
 fn collect_camera_sources_uses_registered_camera2d_provider() {
     let mut world = acacia_ecs::World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     world.insert_resource(acacia_render::CameraSourceProviders::new());
     world
         .resource_mut::<acacia_render::CameraSourceProviders>()

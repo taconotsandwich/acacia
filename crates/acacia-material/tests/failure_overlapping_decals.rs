@@ -68,7 +68,7 @@ fn two_overlapping_same_priority_decals_have_deterministic_order() {
     // registration order. The tiebreak must be spawn order.
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<Decal>("Decal");
+    world.register_enableable_component::<Decal>("Decal");
 
     let first_idx = spawn_decal_at(&mut world, Vec3::ZERO, 0, DecalChannels::ALBEDO);
     let second_idx = spawn_decal_at(&mut world, Vec3::ZERO, 0, DecalChannels::ALBEDO);
@@ -99,7 +99,7 @@ fn collect_render_order_is_stable_across_repeated_runs() {
     // observe the ordering directly via the documented sort key.
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<Decal>("Decal");
+    world.register_enableable_component::<Decal>("Decal");
 
     let a = spawn_decal_at(&mut world, Vec3::ZERO, 0, DecalChannels::ALBEDO);
     let b = spawn_decal_at(&mut world, Vec3::ZERO, 0, DecalChannels::NORMAL);
@@ -130,7 +130,7 @@ fn collect_render_order_is_stable_across_repeated_runs() {
 fn spawning_overlapping_same_priority_decals_does_not_panic() {
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<Decal>("Decal");
+    world.register_enableable_component::<Decal>("Decal");
 
     // Spawn many overlapping decals with identical position+priority. If the
     // sort key were not total (e.g. just `priority`), this would expose

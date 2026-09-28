@@ -46,3 +46,5 @@ pub struct UICanvas {
     pub depth_test: bool,
     pub face_camera: bool,
 }
+
+impl acacia_ecs::EnableableComponent for UICanvas {}

@@ -19,9 +19,9 @@ fn light_upload_world() -> Option<World> {
 
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<DirectionalLight3D>("DirectionalLight3D");
-    world.register_component::<PointLight3D>("PointLight3D");
-    world.register_component::<SpotLight3D>("SpotLight3D");
+    world.register_enableable_component::<DirectionalLight3D>("DirectionalLight3D");
+    world.register_enableable_component::<PointLight3D>("PointLight3D");
+    world.register_enableable_component::<SpotLight3D>("SpotLight3D");
     world.insert_resource(gpu);
     world.insert_resource(buffers);
     world.insert_resource(FrameUploadBatch::new());

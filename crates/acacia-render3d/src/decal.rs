@@ -106,3 +106,5 @@ impl Default for Decal {
 #[cfg(test)]
 #[path = "tests/decal/mod.rs"]
 mod tests;
+
+impl acacia_ecs::EnableableComponent for Decal {}

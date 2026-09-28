@@ -73,7 +73,7 @@ fn world_text_atlas_growth_refreshes_cached_dom_and_generated_glyphs_before_pain
         )
     };
     let initial_width = world.resource::<GlyphAtlas>().width();
-    world.register_component::<crate::TextRenderer>("TextRenderer");
+    world.register_enableable_component::<crate::TextRenderer>("TextRenderer");
     for (text, font_size) in [("Early", 24.0), (ATLAS_GROWTH_GLYPHS, 384.0)] {
         let label = world.spawn();
         world.add_component(

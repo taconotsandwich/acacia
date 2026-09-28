@@ -187,13 +187,7 @@ pub fn writeback_2d_exclusive(world: &mut World) {
     for (entity, new_global, new_local, new_prev) in scratch.snapshots.iter().copied() {
         world.add_component(entity, new_global);
         world.add_component(entity, new_local);
-        if world
-            .get_component::<PrevGlobalTransform2D>(entity)
-            .is_none()
-            || world.is_component_enabled::<PrevGlobalTransform2D>(entity)
-        {
-            world.add_component(entity, new_prev);
-        }
+        world.add_component(entity, new_prev);
     }
     world.insert_resource(scratch);
 }
@@ -210,12 +204,7 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
             continue;
         }
         for (_, entity) in table.rows(Active) {
-            if !world.is_component_enabled::<Rigidbody2D>(entity)
-                || (world.get_component::<LocalTransform2D>(entity).is_some()
-                    && !world.is_component_enabled::<LocalTransform2D>(entity))
-                || (world.get_component::<GlobalTransform2D>(entity).is_some()
-                    && !world.is_component_enabled::<GlobalTransform2D>(entity))
-            {
+            if !world.is_component_enabled::<Rigidbody2D>(entity) {
                 continue;
             }
             let rb = match world.get_component::<Rigidbody2D>(entity) {
@@ -242,10 +231,7 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
                 scale: prev_gt.scale,
             };
 
-            let parent_entity = world
-                .get_component::<Parent>(entity)
-                .filter(|_| world.is_component_enabled::<Parent>(entity))
-                .map(|p| p.0);
+            let parent_entity = world.get_component::<Parent>(entity).map(|p| p.0);
             let new_local = if let Some(pe) = parent_entity {
                 if let Some((parent_pos, parent_rot)) = w.body_pose(pe) {
                     let (position, rotation) =
@@ -255,11 +241,9 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
                         rotation,
                         scale: prev_gt.scale,
                     }
-                } else if let Some(parent_global) =
-                    world.get_component::<GlobalTransform2D>(pe).filter(|_| {
-                        world.is_active_in_hierarchy(pe)
-                            && world.is_component_enabled::<GlobalTransform2D>(pe)
-                    })
+                } else if let Some(parent_global) = world
+                    .get_component::<GlobalTransform2D>(pe)
+                    .filter(|_| world.is_active_in_hierarchy(pe))
                 {
                     let (position, rotation) =
                         local_from_parent_global(&parent_global, world_pos, world_angle);

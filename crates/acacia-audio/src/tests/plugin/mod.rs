@@ -30,7 +30,7 @@ fn test_audio_state() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>)
 fn setup_app() -> (App, crossbeam_channel::Receiver<AudioCommand>) {
     let mut app = App::new();
     app.world
-        .register_component::<AudioSource3D>("AudioSource3D");
+        .register_enableable_component::<AudioSource3D>("AudioSource3D");
     app.world
         .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
     let (state, rx) = test_audio_state();
@@ -303,7 +303,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
 fn cleanup_noop_without_audio_state() {
     let mut app = App::new();
     app.world
-        .register_component::<AudioSource3D>("AudioSource3D");
+        .register_enableable_component::<AudioSource3D>("AudioSource3D");
     app.add_resource(AudioCleanupScratch::default());
     app.add_system(Phase::LateUpdate, audio_source_cleanup);
     app.update();
@@ -451,7 +451,7 @@ fn cleanup_noop_for_live_entities() {
 fn spatial_update_sends_component_runtime_properties() {
     let mut app = App::new();
     app.world
-        .register_component::<AudioSource3D>("AudioSource3D");
+        .register_enableable_component::<AudioSource3D>("AudioSource3D");
     app.world
         .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
     let (state, rx) = test_audio_state();

@@ -176,7 +176,7 @@ fn culling_mask_field_uses_render_layer_metadata() {
 #[test]
 fn descriptor_round_trips() {
     let mut world = World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
     register_camera2d_descriptor(&mut registry);
 
@@ -217,7 +217,7 @@ fn descriptor_round_trips() {
 #[test]
 fn unknown_clear_mode_reads_as_solid_color() {
     let mut world = World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
     register_camera2d_descriptor(&mut registry);
 
@@ -240,7 +240,7 @@ fn unknown_clear_mode_reads_as_solid_color() {
 #[test]
 fn absent_group_keys_decode_to_their_own_defaults() {
     let mut world = World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
     register_camera2d_descriptor(&mut registry);
 
@@ -258,7 +258,7 @@ fn absent_group_keys_decode_to_their_own_defaults() {
 #[test]
 fn camera_rejects_invalid_zoom() {
     let mut world = World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
     register_camera2d_descriptor(&mut registry);
 

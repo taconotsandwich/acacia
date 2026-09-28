@@ -28,7 +28,7 @@ use acacia_terrain::{
 use glam::UVec2;
 
 fn register_components(world: &mut World) {
-    world.register_component::<Terrain3D>("Terrain3D");
+    world.register_enableable_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");

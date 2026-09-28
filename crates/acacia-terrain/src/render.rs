@@ -213,10 +213,7 @@ fn draw_terrain_passes(
                 table
                     .rows(Active)
                     .map(|(_, entity)| entity)
-                    .filter(|entity| {
-                        world.is_component_enabled::<Terrain3D>(*entity)
-                            && world.is_component_enabled::<TerrainGpuStorage>(*entity)
-                    }),
+                    .filter(|entity| world.is_component_enabled::<Terrain3D>(*entity)),
             );
         }
     }

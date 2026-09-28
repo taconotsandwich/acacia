@@ -45,9 +45,11 @@ pub struct LightPlugin3D;
 impl Plugin for LightPlugin3D {
     fn build(&self, app: &mut App) {
         app.world
-            .register_component::<DirectionalLight3D>("DirectionalLight3D");
-        app.world.register_component::<PointLight3D>("PointLight3D");
-        app.world.register_component::<SpotLight3D>("SpotLight3D");
+            .register_enableable_component::<DirectionalLight3D>("DirectionalLight3D");
+        app.world
+            .register_enableable_component::<PointLight3D>("PointLight3D");
+        app.world
+            .register_enableable_component::<SpotLight3D>("SpotLight3D");
         app.world
             .register_component::<ShadowCaster3D>("ShadowCaster3D");
 

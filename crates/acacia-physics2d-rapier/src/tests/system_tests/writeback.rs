@@ -19,7 +19,7 @@ use crate::backend::RapierBackend2D;
 #[test]
 fn writeback_scratch_reuses_snapshot_capacity() {
     let mut world = World::new();
-    world.register_component::<Rigidbody2D>("Rigidbody2D");
+    world.register_enableable_component::<Rigidbody2D>("Rigidbody2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.register_component::<LocalTransform2D>("LocalTransform2D");
     world.register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");

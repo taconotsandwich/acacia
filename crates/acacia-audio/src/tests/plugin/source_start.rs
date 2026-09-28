@@ -6,9 +6,9 @@ use acacia_loader::Handle;
 fn setup(capacity: usize) -> (App, crossbeam_channel::Receiver<AudioCommand>) {
     let mut app = App::new();
     app.world
-        .register_component::<AudioSource2D>("AudioSource2D");
+        .register_enableable_component::<AudioSource2D>("AudioSource2D");
     app.world
-        .register_component::<AudioSource3D>("AudioSource3D");
+        .register_enableable_component::<AudioSource3D>("AudioSource3D");
     let (tx, rx) = crossbeam_channel::bounded(capacity);
     app.add_resource(AudioState::new(tx, &AudioConfig::default()));
     install(&mut app);
