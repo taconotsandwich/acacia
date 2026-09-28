@@ -3,7 +3,7 @@ use std::sync::{
     atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
-use super::{BeatClock, DspClock};
+use super::{BeatClock, DspClock, Quantization};
 use crate::{AudioCommand, AudioError, AudioState, state::command_sink::CommandSink};
 
 /// An absolute sample or a retained position on a musical clock.
@@ -126,6 +126,30 @@ impl DeadlineUpdate {
 }
 
 impl BeatClock {
+    /// Retain the first grid position at or after now. Tempo edits move its
+    /// deadline until first rendered use. Immediate is not a musical grid;
+    /// use an absolute sample or omit the playback deadline for that case.
+    pub fn schedule_quantized(
+        &mut self,
+        state: &AudioState,
+        quantization: Quantization,
+    ) -> Result<ScheduledTime, AudioError> {
+        let beat = self.quantized_beat(quantization)?;
+        self.schedule_beat(state, beat)
+    }
+
+    pub(crate) fn quantized_beat(&self, quantization: Quantization) -> Result<f64, AudioError> {
+        if matches!(
+            quantization,
+            Quantization::NextBeatMultiple(0) | Quantization::NextNoteDivision(0)
+        ) {
+            return Err(invalid("grid multiple must be nonzero"));
+        }
+        self.quantized_position(quantization, self.clock_sample())
+            .map(|(beat, _)| beat)
+            .ok_or_else(|| invalid("quantized schedule requires a musical grid"))
+    }
+
     /// Retain a finite, nonnegative beat position. Future tempo edits move its
     /// deadline until its first rendered use; meter and tick edits do not move
     /// an already selected beat. At most 4096 untriggered positions can be held.

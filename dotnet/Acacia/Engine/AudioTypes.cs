@@ -167,6 +167,7 @@ public readonly record struct AudioPlayOptions
     public AudioCone? Cone { get; init; }
     public AudioOcclusion? Occlusion { get; init; }
     public AudioScheduledTime? StartAt { get; init; }
+    /// <summary>Retain the next grid position, following tempo edits until playback starts. None plays immediately.</summary>
     public Quantization? Quantize { get; init; }
     public byte? QuantizeBeatMultiple { get; init; }
 }
@@ -338,8 +339,8 @@ internal struct FfiAudioPlayOptions
             ffi.Obstruction = occlusion.Obstruction;
         }
         AudioScheduledTime? at = options.StartAt;
-        if (options.Quantize is { } quantization)
-            at = AudioScheduledTime.AtSample(AudioClock.Resolve(quantization, options.QuantizeBeatMultiple ?? 1).Sample);
+        if (options.Quantize is { } grid && grid != Quantization.None)
+            throw new InvalidOperationException("Quantized playback requires an AudioPlayScope to own its schedule.");
         if (at is { } time)
         {
             var (kind, value) = time.Native;

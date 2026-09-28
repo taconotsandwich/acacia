@@ -35,6 +35,17 @@ public readonly record struct AudioQuantization(Quantization Kind, byte Multiple
 
 public static class AudioClock
 {
+    /// <summary>Retain the next position on a grid, inclusive of now. It follows
+    /// tempo changes until first rendered use. None is not a musical grid.</summary>
+    public static unsafe AudioSchedule ScheduleQuantized(Quantization quantization, byte multiple = 1)
+    {
+        Validate(quantization, multiple);
+        if (quantization == Quantization.None) throw new ArgumentOutOfRangeException(nameof(quantization));
+        ulong handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_clock_schedule_quantized((byte)quantization, multiple, (IntPtr)(&handle)), "Quantized schedule creation failed");
+        return new AudioSchedule(handle);
+    }
+
     /// <summary>Retain a beat position that follows tempo changes until its
     /// first rendered use. Absolute sample schedules remain fixed.</summary>
     public static unsafe AudioSchedule ScheduleBeat(double beat)

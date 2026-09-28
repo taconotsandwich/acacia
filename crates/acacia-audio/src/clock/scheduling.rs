@@ -78,9 +78,16 @@ impl BeatClock {
     /// Tempo-map changes preserve the grid in musical time.
     pub fn quantize(&self, quantization: Quantization) -> u64 {
         let current_sample = self.clock_sample();
-        let Some((numerator, denominator)) = self.grid_ratio(quantization) else {
-            return current_sample;
-        };
+        self.quantized_position(quantization, current_sample)
+            .map_or(current_sample, |(_, sample)| sample)
+    }
+
+    pub(super) fn quantized_position(
+        &self,
+        quantization: Quantization,
+        current_sample: u64,
+    ) -> Option<(f64, u64)> {
+        let (numerator, denominator) = self.grid_ratio(quantization)?;
         let numerator = f64::from(numerator);
         let denominator = f64::from(denominator);
         let current_beat = self.beat_for_sample(current_sample);
@@ -92,7 +99,7 @@ impl BeatClock {
             line = (line + 1.0).max(line.next_up());
             grid_sample = self.sample_for_beat(line * numerator / denominator);
         }
-        grid_sample
+        Some((line * numerator / denominator, grid_sample))
     }
 
     pub(super) fn grid_ratio(&self, quantization: Quantization) -> Option<(u32, u32)> {

@@ -138,3 +138,45 @@ fn schedule_rejects_invalid_input_and_cross_world_handles() {
     assert_ne!(status, StatusCode::Ok);
     assert_eq!(out, 99);
 }
+
+#[test]
+fn quantized_schedule_drives_playback_after_handle_release_and_tempo_edit() {
+    let mut app = app();
+    app.world.resource_mut::<AudioNoOutputSink>().render(1);
+    enter_world(&mut app.world, |scope| {
+        for (kind, multiple) in [(0, 1), (255, 1), (4, 0), (24, 0)] {
+            assert_eq!(
+                kept(99, |out| acacia_audio_clock_schedule_quantized(
+                    kind, multiple, out
+                )),
+                (StatusCode::InvalidArgument, 99)
+            );
+        }
+        assert_eq!(
+            acacia_audio_clock_schedule_quantized(1, 1, Out::null()),
+            StatusCode::InvalidArgument
+        );
+        let handle = written(|out| acacia_audio_clock_schedule_quantized(1, 1, out)).unwrap();
+        assert_eq!(sample(handle), 24_000);
+        let options = FfiAudioPlayOptions {
+            flags: (1 << 11) | (1 << 16) | (1 << 5),
+            start_sample: handle,
+            loop_enabled: 1,
+            ..Default::default()
+        };
+        let voice = play(make_audio_handle(), Some(&options)).unwrap();
+        let monitor = scope.with_mut(|world| {
+            world
+                .resource::<AudioState>()
+                .voice_monitor(VoiceId(voice))
+                .unwrap()
+        });
+        assert_eq!(acacia_audio_schedule_release(handle), StatusCode::Ok);
+        assert_eq!(acacia_audio_clock_set_bpm(240.0), StatusCode::Ok);
+        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(11_999));
+        assert_eq!(monitor.read().state, PlaybackState::Scheduled);
+        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(1));
+        assert_eq!(monitor.read().state, PlaybackState::Playing);
+    })
+    .expect("no world is bound");
+}

@@ -274,3 +274,95 @@ fn staggered_seeks_apply_at_their_own_ramp_boundaries_within_one_block() {
     assert!((h.audio.voice_monitor(first).unwrap().position_seconds() - 0.029).abs() < 1e-9);
     assert!((h.audio.voice_monitor(second).unwrap().position_seconds() - 0.038).abs() < 1e-9);
 }
+
+#[test]
+fn quantized_deadlines_retain_the_grid_beat_before_sample_rounding() {
+    let mut h = Harness::new(16);
+    h.clock.set_bpm(137.0).unwrap();
+    h.render::<1>();
+    let grid = Quantization::NextQuarterNoteTriplet;
+    let time = h.clock.schedule_quantized(&h.audio, grid).unwrap();
+    let fixed = h.clock.quantize(grid);
+    assert_eq!(time.dsp_sample(), fixed);
+    assert_eq!(fixed, h.clock.sample_for_beat(2.0 / 3.0));
+    h.clock.set_bpm(60.0).unwrap();
+    h.drain();
+    assert_eq!(time.dsp_sample(), h.clock.sample_for_beat(2.0 / 3.0));
+    assert_eq!(time.dsp_sample(), 665);
+    assert_ne!(time.dsp_sample(), fixed);
+}
+
+#[test]
+fn quantized_playback_follows_tempo_but_keeps_its_selected_tick() {
+    let mut h = Harness::new(16);
+    h.clock.set_ticks_per_quarter_note(10).unwrap();
+    h.render::<5>();
+    let time = h
+        .clock
+        .schedule_quantized(&h.audio, Quantization::NextTick)
+        .unwrap();
+    assert_eq!(time.dsp_sample(), 50);
+    let voice = h.play(time.clone(), 1.0);
+    h.clock.set_ticks_per_quarter_note(20).unwrap();
+    h.clock.set_signature(7, 8);
+    h.clock.set_bpm(60.0).unwrap();
+    let output = h.render::<100>();
+    assert_eq!(time.dsp_sample(), 95);
+    assert_eq!(&output[..90], &[0.0; 90]);
+    assert_eq!(&output[90..], &[1.0; 10]);
+    assert_eq!(
+        h.audio.voice_monitor(voice).unwrap().read().state,
+        PlaybackState::Playing
+    );
+    h.clock.set_bpm(240.0).unwrap();
+    h.drain();
+    assert_eq!(time.dsp_sample(), 95);
+}
+
+#[test]
+fn retained_quantization_matches_every_grid_and_rejects_non_grids() {
+    let mut h = Harness::new(64);
+    h.render::<37>();
+    for grid in [
+        Quantization::NextBeat,
+        Quantization::NextHalfBeat,
+        Quantization::NextBar,
+        Quantization::NextBeatMultiple(3),
+        Quantization::NextWholeNote,
+        Quantization::NextHalfNote,
+        Quantization::NextQuarterNote,
+        Quantization::NextEighthNote,
+        Quantization::NextSixteenthNote,
+        Quantization::NextThirtySecondNote,
+        Quantization::NextDottedWholeNote,
+        Quantization::NextDottedHalfNote,
+        Quantization::NextDottedQuarterNote,
+        Quantization::NextDottedEighthNote,
+        Quantization::NextDottedSixteenthNote,
+        Quantization::NextDottedThirtySecondNote,
+        Quantization::NextWholeNoteTriplet,
+        Quantization::NextHalfNoteTriplet,
+        Quantization::NextQuarterNoteTriplet,
+        Quantization::NextEighthNoteTriplet,
+        Quantization::NextSixteenthNoteTriplet,
+        Quantization::NextThirtySecondNoteTriplet,
+        Quantization::NextTick,
+        Quantization::NextNoteDivision(7),
+    ] {
+        let sample = h.clock.quantize(grid);
+        assert_eq!(
+            h.clock
+                .schedule_quantized(&h.audio, grid)
+                .unwrap()
+                .dsp_sample(),
+            sample
+        );
+    }
+    for grid in [
+        Quantization::Immediate,
+        Quantization::NextBeatMultiple(0),
+        Quantization::NextNoteDivision(0),
+    ] {
+        assert!(h.clock.schedule_quantized(&h.audio, grid).is_err());
+    }
+}

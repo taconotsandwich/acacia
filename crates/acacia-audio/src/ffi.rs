@@ -450,6 +450,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_clock_get_bpm,
         acacia_audio_clock_get_ticks_per_quarter_note,
         acacia_audio_clock_schedule_beat,
+        acacia_audio_clock_schedule_quantized,
         acacia_audio_schedule_read,
         acacia_audio_schedule_release,
         acacia_audio_clock_set_ticks_per_quarter_note,

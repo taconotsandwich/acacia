@@ -4027,6 +4027,16 @@ params = [
 ]
 
 [[functions]]
+name = "acacia_audio_clock_schedule_quantized"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "kind", type = "u8" },
+    { name = "multiple", type = "u8" },
+    { name = "out", type = "*mut u64" },
+]
+
+[[functions]]
 name = "acacia_audio_schedule_release"
 package = "acacia-audio"
 returns = "StatusCode"

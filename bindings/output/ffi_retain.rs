@@ -195,6 +195,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_schedule_beat();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_schedule_quantized();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_set_bpm();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_set_signature();
@@ -3014,6 +3016,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_clock_quantize as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_schedule_beat as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_schedule_quantized as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_set_bpm as *const () as usize);
     #[cfg(feature = "acacia-audio")]

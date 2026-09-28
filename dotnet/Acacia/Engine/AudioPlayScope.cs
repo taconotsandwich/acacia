@@ -13,6 +13,7 @@ internal sealed class AudioPlayScope : IDisposable
     private PinnedHandle spatializer;
     private PinnedHandle markers;
     private AudioPresetScope? preset;
+    private AudioSchedule? schedule;
     internal FfiAudioPlayOptions Value { get; private set; }
     internal IntPtr SpatializerName { get; private set; }
     internal uint SpatializerLength { get; private set; }
@@ -26,7 +27,13 @@ internal sealed class AudioPlayScope : IDisposable
         {
             AudioGuards.RequirePlayOptions(options, nameof(options));
             float[]? positions = options.MarkerPositions?.ToArray();
-            Value = FfiAudioPlayOptions.From(options);
+            AudioScheduledTime? at = options.StartAt;
+            if (options.Quantize is { } grid && grid != Quantization.None)
+            {
+                schedule = AudioClock.ScheduleQuantized(grid, options.QuantizeBeatMultiple ?? 1);
+                at = schedule.Time;
+            }
+            Value = FfiAudioPlayOptions.From(options with { StartAt = at, Quantize = null, QuantizeBeatMultiple = null });
             if (options.Spatializer is { } renderer)
             {
                 byte[] name = Encoding.UTF8.GetBytes(renderer.Name);
@@ -60,5 +67,8 @@ internal sealed class AudioPlayScope : IDisposable
         SpatializerLength = 0;
         MarkerPositions = IntPtr.Zero;
         MarkerCount = 0;
+        AudioSchedule? retained = schedule;
+        schedule = null;
+        retained?.Dispose();
     }
 }

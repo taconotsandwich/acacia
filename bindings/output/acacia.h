@@ -2559,6 +2559,7 @@ acacia_status_code acacia_audio_effect_set_param_data(acacia_audio_effect_handle
 int32_t acacia_audio_effect_get_param_data(acacia_audio_effect_handle effect, uint32_t index, uint8_t default_value, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_clock_schedule_beat(double beat, uint64_t* out);
 acacia_status_code acacia_audio_schedule_read(uint64_t handle, uint64_t* out);
+acacia_status_code acacia_audio_clock_schedule_quantized(uint8_t kind, uint8_t multiple, uint64_t* out);
 acacia_status_code acacia_audio_schedule_release(uint64_t handle);
 acacia_status_code acacia_audio_processor_register_dsp(const uint8_t* name, int32_t name_len, const acacia_audio_dsp_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_register_spatializer(const uint8_t* name, int32_t name_len, const acacia_audio_spatializer_descriptor* descriptor, uint64_t* out);

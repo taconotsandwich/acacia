@@ -41,6 +41,28 @@ pub(super) fn resolve(kind: u8, value: u64) -> Result<ScheduledTime, AudioError>
 /// not cancel a start or stop that already retained it.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_schedule_beat(beat: f64, out: Out<'_, u64>) -> StatusCode {
+    create_schedule(out, |_| Ok(beat))
+}
+
+/// Retain the next position on a musical grid, inclusive of the current sample.
+/// Immediate (kind 0) is not a grid and is rejected.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_clock_schedule_quantized(
+    kind: u8,
+    multiple: u8,
+    out: Out<'_, u64>,
+) -> StatusCode {
+    let quantization = match super::clock::quantization(kind, multiple) {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    create_schedule(out, |clock| clock.quantized_beat(quantization))
+}
+
+fn create_schedule(
+    out: Out<'_, u64>,
+    beat: impl FnOnce(&BeatClock) -> Result<f64, AudioError>,
+) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
@@ -63,6 +85,7 @@ pub extern "C" fn acacia_audio_clock_schedule_beat(beat: f64, out: Out<'_, u64>)
         Err(status) => return status,
     };
     let time = match write_resource::<BeatClock, _>(|musical| {
+        let beat = beat(musical)?;
         musical.retain_beat(clock, sink, generation, beat)
     }) {
         Ok(Ok(time)) => time,

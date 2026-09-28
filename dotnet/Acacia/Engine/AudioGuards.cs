@@ -78,7 +78,7 @@ internal static class AudioGuards
             (string.IsNullOrWhiteSpace(spatializer.Name) || System.Text.Encoding.UTF8.GetByteCount(spatializer.Name) > 256))
             throw new ArgumentException("Spatializer must name a registered renderer using at most 256 UTF-8 bytes.", name);
         if (options.StartAt.HasValue && options.Quantize.HasValue)
-            throw new ArgumentException("Choose either a DSP start sample or quantization.", name);
+            throw new ArgumentException("Choose either a start time or quantization.", name);
         if (options.Quantize is { } quantization)
             AudioClock.Validate(quantization, options.QuantizeBeatMultiple ?? 1);
         options.Cone?.Validate();

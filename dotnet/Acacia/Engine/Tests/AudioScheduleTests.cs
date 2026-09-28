@@ -31,4 +31,17 @@ public class AudioScheduleTests
         Assert.Throws<ArgumentNullException>(() => AudioScheduledTime.AtBeat(null!));
         Assert.Throws<InvalidOperationException>(() => AudioClock.ScheduleBeat(1));
     }
+
+    [Fact]
+    public void QuantizedSchedulesRequireAValidGridAndRuntime()
+    {
+        foreach (Quantization grid in new[] { Quantization.None, (Quantization)255 })
+            Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.ScheduleQuantized(grid));
+        foreach (Quantization grid in new[] { Quantization.NextBeatMultiple, Quantization.NextNoteDivision })
+            Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.ScheduleQuantized(grid, 0));
+        Assert.Throws<InvalidOperationException>(() => AudioClock.ScheduleQuantized(Quantization.NextBeat));
+        Assert.Throws<InvalidOperationException>(() => new AudioPlayScope(new AudioPlayOptions { Quantize = Quantization.NextBeat }));
+        using var immediate = new AudioPlayScope(new AudioPlayOptions { Quantize = Quantization.None });
+        Assert.Equal(0u, immediate.Value.Flags);
+    }
 }
