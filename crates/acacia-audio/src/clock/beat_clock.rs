@@ -96,7 +96,7 @@ pub struct BeatClock {
     origin_sample: u64,
     sample_rate: u32,
     clock: Arc<DspClock>,
-    subdivisions: Vec<u8>,
+    subdivisions: Vec<super::Quantization>,
 }
 
 impl BeatClock {
@@ -188,23 +188,37 @@ impl BeatClock {
         self.beat_unit = denominator;
     }
 
-    /// The subdivisions the beat tracker reports, as note values, ascending.
-    pub fn subdivisions(&self) -> &[u8] {
+    /// Subscribed musical grids, ordered by quantization kind and value.
+    pub fn subdivisions(&self) -> &[super::Quantization] {
         &self.subdivisions
     }
 
-    /// Report the grid of `division` (8 for eighth notes, 16 for sixteenths,
-    /// 12 for eighth-note triplets) as `BeatNotice::Subdivision`. The grid
-    /// restarts at every bar line. A division already subscribed stays once.
-    pub fn subscribe_subdivision(&mut self, division: u8) {
-        assert!(division > 0);
-        if let Err(index) = self.subdivisions.binary_search(&division) {
-            self.subdivisions.insert(index, division);
+    /// Follow the same origin-anchored grid as `quantize`. Tempo, meter and
+    /// tick-resolution edits affect future notices. Duplicate selections stay once.
+    pub fn subscribe_subdivision(
+        &mut self,
+        quantization: super::Quantization,
+    ) -> Result<(), crate::AudioError> {
+        use super::Quantization;
+        if matches!(
+            quantization,
+            Quantization::Immediate
+                | Quantization::NextBeatMultiple(0)
+                | Quantization::NextNoteDivision(0)
+        ) {
+            return Err(crate::AudioError::InvalidParameter {
+                name: "subdivision",
+                reason: "requires a nonzero musical grid",
+            });
         }
+        if let Err(index) = self.subdivisions.binary_search(&quantization) {
+            self.subdivisions.insert(index, quantization);
+        }
+        Ok(())
     }
 
-    pub fn unsubscribe_subdivision(&mut self, division: u8) {
-        if let Ok(index) = self.subdivisions.binary_search(&division) {
+    pub fn unsubscribe_subdivision(&mut self, quantization: super::Quantization) {
+        if let Ok(index) = self.subdivisions.binary_search(&quantization) {
             self.subdivisions.remove(index);
         }
     }

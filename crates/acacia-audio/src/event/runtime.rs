@@ -331,6 +331,11 @@ impl AudioEvents {
     pub fn dropped_notices(&self) -> u64 {
         self.notices.dropped()
     }
+    /// Original clock notices omitted by bounded catch-up, before fan-out to
+    /// Rust and managed queues. Queue overflow is included in dropped_notices.
+    pub fn dropped_clock_notices(&self) -> u64 {
+        self.beat_tracker.dropped_notices()
+    }
 
     pub(crate) fn record_dropped_notices(&mut self, count: u64) {
         self.notices.record_dropped(count);

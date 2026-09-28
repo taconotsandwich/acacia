@@ -7,6 +7,7 @@ use crate::clock::DspClock;
 
 mod notes;
 mod subdivisions;
+mod subscriptions;
 mod ticks;
 
 fn test_clock() -> (Arc<DspClock>, BeatClock) {

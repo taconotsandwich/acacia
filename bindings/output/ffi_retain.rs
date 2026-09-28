@@ -179,6 +179,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_get_bpm();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_get_dropped_notices();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_get_output_latency_frames();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_get_output_latency_seconds();
@@ -2990,6 +2992,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_clock_get_beat as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_get_bpm as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_get_dropped_notices as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_get_output_latency_frames as *const () as usize);
     #[cfg(feature = "acacia-audio")]

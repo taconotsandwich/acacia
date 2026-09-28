@@ -54,6 +54,7 @@ typedef struct acacia_audio_bus_meter acacia_audio_bus_meter;
 typedef struct acacia_audio_cpu_cost acacia_audio_cpu_cost;
 typedef struct acacia_audio_sidechain acacia_audio_sidechain;
 typedef struct acacia_audio_cone acacia_audio_cone;
+typedef struct acacia_audio_quantization acacia_audio_quantization;
 typedef struct acacia_audio_concurrency_settings acacia_audio_concurrency_settings;
 typedef struct acacia_audio_latency_compensation_status acacia_audio_latency_compensation_status;
 typedef struct acacia_audio_pcm_read acacia_audio_pcm_read_t;
@@ -383,6 +384,11 @@ struct acacia_ffi_volumetric_fog {
     float scattering;
     float absorption;
     float anisotropy;
+};
+
+struct acacia_audio_quantization {
+    uint8_t kind;
+    uint8_t multiple;
 };
 
 struct acacia_audio_input_processing_capabilities {
@@ -2337,9 +2343,10 @@ acacia_status_code acacia_audio_clock_set_signature(uint8_t numerator, uint8_t d
 double acacia_audio_clock_get_beat(void);
 uint32_t acacia_audio_clock_get_bar(void);
 acacia_status_code acacia_audio_clock_quantize(uint8_t kind, uint8_t multiple, uint64_t* sample, double* seconds);
-acacia_status_code acacia_audio_clock_subscribe_subdivision(uint8_t division);
-acacia_status_code acacia_audio_clock_unsubscribe_subdivision(uint8_t division);
-int32_t acacia_audio_clock_get_subdivisions(uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_clock_subscribe_subdivision(uint8_t kind, uint8_t multiple);
+acacia_status_code acacia_audio_clock_unsubscribe_subdivision(uint8_t kind, uint8_t multiple);
+int32_t acacia_audio_clock_get_subdivisions(acacia_audio_quantization* out, int32_t capacity);
+acacia_status_code acacia_audio_clock_get_dropped_notices(uint64_t* out);
 acacia_status_code acacia_audio_clock_get_output_latency_frames(uint64_t* out);
 double acacia_audio_clock_get_output_latency_seconds(void);
 acacia_status_code acacia_audio_event_create(uint64_t asset, uint32_t* out);

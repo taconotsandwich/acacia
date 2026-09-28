@@ -5,6 +5,8 @@ use acacia_scripting_core::abi;
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 
+/// Subdivision notices (kind 5) carry quantization kind in `instance` and
+/// its multiple in `position`; `index` is the grid-line ordinal within the bar.
 /// Session notices (kind 11) carry state in `index`, reason in `bar`, and
 /// recovery result in `instance`, using the corresponding audio session enums.
 /// Device-list notices (kind 6) carry a change index in `index`. Read its
@@ -100,14 +102,16 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                     );
                 }
                 AudioNotice::Subdivision {
-                    division,
+                    quantization,
                     index,
                     bar,
                     beat,
                     dsp_sample,
                 } => {
                     value.kind = 5;
-                    value.instance = u32::from(division);
+                    let grid = super::clock::ffi_quantization(quantization);
+                    value.instance = u32::from(grid.kind);
+                    value.position = f32::from(grid.multiple);
                     value.index = index;
                     value.bar = bar;
                     value.beat = beat;

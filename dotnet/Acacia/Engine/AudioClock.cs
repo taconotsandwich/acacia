@@ -27,11 +27,15 @@ public enum Quantization : byte
     NextThirtySecondNoteTriplet = 22,
     /// <summary>The grid selected by AudioClock.TicksPerQuarterNote (default 480).</summary>
     NextTick = 23,
+    /// <summary>One whole note divided into the supplied nonzero multiple.</summary>
+    NextNoteDivision = 24,
 }
+
+public readonly record struct AudioQuantization(Quantization Kind, byte Multiple = 1);
 
 public static class AudioClock
 {
-    /// <summary>Nonzero ticks per quarter note for NextTick, default 480. Changes affect future quantization; resolved DSP samples remain fixed. Ticks closer than one output sample coalesce.</summary>
+    /// <summary>Nonzero ticks per quarter note for NextTick, default 480. Changes affect future quantization and subscriptions; resolved DSP samples remain fixed. Dense ticks can share a DSP sample.</summary>
     public static ushort TicksPerQuarterNote
     {
         get
@@ -93,31 +97,49 @@ public static class AudioClock
         }
     }
 
-    /// <summary>Report the grid of <paramref name="division"/> (8 for eighth notes, 16 for sixteenths, 12 for eighth-note triplets) through <see cref="OnSubdivision"/>.</summary>
-    public static void SubscribeSubdivision(byte division)
+    /// <summary>Follow the same origin-anchored grid as QuantizeTo. Tempo, meter and tick-resolution changes affect future notices. None is not a grid.</summary>
+    public static void SubscribeSubdivision(Quantization quantization, byte multiple = 1)
     {
-        ArgumentOutOfRangeException.ThrowIfZero(division);
-        AudioInterop.Check(NativeMethods.acacia_audio_clock_subscribe_subdivision(division), "Audio subdivision change failed");
+        Validate(quantization, multiple);
+        if (quantization == Quantization.None) throw new ArgumentOutOfRangeException(nameof(quantization));
+        AudioInterop.Check(NativeMethods.acacia_audio_clock_subscribe_subdivision((byte)quantization, multiple), "Audio subdivision change failed");
     }
 
-    public static void UnsubscribeSubdivision(byte division) =>
-        AudioInterop.Check(NativeMethods.acacia_audio_clock_unsubscribe_subdivision(division), "Audio subdivision change failed");
+    public static void UnsubscribeSubdivision(Quantization quantization, byte multiple = 1)
+    {
+        Validate(quantization, multiple);
+        AudioInterop.Check(NativeMethods.acacia_audio_clock_unsubscribe_subdivision((byte)quantization, multiple), "Audio subdivision change failed");
+    }
 
-    /// <summary>The subscribed subdivisions, ascending.</summary>
-    public static unsafe byte[] Subdivisions
+    /// <summary>The subscribed musical grids, ordered by kind and multiple.</summary>
+    public static unsafe AudioQuantization[] Subdivisions
     {
         get
         {
             int count = NativeMethods.acacia_audio_clock_get_subdivisions(IntPtr.Zero, 0);
             if (count < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio subdivision read failed"));
-            byte[] divisions = new byte[count];
-            fixed (byte* buffer = divisions)
+            FfiAudioQuantization[] raw = new FfiAudioQuantization[count];
+            fixed (FfiAudioQuantization* buffer = raw)
             {
-                if (NativeMethods.acacia_audio_clock_get_subdivisions((IntPtr)buffer, divisions.Length) != divisions.Length)
+                if (NativeMethods.acacia_audio_clock_get_subdivisions((IntPtr)buffer, raw.Length) != raw.Length)
                     throw new InvalidOperationException("Audio subdivisions changed while being read.");
             }
-            return divisions;
+            AudioQuantization[] values = new AudioQuantization[count];
+            for (int index = 0; index < count; index++)
+                values[index] = new((Quantization)raw[index].Kind, raw[index].Multiple);
+            return values;
+        }
+    }
+
+    /// <summary>Original clock notices omitted when catch-up exceeds 4096 per update; the latest notices are retained. Excludes later Rust/managed queue overflow.</summary>
+    public static unsafe ulong DroppedNotices
+    {
+        get
+        {
+            ulong count;
+            AudioInterop.Check(NativeMethods.acacia_audio_clock_get_dropped_notices((IntPtr)(&count)), "Clock notice count read failed");
+            return count;
         }
     }
 
@@ -139,7 +161,7 @@ public static class AudioClock
     {
         if (!Enum.IsDefined(quantization))
             throw new ArgumentOutOfRangeException(nameof(quantization));
-        if (quantization == Quantization.NextBeatMultiple)
+        if (quantization is Quantization.NextBeatMultiple or Quantization.NextNoteDivision)
             ArgumentOutOfRangeException.ThrowIfZero(beatMultiple);
     }
 

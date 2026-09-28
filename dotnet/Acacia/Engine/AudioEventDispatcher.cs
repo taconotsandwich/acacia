@@ -143,7 +143,7 @@ internal static class AudioEventDispatcher
                     }
                     break;
                 case 5:
-                    var subdivision = new AudioSubdivisionEvent(checked((byte)notice.Instance), notice.Index, notice.Bar, notice.Beat, DspTime(notice));
+                    var subdivision = new AudioSubdivisionEvent(new AudioQuantization((Quantization)notice.Instance, checked((byte)notice.Position)), notice.Index, notice.Bar, notice.Beat, DspTime(notice));
                     foreach (var callback in Subdivisions.ToArray())
                         callback.Invoke(subdivision);
                     break;

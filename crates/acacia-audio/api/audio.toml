@@ -1797,26 +1797,40 @@ params = [
     { name = "seconds", type = "*mut f64" },
 ]
 
+[[types]]
+name = "AudioQuantization"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioQuantization"
+fields = [{ name = "kind", type = "u8" }, { name = "multiple", type = "u8" }]
+
 [[functions]]
 name = "acacia_audio_clock_subscribe_subdivision"
 package = "acacia-audio"
 returns = "StatusCode"
-params = [{ name = "division", type = "u8" }]
+params = [{ name = "kind", type = "u8" }, { name = "multiple", type = "u8" }]
 
 [[functions]]
 name = "acacia_audio_clock_unsubscribe_subdivision"
 package = "acacia-audio"
 returns = "StatusCode"
-params = [{ name = "division", type = "u8" }]
+params = [{ name = "kind", type = "u8" }, { name = "multiple", type = "u8" }]
 
 [[functions]]
 name = "acacia_audio_clock_get_subdivisions"
 package = "acacia-audio"
 returns = "i32"
 params = [
-    { name = "out", type = "*mut u8" },
+    { name = "out", type = "*mut AudioQuantization" },
     { name = "capacity", type = "i32" },
 ]
+
+[[functions]]
+name = "acacia_audio_clock_get_dropped_notices"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut u64" }]
+doc = "Original clock notices omitted when catch-up exceeds 4096 per event update. The latest notices are retained. This excludes later Rust/managed queue overflow."
 
 [[functions]]
 name = "acacia_audio_clock_get_output_latency_frames"

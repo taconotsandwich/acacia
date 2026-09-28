@@ -1,4 +1,5 @@
 use crate::{AudioClock, BeatClock, DspClock, Quantization};
+pub use acacia_scripting_core::FfiAudioQuantization;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
@@ -30,6 +31,7 @@ pub(super) fn quantization(kind: u8, multiple: u8) -> Result<Quantization, Statu
         21 => Ok(Quantization::NextSixteenthNoteTriplet),
         22 => Ok(Quantization::NextThirtySecondNoteTriplet),
         23 => Ok(Quantization::NextTick),
+        24 if multiple > 0 => Ok(Quantization::NextNoteDivision(multiple)),
         _ => Err(super::value::invalid(
             "invalid quantization or zero beat multiple",
         )),
@@ -163,30 +165,42 @@ fn change(operation: impl FnOnce(&mut BeatClock)) -> StatusCode {
     }
 }
 
-/// Report the grid of `division` (8 for eighth notes, 16 for sixteenths, 12
-/// for eighth-note triplets) as subdivision notices.
+/// Subscribe to the same origin-anchored musical grid used by quantize.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_clock_subscribe_subdivision(division: u8) -> StatusCode {
-    if division == 0 {
-        return super::value::invalid("subdivision must be nonzero");
-    }
-    change(|clock| clock.subscribe_subdivision(division))
+pub extern "C" fn acacia_audio_clock_subscribe_subdivision(kind: u8, multiple: u8) -> StatusCode {
+    let value = match quantization(kind, multiple) {
+        Ok(Quantization::Immediate) => {
+            return super::value::invalid("subdivision requires a musical grid");
+        }
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    change(|clock| {
+        clock
+            .subscribe_subdivision(value)
+            .expect("validated musical grid")
+    })
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_clock_unsubscribe_subdivision(division: u8) -> StatusCode {
-    change(|clock| clock.unsubscribe_subdivision(division))
+pub extern "C" fn acacia_audio_clock_unsubscribe_subdivision(kind: u8, multiple: u8) -> StatusCode {
+    let value = match quantization(kind, multiple) {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    change(|clock| clock.unsubscribe_subdivision(value))
 }
 
-/// The subscribed subdivisions, ascending: returns their count and writes
-/// them to `out` when `capacity` holds them all; -1 on failure.
-///
+/// Returns the subscribed grid count, writing only when capacity holds all.
 /// # Safety
-/// `out` must be null or point to at least `capacity` writable bytes.
+/// `out` must be null or point to at least `capacity` writable elements.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_clock_get_subdivisions(out: *mut u8, capacity: i32) -> i32 {
+pub unsafe extern "C" fn acacia_audio_clock_get_subdivisions(
+    out: *mut FfiAudioQuantization,
+    capacity: i32,
+) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
-    // bytes, as this export's contract states.
+    // elements, as this export's contract states.
     let out = match unsafe { abi::query_out_slice(out, capacity) } {
         Ok(out) => out,
         Err(err) => {
@@ -194,7 +208,56 @@ pub unsafe extern "C" fn acacia_audio_clock_get_subdivisions(out: *mut u8, capac
             return -1;
         }
     };
-    read(|clock| abi::copy_exact(out, clock.subdivisions()).required as i32).unwrap_or(-1)
+    read(|clock| {
+        let values: Vec<_> = clock
+            .subdivisions()
+            .iter()
+            .copied()
+            .map(ffi_quantization)
+            .collect();
+        abi::copy_exact(out, &values).required as i32
+    })
+    .unwrap_or(-1)
+}
+
+/// Original clock notices omitted by bounded catch-up, before queue fan-out.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_clock_get_dropped_notices(out: Out<'_, u64>) -> StatusCode {
+    super::value::write(
+        out,
+        super::event::read(|events| Ok(events.dropped_clock_notices())),
+    )
+}
+
+pub(super) fn ffi_quantization(value: Quantization) -> FfiAudioQuantization {
+    let (kind, multiple) = match value {
+        Quantization::Immediate => (0, 1),
+        Quantization::NextBeat => (1, 1),
+        Quantization::NextHalfBeat => (2, 1),
+        Quantization::NextBar => (3, 1),
+        Quantization::NextBeatMultiple(value) => (4, value),
+        Quantization::NextWholeNote => (5, 1),
+        Quantization::NextHalfNote => (6, 1),
+        Quantization::NextQuarterNote => (7, 1),
+        Quantization::NextEighthNote => (8, 1),
+        Quantization::NextSixteenthNote => (9, 1),
+        Quantization::NextThirtySecondNote => (10, 1),
+        Quantization::NextDottedWholeNote => (11, 1),
+        Quantization::NextDottedHalfNote => (12, 1),
+        Quantization::NextDottedQuarterNote => (13, 1),
+        Quantization::NextDottedEighthNote => (14, 1),
+        Quantization::NextDottedSixteenthNote => (15, 1),
+        Quantization::NextDottedThirtySecondNote => (16, 1),
+        Quantization::NextWholeNoteTriplet => (17, 1),
+        Quantization::NextHalfNoteTriplet => (18, 1),
+        Quantization::NextQuarterNoteTriplet => (19, 1),
+        Quantization::NextEighthNoteTriplet => (20, 1),
+        Quantization::NextSixteenthNoteTriplet => (21, 1),
+        Quantization::NextThirtySecondNoteTriplet => (22, 1),
+        Quantization::NextTick => (23, 1),
+        Quantization::NextNoteDivision(value) => (24, value),
+    };
+    FfiAudioQuantization { kind, multiple }
 }
 
 fn read_dsp<T>(operation: impl FnOnce(&DspClock) -> T) -> Result<T, StatusCode> {

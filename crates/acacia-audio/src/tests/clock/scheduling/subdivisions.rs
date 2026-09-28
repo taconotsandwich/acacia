@@ -4,7 +4,7 @@ use super::*;
 
 fn subdivision(division: u8, index: u32, bar: u32, beat: f64, dsp_sample: u64) -> BeatNotice {
     BeatNotice::Subdivision {
-        division,
+        quantization: Quantization::NextNoteDivision(division),
         index,
         bar,
         beat,
@@ -24,7 +24,9 @@ fn beat(beat: f64, bar: u32, beat_in_bar: u8, dsp_sample: u64) -> BeatNotice {
 #[test]
 fn eighths_report_every_grid_line_once_with_exact_samples() {
     let (dsp_clock, mut clock) = test_clock();
-    clock.subscribe_subdivision(8);
+    clock
+        .subscribe_subdivision(Quantization::NextNoteDivision(8))
+        .unwrap();
     let mut tracker = BeatTracker::new();
     assert!(tracker.poll(&clock).next().is_none());
     dsp_clock.advance(60_000);
@@ -47,7 +49,9 @@ fn eighths_report_every_grid_line_once_with_exact_samples() {
 #[test]
 fn the_grid_restarts_at_the_bar_line_after_the_bar_notice() {
     let (dsp_clock, mut clock) = test_clock();
-    clock.subscribe_subdivision(16);
+    clock
+        .subscribe_subdivision(Quantization::NextNoteDivision(16))
+        .unwrap();
     let mut tracker = BeatTracker::new();
     dsp_clock.advance(102_000);
     let notices = tracker.poll(&clock).collect::<Vec<_>>();
@@ -71,10 +75,22 @@ fn the_grid_restarts_at_the_bar_line_after_the_bar_notice() {
 #[test]
 fn divisions_report_in_ascending_order_on_a_shared_line() {
     let (dsp_clock, mut clock) = test_clock();
-    clock.subscribe_subdivision(16);
-    clock.subscribe_subdivision(8);
-    clock.subscribe_subdivision(16);
-    assert_eq!(clock.subdivisions(), [8, 16]);
+    clock
+        .subscribe_subdivision(Quantization::NextNoteDivision(16))
+        .unwrap();
+    clock
+        .subscribe_subdivision(Quantization::NextNoteDivision(8))
+        .unwrap();
+    clock
+        .subscribe_subdivision(Quantization::NextNoteDivision(16))
+        .unwrap();
+    assert_eq!(
+        clock.subdivisions(),
+        [
+            Quantization::NextNoteDivision(8),
+            Quantization::NextNoteDivision(16)
+        ]
+    );
     let mut tracker = BeatTracker::new();
     dsp_clock.advance(12_000);
 
@@ -87,9 +103,9 @@ fn divisions_report_in_ascending_order_on_a_shared_line() {
         ]
     );
 
-    clock.unsubscribe_subdivision(8);
-    clock.unsubscribe_subdivision(3);
-    assert_eq!(clock.subdivisions(), [16]);
+    clock.unsubscribe_subdivision(Quantization::NextNoteDivision(8));
+    clock.unsubscribe_subdivision(Quantization::NextNoteDivision(3));
+    assert_eq!(clock.subdivisions(), [Quantization::NextNoteDivision(16)]);
     dsp_clock.advance(12_000);
     assert_eq!(
         tracker.poll(&clock).collect::<Vec<_>>(),
@@ -108,7 +124,9 @@ fn a_subscription_made_later_reports_only_the_lines_that_follow() {
     dsp_clock.advance(60_000);
     assert_eq!(tracker.poll(&clock).count(), 2);
 
-    clock.subscribe_subdivision(8);
+    clock
+        .subscribe_subdivision(Quantization::NextNoteDivision(8))
+        .unwrap();
     dsp_clock.advance(12_000);
     assert_eq!(
         tracker.poll(&clock).collect::<Vec<_>>(),
@@ -121,7 +139,9 @@ fn the_origin_is_not_a_grid_line() {
     let dsp_clock = Arc::new(DspClock::new(48_000));
     dsp_clock.advance(1_000);
     let mut clock = BeatClock::new(Arc::clone(&dsp_clock));
-    clock.subscribe_subdivision(8);
+    clock
+        .subscribe_subdivision(Quantization::NextNoteDivision(8))
+        .unwrap();
     let mut tracker = BeatTracker::new();
     dsp_clock.advance(12_000);
 
@@ -136,8 +156,12 @@ fn seven_eight_sixteenths_and_quarters_follow_the_eighth_note_beat() {
     let (dsp_clock, mut clock) = test_clock();
     clock.set_bpm(140.0);
     clock.set_signature(7, 8);
-    clock.subscribe_subdivision(4);
-    clock.subscribe_subdivision(16);
+    clock
+        .subscribe_subdivision(Quantization::NextNoteDivision(4))
+        .unwrap();
+    clock
+        .subscribe_subdivision(Quantization::NextNoteDivision(16))
+        .unwrap();
     let mut tracker = BeatTracker::new();
     let half = clock.sample_for_beat(0.5);
     assert_eq!(half, 10_285);
@@ -150,20 +174,27 @@ fn seven_eight_sixteenths_and_quarters_follow_the_eighth_note_beat() {
     dsp_clock.advance(144_000 - half);
     let notices = tracker.poll(&clock).collect::<Vec<_>>();
     assert_eq!(
-        &notices[notices.len() - 4..],
+        &notices[notices.len() - 3..],
         &[
             beat(7.0, 2, 0, 144_000),
             BeatNotice::Bar {
                 bar: 2,
                 dsp_sample: 144_000,
             },
-            subdivision(4, 0, 2, 7.0, 144_000),
             subdivision(16, 0, 2, 7.0, 144_000),
         ]
     );
     let quarters: Vec<_> = notices
         .iter()
-        .filter(|notice| matches!(notice, BeatNotice::Subdivision { division: 4, .. }))
+        .filter(|notice| {
+            matches!(
+                notice,
+                BeatNotice::Subdivision {
+                    quantization: Quantization::NextNoteDivision(4),
+                    ..
+                }
+            )
+        })
         .copied()
         .collect();
     assert_eq!(
@@ -172,16 +203,34 @@ fn seven_eight_sixteenths_and_quarters_follow_the_eighth_note_beat() {
             subdivision(4, 1, 1, 2.0, 41_142),
             subdivision(4, 2, 1, 4.0, 82_285),
             subdivision(4, 3, 1, 6.0, 123_428),
-            subdivision(4, 0, 2, 7.0, 144_000),
         ],
         "a bar of seven eighths holds three whole quarters and a half"
+    );
+    dsp_clock.advance(clock.sample_for_beat(8.0) - dsp_clock.current_samples());
+    let quarters: Vec<_> = tracker
+        .poll(&clock)
+        .filter(|notice| {
+            matches!(
+                notice,
+                BeatNotice::Subdivision {
+                    quantization: Quantization::NextNoteDivision(4),
+                    ..
+                }
+            )
+        })
+        .collect();
+    assert_eq!(
+        quarters,
+        [subdivision(4, 0, 2, 8.0, clock.sample_for_beat(8.0))]
     );
 }
 
 #[test]
 fn triplet_lines_share_the_samples_of_the_beats_they_meet() {
     let (dsp_clock, mut clock) = test_clock();
-    clock.subscribe_subdivision(12);
+    clock
+        .subscribe_subdivision(Quantization::NextNoteDivision(12))
+        .unwrap();
     let mut tracker = BeatTracker::new();
     dsp_clock.advance(24_000);
 
@@ -208,7 +257,7 @@ proptest! {
         let (dsp_clock, mut clock) = test_clock();
         clock.set_bpm(bpm);
         clock.set_signature(beats_per_bar, beat_unit);
-        clock.subscribe_subdivision(division);
+        clock.subscribe_subdivision(Quantization::NextNoteDivision(division)).unwrap();
         let mut tracker = BeatTracker::new();
         let mut seen = HashSet::new();
         let mut previous = 0;
@@ -222,14 +271,14 @@ proptest! {
                 prop_assert!(sample >= last_sample);
                 last_sample = sample;
                 if let BeatNotice::Subdivision {
-                    division: reported,
+                    quantization: reported,
                     index,
                     bar,
                     beat,
                     dsp_sample,
                 } = notice
                 {
-                    prop_assert_eq!(reported, division);
+                    prop_assert_eq!(reported, Quantization::NextNoteDivision(division));
                     prop_assert!(
                         u64::from(index) * u64::from(beat_unit)
                             < u64::from(beats_per_bar) * u64::from(division)

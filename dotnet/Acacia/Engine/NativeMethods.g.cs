@@ -5641,18 +5641,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clock_subscribe_subdivision")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_clock_subscribe_subdivision_native(byte division);
+    private static partial StatusCode acacia_audio_clock_subscribe_subdivision_native(byte kind, byte multiple);
 
-    internal static StatusCode acacia_audio_clock_subscribe_subdivision(byte division)
+    internal static StatusCode acacia_audio_clock_subscribe_subdivision(byte kind, byte multiple)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_clock_subscribe_subdivision_native(division);
+            return acacia_audio_clock_subscribe_subdivision_native(kind, multiple);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_clock_subscribe_subdivision_native(division);
+            return acacia_audio_clock_subscribe_subdivision_native(kind, multiple);
         }
         finally
         {
@@ -5664,18 +5664,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clock_unsubscribe_subdivision")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_clock_unsubscribe_subdivision_native(byte division);
+    private static partial StatusCode acacia_audio_clock_unsubscribe_subdivision_native(byte kind, byte multiple);
 
-    internal static StatusCode acacia_audio_clock_unsubscribe_subdivision(byte division)
+    internal static StatusCode acacia_audio_clock_unsubscribe_subdivision(byte kind, byte multiple)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_clock_unsubscribe_subdivision_native(division);
+            return acacia_audio_clock_unsubscribe_subdivision_native(kind, multiple);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_clock_unsubscribe_subdivision_native(division);
+            return acacia_audio_clock_unsubscribe_subdivision_native(kind, multiple);
         }
         finally
         {
@@ -5703,6 +5703,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clock_get_subdivisions", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Original clock notices omitted when catch-up exceeds 4096 per event update. The latest notices are retained. This excludes later Rust/managed queue overflow.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clock_get_dropped_notices")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_clock_get_dropped_notices_native(IntPtr @out);
+
+    internal static StatusCode acacia_audio_clock_get_dropped_notices(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_clock_get_dropped_notices_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_clock_get_dropped_notices_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clock_get_dropped_notices", __ffiStart);
         }
     }
 

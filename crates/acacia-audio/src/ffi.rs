@@ -457,6 +457,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_clock_subscribe_subdivision,
         acacia_audio_clock_unsubscribe_subdivision,
         acacia_audio_clock_get_subdivisions,
+        acacia_audio_clock_get_dropped_notices,
         acacia_audio_clock_get_output_latency_frames,
         acacia_audio_clock_get_output_latency_seconds,
 

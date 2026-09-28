@@ -92,7 +92,10 @@ impl Timeline {
                     "[{index}].source_region must name one unambiguous region"
                 )));
             }
-            if matches!(transition.quantization, Quantization::NextBeatMultiple(0)) {
+            if matches!(
+                transition.quantization,
+                Quantization::NextBeatMultiple(0) | Quantization::NextNoteDivision(0)
+            ) {
                 return Err(invalid(format!(
                     "[{index}].quantization needs a nonzero multiple"
                 )));

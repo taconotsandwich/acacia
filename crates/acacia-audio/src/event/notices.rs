@@ -20,9 +20,9 @@ pub enum AudioNotice {
         dsp_sample: u64,
     },
     /// A grid line of a subdivision subscribed on the `BeatClock`; `index`
-    /// counts the lines of the bar from its bar line, which is line 0.
+    /// counts the origin-anchored grid lines within the bar, starting at zero.
     Subdivision {
-        division: u8,
+        quantization: crate::Quantization,
         index: u32,
         bar: u32,
         beat: f64,
@@ -119,7 +119,7 @@ impl Notices {
     fn enqueue(queue: &mut VecDeque<AudioNotice>, dropped: &mut u64, notice: AudioNotice) {
         if queue.len() == MAX_PENDING_NOTICES {
             queue.pop_front();
-            *dropped += 1;
+            *dropped = dropped.saturating_add(1);
         }
         queue.push_back(notice);
     }

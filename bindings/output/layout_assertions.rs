@@ -244,6 +244,9 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioCone, forward_x) == 12);
     assert!(std::mem::offset_of!(FfiAudioCone, forward_y) == 16);
     assert!(std::mem::offset_of!(FfiAudioCone, forward_z) == 20);
+    assert!(std::mem::size_of::<FfiAudioQuantization>() == 2);
+    assert!(std::mem::offset_of!(FfiAudioQuantization, kind) == 0);
+    assert!(std::mem::offset_of!(FfiAudioQuantization, multiple) == 1);
     assert!(std::mem::size_of::<FfiAudioConcurrencySettings>() == 32);
     assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, max_count) == 0);
     assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, retrigger_seconds) == 4);

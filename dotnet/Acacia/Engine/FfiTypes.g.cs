@@ -442,6 +442,13 @@ internal struct FfiAudioCone
 
 #endif
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioQuantization
+{
+    public byte Kind;
+    public byte Multiple;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioConcurrencySettings
 {
     public uint MaxCount;

@@ -121,7 +121,7 @@ public class AudioEventDispatcherTests : IDisposable
     public void DeviceClockAndOutputNoticesReachTheirCallbacksAndPlayExitDropsThem()
     {
         var seen = new List<string>();
-        using var subdivision = AudioClock.OnSubdivision(value => { Assert.Equal(new AudioSubdivisionEvent(16, 3, 2, 4.75, 0.25), value); seen.Add("subdivision"); });
+        using var subdivision = AudioClock.OnSubdivision(value => { Assert.Equal(new AudioSubdivisionEvent(new AudioQuantization(Quantization.NextSixteenthNote), 3, 2, 4.75, 0.25), value); seen.Add("subdivision"); });
         var deviceChange = new AudioDeviceListChange(2, 5, Array.Empty<AudioDeviceInfo>(), Array.Empty<AudioDeviceInfo>());
         using var devices = AudioDevices.OnListChanged(change => { Assert.Same(deviceChange, change); seen.Add("devices"); });
         using var lost = AudioInput.OnDeviceLost(id => { Assert.Equal(new AudioInputSessionId(42), id); seen.Add("lost"); });
@@ -129,7 +129,7 @@ public class AudioEventDispatcherTests : IDisposable
         using var changed = Audio.OnOutputDeviceChanged(() => seen.Add("changed"));
         using var failed = Audio.OnOutputDeviceFailed(() => seen.Add("failed"));
         AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] {
-            new() { Kind = 5, Instance = 16, Index = 3, Bar = 2, Beat = 4.75, DspSample = 12_000, SampleRate = 48_000 },
+            new() { Kind = 5, Instance = 9, Position = 1, Index = 3, Bar = 2, Beat = 4.75, DspSample = 12_000, SampleRate = 48_000 },
             new() { Kind = 6, Index = 7 },
             new() { Kind = 7, InputSession = 42 },
             new() { Kind = 8, Index = 2 },
@@ -144,6 +144,26 @@ public class AudioEventDispatcherTests : IDisposable
         AudioEventDispatcher.ResetForPlayExit();
         AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 6 }, new() { Kind = 8, Index = 3 } }, NoMarker);
         Assert.Equal(6, seen.Count);
+    }
+
+    [Fact]
+    public void MusicalGridNoticesPreserveTheKindMultipleAndActualDspTimestamp()
+    {
+        var seen = new List<AudioSubdivisionEvent>();
+        using var subscription = AudioClock.OnSubdivision(seen.Add);
+        foreach (var grid in new[] {
+            new AudioQuantization(Quantization.NextDottedEighthNote),
+            new AudioQuantization(Quantization.NextTick),
+            new AudioQuantization(Quantization.NextBeatMultiple, 3),
+            new AudioQuantization(Quantization.NextNoteDivision, 5) })
+        {
+            AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] {
+                new() { Kind = 5, Instance = (byte)grid.Kind, Position = grid.Multiple, Index = 2,
+                    Bar = 4, Beat = 9.75, DspSample = 468_000, SampleRate = 48_000 }
+            }, NoMarker);
+            Assert.Equal(new AudioSubdivisionEvent(grid, 2, 4, 9.75, 9.75), seen[^1]);
+        }
+        Assert.Equal(4, seen.Count);
     }
 
     [Fact]

@@ -497,8 +497,15 @@ public class AudioApiTests
     public void AudioClock_SubdivisionsAndLatencyGuardAndThrowWithoutAWorld()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.SubscribeSubdivision(0));
-        Assert.Throws<InvalidOperationException>(() => AudioClock.SubscribeSubdivision(16));
-        Assert.Throws<InvalidOperationException>(() => AudioClock.UnsubscribeSubdivision(16));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.SubscribeSubdivision(Quantization.NextBeatMultiple, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.SubscribeSubdivision(Quantization.NextNoteDivision, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.QuantizeTo(Quantization.NextNoteDivision, 0));
+        Assert.Throws<InvalidOperationException>(() => AudioClock.SubscribeSubdivision(Quantization.NextDottedEighthNote));
+        Assert.Throws<InvalidOperationException>(() => AudioClock.SubscribeSubdivision(Quantization.NextTick));
+        Assert.Throws<InvalidOperationException>(() => AudioClock.SubscribeSubdivision(Quantization.NextNoteDivision, 5));
+        Assert.Throws<InvalidOperationException>(() => AudioClock.DroppedNotices);
+        Assert.Throws<InvalidOperationException>(() => AudioClock.SubscribeSubdivision(Quantization.NextSixteenthNote));
+        Assert.Throws<InvalidOperationException>(() => AudioClock.UnsubscribeSubdivision(Quantization.NextSixteenthNote));
         Assert.Throws<InvalidOperationException>(() => AudioClock.Subdivisions);
         Assert.Throws<InvalidOperationException>(() => AudioClock.OutputLatencyFrames);
         Assert.Throws<InvalidOperationException>(() => AudioClock.OutputLatencySeconds);

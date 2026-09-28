@@ -30,6 +30,7 @@ impl AudioEvents {
         for global in self.globals.values_mut() {
             global.value.advance(seconds as f32);
         }
+        let previous_dropped = self.beat_tracker.dropped_notices();
         for notice in self.beat_tracker.poll(beat) {
             self.notices.push(match notice {
                 BeatNotice::Beat {
@@ -45,13 +46,13 @@ impl AudioEvents {
                 },
                 BeatNotice::Bar { bar, dsp_sample } => AudioNotice::Bar { bar, dsp_sample },
                 BeatNotice::Subdivision {
-                    division,
+                    quantization,
                     index,
                     bar,
                     beat,
                     dsp_sample,
                 } => AudioNotice::Subdivision {
-                    division,
+                    quantization,
                     index,
                     bar,
                     beat,
@@ -59,6 +60,12 @@ impl AudioEvents {
                 },
             });
         }
+        self.notices.record_dropped(
+            self.beat_tracker
+                .dropped_notices()
+                .saturating_sub(previous_dropped)
+                .saturating_mul(2),
+        );
         let mut ids: std::collections::VecDeque<_> = self.instances.keys().copied().collect();
         while let Some(id) = ids.pop_front() {
             let Some(mut instance) = self.instances.remove(&id) else {

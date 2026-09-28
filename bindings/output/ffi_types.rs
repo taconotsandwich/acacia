@@ -436,6 +436,13 @@ pub struct FfiAudioCone {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioQuantization {
+    pub kind: u8,
+    pub multiple: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioConcurrencySettings {
     pub max_count: u32,
     pub retrigger_seconds: f32,

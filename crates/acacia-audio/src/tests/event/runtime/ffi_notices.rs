@@ -217,7 +217,7 @@ fn device_permission_output_and_subdivision_notices_cross_with_their_kinds_and_f
         events.push_managed_notice(AudioNotice::OutputDeviceChanged);
         events.push_managed_notice(AudioNotice::OutputDeviceFailed);
         events.push_managed_notice(AudioNotice::Subdivision {
-            division: 16,
+            quantization: Quantization::NextSixteenthNote,
             index: 3,
             bar: 2,
             beat: 4.75,
@@ -240,6 +240,7 @@ fn device_permission_output_and_subdivision_notices_cross_with_their_kinds_and_f
     let permissions: Vec<u32> = batch[2..6].iter().map(|notice| notice.index).collect();
     assert_eq!(permissions, [0, 1, 2, 3]);
     let subdivision = batch[8];
+    assert_eq!(subdivision.position, 1.0);
     assert_eq!(
         (
             subdivision.instance,
@@ -248,7 +249,7 @@ fn device_permission_output_and_subdivision_notices_cross_with_their_kinds_and_f
             subdivision.beat,
             subdivision.dsp_sample
         ),
-        (16, 3, 2, 4.75, 12_000)
+        (9, 3, 2, 4.75, 12_000)
     );
     for notice in [batch[0], batch[1], batch[6], batch[7]] {
         assert_eq!(
