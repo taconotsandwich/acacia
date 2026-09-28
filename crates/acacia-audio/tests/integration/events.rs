@@ -25,6 +25,8 @@ mod modulation_control;
 mod snapshots;
 #[path = "event_time_stretch.rs"]
 mod time_stretch;
+#[path = "event_transition.rs"]
+mod transition;
 
 fn asset() -> u64 {
     asset_with_effects(Vec::new())

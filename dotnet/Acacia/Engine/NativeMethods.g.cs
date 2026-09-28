@@ -5942,6 +5942,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Returns 1 with the latest transition status, 0 for none, or -1 on error. The output is unchanged for 0 or -1.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_transition_status")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_event_get_transition_status_native(uint id, IntPtr @out);
+
+    internal static int acacia_audio_event_get_transition_status(uint id, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_transition_status_native(id, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_transition_status_native(id, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_transition_status", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Trigger a named transition. Late policy: 0 waits for prepared audio, 1 keeps the fade deadline, 255 uses the authored policy.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_trigger_transition")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

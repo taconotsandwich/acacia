@@ -80,7 +80,11 @@ impl ActiveVoice {
     pub(crate) fn report(&self, state: crate::PlaybackState, sample: u64) {
         if state.is_terminal() {
             if let Some(group) = &self.group_start {
-                group.cancel();
+                if state == crate::PlaybackState::Rejected {
+                    group.reject();
+                } else {
+                    group.cancel();
+                }
             }
             for tap in self.pcm.iter().flatten() {
                 tap.finish();

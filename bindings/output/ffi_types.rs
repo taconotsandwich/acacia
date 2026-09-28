@@ -461,6 +461,16 @@ pub struct FfiAudioConcurrencySettings {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioTransitionStatus {
+    pub destination_seconds: f64,
+    pub start_sample: u64,
+    pub phase: u8,
+    pub late_policy: u8,
+    pub has_start_sample: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioLatencyCompensationStatus {
     pub budget_frames: u32,
     pub required_frames: u32,

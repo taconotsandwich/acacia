@@ -7,6 +7,7 @@ pub struct VoiceTransition {
     pub(crate) voices: Box<[Option<ActiveVoice>]>,
     pub(crate) old: Box<[VoiceId]>,
     pub(crate) start: Arc<crate::voice::group::GroupStart>,
+    pub(crate) progress: Arc<crate::event::transition_status::TransitionProgress>,
     pub(crate) at: u64,
     pub(crate) fade_at: Option<u64>,
     pub(crate) fade_ready: bool,
@@ -29,7 +30,11 @@ impl VoiceTransition {
 
     pub(crate) fn report(&self, state: crate::PlaybackState, sample: u64) {
         if state.is_terminal() {
-            self.start.cancel();
+            if state == crate::PlaybackState::Rejected {
+                self.start.reject();
+            } else {
+                self.start.cancel();
+            }
         }
         for voice in self.voices.iter().flatten() {
             voice.report(state, sample);

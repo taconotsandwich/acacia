@@ -5,6 +5,14 @@ use std::sync::{
 
 const WAITING: u64 = u64::MAX;
 const CANCELLED: u64 = u64::MAX - 1;
+const REJECTED: u64 = u64::MAX - 2;
+
+pub(crate) enum GroupStartState {
+    Waiting,
+    Started(u64),
+    Cancelled,
+    Rejected,
+}
 
 /// A group keeps every source at its initial frame until all producers are
 /// primed. Only the render thread opens it, before rendering any group member.
@@ -26,7 +34,7 @@ impl GroupStart {
         if self.sample.load(Ordering::Acquire) == WAITING && self.primed() {
             let _ = self.sample.compare_exchange(
                 WAITING,
-                sample.min(CANCELLED - 1),
+                sample.min(REJECTED - 1),
                 Ordering::AcqRel,
                 Ordering::Acquire,
             );
@@ -45,12 +53,32 @@ impl GroupStart {
                 .compare_exchange(WAITING, CANCELLED, Ordering::AcqRel, Ordering::Acquire);
     }
 
+    pub(crate) fn reject(&self) {
+        let _ =
+            self.sample
+                .compare_exchange(WAITING, REJECTED, Ordering::AcqRel, Ordering::Acquire);
+    }
+
+    pub(crate) fn state(&self) -> GroupStartState {
+        match self.sample.load(Ordering::Acquire) {
+            WAITING => GroupStartState::Waiting,
+            CANCELLED => GroupStartState::Cancelled,
+            REJECTED => GroupStartState::Rejected,
+            sample => GroupStartState::Started(sample),
+        }
+    }
+
     pub(crate) fn sample(&self) -> Option<u64> {
-        let sample = self.sample.load(Ordering::Acquire);
-        (sample < CANCELLED).then_some(sample)
+        match self.state() {
+            GroupStartState::Started(sample) => Some(sample),
+            _ => None,
+        }
     }
 
     pub(crate) fn cancelled(&self) -> bool {
-        self.sample.load(Ordering::Acquire) == CANCELLED
+        matches!(
+            self.state(),
+            GroupStartState::Cancelled | GroupStartState::Rejected
+        )
     }
 }

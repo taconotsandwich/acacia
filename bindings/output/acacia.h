@@ -56,6 +56,7 @@ typedef struct acacia_audio_sidechain acacia_audio_sidechain;
 typedef struct acacia_audio_cone acacia_audio_cone;
 typedef struct acacia_audio_quantization acacia_audio_quantization;
 typedef struct acacia_audio_concurrency_settings acacia_audio_concurrency_settings;
+typedef struct acacia_audio_transition_status acacia_audio_transition_status;
 typedef struct acacia_audio_latency_compensation_status acacia_audio_latency_compensation_status;
 typedef struct acacia_audio_pcm_read acacia_audio_pcm_read_t;
 typedef struct acacia_audio_input_drift_status acacia_audio_input_drift_status;
@@ -974,6 +975,14 @@ struct acacia_audio_capture_status {
 struct acacia_audio_cpu_cost {
     uint64_t avg_micros;
     uint64_t max_micros;
+};
+
+struct acacia_audio_transition_status {
+    double destination_seconds;
+    uint64_t start_sample;
+    uint8_t phase;
+    uint8_t late_policy;
+    uint8_t has_start_sample;
 };
 
 struct acacia_audio_pcm_read {
@@ -2356,6 +2365,7 @@ acacia_status_code acacia_audio_remove_concurrency(const uint8_t* name, int32_t 
 acacia_status_code acacia_audio_event_get_concurrency_owner(uint32_t id, uint64_t* out);
 acacia_status_code acacia_audio_event_set_concurrency_owner(uint32_t id, uint64_t owner);
 acacia_status_code acacia_audio_event_start(uint32_t id, uint8_t quantization, uint8_t beat_multiple);
+int32_t acacia_audio_event_get_transition_status(uint32_t id, acacia_audio_transition_status* out);
 acacia_status_code acacia_audio_event_trigger_transition(uint32_t id, const uint8_t* name, int32_t len, uint8_t late_policy);
 acacia_status_code acacia_audio_event_stop(uint32_t id, uint32_t fade_ms, uint8_t shape);
 acacia_status_code acacia_audio_event_key_off(uint32_t id);

@@ -205,6 +205,10 @@ fn a_decoder_priming_after_boundary_selection_does_not_skip_the_outgoing_fade() 
             crate::command::VoiceTransition {
                 voices,
                 old: Box::new([VoiceId(3)]),
+                progress: Arc::new(crate::event::transition_status::TransitionProgress::new(
+                    Arc::clone(&group.start),
+                    0,
+                )),
                 start: group.start,
                 at: 0,
                 fade_at: None,

@@ -6,6 +6,16 @@ namespace Acacia.Engine.Tests;
 public class AudioEventApiTests
 {
     [Fact]
+    public void TransitionStatusReportsUnavailableAndReleasedInstances()
+    {
+        Assert.Equal(-1, NativeMethods.acacia_audio_event_get_transition_status(1, IntPtr.Zero));
+        var instance = new AudioEventInstance(1);
+        Assert.Throws<InvalidOperationException>(() => instance.Transition);
+        instance.Invalidate();
+        Assert.Throws<ObjectDisposedException>(() => instance.Transition);
+    }
+
+    [Fact]
     public void SnapshotIntensityValidatesInputAndReportsUnavailableOrReleasedInstances()
     {
         Assert.True(float.IsNaN(NativeMethods.acacia_audio_event_get_snapshot_intensity(1)));

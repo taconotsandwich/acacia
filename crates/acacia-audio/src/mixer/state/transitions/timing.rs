@@ -54,6 +54,14 @@ pub(super) fn refresh(
     }
     group.at = at;
     group.fade_at = Some(at.saturating_sub(duration).max(now));
+    group.progress.publish(
+        if !group.start.primed() {
+            crate::TransitionPhase::WaitingForData
+        } else {
+            crate::TransitionPhase::Scheduled
+        },
+        at,
+    );
 }
 
 pub(super) fn freeze(group: &VoiceTransition, active: &VoiceTable, scheduled: &ScheduledTable) {

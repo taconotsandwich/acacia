@@ -135,6 +135,7 @@ impl AudioEvents {
         self.admit_event(id)?;
         let instance = self.instance_mut(id)?;
         instance.state = EventState::Playing;
+        instance.last_transition = None;
         instance.requested_start = Some(quantization);
         instance.start_at = None;
         instance.last_sample = None;

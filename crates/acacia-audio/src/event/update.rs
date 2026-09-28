@@ -103,6 +103,13 @@ impl AudioEvents {
                     AudioError::CommandQueueFull | AudioError::NoVoiceSlot
                 )
             {
+                if let Some(observation) = instance
+                    .last_transition
+                    .as_mut()
+                    .filter(|observation| observation.progress.is_none())
+                {
+                    observation.status.phase = crate::TransitionPhase::Rejected;
+                }
                 instance.error = Some(error.to_string());
                 instance.state = EventState::Stopping;
                 instance.stop_fade = Fade::NONE;
@@ -397,6 +404,20 @@ impl AudioEvents {
         self.concurrency.members.remove(&id);
         self.forced_stops.remove(&id);
         instance.state = EventState::Stopped;
+        if let Some(observation) = instance
+            .last_transition
+            .as_mut()
+            .filter(|observation| observation.progress.is_none())
+        {
+            observation.status.start_sample = instance
+                .transition
+                .as_ref()
+                .and_then(|request| request.at.as_ref())
+                .map(crate::ScheduledTime::dsp_sample);
+            if observation.status.phase == crate::TransitionPhase::Preparing {
+                observation.status.phase = crate::TransitionPhase::Cancelled;
+            }
+        }
         instance.transition = None;
         instance.transition_matches.fill(false);
         instance.pending_clip = None;

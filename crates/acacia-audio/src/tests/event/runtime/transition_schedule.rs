@@ -23,6 +23,7 @@ fn replace(
             crate::command::DuckingRamp::default(),
             TransitionLatePolicy::default(),
         )
+        .map(|(ids, progress)| (ids, Arc::clone(&progress.start)))
         .unwrap()
 }
 

@@ -35,6 +35,8 @@ pub mod timeline;
 mod timeline_actions;
 mod transition;
 mod transition_runtime;
+pub(crate) mod transition_status;
+pub use transition_status::{TransitionPhase, TransitionStatus};
 mod update;
 mod voice_options;
 pub use instance::{AudioEventId, EventInstance, EventState};

@@ -1,0 +1,118 @@
+use super::{AudioEventId, AudioEvents, TransitionLatePolicy};
+use crate::{AudioError, voice::group::GroupStart};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU8, AtomicU64, Ordering},
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum TransitionPhase {
+    Preparing = 0,
+    WaitingForData = 1,
+    Scheduled = 2,
+    Fading = 3,
+    Started = 4,
+    Cancelled = 5,
+    Rejected = 6,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TransitionStatus {
+    pub phase: TransitionPhase,
+    pub late_policy: TransitionLatePolicy,
+    pub destination_seconds: f64,
+    /// Planned destination start until Started, then its actual rendered sample.
+    /// None while the request has not yet selected a boundary.
+    pub start_sample: Option<u64>,
+}
+
+/// Only the renderer publishes progress after the prepared command is queued.
+/// This observation owns no musical deadline and cannot retain scheduling quota.
+#[derive(Debug)]
+pub(crate) struct TransitionProgress {
+    pub(crate) start: Arc<GroupStart>,
+    phase: AtomicU8,
+    sample: AtomicU64,
+}
+
+impl TransitionProgress {
+    pub(crate) fn new(start: Arc<GroupStart>, sample: u64) -> Self {
+        Self {
+            start,
+            phase: AtomicU8::new(TransitionPhase::Preparing as u8),
+            sample: AtomicU64::new(sample),
+        }
+    }
+
+    pub(crate) fn publish(&self, phase: TransitionPhase, sample: u64) {
+        self.sample.store(sample, Ordering::Relaxed);
+        self.phase.store(phase as u8, Ordering::Release);
+    }
+
+    fn read(&self) -> (TransitionPhase, u64) {
+        let phase = match self.phase.load(Ordering::Acquire) {
+            1 => TransitionPhase::WaitingForData,
+            2 => TransitionPhase::Scheduled,
+            3 => TransitionPhase::Fading,
+            5 => TransitionPhase::Cancelled,
+            6 => TransitionPhase::Rejected,
+            _ => TransitionPhase::Preparing,
+        };
+        let sample = self.sample.load(Ordering::Relaxed);
+        match self.start.state() {
+            crate::voice::group::GroupStartState::Started(sample) => {
+                (TransitionPhase::Started, sample)
+            }
+            crate::voice::group::GroupStartState::Cancelled => (TransitionPhase::Cancelled, sample),
+            crate::voice::group::GroupStartState::Rejected => (TransitionPhase::Rejected, sample),
+            crate::voice::group::GroupStartState::Waiting => (phase, sample),
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(super) struct TransitionObservation {
+    pub status: TransitionStatus,
+    pub progress: Option<Arc<TransitionProgress>>,
+}
+
+impl TransitionObservation {
+    fn read(&self) -> TransitionStatus {
+        let mut status = self.status;
+        if let Some(progress) = &self.progress {
+            let (phase, sample) = progress.read();
+            status.phase = phase;
+            status.start_sample = Some(sample);
+        }
+        status
+    }
+}
+
+impl AudioEvents {
+    /// Latest accepted transition or live seek, retained until restart or a new
+    /// request. Renderer progress may lead the audible output clock. Nested
+    /// parents expose their child's status, including its final outcome.
+    pub fn transition_status(
+        &self,
+        id: AudioEventId,
+    ) -> Result<Option<TransitionStatus>, AudioError> {
+        let instance = self
+            .instance(id)
+            .filter(|instance| !instance.released)
+            .ok_or_else(|| AudioError::InvalidEvent("unknown or released event".into()))?;
+        if let Some(child) = instance.nested.child {
+            return self.transition_status(child);
+        }
+        let mut status = instance
+            .last_transition
+            .as_ref()
+            .map(TransitionObservation::read);
+        if let (Some(status), Some(request)) = (&mut status, &instance.transition)
+            && request.start.is_none()
+        {
+            status.start_sample = request.at.as_ref().map(crate::ScheduledTime::dsp_sample);
+        }
+        Ok(status)
+    }
+}

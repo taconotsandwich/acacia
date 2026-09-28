@@ -467,6 +467,16 @@ internal struct FfiAudioConcurrencySettings
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioTransitionStatus
+{
+    public double DestinationSeconds;
+    public ulong StartSample;
+    public byte Phase;
+    public byte LatePolicy;
+    public byte HasStartSample;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioLatencyCompensationStatus
 {
     public uint BudgetFrames;

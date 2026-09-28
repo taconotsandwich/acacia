@@ -89,6 +89,15 @@ impl AudioEvents {
         if let Some(previous) = instance.transition.take() {
             request.old = previous.old;
         }
+        instance.last_transition = Some(super::transition_status::TransitionObservation {
+            status: crate::TransitionStatus {
+                phase: crate::TransitionPhase::Preparing,
+                late_policy: request.late_policy,
+                destination_seconds: request.seconds,
+                start_sample: None,
+            },
+            progress: None,
+        });
         instance.transition = Some(request);
     }
 
@@ -233,7 +242,7 @@ impl AudioEvents {
         let ducking = instance
             .ducking_envelope(sample)
             .snapshot(sample, beat.sample_rate());
-        let (ids, gate) = audio.transition_event_group(
+        let (ids, progress) = audio.transition_event_group(
             &old,
             &prepared,
             instance.key_off,
@@ -270,7 +279,12 @@ impl AudioEvents {
         if request.old.is_empty() {
             request.old = previous;
         }
-        request.start = Some(gate);
+        request.start = Some(Arc::clone(&progress.start));
+        instance
+            .last_transition
+            .as_mut()
+            .expect("accepted transition")
+            .progress = Some(progress);
         Ok(())
     }
 }

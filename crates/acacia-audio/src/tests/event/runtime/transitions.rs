@@ -5,6 +5,8 @@ mod destination;
 mod late;
 #[path = "transitions/musical.rs"]
 mod musical;
+#[path = "transitions/status.rs"]
+mod status;
 
 fn with_transition(layered: bool) -> AudioEventDefinition {
     let mut definition = if layered {

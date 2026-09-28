@@ -12,6 +12,17 @@ pub(super) fn delay_replacement(h: &mut Harness, id: AudioEventId) -> StreamingV
     group.voices[1].as_mut().unwrap().sample_source =
         crate::mixer::state::VoiceSampleSource::Stream(stream.claim());
     group.start = Arc::clone(&gate);
+    group.progress = Arc::new(crate::event::transition_status::TransitionProgress::new(
+        Arc::clone(&gate),
+        group.at,
+    ));
+    h.events
+        .instance_mut(id)
+        .unwrap()
+        .last_transition
+        .as_mut()
+        .unwrap()
+        .progress = Some(Arc::clone(&group.progress));
     h.events
         .instance_mut(id)
         .unwrap()

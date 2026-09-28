@@ -261,6 +261,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, duck_mode) == 28);
     assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, duck_can_recover) == 29);
     assert!(std::mem::offset_of!(FfiAudioConcurrencySettings, duck_reserved) == 30);
+    assert!(std::mem::size_of::<FfiAudioTransitionStatus>() == 24);
+    assert!(std::mem::offset_of!(FfiAudioTransitionStatus, destination_seconds) == 0);
+    assert!(std::mem::offset_of!(FfiAudioTransitionStatus, start_sample) == 8);
+    assert!(std::mem::offset_of!(FfiAudioTransitionStatus, phase) == 16);
+    assert!(std::mem::offset_of!(FfiAudioTransitionStatus, late_policy) == 17);
+    assert!(std::mem::offset_of!(FfiAudioTransitionStatus, has_start_sample) == 18);
     assert!(std::mem::size_of::<FfiAudioLatencyCompensationStatus>() == 12);
     assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, budget_frames) == 0);
     assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, required_frames) == 4);

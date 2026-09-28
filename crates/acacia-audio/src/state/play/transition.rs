@@ -12,7 +12,13 @@ impl AudioState {
         fade: Fade,
         ducking: crate::command::DuckingRamp,
         late_policy: crate::TransitionLatePolicy,
-    ) -> Result<(Vec<VoiceId>, Arc<crate::voice::group::GroupStart>), AudioError> {
+    ) -> Result<
+        (
+            Vec<VoiceId>,
+            Arc<crate::event::transition_status::TransitionProgress>,
+        ),
+        AudioError,
+    > {
         if layers.is_empty()
             || layers.len() > crate::command::MAX_GROUP_VOICES
             || old.len() > crate::command::MAX_GROUP_VOICES
@@ -47,7 +53,13 @@ impl AudioState {
         fade: Fade,
         ducking: crate::command::DuckingRamp,
         late_policy: crate::TransitionLatePolicy,
-    ) -> Result<(Vec<VoiceId>, Arc<crate::voice::group::GroupStart>), AudioError> {
+    ) -> Result<
+        (
+            Vec<VoiceId>,
+            Arc<crate::event::transition_status::TransitionProgress>,
+        ),
+        AudioError,
+    > {
         let mut prepared = Vec::with_capacity(layers.len());
         for (clip, options) in layers {
             let mut voice =
@@ -75,20 +87,26 @@ impl AudioState {
             }
             voices.push(Some(voice));
         }
+        let at = layers
+            .iter()
+            .filter_map(|(_, options)| {
+                options
+                    .start_at
+                    .as_ref()
+                    .map(crate::ScheduledTime::dsp_sample)
+            })
+            .max()
+            .unwrap_or(self.clock.current_samples());
+        let progress = Arc::new(crate::event::transition_status::TransitionProgress::new(
+            Arc::clone(&start),
+            at,
+        ));
         let group = crate::command::VoiceTransition {
+            progress: Arc::clone(&progress),
             voices: voices.into_boxed_slice(),
             old: old.into(),
             start: Arc::clone(&start),
-            at: layers
-                .iter()
-                .filter_map(|(_, options)| {
-                    options
-                        .start_at
-                        .as_ref()
-                        .map(crate::ScheduledTime::dsp_sample)
-                })
-                .max()
-                .unwrap_or(self.clock.current_samples()),
+            at,
             fade,
             late_policy,
             fade_at: None,
@@ -103,6 +121,6 @@ impl AudioState {
             .zip(layers)
             .map(|(voice, (_, options))| self.accept_voice(voice, options))
             .collect();
-        Ok((ids, start))
+        Ok((ids, progress))
     }
 }

@@ -173,7 +173,7 @@ fn independent_clock_deadlines_can_change_which_layer_controls_the_group_boundar
         h.engine.render(&mut output, frames + 128, 2, 48_000);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    assert_eq!(gate.sample(), Some(at));
+    assert_eq!(gate.start.sample(), Some(at));
     super::super::layer_seek::level(output[(frames + 127) * 2], 2.0);
     h.engine.advance_clock((frames + 128) as u64);
     h.engine.drain_reclaims();

@@ -15,6 +15,7 @@ mod parameters;
 mod placement;
 mod routing;
 mod time_stretch;
+mod transition;
 pub use concurrency::*;
 pub use effects::*;
 pub use modulation::*;
@@ -23,6 +24,7 @@ pub use parameters::*;
 pub use placement::*;
 pub use routing::*;
 pub use time_stretch::*;
+pub use transition::*;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_snapshot_intensity(id: u32) -> f32 {

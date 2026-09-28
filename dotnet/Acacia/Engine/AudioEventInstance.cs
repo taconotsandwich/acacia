@@ -19,6 +19,21 @@ public enum AudioTransitionLatePolicy : byte
     KeepDeadline = 1,
 }
 
+public enum AudioTransitionPhase : byte
+{
+    Preparing = 0,
+    WaitingForData = 1,
+    Scheduled = 2,
+    Fading = 3,
+    Started = 4,
+    Cancelled = 5,
+    Rejected = 6,
+}
+
+public readonly record struct AudioTransitionStatus(
+    AudioTransitionPhase Phase, AudioTransitionLatePolicy LatePolicy,
+    double DestinationSeconds, ulong? StartSample);
+
 public sealed class AudioEventInstance : IDisposable
 {
     private bool _released;
@@ -241,6 +256,22 @@ public sealed class AudioEventInstance : IDisposable
             AudioGuards.RequireNonNegative(value, nameof(value));
             ThrowIfReleased();
             AudioInterop.Check(NativeMethods.acacia_audio_event_set_timeline_position(Id, value), "Audio event timeline change failed");
+        }
+    }
+
+    /// <summary>Latest accepted transition or live seek, until restart or another request. StartSample is planned until Started, then actual. Renderer progress may lead audible output.</summary>
+    public unsafe AudioTransitionStatus? Transition
+    {
+        get
+        {
+            ThrowIfReleased();
+            FfiAudioTransitionStatus status;
+            int result = NativeMethods.acacia_audio_event_get_transition_status(Id, (IntPtr)(&status));
+            if (result < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio event transition status read failed"));
+            return result == 0 ? null : new AudioTransitionStatus(
+                (AudioTransitionPhase)status.Phase, (AudioTransitionLatePolicy)status.LatePolicy,
+                status.DestinationSeconds, status.HasStartSample != 0 ? status.StartSample : null);
         }
     }
 

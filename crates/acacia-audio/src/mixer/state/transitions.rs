@@ -115,6 +115,9 @@ impl MixerEngine {
             if group.fade_at.is_some_and(|at| at <= sample) {
                 timing::freeze(group, &self.active_voices, &self.scheduled_voices);
                 group.fade_at = None;
+                group
+                    .progress
+                    .publish(crate::TransitionPhase::Fading, group.at);
                 let duration = group
                     .fade
                     .duration_samples(self.output_sample_rate)

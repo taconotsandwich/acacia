@@ -410,6 +410,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_event_set_concurrency_owner,
         acacia_audio_event_start,
         acacia_audio_event_trigger_transition,
+        acacia_audio_event_get_transition_status,
         acacia_audio_event_stop,
         acacia_audio_event_key_off,
         acacia_audio_event_pause,
