@@ -1,0 +1,181 @@
+use super::*;
+use crate::{LfoWaveform, ModulationCombination, Modulator, ModulatorSource};
+
+fn constant(value: f32) -> ModulatorSource {
+    ModulatorSource::Random {
+        min: value,
+        max: value,
+        rate_hz: 0.0,
+        seed: 0,
+    }
+}
+
+fn configure(mixer: &mut MixerEngine, spatial: bool, modulated: bool) {
+    if spatial {
+        mixer
+            .apply_command(AudioCommand::SetVoicePosition {
+                voice_id: VoiceId(1),
+                position: glam::Vec3::NEG_Z,
+            })
+            .unwrap();
+    }
+    if !modulated {
+        return;
+    }
+    mixer
+        .apply_command(AudioCommand::SetAutomation {
+            prepared: None,
+            target: ClockAutomationTarget::VoicePan(VoiceId(1)),
+            curve: AutomationCurve::new(&[point(0, 0.25)]).unwrap(),
+        })
+        .unwrap();
+    for (slot, modulator) in [
+        Modulator::pan(ModulatorSource::Lfo {
+            waveform: LfoWaveform::Saw,
+            frequency_hz: 750.0,
+            phase: 0.0,
+            min: -2.0,
+            max: 2.0,
+        }),
+        Modulator::pan(constant(-1.0)).with_combination(ModulationCombination::Multiply),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        mixer
+            .apply_command(AudioCommand::SetVoiceModulator {
+                voice_id: VoiceId(1),
+                slot,
+                modulator: Some(modulator),
+            })
+            .unwrap();
+    }
+}
+
+fn render(mixer: &mut MixerEngine, output: &mut [f32], channels: usize) {
+    let frames = output.len() / channels;
+    let memory = crate::test_allocation::measure_memory_operations(|| {
+        mixer.render(output, frames, channels, 48_000);
+        mixer.advance_clock(frames as u64);
+    });
+    assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+}
+
+#[test]
+fn pan_modulation_combines_after_automation_in_stereo_and_spatial_output() {
+    for spatial in [false, true] {
+        let run = |chunk: usize| {
+            let mut mixer = constant_voice(Some(5));
+            let mut reference = constant_voice(Some(5));
+            configure(&mut mixer, spatial, true);
+            configure(&mut reference, spatial, false);
+            let mut output = [0.0; 512];
+            let mut base = [0.0; 512];
+            for block in output.chunks_mut(chunk * 2) {
+                render(&mut mixer, block, 2);
+            }
+            for block in base.chunks_mut(chunk * 2) {
+                render(&mut reference, block, 2);
+            }
+            for frame in 0..256 {
+                if frame < 5 {
+                    assert_eq!(&output[frame * 2..frame * 2 + 2], &[0.0, 0.0]);
+                    continue;
+                }
+                let pan = (1.75 - ((frame - 5) % 64) as f32 / 16.0).clamp(-1.0, 1.0);
+                let (left, right) = if spatial {
+                    (
+                        base[frame * 2] * (1.0 - pan.max(0.0)),
+                        base[frame * 2 + 1] * (1.0 + pan.min(0.0)),
+                    )
+                } else {
+                    let theta = (pan + 1.0) * std::f32::consts::FRAC_PI_4;
+                    (0.25 * theta.cos(), 0.25 * theta.sin())
+                };
+                assert_close(output[frame * 2], left);
+                assert_close(output[frame * 2 + 1], right);
+            }
+            output
+        };
+        let expected = run(1);
+        for chunk in [3, 64, 257] {
+            assert_eq!(run(chunk), expected);
+        }
+    }
+}
+
+#[test]
+fn pan_modulation_advances_without_stereo_and_freezes_on_pause() {
+    for channels in [1, 4] {
+        let mut mixer = constant_voice(None);
+        mixer.prepare_render(crate::mixer::RenderLimits::new(8, 4), 48_000);
+        configure(&mut mixer, false, true);
+        let mut prefix = vec![0.0; 32 * channels];
+        render(&mut mixer, &mut prefix, channels);
+        mixer
+            .apply_command(AudioCommand::PauseVoice {
+                voice_id: VoiceId(1),
+            })
+            .unwrap();
+        render(&mut mixer, &mut prefix, channels);
+        assert!(prefix.iter().all(|value| *value == 0.0));
+        mixer
+            .apply_command(AudioCommand::ResumeVoice {
+                voice_id: VoiceId(1),
+            })
+            .unwrap();
+        let mut output = [0.0; 2];
+        render(&mut mixer, &mut output, 2);
+        let theta = 0.75 * std::f32::consts::FRAC_PI_4;
+        assert_close(output[0], 0.25 * theta.cos());
+        assert_close(output[1], 0.25 * theta.sin());
+    }
+}
+
+#[test]
+fn pan_replacement_and_removal_reveal_automation_then_latest_base() {
+    let mut mixer = constant_voice(None);
+    configure(&mut mixer, false, true);
+    mixer
+        .apply_command(AudioCommand::SetVoiceModulator {
+            voice_id: VoiceId(1),
+            slot: 2,
+            modulator: Some(
+                Modulator::pan(constant(-1.0)).with_combination(ModulationCombination::Replace),
+            ),
+        })
+        .unwrap();
+    mixer
+        .apply_command(AudioCommand::SetVoicePan {
+            voice_id: VoiceId(1),
+            pan: 1.0,
+        })
+        .unwrap();
+    let mut output = [0.0; 2];
+    render(&mut mixer, &mut output, 2);
+    assert_close(output[0], 0.25);
+    assert_close(output[1], 0.0);
+    for slot in 0..3 {
+        mixer
+            .apply_command(AudioCommand::SetVoiceModulator {
+                voice_id: VoiceId(1),
+                slot,
+                modulator: None,
+            })
+            .unwrap();
+    }
+    render(&mut mixer, &mut output, 2);
+    let theta = 1.25 * std::f32::consts::FRAC_PI_4;
+    assert_close(output[0], 0.25 * theta.cos());
+    assert_close(output[1], 0.25 * theta.sin());
+    mixer
+        .apply_command(AudioCommand::SetAutomation {
+            prepared: None,
+            target: ClockAutomationTarget::VoicePan(VoiceId(1)),
+            curve: AutomationCurve::default(),
+        })
+        .unwrap();
+    render(&mut mixer, &mut output, 2);
+    assert_close(output[0], 0.0);
+    assert_close(output[1], 0.25);
+}

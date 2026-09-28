@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub enum ClockAutomationTarget {
     /// Multiplies the voice's base gain and volume fades before modulation.
     VoiceGain(VoiceId),
-    /// Overrides base pan in -1..=1; cancellation reveals the current base pan.
+    /// Overrides base pan in -1..=1 before modulation; cancellation reveals the current base pan.
     VoicePan(VoiceId),
     /// Overrides independent transposition in -24..=24 semitones. The curve
     /// is evaluated on the output clock; the pitch processor retains its

@@ -38,6 +38,9 @@ pub enum ModulationTarget {
         bus: crate::BusId,
         tap: crate::SendTap,
     },
+    /// Stereo pan or spatial balance, clamped to -1..1 after all slots.
+    /// The phase advances on mono and multichannel output too.
+    Pan,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -61,6 +64,14 @@ impl Modulator {
             target: ModulationTarget::PlaybackRate,
             source,
             combination: ModulationCombination::Multiply,
+        }
+    }
+
+    pub fn pan(source: ModulatorSource) -> Self {
+        Self {
+            target: ModulationTarget::Pan,
+            source,
+            combination: ModulationCombination::Add,
         }
     }
 
@@ -99,6 +110,7 @@ impl Modulator {
     pub fn validate(&self) -> Result<(), crate::AudioError> {
         self.source.validate()?;
         match self.target {
+            ModulationTarget::Pan => {}
             ModulationTarget::EffectParameter {
                 slot,
                 kind,

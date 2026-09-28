@@ -162,4 +162,19 @@ public class AudioModulationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioModulator.FromNative(new FfiAudioModulator { Kind = 3, Combination = 3 }));
     }
 
+    [Fact]
+    public void PanModulatorsPreserveSignedRangesForEveryCombination()
+    {
+        foreach (var combination in Enum.GetValues<AudioModulationCombination>())
+        {
+            AudioModulator modulator = new AudioLfoModulator(AudioLfoWaveform.Saw, 2, -1, 1)
+            { Target = AudioModulationTarget.Pan, Combination = combination };
+            var native = modulator.ToNative();
+            Assert.Equal((byte)4, native.Target);
+            Assert.Equal(-1f, native.Min);
+            Assert.Equal(1f, native.Max);
+            Assert.Equal(modulator, AudioModulator.FromNative(native));
+        }
+    }
+
 }

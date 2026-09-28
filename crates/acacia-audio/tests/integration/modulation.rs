@@ -64,6 +64,26 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
         assert_eq!(read(voice.0).unwrap().kind, 0);
         for input in [
             FfiAudioModulator {
+                target: 4,
+                min: -1.0,
+                max: 1.0,
+                ..modulator(3)
+            },
+            FfiAudioModulator {
+                target: 4,
+                combination: 1,
+                min: -0.5,
+                max: 0.5,
+                ..modulator(3)
+            },
+            FfiAudioModulator {
+                target: 4,
+                combination: 2,
+                min: -1.0,
+                max: 1.0,
+                ..modulator(3)
+            },
+            FfiAudioModulator {
                 min: -1.0,
                 max: 1.0,
                 combination: 1,

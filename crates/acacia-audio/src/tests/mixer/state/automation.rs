@@ -1,6 +1,9 @@
 use super::*;
 use crate::{AutomationCurve, AutomationPoint, ClockAutomationTarget, FadeShape};
 
+#[path = "pan_modulation.rs"]
+mod pan_modulation;
+
 fn point(dsp_sample: u64, volume: f32) -> AutomationPoint {
     AutomationPoint {
         dsp_sample,

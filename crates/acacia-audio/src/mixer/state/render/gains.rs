@@ -26,11 +26,18 @@ pub(super) fn apply_voice_gains(
             spatial.max_distance,
         ) * spatial.cone.map_or(1.0, |cone| cone.gain(toward_listener));
         for frame in 0..shape.frames {
+            let pan = pan_at(
+                &voice.pan_automation,
+                voice.pan,
+                &mut voice.modulators,
+                shape,
+                &scratch.sidechain_inputs,
+                frame,
+            );
             let gain = attenuation * voice.fade.advance() * voice.seek_ramp.advance();
             let start = frame * shape.channels;
             if shape.channels == 2 {
-                let (pan_left, pan_right) =
-                    pan_balance_gains(pan_at(&voice.pan_automation, voice.pan, shape, frame));
+                let (pan_left, pan_right) = pan_balance_gains(pan);
                 let input = std::array::from_fn(|channel| {
                     spatial_state.filter.process(
                         scratch
@@ -63,8 +70,14 @@ pub(super) fn apply_voice_gains(
     if shape.channels == 2 {
         for frame in 0..shape.frames {
             let (left_gain, right_gain) = constant_power_pan(
-                pan_at(&voice.pan_automation, voice.pan, shape, frame)
-                    * std::f32::consts::FRAC_PI_2,
+                pan_at(
+                    &voice.pan_automation,
+                    voice.pan,
+                    &mut voice.modulators,
+                    shape,
+                    &scratch.sidechain_inputs,
+                    frame,
+                ) * std::f32::consts::FRAC_PI_2,
             );
             let gain = voice.fade.advance() * voice.seek_ramp.advance();
             scratch.processed[frame * 2] = scratch
@@ -84,6 +97,14 @@ pub(super) fn apply_voice_gains(
         }
     } else {
         for frame in 0..shape.frames {
+            pan_at(
+                &voice.pan_automation,
+                voice.pan,
+                &mut voice.modulators,
+                shape,
+                &scratch.sidechain_inputs,
+                frame,
+            );
             let gain = voice.fade.advance() * voice.seek_ramp.advance();
             let start = frame * shape.channels;
             for sample in start..start + shape.channels {
@@ -98,12 +119,23 @@ pub(super) fn apply_voice_gains(
 fn pan_at(
     curve: &crate::AutomationCurve,
     base: f32,
+    modulators: &mut crate::voice::effect_modulation::Modulators,
     shape: RenderCallbackShape,
+    inputs: &crate::voice::sidechain::SidechainInputs,
     frame: usize,
 ) -> f32 {
-    curve
+    let base = curve
         .value_at(shape.dsp_sample.saturating_add(frame as u64))
-        .unwrap_or(base)
+        .unwrap_or(base);
+    crate::voice::modulation::evaluate(
+        modulators,
+        crate::ModulationTarget::Pan,
+        f64::from(base),
+        shape.sample_rate,
+        inputs,
+        frame,
+    )
+    .clamp(-1.0, 1.0) as f32
 }
 
 fn pan_balance_gains(pan: f32) -> (f32, f32) {

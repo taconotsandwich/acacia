@@ -14,6 +14,7 @@ pub(super) fn resolve(value: FfiAudioModulator) -> Result<Option<Modulator>, Sta
     let target = match value.target {
         0 => ModulationTarget::Volume,
         1 => ModulationTarget::PlaybackRate,
+        4 => ModulationTarget::Pan,
         2 => ModulationTarget::SendLevel {
             bus: crate::BusId(value.target_bus),
             tap: super::routing::tap(value.target_pre_fader).map_err(status_from_audio_error)?,
@@ -84,6 +85,7 @@ pub(super) fn encode(value: Option<Modulator>) -> FfiAudioModulator {
     let (target, target_bus, target_pre_fader) = match value.target {
         ModulationTarget::Volume => (0, 0, 0),
         ModulationTarget::PlaybackRate => (1, 0, 0),
+        ModulationTarget::Pan => (4, 0, 0),
         ModulationTarget::EffectParameter { .. } => (3, 0, 0),
         ModulationTarget::SendLevel { bus, tap } => {
             (2, bus.0, u8::from(tap == crate::SendTap::PreFader))
