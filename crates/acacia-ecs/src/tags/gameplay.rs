@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 use acacia_core::Entity;
 use acacia_derive::Component;
 
-use crate::{ActivityPolicy, ActivityPolicyKind, Resource, World};
+use crate::{ActivityPolicy, Resource, World};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TagId(u32);
@@ -271,10 +271,7 @@ impl World {
             let Some(registry) = self.get_resource::<TagRegistry>() else {
                 return false;
             };
-            let tags = self.get_component::<Tags>(entity).filter(|_| {
-                P::KIND == ActivityPolicyKind::IncludeInactive
-                    || self.is_component_enabled::<Tags>(entity)
-            });
+            let tags = self.get_component::<Tags>(entity);
             query.matches(tags.as_deref().unwrap_or(&Tags::default()), &registry)
         })
     }

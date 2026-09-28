@@ -152,6 +152,11 @@ impl ComponentRegistryMut<'_> {
         type_id
     }
 
+    pub fn register_dynamic_enablement(&mut self, type_id: ComponentTypeId) {
+        self.registry.register_dynamic_enablement(type_id);
+        self.archetypes.register_enablement(type_id);
+    }
+
     pub fn register_typed_by_id<T: Clone + Send + Sync + 'static>(
         &mut self,
         type_id: ComponentTypeId,

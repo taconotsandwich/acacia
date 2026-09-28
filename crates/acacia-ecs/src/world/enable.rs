@@ -1,15 +1,52 @@
 use super::*;
 
 impl World {
-    /// Enable or disable component `T` on `entity`, like Unity's
-    /// `Behaviour.enabled`. The value stays in place. Returns false when the
-    /// entity has no `T`.
-    pub fn set_component_enabled<T: 'static>(&mut self, entity: Entity, enabled: bool) -> bool {
+    pub fn component_is_enableable(&self, type_id: ComponentTypeId) -> bool {
+        self.component_registry
+            .get(type_id)
+            .is_some_and(|info| info.is_enableable())
+    }
+
+    pub fn register_enableable_component<T: crate::EnableableComponent>(
+        &mut self,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        let id = self.register_component::<T>(name);
+        self.component_registry.register_enableable::<T>(name);
+        self.archetypes.register_enablement(id);
+        id
+    }
+
+    pub fn register_clonable_enableable_component<T: crate::EnableableComponent + Clone>(
+        &mut self,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        let id = self.register_clonable_component::<T>(name);
+        self.component_registry
+            .register_clonable_enableable::<T>(name);
+        self.archetypes.register_enablement(id);
+        id
+    }
+
+    /// Enable or disable an eligible component without removing its value.
+    /// Returns false when the component is absent or not registered as enableable.
+    ///
+    /// ```compile_fail
+    /// use acacia_ecs::{World, tags::Name};
+    /// let mut world = World::new();
+    /// let entity = world.spawn();
+    /// world.set_component_enabled::<Name>(entity, false);
+    /// ```
+    pub fn set_component_enabled<T: crate::EnableableComponent>(
+        &mut self,
+        entity: Entity,
+        enabled: bool,
+    ) -> bool {
         self.set_instance_enabled_by_id(entity, ComponentTypeId::of::<T>(), 0, enabled)
     }
 
     /// Whether `entity` has component `T` and it is enabled.
-    pub fn is_component_enabled<T: 'static>(&self, entity: Entity) -> bool {
+    pub fn is_component_enabled<T: crate::EnableableComponent>(&self, entity: Entity) -> bool {
         self.is_instance_enabled_by_id(entity, ComponentTypeId::of::<T>(), 0)
     }
 
@@ -23,6 +60,9 @@ impl World {
         instance_index: usize,
         enabled: bool,
     ) -> bool {
+        if !self.component_is_enableable(type_id) {
+            return false;
+        }
         let Some((archetype_id, row)) = self.entity_location(entity) else {
             return false;
         };
@@ -62,6 +102,9 @@ impl World {
         type_id: ComponentTypeId,
         instance_index: usize,
     ) -> bool {
+        if !self.component_is_enableable(type_id) {
+            return false;
+        }
         let Some((archetype_id, row)) = self.entity_location(entity) else {
             return false;
         };

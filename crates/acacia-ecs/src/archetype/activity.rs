@@ -84,11 +84,16 @@ impl ActivityBits {
         enabled: bool,
         row_active: bool,
         cursor: ChangeCursor,
-    ) {
+        enableable: bool,
+    ) -> bool {
+        if !enableable {
+            return false;
+        }
         self.set_inactive(row, !enabled);
         if row_active {
             self.stamp(row, enabled, cursor);
         }
+        true
     }
 
     pub(crate) fn activation(&self, row: usize) -> RowActivation {

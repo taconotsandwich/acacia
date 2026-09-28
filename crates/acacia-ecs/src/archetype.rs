@@ -114,6 +114,18 @@ impl Archetypes {
         self.column_registrations.insert(type_id, registration);
     }
 
+    pub(crate) fn register_enablement(&mut self, type_id: ComponentTypeId) {
+        self.column_registrations
+            .get_mut(&type_id)
+            .expect("enableable component must be registered")
+            .enableable = true;
+        for table in &mut self.tables {
+            if table.has_component(type_id) && !table.enableable.contains(&type_id) {
+                table.enableable.push(type_id);
+            }
+        }
+    }
+
     pub(crate) fn column_registration(&self, type_id: ComponentTypeId) -> &ColumnRegistration {
         self.column_registrations
             .get(&type_id)

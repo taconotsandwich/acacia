@@ -109,6 +109,7 @@ impl<'w> RowGate<'w> {
             rows: table.activity(),
             components: required
                 .iter()
+                .filter(|component| table.component_is_enableable(**component))
                 .map(|component| {
                     table
                         .change_trackers(*component)

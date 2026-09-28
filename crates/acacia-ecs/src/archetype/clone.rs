@@ -27,6 +27,7 @@ impl ArchetypeTable {
             .collect();
 
         Self {
+            enableable: self.enableable.clone(),
             id: self.id,
             component_types: self.component_types.clone(),
             entities: self.entities.clone(),

@@ -60,6 +60,7 @@ pub use acacia_core::ComponentTypeId;
 // declared-access parallel runner projects it out of a `WorldAccess` to
 // resolve component names to ids without forming `&World`.
 pub use acacia_core::ComponentRegistry;
+pub use acacia_core::EnableableComponent;
 pub use acacia_derive::Component;
 pub use archetype::{ArchetypeTable, Archetypes};
 pub use borrow::{Borrow, BorrowMut};

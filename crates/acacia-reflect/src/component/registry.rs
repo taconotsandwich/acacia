@@ -98,6 +98,7 @@ impl ComponentRegistry {
 
         let index = self.infos.len();
         self.infos.push(ComponentInfo {
+            enableable: false,
             type_id: id,
             layout,
             drop_fn,
@@ -131,6 +132,40 @@ impl ComponentRegistry {
         self.infos.push(info);
         self.by_type.insert(id, index);
         id
+    }
+
+    /// Record the capability after typed registration has checked its trait.
+    pub fn register_enableable<T: super::EnableableComponent>(
+        &mut self,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        let id = self.get_or_register::<T>(name);
+        self.get_mut(id)
+            .expect("component was just registered")
+            .enableable = true;
+        id
+    }
+
+    pub fn register_clonable_enableable<T: super::EnableableComponent + Clone>(
+        &mut self,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        let id = self.get_or_register_clone::<T>(name);
+        self.get_mut(id)
+            .expect("component was just registered")
+            .enableable = true;
+        id
+    }
+
+    /// Dynamic types have no Rust capability trait; their registration declares it.
+    pub fn register_dynamic_enablement(&mut self, id: ComponentTypeId) {
+        assert!(
+            id.is_dynamic(),
+            "dynamic enablement cannot change a Rust component's capability"
+        );
+        self.get_mut(id)
+            .expect("dynamic component must be registered")
+            .enableable = true;
     }
 
     /// Look up `ComponentInfo` by id.

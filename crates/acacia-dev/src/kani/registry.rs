@@ -27,7 +27,7 @@ pub(super) const GROUPS: &[Group] = &[
         Proof { name: "tags::gameplay::proofs::registry_ancestry", scope: "five ASCII uppercase/dot bytes; every dot-boundary ancestor prefix and no other prefix" },
         Proof { name: "archetype::activity::proofs::bit_edits_and_chunk_masks", scope: "all u64 row masks and valid row positions; one edit; full and empty chunk predicates" },
         Proof { name: "archetype::activity::proofs::move_across_word_boundary", scope: "64 rows plus one symbolic tail; arbitrary removal/observation row and tail activation stamps" },
-        Proof { name: "archetype::activity::proofs::component_enable_transition", scope: "one component row; either enable direction, hierarchy activity and all monotonic u64 stamps; repeated edit" },
+        Proof { name: "archetype::activity::proofs::component_enable_transition", scope: "one component row; enableable or ordinary type; arbitrary initial bit, either enable direction, hierarchy activity and all monotonic u64 stamps; rejection and repeated edit" },
         Proof { name: "archetype::activity::proofs::activation_stamps", scope: "one row; all monotonic u64 stamps; either activation direction and arbitrary reader cursor" },
         Proof { name: "query::policy::proofs::required_component_visibility", scope: "all u64 masks; 64 rows; zero through two required component tracks; both policies" },
     ] },

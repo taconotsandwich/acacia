@@ -130,14 +130,26 @@ fn component_enable_transition() {
     let cursor: ChangeCursor = kani::any();
     kani::assume(cursor >= before.activated && cursor >= before.deactivated);
     let enabled: bool = kani::any();
+    let enableable: bool = kani::any();
+    let inactive_before: bool = kani::any();
     let row_active: bool = kani::any();
-    track.push(enabled, before);
-    track.set_enabled(0, enabled, row_active, cursor);
-    assert_eq!(track.inactive(0), !enabled);
+    track.push(inactive_before, before);
+    assert_eq!(
+        track.set_enabled(0, enabled, row_active, cursor, enableable),
+        enableable
+    );
+    assert_eq!(
+        track.inactive(0),
+        if enableable {
+            !enabled
+        } else {
+            inactive_before
+        }
+    );
     let after = track.activation(0);
     assert_eq!(
         after.activated,
-        if row_active && enabled {
+        if enableable && row_active && enabled {
             cursor
         } else {
             before.activated
@@ -145,14 +157,24 @@ fn component_enable_transition() {
     );
     assert_eq!(
         after.deactivated,
-        if row_active && !enabled {
+        if enableable && row_active && !enabled {
             cursor
         } else {
             before.deactivated
         }
     );
-    track.set_enabled(0, enabled, row_active, cursor);
+    assert_eq!(
+        track.set_enabled(0, enabled, row_active, cursor, enableable),
+        enableable
+    );
     assert_eq!(track.activation(0), after);
-    assert_eq!(track.inactive(0), !enabled);
+    assert_eq!(
+        track.inactive(0),
+        if enableable {
+            !enabled
+        } else {
+            inactive_before
+        }
+    );
     kani::cover!(true, "proof input is reachable");
 }

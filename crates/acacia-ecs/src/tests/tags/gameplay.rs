@@ -59,10 +59,13 @@ fn tag_search_respects_activity_without_changing_membership() {
         world.entities_with_tags(Active, &query).collect::<Vec<_>>(),
         [entity]
     );
-    world.set_component_enabled::<Tags>(entity, false);
-    assert_eq!(world.entities_with_tags(Active, &query).count(), 0);
-    assert_eq!(world.entities_with_tags(IncludeInactive, &query).count(), 1);
-    world.set_component_enabled::<Tags>(entity, true);
+    assert!(!world.set_instance_enabled_by_id(
+        entity,
+        acacia_core::ComponentTypeId::of::<Tags>(),
+        0,
+        false
+    ));
+    assert_eq!(world.entities_with_tags(Active, &query).count(), 1);
     world.set_active(entity, false);
     assert_eq!(world.entities_with_tags(Active, &query).count(), 0);
     assert_eq!(world.entities_with_tags(IncludeInactive, &query).count(), 1);

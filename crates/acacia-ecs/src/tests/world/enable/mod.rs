@@ -1,4 +1,5 @@
 use super::*;
+mod capability;
 use crate::component::{Health, Position, Velocity};
 
 fn position() -> Position {
@@ -11,9 +12,9 @@ fn position() -> Position {
 
 fn setup() -> World {
     let mut world = World::new();
-    world.register_clonable_component::<Position>("Position");
-    world.register_clonable_component::<Velocity>("Velocity");
-    world.register_clonable_component::<Health>("Health");
+    world.register_clonable_enableable_component::<Position>("Position");
+    world.register_clonable_enableable_component::<Velocity>("Velocity");
+    world.register_clonable_enableable_component::<Health>("Health");
     world
 }
 

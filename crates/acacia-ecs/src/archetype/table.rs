@@ -22,6 +22,7 @@ use crate::query::ActivityPolicyKind;
 /// its own contiguous column, and all columns are kept in lockstep with the
 /// `entities` vec.
 pub struct ArchetypeTable {
+    pub(super) enableable: Vec<ComponentTypeId>,
     pub(super) id: ArchetypeId,
     /// Sorted list of component types that define this archetype's identity.
     pub(super) component_types: Vec<ComponentTypeId>,
@@ -68,7 +69,13 @@ impl ArchetypeTable {
             .map(|type_id| (*type_id, ComponentChangeTrackers::new()))
             .collect();
 
+        let enableable = component_types
+            .iter()
+            .copied()
+            .filter(|id| registrations.get(id).expect("registered column").enableable)
+            .collect();
         Self {
+            enableable,
             id,
             component_types,
             entities: Vec::new(),
@@ -550,6 +557,10 @@ impl ArchetypeTable {
         !self.is_self_disabled() && !self.activity.inactive(row)
     }
 
+    pub(crate) fn component_is_enableable(&self, component: ComponentTypeId) -> bool {
+        self.enableable.contains(&component)
+    }
+
     /// Return whether `component` is enabled on `row`, or `None` when this
     /// table has no such column.
     #[inline]
@@ -569,12 +580,13 @@ impl ArchetypeTable {
         cursor: ChangeCursor,
     ) {
         let row_active = self.row_active(row);
+        let enableable = self.component_is_enableable(component);
         let activity = self
             .changes
             .get_mut(&component)
             .expect("component enable targets a column the table has")
             .activity_mut();
-        activity.set_enabled(row, enabled, row_active, cursor);
+        activity.set_enabled(row, enabled, row_active, cursor, enableable);
     }
 
     /// Record that the row just became active or inactive, along with each of
