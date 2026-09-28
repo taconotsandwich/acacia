@@ -528,9 +528,6 @@ fn merge_scripts_section(base: &mut acacia_binary::Table, overlay: &acacia_binar
 
 #[cfg(feature = "dimension-3d")]
 fn apply_transform_3d_delta(base: &mut TransformData3D, delta: &acacia_binary::Table) {
-    if delta.contains_key(crate::COMPONENT_METADATA_TABLE) {
-        base.metadata.enabled = crate::component_table_enabled(delta);
-    }
     if let Some(p) = delta.get("position").and_then(toml_f32_array::<3>) {
         base.position = p;
     }
@@ -544,9 +541,6 @@ fn apply_transform_3d_delta(base: &mut TransformData3D, delta: &acacia_binary::T
 
 #[cfg(feature = "dimension-2d")]
 fn apply_transform_2d_delta(base: &mut TransformData2D, delta: &acacia_binary::Table) {
-    if delta.contains_key(crate::COMPONENT_METADATA_TABLE) {
-        base.metadata.enabled = crate::component_table_enabled(delta);
-    }
     if let Some(p) = delta.get("position").and_then(toml_f32_array::<2>) {
         base.position = p;
     }

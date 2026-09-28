@@ -7,12 +7,6 @@
 )]
 #[serde(deny_unknown_fields)]
 pub struct TransformData3D {
-    #[serde(
-        default,
-        rename = "__acacia",
-        skip_serializing_if = "ComponentMetadata::is_default"
-    )]
-    pub metadata: ComponentMetadata,
     #[serde(default = "default_position")]
     pub position: [f32; 3],
     #[serde(default = "default_rotation")]
@@ -25,7 +19,6 @@ pub struct TransformData3D {
 impl Default for TransformData3D {
     fn default() -> Self {
         Self {
-            metadata: ComponentMetadata::default(),
             position: default_position(),
             rotation: default_rotation(),
             scale: default_scale(),
@@ -55,12 +48,6 @@ fn default_scale() -> [f32; 3] {
 )]
 #[serde(deny_unknown_fields)]
 pub struct TransformData2D {
-    #[serde(
-        default,
-        rename = "__acacia",
-        skip_serializing_if = "ComponentMetadata::is_default"
-    )]
-    pub metadata: ComponentMetadata,
     #[serde(default = "default_position_2d")]
     pub position: [f32; 2],
     /// Rotation in radians (on the wire; Rust uses radians, C# wrappers convert to degrees).
@@ -74,7 +61,6 @@ pub struct TransformData2D {
 impl Default for TransformData2D {
     fn default() -> Self {
         Self {
-            metadata: ComponentMetadata::default(),
             position: default_position_2d(),
             rotation: 0.0,
             scale: default_scale_2d(),

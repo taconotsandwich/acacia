@@ -17,3 +17,7 @@ mod script_tests;
 #[cfg(test)]
 #[path = "tests/save/test_support/mod.rs"]
 mod test_support;
+
+#[cfg(all(test, feature = "dimension-3d"))]
+#[path = "tests/save/enablement.rs"]
+mod enablement_tests;

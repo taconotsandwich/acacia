@@ -47,6 +47,7 @@ pub use acacia_derive::NodeComponent;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use canonicalize::canonicalize_node_components;
 pub use error::NodeError;
+pub use file::set_component_table_enabled;
 #[cfg(feature = "dimension-2d")]
 pub use file::TransformData2D;
 #[cfg(feature = "dimension-3d")]
@@ -56,7 +57,6 @@ pub use file::{
     NodeSettings, SerializedReferenceEntry, SerializedReferenceTable, COMPONENT_ENABLED_FIELD,
     COMPONENT_METADATA_TABLE, MAX_SERIALIZED_REFERENCE_ID, NODE_FILE_FORMAT,
 };
-pub use file::{set_component_table_enabled, ComponentMetadata};
 pub use instance::{NodeAsset, NodeAssetLoader};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use lazy::{LazyNodeFile, NodeSkeleton};

@@ -35,7 +35,6 @@ mod tests {
                     dimension: Some("general".into()),
                     #[cfg(feature = "dimension-3d")]
                     transform_3d: Some(TransformData3D {
-metadata: Default::default(),
                         position: [1.0, 2.0, 3.0],
                         rotation: [0.0, 0.0, 0.0, 1.0],
                         scale: [1.0, 1.0, 1.0],
@@ -175,7 +174,9 @@ metadata: Default::default(),
 
         let mut truncated_type = 1u32.to_le_bytes().to_vec();
         truncated_type.extend_from_slice(&7u64.to_le_bytes());
-        let error = decode_reference_table(&truncated_type).unwrap_err().to_string();
+        let error = decode_reference_table(&truncated_type)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("byte 12: truncated reference RID 7 type ID"));
 
         let mut truncated_dynamic = 1u32.to_le_bytes().to_vec();
@@ -224,9 +225,15 @@ metadata: Default::default(),
         let mut native_fields = acacia_binary::Table::new();
         native_fields.insert("hp".to_string(), acacia_binary::Value::Integer(3));
         let mut managed_fields = acacia_binary::Table::new();
-        managed_fields.insert("color".to_string(), acacia_binary::Value::String("red".to_string()));
+        managed_fields.insert(
+            "color".to_string(),
+            acacia_binary::Value::String("red".to_string()),
+        );
         let mut scripts = acacia_binary::Table::new();
-        scripts.insert("game::Enemy".to_string(), acacia_binary::Value::Table(native_fields));
+        scripts.insert(
+            "game::Enemy".to_string(),
+            acacia_binary::Value::Table(native_fields),
+        );
         scripts.insert(
             "MyGame.Boss".to_string(),
             acacia_binary::Value::Table(managed_fields.clone()),
@@ -271,7 +278,10 @@ metadata: Default::default(),
             "schema".to_string(),
             acacia_binary::Value::Integer(crate::node_instance::OVERRIDE_SCHEMA),
         );
-        overrides.insert("color".to_string(), acacia_binary::Value::String("red".to_string()));
+        overrides.insert(
+            "color".to_string(),
+            acacia_binary::Value::String("red".to_string()),
+        );
 
         let tree = NodeFile {
             header: NodeHeader {
@@ -369,7 +379,6 @@ metadata: Default::default(),
                 transform_3d: None,
                 #[cfg(feature = "dimension-2d")]
                 transform_2d: Some(TransformData2D {
-metadata: Default::default(),
                     position: [12.0, -4.0],
                     rotation: 0.5,
                     scale: [2.0, 3.0],
@@ -406,7 +415,6 @@ metadata: Default::default(),
                 dimension: Some("3d".into()),
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: Some(TransformData3D {
-metadata: Default::default(),
                     position: [1.0, 0.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],

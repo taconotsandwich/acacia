@@ -139,12 +139,12 @@ fn validate_override_shape(table: &acacia_binary::Table) -> Result<(), NodeError
             if let Some(transform) =
                 table_section(node, "transform_2d", &format!("{node_path}transform_2d"))?
             {
-                crate::file::validate_component_table_metadata(transform).map_err(|_| {
-                    invalid_override_shape(
+                if transform.contains_key(crate::COMPONENT_METADATA_TABLE) {
+                    return Err(invalid_override_shape(
                         format!("{node_path}transform_2d.__acacia"),
-                        "component metadata with a boolean enabled field",
-                    )
-                })?;
+                        "transform data without enablement metadata",
+                    ));
+                }
             }
             #[cfg(not(feature = "dimension-2d"))]
             if node.contains_key("transform_2d") {
@@ -157,12 +157,12 @@ fn validate_override_shape(table: &acacia_binary::Table) -> Result<(), NodeError
             if let Some(transform) =
                 table_section(node, "transform_3d", &format!("{node_path}transform_3d"))?
             {
-                crate::file::validate_component_table_metadata(transform).map_err(|_| {
-                    invalid_override_shape(
+                if transform.contains_key(crate::COMPONENT_METADATA_TABLE) {
+                    return Err(invalid_override_shape(
                         format!("{node_path}transform_3d.__acacia"),
-                        "component metadata with a boolean enabled field",
-                    )
-                })?;
+                        "transform data without enablement metadata",
+                    ));
+                }
             }
             #[cfg(not(feature = "dimension-3d"))]
             if node.contains_key("transform_3d") {

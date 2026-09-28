@@ -211,7 +211,6 @@ impl Importer for TiledMapImporter {
                 dimension: Some(NodeDimension::D2.as_serialized_key().into()),
                 transform_3d: None,
                 transform_2d: Some(TransformData2D {
-                    metadata: Default::default(),
                     position: [info.offset_x as f32, info.offset_y as f32],
                     rotation: 0.0,
                     scale: [1.0, 1.0],
@@ -357,7 +356,6 @@ impl Importer for TiledMapImporter {
                     dimension: Some(NodeDimension::D2.as_serialized_key().into()),
                     transform_3d: None,
                     transform_2d: Some(TransformData2D {
-                        metadata: Default::default(),
                         position: [pos_x as f32, pos_y as f32],
                         rotation: obj.rotation.to_radians() as f32,
                         scale: [1.0, 1.0],

@@ -97,10 +97,7 @@ fn instantiate_node_file_internal(
         if let Some(field_map) =
             world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
         {
-            crate::node_instance::normalize_node_file_script_fields(
-                &mut node_file,
-                &field_map,
-            )?;
+            crate::node_instance::normalize_node_file_script_fields(&mut node_file, &field_map)?;
         }
         node_file
     };
@@ -216,7 +213,6 @@ fn instantiate_node_file_internal(
                     };
                     world.register_clonable_component::<LocalTransform2D>("LocalTransform2D");
                     world.add_component(entity, local_2d);
-                    world.set_component_enabled::<LocalTransform2D>(entity, t2.metadata.enabled);
                 }
                 #[cfg(not(feature = "dimension-2d"))]
                 {
@@ -256,7 +252,6 @@ fn instantiate_node_file_internal(
                     };
                     world.register_clonable_component::<LocalTransform3D>("LocalTransform3D");
                     world.add_component(entity, local_transform);
-                    world.set_component_enabled::<LocalTransform3D>(entity, t3.metadata.enabled);
                 }
                 #[cfg(not(feature = "dimension-3d"))]
                 {

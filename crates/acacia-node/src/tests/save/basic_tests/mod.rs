@@ -338,7 +338,7 @@ fn disabled_component_round_trips_through_binary_nodes() {
 
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
-fn disabled_transforms_round_trip_through_text_and_binary() {
+fn inactive_nodes_preserve_transforms_through_text_and_binary() {
     for dimension in [NodeDimension::D2, NodeDimension::D3] {
         let mut world = setup_world();
         world.register_component::<LocalTransform2D>("LocalTransform2D");
@@ -348,20 +348,34 @@ fn disabled_transforms_round_trip_through_text_and_binary() {
         match dimension {
             NodeDimension::D2 => {
                 world.add_component(entity, LocalTransform2D::default());
-                world.set_component_enabled::<LocalTransform2D>(entity, false);
+                assert!(!world.set_instance_enabled_by_id(
+                    entity,
+                    acacia_core::ComponentTypeId::of::<LocalTransform2D>(),
+                    0,
+                    false
+                ));
+                world.set_active(entity, false);
             }
             NodeDimension::D3 => {
                 world.add_component(entity, LocalTransform3D::default());
-                world.set_component_enabled::<LocalTransform3D>(entity, false);
+                assert!(!world.set_instance_enabled_by_id(
+                    entity,
+                    acacia_core::ComponentTypeId::of::<LocalTransform3D>(),
+                    0,
+                    false
+                ));
+                world.set_active(entity, false);
             }
             _ => unreachable!(),
         }
-        let registry = NodeComponentRegistry::new();
+        let mut registry = NodeComponentRegistry::new();
+        crate::plugin::register_disabled_node_descriptor(&mut registry);
+        assert!(!world.is_active_in_hierarchy(entity));
         let saved = save_node(
             &world,
             &registry,
             Uuid::new_v4(),
-            "Disabled transform",
+            "Inactive node",
             &[entity],
         )
         .unwrap();
@@ -370,6 +384,7 @@ fn disabled_transforms_round_trip_through_text_and_binary() {
         let bytes = crate::binary::write_binary(&text_file).unwrap();
         let parsed = crate::binary::read_binary(&bytes).unwrap();
         let mut loaded = setup_world();
+        loaded.register_component::<acacia_ecs::Disabled>("Disabled");
         loaded.register_component::<LocalTransform2D>("LocalTransform2D");
         loaded.register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
         loaded.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
@@ -378,13 +393,38 @@ fn disabled_transforms_round_trip_through_text_and_binary() {
         match dimension {
             NodeDimension::D2 => {
                 assert!(loaded.get_component::<LocalTransform2D>(restored).is_some());
-                assert!(!loaded.is_component_enabled::<LocalTransform2D>(restored));
+                assert!(!loaded.is_active_in_hierarchy(restored));
             }
             NodeDimension::D3 => {
                 assert!(loaded.get_component::<LocalTransform3D>(restored).is_some());
-                assert!(!loaded.is_component_enabled::<LocalTransform3D>(restored));
+                assert!(!loaded.is_active_in_hierarchy(restored));
             }
             _ => unreachable!(),
+        }
+    }
+}
+
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+#[test]
+fn authored_transforms_reject_enablement_metadata() {
+    for dimension in ["2d", "3d"] {
+        for enabled in [false, true] {
+            let text = format!(
+                r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Invalid transform enablement"
+format_version = 1
+[[node]]
+id = "00000000-0000-0000-0000-000000000002"
+name = "Node"
+dimension = "{dimension}"
+[node.transform_{dimension}.__acacia]
+enabled = {enabled}
+"#
+            );
+            let error = crate::parse_node_file(&text).unwrap_err().to_string();
+            assert!(error.contains("__acacia"), "{error}");
         }
     }
 }
