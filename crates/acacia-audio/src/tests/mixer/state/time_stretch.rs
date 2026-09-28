@@ -320,3 +320,23 @@ fn key_off_drains_processed_loop_audio_before_its_stream_release() {
     assert_eq!(public_tail.cursor().unwrap().consumed_frames, 1000);
     assert!(monitor.poll_marker().unwrap().dsp_sample >= 2000);
 }
+
+#[test]
+fn enabling_a_buffered_loop_after_prefetch_reached_eof_keeps_the_voice_alive() {
+    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let monitor = VoiceMonitor::new(&[0.0, 250.0 / 48_000.0], 48_000, 0.0, 0.0);
+    play_ramp(
+        &mut engine,
+        &tone(500, 440.0),
+        start(options(0.5, 0.0), &monitor),
+    );
+    render_mono(&mut engine, 64);
+    set_loop(&mut engine, true, Some(0..500));
+    render_mono(&mut engine, 2000);
+    assert_eq!(monitor.read().state, crate::PlaybackState::Playing);
+    assert!((monitor.position_seconds() * 48_000.0 - 32.0).abs() < 1e-6);
+    let markers: Vec<_> = std::iter::from_fn(|| monitor.poll_marker())
+        .map(|marker| (marker.index, marker.dsp_sample))
+        .collect();
+    assert_eq!(markers, [(0, 0), (1, 500), (0, 1000), (1, 1500), (0, 2000)]);
+}

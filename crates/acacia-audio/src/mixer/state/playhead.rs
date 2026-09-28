@@ -179,8 +179,29 @@ impl ActiveVoice {
                 {
                     return;
                 }
+                let changed = self.looping != looping || self.loop_region != loop_region;
                 self.looping = looping;
                 self.loop_region = loop_region;
+                if changed && let Some(processor) = &mut self.time_stretch {
+                    // Buffered PCM can be reread from the audible cursor.
+                    // Discard analysis of the old region, including EOF
+                    // padding prepared ahead of the audible playhead.
+                    let mut position = processor.emitted_position;
+                    if looping {
+                        let bounds = self.loop_region.clone().unwrap_or(0..total_frames);
+                        if position >= bounds.end as f64 {
+                            position = bounds.start as f64
+                                + (position - bounds.start as f64)
+                                    % (bounds.end - bounds.start) as f64;
+                        }
+                    }
+                    processor.reset(position.floor() as u64);
+                    processor.emitted_position = position;
+                    self.playback_position =
+                        (position.floor() as u64).saturating_mul(u64::from(self.clip_channels));
+                    self.resample_phase = position.fract() / f64::from(processor.options.tempo);
+                    self.resample_history.clear();
+                }
             }
             VoiceSampleSource::Stream(_) => {
                 self.looping = looping && self.loop_region.is_some();
@@ -207,7 +228,7 @@ impl ActiveVoice {
         for modulator in self.modulators.iter_mut().flatten() {
             modulator.key_off();
         }
-        self.looping = false;
+        self.set_loop(false, self.loop_region.clone());
         if let Some(PendingSeek {
             target: SeekTarget::Stream(replacement),
             ..
