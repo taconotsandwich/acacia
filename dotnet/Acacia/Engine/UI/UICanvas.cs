@@ -38,7 +38,7 @@ public enum CanvasScreenMatchMode : byte
 /// A UICanvas component attached to an entity. Controls the render mode
 /// and sort order for an in-world or screen-space UI document.
 /// </summary>
-public sealed class UICanvas : Component
+public sealed partial class UICanvas : Component
 {
     private UiPresentation? _presentation;
 

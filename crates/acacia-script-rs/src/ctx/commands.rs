@@ -247,7 +247,7 @@ impl ScriptCtx<'_> {
     }
 
     /// Toggle a component on a node at the callback or declared-node barrier.
-    pub fn set_component_enabled<T: acacia_ecs::Component>(
+    pub fn set_component_enabled<T: acacia_ecs::Component + acacia_ecs::EnableableComponent>(
         &mut self,
         node: Entity,
         enabled: bool,
@@ -255,7 +255,9 @@ impl ScriptCtx<'_> {
         let Some(cid) = self.resolve::<T>() else {
             return false;
         };
-        if !self.world_access().has_component_by_id(node, cid) {
+        if !self.world_access().has_component_by_id(node, cid)
+            || !self.world_access().world().component_is_enableable(cid)
+        {
             return false;
         }
         match self.declared_view() {

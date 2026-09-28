@@ -12,7 +12,7 @@ public enum ObstacleShape2D
 }
 
 /// <summary>Dynamic 2D obstacle that carves into the runtime navmesh.</summary>
-public sealed class NavMeshObstacle2D : Component2D
+public sealed partial class NavMeshObstacle2D : Component2D
 {
     private ObstacleShape2D _shape = ObstacleShape2D.Box;
     private Vector2 _size = Vector2.One;

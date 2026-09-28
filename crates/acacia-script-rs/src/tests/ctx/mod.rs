@@ -70,6 +70,9 @@ impl Component for EnginePosition {
     }
 }
 
+impl acacia_ecs::EnableableComponent for Health {}
+impl acacia_ecs::EnableableComponent for EnginePosition {}
+
 // ---- Helpers ---------------------------------------------------------------
 
 fn record<T: Default + Clone + Send + Sync + 'static>(name: &'static str) -> ScriptRecord {

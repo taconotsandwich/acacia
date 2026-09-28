@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Lighting3D;
 
 /// <summary>A directional light (like the sun) that illuminates all objects equally from a direction.</summary>
-public sealed class DirectionalLight3D : Component3D
+public sealed partial class DirectionalLight3D : Component3D
 {
     internal DirectionalLight3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 

@@ -213,10 +213,7 @@ fn scan(
         if !acacia_node::is_node_entity(world, entity) {
             continue;
         }
-        let tags = world.get_component::<Tags>(entity).filter(|_| {
-            activity == ActivityPolicyKind::IncludeInactive
-                || world.is_component_enabled::<Tags>(entity)
-        });
+        let tags = world.get_component::<Tags>(entity);
         for (index, query) in queries.iter().enumerate() {
             if !query.matches(tags.as_deref().unwrap_or(&Tags::default()), &registry) {
                 continue;

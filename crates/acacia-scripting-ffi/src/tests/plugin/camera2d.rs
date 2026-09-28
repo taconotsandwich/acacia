@@ -7,7 +7,7 @@ use acacia_scripting_core::script_commands::{
 #[test]
 fn fitting_and_projection_observe_pending_camera_settings_without_changing_live_world() {
     let mut world = World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     let entity = world.spawn();
     world.add_component(entity, Camera2D::default());
     world.insert_resource(ScreenSize {
@@ -50,7 +50,7 @@ fn fitting_ffi_rejects_null_invalid_and_dead_entities() {
     use acacia_scripting_core::types::FfiEntity;
     install_projection_adapters();
     let mut world = World::new();
-    world.register_component::<Camera2D>("Camera2D");
+    world.register_enableable_component::<Camera2D>("Camera2D");
     let entity = world.spawn();
     let dead = world.spawn();
     world.despawn(dead);

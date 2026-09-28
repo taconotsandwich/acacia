@@ -135,6 +135,8 @@ pub struct ParamDesc {
 /// A native engine component exposed to C# as a managed wrapper.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ManagedComponentDesc {
+    #[serde(default)]
+    pub enableable: bool,
     pub id: u32,
     pub name: String,
     pub csharp_type: String,

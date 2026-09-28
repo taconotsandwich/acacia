@@ -9,10 +9,10 @@ use super::*;
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<PointLight2D>("PointLight2D");
-    world.register_component::<DirectionalLight2D>("DirectionalLight2D");
-    world.register_component::<AmbientLight2D>("AmbientLight2D");
-    world.register_component::<ShadowCaster2D>("ShadowCaster2D");
+    world.register_enableable_component::<PointLight2D>("PointLight2D");
+    world.register_enableable_component::<DirectionalLight2D>("DirectionalLight2D");
+    world.register_enableable_component::<AmbientLight2D>("AmbientLight2D");
+    world.register_enableable_component::<ShadowCaster2D>("ShadowCaster2D");
     world
 }
 

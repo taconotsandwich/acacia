@@ -21,17 +21,17 @@ mod cases {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<BillboardRenderer>("BillboardRenderer");
-        world.register_component::<Decal>("Decal");
+        world.register_enableable_component::<BillboardRenderer>("BillboardRenderer");
+        world.register_enableable_component::<Decal>("Decal");
         world.register_component::<MeshFilter3D>("MeshFilter3D");
-        world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+        world.register_enableable_component::<MeshRenderer3D>("MeshRenderer3D");
         #[cfg(feature = "acacia-animation3d")]
         world.register_component::<MorphTargetRef>("MorphTargetRef");
         #[cfg(feature = "acacia-animation3d")]
         world.register_component::<MorphWeights>("MorphWeights");
         #[cfg(feature = "acacia-animation3d")]
         world.register_component::<ScriptedMorphWeights>("ScriptedMorphWeights");
-        world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+        world.register_enableable_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
         world
     }
 

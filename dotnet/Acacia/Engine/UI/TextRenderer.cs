@@ -9,7 +9,7 @@ namespace Acacia.Engine;
 /// shaping, and glyph pipeline. SortingOrder orders world text and world UI canvases
 /// in the world UI layer; it does not interleave with SpriteRenderer batches.
 /// </remarks>
-public sealed class TextRenderer : Component
+public sealed partial class TextRenderer : Component
 {
     private static readonly System.Text.UTF8Encoding TextEncoding = new(false, true);
 

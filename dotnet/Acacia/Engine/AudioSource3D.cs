@@ -1,7 +1,7 @@
 namespace Acacia.Engine;
 
 /// <summary>Controllable audio source component attached to a node.</summary>
-public sealed class AudioSource3D : Component3D
+public sealed partial class AudioSource3D : Component3D
 {
     internal AudioSource3D(EntityRef entity)
     {

@@ -22,7 +22,7 @@ public enum TilemapProjection : byte
 /// renderer and the collider generator use, so picking always agrees with
 /// what is drawn.
 /// </remarks>
-public sealed class Tilemap2D : Component2D
+public sealed partial class Tilemap2D : Component2D
 {
     private Vector2Int _size;
     private bool _sizeRead;

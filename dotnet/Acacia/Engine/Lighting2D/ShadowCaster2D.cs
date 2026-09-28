@@ -15,7 +15,7 @@ namespace Acacia.Engine.Lighting2D;
 /// Corresponds to the Rust <c>ShadowCaster2D</c> component in
 /// <c>crates/acacia-light2d/src/components.rs</c>.
 /// </summary>
-public sealed class ShadowCaster2D : Component2D
+public sealed partial class ShadowCaster2D : Component2D
 {
     internal ShadowCaster2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 

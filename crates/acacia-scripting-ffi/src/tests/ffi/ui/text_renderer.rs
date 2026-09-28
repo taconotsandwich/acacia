@@ -21,7 +21,7 @@ fn data() -> FfiTextRenderer {
 #[test]
 fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() {
     let mut world = setup();
-    world.register_component::<acacia_ui::TextRenderer>("TextRenderer");
+    world.register_enableable_component::<acacia_ui::TextRenderer>("TextRenderer");
     let entity = FfiEntity::from(world.spawn());
     let _guard = acacia_scripting_core::ffi::world_ptr::enter_world_ptr(&mut world).unwrap();
     let mut config = data();
@@ -101,7 +101,7 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
         begin_script_overlay, end_script_overlay, flush_world_commands, DeferredCommandScope,
     };
     let mut world = setup();
-    world.register_component::<acacia_ui::TextRenderer>("TextRenderer");
+    world.register_enableable_component::<acacia_ui::TextRenderer>("TextRenderer");
     let entity = FfiEntity::from(world.spawn());
     let _guard = acacia_scripting_core::ffi::world_ptr::enter_world_ptr(&mut world).unwrap();
     acacia_scripting_core::ffi::world_ptr::with_world(|world| {

@@ -29,6 +29,9 @@ pub fn attach(world: &mut World, entity: Entity, script_type: ScriptTypeId, enab
         world
             .component_registry_mut()
             .register_typed_by_id::<()>(id, "ManagedScript");
+        world
+            .component_registry_mut()
+            .register_dynamic_enablement(id);
     }
     if !world.has_component_by_id(entity, id) {
         world

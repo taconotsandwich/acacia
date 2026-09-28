@@ -10,7 +10,8 @@ fn resolve(world: &World, entity: Entity, kind: u32) -> Result<ComponentTypeId, 
         return Err(StatusCode::EntityDead);
     }
     match super::resolve_component(world, entity, kind) {
-        Some((id, true)) => Ok(id),
+        Some((id, true)) if world.component_is_enableable(id) => Ok(id),
+        Some((_, true)) => Err(StatusCode::InvalidArgument),
         Some((_, false)) => Err(StatusCode::ComponentNotFound),
         None => Err(StatusCode::InvalidArgument),
     }
@@ -20,7 +21,9 @@ fn report(status: StatusCode) -> StatusCode {
     match status {
         StatusCode::EntityDead => set_last_error("entity is not alive"),
         StatusCode::ComponentNotFound => set_last_error("entity does not have requested component"),
-        StatusCode::InvalidArgument => set_last_error("unknown managed component kind"),
+        StatusCode::InvalidArgument => {
+            set_last_error("component kind is unknown or does not support enablement")
+        }
         StatusCode::InternalError => set_last_error("no world pointer set"),
         _ => {}
     }

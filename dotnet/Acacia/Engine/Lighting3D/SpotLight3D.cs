@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Lighting3D;
 
 /// <summary>A spot light that emits light in a cone from a single point.</summary>
-public sealed class SpotLight3D : Component3D
+public sealed partial class SpotLight3D : Component3D
 {
     internal SpotLight3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 

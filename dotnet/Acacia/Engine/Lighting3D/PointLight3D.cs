@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Lighting3D;
 
 /// <summary>A point light that emits light in all directions from a single point.</summary>
-public sealed class PointLight3D : Component3D
+public sealed partial class PointLight3D : Component3D
 {
     internal PointLight3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 

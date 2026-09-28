@@ -88,7 +88,7 @@ pub use crate::reference::NodeRef;
 // carries the same `name() -> &str` seam engine components use; `ScriptCtx`'s
 // typed component access resolves that name to the host-issued id without ever
 // running `ComponentTypeId::of` plugin-side. See [`crate::ctx`].
-pub use acacia_ecs::Component;
+pub use acacia_ecs::{Component, EnableableComponent};
 
 // The engine asset traits, re-exported so the `#[data]` expansion can emit
 // `Resource` and `Asset` impls naming only `acacia-script-rs`. A data type is a
@@ -301,6 +301,9 @@ pub fn register_column<T: Clone + Send + Sync + 'static>(
     world
         .component_registry_mut()
         .register_typed_by_id::<T>(id, name);
+    world
+        .component_registry_mut()
+        .register_dynamic_enablement(id);
 }
 
 pub fn deserialize_thunk<T: 'static>(instance: &mut dyn Any, _payload: &[u8]) -> DeserializeStatus {

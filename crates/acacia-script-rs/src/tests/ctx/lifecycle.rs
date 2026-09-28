@@ -207,7 +207,7 @@ fn set_script_enabled_outside_a_dispatch_panics() {
 #[test]
 fn component_toggle_waits_for_the_barrier_and_only_changes_its_target() {
     let mut world = World::new();
-    world.register_component::<EnginePosition>("EnginePosition");
+    world.register_enableable_component::<EnginePosition>("EnginePosition");
     let entity = world.spawn();
     let other = world.spawn();
     world.add_component(entity, EnginePosition::default());

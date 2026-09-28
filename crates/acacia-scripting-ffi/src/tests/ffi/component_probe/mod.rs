@@ -100,9 +100,9 @@ fn generated_component_category_counts_transform() {
 #[test]
 fn generated_probe_exposes_2d_components_and_categories() {
     let mut world = World::new();
-    world.register_component::<acacia_render2d::Camera2D>("Camera2D");
-    world.register_component::<acacia_physics2d::Rigidbody2D>("Rigidbody2D");
-    world.register_component::<acacia_physics2d::Collider2D>("Collider2D");
+    world.register_enableable_component::<acacia_render2d::Camera2D>("Camera2D");
+    world.register_enableable_component::<acacia_physics2d::Rigidbody2D>("Rigidbody2D");
+    world.register_enableable_component::<acacia_physics2d::Collider2D>("Collider2D");
 
     let camera = world.spawn();
     world.add_component(camera, acacia_render2d::Camera2D::default());
@@ -135,7 +135,8 @@ fn generated_probe_exposes_2d_components_and_categories() {
 #[test]
 fn generated_probe_exposes_particle_renderer_facade() {
     let mut world = World::new();
-    world.register_component::<acacia_vfx::emitter::ParticleSystem3D>("ParticleSystem3D");
+    world
+        .register_enableable_component::<acacia_vfx::emitter::ParticleSystem3D>("ParticleSystem3D");
 
     let entity = world.spawn();
     world.add_component(entity, acacia_vfx::emitter::ParticleSystem3D::default());

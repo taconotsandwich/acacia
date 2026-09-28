@@ -5,7 +5,7 @@ using Acacia.Engine.Navigation;
 namespace Acacia.Engine.Navigation2D;
 
 /// <summary>2D path-following agent driven by the navigation runtime.</summary>
-public sealed class NavMeshAgent2D : Component2D
+public sealed partial class NavMeshAgent2D : Component2D
 {
     private int _agentTypeId;
     private float _speed = 3.5f;

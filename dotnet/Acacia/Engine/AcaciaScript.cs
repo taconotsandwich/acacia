@@ -9,7 +9,7 @@ namespace Acacia.Engine;
 /// IOnDisable, IOnDestroy, IOnApplicationQuit, IOnApplicationFocusGained,
 /// IOnApplicationFocusLost) for the callbacks you need.
 /// </summary>
-public abstract partial class AcaciaScript : Component
+public abstract partial class AcaciaScript : Component, IEnableableComponent
 {
     private static readonly System.Text.UTF8Encoding StrictUtf8 = new(false, true);
     [ThreadStatic]
@@ -134,6 +134,12 @@ public abstract partial class AcaciaScript : Component
         _ownerCache = null;
         if (cache is not null)
             ScriptOwnerCache.DeferEviction(cache);
+    }
+
+    public bool Enabled
+    {
+        get => ReadEnabled();
+        set => WriteEnabled(value);
     }
 
     private bool _unboundEnabled = true;

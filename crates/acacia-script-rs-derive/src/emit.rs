@@ -74,6 +74,8 @@ pub fn script(input: &ScriptInput) -> TokenStream {
             }
         }
 
+        impl ::acacia_script_rs::__private::EnableableComponent for #ident {}
+
         #deserialize_impl
 
         // All registration lives in an anonymous const so nothing leaks into the
@@ -148,6 +150,8 @@ pub fn data(input: &DataInput) -> TokenStream {
         impl ::acacia_script_rs::__private::Asset for #ident {
             const TYPE_NAME: &'static ::core::primitive::str = #catalog_id;
         }
+
+        impl ::acacia_script_rs::__private::EnableableComponent for #ident {}
 
         #deserialize_impl
 
