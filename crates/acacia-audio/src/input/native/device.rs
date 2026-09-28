@@ -34,14 +34,15 @@ pub(super) fn open(
     device: &cpal::Device,
     config: &mut cpal::StreamConfig,
     capture: Arc<port::CapturePort>,
+    processing: super::super::AudioInputProcessingOptions,
 ) -> Result<Stream, cpal::Error> {
-    match build(device, *config, capture.clone()) {
+    match build(device, *config, capture.clone(), processing) {
         Err(error)
             if should_retry_with_default(&error)
                 && matches!(config.buffer_size, cpal::BufferSize::Fixed(_)) =>
         {
             config.buffer_size = cpal::BufferSize::Default;
-            build(device, *config, capture)
+            build(device, *config, capture, processing)
         }
         result => result,
     }
@@ -51,7 +52,10 @@ fn build(
     device: &cpal::Device,
     config: cpal::StreamConfig,
     capture: Arc<port::CapturePort>,
+    processing: super::super::AudioInputProcessingOptions,
 ) -> Result<Stream, cpal::Error> {
+    #[cfg(not(target_os = "ios"))]
+    let _ = processing;
     let id = capture.next_id();
     let epoch = capture.session.device_epoch();
     let mut adapter = super::convert::CaptureAdapter::new(
@@ -116,6 +120,10 @@ fn build(
         crate::apple_io::Stream::input(
             &capture.session,
             config,
+            crate::apple_io::Processing {
+                options: processing,
+                shared: capture.shared.clone(),
+            },
             move |block, time| receive(block, time),
             on_error,
         )?

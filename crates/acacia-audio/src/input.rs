@@ -34,7 +34,7 @@ mod native;
 #[cfg(target_os = "ios")]
 pub(crate) use native::convert::CaptureAdapter;
 mod permission;
-mod processing;
+pub(crate) mod processing;
 pub use processing::{
     AudioInputProcessingCapabilities, AudioInputProcessingMode, AudioInputProcessingOptions,
     AudioInputProcessingState, AudioInputProcessingStatus,

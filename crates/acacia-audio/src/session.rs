@@ -65,6 +65,11 @@ struct Inner {
 }
 
 impl Session {
+    #[cfg(target_os = "ios")]
+    pub(crate) fn processing_changed(&self) {
+        Self::wake(&mut self.inner.lock().unwrap());
+    }
+
     pub(crate) fn state(&self) -> AudioSessionState {
         match self.state.load(Ordering::Acquire) {
             1 => AudioSessionState::Interrupted,

@@ -37,7 +37,7 @@ struct NativeInput {
     last_rebuild: Option<std::time::Instant>,
     consecutive_rebuilds: u8,
     #[cfg(target_os = "ios")]
-    processing: super::ios::processing::Lease,
+    _processing: super::ios::processing::Lease,
     _watch: crate::session::Watch,
 }
 
@@ -62,12 +62,6 @@ impl NativeInput {
         let resume_epoch = self.session.capture_epoch();
         let resumed = self.resume_epoch != resume_epoch;
         self.resume_epoch = resume_epoch;
-        #[cfg(target_os = "ios")]
-        if let Err(error) = self.processing.verify() {
-            self.stream.take();
-            self.capture.shared.report_lost(error.to_string());
-            return;
-        }
         if self.capture.terminal() && !resumed {
             let error = self
                 .capture
@@ -119,8 +113,15 @@ impl NativeInput {
         self.stream.take();
         let (device, format, mut config) = select_device(&self.options, self.preferred_rate)?;
         self.capture.shared.report_discontinuity(false);
-        self.stream =
-            Some(device::open(&device, &mut config, self.capture.clone()).map_err(device_error)?);
+        self.stream = Some(
+            device::open(
+                &device,
+                &mut config,
+                self.capture.clone(),
+                self.options.processing,
+            )
+            .map_err(device_error)?,
+        );
         self.capture.shared.set_device_format(format);
         Ok(())
     }
@@ -147,13 +148,11 @@ pub(super) fn open(
             }
             #[cfg(target_os = "ios")]
             let processing =
-                super::ios::processing::Lease::open(options.processing, watch.sender())
+                super::ios::processing::Lease::open(options.processing, watch.sender(), &session)
                     .map_err(|error| error.to_string())?;
             let (stream, reader, device, capture) =
                 open_stream(&options, clock, sample_rate, watch.sender())
                     .map_err(|error| error.to_string())?;
-            #[cfg(target_os = "ios")]
-            processing.verify().map_err(|error| error.to_string())?;
             let events = watch.events.clone();
             let mut input = NativeInput {
                 stream: Some(stream),
@@ -166,7 +165,7 @@ pub(super) fn open(
                 last_rebuild: None,
                 consecutive_rebuilds: 0,
                 #[cfg(target_os = "ios")]
-                processing,
+                _processing: processing,
                 _watch: watch,
             };
             input.service();
@@ -226,8 +225,13 @@ fn open_stream(
     );
     let capture = port::CapturePort::new(writer, session, wake);
     capture.shared.set_device_format(format.clone());
-    let stream =
-        device::open(&device, &mut stream_config, capture.clone()).map_err(device_error)?;
+    let stream = device::open(
+        &device,
+        &mut stream_config,
+        capture.clone(),
+        options.processing,
+    )
+    .map_err(device_error)?;
     Ok((stream, reader, format, capture))
 }
 

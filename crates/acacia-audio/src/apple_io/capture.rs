@@ -1,7 +1,7 @@
 use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use coreaudio::audio_unit::{AudioUnit, Element, Scope};
 use mach2::mach_time::{mach_absolute_time, mach_timebase_info, mach_timebase_info_data_t};
@@ -32,6 +32,7 @@ pub(super) struct Capture {
     last_time: u64,
     failure: Arc<AtomicI32>,
     wake: crossbeam_channel::Sender<()>,
+    ready: Arc<AtomicBool>,
 }
 
 impl Capture {
@@ -41,6 +42,7 @@ impl Capture {
         inputs: &[&Port],
         failure: Arc<AtomicI32>,
         wake: crossbeam_channel::Sender<()>,
+        ready: Arc<AtomicBool>,
     ) -> Result<Box<Self>, String> {
         let frames: u32 = unit
             .get_property(
@@ -82,6 +84,7 @@ impl Capture {
             last_time: 0,
             failure,
             wake,
+            ready,
         });
         let callback = AURenderCallbackStruct {
             inputProc: Some(receive),
@@ -149,6 +152,9 @@ unsafe extern "C-unwind" fn receive(
     };
     if status != 0 {
         return capture.fail(status);
+    }
+    if !capture.ready.load(Ordering::Acquire) {
+        return 0;
     }
     // SAFETY: the unit supplies a live timestamp for the duration of this callback.
     let timestamp = unsafe { timestamp.as_ref() };

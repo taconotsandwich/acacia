@@ -53,6 +53,8 @@ impl ClockStamp {
 /// What both ends of the ring see.
 #[derive(Default)]
 pub(crate) struct CaptureShared {
+    #[cfg(target_os = "ios")]
+    processing: Mutex<(super::AudioInputProcessingStatus, bool)>,
     subscriptions: Option<Mutex<crate::pcm::input::Control>>,
     stamp: ClockStamp,
     overflow_frames: AtomicU64,
@@ -75,6 +77,26 @@ pub(crate) struct CaptureShared {
 }
 
 impl CaptureShared {
+    #[cfg(target_os = "ios")]
+    pub(crate) fn set_processing(&self, status: super::AudioInputProcessingStatus, remote: bool) {
+        *self
+            .processing
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = (status, remote);
+    }
+
+    #[cfg(target_os = "ios")]
+    pub(super) fn processing_status(&self) -> super::AudioInputProcessingStatus {
+        let (mut status, remote) = *self
+            .processing
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if remote {
+            status.echo_cancellation = super::ios::processing::status().echo_cancellation;
+        }
+        status
+    }
+
     #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
     pub(super) fn set_device_format(&self, format: super::DeviceFormat) {
         *self.device.lock().unwrap_or_else(PoisonError::into_inner) = Some(format);

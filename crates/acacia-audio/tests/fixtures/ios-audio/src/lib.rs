@@ -12,6 +12,67 @@ pub struct Probe {
     secondary: Option<AudioInputSession>,
 }
 
+fn processing_status(input: &AudioInputSession) -> i32 {
+    let Some(status) = input.processing_status() else {
+        return -1;
+    };
+    status.echo_cancellation as i32
+        | (status.noise_suppression as i32) << 8
+        | (status.automatic_gain_control as i32) << 16
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn audio_probe_processing_status(probe: *mut Probe, secondary: i32) -> i32 {
+    let probe = unsafe { &*probe };
+    if secondary == 0 {
+        processing_status(&probe.input)
+    } else {
+        probe.secondary.as_ref().map_or(-1, processing_status)
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn audio_probe_voice_processing(
+    probe: *mut Probe,
+    echo: i32,
+    noise: i32,
+    gain: i32,
+    keep: i32,
+) -> i32 {
+    use acacia_audio::{AudioInputProcessingMode as Mode, AudioInputProcessingOptions};
+    let mode = |value| match value {
+        1 => Mode::Preferred,
+        2 => Mode::Required,
+        3 => Mode::RequireDisabled,
+        _ => Mode::Disabled,
+    };
+    let probe = unsafe { &mut *probe };
+    let clock = AudioClock(probe.app.world.resource::<AudioClock>().0.clone());
+    match probe.app.world.resource_mut::<AudioInput>().open(
+        &AudioInputOptions {
+            processing: AudioInputProcessingOptions {
+                echo_cancellation: mode(echo),
+                noise_suppression: mode(noise),
+                automatic_gain_control: mode(gain),
+            },
+            ..Default::default()
+        },
+        &clock,
+    ) {
+        Ok(input) => {
+            let status = processing_status(&input);
+            if keep != 0 {
+                probe.secondary = Some(input);
+            }
+            status
+        }
+        Err(error) => {
+            eprintln!("voice processing request: {error}");
+            -1
+        }
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn audio_probe_processing(probe: *mut Probe, mode: i32) -> i32 {
     use acacia_audio::{AudioInputProcessingMode as Mode, AudioInputProcessingOptions};

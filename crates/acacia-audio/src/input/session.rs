@@ -117,14 +117,7 @@ impl AudioInputSession {
         }
         #[cfg(target_os = "ios")]
         {
-            Some(
-                capture
-                    ._owner
-                    .as_ref()
-                    .map_or_else(AudioInputProcessingStatus::default, |_| {
-                        ios::processing::status()
-                    }),
-            )
+            Some(capture.shared.processing_status())
         }
         #[cfg(all(
             not(target_arch = "wasm32"),

@@ -1,5 +1,8 @@
 use crate::AudioError;
 
+#[cfg(any(target_os = "ios", test))]
+pub(crate) mod apple;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[repr(u8)]
 pub enum AudioInputProcessingMode {
@@ -85,7 +88,7 @@ impl AudioInputProcessingOptions {
     }
 
     #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios", test))]
-    pub(super) fn verify(self, status: AudioInputProcessingStatus) -> Result<(), AudioError> {
+    pub(crate) fn verify(self, status: AudioInputProcessingStatus) -> Result<(), AudioError> {
         for (name, mode, actual) in [
             (
                 "echo_cancellation",

@@ -4,7 +4,9 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use crate::AudioPcmFormat;
+use crate::input::processing::apple::{Processor, candidates};
 use crate::input::timestamp::CaptureTimestamp;
+use crate::input::{AudioInputProcessingOptions, AudioInputProcessingStatus};
 use crate::output::ThreadOwner;
 use crate::session::Session;
 
@@ -29,6 +31,12 @@ struct Port {
     config: cpal::StreamConfig,
     callback: Callback,
     error: Error,
+    processing: Option<Processing>,
+}
+
+pub(crate) struct Processing {
+    pub(crate) options: AudioInputProcessingOptions,
+    pub(crate) shared: Arc<crate::input::ring::CaptureShared>,
 }
 
 enum Request {
@@ -56,6 +64,7 @@ impl Controller {
                         next: 1,
                         unit: None,
                         installed: Vec::new(),
+                        requested: Vec::new(),
                         failure: Arc::new(AtomicI32::new(0)),
                         watch,
                     },
@@ -98,12 +107,14 @@ impl Stream {
             config,
             Callback::Output(Arc::new(Mutex::new(Box::new(callback)))),
             Box::new(failure),
+            None,
         )
     }
 
     pub(crate) fn input(
         session: &Arc<Session>,
         config: cpal::StreamConfig,
+        processing: Processing,
         callback: impl FnMut(&[f32], CaptureTimestamp) + Send + 'static,
         failure: impl FnMut(cpal::Error) + Send + 'static,
     ) -> Result<Self, cpal::Error> {
@@ -112,6 +123,7 @@ impl Stream {
             config,
             Callback::Input(Arc::new(Mutex::new(Box::new(callback)))),
             Box::new(failure),
+            Some(processing),
         )
     }
 
@@ -120,6 +132,7 @@ impl Stream {
         config: cpal::StreamConfig,
         callback: Callback,
         failure: Error,
+        processing: Option<Processing>,
     ) -> Result<Self, cpal::Error> {
         if config.sample_rate == 0 || !(1..=8).contains(&config.channels) {
             return Err(error(
@@ -140,6 +153,7 @@ impl Stream {
             config,
             callback,
             error: failure,
+            processing,
         };
         let id = controller.request(|reply| Request::Add(port, reply))?;
         Ok(Self { controller, id })
@@ -181,6 +195,7 @@ struct Driver {
     next: u64,
     unit: Option<unit::Duplex>,
     installed: Vec<u64>,
+    requested: Vec<Processor>,
     failure: Arc<AtomicI32>,
     watch: crate::session::Watch,
 }
@@ -255,27 +270,59 @@ impl Driver {
             .chain(inputs.iter())
             .map(|port| port.id)
             .collect();
-        if desired == self.installed {
+        let options: Vec<_> = inputs
+            .iter()
+            .map(|port| port.processing.as_ref().unwrap().options)
+            .collect();
+        let hardware = crate::input::ios::processing::status();
+        let choices = candidates(
+            &options,
+            hardware.echo_cancellation,
+            crate::input::ios::processing::voice_allowed(),
+        )
+        .map_err(|error| error.to_string())?;
+        if desired == self.installed && choices == self.requested {
+            if let Some(unit) = &self.unit {
+                let status = unit.status();
+                verify(&inputs, status)?;
+                publish(&inputs, status, unit.processor == Processor::Remote);
+            }
             return Ok(());
+        }
+        for port in &self.ports {
+            if let Some(processing) = &port.processing {
+                processing.shared.set_processing(Default::default(), false);
+            }
         }
         self.unit.take();
         self.installed.clear();
+        self.requested.clear();
         if desired.is_empty() {
             return Ok(());
         }
         self.failure.store(0, Ordering::Release);
-        let unit = unit::Duplex::open(
-            output,
-            &inputs,
-            self.failure.clone(),
-            self.watch.sender(),
-            &session,
-        )?;
+        let mut result = Err("no Apple I/O configuration available".into());
+        for processor in &choices {
+            self.failure.store(0, Ordering::Release);
+            result = unit::Duplex::open(
+                output,
+                &inputs,
+                self.failure.clone(),
+                self.watch.sender(),
+                &session,
+                *processor,
+            );
+            if result.is_ok() {
+                break;
+            }
+        }
+        let unit = result?;
         if session.suspended() || epoch != session.device_epoch() {
             return Err("audio session changed while configuring shared I/O".into());
         }
         self.unit = Some(unit);
         self.installed = desired;
+        self.requested = choices;
         Ok(())
     }
 
@@ -291,11 +338,39 @@ impl Driver {
     fn fail(&mut self, message: String) {
         self.unit.take();
         self.installed.clear();
+        self.requested.clear();
         for port in &mut self.ports {
+            if let Some(processing) = &port.processing {
+                processing.shared.set_processing(Default::default(), false);
+            }
             if port.playing {
                 port.playing = false;
                 (port.error)(error(&message));
             }
         }
+    }
+}
+
+fn verify(inputs: &[&Port], status: AudioInputProcessingStatus) -> Result<(), String> {
+    for input in inputs {
+        input
+            .processing
+            .as_ref()
+            .unwrap()
+            .options
+            .verify(status)
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
+fn publish(inputs: &[&Port], status: AudioInputProcessingStatus, remote: bool) {
+    for input in inputs {
+        input
+            .processing
+            .as_ref()
+            .unwrap()
+            .shared
+            .set_processing(status, remote);
     }
 }

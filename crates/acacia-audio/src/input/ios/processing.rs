@@ -1,8 +1,7 @@
-//! iOS 18.2 hardware echo cancellation. Unlike VoiceProcessingIO, this control
-//! uses the built-in speaker reference for ordinary RemoteIO capture too.
+//! Process-wide hardware echo preference and capture requirement reservations.
 
 use std::ptr::NonNull;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, Weak};
 
 use block2::RcBlock;
 use objc2::rc::Retained;
@@ -14,7 +13,7 @@ use objc2_avf_audio::{
 use objc2_foundation::{NSNotification, NSNotificationCenter};
 
 use crate::AudioError;
-use crate::input::processing::shared_echo_preference;
+use crate::input::processing::{apple, shared_echo_preference};
 use crate::input::{
     AudioInputProcessingCapabilities, AudioInputProcessingMode, AudioInputProcessingOptions,
     AudioInputProcessingState, AudioInputProcessingStatus,
@@ -22,7 +21,7 @@ use crate::input::{
 
 struct Requests {
     next: u64,
-    captures: Vec<(u64, AudioInputProcessingMode)>,
+    captures: Vec<(u64, AudioInputProcessingMode, Weak<crate::session::Session>)>,
     original: Option<bool>,
 }
 
@@ -39,53 +38,61 @@ fn supported(session: &AVAudioSession) -> bool {
 }
 
 pub(in crate::input) fn capabilities() -> AudioInputProcessingCapabilities {
-    let _requests = REQUESTS.lock().unwrap();
-    // SAFETY: the selectors are inspected without invoking APIs unavailable
-    // on the minimum iOS version. Route availability is checked after opening.
-    let session = unsafe { AVAudioSession::sharedInstance() };
-    let available = supported(&session);
     AudioInputProcessingCapabilities {
-        echo_cancellation: available,
-        ..Default::default()
+        echo_cancellation: true,
+        noise_suppression: true,
+        automatic_gain_control: true,
     }
 }
 
 fn read_status(session: &AVAudioSession) -> AudioInputProcessingStatus {
-    let echo_cancellation = if !supported(session) {
-        AudioInputProcessingState::Unknown
-    } else {
-        // SAFETY: supported() found this iOS 18.2 selector on the session.
-        let enabled = unsafe { session.isEchoCancelledInputEnabled() };
-        if enabled {
+    // SAFETY: supported() finds the iOS 18.2 selector before it is sent.
+    let enabled = supported(session) && unsafe { session.isEchoCancelledInputEnabled() };
+    AudioInputProcessingStatus {
+        echo_cancellation: if enabled {
             AudioInputProcessingState::Enabled
         } else {
             AudioInputProcessingState::Disabled
-        }
-    };
-    AudioInputProcessingStatus {
-        echo_cancellation,
-        // This path has no independent NS/AGC controls or reliable queries.
-        ..Default::default()
+        },
+        noise_suppression: AudioInputProcessingState::Disabled,
+        automatic_gain_control: AudioInputProcessingState::Disabled,
     }
 }
 
-pub(in crate::input) fn status() -> AudioInputProcessingStatus {
+pub(crate) fn status() -> AudioInputProcessingStatus {
     let _requests = REQUESTS.lock().unwrap();
     // SAFETY: the singleton is live; read_status guards optional selectors.
     let session = unsafe { AVAudioSession::sharedInstance() };
     read_status(&session)
 }
 
+pub(crate) fn voice_allowed() -> bool {
+    !REQUESTS
+        .lock()
+        .unwrap()
+        .captures
+        .iter()
+        .any(|(_, mode, _)| *mode == AudioInputProcessingMode::RequireDisabled)
+}
+
+fn wake(owners: Vec<Weak<crate::session::Session>>) {
+    for owner in owners {
+        if let Some(owner) = owner.upgrade() {
+            owner.processing_changed();
+        }
+    }
+}
+
 pub(in crate::input) struct Lease {
     id: u64,
-    options: AudioInputProcessingOptions,
     observer: Retained<ProtocolObject<dyn NSObjectProtocol>>,
 }
 
 impl Lease {
     pub(in crate::input) fn open(
         options: AudioInputProcessingOptions,
-        wake: crossbeam_channel::Sender<()>,
+        wakeup: crossbeam_channel::Sender<()>,
+        owner: &Arc<crate::session::Session>,
     ) -> Result<Self, AudioError> {
         // SAFETY: the framework owns notification names for the process lifetime.
         let name = unsafe { AVAudioSessionRouteChangeNotification }
@@ -95,31 +102,28 @@ impl Lease {
             requests
                 .captures
                 .iter()
-                .map(|(_, mode)| *mode)
-                .chain(std::iter::once(options.echo_cancellation)),
+                .map(|(_, mode, _)| *mode)
+                .chain(std::iter::once(apple::echo_requirement(options))),
+        )?;
+        apple::candidates(
+            &[options],
+            if preference {
+                AudioInputProcessingState::Enabled
+            } else {
+                AudioInputProcessingState::Disabled
+            },
+            !requests
+                .captures
+                .iter()
+                .any(|(_, mode, _)| *mode == AudioInputProcessingMode::RequireDisabled)
+                && options.echo_cancellation != AudioInputProcessingMode::RequireDisabled,
         )?;
         super::configure_session()?;
         // SAFETY: session configuration is serialized with all capture leases.
         let session = unsafe { AVAudioSession::sharedInstance() };
         // SAFETY: supported() found this iOS 18.2 selector on the session.
         let original = supported(&session).then(|| unsafe { session.prefersEchoCancelledInput() });
-        let result = configure(&session, preference).and_then(|()| {
-            let status = read_status(&session);
-            // A soft request must also preserve existing hard requests.
-            for mode in requests
-                .captures
-                .iter()
-                .map(|(_, mode)| *mode)
-                .chain(std::iter::once(options.echo_cancellation))
-            {
-                AudioInputProcessingOptions {
-                    echo_cancellation: mode,
-                    ..Default::default()
-                }
-                .verify(status)?;
-            }
-            options.verify(status)
-        });
+        let result = configure(&session, preference);
         if let Err(error) = result {
             if let Some(original) = original {
                 let _ = configure(&session, original);
@@ -127,7 +131,7 @@ impl Lease {
             return Err(error);
         }
         let callback = RcBlock::new(move |_: NonNull<NSNotification>| {
-            let _ = wake.try_send(());
+            let _ = wakeup.try_send(());
         });
         // SAFETY: NotificationCenter copies the block. It only sends a bounded
         // wakeup; it never waits for this configuration mutex or touches PCM.
@@ -147,16 +151,17 @@ impl Lease {
             .checked_add(1)
             .expect("capture lease identities exhausted");
         let id = requests.next;
-        requests.captures.push((id, options.echo_cancellation));
-        Ok(Self {
-            id,
-            options,
-            observer,
-        })
-    }
-
-    pub(in crate::input) fn verify(&self) -> Result<(), AudioError> {
-        self.options.verify(status())
+        requests
+            .captures
+            .push((id, apple::echo_requirement(options), Arc::downgrade(owner)));
+        let owners = requests
+            .captures
+            .iter()
+            .map(|(_, _, owner)| owner.clone())
+            .collect();
+        drop(requests);
+        wake(owners);
+        Ok(Self { id, observer })
     }
 }
 
@@ -196,20 +201,12 @@ pub(crate) fn restore_session() -> Result<bool, AudioError> {
     if requests.captures.is_empty() {
         return Ok(false);
     }
-    let preference = shared_echo_preference(requests.captures.iter().map(|(_, mode)| *mode))?;
+    let preference = shared_echo_preference(requests.captures.iter().map(|(_, mode, _)| *mode))?;
     super::configure_session()?;
     // SAFETY: the held `REQUESTS` lock serializes session configuration with
     // all capture leases.
     let session = unsafe { AVAudioSession::sharedInstance() };
     configure(&session, preference)?;
-    let status = read_status(&session);
-    for (_, mode) in &requests.captures {
-        AudioInputProcessingOptions {
-            echo_cancellation: *mode,
-            ..Default::default()
-        }
-        .verify(status)?;
-    }
     Ok(true)
 }
 
@@ -219,11 +216,11 @@ impl Drop for Lease {
         // until removal. No callback references the lease or this mutex.
         unsafe { NSNotificationCenter::defaultCenter().removeObserver(self.observer.as_ref()) };
         let mut requests = REQUESTS.lock().unwrap();
-        requests.captures.retain(|(id, _)| *id != self.id);
+        requests.captures.retain(|(id, _, _)| *id != self.id);
         let preference = if requests.captures.is_empty() {
             requests.original.take()
         } else {
-            shared_echo_preference(requests.captures.iter().map(|(_, mode)| *mode)).ok()
+            shared_echo_preference(requests.captures.iter().map(|(_, mode, _)| *mode)).ok()
         };
         if let Some(preference) = preference {
             // SAFETY: the shared session is a process-wide singleton, and
@@ -236,5 +233,12 @@ impl Drop for Lease {
                 }
             }
         }
+        let owners = requests
+            .captures
+            .iter()
+            .map(|(_, _, owner)| owner.clone())
+            .collect();
+        drop(requests);
+        wake(owners);
     }
 }

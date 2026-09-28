@@ -1,5 +1,6 @@
 import UIKit
 import AVFAudio
+import AudioToolbox
 
 struct CheckFailure: Error { let message: String }
 
@@ -51,10 +52,64 @@ func checkRouteLoss(_ probe: UnsafeMutableRawPointer, interrupted: Bool) throws 
     try require(audio_probe_alive(probe) == 1, "route-loss recovery lost looping voice")
 }
 
+func checkMediaReset(_ probe: UnsafeMutableRawPointer) throws {
+    let session = AVAudioSession.sharedInstance()
+    NotificationCenter.default.post(name: AVAudioSession.mediaServicesWereLostNotification, object: session)
+    try require(audio_probe_state(probe) == 4, "media loss did not suspend shared I/O")
+    try require(audio_probe_resume(probe) < 0, "media loss accepted premature resume")
+    Thread.sleep(forTimeInterval: 0.1)
+    let beforeReset = audio_probe_samples(probe)
+    NotificationCenter.default.post(name: AVAudioSession.mediaServicesWereResetNotification, object: session)
+    try require(audio_probe_state(probe) == 2, "media reset did not request consent")
+    Thread.sleep(forTimeInterval: 0.1)
+    try require(audio_probe_samples(probe) == beforeReset, "media reset resumed without consent")
+    try require(audio_probe_resume(probe) == 0, "media reset activation rejected")
+    try waitFor("media reset did not recover shared output") {
+        _ = audio_probe_alive(probe)
+        return audio_probe_state(probe) == 0 && audio_probe_samples(probe) > beforeReset + 1024
+    }
+    try waitFor("media reset lost original capture") { audio_probe_read(probe) > 0 }
+    try require(audio_probe_alive(probe) == 1, "media reset lost the voice")
+}
+
+func checkVoiceProcessing(_ probe: UnsafeMutableRawPointer, gainAvailable: Bool) throws {
+    for gain in (gainAvailable ? [Int32(3), 2] : [Int32(0)]) {
+        let expected = Int32(2 | (2 << 8) | ((gain == 2 ? 2 : (gain == 3 ? 1 : 0)) << 16))
+        try require(audio_probe_voice_processing(probe, 2, 2, gain, 1) == expected, "required voice processing/AGC state unavailable")
+        try waitFor("processed input never captured") { audio_probe_secondary(probe, -1) > 0 }
+        try require(audio_probe_processing_status(probe, 0) == expected, "original input did not report shared processing")
+        try require(audio_probe_voice_processing(probe, 3, 0, 0, 0) == -1, "conflicting required-disabled AEC succeeded")
+        try require(audio_probe_voice_processing(probe, 0, 3, 0, 0) == -1, "conflicting required-disabled NS succeeded")
+        try require(audio_probe_voice_processing(probe, 0, 0, gain == 2 ? 3 : 2, 0) == -1, "conflicting AGC requirement succeeded")
+        if !gainAvailable {
+            try require(audio_probe_voice_processing(probe, 0, 0, 3, 0) == -1, "unconfirmed disabled AGC satisfied a hard requirement")
+        }
+        try require(audio_probe_processing_status(probe, 1) == expected, "rejected request changed processing state")
+        try require(audio_probe_switch(probe) == 0, "processed output replacement failed")
+        try waitFor("output replacement lost voice processing") { audio_probe_secondary(probe, -1) > 0 }
+        try checkRouteLoss(probe, interrupted: true)
+        try checkMediaReset(probe)
+        try waitFor("processed input did not recover") { audio_probe_secondary(probe, -1) > 0 }
+        try require(audio_probe_processing_status(probe, 1) == expected, "route recovery changed processing requirements")
+        _ = audio_probe_secondary(probe, 0)
+        try waitFor("closing processed capture did not restore raw processing") {
+            audio_probe_processing_status(probe, 0) == 0x010101
+        }
+        try waitFor("closing processed capture stopped original input") { audio_probe_read(probe) > 0 }
+        try require(audio_probe_alive(probe) == 1, "processing switch lost the looping voice")
+    }
+    try require(audio_probe_voice_processing(probe, 3, 3, 3, 1) == 0x010101, "required raw capture failed")
+    try require(audio_probe_voice_processing(probe, 1, 1, 1, 0) == 0x010101, "preferred processing overrode required raw capture")
+    try require(audio_probe_voice_processing(probe, 0, 2, 0, 0) == -1, "required NS overrode required raw capture")
+    _ = audio_probe_secondary(probe, 0)
+}
+
 func checks() throws {
     let session = AVAudioSession.sharedInstance()
     try session.setCategory(.playAndRecord, options: [.defaultToSpeaker, .allowBluetoothHFP])
     try session.setActive(true)
+    let reference = checkReferenceVoiceProcessing()
+    let voiceAvailable = reference.voice
     guard let probe = audio_probe_create() else { throw CheckFailure(message: "native initialization failed") }
     defer { audio_probe_destroy(probe) }
     try waitFor("output never started") { audio_probe_samples(probe) > 2048 }
@@ -134,22 +189,7 @@ func checks() throws {
         try waitFor("closing second input stopped original capture") { audio_probe_read(probe) > 0 }
         try require(audio_probe_alive(probe) == 1, "duplex reconfiguration lost the voice")
     }
-    NotificationCenter.default.post(name: AVAudioSession.mediaServicesWereLostNotification, object: session)
-    try require(audio_probe_state(probe) == 4, "media loss did not suspend shared I/O")
-    try require(audio_probe_resume(probe) < 0, "media loss accepted premature resume")
-    Thread.sleep(forTimeInterval: 0.1)
-    let beforeReset = audio_probe_samples(probe)
-    NotificationCenter.default.post(name: AVAudioSession.mediaServicesWereResetNotification, object: session)
-    try require(audio_probe_state(probe) == 2, "media reset did not request consent")
-    Thread.sleep(forTimeInterval: 0.1)
-    try require(audio_probe_samples(probe) == beforeReset, "media reset resumed without consent")
-    try require(audio_probe_resume(probe) == 0, "media reset activation rejected")
-    try waitFor("media reset did not recover shared output") {
-        _ = audio_probe_alive(probe)
-        return audio_probe_state(probe) == 0 && audio_probe_samples(probe) > beforeReset + 1024
-    }
-    try waitFor("media reset lost original capture") { audio_probe_read(probe) > 0 }
-    try require(audio_probe_alive(probe) == 1, "media reset lost the voice")
+    try checkMediaReset(probe)
     if #available(iOS 18.2, *) {
         let initial = audio_probe_processing(probe, -1)
         try require(initial & 256 != 0, "hardware AEC control unavailable on supported iOS")
@@ -158,13 +198,49 @@ func checks() throws {
         let preferred = audio_probe_processing(probe, 1)
         try require(preferred == 1 || preferred == 2, "preferred AEC prevented capture")
         try require(session.prefersEchoCancelledInput == preference, "temporary preference leaked into existing capture")
-        if !session.isEchoCancelledInputAvailable {
-            try require(audio_probe_processing(probe, 2) == -1, "required AEC succeeded without hardware confirmation")
-            try require(session.prefersEchoCancelledInput == preference, "failed required request changed preference")
-        }
+        let required = audio_probe_processing(probe, 2)
+        try require(required == 2 || (!voiceAvailable && !session.isEchoCancelledInputAvailable && required == -1), "required AEC did not use VoiceProcessingIO fallback")
+        try require(session.prefersEchoCancelledInput == preference, "temporary required request changed preference")
         try require(audio_probe_processing(probe, 3) == 1, "required-disabled AEC did not confirm disabled state")
         try waitFor("processing change lost original capture") { audio_probe_read(probe) > 0 }
         try waitFor("processing change lost voice") { audio_probe_alive(probe) == 1 }
+    }
+    if voiceAvailable {
+        try checkVoiceProcessing(probe, gainAvailable: reference.gain)
+        if !reference.gain { print("SKIP confirmed AGC on/off: native host query unavailable; required-setting rejection verified") }
+    } else {
+        try require(audio_probe_voice_processing(probe, 0, 2, 0, 0) == -1, "required NS succeeded when platform voice processing is unavailable")
+        let optional = audio_probe_voice_processing(probe, 1, 1, 1, 0)
+        try require(optional & 0xffff00 == 0x010100, "optional processing did not fall back to RemoteIO")
+        try waitFor("failed voice processing lost original capture") { audio_probe_read(probe) > 0 }
+        try require(audio_probe_alive(probe) == 1, "failed voice processing lost output")
+        print("SKIP active VoiceProcessingIO: native AVAudioEngine also cannot create it on this host")
+    }
+}
+
+func checkReferenceVoiceProcessing() -> (voice: Bool, gain: Bool) {
+    let engine = AVAudioEngine()
+    defer { engine.stop() }
+    do {
+        try engine.inputNode.setVoiceProcessingEnabled(true)
+        engine.mainMixerNode.outputVolume = 0
+        engine.connect(engine.inputNode, to: engine.mainMixerNode, format: engine.inputNode.outputFormat(forBus: 0))
+        try engine.start()
+        guard let unit = engine.inputNode.audioUnit else { return (false, false) }
+        func read(_ property: AudioUnitPropertyID) -> OSStatus {
+            var value = UInt32(99)
+            var size = UInt32(MemoryLayout<UInt32>.size)
+            return AudioUnitGetProperty(unit, property, kAudioUnitScope_Global, 1, &value, &size)
+        }
+        let bypass = read(kAUVoiceIOProperty_BypassVoiceProcessing)
+        let gain = read(kAUVoiceIOProperty_VoiceProcessingEnableAGC)
+        print("Native voice-processing property support: bypass=\(bypass), AGC=\(gain)")
+        engine.stop()
+        try engine.inputNode.setVoiceProcessingEnabled(false)
+        return (bypass == 0, gain == 0)
+    } catch {
+        print("Native voice processing reference: \(error)")
+        return (false, false)
     }
 }
 
@@ -178,7 +254,7 @@ func checks() throws {
         window?.makeKeyAndVisible()
         DispatchQueue.global().async {
             let code: Int32
-            do { try checks(); print("PASS iOS lifecycle, route recovery, and hardware AEC capability/requirements"); code = 0 }
+            do { try checks(); print("PASS iOS lifecycle and processing checks (see any platform skips above)"); code = 0 }
             catch { print("FAIL \(error)"); code = 1 }
             fflush(stdout)
             DispatchQueue.main.async { exit(code) }
