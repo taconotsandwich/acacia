@@ -9,6 +9,7 @@ pub struct Probe {
     app: App,
     voice: VoiceId,
     input: AudioInputSession,
+    secondary: Option<AudioInputSession>,
 }
 
 #[no_mangle]
@@ -79,7 +80,71 @@ pub extern "C" fn audio_probe_create() -> *mut Probe {
             return std::ptr::null_mut();
         }
     };
-    Box::into_raw(Box::new(Probe { app, voice, input }))
+    Box::into_raw(Box::new(Probe {
+        app,
+        voice,
+        input,
+        secondary: None,
+    }))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn audio_probe_secondary(probe: *mut Probe, rate: i32) -> i32 {
+    let probe = unsafe { &mut *probe };
+    if rate == 0 {
+        probe.secondary.take();
+        return 0;
+    }
+    if rate > 0 {
+        let clock = AudioClock(probe.app.world.resource::<AudioClock>().0.clone());
+        match probe.app.world.resource_mut::<AudioInput>().open(
+            &AudioInputOptions {
+                sample_rate: Some(rate as u32),
+                channels: 1,
+                ..Default::default()
+            },
+            &clock,
+        ) {
+            Ok(input) => {
+                probe.secondary = Some(input);
+                return 0;
+            }
+            Err(error) => {
+                eprintln!("secondary capture: {error}");
+                return -1;
+            }
+        }
+    }
+    let Some(input) = &mut probe.secondary else {
+        return -1;
+    };
+    match input.read(&mut [0.0; 512]) {
+        Ok(read) => read.frames as i32,
+        Err(error) => {
+            eprintln!("secondary read: {error}");
+            -1
+        }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn audio_probe_switch(probe: *mut Probe) -> i32 {
+    let probe = unsafe { &mut *probe };
+    if let Err(error) = probe
+        .app
+        .world
+        .resource_mut::<AudioState>()
+        .switch_output_device(None)
+    {
+        eprintln!("output replacement: {error}");
+        return -1;
+    }
+    probe.app.update();
+    if let Some(error) = probe.app.world.resource::<AudioState>().output_error() {
+        eprintln!("output replacement: {error}");
+        return -1;
+    }
+    0
 }
 
 /// # Safety

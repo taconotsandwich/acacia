@@ -1,4 +1,8 @@
+#[cfg(not(target_os = "ios"))]
+use super::worker::OutputStream as PlatformStream;
 use super::*;
+#[cfg(target_os = "ios")]
+use crate::apple_io::Stream as PlatformStream;
 use std::sync::atomic::AtomicU64;
 use std::sync::{Mutex, PoisonError, TryLockError};
 
@@ -123,7 +127,7 @@ impl DeviceConsumer {
 }
 
 pub(super) struct DeviceStream {
-    stream: Option<OutputStream>,
+    stream: Option<PlatformStream>,
     port: u64,
     pub(super) epoch: u64,
     failed: Arc<AtomicBool>,
@@ -226,31 +230,41 @@ pub(super) fn build_stream(
         cpal::BufferSize::Fixed(frames) => frames as usize,
         cpal::BufferSize::Default => FALLBACK_MAX_CALLBACK_FRAMES,
     });
+    #[cfg(target_os = "ios")]
+    let session = consumer.session.clone();
+    let mut render = move |data: &mut [f32]| {
+        let stopwatch = Stopwatch::start();
+        let frames = data.len() / channels;
+        let missing = consumer.render(port, &mut adapter, data);
+        let duration = Duration::from_secs_f64(frames as f64 / f64::from(sample_rate));
+        if stopwatch.elapsed() > duration {
+            consumer.diagnostics.record_callback_deadline_miss();
+        }
+        consumer.diagnostics.record_output_underrun(missing as u64);
+    };
+    let on_error = move |error: cpal::Error| {
+        if !requires_rebuild(error.kind()) {
+            if error.kind() == cpal::ErrorKind::Xrun {
+                error_consumer.diagnostics.record_host_xrun();
+            }
+            return;
+        }
+        eprintln!("audio stream error: {error}");
+        error_flag.store(true, Ordering::Release);
+        error_consumer.report_error(port);
+    };
+    #[cfg(not(target_os = "ios"))]
     let stream = renderer.build_stream(
         device,
         config,
-        move |data: &mut [f32], _info: &cpal::OutputCallbackInfo| {
-            let stopwatch = Stopwatch::start();
-            let frames = data.len() / channels;
-            let missing = consumer.render(port, &mut adapter, data);
-            let duration = Duration::from_secs_f64(frames as f64 / f64::from(sample_rate));
-            if stopwatch.elapsed() > duration {
-                consumer.diagnostics.record_callback_deadline_miss();
-            }
-            consumer.diagnostics.record_output_underrun(missing as u64);
-        },
-        move |error| {
-            if !requires_rebuild(error.kind()) {
-                if error.kind() == cpal::ErrorKind::Xrun {
-                    error_consumer.diagnostics.record_host_xrun();
-                }
-                return;
-            }
-            eprintln!("audio stream error: {error}");
-            error_flag.store(true, Ordering::Release);
-            error_consumer.report_error(port);
-        },
+        move |data: &mut [f32], _info: &cpal::OutputCallbackInfo| render(data),
+        on_error,
     )?;
+    #[cfg(target_os = "ios")]
+    let stream = {
+        let _ = device;
+        crate::apple_io::Stream::output(&session, config, move |data| render(data), on_error)?
+    };
     Ok(DeviceStream {
         stream: Some(stream),
         port,

@@ -31,6 +31,8 @@ pub(crate) mod ios;
 mod monitor;
 #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
 mod native;
+#[cfg(target_os = "ios")]
+pub(crate) use native::convert::CaptureAdapter;
 mod permission;
 mod processing;
 pub use processing::{

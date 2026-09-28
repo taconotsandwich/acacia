@@ -118,6 +118,10 @@ objc2 = "=0.6.5"
 objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVAudioApplication", "block2", "std"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
+coreaudio-rs = { version = "=0.14.2", default-features = false, features = ["core_audio", "audio_toolbox"] }
+mach2 = "=0.6.0"
+objc2-audio-toolbox = { version = "=0.3.2", default-features = false, features = ["std", "AUComponent", "AudioUnitProperties"] }
+objc2-core-audio-types = { version = "=0.3.2", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
 block2 = "=0.6.2"
 objc2 = "=0.6.5"
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSDictionary", "NSNotification", "NSValue", "NSString"] }

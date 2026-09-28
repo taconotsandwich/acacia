@@ -39,6 +39,8 @@ pub(crate) struct Session {
     inner: Mutex<Inner>,
     #[cfg(target_os = "ios")]
     apple: std::sync::OnceLock<Result<apple::Controller, String>>,
+    #[cfg(target_os = "ios")]
+    pub(crate) apple_io: std::sync::OnceLock<Result<Arc<crate::apple_io::Controller>, String>>,
     #[cfg(all(target_os = "android", not(test)))]
     android: std::sync::OnceLock<Result<android::Controller, String>>,
 }
@@ -84,6 +86,11 @@ impl Session {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn capture_epoch(&self) -> u64 {
         self.capture_epoch.load(Ordering::Acquire)
+    }
+
+    #[cfg(target_os = "ios")]
+    pub(crate) fn capture_restarted(&self) {
+        self.capture_epoch.fetch_add(1, Ordering::Release);
     }
 
     #[cfg(not(target_arch = "wasm32"))]

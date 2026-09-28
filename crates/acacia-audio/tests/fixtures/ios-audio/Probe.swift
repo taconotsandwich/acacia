@@ -119,6 +119,37 @@ func checks() throws {
     }
     try checkRouteLoss(probe, interrupted: false)
     try checkRouteLoss(probe, interrupted: true)
+    for rate in [Int32(44_100), 24_000, 96_000] {
+        try require(audio_probe_secondary(probe, rate) == 0, "second input could not open")
+        try waitFor("second input did not capture") { audio_probe_secondary(probe, -1) > 0 }
+        try waitFor("second input stopped original capture") { audio_probe_read(probe) > 0 }
+        let before = audio_probe_samples(probe)
+        try require(audio_probe_switch(probe) == 0, "output handoff with two captures failed")
+        try waitFor("output handoff stopped playback") {
+            _ = audio_probe_alive(probe)
+            return audio_probe_samples(probe) > before + 1024
+        }
+        try waitFor("output handoff stopped second input") { audio_probe_secondary(probe, -1) > 0 }
+        try require(audio_probe_secondary(probe, 0) == 0, "second input did not close")
+        try waitFor("closing second input stopped original capture") { audio_probe_read(probe) > 0 }
+        try require(audio_probe_alive(probe) == 1, "duplex reconfiguration lost the voice")
+    }
+    NotificationCenter.default.post(name: AVAudioSession.mediaServicesWereLostNotification, object: session)
+    try require(audio_probe_state(probe) == 4, "media loss did not suspend shared I/O")
+    try require(audio_probe_resume(probe) < 0, "media loss accepted premature resume")
+    Thread.sleep(forTimeInterval: 0.1)
+    let beforeReset = audio_probe_samples(probe)
+    NotificationCenter.default.post(name: AVAudioSession.mediaServicesWereResetNotification, object: session)
+    try require(audio_probe_state(probe) == 2, "media reset did not request consent")
+    Thread.sleep(forTimeInterval: 0.1)
+    try require(audio_probe_samples(probe) == beforeReset, "media reset resumed without consent")
+    try require(audio_probe_resume(probe) == 0, "media reset activation rejected")
+    try waitFor("media reset did not recover shared output") {
+        _ = audio_probe_alive(probe)
+        return audio_probe_state(probe) == 0 && audio_probe_samples(probe) > beforeReset + 1024
+    }
+    try waitFor("media reset lost original capture") { audio_probe_read(probe) > 0 }
+    try require(audio_probe_alive(probe) == 1, "media reset lost the voice")
     if #available(iOS 18.2, *) {
         let initial = audio_probe_processing(probe, -1)
         try require(initial & 256 != 0, "hardware AEC control unavailable on supported iOS")

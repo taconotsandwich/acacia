@@ -46,7 +46,7 @@ impl AudioPcmRead {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct CaptureTimestamp {
+pub(crate) struct CaptureTimestamp {
     pub host_time_nanos: u64,
     /// Delay between capture of the first frame and this callback.
     pub callback_delay_nanos: u64,

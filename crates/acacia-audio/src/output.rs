@@ -5,7 +5,9 @@ use std::time::Duration;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::time::Instant;
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+#[cfg(not(target_os = "ios"))]
+use cpal::traits::StreamTrait;
+use cpal::traits::{DeviceTrait, HostTrait};
 mod convert;
 mod device;
 mod prepared;
@@ -91,10 +93,10 @@ pub(crate) fn open_output(
     OutputLifetime::open(config, diagnostics, control, clock)
 }
 
-/// Holds the cpal output stream and keeps it alive.
+/// Holds the platform output registration and keeps its renderer alive.
 ///
-/// `cpal::Stream` is intentionally not `Send + Sync`, so this type cannot
-/// implement `Resource`. `OutputLifetime` owns it on its creation thread.
+/// `OutputLifetime` owns stream control on its creation thread. On iOS,
+/// registrations share one native I/O unit on a dedicated owner thread.
 pub struct AudioOutputStream {
     _stream: device::DeviceStream,
     #[cfg(not(target_arch = "wasm32"))]
@@ -349,7 +351,7 @@ fn drain_runtime_commands(
 
 impl AudioOutputStream {
     /// Open the output device `config` names, or the host default, and
-    /// build a cpal output stream. With `clock`, the stream counts on it
+    /// build a platform output stream. With `clock`, the stream counts on it
     /// and the device has to run at its rate.
     ///
     /// The renderer prepares PCM on a worker (a main-thread timer on web).

@@ -1,9 +1,11 @@
-//! Microphone capture through a cpal input stream on its owner thread.
+//! Microphone capture through a platform input stream on its owner thread.
 
 use std::str::FromStr;
 use std::sync::Arc;
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+#[cfg(not(target_os = "ios"))]
+use cpal::traits::StreamTrait;
+use cpal::traits::{DeviceTrait, HostTrait};
 
 use crate::AudioError;
 use crate::clock::DspClock;
@@ -11,12 +13,13 @@ use crate::output::{
     ThreadOwner, requested_stream_buffer_size, select_f32_stream_config, should_retry_with_default,
 };
 
+#[cfg(any(not(target_os = "ios"), test))]
 use super::AudioTimestampSource;
 use super::ring::{CaptureReader, CaptureWriter, capture_ring};
 use super::timestamp::CaptureTimestamp;
 use super::{AudioInputOptions, DeviceFormat, Opened};
 
-mod convert;
+pub(crate) mod convert;
 mod device;
 mod port;
 

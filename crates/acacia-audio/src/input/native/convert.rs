@@ -7,7 +7,7 @@ const CHUNK: usize = 256;
 
 /// Conversion storage belongs to one device. The capture ring keeps its format
 /// and frame coordinates when a replacement device has a different format.
-pub(super) struct CaptureAdapter {
+pub(crate) struct CaptureAdapter {
     source: AudioPcmFormat,
     destination: AudioPcmFormat,
     staged: Vec<f32>,
@@ -22,7 +22,7 @@ pub(super) struct CaptureAdapter {
 }
 
 impl CaptureAdapter {
-    pub(super) fn new(source: AudioPcmFormat, destination: AudioPcmFormat) -> Result<Self, String> {
+    pub(crate) fn new(source: AudioPcmFormat, destination: AudioPcmFormat) -> Result<Self, String> {
         if source.sample_rate == 0
             || destination.sample_rate == 0
             || !(1..=super::super::MAX_CHANNELS).contains(&source.channels)
@@ -58,7 +58,7 @@ impl CaptureAdapter {
         })
     }
 
-    pub(super) fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         self.staged.clear();
         self.history.clear();
         self.phase = 0.0;
@@ -66,7 +66,7 @@ impl CaptureAdapter {
         self.consumed = 0;
     }
 
-    pub(super) fn push(
+    pub(crate) fn push(
         &mut self,
         input: &[f32],
         time: CaptureTimestamp,

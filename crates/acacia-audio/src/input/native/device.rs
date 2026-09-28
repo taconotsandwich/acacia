@@ -1,8 +1,12 @@
 use super::*;
+#[cfg(target_os = "ios")]
+use crate::apple_io::Stream as PlatformStream;
+#[cfg(not(target_os = "ios"))]
+use cpal::Stream as PlatformStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub(super) struct Stream {
-    stream: cpal::Stream,
+    stream: PlatformStream,
     capture: Arc<port::CapturePort>,
     id: u64,
 }
@@ -64,20 +68,33 @@ fn build(
     let errors = capture.clone();
     let failed = Arc::new(AtomicBool::new(false));
     let failed_callback = failed.clone();
+    let mut receive = move |block: &[f32], time: CaptureTimestamp| {
+        if !writer.accepts(id) {
+            return;
+        }
+        let resumed = writer.session.capture_epoch();
+        let discontinuity = writer.shared.discontinuity_epoch();
+        if resumed != resume_epoch || discontinuity != discontinuity_epoch {
+            adapter.reset();
+            resume_epoch = resumed;
+        }
+        adapter.push(block, time, |samples, timestamp| {
+            writer.write(id, samples, timestamp)
+        });
+        discontinuity_epoch = discontinuity;
+    };
+    let on_error = move |error: cpal::Error| {
+        if crate::output::requires_rebuild(error.kind()) {
+            failed_callback.store(true, Ordering::Release);
+        }
+        errors.error(id, error);
+    };
+    #[cfg(not(target_os = "ios"))]
     let stream = device.build_input_stream(
         config,
         move |block: &[f32], info: &cpal::InputCallbackInfo| {
-            if !writer.accepts(id) {
-                return;
-            }
-            let resumed = writer.session.capture_epoch();
-            let discontinuity = writer.shared.discontinuity_epoch();
-            if resumed != resume_epoch || discontinuity != discontinuity_epoch {
-                adapter.reset();
-                resume_epoch = resumed;
-            }
             let time = info.timestamp();
-            adapter.push(
+            receive(
                 block,
                 CaptureTimestamp {
                     host_time_nanos: time.capture.as_nanos().min(u128::from(u64::MAX)) as u64,
@@ -88,18 +105,21 @@ fn build(
                         .min(u128::from(u64::MAX)) as u64,
                     source: AudioTimestampSource::Host,
                 },
-                |samples, timestamp| writer.write(id, samples, timestamp),
             );
-            discontinuity_epoch = discontinuity;
         },
-        move |error| {
-            if crate::output::requires_rebuild(error.kind()) {
-                failed_callback.store(true, Ordering::Release);
-            }
-            errors.error(id, error);
-        },
+        on_error,
         None,
     )?;
+    #[cfg(target_os = "ios")]
+    let stream = {
+        let _ = device;
+        crate::apple_io::Stream::input(
+            &capture.session,
+            config,
+            move |block, time| receive(block, time),
+            on_error,
+        )?
+    };
     let stream = Stream {
         stream,
         capture,

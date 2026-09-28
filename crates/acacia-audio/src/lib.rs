@@ -1,6 +1,8 @@
 pub mod analysis;
 #[cfg(all(target_os = "android", not(test)))]
 mod android;
+#[cfg(target_os = "ios")]
+mod apple_io;
 pub mod clip;
 pub mod clock;
 pub mod command;
