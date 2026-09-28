@@ -1,4 +1,6 @@
 use super::*;
+#[path = "transitions/destination.rs"]
+mod destination;
 #[path = "transitions/late.rs"]
 mod late;
 #[path = "transitions/musical.rs"]
@@ -33,7 +35,10 @@ fn with_transition(layered: bool) -> AudioEventDefinition {
     }];
     definition.timeline.transitions = vec![EventTransition {
         name: "to-chorus".into(),
-        destination: "chorus".into(),
+        destination: TransitionDestination::Marker {
+            name: "chorus".into(),
+            offset_seconds: 0.0,
+        },
         source_region: Some("verse".into()),
         conditions: Vec::new(),
         automatic: false,
@@ -145,7 +150,12 @@ fn transition_definitions_roundtrip_and_reject_broken_routes_and_conditions() {
     for change in 0..6 {
         let mut invalid = definition.clone();
         match change {
-            0 => invalid.timeline.transitions[0].destination = "absent".into(),
+            0 => {
+                invalid.timeline.transitions[0].destination = TransitionDestination::Marker {
+                    name: "absent".into(),
+                    offset_seconds: 0.0,
+                }
+            }
             1 => invalid.timeline.transitions[0].source_region = Some("absent".into()),
             2 => invalid.timeline.transitions[0].quantization = Quantization::NextBeatMultiple(0),
             3 => invalid.timeline.transitions[0]

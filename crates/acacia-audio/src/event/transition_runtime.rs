@@ -70,16 +70,11 @@ impl AudioEvents {
                 "transition source region or conditions do not match",
             ));
         }
-        let seconds = instance
-            .definition
-            .timeline
-            .markers
-            .iter()
-            .find(|marker| marker.name == transition.destination)
-            .expect("validated destination")
-            .position_seconds;
+        let seconds = transition
+            .destination
+            .resolve(&instance.definition.timeline)?;
         let request = PendingTransition::new(
-            f64::from(seconds),
+            seconds,
             transition.quantization,
             transition.fade,
             late_policy.unwrap_or(transition.late_policy),
@@ -134,18 +129,14 @@ impl AudioEvents {
         }
         if let Some(index) = selected {
             let transition = &instance.definition.timeline.transitions[index];
-            let seconds = instance
-                .definition
-                .timeline
-                .markers
-                .iter()
-                .find(|marker| marker.name == transition.destination)
-                .expect("validated destination")
-                .position_seconds;
+            let seconds = transition
+                .destination
+                .resolve(&instance.definition.timeline)
+                .expect("validated destination");
             Self::request_transition(
                 instance,
                 PendingTransition::new(
-                    f64::from(seconds),
+                    seconds,
                     transition.quantization,
                     transition.fade,
                     transition.late_policy,

@@ -52,7 +52,9 @@ pub use snapshot::{
     blend,
 };
 pub use timeline::{Marker, Region, Timeline, TimelineAction};
-pub use transition::{EventTransition, TransitionCondition, TransitionLatePolicy};
+pub use transition::{
+    EventTransition, TransitionCondition, TransitionDestination, TransitionLatePolicy,
+};
 
 use crate::error::AudioError;
 

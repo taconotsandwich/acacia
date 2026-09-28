@@ -25,7 +25,9 @@ name = "chorus"
 position_seconds = 0.001
 [[timeline.transitions]]
 name = "to-chorus"
-destination = "chorus"
+[timeline.transitions.destination]
+type = "marker"
+name = "chorus"
 "#,
     )
     .unwrap();

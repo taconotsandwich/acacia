@@ -23,12 +23,89 @@ pub enum TransitionLatePolicy {
     KeepDeadline = 1,
 }
 
-/// A named jump to a timeline marker. Conditions are sampled on event updates;
-/// the fade and jump run on the DSP clock after all replacement clips are ready.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum TransitionDestination {
+    Marker {
+        name: String,
+        /// Offset from the marker. Negative offsets require a nonnegative result.
+        #[serde(default)]
+        offset_seconds: f64,
+    },
+    Region {
+        name: String,
+        /// Offset from the region's start, strictly before its end.
+        #[serde(default)]
+        offset_seconds: f64,
+    },
+}
+
+impl TransitionDestination {
+    pub(super) fn resolve(&self, timeline: &Timeline) -> Result<f64, AudioError> {
+        let invalid = |reason: &str| AudioError::InvalidEvent(reason.into());
+        let (start, offset, end) = match self {
+            Self::Marker {
+                name,
+                offset_seconds,
+            } => {
+                let mut matches = timeline
+                    .markers
+                    .iter()
+                    .filter(|marker| marker.name == *name);
+                let marker = matches
+                    .next()
+                    .ok_or_else(|| invalid("unknown destination marker"))?;
+                if name.is_empty() || matches.next().is_some() {
+                    return Err(invalid("destination must name one unambiguous marker"));
+                }
+                (f64::from(marker.position_seconds), *offset_seconds, None)
+            }
+            Self::Region {
+                name,
+                offset_seconds,
+            } => {
+                let mut matches = timeline
+                    .regions
+                    .iter()
+                    .filter(|region| region.name == *name);
+                let region = matches
+                    .next()
+                    .ok_or_else(|| invalid("unknown destination region"))?;
+                if name.is_empty() || matches.next().is_some() {
+                    return Err(invalid("destination must name one unambiguous region"));
+                }
+                if *offset_seconds < 0.0 {
+                    return Err(invalid("destination region offset must be nonnegative"));
+                }
+                (
+                    f64::from(region.start),
+                    *offset_seconds,
+                    Some(f64::from(region.end)),
+                )
+            }
+        };
+        let position = start + offset;
+        if !offset.is_finite()
+            || !position.is_finite()
+            || !(0.0..=f64::from(f32::MAX)).contains(&position)
+        {
+            return Err(invalid(
+                "destination position must be finite, nonnegative and representable",
+            ));
+        }
+        if end.is_some_and(|end| position >= end) {
+            return Err(invalid("destination offset must remain inside the region"));
+        }
+        Ok(position)
+    }
+}
+
+/// A named jump to a timeline marker or region. Conditions are sampled on event
+/// updates; fades and jumps follow the DSP clock and the selected late policy.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EventTransition {
     pub name: String,
-    pub destination: String,
+    pub destination: TransitionDestination,
     #[serde(default)]
     pub source_region: Option<String>,
     #[serde(default)]
@@ -82,18 +159,10 @@ impl Timeline {
                     "[{index}].name must be nonempty and unique"
                 )));
             }
-            if transition.destination.is_empty()
-                || self
-                    .markers
-                    .iter()
-                    .filter(|marker| marker.name == transition.destination)
-                    .count()
-                    != 1
-            {
-                return Err(invalid(format!(
-                    "[{index}].destination must name one unambiguous marker"
-                )));
-            }
+            super::nested_field(
+                &format!("timeline.transitions[{index}].destination"),
+                transition.destination.resolve(self).map(|_| ()),
+            )?;
             if transition.source_region.as_ref().is_some_and(|name| {
                 name.is_empty()
                     || self
