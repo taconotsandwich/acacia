@@ -301,6 +301,7 @@
     <Compile Include="AudioOscillator.cs" />
     <Compile Include="AudioGranular.cs" />
     <Compile Include="AudioTape.cs" />
+    <Compile Include="AudioTimeStretch.cs" />
     <Compile Include="AudioSourceGraph.cs" />
     <Compile Include="AudioSourceGraphPlayback.cs" />
     <Compile Include="AudioSourceGraphComposition.cs" />

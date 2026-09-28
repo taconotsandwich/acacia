@@ -27,6 +27,7 @@ mod session;
 pub mod source_graph;
 pub mod spatial;
 pub mod state;
+pub use voice::time_stretch::{TimeStretchOptions, TimeStretchQuality};
 pub mod stream;
 mod time_pitch;
 mod transport;

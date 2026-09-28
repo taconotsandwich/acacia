@@ -7,9 +7,10 @@ fn resolve(options: &FfiAudioPlayOptions) -> Result<PlayOptions, crate::AudioErr
 }
 
 #[test]
-fn playback_options_end_with_the_loop_region_in_the_c_layout() {
-    assert_eq!(std::mem::size_of::<FfiAudioPlayOptions>(), 96);
+fn playback_options_end_with_time_stretch_in_the_c_layout() {
+    assert_eq!(std::mem::size_of::<FfiAudioPlayOptions>(), 112);
     assert_eq!(std::mem::offset_of!(FfiAudioPlayOptions, loop_start), 80);
+    assert_eq!(std::mem::offset_of!(FfiAudioPlayOptions, tempo), 96);
 }
 
 #[test]

@@ -34,6 +34,9 @@ pub(super) fn render_source(
     scratch: &mut RenderScratch,
     rates: Option<&[f64]>,
 ) -> SourceRenderResult {
+    if voice.time_stretch.is_some() {
+        return super::time_stretch::render(voice, shape, listener, speed_of_sound, scratch, rates);
+    }
     let stop_frame =
         (voice.state == VoiceState::Stopping).then_some(voice.fade.remaining_samples() as usize);
     let clip_channels = usize::from(voice.clip_channels);

@@ -2,6 +2,9 @@ use super::*;
 
 impl MixerEngine {
     pub(super) fn command_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
+        if self.time_stretch_exceeds_render_limits(command) {
+            return true;
+        }
         if let AudioCommand::TransitionGroup(group) = command {
             return group.rate != self.output_sample_rate
                 || group.voices.is_empty()
@@ -142,5 +145,83 @@ impl MixerEngine {
         }
         sample_rate as f64 / self.output_sample_rate as f64
             > f64::from(self.render_limits.max_rate_ratio)
+    }
+
+    /// The voice `voice_id` names, playing or scheduled.
+    fn voice_or_scheduled(&self, voice_id: &VoiceId) -> Option<&ActiveVoice> {
+        self.active_voices.get(voice_id).or_else(|| {
+            self.scheduled_voices
+                .slots()
+                .iter()
+                .flatten()
+                .find(|scheduled| scheduled.voice.id == *voice_id)
+                .map(|scheduled| &scheduled.voice)
+        })
+    }
+
+    /// Tempo processing a command carries must be valid and prepared for the
+    /// source it will read.
+    fn time_stretch_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
+        match command {
+            AudioCommand::SetVoiceTimeStretch {
+                voice_id,
+                options,
+                prepared,
+            } => {
+                if options.validate().is_err() {
+                    return true;
+                }
+                let Some(voice) = self.voice_or_scheduled(voice_id) else {
+                    return false;
+                };
+                if !matches!(
+                    voice.sample_source,
+                    VoiceSampleSource::Buffer(_) | VoiceSampleSource::Stream(_)
+                ) {
+                    return true;
+                }
+                if let Some(processor) = &voice.time_stretch {
+                    return options.quality != processor.options.quality || prepared.is_some();
+                }
+                prepared.as_ref().map_or(options.active(), |processor| {
+                    processor.channels != usize::from(voice.clip_channels)
+                        || processor.sample_rate != voice.clip_sample_rate
+                        || processor.options != *options
+                })
+            }
+            AudioCommand::PlayVoice {
+                start,
+                clip_channels,
+                clip_sample_rate,
+                ..
+            } => start.time_stretch.as_ref().is_some_and(|processor| {
+                processor.options.validate().is_err()
+                    || processor.channels != usize::from(*clip_channels)
+                    || processor.sample_rate != *clip_sample_rate
+            }),
+            AudioCommand::PlayStream { start, stream, .. } => {
+                let stream = stream.monitor();
+                start.time_stretch.as_ref().is_some_and(|processor| {
+                    processor.options.validate().is_err()
+                        || processor.channels != usize::from(stream.channels())
+                        || processor.sample_rate != stream.sample_rate()
+                })
+            }
+            AudioCommand::ReplaceStream {
+                voice_id, stream, ..
+            } => {
+                let stream = stream.monitor();
+                self.voice_or_scheduled(voice_id)
+                    .and_then(|voice| voice.time_stretch.as_ref())
+                    .is_some_and(|processor| {
+                        processor.channels != usize::from(stream.channels())
+                            || processor.sample_rate != stream.sample_rate()
+                    })
+            }
+            AudioCommand::PlayGranular { start, .. }
+            | AudioCommand::PlaySourceGraph { start, .. }
+            | AudioCommand::PlayOscillator { start, .. } => start.time_stretch.is_some(),
+            _ => false,
+        }
     }
 }

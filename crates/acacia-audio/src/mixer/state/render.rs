@@ -10,6 +10,7 @@ mod pitch;
 mod routing;
 mod source;
 mod stream;
+mod time_stretch;
 use crate::voice::stream::StreamingReadStatus;
 use gains::apply_voice_gains;
 

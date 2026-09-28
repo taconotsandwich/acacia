@@ -23,6 +23,8 @@ pub(crate) use render::graph_clip::GraphClip;
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub(crate) time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+    pub(crate) time_stretch_routes: [Option<crate::voice::stream::StreamPlaybackRoute>; 2],
     pub(crate) group_start: Option<Arc<crate::voice::group::GroupStart>>,
     pub(crate) effect_modulation: crate::voice::effect_modulation::EffectModulation,
     pub(crate) effect_tail: usize,

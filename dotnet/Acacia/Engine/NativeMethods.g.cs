@@ -3944,6 +3944,124 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set independent tempo (0.25..4) and transposition (-24..24 semitones). Quality 0/1/2 selects a fixed analysis window when processing is first enabled.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_time_stretch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_set_time_stretch_native(uint voice_id, float tempo, float transpose_semitones, byte quality);
+
+    internal static StatusCode acacia_audio_voice_set_time_stretch(uint voice_id, float tempo, float transpose_semitones, byte quality)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_set_time_stretch_native(voice_id, tempo, transpose_semitones, quality);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_set_time_stretch_native(voice_id, tempo, transpose_semitones, quality);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_time_stretch", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read the last accepted source-processing options.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_time_stretch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_get_time_stretch_native(uint voice_id, IntPtr tempo, IntPtr transpose_semitones, IntPtr quality);
+
+    internal static StatusCode acacia_audio_voice_get_time_stretch(uint voice_id, IntPtr tempo, IntPtr transpose_semitones, IntPtr quality)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_get_time_stretch_native(voice_id, tempo, transpose_semitones, quality);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_get_time_stretch_native(voice_id, tempo, transpose_semitones, quality);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_get_time_stretch", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_tempo")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_set_tempo_native(uint voice_id, float tempo);
+
+    internal static StatusCode acacia_audio_voice_set_tempo(uint voice_id, float tempo)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_set_tempo_native(voice_id, tempo);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_set_tempo_native(voice_id, tempo);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_tempo", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_transpose_semitones")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_set_transpose_semitones_native(uint voice_id, float semitones);
+
+    internal static StatusCode acacia_audio_voice_set_transpose_semitones(uint voice_id, float semitones)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_set_transpose_semitones_native(voice_id, semitones);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_set_transpose_semitones_native(voice_id, semitones);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_transpose_semitones", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Maximum native source frames read ahead by enabled tempo processing; zero when disabled. Buffered clips do not acquire an output delay.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_time_stretch_lookahead")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_get_time_stretch_lookahead_native(uint voice_id, IntPtr out_frames);
+
+    internal static StatusCode acacia_audio_voice_get_time_stretch_lookahead(uint voice_id, IntPtr out_frames)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_get_time_stretch_lookahead_native(voice_id, out_frames);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_get_time_stretch_lookahead_native(voice_id, out_frames);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_get_time_stretch_lookahead", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Check if a voice has finished playback.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_is_finished")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

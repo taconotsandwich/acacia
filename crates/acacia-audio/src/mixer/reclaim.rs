@@ -24,6 +24,8 @@ const RECLAIM_QUEUE_SPARE: usize = 64;
     reason = "retiring a voice must not allocate a box on the callback"
 )]
 pub(crate) enum Reclaim {
+    TimeStretch(Box<crate::voice::time_stretch::PreparedTimeStretch>),
+    TimeStretchRoutes([Option<crate::voice::stream::StreamPlaybackRoute>; 2]),
     Voice(ActiveVoice),
     Command(AudioCommand),
     Spatial(SpatialParams),
@@ -126,6 +128,8 @@ pub(crate) fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
     let mut drained = 0;
     while let Ok(reclaim) = receiver.try_recv() {
         match reclaim {
+            Reclaim::TimeStretch(processor) => drop(processor),
+            Reclaim::TimeStretchRoutes(routes) => drop(routes),
             Reclaim::Voice(voice) => drop(voice),
             Reclaim::Command(command) => drop(command),
             Reclaim::Spatial(spatial) => drop(spatial),

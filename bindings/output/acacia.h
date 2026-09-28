@@ -1153,6 +1153,9 @@ struct acacia_audio_play_options {
     uint64_t start_sample;
     uint64_t loop_start;
     uint64_t loop_end;
+    float tempo;
+    float transpose_semitones;
+    uint8_t time_stretch_quality;
 };
 
 struct acacia_ffi_network_identity {
@@ -2238,6 +2241,11 @@ acacia_status_code acacia_audio_voice_set_pitch(uint32_t voice_id, float pitch);
 float acacia_audio_voice_get_volume(uint32_t voice_id);
 float acacia_audio_voice_get_pitch(uint32_t voice_id);
 double acacia_audio_voice_get_position(uint32_t voice_id);
+acacia_status_code acacia_audio_voice_set_time_stretch(uint32_t voice_id, float tempo, float transpose_semitones, uint8_t quality);
+acacia_status_code acacia_audio_voice_get_time_stretch(uint32_t voice_id, float* tempo, float* transpose_semitones, uint8_t* quality);
+acacia_status_code acacia_audio_voice_set_tempo(uint32_t voice_id, float tempo);
+acacia_status_code acacia_audio_voice_set_transpose_semitones(uint32_t voice_id, float semitones);
+acacia_status_code acacia_audio_voice_get_time_stretch_lookahead(uint32_t voice_id, uint32_t* out_frames);
 uint8_t acacia_audio_voice_is_finished(uint32_t voice_id);
 acacia_status_code acacia_audio_voice_seek(uint32_t voice_id, float seconds);
 acacia_status_code acacia_audio_voice_set_loop_region(uint32_t voice_id, uint8_t has_region, uint64_t start, uint64_t end);

@@ -42,6 +42,8 @@ impl ActiveVoice {
         let pitch = clamp_pitch(start.pitch, max_pitch);
         let volume = sanitize_volume(start.volume);
         let mut voice = ActiveVoice {
+            time_stretch: start.time_stretch,
+            time_stretch_routes: [None, None],
             group_start: None,
             effect_modulation: Default::default(),
             effect_tail: 0,
@@ -96,6 +98,10 @@ impl ActiveVoice {
             pending_stop: None,
             spatial: start.spatial,
         };
+        if let Some(processor) = &mut voice.time_stretch {
+            processor.read_frame = start.start_frame;
+            processor.emitted_position = start.start_frame as f64;
+        }
         voice
             .effect_modulation
             .sync(&mut voice.effects, &voice.modulators);
@@ -103,5 +109,60 @@ impl ActiveVoice {
             voice.key_off();
         }
         voice
+    }
+}
+
+impl MixerEngine {
+    pub(super) fn start_voice_at(&mut self, voice: ActiveVoice, start_at: Option<u64>) {
+        if let Some(dsp_sample) = start_at.filter(|sample| *sample > self.clock.current_samples()) {
+            self.insert_scheduled(ScheduledVoice { dsp_sample, voice });
+        } else {
+            self.insert_active(voice, self.clock.current_samples());
+        }
+    }
+
+    pub(in crate::mixer::state) fn insert_active(&mut self, voice: ActiveVoice, sample: u64) {
+        voice.report(
+            if voice.state == VoiceState::Paused {
+                PlaybackState::Paused
+            } else {
+                PlaybackState::Playing
+            },
+            sample,
+        );
+        for spatial in &mut self.spatial_voices {
+            if spatial.voice == Some(voice.id) {
+                spatial.reset();
+            }
+        }
+        match self.active_voices.insert(voice) {
+            TableInsert::Inserted => {}
+            TableInsert::Replaced(voice) | TableInsert::Evicted(voice) => {
+                voice.report(PlaybackState::Evicted, sample);
+                self.reclaimer.defer(Reclaim::Voice(voice));
+            }
+            TableInsert::Rejected(voice) => {
+                voice.report(PlaybackState::Rejected, sample);
+                self.diagnostics.reject_voice();
+                self.reclaimer.defer(Reclaim::Voice(voice));
+            }
+        }
+    }
+
+    fn insert_scheduled(&mut self, scheduled: ScheduledVoice) {
+        let sample = self.clock.current_samples();
+        scheduled.voice.report(PlaybackState::Scheduled, sample);
+        match self.scheduled_voices.insert(scheduled) {
+            TableInsert::Inserted => {}
+            TableInsert::Replaced(scheduled) | TableInsert::Evicted(scheduled) => {
+                scheduled.voice.report(PlaybackState::Evicted, sample);
+                self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
+            }
+            TableInsert::Rejected(scheduled) => {
+                scheduled.voice.report(PlaybackState::Rejected, sample);
+                self.diagnostics.reject_scheduled();
+                self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
+            }
+        }
     }
 }

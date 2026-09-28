@@ -115,8 +115,10 @@ impl AudioState {
             return Err(AudioError::NoVoiceSlot);
         };
         let voice_id = allocation.id;
+        let time_stretch_format = Some((format.sample_rate(), format.channels()));
         let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0);
         let start = VoiceStart {
+            time_stretch: None,
             ducking: crate::command::DuckingRamp::default(),
             key_off: false,
             modulators: [None; crate::MAX_MODULATORS],
@@ -149,6 +151,9 @@ impl AudioState {
         self.tracked_voices.insert(
             voice_id,
             TrackedVoice {
+                time_stretch: Default::default(),
+                time_stretch_format,
+                time_stretch_prepared: false,
                 modulators: [None; crate::MAX_MODULATORS],
                 oscillator: None,
                 graph: None,

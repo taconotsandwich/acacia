@@ -9,6 +9,7 @@ mod generators;
 mod limits;
 mod modulation;
 mod start;
+mod time_stretch;
 
 const MIN_PITCH: f32 = 1.0 / 16.0;
 
@@ -16,6 +17,7 @@ impl MixerEngine {
     #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
     pub fn apply_command(&mut self, mut command: AudioCommand) -> Result<(), AudioCommand> {
         let objects = match &command {
+            AudioCommand::ReplaceStream { .. } => 3,
             AudioCommand::StopVoice { voice_id, .. }
             | AudioCommand::StopVoiceAt { voice_id, .. } => self.transition_reclaims(*voice_id),
             AudioCommand::TransitionGroup(group) => {
@@ -51,6 +53,11 @@ impl MixerEngine {
 
     fn apply_prepared_command(&mut self, command: AudioCommand) {
         match command {
+            AudioCommand::SetVoiceTimeStretch {
+                voice_id,
+                options,
+                prepared,
+            } => self.set_voice_time_stretch(voice_id, options, prepared),
             AudioCommand::TransitionGroup(group) => self.install_transition(group),
             AudioCommand::PlayGroup(mut group) => {
                 for slot in &mut group.commands {
@@ -473,59 +480,6 @@ impl MixerEngine {
     pub(super) fn dispatch_scheduled_at(&mut self, current: u64) {
         while let Some(scheduled) = self.scheduled_voices.take_next_ready(current) {
             self.insert_active(scheduled.voice, current);
-        }
-    }
-
-    fn start_voice_at(&mut self, voice: ActiveVoice, start_at: Option<u64>) {
-        if let Some(dsp_sample) = start_at.filter(|sample| *sample > self.clock.current_samples()) {
-            self.insert_scheduled(ScheduledVoice { dsp_sample, voice });
-        } else {
-            self.insert_active(voice, self.clock.current_samples());
-        }
-    }
-
-    pub(super) fn insert_active(&mut self, voice: ActiveVoice, sample: u64) {
-        voice.report(
-            if voice.state == VoiceState::Paused {
-                PlaybackState::Paused
-            } else {
-                PlaybackState::Playing
-            },
-            sample,
-        );
-        for spatial in &mut self.spatial_voices {
-            if spatial.voice == Some(voice.id) {
-                spatial.reset();
-            }
-        }
-        match self.active_voices.insert(voice) {
-            TableInsert::Inserted => {}
-            TableInsert::Replaced(voice) | TableInsert::Evicted(voice) => {
-                voice.report(PlaybackState::Evicted, sample);
-                self.reclaimer.defer(Reclaim::Voice(voice));
-            }
-            TableInsert::Rejected(voice) => {
-                voice.report(PlaybackState::Rejected, sample);
-                self.diagnostics.reject_voice();
-                self.reclaimer.defer(Reclaim::Voice(voice));
-            }
-        }
-    }
-
-    fn insert_scheduled(&mut self, scheduled: ScheduledVoice) {
-        let sample = self.clock.current_samples();
-        scheduled.voice.report(PlaybackState::Scheduled, sample);
-        match self.scheduled_voices.insert(scheduled) {
-            TableInsert::Inserted => {}
-            TableInsert::Replaced(scheduled) | TableInsert::Evicted(scheduled) => {
-                scheduled.voice.report(PlaybackState::Evicted, sample);
-                self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
-            }
-            TableInsert::Rejected(scheduled) => {
-                scheduled.voice.report(PlaybackState::Rejected, sample);
-                self.diagnostics.reject_scheduled();
-                self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
-            }
         }
     }
 

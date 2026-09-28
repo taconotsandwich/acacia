@@ -42,6 +42,7 @@ include!("stop_at.rs");
 
 mod fade_points;
 mod groups;
+mod time_stretch;
 
 #[cfg(all(feature = "wav", not(target_arch = "wasm32")))]
 mod realtime;

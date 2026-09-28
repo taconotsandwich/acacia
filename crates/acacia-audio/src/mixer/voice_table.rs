@@ -60,7 +60,6 @@ impl VoiceTable {
         TableInsert::Evicted(evicted)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     pub fn get(&self, id: &VoiceId) -> Option<&ActiveVoice> {
         self.slots
             .iter()

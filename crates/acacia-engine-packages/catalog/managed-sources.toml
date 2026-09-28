@@ -330,6 +330,7 @@ files = [
   "AudioOscillator.cs",
   "AudioGranular.cs",
   "AudioTape.cs",
+  "AudioTimeStretch.cs",
   "AudioSourceGraph.cs",
   "AudioSourceGraphPlayback.cs",
   "AudioSourceGraphComposition.cs",

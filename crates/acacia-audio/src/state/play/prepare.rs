@@ -43,6 +43,9 @@ impl AudioState {
             .inspect_err(|_| self.diagnostics.reject_voice())?;
         let (sample_rate, total_frames) = source.format(output_sample_rate);
         validate_options(options)?;
+        options.time_stretch.validate()?;
+        let time_stretch_format = source.clip().map(|clip| (clip.sample_rate, clip.channels));
+        let time_stretch = self.prepare_time_stretch(options.time_stretch, time_stretch_format)?;
         if options.marker_positions.len() > 4096
             || options
                 .marker_positions
@@ -170,6 +173,9 @@ impl AudioState {
             ),
         };
         let mut tracked = TrackedVoice {
+            time_stretch: options.time_stretch,
+            time_stretch_format,
+            time_stretch_prepared: time_stretch.is_some(),
             graph: None,
             granular: None,
             tape_speed: 1.0,
@@ -185,6 +191,7 @@ impl AudioState {
             loop_region: loop_region.clone(),
         };
         let start = VoiceStart {
+            time_stretch,
             ducking: crate::command::DuckingRamp::default(),
             key_off,
             modulators: preset.modulators,

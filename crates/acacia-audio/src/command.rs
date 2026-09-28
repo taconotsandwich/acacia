@@ -39,6 +39,7 @@ impl Default for SpatialParams {
 
 #[derive(Debug)]
 pub struct VoiceStart {
+    pub time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
     pub ducking: DuckingRamp,
     pub key_off: bool,
     pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
@@ -82,6 +83,7 @@ impl Default for DuckingRamp {
 impl Default for VoiceStart {
     fn default() -> Self {
         Self {
+            time_stretch: None,
             ducking: crate::command::DuckingRamp::default(),
             key_off: false,
             modulators: [None; crate::MAX_MODULATORS],
@@ -173,6 +175,11 @@ impl AudioCommand {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum AudioCommand {
+    SetVoiceTimeStretch {
+        voice_id: VoiceId,
+        options: crate::TimeStretchOptions,
+        prepared: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+    },
     TransitionGroup(Box<VoiceTransition>),
     PlayGroup(VoiceGroup),
     PlaySourceGraph {

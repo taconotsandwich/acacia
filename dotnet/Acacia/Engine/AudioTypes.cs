@@ -137,6 +137,7 @@ public readonly record struct AudioAttenuation
 /// <summary>Per-play overrides for one audio playback request.</summary>
 public readonly record struct AudioPlayOptions
 {
+    public AudioTimeStretchOptions? TimeStretch { get; init; }
     public AudioVoicePreset? Preset { get; init; }
     public AudioSpatializer? Spatializer { get; init; }
     /// <summary>Bus route override.</summary>
@@ -202,6 +203,7 @@ internal enum FfiAudioPlayOptionFlags : uint
     Spatializer = 1u << 12,
     IgnoreClipMarkers = 1u << 13,
     LoopRegion = 1u << 14,
+    TimeStretch = 1u << 15,
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -231,6 +233,9 @@ internal struct FfiAudioPlayOptions
     public ulong StartSample;
     public ulong LoopStart;
     public ulong LoopEnd;
+    public float Tempo;
+    public float TransposeSemitones;
+    public byte TimeStretchQuality;
 
     public static FfiAudioPlayOptions From(in AudioPlayOptions options)
     {
@@ -238,6 +243,14 @@ internal struct FfiAudioPlayOptions
 
         var ffi = new FfiAudioPlayOptions();
         var flags = FfiAudioPlayOptionFlags.None;
+        if (options.TimeStretch is { } timeStretch)
+        {
+            timeStretch.Validate();
+            flags |= FfiAudioPlayOptionFlags.TimeStretch;
+            ffi.Tempo = timeStretch.Tempo;
+            ffi.TransposeSemitones = timeStretch.TransposeSemitones;
+            ffi.TimeStretchQuality = (byte)timeStretch.Quality;
+        }
         if (options.UseClipMarkers == false)
             flags |= FfiAudioPlayOptionFlags.IgnoreClipMarkers;
         if (options.LoopRegion is { } loopRegion)

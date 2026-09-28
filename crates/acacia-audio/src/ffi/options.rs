@@ -18,6 +18,7 @@ const PLAY_OPT_START_SAMPLE: u32 = 1 << 11;
 const PLAY_OPT_SPATIALIZER: u32 = 1 << 12;
 const PLAY_OPT_IGNORE_CLIP_MARKERS: u32 = 1 << 13;
 const PLAY_OPT_LOOP_REGION: u32 = 1 << 14;
+const PLAY_OPT_TIME_STRETCH: u32 = 1 << 15;
 
 /// Most marker positions one play call may pass.
 const MAX_MARKER_POSITIONS: u32 = 4096;
@@ -49,6 +50,9 @@ pub struct FfiAudioPlayOptions {
     pub start_sample: u64,
     pub loop_start: u64,
     pub loop_end: u64,
+    pub tempo: f32,
+    pub transpose_semitones: f32,
+    pub time_stretch_quality: u8,
 }
 
 /// Reads the marker positions a play call passed beside its options.
@@ -124,6 +128,14 @@ pub(crate) fn resolve_play_options(
     let Some(&ffi) = options else {
         return Ok(resolved);
     };
+    if ffi.flags & PLAY_OPT_TIME_STRETCH != 0 {
+        resolved.time_stretch = crate::TimeStretchOptions {
+            tempo: ffi.tempo,
+            transpose_semitones: ffi.transpose_semitones,
+            quality: crate::TimeStretchQuality::try_from(ffi.time_stretch_quality)?,
+        };
+        resolved.time_stretch.validate()?;
+    }
     resolved.use_clip_markers = ffi.flags & PLAY_OPT_IGNORE_CLIP_MARKERS == 0;
     if ffi.flags & PLAY_OPT_LOOP_REGION != 0 {
         if ffi.loop_start >= ffi.loop_end {

@@ -27,7 +27,8 @@ const rust = {
     allocations.delete(pointer);
   },
   acacia_audio_play(asset, options, spatializer, spatializerLength, preset, markers, markerCount, outVoice) {
-    if (asset !== 42n || allocations.get(options) !== 96) throw new Error('truncated options');
+    if (asset !== 42n || allocations.get(options) !== 112) throw new Error('truncated options');
+    if (view.getFloat32(options + 96, true) !== 0.75 || view.getFloat32(options + 100, true) !== 7 || view.getUint8(options + 104) !== 2) throw new Error('time stretch settings');
     if (view.getUint32(options + 4, true) !== 2) throw new Error('bus');
     if (Math.abs(view.getFloat32(options + 8, true) - 0.6) > 0.00001) throw new Error('volume');
     if (view.getFloat32(options + 12, true) !== 1.5) throw new Error('pitch');
@@ -49,7 +50,10 @@ const rust = {
 };
 const bridge = installAcaciaWebBridge(rust);
 const options = 64;
-dot.setUint32(options, (1 << 0) | (1 << 1) | (1 << 2) | (1 << 11), true);
+dot.setUint32(options, (1 << 0) | (1 << 1) | (1 << 2) | (1 << 11) | (1 << 15), true);
+dot.setFloat32(options + 96, 0.75, true);
+dot.setFloat32(options + 100, 7, true);
+dot.setUint8(options + 104, 2);
 dot.setUint32(options + 4, 2, true);
 dot.setFloat32(options + 8, 0.6, true);
 dot.setFloat32(options + 12, 1.5, true);

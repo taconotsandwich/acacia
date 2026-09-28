@@ -96,6 +96,8 @@ mod capture;
 pub use capture::*;
 mod transport;
 pub use transport::*;
+mod time_stretch;
+pub use time_stretch::*;
 mod monitor;
 pub use monitor::*;
 mod processors;

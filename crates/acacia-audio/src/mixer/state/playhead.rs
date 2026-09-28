@@ -72,6 +72,9 @@ impl ActiveVoice {
             frame = frame.min(total_frames);
         }
         self.playback_position = frame.saturating_mul(channels);
+        if let Some(processor) = &mut self.time_stretch {
+            processor.reset(frame);
+        }
         self.resample_phase = 0.0;
         self.resample_history.clear();
         self.effects.reset();
@@ -107,6 +110,14 @@ impl ActiveVoice {
             reclaimer.defer(Reclaim::StreamSource(old));
         }
         self.playback_position = start_frame.saturating_mul(channels);
+        if let Some(processor) = &mut self.time_stretch {
+            processor.reset(start_frame);
+        }
+        if self.time_stretch_routes.iter().any(Option::is_some) {
+            reclaimer.defer(Reclaim::TimeStretchRoutes(std::mem::take(
+                &mut self.time_stretch_routes,
+            )));
+        }
         self.resample_phase = 0.0;
         self.resample_history.clear();
         self.effects.reset();

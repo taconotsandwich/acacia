@@ -52,7 +52,7 @@ const rust = {
     allocations.delete(pointer);
   },
   acacia_audio_play(asset, options, spatializer, spatializerLength, preset, markers, markerCount, out) {
-    allocation(options, 96);
+    allocation(options, 112);
     if (spatializer !== 0 || spatializerLength !== 0) throw new Error('absent name');
     if (markers !== 0 || markerCount !== 0) throw new Error('absent markers');
     checkPreset(preset);

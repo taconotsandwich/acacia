@@ -1055,6 +1055,44 @@ params = [{ name = "voice_id", type = "u32" }]
 doc = "Get the source position in seconds of PCM consumed by output; NaN if the voice is unavailable."
 
 [[functions]]
+name = "acacia_audio_voice_set_time_stretch"
+returns = "StatusCode"
+params = [
+    { name = "voice_id", type = "u32" },
+    { name = "tempo", type = "f32" },
+    { name = "transpose_semitones", type = "f32" },
+    { name = "quality", type = "u8" },
+]
+doc = "Set independent tempo (0.25..4) and transposition (-24..24 semitones). Quality 0/1/2 selects a fixed analysis window when processing is first enabled."
+
+[[functions]]
+name = "acacia_audio_voice_get_time_stretch"
+returns = "StatusCode"
+params = [
+    { name = "voice_id", type = "u32" },
+    { name = "tempo", type = "*mut f32" },
+    { name = "transpose_semitones", type = "*mut f32" },
+    { name = "quality", type = "*mut u8" },
+]
+doc = "Read the last accepted source-processing options."
+
+[[functions]]
+name = "acacia_audio_voice_set_tempo"
+returns = "StatusCode"
+params = [{ name = "voice_id", type = "u32" }, { name = "tempo", type = "f32" }]
+
+[[functions]]
+name = "acacia_audio_voice_set_transpose_semitones"
+returns = "StatusCode"
+params = [{ name = "voice_id", type = "u32" }, { name = "semitones", type = "f32" }]
+
+[[functions]]
+name = "acacia_audio_voice_get_time_stretch_lookahead"
+returns = "StatusCode"
+params = [{ name = "voice_id", type = "u32" }, { name = "out_frames", type = "*mut u32" }]
+doc = "Maximum native source frames read ahead by enabled tempo processing; zero when disabled. Buffered clips do not acquire an output delay."
+
+[[functions]]
 name = "acacia_audio_voice_is_finished"
 returns = "u8"
 params = [{ name = "voice_id", type = "u32" }]

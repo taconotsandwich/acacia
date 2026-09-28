@@ -27,6 +27,9 @@ fields = [
     { name = "start_sample", type = "u64" },
     { name = "loop_start", type = "u64" },
     { name = "loop_end", type = "u64" },
+    { name = "tempo", type = "f32" },
+    { name = "transpose_semitones", type = "f32" },
+    { name = "time_stretch_quality", type = "u8" },
 ]
 
 [[types]]

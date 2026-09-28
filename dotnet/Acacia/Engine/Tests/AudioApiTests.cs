@@ -292,7 +292,7 @@ public class AudioApiTests
     [Fact]
     public void FfiAudioPlayOptions_LayoutIsStable()
     {
-        Assert.Equal(96, Marshal.SizeOf<FfiAudioPlayOptions>());
+        Assert.Equal(112, Marshal.SizeOf<FfiAudioPlayOptions>());
         Assert.Equal(80, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.LoopStart)).ToInt32());
         Assert.Equal(88, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.LoopEnd)).ToInt32());
         Assert.Equal(0, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Flags)).ToInt32());

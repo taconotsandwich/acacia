@@ -469,6 +469,7 @@ impl StreamingVoiceSource {
 
 mod monitor;
 pub(crate) mod playback;
+pub(crate) use playback::StreamPlaybackRoute;
 mod read;
 mod restart;
 
