@@ -255,3 +255,62 @@ fn failed_send_removal_keeps_accepted_automation() {
         h.cancel(handle).unwrap();
     }
 }
+
+#[test]
+fn preset_send_reordering_preserves_route_identity_and_retires_removed_curves() {
+    let mut h = Harness::new();
+    h.set_send(true, SendTap::PreFader, 0.5);
+    h.set_send(true, SendTap::PostFader, 0.8);
+    let pre = h
+        .schedule(h.target(true, SendTap::PreFader), &[point(0, 0.2)])
+        .unwrap();
+    let post = h
+        .schedule(h.target(true, SendTap::PostFader), &[point(0, 0.7)])
+        .unwrap();
+    assert!((h.render::<1>()[0] - 0.095).abs() < 1e-6);
+    let send = |tap, level| VoiceSend {
+        bus: BusId(29),
+        tap,
+        level,
+    };
+    let mut preset = VoicePreset {
+        sends: vec![send(SendTap::PostFader, 0.8), send(SendTap::PreFader, 0.5)],
+        ..Default::default()
+    };
+    h.state.apply_preset(h.voice, &preset).unwrap();
+    assert_eq!(h.points(pre).unwrap(), &[point(0, 0.2)]);
+    assert_eq!(h.points(post).unwrap(), &[point(0, 0.7)]);
+    assert!((h.render::<1>()[0] - 0.095).abs() < 1e-6);
+
+    preset.sends = vec![send(SendTap::PostFader, 0.4)];
+    h.state.apply_preset(h.voice, &preset).unwrap();
+    assert!(h.points(pre).is_err());
+    assert!(h.points(post).is_ok());
+    assert!((h.render::<1>()[0] - 0.035).abs() < 1e-6);
+    h.set_send(true, SendTap::PreFader, 0.5);
+    assert!(h.cancel(pre).is_err());
+    assert!((h.render::<1>()[0] - 0.16).abs() < 1e-6);
+    h.cancel(post).unwrap();
+    assert!((h.render::<1>()[0] - 0.175).abs() < 1e-6);
+}
+
+#[test]
+fn rejected_preset_preserves_send_automation() {
+    let mut h = Harness::new();
+    h.set_send(true, SendTap::PostFader, 0.5);
+    let handle = h
+        .schedule(h.target(true, SendTap::PostFader), &[point(0, 0.25)])
+        .unwrap();
+    h.drain();
+    for _ in 0..32 {
+        h.state.set_pan(h.voice, 0.0).unwrap();
+    }
+    assert!(matches!(
+        h.state.apply_preset(h.voice, &VoicePreset::default()),
+        Err(AudioError::CommandQueueFull)
+    ));
+    assert_eq!(h.points(handle).unwrap(), &[point(0, 0.25)]);
+    assert!((h.render::<1>()[0] - 0.015625).abs() < 1e-6);
+    h.cancel(handle).unwrap();
+    assert!((h.render::<1>()[0] - 0.0625).abs() < 1e-6);
+}

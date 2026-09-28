@@ -10,12 +10,19 @@ impl MixerEngine {
                 effects,
                 sends,
             } => {
+                let mut retired_sends = Default::default();
                 let retired = if let Some(voice) = self.voice_mut(&voice_id) {
                     voice.modulators =
                         modulators.map(|m| m.map(crate::voice::modulation::ModulatorState::new));
                     if voice.key_off {
                         voice.key_off();
                     }
+                    let automation = crate::voice::routing::remap_send_values(
+                        &voice.sends,
+                        &sends,
+                        &mut voice.send_automation,
+                    );
+                    retired_sends = std::mem::replace(&mut voice.send_automation, automation);
                     voice.sends = sends;
                     if let Some(monitor) = &voice.monitor {
                         for cost in monitor.effect_meters() {
@@ -31,7 +38,10 @@ impl MixerEngine {
                 } else {
                     effects
                 };
-                self.reclaimer.defer(Reclaim::Effects(retired));
+                self.reclaimer.defer(Reclaim::VoicePreset {
+                    effects: retired,
+                    send_automation: retired_sends,
+                });
             }
             AudioCommand::SetBusEffect {
                 bus,

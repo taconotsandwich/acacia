@@ -42,3 +42,16 @@ pub(crate) fn send_slot(sends: &[Option<VoiceSend>], bus: BusId, tap: SendTap) -
         .iter()
         .position(|send| send.is_some_and(|send| send.bus == bus && send.tap == tap))
 }
+
+pub(crate) fn remap_send_values<T: Default>(
+    previous: &[Option<VoiceSend>],
+    next: &[Option<VoiceSend>; MAX_VOICE_SENDS],
+    values: &mut [T],
+) -> [T; MAX_VOICE_SENDS] {
+    std::array::from_fn(|slot| {
+        next[slot]
+            .and_then(|send| send_slot(previous, send.bus, send.tap))
+            .map(|previous| std::mem::take(&mut values[previous]))
+            .unwrap_or_default()
+    })
+}

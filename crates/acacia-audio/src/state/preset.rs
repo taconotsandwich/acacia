@@ -93,6 +93,14 @@ impl AudioState {
             .expect("validated voice");
         tracked.effects = prepared.controls;
         tracked.modulators = prepared.modulators;
+        let automation = crate::voice::routing::remap_send_values(
+            &tracked.sends,
+            &prepared.sends,
+            &mut tracked.automation[2..],
+        );
+        for (track, next) in tracked.automation[2..].iter_mut().zip(automation) {
+            *track = next;
+        }
         tracked.sends = prepared.sends;
         self.queue_preset_impulses(voice, preset);
         Ok(())

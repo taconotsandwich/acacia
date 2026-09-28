@@ -30,7 +30,10 @@ pub(crate) enum Reclaim {
     Command(AudioCommand),
     Spatial(SpatialParams),
     AutomationCurve(crate::AutomationCurve),
-    Effects(crate::dsp::chain::EffectChain),
+    VoicePreset {
+        effects: crate::dsp::chain::EffectChain,
+        send_automation: [crate::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
+    },
     Effect(Box<dyn crate::dsp::DspEffect>),
     Analyzer(Box<dyn crate::mixer::analysis::AudioAnalyzer>),
     Graph(Box<crate::mixer::graph::BusGraph>),
@@ -135,7 +138,10 @@ pub(crate) fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
             Reclaim::Spatial(spatial) => drop(spatial),
             Reclaim::AutomationCurve(curve) => drop(curve),
             Reclaim::Effect(effect) => drop(effect),
-            Reclaim::Effects(effects) => drop(effects),
+            Reclaim::VoicePreset {
+                effects,
+                send_automation,
+            } => drop((effects, send_automation)),
             Reclaim::Analyzer(analyzer) => drop(analyzer),
             Reclaim::Graph(graph) => drop(graph),
             Reclaim::SourceGraph(graph) => drop(graph),
