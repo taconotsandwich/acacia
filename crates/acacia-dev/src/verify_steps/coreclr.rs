@@ -45,6 +45,35 @@ pub(crate) fn coreclr_steps() -> Vec<Step> {
             "input_injection",
             "injected_keys_reach_a_script_via_the_keyboard_api",
         ),
+        libtest_step(
+            "coreclr.hot-reload-state",
+            "CoreCLR reload preserves native field state",
+            vec![
+                "test",
+                "-p",
+                "acacia-script-cs",
+                "--features",
+                "dotnet,dimension-3d",
+                "--test",
+                "script_lifecycle",
+                "hot_reload_preserves_state_and_applies_new_speed",
+                "--",
+                "--exact",
+            ],
+            LibtestSelection::new(
+                Some("hot_reload_preserves_state_and_applies_new_speed"),
+                true,
+                false,
+            ),
+            vec![LibtestSuite::new(
+                "acacia-script-cs",
+                CargoTestTarget::IntegrationTest("script_lifecycle"),
+            )],
+        )
+        .requiring_host(HostPlatform::UnixDesktop)
+        .using_exclusive_resource(StepResource::CoreClr)
+        .using_exclusive_resource(StepResource::DotnetOutput)
+        .with_timeout(Duration::from_secs(600)),
         // The fixture build this test drives inherits stdout, so libtest must
         // keep its parallel printer: `--test-threads=1` writes the `test ... `
         // prefix before the run and `dotnet build` lands inside that line.

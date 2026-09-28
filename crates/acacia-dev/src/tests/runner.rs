@@ -592,7 +592,7 @@ fn linux_x86_64_host_requirement_reports_unavailable_elsewhere() {
 #[test]
 fn coreclr_steps_are_process_isolated() {
     let steps = coreclr_steps();
-    assert_eq!(steps.len(), 8);
+    assert_eq!(steps.len(), 9);
     let fixture = steps
         .iter()
         .find(|step| step.id.as_str() == "coreclr.fixture-import-worker")

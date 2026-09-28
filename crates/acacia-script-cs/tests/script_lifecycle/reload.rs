@@ -184,9 +184,6 @@ fn position_trace_snapshot() {
 /// Also verifies that Start() is NOT re-called on already-started instances
 /// by checking the StartCounter across the reload boundary.
 #[test]
-#[ignore = "requires the .NET SDK and an exclusive CoreCLR host; currently fails when opted in \
-            because managed dispatch returns FatalManaged `Script attachment binding failed \
-            before lifecycle dispatch` from managed_dispatch::response"]
 fn hot_reload_preserves_state_and_applies_new_speed() {
     use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
 
@@ -290,9 +287,7 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     );
 
     let entity_counter = world.spawn();
-    // StartCounter has no woven fields, so an arbitrary id still works: type
-    // ids only need to be real for scripts whose accessors fetch fixed fields.
-    let tid_counter = ScriptTypeId(101);
+    let tid_counter = managed_script_type_id("ScriptTestAssembly.StartCounter");
     register_script_type(&mut world, tid_counter, "StartCounter", CallbackMask::ALL);
     add_script_slot(
         &mut world,
