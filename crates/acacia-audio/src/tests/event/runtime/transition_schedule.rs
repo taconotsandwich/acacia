@@ -89,3 +89,57 @@ fn a_nearby_future_boundary_shortens_the_fade_instead_of_moving_the_jump() {
     assert!(output[32 * 2] > 0.0);
     level(output[(32 + 96) * 2], 1.0);
 }
+
+#[test]
+fn pending_transition_validates_processing_format_and_quality_before_mutating() {
+    use crate::voice::time_stretch::PreparedTimeStretch;
+    let mut h = Harness::new(8);
+    let old = start(&mut h);
+    let (next, gate) = replace(&mut h, &old, 2400, Fade::NONE);
+    h.render(1);
+    assert_eq!(gate.sample(), None);
+    let options = TimeStretchOptions {
+        tempo: 0.5,
+        ..Default::default()
+    };
+    let command = |channels, sample_rate| AudioCommand::SetVoiceTimeStretch {
+        voice_id: next[0],
+        options,
+        prepared: Some(Box::new(PreparedTimeStretch::new(
+            options,
+            channels,
+            sample_rate,
+        ))),
+    };
+    h.engine.apply_command(command(2, 48_000)).unwrap();
+    h.engine.apply_command(command(1, 44_100)).unwrap();
+    assert_eq!(h.engine.diagnostics().voices_rejected, 2);
+    h.engine.apply_command(command(1, 48_000)).unwrap();
+    h.engine
+        .apply_command(AudioCommand::SetVoiceTimeStretch {
+            voice_id: next[0],
+            options: TimeStretchOptions {
+                quality: TimeStretchQuality::HighQuality,
+                ..options
+            },
+            prepared: None,
+        })
+        .unwrap();
+    h.engine.apply_command(command(1, 48_000)).unwrap();
+    assert_eq!(h.engine.diagnostics().voices_rejected, 4);
+    h.engine
+        .apply_command(AudioCommand::SetVoiceTimeStretch {
+            voice_id: next[0],
+            options: TimeStretchOptions {
+                tempo: 0.75,
+                ..options
+            },
+            prepared: None,
+        })
+        .unwrap();
+    let output = h.render(2600);
+    assert_eq!(h.engine.diagnostics().voices_rejected, 4);
+    assert_eq!(gate.sample(), Some(2400));
+    assert!(output.iter().all(|sample| sample.is_finite()));
+    assert!(output[2400 * 2..].iter().any(|sample| *sample > 0.0));
+}

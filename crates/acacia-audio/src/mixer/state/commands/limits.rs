@@ -159,6 +159,18 @@ impl MixerEngine {
         })
     }
 
+    /// The voice `voice_id` names, playing, scheduled or held by a pending
+    /// transition.
+    fn pending_voice(&self, voice_id: &VoiceId) -> Option<&ActiveVoice> {
+        self.voice_or_scheduled(voice_id).or_else(|| {
+            self.transitions
+                .iter()
+                .flatten()
+                .flat_map(|group| group.voices.iter().flatten())
+                .find(|voice| voice.id == *voice_id)
+        })
+    }
+
     /// Tempo processing a command carries must be valid and prepared for the
     /// source it will read.
     fn time_stretch_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
@@ -171,7 +183,7 @@ impl MixerEngine {
                 if options.validate().is_err() {
                     return true;
                 }
-                let Some(voice) = self.voice_or_scheduled(voice_id) else {
+                let Some(voice) = self.pending_voice(voice_id) else {
                     return false;
                 };
                 if !matches!(
