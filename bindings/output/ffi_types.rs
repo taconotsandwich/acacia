@@ -254,6 +254,15 @@ pub struct FfiAudioDeviceInfo {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioDeviceListChange {
+    pub previous_generation: u64,
+    pub generation: u64,
+    pub previous_count: u32,
+    pub current_count: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioOutputFormat {
     pub sample_rate: u32,
     pub channels: u16,

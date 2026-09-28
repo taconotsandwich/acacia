@@ -35,8 +35,9 @@ pub enum AudioNotice {
     EventStopped {
         event: AudioEventId,
     },
-    /// The device list in `AudioDevices` changed; read it again.
-    DeviceListChanged,
+    /// A coherent change from the previously reported device list to the latest
+    /// enumeration. The snapshots remain valid after later host changes.
+    DeviceListChanged(crate::AudioDeviceListChange),
     /// The device behind `AudioInput` stopped delivering and the capture
     /// closed; `AudioInputSession::error` has the host's message.
     InputDeviceLost {
@@ -65,6 +66,30 @@ pub(super) struct Notices {
     rust: VecDeque<AudioNotice>,
     managed: VecDeque<AudioNotice>,
     dropped: u64,
+    #[cfg(feature = "ffi")]
+    polled_device_changes: Vec<crate::AudioDeviceListChange>,
+}
+
+#[cfg(feature = "ffi")]
+impl crate::AudioEvents {
+    /// Device payloads in the last nonempty-capacity ABI poll remain readable
+    /// until the next poll. Retaining the snapshots isolates reads from hotplug.
+    pub(crate) fn begin_device_change_poll(&mut self) {
+        self.notices.polled_device_changes.clear();
+    }
+
+    pub(crate) fn retain_polled_device_change(
+        &mut self,
+        change: crate::AudioDeviceListChange,
+    ) -> u32 {
+        let index = self.notices.polled_device_changes.len() as u32;
+        self.notices.polled_device_changes.push(change);
+        index
+    }
+
+    pub(crate) fn polled_device_change(&self, index: u32) -> Option<&crate::AudioDeviceListChange> {
+        self.notices.polled_device_changes.get(index as usize)
+    }
 }
 
 impl Notices {

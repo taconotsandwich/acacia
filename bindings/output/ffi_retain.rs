@@ -185,6 +185,12 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_configure_concurrency();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_device_change_get();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_device_change_get_device();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_device_change_get_device_text();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_devices_count();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_devices_get();
@@ -2938,6 +2944,12 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_clock_unsubscribe_subdivision as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_configure_concurrency as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_device_change_get as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_device_change_get_device as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_device_change_get_device_text as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_devices_count as *const () as usize);
     #[cfg(feature = "acacia-audio")]

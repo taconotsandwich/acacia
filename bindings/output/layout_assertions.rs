@@ -130,6 +130,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioDeviceInfo, is_default) == 1);
     assert!(std::mem::offset_of!(FfiAudioDeviceInfo, channels) == 2);
     assert!(std::mem::offset_of!(FfiAudioDeviceInfo, sample_rate) == 4);
+    assert!(std::mem::size_of::<FfiAudioDeviceListChange>() == 24);
+    assert!(std::mem::offset_of!(FfiAudioDeviceListChange, previous_generation) == 0);
+    assert!(std::mem::offset_of!(FfiAudioDeviceListChange, generation) == 8);
+    assert!(std::mem::offset_of!(FfiAudioDeviceListChange, previous_count) == 16);
+    assert!(std::mem::offset_of!(FfiAudioDeviceListChange, current_count) == 20);
     assert!(std::mem::size_of::<FfiAudioOutputFormat>() == 8);
     assert!(std::mem::offset_of!(FfiAudioOutputFormat, sample_rate) == 0);
     assert!(std::mem::offset_of!(FfiAudioOutputFormat, channels) == 4);

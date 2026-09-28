@@ -57,6 +57,8 @@ mod status;
 pub use status::*;
 mod devices;
 pub use devices::*;
+mod device_changes;
+pub use device_changes::*;
 mod output;
 pub use output::*;
 mod granular;
@@ -273,6 +275,9 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_get_diagnostics,
         acacia_audio_get_web_autoplay_resumed,
         acacia_audio_devices_count,
+        acacia_audio_device_change_get,
+        acacia_audio_device_change_get_device,
+        acacia_audio_device_change_get_device_text,
         acacia_audio_devices_get,
         acacia_audio_devices_get_id,
         acacia_audio_devices_get_name,

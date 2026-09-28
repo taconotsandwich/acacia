@@ -49,6 +49,15 @@ fn kind_code(kind: AudioDeviceKind) -> u8 {
     }
 }
 
+pub(super) fn info(device: &AudioDeviceInfo) -> FfiAudioDeviceInfo {
+    FfiAudioDeviceInfo {
+        kind: kind_code(device.kind),
+        is_default: u8::from(device.is_default),
+        channels: device.channels.unwrap_or(0),
+        sample_rate: device.sample_rate.unwrap_or(0),
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_count() -> i32 {
     match read(|devices| devices.list().len()) {
@@ -65,12 +74,7 @@ pub extern "C" fn acacia_audio_devices_get(
     index: u32,
     out: Out<'_, FfiAudioDeviceInfo>,
 ) -> StatusCode {
-    let result = device(index).map(|device| FfiAudioDeviceInfo {
-        kind: kind_code(device.kind),
-        is_default: u8::from(device.is_default),
-        channels: device.channels.unwrap_or(0),
-        sample_rate: device.sample_rate.unwrap_or(0),
-    });
+    let result = device(index).map(|device| info(&device));
     value::write(out, result)
 }
 

@@ -37,6 +37,7 @@ typedef struct acacia_audio_voice_marker acacia_audio_voice_marker;
 typedef struct acacia_audio_diagnostics acacia_audio_diagnostics;
 typedef struct acacia_audio_notice acacia_audio_notice;
 typedef struct acacia_audio_device_info acacia_audio_device_info;
+typedef struct acacia_audio_device_list_change acacia_audio_device_list_change;
 typedef struct acacia_audio_output_format acacia_audio_output_format;
 typedef struct acacia_audio_input_format acacia_audio_input_format;
 typedef struct acacia_audio_input_position acacia_audio_input_position;
@@ -878,6 +879,13 @@ struct acacia_audio_notice {
     uint32_t sample_rate;
     float position;
     uint64_t input_session;
+};
+
+struct acacia_audio_device_list_change {
+    uint64_t previous_generation;
+    uint64_t generation;
+    uint32_t previous_count;
+    uint32_t current_count;
 };
 
 struct acacia_audio_input_position {
@@ -2209,6 +2217,9 @@ acacia_status_code acacia_audio_voice_attach(uint32_t voice_id, acacia_entity en
 acacia_status_code acacia_audio_set_default_spatializer(const uint8_t* name, int32_t length);
 acacia_status_code acacia_audio_get_diagnostics(acacia_audio_diagnostics* out);
 uint8_t acacia_audio_get_web_autoplay_resumed(void);
+acacia_status_code acacia_audio_device_change_get(uint32_t index, acacia_audio_device_list_change* out);
+acacia_status_code acacia_audio_device_change_get_device(uint32_t change, uint8_t side, uint32_t index, acacia_audio_device_info* out);
+int32_t acacia_audio_device_change_get_device_text(uint32_t change, uint8_t side, uint32_t index, uint8_t field, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_mixer_set_capture_paused(uint32_t bus, uint8_t paused);
 int32_t acacia_audio_poll_notices(acacia_audio_notice* out, int32_t capacity);
 int32_t acacia_audio_event_get_marker_name(uint32_t id, uint32_t marker, uint8_t* out, int32_t capacity);

@@ -755,6 +755,51 @@ fields = [
 ]
 
 [[types]]
+name = "AudioDeviceListChange"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioDeviceListChange"
+fields = [
+    { name = "previous_generation", type = "u64" },
+    { name = "generation", type = "u64" },
+    { name = "previous_count", type = "u32" },
+    { name = "current_count", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_device_change_get"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut AudioDeviceListChange" },
+]
+
+[[functions]]
+name = "acacia_audio_device_change_get_device"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "change", type = "u32" },
+    { name = "side", type = "u8" },
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut AudioDeviceInfo" },
+]
+
+[[functions]]
+name = "acacia_audio_device_change_get_device_text"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "change", type = "u32" },
+    { name = "side", type = "u8" },
+    { name = "index", type = "u32" },
+    { name = "field", type = "u8" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[types]]
 name = "AudioOutputFormat"
 kind = "struct"
 generate_ffi = true

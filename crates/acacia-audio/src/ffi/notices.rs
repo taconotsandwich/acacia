@@ -7,6 +7,8 @@ use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_
 
 /// Session notices (kind 11) carry state in `index`, reason in `bar`, and
 /// recovery result in `instance`, using the corresponding audio session enums.
+/// Device-list notices (kind 6) carry a change index in `index`. Read its
+/// immutable lists with `acacia_audio_device_change_*` before the next poll.
 ///
 /// # Safety
 /// `out` must point to `capacity` writable notices. A zero capacity drains nothing.
@@ -28,6 +30,7 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
         .flatten()
         .unwrap_or(0);
     write_resource_optional::<AudioEvents, _>(|events| {
+        events.begin_device_change_poll();
         let mut count = 0;
         while count < out.len() {
             let Some(notice) = events.poll_managed_notice() else {
@@ -110,7 +113,10 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                     value.beat = beat;
                     value.dsp_sample = dsp_sample;
                 }
-                AudioNotice::DeviceListChanged => value.kind = 6,
+                AudioNotice::DeviceListChanged(change) => {
+                    value.kind = 6;
+                    value.index = events.retain_polled_device_change(change);
+                }
                 AudioNotice::InputDeviceLost { session } => {
                     value.kind = 7;
                     value.input_session = session.0;

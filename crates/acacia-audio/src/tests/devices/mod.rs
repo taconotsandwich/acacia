@@ -9,6 +9,8 @@ use super::native::{self, DeviceProbe, Direction, HostProbe};
 use super::{AudioDeviceInfo, AudioDeviceKind, AudioDevices, DeviceCache, audio_device_watch};
 use crate::AudioNotice;
 
+mod changes;
+
 fn direction(channels: u16, sample_rate: u32) -> Direction {
     Direction {
         channels: Some(channels),
@@ -166,7 +168,7 @@ fn queries_filter_by_kind_and_id() {
     let mut devices = AudioDevices::new();
     assert!(devices.list().is_empty());
     assert_eq!(devices.default_input(), None);
-    assert!(!devices.take_changed());
+    assert!(devices.take_change().is_none());
 
     devices.cache().store(vec![
         entry("mic", AudioDeviceKind::Input, false),
@@ -203,8 +205,8 @@ fn queries_filter_by_kind_and_id() {
     );
     assert_eq!(devices.find(AudioDeviceKind::Input, "speakers"), None);
     assert_eq!(devices.generation(), 1);
-    assert!(devices.take_changed());
-    assert!(!devices.take_changed());
+    assert!(devices.take_change().is_some());
+    assert!(devices.take_change().is_none());
 }
 
 #[test]
@@ -256,7 +258,7 @@ fn the_watch_system_sends_one_notice_per_change() {
         app.world.read_events::<AudioNotice>().map_or(0, |events| {
             events
                 .iter()
-                .filter(|notice| **notice == AudioNotice::DeviceListChanged)
+                .filter(|notice| matches!(notice, AudioNotice::DeviceListChanged(_)))
                 .count()
         })
     };

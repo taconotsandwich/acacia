@@ -122,19 +122,20 @@ public class AudioEventDispatcherTests : IDisposable
     {
         var seen = new List<string>();
         using var subdivision = AudioClock.OnSubdivision(value => { Assert.Equal(new AudioSubdivisionEvent(16, 3, 2, 4.75, 0.25), value); seen.Add("subdivision"); });
-        using var devices = AudioDevices.OnListChanged(() => seen.Add("devices"));
+        var deviceChange = new AudioDeviceListChange(2, 5, Array.Empty<AudioDeviceInfo>(), Array.Empty<AudioDeviceInfo>());
+        using var devices = AudioDevices.OnListChanged(change => { Assert.Same(deviceChange, change); seen.Add("devices"); });
         using var lost = AudioInput.OnDeviceLost(id => { Assert.Equal(new AudioInputSessionId(42), id); seen.Add("lost"); });
         using var permission = AudioInput.OnPermissionChanged(value => { Assert.Equal(AudioInputPermission.Granted, value); seen.Add("permission"); });
         using var changed = Audio.OnOutputDeviceChanged(() => seen.Add("changed"));
         using var failed = Audio.OnOutputDeviceFailed(() => seen.Add("failed"));
         AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] {
             new() { Kind = 5, Instance = 16, Index = 3, Bar = 2, Beat = 4.75, DspSample = 12_000, SampleRate = 48_000 },
-            new() { Kind = 6 },
+            new() { Kind = 6, Index = 7 },
             new() { Kind = 7, InputSession = 42 },
             new() { Kind = 8, Index = 2 },
             new() { Kind = 9 },
             new() { Kind = 10 },
-        }, NoMarker);
+        }, NoMarker, index => { Assert.Equal(7u, index); return deviceChange; });
         Assert.Equal(new[] { "subdivision", "devices", "lost", "permission", "changed", "failed" }, seen);
         Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 8, Index = 4 } }, NoMarker));
         Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 12 } }, NoMarker));

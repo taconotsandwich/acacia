@@ -19,7 +19,7 @@ public readonly record struct AudioDeviceInfo(
 /// <summary>The input and output devices the host reports; the list starts empty until <see cref="Refresh"/> or <see cref="Watch"/> fills it.</summary>
 public static unsafe partial class AudioDevices
 {
-    public static IDisposable OnListChanged(Action callback) => AudioEventDispatcher.OnDeviceListChanged(callback);
+    public static IDisposable OnListChanged(Action<AudioDeviceListChange> callback) => AudioEventDispatcher.OnDeviceListChanged(callback);
 
     /// <summary>Every known device in host order.</summary>
     public static IReadOnlyList<AudioDeviceInfo> List()
@@ -92,11 +92,16 @@ public static unsafe partial class AudioDevices
     {
         FfiAudioDeviceInfo value;
         AudioInterop.Check(NativeMethods.acacia_audio_devices_get(index, (IntPtr)(&value)), "Audio device read failed");
+        string id = AudioInterop.ReadText(index, NativeMethods.acacia_audio_devices_get_id);
+        string name = AudioInterop.ReadText(index, NativeMethods.acacia_audio_devices_get_name);
+        return Decode(value, id, name);
+    }
+
+    private static AudioDeviceInfo Decode(FfiAudioDeviceInfo value, string id, string name)
+    {
         var kind = (AudioDeviceKind)value.Kind;
         if (!Enum.IsDefined(kind))
             throw new InvalidOperationException($"Unknown native audio device kind {value.Kind}.");
-        string id = AudioInterop.ReadText(index, NativeMethods.acacia_audio_devices_get_id);
-        string name = AudioInterop.ReadText(index, NativeMethods.acacia_audio_devices_get_name);
         return new AudioDeviceInfo(
             id,
             name,

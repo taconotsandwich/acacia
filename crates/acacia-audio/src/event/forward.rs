@@ -18,7 +18,7 @@ pub(crate) fn audio_notice_forward(
     for notice in notices.read() {
         if matches!(
             notice,
-            AudioNotice::DeviceListChanged
+            AudioNotice::DeviceListChanged(_)
                 | AudioNotice::InputDeviceLost { .. }
                 | AudioNotice::InputPermission(_)
                 | AudioNotice::OutputDeviceChanged

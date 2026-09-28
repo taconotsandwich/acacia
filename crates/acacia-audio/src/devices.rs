@@ -14,6 +14,9 @@ use acacia_ecs::{EventWriter, ResMut};
 
 use crate::{AudioError, AudioNotice};
 
+mod change;
+pub use change::{AudioDefaultDeviceChange, AudioDeviceListChange, AudioDeviceUpdate};
+
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "unknown")))]
 mod browser;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
@@ -56,7 +59,7 @@ pub struct AudioDeviceInfo {
 /// The list shared between the watcher and the game.
 #[derive(Default)]
 pub(crate) struct DeviceCache {
-    devices: Mutex<Vec<AudioDeviceInfo>>,
+    devices: Mutex<Arc<[AudioDeviceInfo]>>,
     generation: AtomicU64,
     requested: AtomicU64,
 }
@@ -82,16 +85,21 @@ impl DeviceCache {
         if request.is_some_and(|request| request != self.requested.load(Ordering::Acquire)) {
             return false;
         }
-        if *stored == devices {
+        if stored.as_ref() == devices {
             return false;
         }
-        *stored = devices;
+        *stored = devices.into();
         self.generation.fetch_add(1, Ordering::AcqRel);
         true
     }
 
     fn snapshot(&self) -> Vec<AudioDeviceInfo> {
-        self.devices.lock().expect("audio device list").clone()
+        self.devices.lock().expect("audio device list").to_vec()
+    }
+
+    fn observation(&self) -> (u64, Arc<[AudioDeviceInfo]>) {
+        let devices = self.devices.lock().expect("audio device list");
+        (self.generation(), devices.clone())
     }
 
     fn generation(&self) -> u64 {
@@ -109,6 +117,7 @@ impl DeviceCache {
 pub struct AudioDevices {
     cache: Arc<DeviceCache>,
     reported: u64,
+    reported_devices: Arc<[AudioDeviceInfo]>,
     watcher: Option<platform::Watcher>,
 }
 
@@ -125,6 +134,7 @@ impl AudioDevices {
         Self {
             cache: Arc::new(DeviceCache::default()),
             reported: 0,
+            reported_devices: Arc::default(),
             watcher: None,
         }
     }
@@ -200,12 +210,20 @@ impl AudioDevices {
         devices
     }
 
-    /// Whether the list changed since the last call.
-    pub(crate) fn take_changed(&mut self) -> bool {
-        let generation = self.cache.generation();
-        let changed = generation != self.reported;
+    /// Coalesce completed enumerations against the last reported observation.
+    pub(crate) fn take_change(&mut self) -> Option<AudioDeviceListChange> {
+        let (generation, current) = self.cache.observation();
+        if generation == self.reported {
+            return None;
+        }
+        let change = AudioDeviceListChange {
+            previous_generation: self.reported,
+            generation,
+            previous: std::mem::replace(&mut self.reported_devices, current.clone()),
+            current,
+        };
         self.reported = generation;
-        changed
+        Some(change)
     }
 
     #[cfg(test)]
@@ -220,9 +238,9 @@ pub(crate) fn audio_device_watch(
     mut notices: EventWriter<'_, AudioNotice>,
 ) {
     if let Some(mut devices) = devices
-        && devices.take_changed()
+        && let Some(change) = devices.take_change()
     {
-        notices.send(AudioNotice::DeviceListChanged);
+        notices.send(AudioNotice::DeviceListChanged(change));
     }
 }
 

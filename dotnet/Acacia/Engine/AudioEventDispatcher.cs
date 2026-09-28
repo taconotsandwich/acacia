@@ -7,7 +7,7 @@ internal static class AudioEventDispatcher
     private static readonly List<AudioCallback<AudioBeatEvent>> Beats = new();
     private static readonly List<AudioCallback<AudioBarEvent>> Bars = new();
     private static readonly List<AudioCallback<AudioSubdivisionEvent>> Subdivisions = new();
-    private static readonly List<AudioCallback<ValueTuple>> DeviceListChanges = new();
+    private static readonly List<AudioCallback<AudioDeviceListChange>> DeviceListChanges = new();
     private static readonly List<AudioCallback<AudioInputSessionId>> InputDeviceLosses = new();
     private static readonly List<AudioCallback<AudioInputPermission>> InputPermissions = new();
     private static readonly List<AudioCallback<ValueTuple>> OutputDeviceChanges = new();
@@ -53,7 +53,7 @@ internal static class AudioEventDispatcher
     internal static IDisposable OnBeat(Action<AudioBeatEvent> callback) => new AudioCallback<AudioBeatEvent>(Beats, callback);
     internal static IDisposable OnBar(Action<AudioBarEvent> callback) => new AudioCallback<AudioBarEvent>(Bars, callback);
     internal static IDisposable OnSubdivision(Action<AudioSubdivisionEvent> callback) => new AudioCallback<AudioSubdivisionEvent>(Subdivisions, callback);
-    internal static IDisposable OnDeviceListChanged(Action callback) => Parameterless(DeviceListChanges, callback);
+    internal static IDisposable OnDeviceListChanged(Action<AudioDeviceListChange> callback) => new AudioCallback<AudioDeviceListChange>(DeviceListChanges, callback);
     internal static IDisposable OnInputDeviceLost(Action<AudioInputSessionId> callback) => new AudioCallback<AudioInputSessionId>(InputDeviceLosses, callback);
     internal static IDisposable OnInputPermissionChanged(Action<AudioInputPermission> callback) => new AudioCallback<AudioInputPermission>(InputPermissions, callback);
     internal static IDisposable OnOutputDeviceChanged(Action callback) => Parameterless(OutputDeviceChanges, callback);
@@ -101,7 +101,8 @@ internal static class AudioEventDispatcher
         }
     }
 
-    internal static void DispatchNative(ReadOnlySpan<FfiAudioNotice> notices, Func<uint, uint, string> markerName)
+    internal static void DispatchNative(ReadOnlySpan<FfiAudioNotice> notices, Func<uint, uint, string> markerName,
+        Func<uint, AudioDeviceListChange>? deviceChange = null)
     {
         ulong generation = _generation;
         foreach (var notice in notices)
@@ -147,7 +148,10 @@ internal static class AudioEventDispatcher
                         callback.Invoke(subdivision);
                     break;
                 case 6:
-                    Invoke(DeviceListChanges);
+                    if (DeviceListChanges.Count == 0) break;
+                    var change = (deviceChange ?? AudioDevices.ReadChange)(notice.Index);
+                    foreach (var callback in DeviceListChanges.ToArray())
+                        callback.Invoke(change);
                     break;
                 case 7:
                     foreach (var callback in InputDeviceLosses.ToArray())

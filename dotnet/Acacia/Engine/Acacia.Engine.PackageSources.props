@@ -277,6 +277,7 @@
     <Compile Include="AudioClock.cs" />
     <Compile Include="AudioCone.cs" />
     <Compile Include="AudioDevices.cs" />
+    <Compile Include="AudioDeviceListChange.cs" />
     <Compile Include="AudioDiagnostics.cs" />
     <Compile Include="AudioEffect.cs" />
     <Compile Include="AudioEffectParameters.cs" />

@@ -207,7 +207,7 @@ fn device_permission_output_and_subdivision_notices_cross_with_their_kinds_and_f
     world.insert_resource(AudioEvents::default());
     {
         let events = world.resource_mut::<AudioEvents>();
-        events.push_managed_notice(AudioNotice::DeviceListChanged);
+        events.push_managed_notice(AudioNotice::DeviceListChanged(Default::default()));
         events.push_managed_notice(AudioNotice::InputDeviceLost {
             session: crate::AudioInputSessionId(42),
         });
@@ -269,7 +269,7 @@ fn managed_only_notices_share_the_queue_cap_and_the_drop_count() {
     use crate::event::notices::MAX_PENDING_NOTICES;
     let mut events = AudioEvents::default();
     for _ in 0..=MAX_PENDING_NOTICES {
-        events.push_managed_notice(AudioNotice::DeviceListChanged);
+        events.push_managed_notice(AudioNotice::DeviceListChanged(Default::default()));
     }
     assert_eq!(events.dropped_notices(), 1);
     let mut polled = 0;

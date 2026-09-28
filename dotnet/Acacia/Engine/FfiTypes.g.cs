@@ -233,6 +233,15 @@ internal struct FfiAudioDeviceInfo
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioDeviceListChange
+{
+    public ulong PreviousGeneration;
+    public ulong Generation;
+    public uint PreviousCount;
+    public uint CurrentCount;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioOutputFormat
