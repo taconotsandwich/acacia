@@ -269,6 +269,7 @@ pub enum AudioCommand {
     SetAutomation {
         target: crate::ClockAutomationTarget,
         curve: crate::AutomationCurve,
+        prepared: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
     },
     SetVoiceModulator {
         voice_id: VoiceId,

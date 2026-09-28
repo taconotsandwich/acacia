@@ -50,7 +50,7 @@ fn native_processing_and_playback_rate_preserve_finite_clip_duration_and_source_
         let operations = crate::test_allocation::measure_memory_operations(|| {
             loop {
                 let requested = streaming_input_frames(1, phase, 48_000.0 * rate, 44_100);
-                source.fill(requested, |index| buffered_input(index, LENGTH));
+                source.fill(requested, None, |index| buffered_input(index, LENGTH));
                 if source.available_frames() == 0 && source.ended() {
                     break;
                 }
@@ -105,7 +105,7 @@ fn native_processing_and_playback_rate_preserve_finite_clip_duration_and_source_
 #[test]
 fn a_temporary_input_gap_retains_analysis_until_more_pcm_arrives() {
     let mut source = PreparedTimeStretch::new(TimeStretchOptions::default(), 1, 48_000);
-    source.fill(16, |index| {
+    source.fill(16, None, |index| {
         if *index < 1000 {
             buffered_input(index, 4000)
         } else {
@@ -115,7 +115,7 @@ fn a_temporary_input_gap_retains_analysis_until_more_pcm_arrives() {
     assert_eq!(source.available_frames(), 0);
     assert!(!source.ended());
     assert_eq!(source.read_frame, 1000);
-    source.fill(16, |index| buffered_input(index, 4000));
+    source.fill(16, None, |index| buffered_input(index, 4000));
     assert_eq!(source.available_frames(), 16);
     assert_eq!(source.input_position(0.0), 0.0);
     assert_eq!(source.mapping.position(source.input_position(16.0)), 16.0);
@@ -131,10 +131,10 @@ fn reset_rebases_source_mapping_without_reallocating() {
         1,
         48_000,
     );
-    source.fill(128, |index| buffered_input(index, 48_000));
+    source.fill(128, None, |index| buffered_input(index, 48_000));
     let operations = crate::test_allocation::measure_memory_operations(|| {
         source.reset(12_345);
-        source.fill(128, |index| buffered_input(index, 48_000));
+        source.fill(128, None, |index| buffered_input(index, 48_000));
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);

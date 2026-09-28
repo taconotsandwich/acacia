@@ -61,6 +61,7 @@ pub struct ActiveVoice {
     pub ducking_sample: u64,
     pub(crate) gain_automation: crate::AutomationCurve,
     pub(crate) pan_automation: crate::AutomationCurve,
+    pub(crate) transpose_automation: crate::AutomationCurve,
     pub playback_rate: f32,
     pub(crate) tape: FadeState,
     pub pan: f32,

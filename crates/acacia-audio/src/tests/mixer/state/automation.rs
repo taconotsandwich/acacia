@@ -72,14 +72,17 @@ fn signed_automation_cannot_replace_a_gain_curve_even_through_raw_commands() {
     let mut mixer = constant_voice(None);
     let curve = AutomationCurve::new(&[point(0, -1.0)]).unwrap();
     let voice = AudioCommand::SetAutomation {
+        prepared: None,
         target: ClockAutomationTarget::VoiceGain(VoiceId(1)),
         curve: curve.clone(),
     };
     let bus = AudioCommand::SetAutomation {
+        prepared: None,
         target: ClockAutomationTarget::BusGain(BusId(0)),
         curve,
     };
     let pan = AudioCommand::SetAutomation {
+        prepared: None,
         target: ClockAutomationTarget::VoicePan(VoiceId(1)),
         curve: AutomationCurve::new(&[point(0, 1.1)]).unwrap(),
     };
@@ -145,12 +148,14 @@ fn voice_and_bus_gain_automation_are_sample_accurate_across_render_chunks() {
     let mut mixer = constant_voice(Some(3));
     mixer
         .apply_command(AudioCommand::SetAutomation {
+            prepared: None,
             target: ClockAutomationTarget::VoiceGain(VoiceId(1)),
             curve: AutomationCurve::new(&[point(3, 0.0), point(13, 1.0)]).unwrap(),
         })
         .unwrap();
     mixer
         .apply_command(AudioCommand::SetAutomation {
+            prepared: None,
             target: ClockAutomationTarget::BusGain(BusId(0)),
             curve: AutomationCurve::new(&[point(0, 0.5)]).unwrap(),
         })
@@ -169,6 +174,7 @@ fn paused_voice_uses_current_clock_curve_on_resume() {
     let mut mixer = constant_voice(None);
     mixer
         .apply_command(AudioCommand::SetAutomation {
+            prepared: None,
             target: ClockAutomationTarget::VoiceGain(VoiceId(1)),
             curve: AutomationCurve::new(&[point(0, 0.0), point(20, 1.0)]).unwrap(),
         })
@@ -254,14 +260,17 @@ fn fade_curve_replace_render_and_reset_do_not_allocate_or_free() {
         bus.gain_automation = AutomationCurve::new(&[point(0, 0.5)]).unwrap();
     }
     let voice = AudioCommand::SetAutomation {
+        prepared: None,
         target: ClockAutomationTarget::VoiceGain(VoiceId(1)),
         curve: AutomationCurve::new(&[point(0, 0.1), point(31, 0.9)]).unwrap(),
     };
     let bus = AudioCommand::SetAutomation {
+        prepared: None,
         target: ClockAutomationTarget::BusGain(BusId(0)),
         curve: AutomationCurve::new(&[point(0, 0.3)]).unwrap(),
     };
     let missing = AudioCommand::SetAutomation {
+        prepared: None,
         target: ClockAutomationTarget::VoiceGain(VoiceId(999)),
         curve: AutomationCurve::new(&[point(0, 0.4)]).unwrap(),
     };
@@ -290,6 +299,7 @@ fn pan_automation_is_sample_accurate_and_cancellation_reveals_latest_base() {
     let mut mixer = constant_voice(Some(3));
     mixer
         .apply_command(AudioCommand::SetAutomation {
+            prepared: None,
             target: ClockAutomationTarget::VoicePan(VoiceId(1)),
             curve: AutomationCurve::new(&[point(3, -1.0), point(19, 1.0)]).unwrap(),
         })
@@ -320,6 +330,7 @@ fn pan_automation_is_sample_accurate_and_cancellation_reveals_latest_base() {
     assert_close(output[0], 0.0);
     assert_close(output[1], 0.25);
     let cancel = AudioCommand::SetAutomation {
+        prepared: None,
         target: ClockAutomationTarget::VoicePan(VoiceId(1)),
         curve: AutomationCurve::default(),
     };
@@ -347,6 +358,7 @@ fn spatial_pan_automation_balances_each_output_sample() {
     }
     automated
         .apply_command(AudioCommand::SetAutomation {
+            prepared: None,
             target: ClockAutomationTarget::VoicePan(VoiceId(1)),
             curve: AutomationCurve::new(&[point(0, -1.0), point(16, 1.0)]).unwrap(),
         })

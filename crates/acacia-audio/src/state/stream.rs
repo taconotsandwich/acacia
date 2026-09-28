@@ -154,6 +154,7 @@ impl AudioState {
                 time_stretch: Default::default(),
                 time_stretch_format,
                 time_stretch_prepared: false,
+                transpose_automation: Default::default(),
                 modulators: [None; crate::MAX_MODULATORS],
                 oscillator: None,
                 graph: None,

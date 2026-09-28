@@ -4,7 +4,11 @@ use crate::ClockAutomationTarget;
 impl MixerEngine {
     pub(super) fn apply_routing_command(&mut self, command: AudioCommand) {
         match command {
-            AudioCommand::SetAutomation { target, mut curve } => {
+            AudioCommand::SetAutomation {
+                target,
+                mut curve,
+                mut prepared,
+            } => {
                 let slot = match target {
                     ClockAutomationTarget::EffectParameter { effect, index } => {
                         let chain = match effect.target {
@@ -29,6 +33,12 @@ impl MixerEngine {
                     ClockAutomationTarget::VoicePan(id) => {
                         self.voice_mut(&id).map(|voice| &mut voice.pan_automation)
                     }
+                    ClockAutomationTarget::VoiceTransposition(id) => {
+                        self.voice_mut(&id).map(|voice| {
+                            voice.install_time_stretch(&mut prepared);
+                            &mut voice.transpose_automation
+                        })
+                    }
                     ClockAutomationTarget::BusGain(id) => {
                         self.find_bus_mut(id).map(|bus| &mut bus.gain_automation)
                     }
@@ -52,6 +62,9 @@ impl MixerEngine {
                     std::mem::swap(slot, &mut curve);
                 }
                 self.reclaimer.defer(Reclaim::AutomationCurve(curve));
+                if let Some(retired) = prepared {
+                    self.reclaimer.defer(Reclaim::TimeStretch(retired));
+                }
             }
             AudioCommand::SetVoiceSend { voice_id, send } => {
                 let mut retired = None;

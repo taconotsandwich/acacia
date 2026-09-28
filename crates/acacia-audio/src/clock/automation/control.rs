@@ -8,6 +8,10 @@ pub enum ClockAutomationTarget {
     VoiceGain(VoiceId),
     /// Overrides base pan in -1..=1; cancellation reveals the current base pan.
     VoicePan(VoiceId),
+    /// Overrides independent transposition in -24..=24 semitones. The curve
+    /// is evaluated on the output clock; the pitch processor retains its
+    /// analysis window and bounded lookahead, like live transposition edits.
+    VoiceTransposition(VoiceId),
     /// Multiplies bus gain, fades, snapshots and VCA gain.
     BusGain(BusId),
     /// Multiplies an existing voice send's base level and modulation.
@@ -39,15 +43,17 @@ impl ClockAutomationTarget {
             | Self::VoiceSend { .. }
             | Self::BusSend { .. } => curve.validate_range(0.0, f32::MAX),
             Self::VoicePan(_) => curve.validate_range(-1.0, 1.0),
+            Self::VoiceTransposition(_) => curve.validate_range(-24.0, 24.0),
             Self::EffectParameter { .. } => Ok(()),
         }
     }
 
     pub(crate) fn voice(self) -> Result<VoiceId, AudioError> {
         match self {
-            Self::VoiceGain(voice) | Self::VoicePan(voice) | Self::VoiceSend { voice, .. } => {
-                Ok(voice)
-            }
+            Self::VoiceGain(voice)
+            | Self::VoicePan(voice)
+            | Self::VoiceTransposition(voice)
+            | Self::VoiceSend { voice, .. } => Ok(voice),
             Self::EffectParameter {
                 effect:
                     crate::EffectHandle {

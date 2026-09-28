@@ -120,7 +120,12 @@ impl PreparedTimeStretch {
 
     /// Fill the bounded processed queue. A temporarily empty streaming source
     /// retains its analysis and PCM state for the next callback.
-    pub(crate) fn fill(&mut self, frames: usize, mut read: impl FnMut(&mut u64) -> InputFrame) {
+    pub(crate) fn fill(
+        &mut self,
+        frames: usize,
+        transposition: Option<f32>,
+        mut read: impl FnMut(&mut u64) -> InputFrame,
+    ) {
         assert!(frames <= PCM_CAPACITY);
         let mut frame = [0.0; 8];
         while self.positions.len() < frames && !self.ended {
@@ -161,7 +166,10 @@ impl PreparedTimeStretch {
             let accepted = self.core.push(
                 &samples[..self.channels],
                 f64::from(self.options.tempo),
-                self.options.pitch_ratio(),
+                transposition.map_or_else(
+                    || self.options.pitch_ratio(),
+                    |value| 2.0_f64.powf(f64::from(value) / 12.0),
+                ),
             );
             assert!(accepted, "drained processor accepts native input");
             self.mapping.push(self.input_frames, position);

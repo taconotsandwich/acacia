@@ -75,6 +75,10 @@ impl AudioState {
             return Ok(&control.automation[index]);
         }
         let tracked = self.tracked(target.voice()?)?;
+        if matches!(target, ClockAutomationTarget::VoiceTransposition(_)) {
+            super::time_stretch::require_format(tracked)?;
+            return Ok(&tracked.transpose_automation);
+        }
         Ok(&tracked.automation[target.voice_slot(&tracked.sends)?])
     }
 
@@ -94,9 +98,18 @@ impl AudioState {
                 .automation_bounds(index)?;
             curve.validate_range(min, max)?;
         }
+        let prepared = if matches!(handle.target, ClockAutomationTarget::VoiceTransposition(_))
+            && curve.bounds().is_some()
+        {
+            self.prepare_transposition_automation(voice)?
+        } else {
+            None
+        };
+        let prepared_now = prepared.is_some();
         self.send_control(AudioCommand::SetAutomation {
             target: handle.target,
             curve: curve.clone(),
+            prepared,
         })?;
         let track = AutomationTrack {
             handle: (!cancel).then_some(handle),
@@ -106,7 +119,10 @@ impl AudioState {
             .tracked_voices
             .get_mut(&voice)
             .expect("validated voice");
-        if let ClockAutomationTarget::EffectParameter { effect, index } = handle.target {
+        if matches!(handle.target, ClockAutomationTarget::VoiceTransposition(_)) {
+            tracked.transpose_automation = track;
+            tracked.time_stretch_prepared |= prepared_now;
+        } else if let ClockAutomationTarget::EffectParameter { effect, index } = handle.target {
             tracked.effects[effect.slot]
                 .as_mut()
                 .expect("validated effect")
@@ -125,3 +141,7 @@ impl AudioState {
 #[cfg(test)]
 #[path = "../tests/effect_automation.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/transpose_automation.rs"]
+mod transpose_tests;

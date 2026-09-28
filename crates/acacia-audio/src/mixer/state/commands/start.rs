@@ -84,6 +84,7 @@ impl ActiveVoice {
             ducking_sample: start.ducking.dsp_sample,
             gain_automation: Default::default(),
             pan_automation: Default::default(),
+            transpose_automation: Default::default(),
             playback_rate,
             tape: FadeState::new_instant(1.0),
             pan: sanitize_pan(start.pan),

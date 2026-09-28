@@ -2,8 +2,13 @@ use super::*;
 
 impl MixerEngine {
     pub(super) fn command_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
-        if let AudioCommand::SetAutomation { target, curve } = command {
-            return target.validate(curve).is_err();
+        if let AudioCommand::SetAutomation {
+            target,
+            curve,
+            prepared,
+        } = command
+        {
+            return self.automation_exceeds_render_limits(*target, curve, prepared.as_deref());
         }
         if self.time_stretch_exceeds_render_limits(command) {
             return true;
@@ -172,6 +177,41 @@ impl MixerEngine {
                 .flat_map(|group| group.voices.iter().flatten())
                 .find(|voice| voice.id == *voice_id)
         })
+    }
+
+    /// A curve must fit its target. A transposition curve on a voice without
+    /// tempo processing carries the processor, prepared for the source it
+    /// reads; any other curve carries none.
+    fn automation_exceeds_render_limits(
+        &self,
+        target: crate::ClockAutomationTarget,
+        curve: &crate::AutomationCurve,
+        prepared: Option<&crate::voice::time_stretch::PreparedTimeStretch>,
+    ) -> bool {
+        if target.validate(curve).is_err() {
+            return true;
+        }
+        let crate::ClockAutomationTarget::VoiceTransposition(id) = target else {
+            return prepared.is_some();
+        };
+        let Some(voice) = self.pending_voice(&id) else {
+            return false;
+        };
+        if !matches!(
+            voice.sample_source,
+            VoiceSampleSource::Buffer(_) | VoiceSampleSource::Stream(_)
+        ) {
+            return true;
+        }
+        prepared.map_or_else(
+            || curve.bounds().is_some() && voice.time_stretch.is_none(),
+            |processor| {
+                voice.time_stretch.is_some()
+                    || processor.options.validate().is_err()
+                    || processor.channels != usize::from(voice.clip_channels)
+                    || processor.sample_rate != voice.clip_sample_rate
+            },
+        )
     }
 
     /// Tempo processing a command carries must be valid and prepared for the

@@ -51,6 +51,23 @@ fn discard_target(target: SeekTarget, reclaimer: &mut Reclaimer) {
 }
 
 impl ActiveVoice {
+    pub(super) fn install_time_stretch(
+        &mut self,
+        prepared: &mut Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+    ) {
+        if self.time_stretch.is_none()
+            && let Some(mut next) = prepared.take()
+        {
+            let position = (self.playback_position / u64::from(self.clip_channels)) as f64
+                + self.resample_phase;
+            next.read_frame = position.floor() as u64;
+            next.emitted_position = position;
+            self.resample_phase = position.fract() / f64::from(next.options.tempo);
+            self.resample_history.clear();
+            self.time_stretch = Some(next);
+        }
+    }
+
     /// Move the cursor of a buffered voice. A looping voice wraps into its
     /// region; a non-looping voice at or past the end finishes on the next
     /// render.

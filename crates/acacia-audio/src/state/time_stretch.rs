@@ -3,6 +3,21 @@ use crate::voice::time_stretch::PreparedTimeStretch;
 use crate::{AudioCommand, AudioError, TimeStretchOptions, VoiceId};
 
 impl AudioState {
+    pub(super) fn prepare_transposition_automation(
+        &self,
+        voice: VoiceId,
+    ) -> Result<Option<Box<PreparedTimeStretch>>, AudioError> {
+        let tracked = self.tracked(voice)?;
+        let (rate, channels) = require_format(tracked)?;
+        Ok((!tracked.time_stretch_prepared).then(|| {
+            Box::new(PreparedTimeStretch::new(
+                tracked.time_stretch,
+                usize::from(channels),
+                rate,
+            ))
+        }))
+    }
+
     pub fn set_tempo(&mut self, voice: VoiceId, tempo: f32) -> Result<(), AudioError> {
         self.set_time_stretch(
             voice,
@@ -107,4 +122,8 @@ fn unsupported() -> AudioError {
         name: "time stretch",
         reason: "requires a clip or a PCM stream; live generators have their own timing controls",
     }
+}
+
+pub(super) fn require_format(tracked: &super::TrackedVoice) -> Result<(u32, u16), AudioError> {
+    tracked.time_stretch_format.ok_or_else(unsupported)
 }

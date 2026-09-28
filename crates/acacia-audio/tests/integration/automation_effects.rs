@@ -82,6 +82,7 @@ fn effect_curves_cross_ffi_with_generation_checks_and_atomic_queue_failure() {
             let AudioCommand::SetAutomation {
                 target: resolved,
                 curve,
+                ..
             } = rx.recv().unwrap()
             else {
                 panic!("expected effect automation command")

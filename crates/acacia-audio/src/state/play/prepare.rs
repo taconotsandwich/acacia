@@ -178,6 +178,7 @@ impl AudioState {
             time_stretch: options.time_stretch,
             time_stretch_format,
             time_stretch_prepared: time_stretch.is_some(),
+            transpose_automation: Default::default(),
             graph: None,
             granular: None,
             tape_speed: 1.0,

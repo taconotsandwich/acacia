@@ -118,6 +118,7 @@ impl AudioMixer {
         self.sender.send(AudioCommand::SetAutomation {
             target: handle.target,
             curve: curve.clone(),
+            prepared: None,
         })?;
         let track = AutomationTrack {
             handle: (!cancel).then_some(handle),

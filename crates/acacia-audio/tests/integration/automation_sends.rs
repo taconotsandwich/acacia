@@ -109,7 +109,7 @@ fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
                     StatusCode::Ok
                 );
                 match rx.recv().unwrap() {
-                    AudioCommand::SetAutomation { target, curve } => {
+                    AudioCommand::SetAutomation { target, curve, .. } => {
                         let tap = if tap == 0 {
                             SendTap::PostFader
                         } else {
