@@ -5,7 +5,50 @@ use crate::{
 };
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::{FfiAudioConcurrencySettings, StatusCode};
+use acacia_scripting_core::{FfiAudioConcurrencyOptions, FfiAudioConcurrencySettings, StatusCode};
+
+/// Copies the concurrency options a call passed beside its other arguments.
+/// No options means no groups, owner 0 and stealing allowed.
+///
+/// # Safety
+///
+/// When `options` is set, its group array is null or points to `group_count`
+/// readable groups, and each group's name is null or points to `length`
+/// readable bytes, for this call.
+pub(crate) unsafe fn resolve_options(
+    options: In<'_, FfiAudioConcurrencyOptions>,
+) -> Result<crate::ConcurrencyOptions, AudioError> {
+    let Some(options) = options else {
+        return Ok(Default::default());
+    };
+    let invalid_options = || AudioError::InvalidEvent("invalid concurrency options".into());
+    if options.group_count > 8 || options.protect_from_stealing > 1 {
+        return Err(invalid_options());
+    }
+    // SAFETY: the caller's contract covers the group array.
+    let groups = unsafe { abi::slice(options.groups, options.group_count) }
+        .map_err(|_| invalid_options())?;
+    let invalid_name =
+        || AudioError::InvalidEvent("concurrency names need 1 to 256 UTF-8 bytes".into());
+    let mut names = Vec::with_capacity(groups.len());
+    for group in groups {
+        if group.length == 0 || group.length > 256 {
+            return Err(invalid_name());
+        }
+        // SAFETY: the caller's contract covers each group's name bytes.
+        let bytes = unsafe { abi::slice(group.name, group.length) }.map_err(|_| invalid_name())?;
+        let name = std::str::from_utf8(bytes)
+            .map_err(|_| AudioError::InvalidEvent("concurrency name is not UTF-8".into()))?;
+        names.push(name.to_owned());
+    }
+    let resolved = crate::ConcurrencyOptions {
+        groups: names,
+        owner: options.owner,
+        protected: options.protect_from_stealing != 0,
+    };
+    resolved.validate()?;
+    Ok(resolved)
+}
 
 fn change(operation: impl FnOnce(&mut crate::AudioState) -> Result<(), AudioError>) -> StatusCode {
     match acacia_scripting_core::ffi::access::write_resource::<crate::AudioState, _>(operation) {

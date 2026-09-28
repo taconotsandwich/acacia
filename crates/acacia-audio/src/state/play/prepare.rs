@@ -186,6 +186,8 @@ impl AudioState {
             ),
         };
         let mut tracked = TrackedVoice {
+            ducking: Default::default(),
+            ducking_sent: 1.0,
             transition_source: None,
             time_stretch: options.time_stretch,
             time_stretch_format,

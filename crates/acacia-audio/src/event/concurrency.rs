@@ -1,5 +1,5 @@
 use super::{AudioEventDefinition, AudioEventId};
-use crate::{AudioError, Fade};
+use crate::{AudioError, Fade, VoiceId, VoiceMonitor};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, HashMap},
@@ -15,9 +15,33 @@ pub enum ConcurrencyRule {
     StopFarthestThenPreventNew,
     StopFarthestThenOldest,
     StopLowestPriority,
-    /// Compare event volume, including inherited parent volume.
+    /// Compare playback volume, including inherited parent volume for events.
     StopQuietest,
     StopLowestPriorityThenPreventNew,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ConcurrencyOptions {
+    pub groups: Vec<String>,
+    pub owner: u64,
+    /// Keep this member out of the group's stealing candidates. It still counts
+    /// toward the limit and can be stopped explicitly.
+    pub protected: bool,
+}
+
+impl ConcurrencyOptions {
+    pub fn validate(&self) -> Result<(), AudioError> {
+        if self.groups.len() > 8 {
+            return Err(invalid("at most eight concurrency groups are supported"));
+        }
+        for (index, name) in self.groups.iter().enumerate() {
+            validate_name(name)?;
+            if self.groups[..index].contains(name) {
+                return Err(invalid("duplicate concurrency group"));
+            }
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -59,12 +83,43 @@ impl Default for ConcurrencySettings {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum MemberId {
+    Event(AudioEventId),
+    Voice(VoiceId),
+}
+
+pub(crate) enum MemberSource {
+    Event(Arc<AudioEventDefinition>),
+    Voice(ConcurrencyOptions),
+}
+
 pub(crate) struct Member {
-    pub definition: Arc<AudioEventDefinition>,
+    pub source: MemberSource,
     pub owner: u64,
     pub order: u64,
+    pub priority: u8,
     pub volume: f32,
     pub distance: f32,
+    pub position: Option<glam::Vec3>,
+    pub protected: bool,
+    pub monitor: Option<VoiceMonitor>,
+}
+
+impl Member {
+    pub fn groups(&self) -> &[String] {
+        match &self.source {
+            MemberSource::Event(definition) => &definition.concurrency,
+            MemberSource::Voice(options) => &options.groups,
+        }
+    }
+
+    pub fn event_name(&self) -> Option<&str> {
+        match &self.source {
+            MemberSource::Event(definition) => Some(&definition.name),
+            MemberSource::Voice(_) => None,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -76,10 +131,11 @@ impl SharedConcurrency {
             clock,
             settings: HashMap::new(),
             members: BTreeMap::new(),
-            forced_stops: HashMap::new(),
+            forced_stops: BTreeMap::new(),
             history: HashMap::new(),
             next_order: 0,
             next_event: 1,
+            listener: glam::Vec3::ZERO,
         })))
     }
 
@@ -94,15 +150,41 @@ impl SharedConcurrency {
 
 pub(crate) struct Concurrency {
     pub clock: Arc<crate::DspClock>,
+    pub listener: glam::Vec3,
     pub settings: HashMap<String, ConcurrencySettings>,
-    pub members: BTreeMap<AudioEventId, Member>,
-    pub forced_stops: HashMap<AudioEventId, Fade>,
+    pub members: BTreeMap<MemberId, Member>,
+    pub forced_stops: BTreeMap<MemberId, Fade>,
     history: HashMap<(String, u64), u64>,
     next_order: u64,
     next_event: u32,
 }
 
+pub(crate) struct AdmissionUndo {
+    id: MemberId,
+    order: u64,
+    victims: Vec<(MemberId, Member)>,
+    history: Vec<((String, u64), Option<u64>)>,
+}
+
 impl Concurrency {
+    pub fn update_listener(&mut self, position: glam::Vec3) {
+        self.listener = position;
+        for member in self.members.values_mut() {
+            if let Some(source) = member.position {
+                member.distance = source.distance(position);
+            }
+        }
+    }
+
+    pub fn prune_finished(&mut self) {
+        self.members.retain(|_, member| {
+            member
+                .monitor
+                .as_ref()
+                .is_none_or(|monitor| !monitor.read().state.is_terminal())
+        });
+    }
+
     pub fn event_id(&mut self) -> Result<AudioEventId, AudioError> {
         let id = AudioEventId(self.next_event);
         self.next_event = self
@@ -126,16 +208,15 @@ impl Concurrency {
     ) -> Result<(), AudioError> {
         validate_name(name)?;
         settings.validate()?;
+        self.prune_finished();
         if self.settings.get(name) == Some(&settings) {
             return Ok(());
         }
-        if self.members.values().any(|member| {
-            member
-                .definition
-                .concurrency
-                .iter()
-                .any(|group| group == name)
-        }) {
+        if self
+            .members
+            .values()
+            .any(|member| member.groups().iter().any(|group| group == name))
+        {
             return Err(invalid(
                 "cannot change concurrency settings while the group is active",
             ));
@@ -153,13 +234,12 @@ impl Concurrency {
     }
 
     pub fn remove(&mut self, name: &str) -> Result<(), AudioError> {
-        if self.members.values().any(|member| {
-            member
-                .definition
-                .concurrency
-                .iter()
-                .any(|group| group == name)
-        }) {
+        self.prune_finished();
+        if self
+            .members
+            .values()
+            .any(|member| member.groups().iter().any(|group| group == name))
+        {
             return Err(invalid("cannot remove an active concurrency group"));
         }
         self.settings
@@ -174,15 +254,15 @@ impl Concurrency {
         incoming: &Member,
         now: u64,
         rate: u32,
-        mut victims: BTreeMap<AudioEventId, Fade>,
-    ) -> Result<BTreeMap<AudioEventId, Fade>, AudioError> {
+        mut victims: BTreeMap<MemberId, Fade>,
+    ) -> Result<BTreeMap<MemberId, Fade>, AudioError> {
         let retained_history = self
             .history
             .values()
             .filter(|deadline| now < **deadline)
             .count();
         let mut added_history = 0;
-        for name in &incoming.definition.concurrency {
+        for name in incoming.groups() {
             let settings = self
                 .settings
                 .get(name)
@@ -207,14 +287,14 @@ impl Concurrency {
                 .filter(|(id, member)| {
                     !victims.contains_key(id)
                         && (!settings.limit_to_owner || member.owner == incoming.owner)
-                        && member.definition.concurrency.contains(name)
+                        && member.groups().contains(name)
                 })
                 .collect();
             if candidates.len() < settings.max_count as usize {
                 continue;
             }
             let Some((id, _)) = select(&candidates, incoming, settings.rule) else {
-                return Err(invalid("concurrency group rejected the new event"));
+                return Err(invalid("concurrency group rejected the new playback"));
             };
             victims.insert(*id, settings.steal_fade);
         }
@@ -229,35 +309,57 @@ impl Concurrency {
 
     pub fn admit(
         &mut self,
-        id: AudioEventId,
+        id: MemberId,
         mut member: Member,
-        victims: &BTreeMap<AudioEventId, Fade>,
+        victims: &BTreeMap<MemberId, Fade>,
         now: u64,
         rate: u32,
-    ) {
-        for victim in victims.keys() {
-            self.members.remove(victim);
-        }
+    ) -> AdmissionUndo {
+        let mut undo = AdmissionUndo {
+            id,
+            order: self.next_order,
+            victims: victims
+                .keys()
+                .filter_map(|id| self.members.remove(id).map(|member| (*id, member)))
+                .collect(),
+            history: Vec::new(),
+        };
         self.history.retain(|_, deadline| now < *deadline);
-        for name in &member.definition.concurrency {
+        for name in member.groups() {
             let settings = self.settings[name];
             if settings.retrigger_seconds > 0.0 {
-                self.history.insert(
-                    (
-                        name.clone(),
-                        if settings.limit_to_owner {
-                            member.owner
-                        } else {
-                            0
-                        },
-                    ),
+                let key = (
+                    name.clone(),
+                    if settings.limit_to_owner {
+                        member.owner
+                    } else {
+                        0
+                    },
+                );
+                let previous = self.history.insert(
+                    key.clone(),
                     now.saturating_add(retrigger_frames(settings, rate)),
                 );
+                undo.history.push((key, previous));
             }
         }
         member.order = self.next_order;
         self.next_order += 1;
         self.members.insert(id, member);
+        undo
+    }
+
+    pub fn rollback(&mut self, undo: AdmissionUndo) {
+        self.members.remove(&undo.id);
+        self.members.extend(undo.victims);
+        self.next_order = undo.order;
+        for (key, previous) in undo.history {
+            if let Some(previous) = previous {
+                self.history.insert(key, previous);
+            } else {
+                self.history.remove(&key);
+            }
+        }
     }
 }
 
@@ -266,42 +368,41 @@ fn retrigger_frames(settings: ConcurrencySettings, rate: u32) -> u64 {
 }
 
 fn select<'a>(
-    candidates: &[(&'a AudioEventId, &'a Member)],
+    candidates: &[(&'a MemberId, &'a Member)],
     incoming: &Member,
     rule: ConcurrencyRule,
-) -> Option<(&'a AudioEventId, &'a Member)> {
-    let oldest = |a: &(&AudioEventId, &Member), b: &(&AudioEventId, &Member)| {
+) -> Option<(&'a MemberId, &'a Member)> {
+    let oldest = |a: &(&MemberId, &Member), b: &(&MemberId, &Member)| {
         a.1.order.cmp(&b.1.order).then_with(|| a.0.cmp(b.0))
     };
-    let selected = match rule {
-        ConcurrencyRule::PreventNew => return None,
-        ConcurrencyRule::StopOldest => candidates.iter().min_by(|a, b| oldest(a, b)),
-        ConcurrencyRule::StopQuietest => candidates
-            .iter()
-            .min_by(|a, b| a.1.volume.total_cmp(&b.1.volume).then_with(|| oldest(a, b))),
-        ConcurrencyRule::StopLowestPriority | ConcurrencyRule::StopLowestPriorityThenPreventNew => {
-            candidates.iter().min_by(|a, b| {
-                a.1.definition
-                    .priority
-                    .cmp(&b.1.definition.priority)
-                    .then_with(|| oldest(a, b))
-            })
-        }
-        ConcurrencyRule::StopFarthestThenOldest | ConcurrencyRule::StopFarthestThenPreventNew => {
-            candidates.iter().min_by(|a, b| {
+    let candidates: Vec<_> = candidates
+        .iter()
+        .copied()
+        .filter(|(_, member)| !member.protected)
+        .collect();
+    let selected =
+        match rule {
+            ConcurrencyRule::PreventNew => return None,
+            ConcurrencyRule::StopOldest => candidates.iter().min_by(|a, b| oldest(a, b)),
+            ConcurrencyRule::StopQuietest => candidates
+                .iter()
+                .min_by(|a, b| a.1.volume.total_cmp(&b.1.volume).then_with(|| oldest(a, b))),
+            ConcurrencyRule::StopLowestPriority
+            | ConcurrencyRule::StopLowestPriorityThenPreventNew => candidates
+                .iter()
+                .min_by(|a, b| a.1.priority.cmp(&b.1.priority).then_with(|| oldest(a, b))),
+            ConcurrencyRule::StopFarthestThenOldest
+            | ConcurrencyRule::StopFarthestThenPreventNew => candidates.iter().min_by(|a, b| {
                 b.1.distance
                     .total_cmp(&a.1.distance)
                     .then_with(|| oldest(a, b))
-            })
+            }),
         }
-    }
-    .copied()?;
+        .copied()?;
     let reject = match rule {
-        ConcurrencyRule::StopLowestPriority => {
-            selected.1.definition.priority > incoming.definition.priority
-        }
+        ConcurrencyRule::StopLowestPriority => selected.1.priority > incoming.priority,
         ConcurrencyRule::StopLowestPriorityThenPreventNew => {
-            selected.1.definition.priority >= incoming.definition.priority
+            selected.1.priority >= incoming.priority
         }
         ConcurrencyRule::StopFarthestThenOldest => selected.1.distance < incoming.distance,
         ConcurrencyRule::StopFarthestThenPreventNew => selected.1.distance <= incoming.distance,

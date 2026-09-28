@@ -21,6 +21,7 @@ fn play(handle: u64, granular: In<'_, FfiAudioGranularOptions>, out: Out<'_, u32
             None,
             std::ptr::null(),
             0,
+            None,
             out,
         )
     }

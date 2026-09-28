@@ -70,6 +70,7 @@ fn play_null_out_returns_invalid() {
                 None,
                 std::ptr::null(),
                 0,
+                None,
                 Out::null(),
             )
         };
@@ -147,6 +148,7 @@ fn play_streaming_clip_decodes_and_uses_streaming_source() {
                     None,
                     std::ptr::null(),
                     0,
+                    None,
                     Out::from(&mut voice_id),
                 )
             };
@@ -202,6 +204,7 @@ fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
                     None,
                     std::ptr::null(),
                     0,
+                    None,
                     Out::from(&mut voice_id),
                 )
             };
@@ -243,6 +246,7 @@ fn play_at_sends_spatial_command() {
                     None,
                     std::ptr::null(),
                     0,
+                    None,
                     out,
                 )
             }
@@ -280,6 +284,7 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
                     None,
                     std::ptr::null(),
                     0,
+                    None,
                     out,
                 )
             }

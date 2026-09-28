@@ -12,6 +12,8 @@ use crate::{AudioError, BusId, VoiceId, VoiceMonitor};
 
 /// How a live stream starts.
 pub(crate) struct StreamPlay {
+    pub(crate) retiring: Option<VoiceId>,
+    pub(crate) concurrency: crate::ConcurrencyOptions,
     pub(crate) bus: BusId,
     pub(crate) volume: f32,
     pub(crate) priority: u8,
@@ -63,6 +65,8 @@ impl AudioState {
         let (voice, monitor) = self.play_stream(
             consumer,
             StreamPlay {
+                retiring: None,
+                concurrency: options.concurrency,
                 bus: options.bus,
                 volume: options.volume,
                 priority: options.priority,
@@ -86,6 +90,7 @@ impl AudioState {
         stream: StreamingVoiceConsumer,
         play: StreamPlay,
     ) -> Result<(VoiceId, VoiceMonitor), AudioError> {
+        play.concurrency.validate()?;
         self.reconcile_voices();
         let format = stream.monitor();
         validate_render_format(
@@ -144,13 +149,19 @@ impl AudioState {
             release: None,
             start,
         };
-        if self.try_send(command).is_err() {
-            self.voice_pool.rollback(allocation);
-            return Err(AudioError::CommandQueueFull);
-        }
+        let ducking =
+            match self.send_concurrent_start(voice_id, command, &play.concurrency, play.retiring) {
+                Ok(ducking) => ducking,
+                Err(error) => {
+                    self.voice_pool.rollback(allocation);
+                    return Err(error);
+                }
+            };
         self.tracked_voices.insert(
             voice_id,
             TrackedVoice {
+                ducking_sent: ducking.envelope.target,
+                ducking,
                 transition_source: None,
                 time_stretch: Default::default(),
                 time_stretch_format,
@@ -172,6 +183,7 @@ impl AudioState {
                 loop_region: None,
             },
         );
+        self.refresh_voice_concurrency();
         Ok((voice_id, monitor))
     }
 }

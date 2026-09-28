@@ -6,6 +6,49 @@ namespace Acacia.Engine.Tests;
 public class AudioConcurrencyTests
 {
     [Fact]
+    public void PlaybackScopeKeepsCopiedUtf8GroupsOwnerAndProtectionAlive()
+    {
+        string[] names = ["對話", "music"];
+        using var scope = new AudioPlayScope(new AudioPlayOptions {
+            Concurrency = new AudioConcurrencyOptions { Groups = names, Owner = ulong.MaxValue, Protected = true },
+        });
+        names[0] = "changed";
+        GC.Collect();
+        var options = Marshal.PtrToStructure<FfiAudioConcurrencyOptions>(scope.Concurrency);
+        Assert.Equal(ulong.MaxValue, options.Owner);
+        Assert.Equal(2u, options.GroupCount);
+        Assert.Equal((byte)1, options.ProtectFromStealing);
+        string[] expected = ["對話", "music"];
+        for (int i = 0; i < expected.Length; i++)
+        {
+            var group = Marshal.PtrToStructure<FfiAudioConcurrencyGroup>(IntPtr.Add(options.Groups, i * Marshal.SizeOf<FfiAudioConcurrencyGroup>()));
+            byte[] bytes = new byte[checked((int)group.Length)];
+            Marshal.Copy(group.Name, bytes, 0, bytes.Length);
+            Assert.Equal(expected[i], System.Text.Encoding.UTF8.GetString(bytes));
+        }
+        Assert.Equal(16, Marshal.SizeOf<FfiAudioConcurrencyGroup>());
+        Assert.Equal(24, Marshal.SizeOf<FfiAudioConcurrencyOptions>());
+        Assert.Equal(24, Marshal.SizeOf<FfiAudioPcmStreamOptions>());
+        scope.Dispose();
+        Assert.Equal(IntPtr.Zero, scope.Concurrency);
+    }
+
+    [Fact]
+    public void InvalidPlaybackGroupsAreRejectedBeforeNativeCalls()
+    {
+        foreach (IReadOnlyList<string> groups in new IReadOnlyList<string>[] {
+            new[] { "same", "same" }, new[] { " " }, new string[] { null! },
+            Enumerable.Range(0, 9).Select(i => i.ToString()).ToArray(),
+            new[] { new string('界', 86) },
+        })
+        {
+            var options = new AudioConcurrencyOptions { Groups = groups };
+            Assert.ThrowsAny<ArgumentException>(() => new AudioPlayScope(new AudioPlayOptions { Concurrency = options }));
+            Assert.ThrowsAny<ArgumentException>(() => Audio.PlayPcmStream(new AudioPcmStreamOptions { Concurrency = options }));
+        }
+    }
+
+    [Fact]
     public void SettingsRoundtripKeepsNativeLayoutAndFadePrecision()
     {
         var value = new AudioConcurrencySettings

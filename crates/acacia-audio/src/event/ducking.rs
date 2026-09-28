@@ -1,4 +1,5 @@
-use super::{AudioEventId, AudioEvents, EventInstance};
+use super::concurrency::{Concurrency, MemberId};
+use super::{AudioEvents, EventInstance};
 use crate::{AudioError, Fade};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
@@ -54,7 +55,7 @@ impl ConcurrencyDucking {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct DuckEnvelope {
+pub(crate) struct DuckEnvelope {
     from: f32,
     pub target: f32,
     start: u64,
@@ -113,7 +114,7 @@ impl DuckEnvelope {
 }
 
 #[derive(Default)]
-pub(super) struct DuckingState {
+pub(crate) struct DuckingState {
     groups: HashMap<String, f32>,
     pub envelope: DuckEnvelope,
 }
@@ -130,12 +131,24 @@ impl AudioEvents {
     pub(super) fn refresh_ducking(&mut self, sample: u64, rate: u32) {
         self.refresh_concurrency_members();
         let concurrency = self.concurrency.lock();
-        let mut gains: BTreeMap<AudioEventId, Vec<(&str, f32, ConcurrencyDucking)>> =
-            BTreeMap::new();
-        for (name, settings) in &concurrency.settings {
+        let gains = concurrency.ducking_gains();
+        for (id, groups) in gains {
+            let MemberId::Event(id) = id else { continue };
+            let Some(instance) = self.instances.get_mut(&id) else {
+                continue;
+            };
+            instance.ducking.update(groups, sample, rate);
+        }
+    }
+}
+
+impl Concurrency {
+    pub fn ducking_gains(&self) -> BTreeMap<MemberId, Vec<(&str, f32, ConcurrencyDucking)>> {
+        let mut gains: BTreeMap<MemberId, Vec<(&str, f32, ConcurrencyDucking)>> = BTreeMap::new();
+        for (name, settings) in &self.settings {
             let mut owners: BTreeMap<u64, Vec<_>> = BTreeMap::new();
-            for (id, member) in &concurrency.members {
-                if member.definition.concurrency.contains(name) {
+            for (id, member) in &self.members {
+                if member.groups().contains(name) {
                     owners
                         .entry(if settings.limit_to_owner {
                             member.owner
@@ -151,7 +164,7 @@ impl AudioEvents {
                     let rank = match settings.ducking.mode {
                         DuckingMode::Age => std::cmp::Ordering::Equal,
                         DuckingMode::Distance => a.distance.total_cmp(&b.distance),
-                        DuckingMode::Priority => b.definition.priority.cmp(&a.definition.priority),
+                        DuckingMode::Priority => b.priority.cmp(&a.priority),
                     };
                     rank.then_with(|| b.order.cmp(&a.order))
                         .then_with(|| a_id.cmp(b_id))
@@ -165,30 +178,31 @@ impl AudioEvents {
                 }
             }
         }
-        for (id, groups) in gains {
-            let Some(instance) = self.instances.get_mut(&id) else {
-                continue;
+        gains
+    }
+}
+
+impl DuckingState {
+    pub fn update(&mut self, groups: Vec<(&str, f32, ConcurrencyDucking)>, sample: u64, rate: u32) {
+        let mut target = 1.0;
+        let mut seconds = 0.0_f32;
+        for (name, gain, settings) in groups {
+            let previous = self.groups.entry(name.into()).or_insert(1.0);
+            let gain = if settings.can_recover {
+                gain
+            } else {
+                gain.min(*previous)
             };
-            let mut target = 1.0;
-            let mut seconds = 0.0_f32;
-            for (name, gain, settings) in groups {
-                let previous = instance.ducking.groups.entry(name.into()).or_insert(1.0);
-                let gain = if settings.can_recover {
-                    gain
+            if gain != *previous {
+                seconds = seconds.max(if gain < *previous {
+                    settings.attack_seconds
                 } else {
-                    gain.min(*previous)
-                };
-                if gain != *previous {
-                    seconds = seconds.max(if gain < *previous {
-                        settings.attack_seconds
-                    } else {
-                        settings.recovery_seconds
-                    });
-                }
-                *previous = gain;
-                target *= gain;
+                    settings.recovery_seconds
+                });
             }
-            instance.ducking.envelope.set(target, seconds, sample, rate);
+            *previous = gain;
+            target *= gain;
         }
+        self.envelope.set(target, seconds, sample, rate);
     }
 }

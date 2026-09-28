@@ -196,18 +196,22 @@ fn ffi_reports_optional_drift_status_and_rejects_invalid_configuration() {
         assert_eq!(status.target_frames, 7);
         let mut voice = 0;
         let monitor = |max_ppm, response_seconds, voice: &mut u32| {
-            acacia_audio_input_monitor(
-                id,
-                0,
-                1.0,
-                128,
-                0,
-                0,
-                20,
-                max_ppm,
-                response_seconds,
-                Out::from(voice),
-            )
+            // SAFETY: no concurrency options are passed, so no group is read.
+            unsafe {
+                acacia_audio_input_monitor(
+                    id,
+                    0,
+                    1.0,
+                    128,
+                    0,
+                    0,
+                    20,
+                    max_ppm,
+                    response_seconds,
+                    None,
+                    Out::from(voice),
+                )
+            }
         };
         assert_eq!(monitor(500.0, 3.0, &mut voice), StatusCode::Ok);
         assert_eq!(

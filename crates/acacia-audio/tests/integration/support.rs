@@ -145,6 +145,7 @@ pub fn play(asset: u64, options: Option<&FfiAudioPlayOptions>) -> Result<u32, St
                 None,
                 std::ptr::null(),
                 0,
+                None,
                 out,
             )
         }

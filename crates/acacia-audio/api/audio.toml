@@ -169,6 +169,7 @@ params = [
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "out", type = "*mut u32" },
 ]
 
@@ -185,6 +186,7 @@ params = [
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "dimension", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
@@ -205,6 +207,7 @@ params = [
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
     { name = "out", type = "*mut u32" },
@@ -282,6 +285,7 @@ params = [
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "out", type = "*mut u32" },
 ]
 doc = "Start a live oscillator with ordinary voice controls, scheduling, effects, and routing."
@@ -298,6 +302,7 @@ params = [
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "dimension", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
@@ -318,6 +323,7 @@ params = [
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
     { name = "out", type = "*mut u32" },
@@ -343,6 +349,30 @@ params = [
     { name = "out", type = "*mut AudioOscillatorOptions" },
 ]
 doc = "Read the last accepted oscillator configuration. Non-oscillator voices are rejected."
+
+[[types]]
+name = "AudioConcurrencyGroup"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioConcurrencyGroup"
+web_borrows = [{ pointer = "name", length = "length" }]
+fields = [
+    { name = "name", type = "*const u8" },
+    { name = "length", type = "u32" },
+]
+
+[[types]]
+name = "AudioConcurrencyOptions"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioConcurrencyOptions"
+web_borrows = [{ pointer = "groups", length = "group_count" }]
+fields = [
+    { name = "groups", type = "*const AudioConcurrencyGroup" },
+    { name = "owner", type = "u64" },
+    { name = "group_count", type = "u32" },
+    { name = "protect_from_stealing", type = "u8" },
+]
 
 [[types]]
 name = "AudioPcmStreamOptions"
@@ -384,6 +414,7 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "options", type = "*const AudioPcmStreamOptions" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "out", type = "*mut u64" },
     { name = "voice", type = "*mut u32" },
 ]
@@ -2532,6 +2563,7 @@ params = [
     { name = "latency_ms", type = "u32" },
     { name = "drift_max_ppm", type = "f32" },
     { name = "drift_response_seconds", type = "f32" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "out", type = "*mut u32" },
 ]
 
@@ -3847,6 +3879,7 @@ params = [
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "out", type = "*mut u32" },
 ]
 
@@ -3862,6 +3895,7 @@ params = [
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "dimension", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
@@ -3881,6 +3915,7 @@ params = [
     { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
     { name = "out", type = "*mut u32" },

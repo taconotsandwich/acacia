@@ -1,4 +1,4 @@
-use super::concurrency::Member;
+use super::concurrency::{Member, MemberId, MemberSource};
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, StealingMode};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::Placement;
@@ -28,20 +28,23 @@ impl AudioEvents {
 
     pub(super) fn refresh_concurrency_members(&mut self) {
         let mut concurrency = self.concurrency.lock();
+        let listener = concurrency.listener;
+        concurrency.prune_finished();
         for (id, instance) in &mut self.instances {
-            if let Some(fade) = concurrency.forced_stops.remove(id) {
+            if let Some(fade) = concurrency.forced_stops.remove(&MemberId::Event(*id)) {
                 mark_stopping(instance, fade);
             }
         }
         concurrency.members.retain(|id, _| {
+            let MemberId::Event(id) = id else { return true };
             self.instances.get(id).is_none_or(|instance| {
                 matches!(instance.state, EventState::Playing | EventState::Sustaining)
             })
         });
         for (id, instance) in &self.instances {
-            if let Some(current) = concurrency.members.get_mut(id) {
+            if let Some(current) = concurrency.members.get_mut(&MemberId::Event(*id)) {
                 let order = current.order;
-                *current = member(instance, self.listener_position);
+                *current = member(instance, listener);
                 current.order = order;
             }
         }
@@ -56,7 +59,9 @@ impl AudioEvents {
         let mut playing: Vec<_> = concurrency
             .members
             .iter()
-            .filter(|(_, candidate)| candidate.definition.name == incoming.definition.name)
+            .filter(|(_, candidate)| {
+                candidate.event_name() == Some(incoming.definition.name.as_str())
+            })
             .map(|(id, candidate)| (*id, candidate.order, candidate.volume))
             .collect();
         let mut victims = BTreeMap::new();
@@ -70,19 +75,19 @@ impl AudioEvents {
             }
             victims.insert(playing[0].0, incoming.definition.fade_out);
         }
-        let incoming = member(incoming, self.listener_position);
+        let incoming = member(incoming, concurrency.listener);
         let now = concurrency.clock.current_samples();
         let rate = concurrency.clock.sample_rate();
         let victims = concurrency.plan(&incoming, now, rate, victims)?;
-        concurrency.admit(id, incoming, &victims, now, rate);
+        concurrency.admit(MemberId::Event(id), incoming, &victims, now, rate);
         for (id, fade) in victims {
-            if let Some(victim) = self.instances.get_mut(&id) {
-                mark_stopping(victim, fade);
-            } else {
-                // A command instrument can start an independent event during
-                // its own update. Its reservation still participates in limits.
-                concurrency.forced_stops.insert(id, fade);
+            if let MemberId::Event(event) = id {
+                if let Some(victim) = self.instances.get_mut(&event) {
+                    mark_stopping(victim, fade);
+                    continue;
+                }
             }
+            concurrency.forced_stops.insert(id, fade);
         }
         Ok(())
     }
@@ -93,14 +98,15 @@ impl AudioEvents {
         instance: &mut EventInstance,
     ) {
         let mut concurrency = self.concurrency.lock();
-        if let Some(fade) = concurrency.forced_stops.remove(&id) {
+        let listener = concurrency.listener;
+        if let Some(fade) = concurrency.forced_stops.remove(&MemberId::Event(id)) {
             mark_stopping(instance, fade);
         }
         if !matches!(instance.state, EventState::Playing | EventState::Sustaining) {
-            concurrency.members.remove(&id);
-        } else if let Some(current) = concurrency.members.get_mut(&id) {
+            concurrency.members.remove(&MemberId::Event(id));
+        } else if let Some(current) = concurrency.members.get_mut(&MemberId::Event(id)) {
             let order = current.order;
-            *current = member(instance, self.listener_position);
+            *current = member(instance, listener);
             current.order = order;
         }
     }
@@ -123,7 +129,11 @@ fn member(instance: &EventInstance, listener: glam::Vec3) -> Member {
             _ => instance.position,
         });
     Member {
-        definition: Arc::clone(&instance.definition),
+        source: MemberSource::Event(Arc::clone(&instance.definition)),
+        priority: instance.definition.priority,
+        protected: false,
+        monitor: None,
+        position,
         owner: instance.concurrency_owner,
         order: 0,
         volume: (f64::from(instance.volume) * f64::from(instance.inherited.volume))
@@ -146,8 +156,8 @@ impl Drop for AudioEvents {
     fn drop(&mut self) {
         let mut concurrency = self.concurrency.lock();
         for id in self.instances.keys() {
-            concurrency.members.remove(id);
-            concurrency.forced_stops.remove(id);
+            concurrency.members.remove(&MemberId::Event(*id));
+            concurrency.forced_stops.remove(&MemberId::Event(*id));
         }
     }
 }

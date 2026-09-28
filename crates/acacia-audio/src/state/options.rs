@@ -20,6 +20,7 @@ pub enum Placement {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayOptions {
+    pub concurrency: crate::ConcurrencyOptions,
     pub time_stretch: crate::TimeStretchOptions,
     pub preset: Option<crate::VoicePreset>,
     pub spatializer: Option<String>,
@@ -47,6 +48,7 @@ pub struct PlayOptions {
 impl Default for PlayOptions {
     fn default() -> Self {
         Self {
+            concurrency: Default::default(),
             time_stretch: Default::default(),
             preset: None,
             bus: BusId(0),

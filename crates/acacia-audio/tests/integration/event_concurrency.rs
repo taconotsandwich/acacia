@@ -1,5 +1,139 @@
 use super::*;
-use acacia_scripting_core::FfiAudioConcurrencySettings;
+use acacia_scripting_core::{
+    FfiAudioConcurrencyGroup, FfiAudioConcurrencyOptions, FfiAudioConcurrencySettings,
+};
+
+#[test]
+fn voice_concurrency_ffi_shares_unicode_groups_full_width_owners_and_protection_with_events() {
+    let (mut world, _receiver) = audio_world();
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 16, 123);
+    world.insert_resource(events);
+    world
+        .resource_mut::<AudioState>()
+        .configure_concurrency(
+            "對話",
+            ConcurrencySettings {
+                limit_to_owner: true,
+                rule: ConcurrencyRule::StopOldest,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let name = "對話".as_bytes();
+    let group = FfiAudioConcurrencyGroup {
+        name: name.as_ptr(),
+        length: name.len() as u32,
+    };
+    let concurrency = FfiAudioConcurrencyOptions {
+        groups: &group,
+        group_count: 1,
+        owner: u64::MAX,
+        protect_from_stealing: 1,
+    };
+    enter_world(&mut world, |_| {
+        let clip = make_audio_handle();
+        let voice = written(|out| {
+            // SAFETY: the spatializer name and the markers are null with zero
+            // lengths, and the concurrency options name one group whose bytes
+            // `name` holds.
+            unsafe {
+                acacia_audio_play(
+                    clip,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    Some(&concurrency),
+                    out,
+                )
+            }
+        })
+        .unwrap();
+        let asset = configured_asset(|definition| definition.concurrency = vec!["對話".into()]);
+        let id = create(asset);
+        assert_eq!(
+            acacia_audio_event_set_concurrency_owner(id, u64::MAX),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_audio_event_start(id, 0, 1),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_event_set_concurrency_owner(id, 0),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
+        assert_eq!(acacia_audio_voice_stop(voice, 0, 0), StatusCode::Ok);
+        release_asset_handle(asset).unwrap();
+        release_asset_handle(clip).unwrap();
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn invalid_concurrency_arrays_fail_before_voice_admission_and_leave_outputs_unchanged() {
+    let (mut world, receiver) = audio_world();
+    let clip = make_audio_handle();
+    let valid = FfiAudioConcurrencyGroup {
+        name: b"group".as_ptr(),
+        length: 5,
+    };
+    let mut groups = [valid, valid];
+    for case in 0..7 {
+        groups[0] = valid;
+        let mut value = FfiAudioConcurrencyOptions {
+            groups: groups.as_ptr(),
+            group_count: 1,
+            owner: 0,
+            protect_from_stealing: 0,
+        };
+        match case {
+            0 => value.group_count = 9,
+            1 => value.groups = std::ptr::null(),
+            2 => value.protect_from_stealing = 2,
+            3 => groups[0].length = 257,
+            4 => groups[0].name = std::ptr::null(),
+            5 => {
+                groups[0] = FfiAudioConcurrencyGroup {
+                    name: b"\xff".as_ptr(),
+                    length: 1,
+                }
+            }
+            _ => value.group_count = 2,
+        }
+        let (status, voice) = enter_world(&mut world, |_| {
+            kept(12345, |out| {
+                // SAFETY: the spatializer name and the markers are null with
+                // zero lengths. `groups` holds two groups, each naming
+                // readable bytes for its length; the null pointers, the
+                // count above 8 and the length above 256 are refused before
+                // anything is read through them.
+                unsafe {
+                    acacia_audio_play(
+                        clip,
+                        None,
+                        std::ptr::null(),
+                        0,
+                        None,
+                        std::ptr::null(),
+                        0,
+                        Some(&value),
+                        out,
+                    )
+                }
+            })
+        })
+        .expect("no world is bound");
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(voice, 12345);
+        assert!(receiver.is_empty());
+        assert_eq!(world.resource::<AudioState>().voice_pool.virtual_count(), 0);
+    }
+    release_asset_handle(clip).unwrap();
+}
 
 #[test]
 fn concurrency_configuration_requires_only_the_audio_engine_and_checks_missing_resources() {

@@ -20,6 +20,7 @@ fn play(handle: u64, out: Out<'_, u32>) -> StatusCode {
             None,
             std::ptr::null(),
             0,
+            None,
             out,
         )
     }

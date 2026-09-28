@@ -50,6 +50,7 @@ public readonly record struct AudioInputDiagnostics(
 /// <summary>How to play the microphone back.</summary>
 public readonly record struct AudioInputMonitorOptions
 {
+    public AudioConcurrencyOptions? Concurrency { get; init; }
     public AudioInputMonitorOptions() { }
 
     /// <summary>The bus the voice plays on, with its effects and meters.</summary>

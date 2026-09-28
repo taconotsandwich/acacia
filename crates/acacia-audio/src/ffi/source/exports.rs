@@ -1,9 +1,11 @@
 use crate::AudioState;
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::{FfiAudioSource, FfiAudioVoicePreset, FfiEntity, StatusCode};
+use acacia_scripting_core::{
+    FfiAudioConcurrencyOptions, FfiAudioSource, FfiAudioVoicePreset, FfiEntity, StatusCode,
+};
 
-use crate::ffi::FfiAudioPlayOptions;
+use crate::ffi::{FfiAudioPlayOptions, event, status_from_audio_error};
 
 #[cfg(feature = "dimension-2d")]
 use super::AudioSource2DDomain;
@@ -27,6 +29,8 @@ pub extern "C" fn acacia_audio_source3d_add(entity: FfiEntity) -> StatusCode {
 /// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
 /// or point to readable storage for their declared counts. `markers_ptr`
 /// points to `markers_len` readable floats, or `markers_len` is 0.
+/// A non-null `concurrency` has a group array that is null or points to
+/// `group_count` readable groups, each naming `length` readable bytes.
 #[cfg(feature = "dimension-3d")]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
@@ -39,6 +43,7 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
     preset: In<'_, FfiAudioVoicePreset>,
     markers_ptr: *const f32,
     markers_len: u32,
+    concurrency: In<'_, FfiAudioConcurrencyOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -58,6 +63,12 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
         Ok(markers) => markers,
         Err(status) => return status,
     };
+    // SAFETY: C# passes the concurrency groups as this export's contract
+    // states.
+    let concurrency = match unsafe { event::concurrency::resolve_options(concurrency) } {
+        Ok(concurrency) => concurrency,
+        Err(error) => return status_from_audio_error(error),
+    };
     audio_source_play::<AudioSource3DDomain>(
         entity,
         asset_handle,
@@ -65,6 +76,7 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
         spatializer,
         preset,
         markers,
+        concurrency,
         out_voice_id,
     )
 }
@@ -151,6 +163,8 @@ pub extern "C" fn acacia_audio_source2d_add(entity: FfiEntity) -> StatusCode {
 /// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
 /// or point to readable storage for their declared counts. `markers_ptr`
 /// points to `markers_len` readable floats, or `markers_len` is 0.
+/// A non-null `concurrency` has a group array that is null or points to
+/// `group_count` readable groups, each naming `length` readable bytes.
 #[cfg(feature = "dimension-2d")]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
@@ -163,6 +177,7 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
     preset: In<'_, FfiAudioVoicePreset>,
     markers_ptr: *const f32,
     markers_len: u32,
+    concurrency: In<'_, FfiAudioConcurrencyOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -182,6 +197,12 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
         Ok(markers) => markers,
         Err(status) => return status,
     };
+    // SAFETY: C# passes the concurrency groups as this export's contract
+    // states.
+    let concurrency = match unsafe { event::concurrency::resolve_options(concurrency) } {
+        Ok(concurrency) => concurrency,
+        Err(error) => return status_from_audio_error(error),
+    };
     audio_source_play::<AudioSource2DDomain>(
         entity,
         asset_handle,
@@ -189,6 +210,7 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
         spatializer,
         preset,
         markers,
+        concurrency,
         out_voice_id,
     )
 }

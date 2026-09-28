@@ -3,14 +3,14 @@
 use core::mem::MaybeUninit;
 
 use acacia_ecs::Resource;
-use acacia_scripting_core::abi::{self, ArgError, Out};
+use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{
     read_resource_optional, write_resource_optional, write_world,
 };
 use acacia_scripting_core::{
-    FfiAudioInputDiagnostics, FfiAudioInputDriftStatus, FfiAudioInputFormat, FfiAudioInputPosition,
-    FfiAudioPcmRead, StatusCode,
+    FfiAudioConcurrencyOptions, FfiAudioInputDiagnostics, FfiAudioInputDriftStatus,
+    FfiAudioInputFormat, FfiAudioInputPosition, FfiAudioPcmRead, StatusCode,
 };
 
 use super::notices::permission_code;
@@ -328,8 +328,13 @@ pub unsafe extern "C" fn acacia_audio_input_get_error(
 
 /// Play the session's microphone on `bus` and write the voice to `out`. A
 /// null `out` is rejected before the monitor starts.
+///
+/// # Safety
+///
+/// A non-null `concurrency` has a group array that is null or points to
+/// `group_count` readable groups, each naming `length` readable bytes.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_input_monitor(
+pub unsafe extern "C" fn acacia_audio_input_monitor(
     session: u64,
     bus: u32,
     volume: f32,
@@ -339,6 +344,7 @@ pub extern "C" fn acacia_audio_input_monitor(
     latency_ms: u32,
     drift_max_ppm: f32,
     drift_response_seconds: f32,
+    concurrency: In<'_, FfiAudioConcurrencyOptions>,
     out: Out<'_, u32>,
 ) -> StatusCode {
     let out = match value::output(out) {
@@ -349,7 +355,14 @@ pub extern "C" fn acacia_audio_input_monitor(
         Ok(fade) => fade,
         Err(error) => return status_from_audio_error(error),
     };
+    // SAFETY: the caller passes the concurrency groups as this export's
+    // contract states.
+    let concurrency = match unsafe { super::event::concurrency::resolve_options(concurrency) } {
+        Ok(options) => options,
+        Err(error) => return status_from_audio_error(error),
+    };
     let options = AudioInputMonitorOptions {
+        concurrency,
         bus: BusId(bus),
         volume,
         priority,

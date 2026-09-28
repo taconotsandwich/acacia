@@ -38,6 +38,8 @@ pub struct AudioSourceKey {
 
 /// Game-side facts about a playing voice that the mixer never reports back.
 pub(crate) struct TrackedVoice {
+    pub(crate) ducking: crate::event::ducking::DuckingState,
+    pub(crate) ducking_sent: f32,
     pub(crate) transition_source: Option<crate::voice::scoring::VirtualVoice>,
     pub(crate) time_stretch: crate::TimeStretchOptions,
     pub(crate) time_stretch_format: Option<(u32, u16)>,
@@ -323,13 +325,20 @@ impl AudioState {
     // A refused command goes back to the caller with its payload intact.
     #[allow(clippy::result_large_err)]
     pub fn try_send(&self, command: AudioCommand) -> Result<(), AudioCommand> {
-        command_sink::send_command(
+        let concurrency = concurrency::ConcurrencyControl::from_command(&command);
+        let result = command_sink::send_command(
             &self.command_tx,
             &self.diagnostics,
             self.runtime_control.as_ref(),
             self.runtime_generation,
             command,
-        )
+        );
+        if result.is_ok()
+            && let Some(concurrency) = concurrency
+        {
+            concurrency.apply(self);
+        }
+        result
     }
 
     pub fn request_stop_all(&self) -> bool {

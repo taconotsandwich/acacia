@@ -2605,18 +2605,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_granular")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_play_granular_native(ulong handle, IntPtr granular, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr @out);
+    private static partial StatusCode acacia_audio_play_granular_native(ulong handle, IntPtr granular, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, IntPtr @out);
 
-    internal static StatusCode acacia_audio_play_granular(ulong handle, IntPtr granular, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr @out)
+    internal static StatusCode acacia_audio_play_granular(ulong handle, IntPtr granular, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_play_granular_native(handle, granular, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, @out);
+            return acacia_audio_play_granular_native(handle, granular, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_play_granular_native(handle, granular, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, @out);
+            return acacia_audio_play_granular_native(handle, granular, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, @out);
         }
         finally
         {
@@ -2628,18 +2628,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_granular_at")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_play_granular_at_native(ulong handle, IntPtr granular, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, byte dimension, float x, float y, float z, IntPtr @out);
+    private static partial StatusCode acacia_audio_play_granular_at_native(ulong handle, IntPtr granular, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, byte dimension, float x, float y, float z, IntPtr @out);
 
-    internal static StatusCode acacia_audio_play_granular_at(ulong handle, IntPtr granular, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, byte dimension, float x, float y, float z, IntPtr @out)
+    internal static StatusCode acacia_audio_play_granular_at(ulong handle, IntPtr granular, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, byte dimension, float x, float y, float z, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_play_granular_at_native(handle, granular, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, dimension, x, y, z, @out);
+            return acacia_audio_play_granular_at_native(handle, granular, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, dimension, x, y, z, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_play_granular_at_native(handle, granular, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, dimension, x, y, z, @out);
+            return acacia_audio_play_granular_at_native(handle, granular, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, dimension, x, y, z, @out);
         }
         finally
         {
@@ -2651,18 +2651,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_granular_attached")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_play_granular_attached_native(ulong handle, IntPtr granular, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, Entity entity, byte dimension, IntPtr @out);
+    private static partial StatusCode acacia_audio_play_granular_attached_native(ulong handle, IntPtr granular, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, Entity entity, byte dimension, IntPtr @out);
 
-    internal static StatusCode acacia_audio_play_granular_attached(ulong handle, IntPtr granular, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, Entity entity, byte dimension, IntPtr @out)
+    internal static StatusCode acacia_audio_play_granular_attached(ulong handle, IntPtr granular, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, Entity entity, byte dimension, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_play_granular_attached_native(handle, granular, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, entity, dimension, @out);
+            return acacia_audio_play_granular_attached_native(handle, granular, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, entity, dimension, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_play_granular_attached_native(handle, granular, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, entity, dimension, @out);
+            return acacia_audio_play_granular_attached_native(handle, granular, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, entity, dimension, @out);
         }
         finally
         {
@@ -2767,18 +2767,18 @@ internal static partial class NativeMethods
     /// <summary>Start a live oscillator with ordinary voice controls, scheduling, effects, and routing.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_oscillator")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_play_oscillator_native(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr @out);
+    private static partial StatusCode acacia_audio_play_oscillator_native(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, IntPtr @out);
 
-    internal static StatusCode acacia_audio_play_oscillator(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr @out)
+    internal static StatusCode acacia_audio_play_oscillator(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_play_oscillator_native(oscillator, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, @out);
+            return acacia_audio_play_oscillator_native(oscillator, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_play_oscillator_native(oscillator, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, @out);
+            return acacia_audio_play_oscillator_native(oscillator, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, @out);
         }
         finally
         {
@@ -2791,18 +2791,18 @@ internal static partial class NativeMethods
     /// <summary>Start a spatial oscillator at a finite world position in dimension 2 or 3.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_oscillator_at")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_play_oscillator_at_native(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, byte dimension, float x, float y, float z, IntPtr @out);
+    private static partial StatusCode acacia_audio_play_oscillator_at_native(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, byte dimension, float x, float y, float z, IntPtr @out);
 
-    internal static StatusCode acacia_audio_play_oscillator_at(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, byte dimension, float x, float y, float z, IntPtr @out)
+    internal static StatusCode acacia_audio_play_oscillator_at(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, byte dimension, float x, float y, float z, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_play_oscillator_at_native(oscillator, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, dimension, x, y, z, @out);
+            return acacia_audio_play_oscillator_at_native(oscillator, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, dimension, x, y, z, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_play_oscillator_at_native(oscillator, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, dimension, x, y, z, @out);
+            return acacia_audio_play_oscillator_at_native(oscillator, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, dimension, x, y, z, @out);
         }
         finally
         {
@@ -2815,18 +2815,18 @@ internal static partial class NativeMethods
     /// <summary>Start an oscillator attached to an entity with a transform in dimension 2 or 3; 0 selects an available dimension.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_oscillator_attached")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_play_oscillator_attached_native(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, Entity entity, byte dimension, IntPtr @out);
+    private static partial StatusCode acacia_audio_play_oscillator_attached_native(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, Entity entity, byte dimension, IntPtr @out);
 
-    internal static StatusCode acacia_audio_play_oscillator_attached(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, Entity entity, byte dimension, IntPtr @out)
+    internal static StatusCode acacia_audio_play_oscillator_attached(IntPtr oscillator, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, Entity entity, byte dimension, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_play_oscillator_attached_native(oscillator, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, entity, dimension, @out);
+            return acacia_audio_play_oscillator_attached_native(oscillator, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, entity, dimension, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_play_oscillator_attached_native(oscillator, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, entity, dimension, @out);
+            return acacia_audio_play_oscillator_attached_native(oscillator, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, entity, dimension, @out);
         }
         finally
         {
@@ -2887,18 +2887,18 @@ internal static partial class NativeMethods
     /// <summary>Create a bounded PCM producer and normal mixer voice.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_pcm_stream_open")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_pcm_stream_open_native(IntPtr options, IntPtr @out, IntPtr voice);
+    private static partial StatusCode acacia_audio_pcm_stream_open_native(IntPtr options, IntPtr concurrency, IntPtr @out, IntPtr voice);
 
-    internal static StatusCode acacia_audio_pcm_stream_open(IntPtr options, IntPtr @out, IntPtr voice)
+    internal static StatusCode acacia_audio_pcm_stream_open(IntPtr options, IntPtr concurrency, IntPtr @out, IntPtr voice)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_pcm_stream_open_native(options, @out, voice);
+            return acacia_audio_pcm_stream_open_native(options, concurrency, @out, voice);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_pcm_stream_open_native(options, @out, voice);
+            return acacia_audio_pcm_stream_open_native(options, concurrency, @out, voice);
         }
         finally
         {
@@ -7488,18 +7488,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_monitor")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_input_monitor_native(ulong session, uint bus, float volume, byte priority, uint fade_ms, byte fade_shape, uint latency_ms, float drift_max_ppm, float drift_response_seconds, IntPtr @out);
+    private static partial StatusCode acacia_audio_input_monitor_native(ulong session, uint bus, float volume, byte priority, uint fade_ms, byte fade_shape, uint latency_ms, float drift_max_ppm, float drift_response_seconds, IntPtr concurrency, IntPtr @out);
 
-    internal static StatusCode acacia_audio_input_monitor(ulong session, uint bus, float volume, byte priority, uint fade_ms, byte fade_shape, uint latency_ms, float drift_max_ppm, float drift_response_seconds, IntPtr @out)
+    internal static StatusCode acacia_audio_input_monitor(ulong session, uint bus, float volume, byte priority, uint fade_ms, byte fade_shape, uint latency_ms, float drift_max_ppm, float drift_response_seconds, IntPtr concurrency, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_monitor_native(session, bus, volume, priority, fade_ms, fade_shape, latency_ms, drift_max_ppm, drift_response_seconds, @out);
+            return acacia_audio_input_monitor_native(session, bus, volume, priority, fade_ms, fade_shape, latency_ms, drift_max_ppm, drift_response_seconds, concurrency, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_monitor_native(session, bus, volume, priority, fade_ms, fade_shape, latency_ms, drift_max_ppm, drift_response_seconds, @out);
+            return acacia_audio_input_monitor_native(session, bus, volume, priority, fade_ms, fade_shape, latency_ms, drift_max_ppm, drift_response_seconds, concurrency, @out);
         }
         finally
         {
@@ -10284,18 +10284,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_source_graph")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_play_source_graph_native(ulong handle, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr @out);
+    private static partial StatusCode acacia_audio_play_source_graph_native(ulong handle, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, IntPtr @out);
 
-    internal static StatusCode acacia_audio_play_source_graph(ulong handle, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr @out)
+    internal static StatusCode acacia_audio_play_source_graph(ulong handle, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_play_source_graph_native(handle, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, @out);
+            return acacia_audio_play_source_graph_native(handle, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_play_source_graph_native(handle, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, @out);
+            return acacia_audio_play_source_graph_native(handle, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, @out);
         }
         finally
         {
@@ -10307,18 +10307,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_source_graph_at")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_play_source_graph_at_native(ulong handle, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, byte dimension, float x, float y, float z, IntPtr @out);
+    private static partial StatusCode acacia_audio_play_source_graph_at_native(ulong handle, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, byte dimension, float x, float y, float z, IntPtr @out);
 
-    internal static StatusCode acacia_audio_play_source_graph_at(ulong handle, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, byte dimension, float x, float y, float z, IntPtr @out)
+    internal static StatusCode acacia_audio_play_source_graph_at(ulong handle, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, byte dimension, float x, float y, float z, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_play_source_graph_at_native(handle, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, dimension, x, y, z, @out);
+            return acacia_audio_play_source_graph_at_native(handle, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, dimension, x, y, z, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_play_source_graph_at_native(handle, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, dimension, x, y, z, @out);
+            return acacia_audio_play_source_graph_at_native(handle, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, dimension, x, y, z, @out);
         }
         finally
         {
@@ -10330,18 +10330,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_source_graph_attached")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_play_source_graph_attached_native(ulong handle, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, Entity entity, byte dimension, IntPtr @out);
+    private static partial StatusCode acacia_audio_play_source_graph_attached_native(ulong handle, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, Entity entity, byte dimension, IntPtr @out);
 
-    internal static StatusCode acacia_audio_play_source_graph_attached(ulong handle, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, Entity entity, byte dimension, IntPtr @out)
+    internal static StatusCode acacia_audio_play_source_graph_attached(ulong handle, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, Entity entity, byte dimension, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_play_source_graph_attached_native(handle, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, entity, dimension, @out);
+            return acacia_audio_play_source_graph_attached_native(handle, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, entity, dimension, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_play_source_graph_attached_native(handle, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, entity, dimension, @out);
+            return acacia_audio_play_source_graph_attached_native(handle, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, entity, dimension, @out);
         }
         finally
         {

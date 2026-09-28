@@ -4,6 +4,8 @@ use super::*;
 mod lifecycle;
 #[path = "concurrency_shared.rs"]
 mod shared;
+#[path = "concurrency_voices.rs"]
+mod voices;
 
 fn event(name: &str, groups: &[&str]) -> AudioEventDefinition {
     let mut definition = definition(Instrument::Programmer {

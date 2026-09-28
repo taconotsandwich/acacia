@@ -3,7 +3,15 @@ use super::*;
 /// Resolves options that set no spatializer name.
 fn resolve(options: &FfiAudioPlayOptions) -> Result<PlayOptions, crate::AudioError> {
     assert_eq!(options.flags & PLAY_OPT_SPATIALIZER, 0);
-    resolve_play_options(Some(options), &[], None, &[], None, false)
+    resolve_play_options(
+        Some(options),
+        &[],
+        None,
+        &[],
+        Default::default(),
+        None,
+        false,
+    )
 }
 
 #[test]
@@ -22,12 +30,23 @@ fn markers_are_copied_and_loop_and_cue_options_are_validated() {
         loop_end: (1 << 32) + 10,
         ..Default::default()
     };
-    let resolved = resolve_play_options(Some(&ffi), &[], None, &positions, None, false).unwrap();
+    let resolve_with = |ffi: &FfiAudioPlayOptions, markers: &[f32]| {
+        resolve_play_options(
+            Some(ffi),
+            &[],
+            None,
+            markers,
+            Default::default(),
+            None,
+            false,
+        )
+    };
+    let resolved = resolve_with(&ffi, &positions).unwrap();
     positions.fill(f32::NAN);
     assert_eq!(resolved.marker_positions, [0.25, 0.5]);
     assert!(!resolved.use_clip_markers);
     assert_eq!(resolved.loop_region, Some(ffi.loop_start..ffi.loop_end));
-    assert!(resolve_play_options(Some(&ffi), &[], None, &positions, None, false).is_err());
+    assert!(resolve_with(&ffi, &positions).is_err());
     let many = [0.0; 4097];
     // SAFETY: `many` holds 4097 readable floats.
     assert!(unsafe { marker_positions(many.as_ptr(), 4097) }.is_err());

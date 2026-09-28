@@ -81,7 +81,7 @@ impl AudioEvents {
         seconds: f32,
         mut position: impl FnMut(Placement) -> Option<glam::Vec3>,
     ) {
-        self.listener_position = listener.position;
+        self.concurrency.lock().update_listener(listener.position);
         for instance in self.instances.values_mut() {
             let Some(location) = instance.placement.and_then(&mut position) else {
                 instance.builtins = [0.0; 4];

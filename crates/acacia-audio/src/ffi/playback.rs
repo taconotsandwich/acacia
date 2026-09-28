@@ -8,7 +8,7 @@ use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::{FfiAudioVoicePreset, StatusCode};
+use acacia_scripting_core::{FfiAudioConcurrencyOptions, FfiAudioVoicePreset, StatusCode};
 
 use super::{
     FfiAudioPlayOptions, marker_positions, resolve_audio_clip_handle, resolve_play_options,
@@ -23,6 +23,8 @@ use super::{
 /// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
 /// or point to readable storage for their declared counts. `markers_ptr`
 /// points to `markers_len` readable floats, or `markers_len` is 0.
+/// A non-null `concurrency` has a group array that is null or points to
+/// `group_count` readable groups, each naming `length` readable bytes.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play(
@@ -33,6 +35,7 @@ pub unsafe extern "C" fn acacia_audio_play(
     preset: In<'_, FfiAudioVoicePreset>,
     markers_ptr: *const f32,
     markers_len: u32,
+    concurrency: In<'_, FfiAudioConcurrencyOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -55,17 +58,30 @@ pub unsafe extern "C" fn acacia_audio_play(
         Ok(markers) => markers,
         Err(status) => return status,
     };
+    // SAFETY: C# passes the concurrency groups as this export's contract
+    // states.
+    let concurrency = match unsafe { super::event::concurrency::resolve_options(concurrency) } {
+        Ok(concurrency) => concurrency,
+        Err(error) => return status_from_audio_error(error),
+    };
     let clip = match resolve_audio_clip_handle(asset_handle) {
         Ok(clip) => clip,
         Err(status) => return status,
     };
 
     match with_world_mut(|world| {
-        let resolved =
-            match resolve_play_options(options, spatializer, preset, markers, None, false) {
-                Ok(options) => options,
-                Err(error) => return status_from_audio_error(error),
-            };
+        let resolved = match resolve_play_options(
+            options,
+            spatializer,
+            preset,
+            markers,
+            concurrency,
+            None,
+            false,
+        ) {
+            Ok(options) => options,
+            Err(error) => return status_from_audio_error(error),
+        };
         match world.resource_mut::<AudioState>().play(&clip, &resolved) {
             Ok(voice_id) => {
                 out_voice_id.write(voice_id.0);
@@ -83,6 +99,7 @@ pub unsafe extern "C" fn acacia_audio_play(
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+#[allow(clippy::too_many_arguments)]
 fn play_spatial_audio_at(
     asset_handle: u64,
     placement: Placement,
@@ -90,6 +107,7 @@ fn play_spatial_audio_at(
     spatializer: &[u8],
     preset: Option<crate::VoicePreset>,
     markers: &[f32],
+    concurrency: crate::ConcurrencyOptions,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -101,11 +119,18 @@ fn play_spatial_audio_at(
     };
 
     match with_world_mut(|world| {
-        let mut resolved =
-            match resolve_play_options(options, spatializer, preset, markers, None, true) {
-                Ok(options) => options,
-                Err(error) => return status_from_audio_error(error),
-            };
+        let mut resolved = match resolve_play_options(
+            options,
+            spatializer,
+            preset,
+            markers,
+            concurrency,
+            None,
+            true,
+        ) {
+            Ok(options) => options,
+            Err(error) => return status_from_audio_error(error),
+        };
         resolved.placement = Some(placement);
         match world.resource_mut::<AudioState>().play(&clip, &resolved) {
             Ok(voice_id) => {
@@ -131,6 +156,8 @@ fn play_spatial_audio_at(
 /// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
 /// or point to readable storage for their declared counts. `markers_ptr`
 /// points to `markers_len` readable floats, or `markers_len` is 0.
+/// A non-null `concurrency` has a group array that is null or points to
+/// `group_count` readable groups, each naming `length` readable bytes.
 #[cfg(feature = "dimension-3d")]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
@@ -143,6 +170,7 @@ pub unsafe extern "C" fn acacia_audio_play_at(
     preset: In<'_, FfiAudioVoicePreset>,
     markers_ptr: *const f32,
     markers_len: u32,
+    concurrency: In<'_, FfiAudioConcurrencyOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -162,6 +190,12 @@ pub unsafe extern "C" fn acacia_audio_play_at(
         Ok(markers) => markers,
         Err(status) => return status,
     };
+    // SAFETY: C# passes the concurrency groups as this export's contract
+    // states.
+    let concurrency = match unsafe { super::event::concurrency::resolve_options(concurrency) } {
+        Ok(concurrency) => concurrency,
+        Err(error) => return status_from_audio_error(error),
+    };
     play_spatial_audio_at(
         asset_handle,
         Placement::At3D(glam::Vec3::new(position.x, position.y, position.z)),
@@ -169,6 +203,7 @@ pub unsafe extern "C" fn acacia_audio_play_at(
         spatializer,
         preset,
         markers,
+        concurrency,
         out_voice_id,
     )
 }
@@ -181,6 +216,8 @@ pub unsafe extern "C" fn acacia_audio_play_at(
 /// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
 /// or point to readable storage for their declared counts. `markers_ptr`
 /// points to `markers_len` readable floats, or `markers_len` is 0.
+/// A non-null `concurrency` has a group array that is null or points to
+/// `group_count` readable groups, each naming `length` readable bytes.
 #[cfg(feature = "dimension-2d")]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
@@ -193,6 +230,7 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
     preset: In<'_, FfiAudioVoicePreset>,
     markers_ptr: *const f32,
     markers_len: u32,
+    concurrency: In<'_, FfiAudioConcurrencyOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -212,6 +250,12 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
         Ok(markers) => markers,
         Err(status) => return status,
     };
+    // SAFETY: C# passes the concurrency groups as this export's contract
+    // states.
+    let concurrency = match unsafe { super::event::concurrency::resolve_options(concurrency) } {
+        Ok(concurrency) => concurrency,
+        Err(error) => return status_from_audio_error(error),
+    };
     play_spatial_audio_at(
         asset_handle,
         Placement::At2D(glam::Vec2::new(position.x, position.y)),
@@ -219,6 +263,7 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
         spatializer,
         preset,
         markers,
+        concurrency,
         out_voice_id,
     )
 }

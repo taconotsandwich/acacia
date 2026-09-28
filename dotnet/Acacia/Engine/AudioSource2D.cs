@@ -44,6 +44,7 @@ public sealed partial class AudioSource2D : Component2D
                 scope.Preset,
                 scope.MarkerPositions,
                 scope.MarkerCount,
+                scope.Concurrency,
                 (nint)(&voiceId));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio source 2D play failed", status));

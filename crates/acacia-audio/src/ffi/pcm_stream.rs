@@ -1,7 +1,9 @@
 use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_resource_optional;
-use acacia_scripting_core::{FfiAudioPcmStreamOptions, FfiAudioPcmStreamStatus, StatusCode};
+use acacia_scripting_core::{
+    FfiAudioConcurrencyOptions, FfiAudioPcmStreamOptions, FfiAudioPcmStreamStatus, StatusCode,
+};
 
 use super::{status_from_audio_error, value};
 use crate::pcm::ManagedSubscriptions;
@@ -35,9 +37,14 @@ fn change<T>(
     .map_err(status_from_audio_error)
 }
 
+/// # Safety
+///
+/// A non-null `concurrency` has a group array that is null or points to
+/// `group_count` readable groups, each naming `length` readable bytes.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_pcm_stream_open(
+pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
     options: In<'_, FfiAudioPcmStreamOptions>,
+    concurrency: In<'_, FfiAudioConcurrencyOptions>,
     out: Out<'_, u64>,
     voice: Out<'_, u32>,
 ) -> StatusCode {
@@ -56,7 +63,14 @@ pub extern "C" fn acacia_audio_pcm_stream_open(
         Ok(fade) => fade,
         Err(error) => return status_from_audio_error(error),
     };
+    // SAFETY: the caller passes the concurrency groups as this export's
+    // contract states.
+    let concurrency = match unsafe { super::event::concurrency::resolve_options(concurrency) } {
+        Ok(options) => options,
+        Err(error) => return status_from_audio_error(error),
+    };
     let options = AudioPcmStreamOptions {
+        concurrency,
         sample_rate: options.sample_rate,
         channels: options.channels,
         latency_ms: options.latency_ms,

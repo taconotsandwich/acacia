@@ -24,7 +24,7 @@ use crate::ffi::{
     acacia_audio_input_stop, acacia_audio_input_stop_monitor,
 };
 
-const RATE: u32 = 48_000;
+pub(super) const RATE: u32 = 48_000;
 const RING_FRAMES: usize = 4_800;
 
 fn read_sentinel() -> FfiAudioPcmRead {
@@ -127,18 +127,22 @@ pub(super) fn monitor_with(
     latency_ms: u32,
     voice: &mut u32,
 ) -> StatusCode {
-    acacia_audio_input_monitor(
-        session,
-        0,
-        volume,
-        128,
-        0,
-        fade_shape,
-        latency_ms,
-        1000.0,
-        2.0,
-        Out::from(voice),
-    )
+    // SAFETY: no concurrency options are passed, so no group is read.
+    unsafe {
+        acacia_audio_input_monitor(
+            session,
+            0,
+            volume,
+            128,
+            0,
+            fade_shape,
+            latency_ms,
+            1000.0,
+            2.0,
+            None,
+            Out::from(voice),
+        )
+    }
 }
 
 fn idle_format() -> FfiAudioInputFormat {

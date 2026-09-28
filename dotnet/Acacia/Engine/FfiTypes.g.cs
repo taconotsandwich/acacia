@@ -87,6 +87,22 @@ internal struct FfiAudioOscillatorOptions
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioConcurrencyGroup
+{
+    public IntPtr Name;
+    public uint Length;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioConcurrencyOptions
+{
+    public IntPtr Groups;
+    public ulong Owner;
+    public uint GroupCount;
+    public byte ProtectFromStealing;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioPcmStreamOptions
 {
     public uint SampleRate;

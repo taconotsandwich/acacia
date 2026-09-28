@@ -132,6 +132,7 @@ pub(super) fn audio_source_add<D: AudioSourceFfiDomain>(entity: FfiEntity) -> St
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     entity: FfiEntity,
     asset_handle: u64,
@@ -139,6 +140,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     spatializer: &[u8],
     preset: Option<crate::VoicePreset>,
     markers: &[f32],
+    concurrency: crate::ConcurrencyOptions,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -196,6 +198,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             spatializer,
             preset,
             markers,
+            concurrency,
             Some(&component_defaults),
             true,
         ) {

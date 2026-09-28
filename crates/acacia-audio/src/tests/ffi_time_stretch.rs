@@ -117,6 +117,9 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
 
 #[test]
 fn playback_time_stretch_options_have_explicit_flags_and_validate_the_quality() {
+    let resolve = |ffi: &FfiAudioPlayOptions| {
+        resolve_play_options(Some(ffi), &[], None, &[], Default::default(), None, false)
+    };
     let mut ffi = FfiAudioPlayOptions {
         flags: 1 << 15,
         tempo: 1.5,
@@ -124,7 +127,7 @@ fn playback_time_stretch_options_have_explicit_flags_and_validate_the_quality() 
         time_stretch_quality: 2,
         ..Default::default()
     };
-    let options = resolve_play_options(Some(&ffi), &[], None, &[], None, false).unwrap();
+    let options = resolve(&ffi).unwrap();
     assert_eq!(
         options.time_stretch,
         TimeStretchOptions {
@@ -134,12 +137,10 @@ fn playback_time_stretch_options_have_explicit_flags_and_validate_the_quality() 
         }
     );
     ffi.time_stretch_quality = 255;
-    assert!(resolve_play_options(Some(&ffi), &[], None, &[], None, false).is_err());
+    assert!(resolve(&ffi).is_err());
     ffi.flags = 0;
     assert_eq!(
-        resolve_play_options(Some(&ffi), &[], None, &[], None, false)
-            .unwrap()
-            .time_stretch,
+        resolve(&ffi).unwrap().time_stretch,
         TimeStretchOptions::default()
     );
 }
@@ -154,20 +155,28 @@ fn source_processing_defaults_can_be_overridden_with_explicit_unity_options() {
         },
         ..Default::default()
     };
-    let inherited = resolve_play_options(None, &[], None, &[], Some(&source), false).unwrap();
+    let resolve = |options: Option<&FfiAudioPlayOptions>| {
+        resolve_play_options(
+            options,
+            &[],
+            None,
+            &[],
+            Default::default(),
+            Some(&source),
+            false,
+        )
+    };
+    let inherited = resolve(None).unwrap();
     assert_eq!(inherited.time_stretch, source.time_stretch);
     let mut explicit = FfiAudioPlayOptions::default();
     assert_eq!(
-        resolve_play_options(Some(&explicit), &[], None, &[], Some(&source), false)
-            .unwrap()
-            .time_stretch,
+        resolve(Some(&explicit)).unwrap().time_stretch,
         source.time_stretch
     );
     explicit.flags = 1 << 15;
     explicit.tempo = 1.0;
     explicit.time_stretch_quality = 1;
-    let override_options =
-        resolve_play_options(Some(&explicit), &[], None, &[], Some(&source), false).unwrap();
+    let override_options = resolve(Some(&explicit)).unwrap();
     assert_eq!(override_options.time_stretch, TimeStretchOptions::default());
     assert_eq!(source.time_stretch.tempo, 0.75);
 }

@@ -24,6 +24,7 @@ const RING_LATENCY_FACTOR: u32 = 4;
 /// How to play the microphone back.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AudioInputMonitorOptions {
+    pub concurrency: crate::ConcurrencyOptions,
     /// The bus the voice plays on, with its effects and meters.
     pub bus: BusId,
     pub volume: f32,
@@ -41,6 +42,7 @@ pub struct AudioInputMonitorOptions {
 impl Default for AudioInputMonitorOptions {
     fn default() -> Self {
         Self {
+            concurrency: Default::default(),
             bus: BusId(0),
             volume: 1.0,
             priority: 128,
@@ -113,6 +115,8 @@ impl SessionState {
         let (voice, status) = audio.play_stream(
             consumer,
             StreamPlay {
+                retiring: capture.monitor.as_ref().map(|monitor| monitor.voice),
+                concurrency: options.concurrency.clone(),
                 bus: options.bus,
                 volume: options.volume,
                 priority: options.priority,

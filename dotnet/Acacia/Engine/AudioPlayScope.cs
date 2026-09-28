@@ -6,13 +6,15 @@ namespace Acacia.Engine;
 
 /// <summary>
 /// Owns the native arguments of one play call: the options struct and the
-/// spatializer name, voice preset and marker positions passed beside it.
+/// spatializer name, voice preset, marker positions and concurrency options
+/// passed beside it.
 /// </summary>
 internal sealed class AudioPlayScope : IDisposable
 {
     private PinnedHandle spatializer;
     private PinnedHandle markers;
     private AudioPresetScope? preset;
+    private AudioConcurrencyScope? concurrency;
     private AudioSchedule? schedule;
     internal FfiAudioPlayOptions Value { get; private set; }
     internal IntPtr SpatializerName { get; private set; }
@@ -20,6 +22,7 @@ internal sealed class AudioPlayScope : IDisposable
     internal IntPtr Preset => preset?.Pointer ?? IntPtr.Zero;
     internal IntPtr MarkerPositions { get; private set; }
     internal uint MarkerCount { get; private set; }
+    internal IntPtr Concurrency => concurrency?.Pointer ?? IntPtr.Zero;
 
     internal AudioPlayScope(in AudioPlayOptions options)
     {
@@ -48,6 +51,7 @@ internal sealed class AudioPlayScope : IDisposable
                 MarkerCount = (uint)positions.Length;
             }
             preset = new AudioPresetScope(options.Preset);
+            concurrency = new AudioConcurrencyScope(options.Concurrency);
         }
         catch
         {
@@ -60,6 +64,8 @@ internal sealed class AudioPlayScope : IDisposable
     {
         preset?.Dispose();
         preset = null;
+        concurrency?.Dispose();
+        concurrency = null;
         if (markers.IsAllocated) markers.Free();
         if (spatializer.IsAllocated) spatializer.Free();
         Value = default;

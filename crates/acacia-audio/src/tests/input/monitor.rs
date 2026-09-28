@@ -18,6 +18,58 @@ const BLOCK: usize = 96;
 /// Frames the test ring holds at the device rate.
 const RING_FRAMES: usize = 4_800;
 
+#[test]
+fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
+    let mut rig = rig(RATE, 1);
+    rig.audio
+        .configure_concurrency(
+            "live",
+            crate::ConcurrencySettings {
+                rule: crate::ConcurrencyRule::StopOldest,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let concurrency = crate::ConcurrencyOptions {
+        groups: vec!["live".into()],
+        protected: true,
+        ..Default::default()
+    };
+    let options = AudioInputMonitorOptions {
+        concurrency: concurrency.clone(),
+        ..Default::default()
+    };
+    let first = rig.input.monitor(&mut rig.audio, &options).unwrap();
+    rig.apply_commands();
+    assert!(
+        rig.audio
+            .play_pcm_stream(crate::AudioPcmStreamOptions {
+                concurrency: crate::ConcurrencyOptions {
+                    protected: false,
+                    ..concurrency.clone()
+                },
+                ..Default::default()
+            })
+            .is_err()
+    );
+    assert_eq!(rig.input.monitor_voice(), Some(first));
+    let second = rig.input.monitor(&mut rig.audio, &options).unwrap();
+    assert_ne!(first, second);
+    rig.apply_commands();
+    assert!(rig.audio.remove_concurrency("live").is_err());
+    rig.input.stop_monitor(&mut rig.audio, Fade::NONE).unwrap();
+    rig.apply_commands();
+    let stream = rig
+        .audio
+        .play_pcm_stream(crate::AudioPcmStreamOptions {
+            concurrency,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_ne!(stream.voice(), second);
+    assert!(rig.input.is_capturing());
+}
+
 /// The game side, the device callback, and the mixer of one capture.
 pub(super) struct Rig {
     pub(super) input: AudioInputSession,

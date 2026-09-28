@@ -3,8 +3,9 @@ use crate::{
     VoiceMonitor,
 };
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct AudioPcmStreamOptions {
+    pub concurrency: crate::ConcurrencyOptions,
     pub sample_rate: u32,
     pub channels: u16,
     /// Ring capacity in milliseconds. Playback starts when a quarter is full,
@@ -19,6 +20,7 @@ pub struct AudioPcmStreamOptions {
 impl Default for AudioPcmStreamOptions {
     fn default() -> Self {
         Self {
+            concurrency: Default::default(),
             sample_rate: 48_000,
             channels: 2,
             latency_ms: 120,
@@ -32,6 +34,7 @@ impl Default for AudioPcmStreamOptions {
 
 impl AudioPcmStreamOptions {
     pub fn validate(&self) -> Result<(), AudioError> {
+        self.concurrency.validate()?;
         let samples = u64::from(self.sample_rate) * u64::from(self.latency_ms);
         let samples = samples
             .div_ceil(1000)

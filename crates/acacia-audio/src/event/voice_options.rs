@@ -24,6 +24,7 @@ impl EventVoiceOptions {
             .clamp(1.0 / 16.0, 4.0);
         let time_stretch = self.time_stretch;
         PlayOptions {
+            concurrency: Default::default(),
             time_stretch,
             preset: Some(crate::VoicePreset {
                 effects: instance.effects.clone(),

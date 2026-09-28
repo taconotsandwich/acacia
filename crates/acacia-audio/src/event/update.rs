@@ -1,3 +1,4 @@
+use super::concurrency::MemberId;
 use super::instance::{AudioEventId, EventInstance, EventState, EventVoice};
 use super::notices::AudioNotice;
 use super::runtime::AudioEvents;
@@ -420,8 +421,8 @@ impl AudioEvents {
     pub(super) fn finish_instance(&mut self, id: AudioEventId, instance: &mut EventInstance) {
         {
             let mut concurrency = self.concurrency.lock();
-            concurrency.members.remove(&id);
-            concurrency.forced_stops.remove(&id);
+            concurrency.members.remove(&MemberId::Event(id));
+            concurrency.forced_stops.remove(&MemberId::Event(id));
         }
         instance.state = EventState::Stopped;
         if let Some(observation) = instance

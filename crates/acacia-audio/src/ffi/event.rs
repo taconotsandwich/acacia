@@ -7,7 +7,7 @@ use acacia_scripting_core::assets::loaded_asset;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 
-mod concurrency;
+pub(super) mod concurrency;
 mod effects;
 mod modulation;
 mod nested;

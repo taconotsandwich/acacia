@@ -2,6 +2,7 @@ namespace Acacia.Engine;
 
 public readonly record struct AudioPcmStreamOptions
 {
+    public AudioConcurrencyOptions? Concurrency { get; init; }
     public AudioPcmStreamOptions() { }
     public uint SampleRate { get; init; } = 48_000;
     public ushort Channels { get; init; } = 2;
@@ -104,9 +105,10 @@ public static partial class Audio
     {
         AudioPcmStreamOptions resolved = options ?? new AudioPcmStreamOptions();
         FfiAudioPcmStreamOptions native = resolved.ToNative();
+        using var concurrency = new AudioConcurrencyScope(resolved.Concurrency);
         ulong handle;
         uint voice;
-        AudioInterop.Check(NativeMethods.acacia_audio_pcm_stream_open((IntPtr)(&native), (IntPtr)(&handle), (IntPtr)(&voice)), "PCM stream creation failed");
+        AudioInterop.Check(NativeMethods.acacia_audio_pcm_stream_open((IntPtr)(&native), concurrency.Pointer, (IntPtr)(&handle), (IntPtr)(&voice)), "PCM stream creation failed");
         return new AudioPcmStream(handle, voice, resolved);
     }
 }

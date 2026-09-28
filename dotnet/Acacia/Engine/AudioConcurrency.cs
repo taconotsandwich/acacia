@@ -1,4 +1,71 @@
+using System.Runtime.InteropServices;
+using PinnedHandle = System.Runtime.InteropServices.GCHandle;
+
 namespace Acacia.Engine;
+
+public readonly record struct AudioConcurrencyOptions
+{
+    public IReadOnlyList<string>? Groups { get; init; }
+    public ulong Owner { get; init; }
+    /// <summary>Count toward group limits but exclude this playback from stealing candidates.</summary>
+    public bool Protected { get; init; }
+
+    internal byte[][] CopyNames()
+    {
+        string[] groups = Groups?.ToArray() ?? [];
+        if (groups.Length > 8) throw new ArgumentOutOfRangeException(nameof(Groups));
+        var unique = new HashSet<string>(StringComparer.Ordinal);
+        var names = new byte[groups.Length][];
+        for (int i = 0; i < groups.Length; i++)
+        {
+            names[i] = Audio.ConcurrencyName(groups[i]);
+            if (!unique.Add(groups[i])) throw new ArgumentException("Duplicate concurrency group", nameof(Groups));
+        }
+        return names;
+    }
+}
+
+internal sealed class AudioConcurrencyScope : IDisposable
+{
+    private readonly List<PinnedHandle> pins = [];
+    internal IntPtr Pointer { get; private set; }
+
+    internal AudioConcurrencyScope(AudioConcurrencyOptions? options)
+    {
+        if (options is not { } value) return;
+        try
+        {
+            byte[][] names = value.CopyNames();
+            var groups = new FfiAudioConcurrencyGroup[names.Length];
+            for (int i = 0; i < names.Length; i++)
+                groups[i] = new FfiAudioConcurrencyGroup { Name = Pin(names[i]), Length = (uint)names[i].Length };
+            Pointer = Pin(new[] { new FfiAudioConcurrencyOptions {
+                Groups = groups.Length == 0 ? IntPtr.Zero : Pin(groups),
+                GroupCount = (uint)groups.Length, Owner = value.Owner,
+                ProtectFromStealing = value.Protected ? (byte)1 : (byte)0,
+            } });
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    private IntPtr Pin<T>(T[] values) where T : struct
+    {
+        PinnedHandle handle = PinnedHandle.Alloc(values, GCHandleType.Pinned);
+        pins.Add(handle);
+        return handle.AddrOfPinnedObject();
+    }
+
+    public void Dispose()
+    {
+        foreach (PinnedHandle handle in pins) handle.Free();
+        pins.Clear();
+        Pointer = IntPtr.Zero;
+    }
+}
 
 public enum AudioConcurrencyRule : byte
 {
@@ -86,7 +153,7 @@ public readonly record struct AudioConcurrencySettings
 
 public static partial class Audio
 {
-    /// <summary>Configure a shared event limit. Active groups cannot be changed. At most 64 groups and 4,096 pending owner cooldowns are supported.</summary>
+    /// <summary>Configure a shared voice and event limit. Active groups cannot be changed. At most 64 groups and 4,096 pending owner cooldowns are supported.</summary>
     public static unsafe void ConfigureConcurrency(string name, AudioConcurrencySettings settings)
     {
         byte[] bytes = ConcurrencyName(name);
@@ -114,7 +181,7 @@ public static partial class Audio
             AudioInterop.Check(NativeMethods.acacia_audio_remove_concurrency((IntPtr)data, bytes.Length), "Concurrency removal failed");
     }
 
-    private static byte[] ConcurrencyName(string name)
+    internal static byte[] ConcurrencyName(string name)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         if (bytes.Length > 256) throw new ArgumentOutOfRangeException(nameof(name));

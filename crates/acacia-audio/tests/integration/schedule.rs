@@ -46,6 +46,7 @@ fn play_kept(asset: u64, options: &FfiAudioPlayOptions) -> (StatusCode, u32) {
                 None,
                 std::ptr::null(),
                 0,
+                None,
                 out,
             )
         }

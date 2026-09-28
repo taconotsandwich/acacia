@@ -8,7 +8,7 @@ mod command;
 mod command_runtime;
 pub(crate) mod concurrency;
 mod concurrency_runtime;
-mod ducking;
+pub(crate) mod ducking;
 pub use ducking::{ConcurrencyDucking, DuckingMode};
 pub mod definition;
 mod effects;
@@ -46,7 +46,7 @@ pub use runtime::AudioEvents;
 
 pub use automation::{Automation, AutomationTarget};
 pub use command::EventCommand;
-pub use concurrency::{ConcurrencyRule, ConcurrencySettings};
+pub use concurrency::{ConcurrencyOptions, ConcurrencyRule, ConcurrencySettings};
 pub use definition::{AudioEventDefinition, AudioEventLoader, StealingMode};
 pub use instrument::{EventLayer, Instrument, SelectionMode};
 pub use parameter::{BuiltinParameter, ParameterDefinition, ParameterFlags, ParameterKind};

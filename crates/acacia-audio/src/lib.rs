@@ -58,7 +58,7 @@ mod test_effect;
 #[path = "tests/codec_reference.rs"]
 mod codec_reference;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct VoiceId(pub u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -114,11 +114,11 @@ pub use error::AudioError;
 pub use event::{
     ActiveSnapshot, AudioEventDefinition, AudioEventId, AudioEvents, AudioNotice, Automation,
     AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, ConcurrencyDucking,
-    ConcurrencyRule, ConcurrencySettings, DuckingMode, EffectParamMix, EventCommand, EventInstance,
-    EventLayer, EventState, EventTransition, Instrument, Marker, ParameterDefinition,
-    ParameterFlags, ParameterKind, Region, SelectionMode, SnapshotData, StealingMode, Timeline,
-    TimelineAction, TransitionCondition, TransitionDestination, TransitionLatePolicy,
-    TransitionPhase, TransitionStatus, blend,
+    ConcurrencyOptions, ConcurrencyRule, ConcurrencySettings, DuckingMode, EffectParamMix,
+    EventCommand, EventInstance, EventLayer, EventState, EventTransition, Instrument, Marker,
+    ParameterDefinition, ParameterFlags, ParameterKind, Region, SelectionMode, SnapshotData,
+    StealingMode, Timeline, TimelineAction, TransitionCondition, TransitionDestination,
+    TransitionLatePolicy, TransitionPhase, TransitionStatus, blend,
 };
 #[cfg(all(not(test), target_os = "android"))]
 pub use input::set_android_activity;

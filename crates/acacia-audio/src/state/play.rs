@@ -34,12 +34,27 @@ impl AudioState {
         source: StartSource<'_>,
         options: &PlayOptions,
     ) -> Result<VoiceId, AudioError> {
-        self.play_source_with_gate(
-            source,
-            options,
-            false,
-            crate::command::DuckingRamp::default(),
-        )
+        options.concurrency.validate()?;
+        self.reconcile_voices();
+        let mut prepared = self.prepare_source(source, options, false)?;
+        match self.send_concurrent_start(
+            prepared.allocation.id,
+            prepared.command.take().expect("prepared voice"),
+            &options.concurrency,
+            None,
+        ) {
+            Ok(ducking) => {
+                prepared.tracked.ducking_sent = ducking.envelope.target;
+                prepared.tracked.ducking = ducking;
+                let id = self.accept_voice(prepared, options);
+                self.refresh_voice_concurrency();
+                Ok(id)
+            }
+            Err(error) => {
+                self.voice_pool.rollback(prepared.allocation);
+                Err(error)
+            }
+        }
     }
 
     pub(crate) fn play_event_voice(
@@ -105,6 +120,7 @@ impl AudioState {
     }
 
     pub fn stop(&mut self, voice_id: VoiceId, fade: Fade) -> Result<(), AudioError> {
+        fade.validate()?;
         self.send_control(AudioCommand::StopVoice { voice_id, fade })?;
         if let Some(voice) = self.find_voice_mut(voice_id) {
             voice.state = if fade.seconds > 0.0 {

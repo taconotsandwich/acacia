@@ -134,6 +134,8 @@ fn live_pcm_voices_drain_effect_tails_after_the_producer_finishes() {
         .play_stream(
             consumer,
             crate::state::stream::StreamPlay {
+                retiring: None,
+                concurrency: Default::default(),
                 bus: BusId(0),
                 volume: 1.0,
                 priority: 128,

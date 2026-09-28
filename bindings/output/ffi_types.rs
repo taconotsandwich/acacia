@@ -111,6 +111,22 @@ pub struct FfiAudioOscillatorOptions {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioConcurrencyGroup {
+    pub name: *const u8,
+    pub length: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioConcurrencyOptions {
+    pub groups: *const FfiAudioConcurrencyGroup,
+    pub owner: u64,
+    pub group_count: u32,
+    pub protect_from_stealing: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioPcmStreamOptions {
     pub sample_rate: u32,
     pub latency_ms: u32,

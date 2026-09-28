@@ -99,10 +99,10 @@ public static partial class Audio
         ulong handle = graph.Handle;
         uint voice;
         StatusCode status = attached is { } entity
-            ? NativeMethods.acacia_audio_play_source_graph_attached(handle, (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, entity.Inner, dimension, (IntPtr)(&voice))
+            ? NativeMethods.acacia_audio_play_source_graph_attached(handle, (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, entity.Inner, dimension, (IntPtr)(&voice))
             : dimension != 0
-                ? NativeMethods.acacia_audio_play_source_graph_at(handle, (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, dimension, position.X, position.Y, position.Z, (IntPtr)(&voice))
-                : NativeMethods.acacia_audio_play_source_graph(handle, (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, (IntPtr)(&voice));
+                ? NativeMethods.acacia_audio_play_source_graph_at(handle, (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, dimension, position.X, position.Y, position.Z, (IntPtr)(&voice))
+                : NativeMethods.acacia_audio_play_source_graph(handle, (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, (IntPtr)(&voice));
         GC.KeepAlive(graph);
         AudioInterop.Check(status, "Source graph playback failed");
         return new AudioVoice(voice);

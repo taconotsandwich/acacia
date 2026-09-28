@@ -84,12 +84,13 @@ pub(crate) unsafe fn marker_positions<'a>(
 /// They are read only when `options` sets the spatializer flag. `preset` is
 /// the voice preset the play call passed beside `options`, if any, and
 /// `markers` the marker positions it passed, which replace the clip's cues
-/// when there are any.
+/// when there are any. `concurrency` holds the groups it passed.
 pub(crate) fn resolve_play_options(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer: &[u8],
     preset: Option<crate::VoicePreset>,
     markers: &[f32],
+    concurrency: crate::ConcurrencyOptions,
     defaults: Option<&AudioSourceSettings>,
     force_spatial: bool,
 ) -> Result<PlayOptions, crate::AudioError> {
@@ -117,6 +118,7 @@ pub(crate) fn resolve_play_options(
     }
 
     resolved.preset = preset;
+    resolved.concurrency = concurrency;
     if markers
         .iter()
         .any(|position| !position.is_finite() || *position < 0.0)

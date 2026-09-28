@@ -243,9 +243,10 @@ public sealed unsafe class AudioInputSession : IDisposable
                 throw new ArgumentOutOfRangeException(nameof(options), "Drift response must be finite and in 0.1..=60 seconds.");
         }
         uint fadeMs = AudioGuards.SecondsToMilliseconds(options.FadeIn.Seconds, $"{nameof(options)}.{nameof(AudioInputMonitorOptions.FadeIn)}");
+        using var concurrency = new AudioConcurrencyScope(options.Concurrency);
         uint voice;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_input_monitor(RequireSession(), options.Bus.Value, options.Volume, options.Priority, fadeMs, (byte)options.FadeIn.Shape, options.LatencyMs, options.Drift?.MaxCorrectionPpm ?? 0f, options.Drift?.ResponseSeconds ?? 0f, (IntPtr)(&voice)),
+            NativeMethods.acacia_audio_input_monitor(RequireSession(), options.Bus.Value, options.Volume, options.Priority, fadeMs, (byte)options.FadeIn.Shape, options.LatencyMs, options.Drift?.MaxCorrectionPpm ?? 0f, options.Drift?.ResponseSeconds ?? 0f, concurrency.Pointer, (IntPtr)(&voice)),
             "Audio input monitor failed");
         return new AudioVoice(voice);
     }

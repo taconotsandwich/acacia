@@ -196,14 +196,16 @@ fn pcm_push_ffi_roundtrip_release_and_stale_handles() {
     };
     let handle = enter_world(&mut world, |_| {
         let (mut handle, mut voice) = (0, u32::MAX);
-        assert_eq!(
+        // SAFETY: no concurrency options are passed, so no group is read.
+        let opened = unsafe {
             acacia_audio_pcm_stream_open(
                 Some(&options),
+                None,
                 Out::from(&mut handle),
-                Out::from(&mut voice)
-            ),
-            StatusCode::Ok
-        );
+                Out::from(&mut voice),
+            )
+        };
+        assert_eq!(opened, StatusCode::Ok);
         assert_ne!(handle, 0);
         apply(&mut mixer, &rx);
         let mut written = 0;

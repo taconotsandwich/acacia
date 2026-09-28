@@ -1,7 +1,9 @@
 use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_resource_optional;
-use acacia_scripting_core::{FfiAudioOscillatorOptions, FfiAudioVoicePreset, StatusCode};
+use acacia_scripting_core::{
+    FfiAudioConcurrencyOptions, FfiAudioOscillatorOptions, FfiAudioVoicePreset, StatusCode,
+};
 
 use super::{FfiAudioPlayOptions, status_from_audio_error, value};
 use crate::{AudioState, OscillatorOptions, Placement, VoiceId};
@@ -25,6 +27,7 @@ struct Playback<'a> {
     preset: In<'a, FfiAudioVoicePreset>,
     markers_ptr: *const f32,
     markers_len: u32,
+    concurrency: In<'a, FfiAudioConcurrencyOptions>,
 }
 
 /// # Safety
@@ -33,6 +36,8 @@ struct Playback<'a> {
 /// `spatializer_len` is 0. A non-null preset has nested arrays that are null
 /// or point to readable storage for their declared counts. `markers_ptr`
 /// points to `markers_len` readable floats, or `markers_len` is 0.
+/// A non-null concurrency has a group array that is null or points to
+/// `group_count` readable groups, each naming `length` readable bytes.
 unsafe fn play(
     oscillator: In<'_, FfiAudioOscillatorOptions>,
     playback: Playback<'_>,
@@ -66,11 +71,19 @@ unsafe fn play(
             Ok(markers) => markers,
             Err(status) => return status,
         };
+    // SAFETY: the caller passes the concurrency groups as this function's
+    // contract states.
+    let concurrency =
+        match unsafe { super::event::concurrency::resolve_options(playback.concurrency) } {
+            Ok(options) => options,
+            Err(error) => return status_from_audio_error(error),
+        };
     let mut options = match super::resolve_play_options(
         playback.options,
         spatializer,
         preset,
         markers,
+        concurrency,
         None,
         placement.is_some(),
     ) {
@@ -93,6 +106,8 @@ unsafe fn play(
 /// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
 /// or point to readable storage for their declared counts. `markers_ptr`
 /// points to `markers_len` readable floats, or `markers_len` is 0.
+/// A non-null `concurrency` has a group array that is null or points to
+/// `group_count` readable groups, each naming `length` readable bytes.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_oscillator(
@@ -103,6 +118,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator(
     preset: In<'_, FfiAudioVoicePreset>,
     markers_ptr: *const f32,
     markers_len: u32,
+    concurrency: In<'_, FfiAudioConcurrencyOptions>,
     out: Out<'_, u32>,
 ) -> StatusCode {
     let playback = Playback {
@@ -112,6 +128,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator(
         preset,
         markers_ptr,
         markers_len,
+        concurrency,
     };
     // SAFETY: this export's contract is the contract of `play`.
     unsafe { play(oscillator, playback, None, out) }
@@ -132,6 +149,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_at(
     preset: In<'_, FfiAudioVoicePreset>,
     markers_ptr: *const f32,
     markers_len: u32,
+    concurrency: In<'_, FfiAudioConcurrencyOptions>,
     dimension: u8,
     x: f32,
     y: f32,
@@ -155,6 +173,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_at(
             preset,
             markers_ptr,
             markers_len,
+            concurrency,
         };
         // SAFETY: this export's contract is the contract of `play`.
         unsafe { play(oscillator, playback, placement, out) }
@@ -169,6 +188,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_at(
             preset,
             markers_ptr,
             markers_len,
+            concurrency,
             dimension,
             x,
             y,
@@ -194,6 +214,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_attached(
     preset: In<'_, FfiAudioVoicePreset>,
     markers_ptr: *const f32,
     markers_len: u32,
+    concurrency: In<'_, FfiAudioConcurrencyOptions>,
     entity: acacia_scripting_core::FfiEntity,
     dimension: u8,
     out: Out<'_, u32>,
@@ -211,6 +232,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_attached(
             preset,
             markers_ptr,
             markers_len,
+            concurrency,
         };
         // SAFETY: this export's contract is the contract of `play`.
         unsafe { play(oscillator, playback, Some(placement), out) }
@@ -225,6 +247,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_attached(
             preset,
             markers_ptr,
             markers_len,
+            concurrency,
             entity,
             dimension,
             out,

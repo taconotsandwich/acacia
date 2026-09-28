@@ -1,3 +1,4 @@
+use super::concurrency::MemberId;
 use super::instance::{AudioEventId, EventInstance, EventState};
 use super::notices::{AudioNotice, Notices};
 use super::parameter_value::{ParameterValue, invalid};
@@ -17,7 +18,6 @@ pub(super) struct GlobalParameter {
 
 pub struct AudioEvents {
     pub(super) concurrency: super::concurrency::SharedConcurrency,
-    pub(super) listener_position: glam::Vec3,
     pub(super) instances: BTreeMap<AudioEventId, EventInstance>,
     pub(super) retired_definitions: BTreeMap<AudioEventId, Arc<AudioEventDefinition>>,
     pub(super) globals: HashMap<String, GlobalParameter>,
@@ -38,7 +38,6 @@ impl AudioEvents {
     pub fn new(audio: &crate::AudioState, capacity: usize, seed: u64) -> Self {
         Self {
             concurrency: audio.concurrency.clone(),
-            listener_position: glam::Vec3::ZERO,
             instances: BTreeMap::new(),
             retired_definitions: BTreeMap::new(),
             globals: HashMap::new(),
@@ -163,8 +162,8 @@ impl AudioEvents {
             instance.reset_parameters();
         }
         let mut concurrency = self.concurrency.lock();
-        concurrency.members.remove(&id);
-        concurrency.forced_stops.remove(&id);
+        concurrency.members.remove(&MemberId::Event(id));
+        concurrency.forced_stops.remove(&MemberId::Event(id));
         Ok(())
     }
     pub fn stop_all(&mut self, fade: Fade) -> Result<(), AudioError> {
@@ -178,8 +177,8 @@ impl AudioEvents {
         }
         let mut concurrency = self.concurrency.lock();
         for id in self.instances.keys() {
-            concurrency.members.remove(id);
-            concurrency.forced_stops.remove(id);
+            concurrency.members.remove(&MemberId::Event(*id));
+            concurrency.forced_stops.remove(&MemberId::Event(*id));
         }
         Ok(())
     }

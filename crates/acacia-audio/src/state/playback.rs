@@ -9,6 +9,7 @@ impl AudioState {
     }
 
     pub fn reconcile_voices(&mut self) {
+        self.refresh_voice_concurrency();
         self.tracked_audio_sources.retain(|_, voices| {
             voices.retain(|id| {
                 !self
