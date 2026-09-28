@@ -1,6 +1,6 @@
 use super::modulation::ModulatorState;
 use crate::dsp::DspEffectKind;
-use crate::{MAX_MODULATORS, ModulationTarget};
+use crate::{MAX_MODULATORS, ModulationCombination, ModulationTarget};
 
 pub(crate) type Modulators = [Option<ModulatorState>; MAX_MODULATORS];
 
@@ -42,10 +42,10 @@ pub(crate) fn bounds(
     slot: usize,
     kind: DspEffectKind,
     index: usize,
+    base: (f32, f32),
 ) -> (f64, f64) {
     let expected = Target { slot, kind, index };
-    let mut low = 0.0;
-    let mut high = 0.0;
+    let mut range = (f64::from(base.0), f64::from(base.1));
     for modulator in modulators.iter().flatten() {
         let Some((_, amount)) = target(modulator).filter(|(candidate, _)| *candidate == expected)
         else {
@@ -54,15 +54,14 @@ pub(crate) fn bounds(
         let (min, max) = modulator.bounds();
         let a = f64::from(min) * f64::from(amount);
         let b = f64::from(max) * f64::from(amount);
-        low += a.min(b);
-        high += a.max(b);
+        range = modulator.combination().bounds(range, (a.min(b), a.max(b)));
     }
-    (low, high)
+    range
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct EffectModulationBlock {
-    targets: [Option<(Target, f32)>; MAX_MODULATORS],
+    targets: [Option<(Target, f32, ModulationCombination)>; MAX_MODULATORS],
     values: Vec<[f32; MAX_MODULATORS]>,
 }
 
@@ -81,7 +80,11 @@ impl EffectModulationBlock {
         rate: u32,
         inputs: &super::sidechain::SidechainInputs,
     ) {
-        self.targets = std::array::from_fn(|slot| modulators[slot].as_ref().and_then(target));
+        self.targets = std::array::from_fn(|slot| {
+            modulators[slot].as_ref().and_then(|modulator| {
+                target(modulator).map(|(target, amount)| (target, amount, modulator.combination()))
+            })
+        });
         self.values.clear();
         if self.targets.iter().all(Option::is_none) {
             return;
@@ -97,22 +100,30 @@ impl EffectModulationBlock {
         }
     }
 
-    pub(crate) fn offset(
+    pub(crate) fn apply(
         &self,
         slot: usize,
         kind: DspEffectKind,
         index: usize,
         frame: usize,
+        base: f32,
     ) -> f64 {
         let target = Target { slot, kind, index };
         self.targets
             .iter()
             .enumerate()
             .filter_map(|(position, entry)| {
-                entry
-                    .filter(|(candidate, _)| *candidate == target)
-                    .map(|(_, amount)| f64::from(amount) * f64::from(self.values[frame][position]))
+                entry.filter(|(candidate, _, _)| *candidate == target).map(
+                    |(_, amount, combination)| {
+                        (
+                            combination,
+                            f64::from(amount) * f64::from(self.values[frame][position]),
+                        )
+                    },
+                )
             })
-            .sum()
+            .fold(f64::from(base), |value, (combination, source)| {
+                combination.apply(value, source)
+            })
     }
 }

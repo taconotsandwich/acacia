@@ -1,6 +1,9 @@
 use crate::*;
 use std::sync::Arc;
 
+#[path = "combination.rs"]
+mod combination;
+
 struct Harness {
     audio: AudioState,
     engine: MixerEngine,
@@ -323,6 +326,7 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
         assert!(
             Modulator {
                 target,
+                combination: ModulationCombination::Multiply,
                 source: constant(-1.0)
             }
             .validate()

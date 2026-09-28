@@ -143,4 +143,23 @@ public class AudioModulationTests
         Assert.Throws<InvalidOperationException>(() => new AudioVoice(42).SetModulator(0, null));
         Assert.Throws<InvalidOperationException>(() => new AudioVoice(42).GetModulator(0));
     }
+    [Fact]
+    public void CombinationsRoundTripAndValidateSignedAddition()
+    {
+        foreach (var combination in Enum.GetValues<AudioModulationCombination>())
+        {
+            AudioModulator modulator = new AudioRandomModulator(0.25f, 0.75f) { Combination = combination };
+            var native = modulator.ToNative();
+            Assert.Equal((byte)combination, native.Combination);
+            Assert.Equal(modulator, AudioModulator.FromNative(native));
+            AudioModulator signed = new AudioRandomModulator(-0.5f, 0.5f) { Combination = combination };
+            if (combination == AudioModulationCombination.Add)
+                Assert.Equal(-0.5f, signed.ToNative().Min);
+            else
+                Assert.Throws<ArgumentOutOfRangeException>(() => signed.ToNative());
+        }
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioRandomModulator(0, 1) { Combination = (AudioModulationCombination)3 }.ToNative());
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioModulator.FromNative(new FfiAudioModulator { Kind = 3, Combination = 3 }));
+    }
+
 }

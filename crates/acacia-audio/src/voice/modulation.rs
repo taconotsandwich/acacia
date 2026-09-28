@@ -1,5 +1,9 @@
 use serde::{Deserialize, Serialize};
 
+mod combination;
+pub use combination::ModulationCombination;
+pub(crate) use combination::evaluate;
+
 pub const MAX_MODULATORS: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -12,8 +16,8 @@ pub enum LfoWaveform {
     Square,
 }
 
-/// Volume, playback rate and sends multiply their base value. Effect parameters add
-/// `amount * source` to their base value, clamped to the parameter's range.
+/// Effect parameters scale the source by `amount` before combining it with the
+/// underlying parameter. Other targets use the source directly.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
@@ -40,6 +44,7 @@ pub enum ModulationTarget {
 pub struct Modulator {
     pub target: ModulationTarget,
     pub source: ModulatorSource,
+    pub combination: ModulationCombination,
 }
 
 impl Modulator {
@@ -47,6 +52,7 @@ impl Modulator {
         Self {
             target: ModulationTarget::Volume,
             source,
+            combination: ModulationCombination::Multiply,
         }
     }
 
@@ -54,6 +60,7 @@ impl Modulator {
         Self {
             target: ModulationTarget::PlaybackRate,
             source,
+            combination: ModulationCombination::Multiply,
         }
     }
 
@@ -61,6 +68,7 @@ impl Modulator {
         Self {
             target: ModulationTarget::SendLevel { bus, tap },
             source,
+            combination: ModulationCombination::Multiply,
         }
     }
 
@@ -79,7 +87,13 @@ impl Modulator {
                 amount,
             },
             source,
+            combination: ModulationCombination::Add,
         }
+    }
+
+    pub fn with_combination(mut self, combination: ModulationCombination) -> Self {
+        self.combination = combination;
+        self
     }
 
     pub fn validate(&self) -> Result<(), crate::AudioError> {
@@ -103,10 +117,10 @@ impl Modulator {
                     });
                 }
             }
-            _ if self.source.bounds().0 < 0.0 => {
+            _ if self.combination != ModulationCombination::Add && self.source.bounds().0 < 0.0 => {
                 return Err(crate::AudioError::InvalidParameter {
                     name: "modulator",
-                    reason: "volume, playback_rate and send multipliers must be non-negative",
+                    reason: "volume, playback_rate and send replacement values or multipliers must be non-negative",
                 });
             }
             _ => {}
@@ -278,6 +292,10 @@ impl ModulatorState {
 
     pub(crate) fn target(&self) -> ModulationTarget {
         self.definition.target
+    }
+
+    pub(crate) fn combination(&self) -> ModulationCombination {
+        self.definition.combination
     }
 
     pub(crate) fn key_off(&mut self) {

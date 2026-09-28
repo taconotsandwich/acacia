@@ -369,6 +369,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioModulator, floor_db) == 64);
     assert!(std::mem::offset_of!(FfiAudioModulator, ceiling_db) == 68);
     assert!(std::mem::offset_of!(FfiAudioModulator, source_inverted) == 72);
+    assert!(std::mem::offset_of!(FfiAudioModulator, combination) == 73);
     assert!(std::mem::size_of::<FfiAudioDspParam>() == 36);
     assert!(std::mem::offset_of!(FfiAudioDspParam, kind) == 0);
     assert!(std::mem::offset_of!(FfiAudioDspParam, float_min) == 4);

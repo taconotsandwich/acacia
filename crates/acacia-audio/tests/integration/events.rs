@@ -94,6 +94,7 @@ fn event_modulator_ffi_copies_validates_and_initializes_voice_slots() {
         amount: 0.0,
         source_bus: 0,
         source_inverted: 0,
+        combination: 0,
         floor_db: 0.0,
         ceiling_db: 0.0,
         target_bus: 0,

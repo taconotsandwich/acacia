@@ -1049,6 +1049,7 @@ struct acacia_audio_modulator {
     float floor_db;
     float ceiling_db;
     uint8_t source_inverted;
+    uint8_t combination;
 };
 
 struct acacia_audio_graph_clip {

@@ -1,5 +1,8 @@
 use super::{status_from_audio_error, value};
-use crate::{AudioState, LfoWaveform, ModulationTarget, Modulator, ModulatorSource, VoiceId};
+use crate::{
+    AudioState, LfoWaveform, ModulationCombination, ModulationTarget, Modulator, ModulatorSource,
+    VoiceId,
+};
 use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{FfiAudioModulator, StatusCode};
@@ -26,6 +29,12 @@ pub(super) fn resolve(value: FfiAudioModulator) -> Result<Option<Modulator>, Sta
     };
     Ok(Some(Modulator {
         target,
+        combination: match value.combination {
+            0 => ModulationCombination::Multiply,
+            1 => ModulationCombination::Add,
+            2 => ModulationCombination::Replace,
+            _ => return Err(value::invalid("invalid modulator combination")),
+        },
         source: match value.kind {
             1 => ModulatorSource::Lfo {
                 waveform: match value.waveform {
@@ -157,6 +166,7 @@ pub(super) fn encode(value: Option<Modulator>) -> FfiAudioModulator {
     };
     FfiAudioModulator {
         target,
+        combination: value.combination as u8,
         target_bus,
         target_pre_fader,
         target_slot,
@@ -208,6 +218,7 @@ pub extern "C" fn acacia_audio_voice_get_modulator(
 
 fn empty() -> FfiAudioModulator {
     FfiAudioModulator {
+        combination: 0,
         source_bus: 0,
         source_inverted: 0,
         floor_db: 0.0,

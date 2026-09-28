@@ -152,15 +152,16 @@ impl PreparedEffect {
                 let Some((min, max, _)) = self.processor.params()[index].float_bounds() else {
                     continue;
                 };
-                let delta = modulation.map_or(0.0, |(slot, block)| {
-                    block.offset(slot, self.processor.kind(), index, frame)
-                });
                 let base = parameter
                     .curve
                     .value_at(dsp_sample.saturating_add(frame as u64))
                     .or(parameter.base)
                     .expect("float automation or modulation");
-                let value = (f64::from(base) + delta).clamp(f64::from(min), f64::from(max)) as f32;
+                let value = modulation
+                    .map_or(f64::from(base), |(slot, block)| {
+                        block.apply(slot, self.processor.kind(), index, frame, base)
+                    })
+                    .clamp(f64::from(min), f64::from(max)) as f32;
                 if self.processor.param(index).and_then(|value| value.float()) != Some(value) {
                     self.processor.set_param(index, value.into());
                 }
@@ -185,18 +186,18 @@ impl PreparedEffect {
             let Some((min, max, _)) = self.processor.params()[index].float_bounds() else {
                 continue;
             };
+            let base = parameter.base.expect("float automation or modulation");
             let (low, high) = crate::voice::effect_modulation::bounds(
                 modulators,
                 slot,
                 self.processor.kind(),
                 index,
+                parameter.curve.bounds().unwrap_or((base, base)),
             );
-            let base = parameter.base.expect("float automation or modulation");
-            let (base_min, base_max) = parameter.curve.bounds().unwrap_or((base, base));
             ranges[count] = crate::dsp::DspParamRange {
                 index,
-                min: (f64::from(base_min) + low).clamp(f64::from(min), f64::from(max)) as f32,
-                max: (f64::from(base_max) + high).clamp(f64::from(min), f64::from(max)) as f32,
+                min: low.clamp(f64::from(min), f64::from(max)) as f32,
+                max: high.clamp(f64::from(min), f64::from(max)) as f32,
             };
             count += 1;
         }

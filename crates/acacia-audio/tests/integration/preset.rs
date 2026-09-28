@@ -28,6 +28,7 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
         pre_fader: 1,
     };
     let modulator = FfiAudioModulator {
+        combination: 0,
         seed: 123,
         kind: 3,
         waveform: 0,

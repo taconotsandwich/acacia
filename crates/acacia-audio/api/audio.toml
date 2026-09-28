@@ -471,7 +471,7 @@ params = [
     { name = "count", type = "i32" },
     { name = "out_id", type = "*mut u64" },
 ]
-doc = "Schedule voice gain (0), voice pan (1), bus gain (2), voice send (3), bus send (4), voice effect parameter (5), bus effect parameter (6) or voice transposition (7). Transposition overrides the base in -24..24 semitones for clips and PCM streams, retaining the processor analysis window and lookahead. Sends must exist; tap 0 is post-fader, 1 is pre-fader. Effect targets require the current generation, slot and float parameter index; latency-changing parameters are rejected. Replaces the prior target handle. Gain and sends multiply their base levels; pan, transposition and effect parameters override base or snapshot values. Effect modulator offsets apply afterward. Endpoints are held. Cancellation reveals the latest underlying value."
+doc = "Schedule voice gain (0), voice pan (1), bus gain (2), voice send (3), bus send (4), voice effect parameter (5), bus effect parameter (6) or voice transposition (7). Transposition overrides the base in -24..24 semitones for clips and PCM streams, retaining the processor analysis window and lookahead. Sends must exist; tap 0 is post-fader, 1 is pre-fader. Effect targets require the current generation, slot and float parameter index; latency-changing parameters are rejected. Replaces the prior target handle. Gain and sends multiply their base levels; pan, transposition and effect parameters override base or snapshot values. Modulators combine afterward in slot order. Endpoints are held. Cancellation reveals the latest underlying value."
 
 [[functions]]
 name = "acacia_audio_automation_replace"
@@ -3378,6 +3378,7 @@ fields = [
     { name = "floor_db", type = "f32" },
     { name = "ceiling_db", type = "f32" },
     { name = "source_inverted", type = "u8" },
+    { name = "combination", type = "u8" },
 ]
 
 [[functions]]
@@ -3385,7 +3386,7 @@ name = "acacia_audio_voice_set_modulator"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioModulator" }]
-doc = "Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3/4 are LFO/AHDSR/random/sidechain. Sidechain uses source_bus, floor_db, ceiling_db, attack/release seconds, and source_inverted (0/1). Target 0 is volume, 1 is playback rate, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Target 3 adds amount * source to an effect parameter selected by target_slot/effect/parameter; limiter lookahead is excluded. Replacement restarts phase."
+doc = "Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3/4 are LFO/AHDSR/random/sidechain. Sidechain uses source_bus, floor_db, ceiling_db, attack/release seconds, and source_inverted (0/1). Target 0 is volume, 1 is playback rate, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Target 3 scales the source by amount for an effect parameter selected by target_slot/effect/parameter; limiter lookahead is excluded. Combination 0/1/2 is multiply/add/replace, applied in ascending slot order after clock automation, saturating to finite float range per operation and the target range after all slots. Replacement restarts phase."
 
 [[functions]]
 name = "acacia_audio_voice_get_modulator"

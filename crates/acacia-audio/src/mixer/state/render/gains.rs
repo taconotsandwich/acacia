@@ -122,32 +122,29 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
         .chunks_exact_mut(shape.channels)
         .enumerate()
     {
-        let modulation: f32 = voice
-            .modulators
-            .iter_mut()
-            .enumerate()
-            .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
-            .filter(|(_, m)| m.target() == crate::ModulationTarget::Volume)
-            .map(|(slot, m)| {
-                m.next(
-                    shape.sample_rate,
-                    scratch.sidechain_inputs.level(slot, index),
-                )
-            })
-            .product();
+        let base = f64::from(voice.volume_fade.advance())
+            * f64::from(
+                voice
+                    .gain_automation
+                    .value_at(shape.dsp_sample.saturating_add(index as u64))
+                    .unwrap_or(1.0),
+            );
+        let volume = crate::voice::modulation::evaluate(
+            &mut voice.modulators,
+            crate::ModulationTarget::Volume,
+            base,
+            shape.sample_rate,
+            &scratch.sidechain_inputs,
+            index,
+        )
+        .clamp(0.0, f64::from(f32::MAX)) as f32;
         let ducking = voice.advance_ducking(
             shape
                 .dsp_sample
                 .saturating_add(index as u64)
                 .saturating_add(1),
         );
-        let volume = modulation
-            * ducking
-            * voice.volume_fade.advance()
-            * voice
-                .gain_automation
-                .value_at(shape.dsp_sample.saturating_add(index as u64))
-                .unwrap_or(1.0);
+        let volume = volume * ducking;
         for sample in frame {
             *sample *= volume;
         }

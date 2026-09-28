@@ -177,7 +177,10 @@ pub use stream::decoder::AudioDecoder;
 pub use voice::{
     fade::{Fade, FadeShape},
     granular::{GrainEnvelope, GranularMonitor, GranularOptions, GranularStatus},
-    modulation::{LfoWaveform, MAX_MODULATORS, ModulationTarget, Modulator, ModulatorSource},
+    modulation::{
+        LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget, Modulator,
+        ModulatorSource,
+    },
     oscillator::OscillatorOptions,
     pool::VoicePool,
     scoring::{VirtualVoice, compute_voice_score},

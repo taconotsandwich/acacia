@@ -26,6 +26,7 @@ fn modulator(kind: u8) -> FfiAudioModulator {
         amount: 0.0,
         source_bus: 0,
         source_inverted: 0,
+        combination: 0,
         floor_db: 0.0,
         ceiling_db: 0.0,
         target_bus: 0,
@@ -63,6 +64,18 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
         assert_eq!(read(voice.0).unwrap().kind, 0);
         for input in [
             FfiAudioModulator {
+                min: -1.0,
+                max: 1.0,
+                combination: 1,
+                ..modulator(3)
+            },
+            FfiAudioModulator {
+                min: 0.5,
+                max: 0.5,
+                combination: 2,
+                ..modulator(3)
+            },
+            FfiAudioModulator {
                 source_bus: 42,
                 source_inverted: 1,
                 floor_db: -50.0,
@@ -75,6 +88,7 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
             },
             FfiAudioModulator {
                 target: 3,
+                combination: 1,
                 target_slot: 7,
                 target_effect: DspEffectKind::Gain as u8,
                 target_parameter: 0,
@@ -121,10 +135,27 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
                 acacia_audio_voice_set_modulator(voice.0, 0, Some(&input)),
                 StatusCode::Ok
             );
-            receiver.recv().unwrap();
+            let acacia_audio::AudioCommand::SetVoiceModulator {
+                modulator: Some(definition),
+                ..
+            } = receiver.recv().unwrap()
+            else {
+                panic!("expected modulator");
+            };
+            assert_eq!(definition.combination as u8, input.combination);
             assert_eq!(read(voice.0), Ok(input));
         }
         for input in [
+            FfiAudioModulator {
+                combination: 3,
+                ..modulator(3)
+            },
+            FfiAudioModulator {
+                combination: 2,
+                min: -1.0,
+                max: 1.0,
+                ..modulator(3)
+            },
             FfiAudioModulator {
                 source_inverted: 2,
                 floor_db: -20.0,
@@ -142,23 +173,27 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
             },
             FfiAudioModulator {
                 target: 3,
+                combination: 1,
                 target_effect: 255,
                 ..modulator(3)
             },
             FfiAudioModulator {
                 target: 3,
+                combination: 1,
                 target_effect: DspEffectKind::Gain as u8,
                 target_parameter: 1,
                 ..modulator(3)
             },
             FfiAudioModulator {
                 target: 3,
+                combination: 1,
                 target_effect: DspEffectKind::Gain as u8,
                 target_slot: 8,
                 ..modulator(3)
             },
             FfiAudioModulator {
                 target: 3,
+                combination: 1,
                 target_effect: DspEffectKind::Limiter as u8,
                 target_parameter: Limiter::LOOKAHEAD_MS as u16,
                 ..modulator(3)

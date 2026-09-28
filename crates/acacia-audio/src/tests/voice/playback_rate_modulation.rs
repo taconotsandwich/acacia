@@ -403,3 +403,51 @@ fn maximum_rate_and_channel_playback_rate_blocks_keep_fixed_render_capacity() {
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     assert!(output.iter().all(|sample| (*sample - 0.25).abs() < 1e-5));
 }
+
+#[test]
+fn playback_rate_combinations_apply_in_order_to_every_source_type() {
+    for source in [
+        Source::Buffer,
+        Source::Stream,
+        Source::Oscillator,
+        Source::Granular,
+    ] {
+        for replace in [false, true] {
+            let (mut mixer, _, _producer) = engine(
+                source,
+                1.5,
+                Some(fixed(-0.5).with_combination(ModulationCombination::Add)),
+            );
+            mixer
+                .apply_command(AudioCommand::SetVoiceModulator {
+                    voice_id: VoiceId(1),
+                    slot: 1,
+                    modulator: Some(fixed(2.0)),
+                })
+                .unwrap();
+            if replace {
+                mixer
+                    .apply_command(AudioCommand::SetVoiceModulator {
+                        voice_id: VoiceId(1),
+                        slot: 2,
+                        modulator: Some(
+                            fixed(3.0).with_combination(ModulationCombination::Replace),
+                        ),
+                    })
+                    .unwrap();
+            }
+            let mut output = [0.0; 1200];
+            for block in output.chunks_mut(13) {
+                mixer.render(block, block.len(), 1, 48_000);
+                mixer.advance_clock(block.len() as u64);
+            }
+            let expected = rendered(source, if replace { 3.0 } else { 2.0 }, None, 13);
+            assert!(
+                output
+                    .iter()
+                    .zip(expected)
+                    .all(|(a, b)| (a - b).abs() < 1e-6)
+            );
+        }
+    }
+}

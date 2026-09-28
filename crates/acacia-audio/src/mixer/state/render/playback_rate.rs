@@ -25,21 +25,17 @@ pub(super) fn render_playback_rate_source(
         let before = voice.modulators;
         let tape_before = voice.tape.clone();
         let tape = voice.tape.advance();
-        let ratio: f32 = voice
-            .modulators
-            .iter_mut()
-            .enumerate()
-            .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
-            .filter(|(_, m)| m.target() == crate::ModulationTarget::PlaybackRate)
-            .map(|(slot, m)| {
-                m.next(
-                    shape.sample_rate,
-                    scratch.sidechain_inputs.level(slot, frame),
-                )
-            })
-            .product();
-        let playback_rate =
-            (base_playback_rate * ratio * doppler).clamp(1.0 / 16.0, shape.max_playback_rate);
+        let modulated = crate::voice::modulation::evaluate(
+            &mut voice.modulators,
+            crate::ModulationTarget::PlaybackRate,
+            f64::from(base_playback_rate),
+            shape.sample_rate,
+            &scratch.sidechain_inputs,
+            frame,
+        );
+        let playback_rate = (modulated * f64::from(doppler))
+            .clamp(1.0 / 16.0, f64::from(shape.max_playback_rate))
+            as f32;
         let rates =
             [effective_source_rate(voice.clip_sample_rate, playback_rate) * f64::from(tape)];
         let result = render_source(
@@ -115,21 +111,17 @@ fn render_playback_rate_block(
         shape.frames
     };
     for frame in 0..frames {
-        let ratio: f32 = voice
-            .modulators
-            .iter_mut()
-            .enumerate()
-            .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
-            .filter(|(_, m)| m.target() == crate::ModulationTarget::PlaybackRate)
-            .map(|(slot, m)| {
-                m.next(
-                    shape.sample_rate,
-                    scratch.sidechain_inputs.level(slot, frame),
-                )
-            })
-            .product();
-        let playback_rate =
-            (voice.playback_rate * ratio * doppler).clamp(1.0 / 16.0, shape.max_playback_rate);
+        let modulated = crate::voice::modulation::evaluate(
+            &mut voice.modulators,
+            crate::ModulationTarget::PlaybackRate,
+            f64::from(voice.playback_rate),
+            shape.sample_rate,
+            &scratch.sidechain_inputs,
+            frame,
+        );
+        let playback_rate = (modulated * f64::from(doppler))
+            .clamp(1.0 / 16.0, f64::from(shape.max_playback_rate))
+            as f32;
         let tape = voice.tape.advance();
         scratch.tape_gains.push(tape);
         rates.push(effective_source_rate(voice.clip_sample_rate, playback_rate) * f64::from(tape));

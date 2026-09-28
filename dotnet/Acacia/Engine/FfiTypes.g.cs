@@ -620,6 +620,7 @@ internal struct FfiAudioModulator
     public float FloorDb;
     public float CeilingDb;
     public byte SourceInverted;
+    public byte Combination;
 }
 
 [StructLayout(LayoutKind.Sequential)]

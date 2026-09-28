@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ClockAutomationTarget {
-    /// Multiplies the voice's base gain, fades and modulation.
+    /// Multiplies the voice's base gain and volume fades before modulation.
     VoiceGain(VoiceId),
     /// Overrides base pan in -1..=1; cancellation reveals the current base pan.
     VoicePan(VoiceId),
@@ -14,7 +14,7 @@ pub enum ClockAutomationTarget {
     VoiceTransposition(VoiceId),
     /// Multiplies bus gain, fades, snapshots and VCA gain.
     BusGain(BusId),
-    /// Multiplies an existing voice send's base level and modulation.
+    /// Multiplies an existing voice send's base level before modulation.
     VoiceSend {
         voice: VoiceId,
         bus: BusId,
@@ -27,8 +27,8 @@ pub enum ClockAutomationTarget {
         destination: BusId,
         tap: SendTap,
     },
-    /// Overrides the current base or snapshot value; modulators add their
-    /// offsets afterward. Only float parameters with fixed latency qualify.
+    /// Overrides the current base or snapshot value; modulators combine
+    /// afterward. Only float parameters with fixed latency qualify.
     EffectParameter {
         effect: crate::EffectHandle,
         index: usize,

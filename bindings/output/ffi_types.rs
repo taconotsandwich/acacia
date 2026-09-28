@@ -613,6 +613,7 @@ pub struct FfiAudioModulator {
     pub floor_db: f32,
     pub ceiling_db: f32,
     pub source_inverted: u8,
+    pub combination: u8,
 }
 
 #[repr(C)]

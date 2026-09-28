@@ -42,7 +42,7 @@ pub(super) fn mix_voice_routes(
         let (source, gain) = if route != 0 && scratch.send_modulated[route - 1] {
             scratch.send_buffer.clear();
             for (frame, gains) in source.chunks_exact(shape.channels).zip(&scratch.send_gains) {
-                let gain = gain * gains[route - 1];
+                let gain = gains[route - 1];
                 scratch
                     .send_buffer
                     .extend(frame.iter().map(|sample| sample * gain));
@@ -76,6 +76,33 @@ pub(super) fn prepare_send_modulation(
     shape: RenderCallbackShape,
     scratch: &mut RenderScratch,
 ) {
+    if voice
+        .modulators
+        .iter()
+        .flatten()
+        .any(|m| matches!(m.target(), crate::ModulationTarget::SendLevel { .. }))
+        || voice
+            .send_automation
+            .iter()
+            .any(|curve| curve.bounds().is_some())
+    {
+        scratch
+            .send_gains
+            .resize(shape.frames, [0.0; crate::voice::routing::MAX_VOICE_SENDS]);
+        for (route, send) in voice.sends.iter().enumerate() {
+            let Some(send) = send else { continue };
+            scratch.send_modulated[route] = true;
+            for (frame, gains) in scratch.send_gains.iter_mut().enumerate() {
+                gains[route] = (f64::from(send.level)
+                    * f64::from(
+                        voice.send_automation[route]
+                            .value_at(shape.dsp_sample.saturating_add(frame as u64))
+                            .unwrap_or(1.0),
+                    ))
+                .clamp(0.0, f64::from(f32::MAX)) as f32;
+            }
+        }
+    }
     for (slot, modulator) in voice
         .modulators
         .iter_mut()
@@ -89,42 +116,22 @@ pub(super) fn prepare_send_modulation(
             .sends
             .iter()
             .position(|send| send.is_some_and(|send| send.bus == bus && send.tap == tap));
-        if let Some(route) = route {
-            if scratch.send_gains.is_empty() {
-                scratch
-                    .send_gains
-                    .resize(shape.frames, [1.0; crate::voice::routing::MAX_VOICE_SENDS]);
-            }
-            scratch.send_modulated[route] = true;
-            for (frame, gains) in scratch.send_gains.iter_mut().enumerate() {
-                gains[route] *= modulator.next(
-                    shape.sample_rate,
-                    scratch.sidechain_inputs.level(slot, frame),
-                );
-            }
-        } else {
-            for frame in 0..shape.frames {
-                modulator.next(
-                    shape.sample_rate,
-                    scratch.sidechain_inputs.level(slot, frame),
-                );
+        for frame in 0..shape.frames {
+            let value = modulator.next(
+                shape.sample_rate,
+                scratch.sidechain_inputs.level(slot, frame),
+            );
+            if let Some(route) = route {
+                scratch.send_gains[frame][route] = modulator.combination().apply(
+                    f64::from(scratch.send_gains[frame][route]),
+                    f64::from(value),
+                ) as f32;
             }
         }
     }
-    for (route, curve) in voice.send_automation.iter().enumerate() {
-        if voice.sends[route].is_none() || curve.bounds().is_none() {
-            continue;
-        }
-        if scratch.send_gains.is_empty() {
-            scratch
-                .send_gains
-                .resize(shape.frames, [1.0; crate::voice::routing::MAX_VOICE_SENDS]);
-        }
-        scratch.send_modulated[route] = true;
-        for (frame, gains) in scratch.send_gains.iter_mut().enumerate() {
-            gains[route] *= curve
-                .value_at(shape.dsp_sample.saturating_add(frame as u64))
-                .unwrap_or(1.0);
+    for gains in &mut scratch.send_gains {
+        for gain in gains {
+            *gain = gain.max(0.0);
         }
     }
 }
