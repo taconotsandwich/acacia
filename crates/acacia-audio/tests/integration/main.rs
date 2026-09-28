@@ -15,6 +15,7 @@ mod audio_web_output;
 mod automation;
 mod automation_effects;
 mod automation_sends;
+mod automation_transpose;
 mod clip;
 mod clock;
 mod discovery;

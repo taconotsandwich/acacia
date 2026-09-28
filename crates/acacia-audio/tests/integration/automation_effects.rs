@@ -219,7 +219,7 @@ fn malformed_effect_automation_targets_fail_without_a_world() {
             ..target
         },
         FfiAudioAutomationTarget { tap: 1, ..target },
-        FfiAudioAutomationTarget { kind: 7, ..target },
+        FfiAudioAutomationTarget { kind: 8, ..target },
         FfiAudioAutomationTarget { kind: 0, ..target },
     ] {
         let mut id = 789;

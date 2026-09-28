@@ -47,6 +47,7 @@ public class AudioAutomationTests
         {
             AudioAutomationTarget.VoiceGain(new AudioVoice(42)),
             AudioAutomationTarget.VoicePan(new AudioVoice(42)),
+            AudioAutomationTarget.VoiceTransposition(new AudioVoice(42)),
             AudioAutomationTarget.BusGain(AudioMixer.MasterBus),
             AudioAutomationTarget.VoiceSend(new AudioVoice(42), AudioMixer.MasterBus),
             AudioAutomationTarget.BusSend(new AudioBus(new AudioBusId(11)), AudioMixer.MasterBus, true),
@@ -119,4 +120,23 @@ public class AudioAutomationTests
     {
         Generation = 1ul << 40, TargetId = 42, Slot = 3, TargetKind = kind
     });
+
+    [Fact]
+    public void TranspositionTargetsPreserveVoiceAndValidateSemitoneRange()
+    {
+        var target = AudioAutomationTarget.VoiceTransposition(new AudioVoice(42));
+        var native = target.ToNative();
+        Assert.Equal(AudioAutomationTargetKind.VoiceTransposition, target.Kind);
+        Assert.Equal((byte)7, native.Kind);
+        Assert.Equal(42u, native.Owner);
+        Assert.Equal(0ul, native.Generation);
+        Assert.Equal(0u, native.Slot);
+        Assert.Equal(0u, native.Index);
+        Assert.Equal(0u, native.Destination);
+        Assert.Equal((byte)0, native.Tap);
+        foreach (float value in new[] { -24f, -12f, 0f, 12f, 24f })
+            Assert.Equal(value, target.Resolve(new AudioAutomationPoint(1ul << 42, value)).Value);
+        foreach (float value in new[] { -24.1f, 24.1f, float.NaN, float.PositiveInfinity })
+            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.ScheduleAutomation(target, new[] { new AudioAutomationPoint(0, value) }));
+    }
 }

@@ -34,20 +34,23 @@ fn resolve_target(
 ) -> Result<ClockAutomationTarget, StatusCode> {
     let target = abi::required(target).map_err(|err| report("target", err))?;
     let owner = target.owner;
-    if target.kind <= 4 && (target.generation != 0 || target.slot != 0 || target.index != 0) {
+    if !matches!(target.kind, 5 | 6)
+        && (target.generation != 0 || target.slot != 0 || target.index != 0)
+    {
         return Err(invalid(
             "non-effect targets do not accept effect identity fields",
         ));
     }
-    if target.kind <= 2 && (target.destination != 0 || target.tap != 0) {
+    if matches!(target.kind, 0..=2 | 7) && (target.destination != 0 || target.tap != 0) {
         return Err(invalid(
-            "gain and pan targets do not accept send routing fields",
+            "voice controls and bus gain do not accept send routing fields",
         ));
     }
     match target.kind {
         0 => Ok(ClockAutomationTarget::VoiceGain(VoiceId(owner))),
         1 => Ok(ClockAutomationTarget::VoicePan(VoiceId(owner))),
         2 => Ok(ClockAutomationTarget::BusGain(BusId(owner))),
+        7 => Ok(ClockAutomationTarget::VoiceTransposition(VoiceId(owner))),
         3 => Ok(ClockAutomationTarget::VoiceSend {
             voice: VoiceId(owner),
             bus: BusId(target.destination),

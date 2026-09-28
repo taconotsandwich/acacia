@@ -11,7 +11,7 @@ public readonly record struct AudioAutomationPoint(ulong DspSample, float Value,
     }
 }
 
-public enum AudioAutomationTargetKind : byte { VoiceGain, VoicePan, BusGain, VoiceSend, BusSend, VoiceEffectParameter, BusEffectParameter }
+public enum AudioAutomationTargetKind : byte { VoiceGain, VoicePan, BusGain, VoiceSend, BusSend, VoiceEffectParameter, BusEffectParameter, VoiceTransposition }
 
 public readonly record struct AudioAutomationTarget
 {
@@ -26,6 +26,8 @@ public readonly record struct AudioAutomationTarget
     internal FfiAudioAutomationTarget ToNative() => new() { Generation = Generation, Slot = Slot, Index = ParameterIndex, Owner = OwnerId, Destination = DestinationId, Kind = (byte)Kind, Tap = PreFader ? (byte)1 : (byte)0 };
     public static AudioAutomationTarget VoiceGain(AudioVoice voice) => new(AudioAutomationTargetKind.VoiceGain, voice.Id.NativeValue);
     public static AudioAutomationTarget VoicePan(AudioVoice voice) => new(AudioAutomationTargetKind.VoicePan, voice.Id.NativeValue);
+    /// <summary>Override independent transposition in -24..24 semitones. Clips and PCM streams retain their pitch processor's analysis window and lookahead. Cancellation restores the latest base value.</summary>
+    public static AudioAutomationTarget VoiceTransposition(AudioVoice voice) => new(AudioAutomationTargetKind.VoiceTransposition, voice.Id.NativeValue);
     public static AudioAutomationTarget BusGain(AudioBus bus)
     {
         ArgumentNullException.ThrowIfNull(bus);
@@ -61,6 +63,11 @@ public readonly record struct AudioAutomationTarget
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(point.Value, -1);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(point.Value, 1);
+        }
+        else if (Kind == AudioAutomationTargetKind.VoiceTransposition)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(point.Value, -24);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(point.Value, 24);
         }
         else if (Kind is not AudioAutomationTargetKind.VoiceEffectParameter and not AudioAutomationTargetKind.BusEffectParameter)
             AudioGuards.RequireNonNegative(point.Value, nameof(point.Value));
@@ -147,7 +154,7 @@ public readonly record struct AudioAutomation
 
 public static partial class Audio
 {
-    /// <summary>Replace the target's curve and invalidate its prior handle. Gain and sends multiply their base levels; pan and effect parameters override their base values. Effect modulators add afterward. Endpoint values are held.</summary>
+    /// <summary>Replace the target's curve and invalidate its prior handle. Gain and sends multiply their base levels; pan, transposition and effect parameters override their base values. Effect modulators add afterward. Endpoint values are held.</summary>
     public static unsafe AudioAutomation ScheduleAutomation(AudioAutomationTarget target, ReadOnlySpan<AudioAutomationPoint> points)
     {
         FfiAudioAutomationTarget nativeTarget = target.ToNative();
