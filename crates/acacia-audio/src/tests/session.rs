@@ -5,6 +5,8 @@ mod media_services;
 
 #[path = "session/notices.rs"]
 mod notices;
+#[path = "session/routes.rs"]
+mod routes;
 use crate::{AudioConfig, AudioNoOutputSink, AudioPlugin, DspClock};
 
 fn resume(session: &Session) {

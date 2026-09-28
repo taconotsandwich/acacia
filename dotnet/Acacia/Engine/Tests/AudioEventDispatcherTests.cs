@@ -180,6 +180,8 @@ public class AudioEventDispatcherTests : IDisposable
             new() { Kind = 11, Index = 2, Bar = 6, Instance = 3 },
             new() { Kind = 11, Index = 3, Bar = 6, Instance = 1 },
             new() { Kind = 11, Index = 0, Bar = 6, Instance = 2 },
+            new() { Kind = 11, Index = 0, Bar = 11, Instance = 0 },
+            new() { Kind = 11, Index = 2, Bar = 4, Instance = 0 },
         }, NoMarker);
         Assert.Equal(new[] {
             new AudioSessionChange(AudioSessionState.Unavailable, AudioSessionReason.MediaServicesLost, AudioSessionRecovery.NotAttempted),
@@ -188,6 +190,8 @@ public class AudioEventDispatcherTests : IDisposable
             new AudioSessionChange(AudioSessionState.ResumeRequired, AudioSessionReason.MediaServicesReset, AudioSessionRecovery.Failed),
             new AudioSessionChange(AudioSessionState.Resuming, AudioSessionReason.MediaServicesReset, AudioSessionRecovery.Pending),
             new AudioSessionChange(AudioSessionState.Active, AudioSessionReason.MediaServicesReset, AudioSessionRecovery.Succeeded),
+            new AudioSessionChange(AudioSessionState.Active, AudioSessionReason.RouteChanged, AudioSessionRecovery.NotAttempted),
+            new AudioSessionChange(AudioSessionState.ResumeRequired, AudioSessionReason.RouteUnavailable, AudioSessionRecovery.NotAttempted),
         }, changes);
         Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 11, Bar = 256 } }, NoMarker));
         Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 11, Instance = 256 } }, NoMarker));

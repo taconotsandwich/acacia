@@ -128,6 +128,40 @@ fn reset_rejects_old_capture_even_if_the_owner_has_not_serviced_its_wakeup() {
 }
 
 #[test]
+fn active_route_change_rejects_old_pcm_and_old_errors_before_the_owner_rebuilds() {
+    let clock = Arc::new(crate::DspClock::new(48_000));
+    let (writer, mut reader) = capture_ring(32, 1, 48_000, clock.clone());
+    let (wake, _) = crossbeam_channel::bounded(1);
+    let port = CapturePort::new(writer, clock.session.clone(), wake);
+    let old = port.next_id();
+    port.activate(old, port.session.device_epoch());
+    port.write(old, &[0.1], timestamp());
+    port.session.route_changed(false);
+    assert!(!port.session.suspended());
+    assert!(!port.accepts(old));
+    port.write(old, &[0.2], timestamp());
+    port.error(
+        old,
+        cpal::Error::with_message(cpal::ErrorKind::DeviceNotAvailable, "retired route"),
+    );
+    assert!(!port.terminal());
+    assert!(port.take_error().is_none());
+    port.retire(old);
+    let next = port.next_id();
+    port.shared.report_discontinuity(false);
+    port.activate(next, port.session.device_epoch());
+    port.write(next, &[0.3], timestamp());
+    let mut samples = [0.0; 4];
+    assert_eq!(reader.pop_frames(&mut samples).frames, 1);
+    assert_eq!(samples[0], 0.1);
+    let replacement = reader.pop_frames(&mut samples);
+    assert!(replacement.discontinuous);
+    assert_eq!(replacement.frames, 1);
+    assert_eq!(samples[0], 0.3);
+    assert!(!port.shared.lost());
+}
+
+#[test]
 fn capture_failure_during_interruption_is_recoverable_but_live_unplug_is_terminal() {
     for interrupted in [false, true] {
         let clock = Arc::new(crate::DspClock::new(48_000));

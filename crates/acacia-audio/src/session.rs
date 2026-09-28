@@ -49,6 +49,8 @@ struct Inner {
     revision: u64,
     #[cfg(any(target_os = "ios", test))]
     media_reset_pending: bool,
+    #[cfg(any(target_os = "ios", test))]
+    route_requires_consent: bool,
     #[cfg(any(target_arch = "wasm32", test))]
     web_output: Option<u64>,
     error: Option<String>,
@@ -177,6 +179,14 @@ impl Session {
         inner.last_change = change;
         inner.notices.push_back(change);
         #[cfg(not(target_arch = "wasm32"))]
+        Self::wake(inner);
+    }
+
+    #[cfg(all(
+        not(target_arch = "wasm32"),
+        any(target_os = "ios", target_os = "android", test)
+    ))]
+    fn wake(inner: &mut Inner) {
         inner.listeners.retain(|listener| {
             if let Some(sender) = listener.upgrade() {
                 let _ = sender.try_send(());
@@ -190,6 +200,7 @@ impl Session {
     #[cfg(any(target_os = "ios", test))]
     pub(crate) fn interrupted(&self, reason: AudioSessionReason) {
         let mut inner = self.inner.lock().unwrap();
+        inner.route_requires_consent |= reason == AudioSessionReason::RouteUnavailable;
         if self.state() == AudioSessionState::Unavailable {
             return;
         }
@@ -200,6 +211,45 @@ impl Session {
             AudioSessionRecovery::NotAttempted,
             None,
         );
+    }
+
+    #[cfg(any(target_os = "ios", test))]
+    pub(crate) fn route_changed(&self, unavailable: bool) {
+        let mut inner = self.inner.lock().unwrap();
+        self.device_epoch.fetch_add(1, Ordering::Release);
+        inner.route_requires_consent |= unavailable;
+        let state = self.state();
+        if unavailable
+            && !matches!(
+                state,
+                AudioSessionState::Interrupted | AudioSessionState::Unavailable
+            )
+        {
+            let reason = if inner.media_reset_pending {
+                inner.last_change.reason
+            } else {
+                AudioSessionReason::RouteUnavailable
+            };
+            self.change(
+                &mut inner,
+                AudioSessionState::ResumeRequired,
+                reason,
+                AudioSessionRecovery::NotAttempted,
+                None,
+            );
+        } else if state == AudioSessionState::Active {
+            self.change(
+                &mut inner,
+                state,
+                AudioSessionReason::RouteChanged,
+                AudioSessionRecovery::NotAttempted,
+                None,
+            );
+        }
+        // Repeated route notifications may leave the public state unchanged,
+        // but every invalidated device still needs its owner to retire it.
+        #[cfg(not(target_arch = "wasm32"))]
+        Self::wake(&mut inner);
     }
 
     #[cfg(any(target_os = "ios", test))]
@@ -262,9 +312,8 @@ impl Session {
     pub(crate) fn interruption_ended(&self, should_resume: bool) -> Option<u64> {
         let mut inner = self.inner.lock().unwrap();
         if self.state() == AudioSessionState::Interrupted {
-            let should_resume = should_resume
-                && !inner.media_reset_pending
-                && inner.last_change.reason != AudioSessionReason::RouteUnavailable;
+            let should_resume =
+                should_resume && !inner.media_reset_pending && !inner.route_requires_consent;
             let next = if should_resume {
                 AudioSessionState::Resuming
             } else {
@@ -320,6 +369,7 @@ impl Session {
         #[cfg(any(target_os = "ios", test))]
         if state == AudioSessionState::Active {
             inner.media_reset_pending = false;
+            inner.route_requires_consent = false;
         }
         let reason = inner.last_change.reason;
         let recovery = if error.is_some() {

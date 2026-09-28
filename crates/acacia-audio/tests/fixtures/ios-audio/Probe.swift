@@ -23,6 +23,34 @@ func interrupt(_ began: Bool, resume: Bool = false) {
         ])
 }
 
+func route(_ reason: AVAudioSession.RouteChangeReason) {
+    NotificationCenter.default.post(name: AVAudioSession.routeChangeNotification,
+        object: AVAudioSession.sharedInstance(), userInfo: [AVAudioSessionRouteChangeReasonKey: reason.rawValue])
+}
+
+func checkRouteLoss(_ probe: UnsafeMutableRawPointer, interrupted: Bool) throws {
+    _ = audio_probe_paused(probe, 1)
+    if interrupted { interrupt(true) }
+    route(.oldDeviceUnavailable)
+    try require(audio_probe_state(probe) == (interrupted ? 1 : 2), "route loss did not suspend session")
+    route(.newDeviceAvailable)
+    if interrupted { interrupt(false, resume: true) }
+    try require(audio_probe_state(probe) == 2, "reconnection bypassed route-loss consent")
+    let frozen = audio_probe_samples(probe)
+    Thread.sleep(forTimeInterval: 0.1)
+    try require(audio_probe_samples(probe) == frozen, "route loss advanced the DSP clock")
+    try require(audio_probe_resume(probe) == 0, "route-loss resume rejected")
+    try waitFor("route-loss activation failed") { audio_probe_state(probe) == 0 }
+    try require(audio_probe_paused(probe, -1) == 1, "route-loss recovery cleared manual pause")
+    _ = audio_probe_paused(probe, 0)
+    try waitFor("route-loss output did not recover") {
+        _ = audio_probe_alive(probe)
+        return audio_probe_samples(probe) > frozen + 1024
+    }
+    try waitFor("route-loss capture did not recover") { audio_probe_read(probe) > 0 }
+    try require(audio_probe_alive(probe) == 1, "route-loss recovery lost looping voice")
+}
+
 func checks() throws {
     let session = AVAudioSession.sharedInstance()
     try session.setCategory(.playAndRecord, options: [.defaultToSpeaker, .allowBluetoothHFP])
@@ -74,8 +102,7 @@ func checks() throws {
     }
     for _ in 0..<3 {
         let before = audio_probe_samples(probe)
-        NotificationCenter.default.post(name: AVAudioSession.routeChangeNotification,
-            object: session, userInfo: [AVAudioSessionRouteChangeReasonKey: AVAudioSession.RouteChangeReason.override.rawValue])
+        route(.override)
         Thread.sleep(forTimeInterval: 0.15)
         var read = Int32(0)
         try waitFor("invalidated input did not recover") {
@@ -90,6 +117,8 @@ func checks() throws {
         try require(audio_probe_alive(probe) == 1, "route recovery lost looping voice")
         Thread.sleep(forTimeInterval: 0.4)
     }
+    try checkRouteLoss(probe, interrupted: false)
+    try checkRouteLoss(probe, interrupted: true)
     if #available(iOS 18.2, *) {
         let initial = audio_probe_processing(probe, -1)
         try require(initial & 256 != 0, "hardware AEC control unavailable on supported iOS")

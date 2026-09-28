@@ -9,7 +9,8 @@ use objc2_avf_audio::{
     AVAudioSessionInterruptionOptionKey, AVAudioSessionInterruptionOptions,
     AVAudioSessionInterruptionReasonKey, AVAudioSessionInterruptionType,
     AVAudioSessionInterruptionTypeKey, AVAudioSessionMediaServicesWereLostNotification,
-    AVAudioSessionMediaServicesWereResetNotification,
+    AVAudioSessionMediaServicesWereResetNotification, AVAudioSessionRouteChangeNotification,
+    AVAudioSessionRouteChangeReason, AVAudioSessionRouteChangeReasonKey,
 };
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSNumber, NSString};
 
@@ -149,12 +150,40 @@ impl Observer {
                 session.media_services_lost();
             }
         });
+        let reset_session = session.clone();
         // SAFETY: the framework owns notification constants for the process lifetime.
         let reset = unsafe { AVAudioSessionMediaServicesWereResetNotification }
             .ok_or("audio media-service reset notification unavailable")?;
         observer.observe(reset, move |_| {
-            if let Some(session) = session.upgrade() {
+            if let Some(session) = reset_session.upgrade() {
                 session.media_services_reset();
+            }
+        });
+        // SAFETY: the framework owns notification constants for the process lifetime.
+        let route = unsafe { AVAudioSessionRouteChangeNotification }
+            .ok_or("audio route-change notification unavailable")?;
+        observer.observe(route, move |notification| {
+            let Some(session) = session.upgrade() else {
+                return;
+            };
+            // SAFETY: NotificationCenter supplies a live notification for this call.
+            let notification = unsafe { notification.as_ref() };
+            // SAFETY: the framework owns notification keys for the process lifetime.
+            let reason_key = unsafe { AVAudioSessionRouteChangeReasonKey };
+            let reason = number(notification, reason_key);
+            match reason.map(AVAudioSessionRouteChangeReason) {
+                Some(AVAudioSessionRouteChangeReason::OldDeviceUnavailable)
+                | Some(AVAudioSessionRouteChangeReason::NoSuitableRouteForCategory) => {
+                    session.route_changed(true);
+                }
+                Some(AVAudioSessionRouteChangeReason::NewDeviceAvailable)
+                | Some(AVAudioSessionRouteChangeReason::CategoryChange)
+                | Some(AVAudioSessionRouteChangeReason::Override)
+                | Some(AVAudioSessionRouteChangeReason::WakeFromSleep)
+                | Some(AVAudioSessionRouteChangeReason::RouteConfigurationChange) => {
+                    session.route_changed(false);
+                }
+                _ => {}
             }
         });
         Ok(observer)

@@ -16,6 +16,8 @@ pub enum AudioSessionReason {
     BrowserSuspended = 8,
     BrowserFailure = 9,
     DeviceFailure = 10,
+    /// The active route changed; native streams will renegotiate their formats.
+    RouteChanged = 11,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

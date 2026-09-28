@@ -47,6 +47,8 @@ impl NativeInput {
         if epoch != self.device_epoch {
             self.stream.take();
             self.device_epoch = epoch;
+            self.last_rebuild = None;
+            self.consecutive_rebuilds = 0;
         }
         if self.session.suspended() {
             if let Some(stream) = &self.stream {

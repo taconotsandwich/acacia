@@ -167,18 +167,20 @@ fn device_callback_never_waits_for_activation_or_advances_an_inactive_clock() {
 
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
-fn failed_or_reset_devices_cannot_consume_queued_pcm_before_replacement() {
-    for reset in [false, true] {
+fn failed_reset_or_rerouted_devices_cannot_consume_queued_pcm_before_replacement() {
+    for failure in 0..3 {
         let (mut producer, consumer, _sender, _control, clock) = bridge();
         let mut adapter = convert::FormatAdapter::new(consumer.format, consumer.format).unwrap();
         producer.pump();
         consumer.activate(40, clock.session.device_epoch());
-        if reset {
-            clock.session.media_services_reset();
-            let revision = clock.session.begin_resume().unwrap().unwrap();
-            clock.session.complete_resume(revision, Ok(()));
-        } else {
-            consumer.report_error(40);
+        match failure {
+            0 => consumer.report_error(40),
+            1 => {
+                clock.session.media_services_reset();
+                let revision = clock.session.begin_resume().unwrap().unwrap();
+                clock.session.complete_resume(revision, Ok(()));
+            }
+            _ => clock.session.route_changed(false),
         }
         assert!(consumer.has_error());
         let mut output = [1.0; 8];

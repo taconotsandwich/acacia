@@ -169,7 +169,7 @@ internal static class AudioEventDispatcher
                 case 11:
                     if (notice.Index > (uint)AudioSessionState.Unavailable)
                         throw new InvalidOperationException($"Unknown native audio session state {notice.Index}.");
-                    if (notice.Bar > (uint)AudioSessionReason.DeviceFailure || notice.Instance > (uint)AudioSessionRecovery.Failed)
+                    if (notice.Bar > (uint)AudioSessionReason.RouteChanged || notice.Instance > (uint)AudioSessionRecovery.Failed)
                         throw new InvalidOperationException("Unknown native audio session reason or recovery result.");
                     foreach (var callback in SessionStateChanges.ToArray())
                         callback.Invoke(new AudioSessionChange((AudioSessionState)notice.Index, (AudioSessionReason)notice.Bar, (AudioSessionRecovery)notice.Instance));
