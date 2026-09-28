@@ -139,7 +139,7 @@ impl AudioEvents {
             let Some(definition) = handle.get() else {
                 return Ok(());
             };
-            let child = self.start_referenced(instance, definition, event, parameters)?;
+            let child = self.start_referenced(instance, definition, event, parameters, None)?;
             let child_instance = self.instances.get_mut(&child).expect("created child");
             child_instance.nested.parent = Some(id);
             instance.nested.child = Some(child);

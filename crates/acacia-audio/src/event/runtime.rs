@@ -135,6 +135,7 @@ impl AudioEvents {
         instance.timeline = instance.seek.unwrap_or(0.0);
         instance.played_seconds = 0.0;
         instance.initial_markers_sent = false;
+        instance.timeline_actions.clear();
         instance.pending_clip = None;
         instance.pending_layers.clear();
         instance.nested.pending = None;
@@ -311,6 +312,7 @@ impl AudioEvents {
         } else {
             instance.seek = child.is_none().then_some(seconds);
         }
+        instance.timeline_actions.clear();
         instance.timeline = seconds;
         Ok(())
     }

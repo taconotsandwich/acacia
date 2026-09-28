@@ -79,6 +79,12 @@ impl AudioEventDefinition {
             }
             Instrument::Programmer { .. } => Vec::new(),
         };
+        references.extend(
+            self.timeline
+                .actions
+                .iter_mut()
+                .filter_map(|action| action.command.event_mut()),
+        );
         #[cfg(feature = "convolution")]
         for effect in &mut self.effects {
             if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &mut effect.effect

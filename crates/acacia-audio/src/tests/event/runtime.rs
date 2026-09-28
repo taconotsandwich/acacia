@@ -31,6 +31,8 @@ mod routing;
 mod snapshots;
 #[path = "runtime/time_stretch.rs"]
 mod time_stretch;
+#[path = "runtime/timeline_actions.rs"]
+mod timeline_actions;
 #[path = "runtime/timing.rs"]
 mod timing;
 #[path = "runtime/transition_schedule.rs"]

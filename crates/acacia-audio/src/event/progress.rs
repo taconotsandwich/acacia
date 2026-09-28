@@ -27,6 +27,7 @@ impl AudioEvents {
             instance.seek = Some(request.seconds);
         }
         if !request.old.is_empty() {
+            instance.timeline_actions.before_sample = start;
             std::mem::swap(&mut instance.voices, &mut request.old);
             self.update_progress_inner(
                 id,
@@ -36,6 +37,7 @@ impl AudioEvents {
                 rate,
                 count,
             );
+            instance.timeline_actions.before_sample = None;
             std::mem::swap(&mut instance.voices, &mut request.old);
         } else if request.start.is_none() {
             self.update_progress_inner(id, instance, mixer, sample, rate, count);
@@ -128,13 +130,26 @@ impl AudioEvents {
                 }
                 played = voice.monitor.played_seconds();
                 while let Some(marker) = voice.monitor.poll_marker() {
-                    self.notices.push(AudioNotice::Marker {
-                        event: id,
-                        marker: marker.index,
-                        dsp_sample: marker.dsp_sample,
-                    });
+                    let action = (marker.index as usize)
+                        .checked_sub(instance.definition.timeline.markers.len());
+                    if let Some(action) = action {
+                        if instance.seek.is_none() {
+                            instance.timeline_actions.push(action, marker.dsp_sample);
+                        }
+                    } else {
+                        self.notices.push(AudioNotice::Marker {
+                            event: id,
+                            marker: marker.index,
+                            dsp_sample: marker.dsp_sample,
+                        });
+                    }
                 }
                 let dropped = voice.monitor.dropped_markers();
+                if dropped > voice.dropped_markers
+                    && !instance.definition.timeline.actions.is_empty()
+                {
+                    instance.timeline_actions.lost_markers();
+                }
                 self.notices
                     .record_dropped(dropped.saturating_sub(voice.dropped_markers));
                 voice.dropped_markers = dropped;

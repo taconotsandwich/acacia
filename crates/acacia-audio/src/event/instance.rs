@@ -38,6 +38,7 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
+    pub(super) timeline_actions: super::timeline_actions::TimelineActions,
     pub(super) time_stretch: crate::TimeStretchOptions,
     pub(super) ducking: super::ducking::DuckingState,
     pub(super) concurrency_owner: u64,
@@ -88,6 +89,7 @@ pub struct EventInstance {
 impl EventInstance {
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
+            timeline_actions: Default::default(),
             time_stretch: definition.time_stretch,
             ducking: Default::default(),
             concurrency_owner: 0,

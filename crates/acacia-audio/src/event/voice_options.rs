@@ -66,6 +66,14 @@ impl EventVoiceOptions {
                     .markers
                     .iter()
                     .map(|marker| marker.position_seconds)
+                    .chain(
+                        instance
+                            .definition
+                            .timeline
+                            .actions
+                            .iter()
+                            .map(|action| action.position_seconds),
+                    )
                     .collect()
             } else {
                 Vec::new()

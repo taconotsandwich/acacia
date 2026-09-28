@@ -67,6 +67,7 @@ impl AudioEvents {
                 .saturating_mul(2),
         );
         let mut ids: std::collections::VecDeque<_> = self.instances.keys().copied().collect();
+        let mut action_budget = 1024;
         while let Some(id) = ids.pop_front() {
             let Some(mut instance) = self.instances.remove(&id) else {
                 continue;
@@ -86,7 +87,14 @@ impl AudioEvents {
             } else if matches!(instance.definition.instrument, Instrument::Nested { .. }) {
                 self.update_nested(id, &mut instance, mixer, &mut resolve_event)
             } else {
-                self.update_instance(id, &mut instance, audio, mixer, beat, &mut resolve_clip)
+                self.update_instance(
+                    id,
+                    &mut instance,
+                    audio,
+                    mixer,
+                    beat,
+                    (&mut resolve_clip, &mut resolve_event, &mut action_budget),
+                )
             };
             if let Err(error) = result
                 && !matches!(
@@ -133,8 +141,13 @@ impl AudioEvents {
         audio: &mut AudioState,
         mixer: &mut AudioMixer,
         beat: &BeatClock,
-        resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
+        resolvers: (
+            &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
+            &mut impl FnMut(&str) -> Result<Handle<super::AudioEventDefinition>, AudioError>,
+            &mut usize,
+        ),
     ) -> Result<(), AudioError> {
+        let (resolve, resolve_event, action_budget) = resolvers;
         if matches!(instance.state, EventState::Created | EventState::Stopped) {
             return Ok(());
         }
@@ -145,6 +158,7 @@ impl AudioEvents {
             _ => 1,
         };
         self.update_progress(id, instance, mixer, sample, rate, count);
+        self.update_timeline_actions(instance, resolve_event, action_budget)?;
         instance
             .voices
             .retain(|voice| !voice.monitor.read().state.is_terminal());
@@ -228,7 +242,10 @@ impl AudioEvents {
         self.prepare_transition(instance, audio, mixer, beat, volume, playback_rate)?;
         if layered {
             self.start_layers(instance, audio, mixer, beat, resolve, volume, playback_rate)?;
-            if instance.spawned != 0 && instance.voices.is_empty() && instance.transition.is_none()
+            if instance.spawned != 0
+                && instance.voices.is_empty()
+                && instance.transition.is_none()
+                && instance.timeline_actions.is_empty()
             {
                 self.finish_instance(id, instance);
             }
@@ -312,6 +329,7 @@ impl AudioEvents {
         if (instance.spawned >= count || instance.key_off)
             && instance.voices.is_empty()
             && instance.transition.is_none()
+            && instance.timeline_actions.is_empty()
         {
             self.finish_instance(id, instance);
         }
@@ -391,6 +409,7 @@ impl AudioEvents {
         instance.layer_start = None;
         instance.nested.pending = None;
         instance.snapshot.reset();
+        instance.timeline_actions.clear();
         instance.seek = None;
         instance.programmer_clip = None;
         instance.reset_parameters();
@@ -419,6 +438,17 @@ impl AudioEvents {
                     dsp_sample: sample
                         .saturating_sub(((instance.timeline - position) * rate).round() as u64),
                 });
+            }
+        }
+        for (index, action) in instance.definition.timeline.actions.iter().enumerate() {
+            let position = f64::from(action.position_seconds);
+            if (position > previous || (position == previous && !instance.initial_markers_sent))
+                && position <= instance.timeline
+            {
+                instance.timeline_actions.push(
+                    index,
+                    sample.saturating_sub(((instance.timeline - position) * rate).round() as u64),
+                );
             }
         }
         instance.initial_markers_sent = true;

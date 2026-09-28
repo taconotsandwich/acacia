@@ -53,24 +53,39 @@ impl AudioEvents {
         } else {
             None
         };
-        if let EventCommand::StartEvent { event, parameters } = command {
-            let launched = self.start_referenced(
-                instance,
-                definition.expect("resolved event"),
-                event,
-                parameters,
-            )?;
-            self.instances
-                .get_mut(&launched)
-                .expect("launched event")
-                .auto_release = true;
-        } else {
+        if !matches!(command, EventCommand::StartEvent { .. }) {
             let start = *instance.start_sample.get_or_insert_with(|| {
                 beat.quantize(instance.requested_start.unwrap_or(Quantization::Immediate))
             });
             if start > beat.clock_sample() {
                 return Ok(());
             }
+        }
+        self.execute_event_command(instance, command, definition, instance.start_sample)?;
+        self.finish_instance(id, instance);
+        Ok(())
+    }
+
+    pub(super) fn execute_event_command(
+        &mut self,
+        instance: &mut EventInstance,
+        command: &EventCommand,
+        definition: Option<Arc<AudioEventDefinition>>,
+        start_sample: Option<u64>,
+    ) -> Result<(), AudioError> {
+        if let EventCommand::StartEvent { event, parameters } = command {
+            let launched = self.start_referenced(
+                instance,
+                definition.expect("resolved event"),
+                event,
+                parameters,
+                start_sample,
+            )?;
+            self.instances
+                .get_mut(&launched)
+                .expect("launched event")
+                .auto_release = true;
+        } else {
             match command {
                 EventCommand::StopEvent { fade, .. } => {
                     let definition = definition.expect("resolved event");
@@ -119,7 +134,6 @@ impl AudioEvents {
                 EventCommand::StartEvent { .. } => unreachable!(),
             }
         }
-        self.finish_instance(id, instance);
         Ok(())
     }
 

@@ -69,6 +69,7 @@ fn footstep_event() -> AudioEventDefinition {
             .expect("points are sorted"),
         ],
         timeline: Timeline {
+            actions: Vec::new(),
             transitions: Vec::new(),
             markers: vec![Marker {
                 name: "Contact".to_string(),

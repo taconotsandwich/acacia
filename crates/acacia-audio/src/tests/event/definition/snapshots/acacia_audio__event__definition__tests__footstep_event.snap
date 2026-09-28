@@ -85,6 +85,7 @@ AudioEventDefinition {
     sends: [],
     effects: [],
     timeline: Timeline {
+        actions: [],
         transitions: [],
         markers: [
             Marker {

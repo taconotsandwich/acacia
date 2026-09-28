@@ -32,6 +32,7 @@ mod snapshot_runtime;
 pub(crate) mod systems;
 mod time_stretch;
 pub mod timeline;
+mod timeline_actions;
 mod transition;
 mod transition_runtime;
 mod update;
@@ -50,7 +51,7 @@ pub use snapshot::{
     ActiveSnapshot, AudioSnapshotLoader, BlendedMix, BusVolumeMix, EffectParamMix, SnapshotData,
     blend,
 };
-pub use timeline::{Marker, Region, Timeline};
+pub use timeline::{Marker, Region, Timeline, TimelineAction};
 pub use transition::{EventTransition, TransitionCondition};
 
 use crate::error::AudioError;

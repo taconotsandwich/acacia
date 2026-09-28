@@ -16,6 +16,15 @@ pub struct Region {
     pub end: f32,
 }
 
+/// A command dispatched on the game-thread update after playback crosses its
+/// position. Loops retrigger it; seeks skip intervening positions and rearm the
+/// destination. Actions at the same position run in their definition order.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TimelineAction {
+    pub position_seconds: f32,
+    pub command: super::EventCommand,
+}
+
 impl Region {
     fn validate(&self) -> Result<(), AudioError> {
         if !(self.start.is_finite() && self.start >= 0.0) {
@@ -38,6 +47,8 @@ impl Region {
 #[serde(default)]
 pub struct Timeline {
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<TimelineAction>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub transitions: Vec<super::EventTransition>,
     pub markers: Vec<Marker>,
     pub regions: Vec<Region>,
@@ -46,6 +57,27 @@ pub struct Timeline {
 
 impl Timeline {
     pub fn validate(&self) -> Result<(), AudioError> {
+        if self.actions.len() > 256 || self.markers.len() + self.actions.len() > 4096 {
+            return Err(AudioError::InvalidEvent(
+                "at most 256 actions and 4096 combined markers/actions are supported".into(),
+            ));
+        }
+        for (index, action) in self.actions.iter().enumerate() {
+            if !action.position_seconds.is_finite() || action.position_seconds < 0.0 {
+                return Err(AudioError::InvalidEvent(format!(
+                    "actions[{index}].position_seconds must be finite and non-negative"
+                )));
+            }
+            if index > 0 && self.actions[index - 1].position_seconds > action.position_seconds {
+                return Err(AudioError::InvalidEvent(
+                    "actions must be ordered by position".into(),
+                ));
+            }
+            nested_field(
+                &format!("actions[{index}].command"),
+                action.command.validate(),
+            )?;
+        }
         for (index, marker) in self.markers.iter().enumerate() {
             if !(marker.position_seconds.is_finite() && marker.position_seconds >= 0.0) {
                 return Err(AudioError::InvalidEvent(format!(
