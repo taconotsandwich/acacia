@@ -2,7 +2,7 @@
 //!
 //! [`AudioDevices`] holds a snapshot of the input and output devices the host
 //! reports. A native watcher enumerates on a separate thread, with platform
-//! notifications waking it immediately on macOS/Windows/Android and an explicit polling
+//! notifications waking it immediately on Apple/Windows/Android and an explicit polling
 //! interval as fallback. The browser has
 //! `devicechange` and needs no polling. Every change moves a generation, and
 //! the plugin turns that into one `AudioNotice::DeviceListChanged` per change.
@@ -19,6 +19,9 @@ use crate::{AudioError, AudioNotice};
 mod android;
 mod change;
 pub use change::{AudioDefaultDeviceChange, AudioDeviceListChange, AudioDeviceUpdate};
+
+#[cfg(target_os = "ios")]
+mod ios;
 
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "unknown")))]
 mod browser;
@@ -195,7 +198,7 @@ impl AudioDevices {
         platform::refresh(&self.cache)
     }
 
-    /// Keep the list current. CoreAudio/Windows/Android changes wake enumeration immediately;
+    /// Keep the list current. Apple/Windows/Android changes wake enumeration immediately;
     /// native hosts also poll every `interval` as a fallback, starting now,
     /// on a thread of their own. The browser listens for
     /// `devicechange` and ignores the interval. Calling it again restarts

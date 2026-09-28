@@ -71,7 +71,7 @@ public static unsafe partial class AudioDevices
     public static void Refresh() =>
         AudioInterop.Check(NativeMethods.acacia_audio_devices_refresh(), "Audio device refresh failed");
 
-    /// <summary>Keep the list current. CoreAudio/Windows/Android notifications wake enumeration immediately; native hosts also poll every <paramref name="interval"/> as fallback. Calling again restarts the watcher.</summary>
+    /// <summary>Keep the list current. Apple/Windows/Android notifications wake enumeration immediately; native hosts also poll every <paramref name="interval"/> as fallback. Calling again restarts the watcher.</summary>
     public static void Watch(TimeSpan interval)
     {
         double milliseconds = Math.Round(interval.TotalMilliseconds);

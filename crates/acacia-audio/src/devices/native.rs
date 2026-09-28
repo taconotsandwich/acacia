@@ -193,6 +193,10 @@ impl Watcher {
         let thread = std::thread::Builder::new()
             .name("acacia-audio-devices".into())
             .spawn(move || {
+                #[cfg(target_os = "ios")]
+                let _notifications = super::ios::Notifications::new(std::thread::current())
+                    .map_err(|error| eprintln!("{error}; using device polling"))
+                    .ok();
                 #[cfg(all(target_os = "android", not(test)))]
                 let _notifications = super::android::Notifications::new(std::thread::current())
                     .map_err(|error| eprintln!("{error}; using device polling"))

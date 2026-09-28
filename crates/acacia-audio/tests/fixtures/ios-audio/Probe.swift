@@ -110,6 +110,7 @@ func checks() throws {
     try session.setActive(true)
     let reference = checkReferenceVoiceProcessing()
     let voiceAvailable = reference.voice
+    try require(audio_probe_device_notifications() == 0, "device notification ownership failed")
     guard let probe = audio_probe_create() else { throw CheckFailure(message: "native initialization failed") }
     defer { audio_probe_destroy(probe) }
     try waitFor("output never started") { audio_probe_samples(probe) > 2048 }

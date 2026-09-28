@@ -12,3 +12,4 @@ int32_t audio_probe_secondary(void *probe, int32_t rate);
 int32_t audio_probe_switch(void *probe);
 int32_t audio_probe_alive(void *probe);
 void audio_probe_destroy(void *probe);
+int32_t audio_probe_device_notifications(void);
