@@ -314,6 +314,7 @@ impl AudioEvents {
                     Fade::linear(0.002),
                     crate::TransitionLatePolicy::WaitForReady,
                     true,
+                    None,
                 ),
             );
             instance.seek = None;

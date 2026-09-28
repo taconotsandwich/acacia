@@ -5,6 +5,8 @@ mod cancel;
 mod crossfade;
 #[path = "transitions/destination.rs"]
 mod destination;
+#[path = "transitions/instrument.rs"]
+mod instrument;
 #[path = "transitions/late.rs"]
 mod late;
 #[path = "transitions/musical.rs"]
@@ -43,6 +45,7 @@ fn with_transition(layered: bool) -> AudioEventDefinition {
     }];
     definition.timeline.transitions = vec![EventTransition {
         name: "to-chorus".into(),
+        instrument: None,
         destination: TransitionDestination::Marker {
             name: "chorus".into(),
             offset_seconds: 0.0,

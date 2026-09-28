@@ -21,6 +21,7 @@ fn transition_status_preserves_optional_values_and_reports_invalid_reads() {
             });
             definition.timeline.transitions.push(EventTransition {
                 name: "jump".into(),
+                instrument: None,
                 destination: TransitionDestination::Marker {
                     name: "cue".into(),
                     offset_seconds: 0.125,

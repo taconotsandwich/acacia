@@ -78,6 +78,7 @@ impl AudioEvents {
         }
         instance.seek = saved_seek;
         if let Some(start) = start {
+            instance.retiring.extend(request.instrument_voice.take());
             if request.overlaps() {
                 instance.retiring.extend(
                     request

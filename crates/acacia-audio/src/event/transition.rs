@@ -107,6 +107,10 @@ impl TransitionDestination {
 pub struct EventTransition {
     pub name: String,
     pub destination: TransitionDestination,
+    /// A one-shot clip that starts with the destination. It inherits the event's
+    /// routing, effects and live controls, but has no timeline markers or loop.
+    #[serde(default)]
+    pub instrument: Option<super::EventLayer>,
     #[serde(default)]
     pub source_region: Option<String>,
     #[serde(default)]
@@ -165,6 +169,12 @@ impl Timeline {
                 &format!("timeline.transitions[{index}].destination"),
                 transition.destination.resolve(self).map(|_| ()),
             )?;
+            if let Some(instrument) = &transition.instrument {
+                super::nested_field(
+                    &format!("timeline.transitions[{index}].instrument"),
+                    instrument.validate(),
+                )?;
+            }
             if transition.source_region.as_ref().is_some_and(|name| {
                 name.is_empty()
                     || self

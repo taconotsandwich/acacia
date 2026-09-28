@@ -85,6 +85,13 @@ impl AudioEventDefinition {
                 .iter_mut()
                 .filter_map(|action| action.command.event_mut()),
         );
+        references.extend(
+            self.timeline
+                .transitions
+                .iter_mut()
+                .filter_map(|transition| transition.instrument.as_mut())
+                .map(|instrument| &mut instrument.clip),
+        );
         #[cfg(feature = "convolution")]
         for effect in &mut self.effects {
             if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &mut effect.effect

@@ -83,7 +83,12 @@ impl AudioEvents {
                 return true;
             }
             let old: Vec<_> = prepared.old.iter().map(|voice| voice.id).collect();
-            let replacements: Vec<_> = instance.voices.iter().map(|voice| voice.id).collect();
+            let replacements: Vec<_> = instance
+                .voices
+                .iter()
+                .chain(prepared.instrument_voice.iter())
+                .map(|voice| voice.id)
+                .collect();
             match audio.cancel_event_group(&old, &replacements, progress) {
                 Ok(true) => {}
                 Ok(false) => {
@@ -128,7 +133,12 @@ pub(super) fn cancel_predecessor(
     }
     let progress = previous.progress.as_ref().expect("prepared predecessor");
     let old: Vec<_> = previous.old.iter().map(|voice| voice.id).collect();
-    let replacements: Vec<_> = instance.voices.iter().map(|voice| voice.id).collect();
+    let replacements: Vec<_> = instance
+        .voices
+        .iter()
+        .chain(previous.instrument_voice.iter())
+        .map(|voice| voice.id)
+        .collect();
     if !audio.cancel_event_group(&old, &replacements, progress)? {
         return Ok(false);
     }

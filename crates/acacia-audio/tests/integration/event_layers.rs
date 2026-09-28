@@ -28,6 +28,9 @@ name = "to-chorus"
 [timeline.transitions.destination]
 type = "marker"
 name = "chorus"
+[timeline.transitions.instrument]
+clip = "tone"
+volume = 0.25
 "#,
     )
     .unwrap();

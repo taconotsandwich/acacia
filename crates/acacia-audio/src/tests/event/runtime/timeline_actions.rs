@@ -265,6 +265,7 @@ fn transitioning_tail_cannot_dispatch_commands_after_the_jump() {
     });
     data.timeline.transitions.push(EventTransition {
         name: "jump".into(),
+        instrument: None,
         destination: TransitionDestination::Marker {
             name: "destination".into(),
             offset_seconds: 0.0,

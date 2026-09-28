@@ -18,7 +18,7 @@ impl MixerEngine {
         if let AudioCommand::TransitionGroup(group) = command {
             return group.rate != self.output_sample_rate
                 || group.voices.is_empty()
-                || group.voices.len() > crate::command::MAX_GROUP_VOICES
+                || group.voices.len() > crate::command::MAX_GROUP_VOICES + 1
                 || group.old.len() > crate::command::MAX_GROUP_VOICES
                 || group.voices.iter().any(|voice| {
                     voice.as_ref().is_none_or(|voice| {

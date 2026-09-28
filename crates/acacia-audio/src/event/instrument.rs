@@ -22,6 +22,23 @@ pub struct EventLayer {
     pub playback_rate: f32,
 }
 
+impl EventLayer {
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        non_empty("clip", &self.clip)?;
+        if !self.volume.is_finite() || self.volume < 0.0 {
+            return Err(AudioError::InvalidEvent(
+                "volume: must be finite and non-negative".into(),
+            ));
+        }
+        if !self.playback_rate.is_finite() || !(1.0 / 16.0..=4.0).contains(&self.playback_rate) {
+            return Err(AudioError::InvalidEvent(
+                "playback_rate: must be between 1/16 and 4".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 fn unity() -> f32 {
     1.0
 }
@@ -117,19 +134,7 @@ impl Instrument {
                     ));
                 }
                 for (index, layer) in layers.iter().enumerate() {
-                    non_empty(&format!("layers[{index}].clip"), &layer.clip)?;
-                    if !layer.volume.is_finite() || layer.volume < 0.0 {
-                        return Err(AudioError::InvalidEvent(format!(
-                            "layers[{index}].volume: must be finite and non-negative"
-                        )));
-                    }
-                    if !layer.playback_rate.is_finite()
-                        || !(1.0 / 16.0..=4.0).contains(&layer.playback_rate)
-                    {
-                        return Err(AudioError::InvalidEvent(format!(
-                            "layers[{index}].playback_rate: must be between 1/16 and 4"
-                        )));
-                    }
+                    super::nested_field(&format!("layers[{index}]"), layer.validate())?;
                 }
                 Ok(())
             }

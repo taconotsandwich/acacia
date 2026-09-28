@@ -1,9 +1,12 @@
 use super::instance::EventVoice;
-use super::{AudioEventId, AudioEvents, EventInstance, EventState, EventTransition, Instrument};
+use super::{
+    AudioEventId, AudioEvents, EventInstance, EventLayer, EventState, EventTransition, Instrument,
+};
 use crate::{
     AudioError, AudioMixer, AudioState, BeatClock, Fade, Quantization, ScheduledTime,
     TransitionLatePolicy,
 };
+use acacia_loader::{Handle, HandleState};
 use std::sync::Arc;
 
 pub(super) struct PendingTransition {
@@ -17,6 +20,9 @@ pub(super) struct PendingTransition {
     pub at: Option<ScheduledTime>,
     pub start: Option<Arc<crate::voice::group::GroupStart>>,
     pub old: Vec<EventVoice>,
+    pub instrument: Option<EventLayer>,
+    pub pending_instrument: Option<Handle<crate::AudioClip>>,
+    pub instrument_voice: Option<EventVoice>,
     pub immediate_cursor: bool,
 }
 
@@ -27,6 +33,7 @@ impl PendingTransition {
         fade: Fade,
         late_policy: TransitionLatePolicy,
         immediate_cursor: bool,
+        instrument: Option<EventLayer>,
     ) -> Self {
         Self {
             cancel_requested: false,
@@ -39,12 +46,16 @@ impl PendingTransition {
             at: None,
             start: None,
             old: Vec::new(),
+            instrument,
+            pending_instrument: None,
+            instrument_voice: None,
             immediate_cursor,
         }
     }
 
     pub fn source_voices_mut(&mut self) -> Vec<&mut EventVoice> {
         let mut voices: Vec<_> = self.old.iter_mut().collect();
+        voices.extend(self.instrument_voice.iter_mut());
         if let Some(previous) = &mut self.previous {
             voices.extend(previous.source_voices_mut());
         }
@@ -97,6 +108,7 @@ impl AudioEvents {
             transition.fade,
             late_policy.unwrap_or(transition.late_policy),
             false,
+            transition.instrument.clone(),
         );
         let instance = self.instance_mut(id)?;
         Self::request_transition(instance, request);
@@ -173,17 +185,20 @@ impl AudioEvents {
                     transition.fade,
                     transition.late_policy,
                     false,
+                    transition.instrument.clone(),
                 ),
             );
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn prepare_transition(
         &mut self,
         instance: &mut EventInstance,
         audio: &mut AudioState,
         mixer: &AudioMixer,
         beat: &mut BeatClock,
+        resolve: &mut impl FnMut(&str) -> Result<Handle<crate::AudioClip>, AudioError>,
         volume: f32,
         playback_rate: f32,
     ) -> Result<(), AudioError> {
@@ -208,6 +223,25 @@ impl AudioEvents {
             return Ok(());
         }
         let request = instance.transition.as_mut().expect("pending transition");
+        let instrument = request.instrument.clone();
+        let instrument_clip = if let Some(instrument) = &instrument {
+            if request.pending_instrument.is_none() {
+                request.pending_instrument = Some(resolve(&instrument.clip)?);
+            }
+            let handle = request
+                .pending_instrument
+                .as_ref()
+                .expect("requested instrument");
+            if matches!(handle.state(), HandleState::Missing | HandleState::Failed) {
+                return Err(invalid("transition instrument clip is unavailable"));
+            }
+            let Some(clip) = handle.get() else {
+                return Ok(());
+            };
+            Some(clip)
+        } else {
+            None
+        };
         // Keep at most two prepared jumps whose renderer outcome has not yet
         // reached the output clock. Further requests coalesce until it catches
         // up, rather than retaining an unbounded chain of voice monitors.
@@ -230,7 +264,7 @@ impl AudioEvents {
             request.overlaps(),
         );
         let layered = matches!(instance.definition.instrument, Instrument::Layered { .. });
-        let clips: Vec<_> = if layered {
+        let mut clips: Vec<_> = if layered {
             instance
                 .pending_layers
                 .iter()
@@ -248,6 +282,8 @@ impl AudioEvents {
                     .ok_or_else(|| invalid("transition clip asset is unavailable"))?,
             ]
         };
+        let destination_count = clips.len();
+        clips.extend(instrument_clip);
         let layers = match &instance.definition.instrument {
             Instrument::Layered { layers } => Some(layers.as_slice()),
             _ => None,
@@ -263,20 +299,29 @@ impl AudioEvents {
             at,
             fade,
         };
+        let layer_at = |index| {
+            if index == destination_count {
+                instrument.as_ref()
+            } else {
+                layers.map(|layers| &layers[index])
+            }
+        };
         let prepared: Vec<_> = clips
             .iter()
             .enumerate()
             .map(|(index, clip)| {
-                (
-                    clip.as_ref(),
-                    options.build(
-                        instance,
-                        clip,
-                        layers.map(|layers| &layers[index]),
-                        glam::Vec3::ZERO,
-                        !layered,
-                    ),
-                )
+                let mut voice_options = options.build(
+                    instance,
+                    clip,
+                    layer_at(index),
+                    glam::Vec3::ZERO,
+                    !layered && index < destination_count,
+                );
+                if index == destination_count {
+                    voice_options.start_seconds = 0.0;
+                    voice_options.loop_region = None;
+                }
+                (clip.as_ref(), voice_options)
             })
             .collect();
         let old: Vec<_> = instance.voices.iter().map(|voice| voice.id).collect();
@@ -294,15 +339,15 @@ impl AudioEvents {
             late_policy,
             overlap,
         )?;
-        let voices: Vec<_> = ids
+        let mut voices: Vec<_> = ids
             .into_iter()
             .zip(prepared)
             .enumerate()
             .map(|(index, (id, (_, options)))| EventVoice {
                 time_stretch: options.time_stretch,
                 ducking_gain: ducking.target,
-                layer_volume: layers.map_or(1.0, |layers| layers[index].volume),
-                layer_playback_rate: layers.map_or(1.0, |layers| layers[index].playback_rate),
+                layer_volume: layer_at(index).map_or(1.0, |layer| layer.volume),
+                layer_playback_rate: layer_at(index).map_or(1.0, |layer| layer.playback_rate),
                 sends: instance.sends,
                 modulators: instance.modulators,
                 id,
@@ -317,8 +362,10 @@ impl AudioEvents {
                 offset: glam::Vec3::ZERO,
             })
             .collect();
+        let instrument_voice = instrument.as_ref().and_then(|_| voices.pop());
         let previous = std::mem::replace(&mut instance.voices, voices);
         let request = instance.transition.as_mut().expect("prepared transition");
+        request.instrument_voice = instrument_voice;
         request.old = previous;
         request.start = Some(Arc::clone(&progress.start));
         request.progress = Some(Arc::clone(&progress));

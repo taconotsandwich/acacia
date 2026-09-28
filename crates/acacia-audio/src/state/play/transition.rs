@@ -100,11 +100,12 @@ impl AudioState {
         AudioError,
     > {
         if layers.is_empty()
-            || layers.len() > crate::command::MAX_GROUP_VOICES
+            || layers.len() > crate::command::MAX_GROUP_VOICES + 1
             || old.len() > crate::command::MAX_GROUP_VOICES
         {
             return Err(AudioError::InvalidEvent(
-                "a transition needs one to sixteen layers".into(),
+                "a transition needs one to sixteen layers and at most one transition instrument"
+                    .into(),
             ));
         }
         fade.validate()?;

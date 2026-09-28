@@ -257,7 +257,7 @@ impl AudioEvents {
             instance.seek = None;
         }
         if !defer_transition {
-            self.prepare_transition(instance, audio, mixer, beat, volume, playback_rate)?;
+            self.prepare_transition(instance, audio, mixer, beat, resolve, volume, playback_rate)?;
         }
         if layered {
             self.start_layers(instance, audio, mixer, beat, resolve, volume, playback_rate)?;

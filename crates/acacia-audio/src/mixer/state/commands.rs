@@ -36,7 +36,9 @@ impl MixerEngine {
             command.route_delivery(queue.clone());
         }
         if self.command_exceeds_render_limits(&command) {
-            if let AudioCommand::TransitionGroup(group) = &command {
+            if let AudioCommand::TransitionGroup(group) = &command
+                && !group.overlap
+            {
                 let now = self.clock.current_samples();
                 for &id in &group.old {
                     self.stop_voice(id, crate::Fade::NONE, now);
