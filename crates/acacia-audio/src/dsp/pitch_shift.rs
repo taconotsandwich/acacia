@@ -27,7 +27,7 @@ impl PitchShift {
         Self {
             values: defaults(Self::PARAMS),
             channels,
-            processor: TimePitchProcessor::new(channels, sample_rate),
+            processor: TimePitchProcessor::new(channels, sample_rate, crate::time_pitch::WINDOW),
             dry: vec![0.0; (TimePitchProcessor::pitch_latency() + 1) * channels].into_boxed_slice(),
             elapsed: 0,
             pristine_unity: true,
@@ -56,7 +56,7 @@ impl DspEffect for PitchShift {
             assert!(self.processor.push(&source[..self.channels], 1.0, ratio));
             let mut wet = [0.0; MAX_CHANNELS];
             if self.elapsed >= latency as u64 {
-                self.processor.pop(&mut wet[..self.channels]);
+                let _ = self.processor.pop(&mut wet[..self.channels]);
             }
             let read = ((self.elapsed + 1) % (latency + 1) as u64) as usize * self.channels;
             for (channel, sample) in frame.iter_mut().take(self.channels).enumerate() {

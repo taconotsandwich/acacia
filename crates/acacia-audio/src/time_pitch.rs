@@ -17,6 +17,15 @@ struct Segment {
     position: f64,
     frames: usize,
     pitch: f64,
+    source: SourcePosition,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SourcePosition {
+    /// Fractional input-frame position, before source loop wrapping or
+    /// conversion back to the clip's original sample rate.
+    pub(crate) frame: f64,
+    pub(crate) step: f64,
 }
 
 /// A prepared streaming phase vocoder followed by band-limited resampling.
@@ -26,10 +35,13 @@ struct Segment {
 pub(crate) struct TimePitchProcessor {
     channels: usize,
     sample_rate: u32,
+    window: usize,
+    hop: usize,
     vocoders: Vec<PhaseVocoder>,
     windows: Vec<Vec<f32>>,
     chunks: Vec<Vec<f32>>,
     filled: usize,
+    input_frames: u64,
     stretched: Vec<f32>,
     synthesis_end: f64,
     output_fraction: f64,
@@ -37,35 +49,42 @@ pub(crate) struct TimePitchProcessor {
     resample: ResampleScratch,
     converted: Vec<f32>,
     output: VecDeque<f32>,
+    positions: VecDeque<SourcePosition>,
 }
 
 impl TimePitchProcessor {
-    pub(crate) fn new(channels: usize, sample_rate: u32) -> Self {
+    pub(crate) fn new(channels: usize, sample_rate: u32, window: usize) -> Self {
         assert!((1..=crate::dsp::MAX_CHANNELS).contains(&channels));
+        assert!(matches!(window, 512 | 2048 | 4096));
+        let hop = window / 32;
         let sample_rate = sample_rate.max(1);
         let vocoders = (0..channels)
             .map(|_| {
-                let mut vocoder = PhaseVocoder::new(WINDOW, HOP, 1.0, sample_rate, 0.0);
-                vocoder.reserve_streaming_capacity(WINDOW, MAX_STRETCH);
+                let mut vocoder = PhaseVocoder::new(window, hop, 1.0, sample_rate, 0.0);
+                vocoder.reserve_streaming_capacity(window, MAX_STRETCH);
                 vocoder
             })
             .collect();
         let mut result = Self {
             channels,
             sample_rate,
+            window,
+            hop,
             vocoders,
-            windows: (0..channels).map(|_| vec![0.0; WINDOW]).collect(),
+            windows: (0..channels).map(|_| vec![0.0; window]).collect(),
             chunks: (0..channels)
-                .map(|_| Vec::with_capacity(HOP * MAX_STRETCH as usize + 1))
+                .map(|_| Vec::with_capacity(hop * MAX_STRETCH as usize + 1))
                 .collect(),
             filled: 0,
-            stretched: Vec::with_capacity((WINDOW * 2 + MAX_FILTER_LOOKAHEAD * 2) * channels),
+            input_frames: 0,
+            stretched: Vec::with_capacity((window * 2 + MAX_FILTER_LOOKAHEAD * 2) * channels),
             synthesis_end: MAX_FILTER_LOOKAHEAD as f64,
             output_fraction: 0.0,
-            segments: VecDeque::with_capacity(WINDOW / HOP + MAX_FILTER_LOOKAHEAD + 1),
+            segments: VecDeque::with_capacity(window / hop + MAX_FILTER_LOOKAHEAD + 1),
             resample: ResampleScratch::default(),
-            converted: Vec::with_capacity((HOP * MAX_RATE as usize + 1) * channels),
-            output: VecDeque::with_capacity((WINDOW * MAX_RATE as usize + HOP * 8) * channels),
+            converted: Vec::with_capacity((hop * MAX_RATE as usize + 1) * channels),
+            output: VecDeque::with_capacity((window * MAX_RATE as usize + hop * 8) * channels),
+            positions: VecDeque::with_capacity(window * MAX_RATE as usize + hop * 8),
         };
         result.reset();
         result
@@ -80,8 +99,10 @@ impl TimePitchProcessor {
     /// Return false without consuming input when the caller must drain output.
     pub(crate) fn push(&mut self, frame: &[f32], tempo: f64, pitch: f64) -> bool {
         assert_eq!(frame.len(), self.channels);
-        let maximum_batch = (MAX_FILTER_LOOKAHEAD + HOP) * 4 + 2;
-        if self.output.capacity() - self.output.len() < maximum_batch * self.channels {
+        let maximum_batch = (MAX_FILTER_LOOKAHEAD + self.hop) * 4 + 2;
+        if self.output.capacity() - self.output.len() < maximum_batch * self.channels
+            || self.positions.capacity() - self.positions.len() < maximum_batch
+        {
             return false;
         }
         for (channel, window) in self.windows.iter_mut().enumerate() {
@@ -98,7 +119,8 @@ impl TimePitchProcessor {
             window[self.filled] = if sample.is_finite() { sample } else { 0.0 };
         }
         self.filled += 1;
-        if self.filled == WINDOW {
+        self.input_frames += 1;
+        if self.filled == self.window {
             let tempo = if tempo.is_finite() {
                 tempo.clamp(MIN_RATE, MAX_RATE)
             } else {
@@ -111,22 +133,31 @@ impl TimePitchProcessor {
             };
             self.synthesize(tempo, pitch);
             for window in &mut self.windows {
-                window.copy_within(HOP.., 0);
+                window.copy_within(self.hop.., 0);
             }
-            self.filled -= HOP;
+            self.filled -= self.hop;
         }
         true
     }
 
-    pub(crate) fn pop(&mut self, frame: &mut [f32]) -> bool {
+    pub(crate) fn pop(&mut self, frame: &mut [f32]) -> Option<SourcePosition> {
         assert_eq!(frame.len(), self.channels);
-        if self.output.len() < self.channels {
-            return false;
+        // Keep the next position available: a tempo change within the next
+        // output interval can make its exact source advance differ from the
+        // tempo at the interval's beginning.
+        if self.positions.len() < 2 {
+            return None;
         }
         for sample in frame {
             *sample = self.output.pop_front().expect("complete output frame");
         }
-        true
+        let mut position = self
+            .positions
+            .pop_front()
+            .expect("output frame source position");
+        position.step =
+            self.positions.front().expect("next output position").frame - position.frame;
+        Some(position)
     }
 
     pub(crate) fn reset(&mut self) {
@@ -137,6 +168,7 @@ impl TimePitchProcessor {
             window.fill(0.0);
         }
         self.filled = 0;
+        self.input_frames = 0;
         self.stretched.clear();
         self.stretched
             .resize(MAX_FILTER_LOOKAHEAD * self.channels, 0.0);
@@ -144,6 +176,7 @@ impl TimePitchProcessor {
         self.output_fraction = 0.0;
         self.segments.clear();
         self.output.clear();
+        self.positions.clear();
     }
 
     fn synthesize(&mut self, tempo: f64, pitch: f64) {
@@ -169,7 +202,7 @@ impl TimePitchProcessor {
 
         // Place output samples on one continuous clock. Rounding each hop's
         // duration separately would change tempo and drift at fractional rates.
-        let duration = HOP as f64 / tempo;
+        let duration = self.hop as f64 / tempo;
         let end = snap_source_frame(self.output_fraction + duration);
         let first_offset = self.output_fraction.ceil() - self.output_fraction;
         let output_frames = (end.ceil() - self.output_fraction.ceil()) as usize;
@@ -178,9 +211,13 @@ impl TimePitchProcessor {
             position: self.synthesis_end + first_offset * pitch,
             frames: output_frames,
             pitch,
+            source: SourcePosition {
+                frame: (self.input_frames - self.window as u64) as f64 + first_offset * tempo,
+                step: tempo,
+            },
         });
         self.output_fraction = end.fract();
-        self.synthesis_end += HOP as f64 * ratio;
+        self.synthesis_end += self.hop as f64 * ratio;
         self.render_ready();
     }
 
@@ -223,6 +260,13 @@ impl TimePitchProcessor {
                     .iter()
                     .map(|&sample| if sample.is_finite() { sample } else { 0.0 }),
             );
+            for frame in 0..frames {
+                self.positions.push_back(SourcePosition {
+                    frame: segment.source.frame + frame as f64 * segment.source.step,
+                    step: segment.source.step,
+                });
+            }
+            segment.source.frame += frames as f64 * segment.source.step;
             segment.frames -= frames;
             if segment.frames == 0 {
                 self.segments.pop_front();
