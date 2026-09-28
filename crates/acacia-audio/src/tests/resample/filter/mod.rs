@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn vectorized_filter_matches_portable_channels_and_clip_edges() {
     prepare();
-    if !Scratch::default().avx_fma {
+    if !Scratch::default().simd {
         return;
     }
     for channels in [1, 2] {
@@ -19,7 +19,7 @@ fn vectorized_filter_matches_portable_channels_and_clip_edges() {
                 let mut accelerated =
                     Filter::new(&input, &history, channels, ratio, &mut accelerated_scratch);
                 let mut portable_scratch = Scratch::default();
-                portable_scratch.avx_fma = false;
+                portable_scratch.simd = false;
                 let mut portable =
                     Filter::new(&input, &history, channels, ratio, &mut portable_scratch);
 

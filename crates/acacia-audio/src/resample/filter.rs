@@ -1,4 +1,6 @@
 mod bank;
+#[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+mod neon;
 #[cfg(target_arch = "x86_64")]
 mod x86;
 pub(crate) use bank::{HALF, Scratch, prepare};
@@ -13,7 +15,7 @@ pub(super) struct Filter<'a> {
     constant_phase: bool,
     cached_phase: f32,
     cached_weights: [f32; TAPS],
-    avx_fma: bool,
+    simd: bool,
     ratio: f64,
 }
 
@@ -27,7 +29,7 @@ impl<'a> Filter<'a> {
     ) -> Self {
         scratch.prepare_rate(ratio);
         let half = scratch.half;
-        let avx_fma = scratch.avx_fma;
+        let simd = scratch.simd;
         Self {
             input,
             history,
@@ -37,7 +39,7 @@ impl<'a> Filter<'a> {
             constant_phase: ratio.fract() == 0.0,
             cached_phase: f32::NAN,
             cached_weights: [0.0; TAPS],
-            avx_fma,
+            simd,
             ratio,
         }
     }
@@ -67,12 +69,7 @@ impl<'a> Filter<'a> {
         ];
         if self.constant_phase {
             if phase != self.cached_phase {
-                interpolate_weights(
-                    &mut self.cached_weights[..count],
-                    kernels,
-                    blend,
-                    self.avx_fma,
-                );
+                interpolate_weights(&mut self.cached_weights[..count], kernels, blend, self.simd);
                 self.cached_phase = phase;
             }
             kernels = [&self.cached_weights[..count]; 2];
@@ -85,10 +82,16 @@ impl<'a> Filter<'a> {
         }
         let samples = &self.input[first as usize * self.channels..];
         #[cfg(target_arch = "x86_64")]
-        if self.avx_fma && self.channels <= 2 {
+        if self.simd && self.channels <= 2 {
             // SAFETY: prepare() detected AVX/FMA. The selected input has a
             // complete window, and every kernel length is a multiple of eight.
             return unsafe { x86::dot(samples, kernels, blend, self.channels) };
+        }
+        #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+        if self.simd && self.channels <= 2 {
+            // SAFETY: NEON is enabled for this target. The input covers the
+            // complete window and both kernels contain a multiple of eight taps.
+            return unsafe { neon::dot(samples, kernels, blend, self.channels) };
         }
         match self.channels {
             1 => dot::<1>(samples, kernels, blend),
@@ -140,10 +143,16 @@ impl<'a> Filter<'a> {
             frame.copy_from_slice(source);
         }
         #[cfg(target_arch = "x86_64")]
-        if self.avx_fma && CHANNELS <= 2 {
+        if self.simd && CHANNELS <= 2 {
             // SAFETY: preparation detected AVX/FMA and the complete window and
             // kernels have the same lengths, each a multiple of eight frames.
             return unsafe { x86::dot(window.as_flattened(), kernels, blend, CHANNELS) };
+        }
+        #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+        if self.simd && CHANNELS <= 2 {
+            // SAFETY: this target enables NEON; the materialized window covers
+            // both kernels, whose matching lengths are multiples of eight.
+            return unsafe { neon::dot(window.as_flattened(), kernels, blend, CHANNELS) };
         }
         dot::<CHANNELS>(window.as_flattened(), kernels, blend)
     }
@@ -177,9 +186,9 @@ fn dot<const CHANNELS: usize>(samples: &[f32], kernels: [&[f32]; 2], blend: f32)
 }
 
 #[inline(never)]
-fn interpolate_weights(output: &mut [f32], kernels: [&[f32]; 2], blend: f32, avx_fma: bool) {
+fn interpolate_weights(output: &mut [f32], kernels: [&[f32]; 2], blend: f32, simd: bool) {
     #[cfg(target_arch = "x86_64")]
-    if avx_fma {
+    if simd {
         // SAFETY: preparation detected AVX/FMA. Both kernels cover output,
         // and every kernel length is a multiple of eight.
         unsafe {
@@ -187,8 +196,18 @@ fn interpolate_weights(output: &mut [f32], kernels: [&[f32]; 2], blend: f32, avx
         }
         return;
     }
-    #[cfg(not(target_arch = "x86_64"))]
-    let _ = avx_fma;
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+    if simd {
+        // SAFETY: NEON is enabled, the kernels cover output, and their lengths
+        // are multiples of eight. The scalar fallback uses the same weights.
+        unsafe { neon::interpolate(output, kernels, blend) };
+        return;
+    }
+    #[cfg(not(any(
+        target_arch = "x86_64",
+        all(target_arch = "aarch64", target_feature = "neon")
+    )))]
+    let _ = simd;
     for ((out, a), b) in output
         .as_chunks_mut::<8>()
         .0
@@ -202,6 +221,12 @@ fn interpolate_weights(output: &mut [f32], kernels: [&[f32]; 2], blend: f32, avx
     }
 }
 
-#[cfg(all(test, target_arch = "x86_64"))]
+#[cfg(all(
+    test,
+    any(
+        target_arch = "x86_64",
+        all(target_arch = "aarch64", target_feature = "neon")
+    )
+))]
 #[path = "../tests/resample/filter/mod.rs"]
 mod tests;

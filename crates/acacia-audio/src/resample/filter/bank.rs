@@ -10,7 +10,7 @@ static BANK: OnceLock<Bank> = OnceLock::new();
 
 struct Bank {
     weights: Box<[f32]>,
-    avx_fma: bool,
+    simd: bool,
 }
 
 fn half_length(ratio: f64) -> usize {
@@ -60,9 +60,14 @@ pub(crate) fn prepare() {
         Bank {
             weights: bank.into_boxed_slice(),
             #[cfg(target_arch = "x86_64")]
-            avx_fma: std::is_x86_feature_detected!("avx") && std::is_x86_feature_detected!("fma"),
-            #[cfg(not(target_arch = "x86_64"))]
-            avx_fma: false,
+            simd: std::is_x86_feature_detected!("avx") && std::is_x86_feature_detected!("fma"),
+            #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+            simd: true,
+            #[cfg(not(any(
+                target_arch = "x86_64",
+                all(target_arch = "aarch64", target_feature = "neon")
+            )))]
+            simd: false,
         }
     });
 }
@@ -71,7 +76,7 @@ pub(crate) fn prepare() {
 pub(crate) struct Scratch {
     pub(super) kernels: Box<[f32]>,
     pub(super) half: usize,
-    pub(super) avx_fma: bool,
+    pub(super) simd: bool,
     ratio: f64,
     ready: [bool; PHASES + 1],
     rates: [usize; 2],
@@ -84,7 +89,7 @@ impl Default for Scratch {
         Self {
             kernels: vec![0.0; STRIDE].into_boxed_slice(),
             half: HALF,
-            avx_fma: BANK.get().expect("prepared bank").avx_fma,
+            simd: BANK.get().expect("prepared bank").simd,
             ratio: f64::NAN,
             ready: [false; PHASES + 1],
             rates: [0; 2],
@@ -138,7 +143,7 @@ impl Scratch {
         if lo == hi {
             output.copy_from_slice(lower);
         } else {
-            super::interpolate_weights(output, [lower, upper], self.rate_blend, self.avx_fma);
+            super::interpolate_weights(output, [lower, upper], self.rate_blend, self.simd);
         }
     }
 }
